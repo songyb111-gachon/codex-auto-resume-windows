@@ -84,8 +84,11 @@ fn due(name: &str, capability: &str) -> Scratch {
 }
 
 fn write(s: &AdvancedState, statement: &str) {
-    s.writing(|db| Ok(db.execute_batch(statement).unwrap()))
-        .unwrap();
+    s.writing(|db| {
+        db.execute_batch(statement).unwrap();
+        Ok(())
+    })
+    .unwrap();
 }
 
 fn turn(s: &AdvancedState, capability: &str, state: &str, at: f64) {
@@ -441,5 +444,25 @@ fn a_row_an_older_version_gave_back_is_no_return_and_waits_for_the_pace_like_any
             );
         }
         assert_eq!(phase(s, "claim", NOW + 160_001.), Answer::Defer);
+    }
+}
+
+#[test]
+fn a_message_that_came_back_no_longer_says_that_a_turn_is_running() {
+    for how in ["released", "not_started", "restart"] {
+        let home = due(&format!("turn_{how}"), "prompt_queue");
+        let s = &home.0;
+        write(s, "UPDATE prompts SET reason='turn_running'");
+        assert_eq!(phase(s, "claim", NOW), Answer::Defer);
+        if how == "restart" {
+            let at = Value::Float(NOW + 700.);
+            assert_eq!(s.release_unlaunched_prompts(&int(600), &at).unwrap(), 1);
+        } else {
+            assert_eq!(phase(s, "launch", NOW + 1.), Answer::Defer);
+            tell(s, how, NOW + 2.);
+        }
+        let row = s.prompts(&NULL, &NULL).unwrap().remove(0);
+        assert_eq!(get(&row, "record_state"), &string("waiting"), "{how}");
+        assert_eq!(get(&row, "reason"), &NULL, "{how}");
     }
 }

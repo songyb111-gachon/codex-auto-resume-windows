@@ -104,7 +104,8 @@ pub(super) fn wait(db: &Connection, key: &Value) -> Result<u64> {
     )
 }
 
-/// A row that waits again and was withdrawn while it was out ends now. Whether it did.
+/// A row that waits again: one withdrawn while it was out ends now. Whether it did. One that goes on waiting no longer
+/// says that a turn is running: that turn ended before the claim.
 pub(super) fn end_withdrawn(db: &Connection, key: &Value, now: f64) -> Result<bool> {
     let args = [float(now), key.clone()];
     if sql::exec(
@@ -113,6 +114,11 @@ pub(super) fn end_withdrawn(db: &Connection, key: &Value, now: f64) -> Result<bo
         &args,
     )? == 0
     {
+        sql::exec(
+            db,
+            "UPDATE prompts SET reason=NULL WHERE record_id=? AND reason='turn_running'",
+            std::slice::from_ref(key),
+        )?;
         return Ok(false);
     }
     for kind in Kind::ALL {
