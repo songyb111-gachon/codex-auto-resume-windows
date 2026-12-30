@@ -21,6 +21,11 @@ fn only_structural_evidence_can_decide() {
     }
     assert_eq!(Decision::default(), Decision::InsufficientEvidence);
     for words in [
+        "Could not load transcript preview",
+        "Updated: 45 seconds ago",
+        "turn.failed",
+        "Error: --cloud cannot enforce the local config override analytics.enabled",
+        "사용 한도에 도달했습니다. 계속하려면 요금제를 업그레이드하거나 크레딧을 추가하세요. 또는 <date, time>에 다시 시도하세요.",
         "Could not load",
         "turn failed",
         "429",

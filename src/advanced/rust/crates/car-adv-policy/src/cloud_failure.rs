@@ -55,6 +55,8 @@ pub fn classify(input: Latest<'_>) -> Decision {
         Finished => Decision::Completed,
         Interrupted | Cancelled => Decision::PersonStopped,
         Approval | SignIn | SpendCap | CreditsDepleted => Decision::DifferentFailure,
+        // The observed turn.failed had only a message. The list exposed
+        // an update time, never the cause of a stop inside a running turn.
         Unknown | Failed | FailedDuringBlock | OwnAttempt | Error(_) | Title(_) | Directory(_)
         | Message(_) | Response(_) => Decision::InsufficientEvidence,
     }

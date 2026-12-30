@@ -17,6 +17,7 @@ pub enum Hold {
     Block,
     Reset,
     Stale,
+    Unmeasured,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -163,6 +164,8 @@ impl<'a> Reading<'a> {
         {
             return Err(Hold::Reset);
         }
-        Ok(())
+        // A fresh local allowance alone has not been shown to restore Cloud
+        // work in the same conversation. Hold until the return is measured.
+        Err(Hold::Unmeasured)
     }
 }

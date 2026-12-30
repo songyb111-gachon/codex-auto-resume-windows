@@ -45,7 +45,7 @@ fn fresh_return_after_latest_reset_only() {
     let blocked = parse(&full, AT);
     let clear = reply("true", 30, false);
     let returned = parse(&clear, AT + 215);
-    assert_eq!(returned.returned(&blocked, AT + 245), Ok(()));
+    assert_eq!(returned.returned(&blocked, AT + 245), Err(Hold::Unmeasured));
     assert_eq!(returned.returned(&blocked, AT + 246), Err(Hold::Stale));
     assert_eq!(returned.returned(&blocked, AT + 214), Err(Hold::Stale));
     assert_eq!(
@@ -64,4 +64,27 @@ fn fresh_return_after_latest_reset_only() {
         returned.returned(&parse(&reply("false", 10, false), AT), AT + 215),
         Err(Hold::Reset)
     );
+}
+
+#[test]
+fn permission_lag_and_code_without_cloud_return_evidence() {
+    let a = Scope::new("viewer", "workspace").unwrap();
+    let b = Scope::new("viewer", "another").unwrap();
+    let before = reply("true", 100, false);
+    let after = from_slice_bounded(
+        br#"{"ordinaryUsageAllowed":false,"rateLimits":{"spendControlReached":false,
+              "rateLimitReachedType":"rate_limit_reached",
+              "primary":{"usedPercent":100,"windowDurationMins":10080,"resetsAt":1800000100},
+              "secondary":null}}"#,
+        16,
+    )
+    .unwrap();
+    let clear = reply("true", 1, false);
+    let returned = Reading::read(&a, Some(&a), Some(&a), &clear, AT + 115).unwrap();
+    let switched = Reading::read(&b, Some(&b), Some(&b), &clear, AT + 115).unwrap();
+    for sample in [before, after] {
+        let blocked = Reading::read(&a, Some(&a), Some(&a), &sample, AT).unwrap();
+        assert_eq!(switched.returned(&blocked, AT + 115), Err(Hold::Identity));
+        assert_eq!(returned.returned(&blocked, AT + 115), Err(Hold::Unmeasured));
+    }
 }

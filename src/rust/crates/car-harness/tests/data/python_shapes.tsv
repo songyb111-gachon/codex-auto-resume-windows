@@ -47,7 +47,7 @@ standard	car-window	161	165	133	0	0	0	0	0	3	0	42	12	7	0
 standard	car-words	31	1	11	3	7	0	5	12	8	5	2	0	0	0
 advanced	car-adv	3137	178	243	83	49	664	41	171	68	146	100	80	3	0
 advanced	car-adv-bin	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-advanced	car-adv-codex	762	94	124	30	14	94	10	69	9	8	67	8	5	0
+advanced	car-adv-codex	759	94	124	30	14	94	10	69	9	8	67	8	5	0
 advanced	car-adv-control	1162	169	158	43	0	22	8	43	25	33	76	62	0	0
 advanced	car-adv-courier	248	15	63	3	0	50	7	32	31	57	33	0	0	0
 advanced	car-adv-hook	41	15	13	0	0	0	0	2	1	0	5	0	0	0
