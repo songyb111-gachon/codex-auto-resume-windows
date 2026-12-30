@@ -136,7 +136,7 @@ impl Codex {
                     self.deletes.remove(0)
                 };
                 match answer {
-                    None => Err(Raised::Adapter {
+                    None => Err(ProbeFault::Adapter {
                         class: "AdapterError".into(),
                         method: None,
                         code: text("protocol_request_failed"),
@@ -224,7 +224,7 @@ impl World for Clock {
             .map_or(Some("turn-0"), |(_, latest)| *latest);
         Some(match latest {
             Some(turn) => Ok(object(vec![("turn_id", text(turn))])),
-            None => Err(Raised::Other("OSError".into())),
+            None => Err(ProbeFault::Other("OSError".into())),
         })
     }
 }

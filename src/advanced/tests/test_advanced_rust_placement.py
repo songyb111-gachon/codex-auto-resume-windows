@@ -70,6 +70,8 @@ PLACED = {
     "measure_scratch": TOOLING, "measure_stage4": TOOLING, "measure_usage": TOOLING,
     # seat b3int (I15 split): measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
     "measure_history_tokens": TOOLING,
+    # what a measurement fails with, a child of measure.rs, and its tests
+    "measure_fault": TOOLING, "measure_fault_tests": TOOLING,
     # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
     # beside evidence, on the item the Python placement gives evidence.py
     "evidence_o3": TOOLING,

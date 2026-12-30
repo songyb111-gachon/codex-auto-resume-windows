@@ -10,12 +10,13 @@
 use std::path::{Path, PathBuf};
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::{self, Num};
 
 use super::held::{HOOK_INPUT_KEYS, client_recorded, letters, seconds, turn_started_after};
 use super::stage4::{follow, unsubscribed};
 use super::{
-    Context, Found, M2B_PROMPT, MeasureSession, Raised, Res, as_text, await_taken_on,
+    Context, Found, M2B_PROMPT, MeasureSession, ProbeFault, Res, as_text, await_taken_on,
     await_turn_value, blocked, get, is_dict, is_str_eq, key, object, observed, started_turn_id,
     text,
 };
@@ -43,17 +44,13 @@ pub const MIMG_PNG_BASE64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 pub const MIMG_IMAGE_TYPES: [&str; 2] = ["image", "localImage"];
 pub const MIMG_UNDER: usize = 1024;
 
-fn os_error<E>(_: E) -> Raised {
-    Raised::Other("OSError".into())
-}
-
 /// `scratch = Path(tempfile.mkdtemp(prefix=...)); try: body finally: shutil.rmtree(scratch, ignore_errors=True)`.
 pub(super) fn with_scratch<T>(
     ctx: &mut Context<'_>,
     prefix: &str,
     body: impl FnOnce(&mut Context<'_>, &Path) -> Res<T>,
 ) -> Res<T> {
-    let scratch = crate::autocheck::mkdtemp(prefix).map_err(os_error)?;
+    let scratch = crate::autocheck::mkdtemp(prefix).map_err(ProbeFault::io)?;
     let answer = body(ctx, &scratch);
     let _ = std::fs::remove_dir_all(&scratch);
     answer
@@ -127,7 +124,7 @@ fn schema_documents(folder: &Path) -> Res<Vec<(String, Value)>> {
         let document = match car_machine::compat::loads(&decoded) {
             Ok(document) => document,
             Err(car_machine::compat::LoadsError::Recursion) => {
-                return Err(Raised::Other("RecursionError".into()));
+                return Err(ProbeFault::of(FaultKind::NestingLimit));
             }
             Err(_) => continue,
         };
@@ -147,7 +144,7 @@ pub(super) fn generated_schema(ctx: &mut Context<'_>, scratch: &Path) -> Res<Vec
         if let Err(error) = std::fs::create_dir(folder)
             && error.kind() != std::io::ErrorKind::AlreadyExists
         {
-            return Err(os_error(error));
+            return Err(ProbeFault::io(error));
         }
     }
     let mut arguments: Vec<String> = SCHEMA_ARGUMENTS
@@ -193,7 +190,7 @@ fn iterate(value: Option<&Value>) -> Res<Vec<Value>> {
             .chars()
             .map(|c| text(&c.to_string()))
             .collect(),
-        _ => return Err(Raised::Other("TypeError".into())),
+        _ => return Err(ProbeFault::of(FaultKind::WrongKind)),
     })
 }
 
@@ -357,10 +354,10 @@ impl Context<'_> {
     fn open_scratch(&mut self, home: &Path) -> Res<Box<dyn MeasureSession>> {
         let measurement = self.measurement;
         let Some(factory) = self.seams.session_factory.as_mut() else {
-            return Err(Raised::Unavailable("no session was provided"));
+            return Err(ProbeFault::Unavailable("no session was provided"));
         };
         if !factory.takes_home() {
-            return Err(Raised::Unavailable(
+            return Err(ProbeFault::Unavailable(
                 "this session cannot be opened on a scratch Codex home",
             ));
         }
@@ -375,10 +372,10 @@ impl Context<'_> {
     ) -> Res<Box<dyn MeasureSession>> {
         let measurement = self.measurement;
         let Some(factory) = self.seams.session_factory.as_mut() else {
-            return Err(Raised::Unavailable("no session was provided"));
+            return Err(ProbeFault::Unavailable("no session was provided"));
         };
         if !(factory.takes_home() && factory.takes_config()) {
-            return Err(Raised::Unavailable(
+            return Err(ProbeFault::Unavailable(
                 "this session cannot be opened with settings of its own",
             ));
         }
@@ -429,7 +426,7 @@ pub(super) fn mb(ctx: &mut Context<'_>) -> Res<Found> {
                     ),
                 ) {
                     Ok(_) => false,
-                    Err(Raised::Adapter { method, .. }) => method.is_some(),
+                    Err(ProbeFault::Adapter { method, .. }) => method.is_some(),
                     Err(raised) => return Err(raised),
                 };
                 Ok((written, before, back, removed, conflict))
@@ -485,7 +482,8 @@ pub(super) fn mb2(ctx: &mut Context<'_>) -> Res<Found> {
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     settings.extend(
-        overrides(&Value::from(DEFAULT_ATTEMPTS)).map_err(|raised| Raised::Other(raised.class))?,
+        overrides(&Value::from(DEFAULT_ATTEMPTS))
+            .map_err(|raised| ProbeFault::Other(raised.into()))?,
     );
     let (read, written) = with_scratch(ctx, "car-mb2-", |ctx, scratch| {
         let session = ctx.open_with(&settings, Some(scratch))?;
@@ -569,7 +567,7 @@ pub(super) fn mb2(ctx: &mut Context<'_>) -> Res<Found> {
                 Value::Object(_) => match get(&started, "turn") {
                     Some(turn) if pyval::truthy(turn) => match turn {
                         Value::Object(_) => get(turn, "id").cloned().unwrap_or(Value::Null),
-                        _ => return Err(Raised::Other("AttributeError".into())),
+                        _ => return Err(ProbeFault::of(FaultKind::MissingAttribute)),
                     },
                     _ => Value::Null,
                 },
@@ -873,17 +871,14 @@ pub(super) fn m4b(ctx: &mut Context<'_>) -> Res<Found> {
 }
 
 // ------------------------------------------------------------------------------------------------ MANCHOR
-fn py_class(class: &'static str) -> Raised {
-    Raised::Other(class.into())
-}
-
 /// `_manchor_read(session)`: `{"at", "windows"}`.
 fn manchor_read(ctx: &mut Context<'_>, session: &mut dyn MeasureSession) -> Res<Value> {
     let at = ctx.world.time();
     let reply = session.call(crate::codex::credits::READ, Some(Value::Object(Map::new())))?;
-    let parsed = crate::codex::credits::parse(&reply).map_err(py_class)?;
+    let parsed =
+        crate::codex::credits::parse(&reply).map_err(|class| ProbeFault::Other(class.into()))?;
     let Some(windows) = get(&parsed, "windows") else {
-        return Err(py_class("KeyError"));
+        return Err(ProbeFault::of(FaultKind::MissingField));
     };
     Ok(object(vec![
         ("at", Value::from(at)),
@@ -918,7 +913,7 @@ fn le(a: &Value, b: f64) -> bool {
 pub(super) fn manchor(ctx: &mut Context<'_>) -> Res<Found> {
     use crate::engine::anchor;
     let (first, second) = reads_twice(ctx)?;
-    let found = anchor::judge(&first, &second).map_err(py_class)?;
+    let found = anchor::judge(&first, &second).map_err(|class| ProbeFault::Other(class.into()))?;
     let read = |value: &Value| !matches!(get(value, "windows"), None | Some(Value::Null));
     let mut seen = observed(vec![
         ("windows_read", Value::Bool(read(&first) && read(&second))),
@@ -937,11 +932,12 @@ pub(super) fn manchor(ctx: &mut Context<'_>) -> Res<Found> {
     };
     let (after, later) = reads_twice(ctx)?;
     let windows = get(&later, "windows").cloned().unwrap_or(Value::Null);
-    let (five, _weekly) = anchor::windows_of(&windows).map_err(py_class)?;
+    let (five, _weekly) =
+        anchor::windows_of(&windows).map_err(|class| ProbeFault::Other(class.into()))?;
     let reset = match &five {
         Some(five) => match five {
             Value::Object(_) => get(five, "reset_at").cloned(),
-            _ => return Err(py_class("AttributeError")),
+            _ => return Err(ProbeFault::of(FaultKind::MissingAttribute)),
         },
         None => None,
     };
@@ -951,7 +947,8 @@ pub(super) fn manchor(ctx: &mut Context<'_>) -> Res<Found> {
             ge(reset, asked_at + window - MANCHOR_EARLY as f64)
                 && le(reset, asked_at + window + MANCHOR_LATE as f64)
         });
-    let started = anchor::judge(&after, &later).map_err(py_class)? == anchor::RUNNING;
+    let started = anchor::judge(&after, &later).map_err(|class| ProbeFault::Other(class.into()))?
+        == anchor::RUNNING;
     let code_zero = get(&ran, "code").is_some_and(|code| pyval::eq(code, &Value::from(0i64)));
     seen.insert(key("request_exit_zero"), Value::Bool(code_zero));
     seen.insert(key("window_started"), Value::Bool(started));
@@ -1089,7 +1086,7 @@ fn mimg_pictures(folder: &Path) -> Res<Vec<PathBuf>> {
     let end = pixel
         .windows(4)
         .rposition(|window| window == b"IEND")
-        .ok_or_else(|| py_class("ValueError"))?
+        .ok_or_else(|| ProbeFault::of(FaultKind::InvalidValue))?
         - 4;
     let pad = MOST_BYTES - MIMG_UNDER - pixel.len() - 12;
     let body = vec![0u8; pad];
@@ -1109,7 +1106,7 @@ fn mimg_pictures(folder: &Path) -> Res<Vec<PathBuf>> {
             made.extend_from_slice(&pixel[end..]);
             made
         };
-        std::fs::write(&path, bytes).map_err(os_error)?;
+        std::fs::write(&path, bytes).map_err(ProbeFault::io)?;
         found.push(path);
     }
     Ok(found)
@@ -1147,7 +1144,7 @@ pub(super) fn mimg(ctx: &mut Context<'_>) -> Res<Found> {
             .collect();
         let mut addresses = Vec::new();
         for picture in &pictures {
-            let raw = std::fs::read(picture).map_err(os_error)?;
+            let raw = std::fs::read(picture).map_err(ProbeFault::io)?;
             addresses.push(object(vec![
                 ("type", text("image")),
                 (
@@ -1185,7 +1182,7 @@ pub(super) fn mimg(ctx: &mut Context<'_>) -> Res<Found> {
                     ])),
                 ) {
                     Ok(added) => added,
-                    Err(Raised::Adapter { method, code, .. }) => {
+                    Err(ProbeFault::Adapter { method, code, .. }) => {
                         seen.insert(key(&format!("{name}_accepted")), Value::Bool(false));
                         if method.is_none() {
                             seen.insert(key("add_answer_uncertain"), Value::Bool(true));

@@ -198,6 +198,8 @@ store ledger cloud registry vocabulary
 tooling measure assessment capabilities codex::goals codex::headless codex::protocol codex::session codex::turns engine::goal engine::goaltry try_result vocabulary
 tooling measure_accounts autocheck codex::restart measured registry vocabulary
 tooling measure_audit_m2b_tests
+tooling measure_fault codex::session codex::turns raised vocabulary
+tooling measure_fault_tests
 tooling measure_held codex::turns vocabulary
 tooling measure_history codex::lineage codex::sessions codex::turns engine::emptyreply engine::subagent vocabulary
 tooling measure_history_tokens
