@@ -1,6 +1,6 @@
 use super::*;
 
-fn interrupt(fresh: bool, after: &'static str) -> Scratch {
+pub(super) fn interrupt(fresh: bool, after: &'static str) -> Scratch {
     let s = seed(fresh);
     let guard = crate::points::observe(move |action, _| {
         if action == after {
@@ -29,6 +29,16 @@ pub(super) fn recovered(s: &Scratch, fresh: bool) -> Case {
         "{answer:?} {:?}",
         case.lines
     );
+    if let Ok(success) = answer {
+        use crate::outcome::{Success, Watcher};
+        let confirmed = match success {
+            Success::Fresh { confirmed } => confirmed,
+            Success::Existing(_, status) => {
+                matches!(status, Watcher::Running | Watcher::StartedAgain)
+            }
+        };
+        assert_eq!(case.running == 0, confirmed, "{success:?} {:?}", case.calls);
+    }
     consistent(s, fresh, case.restored);
     case
 }
@@ -36,6 +46,7 @@ pub(super) fn consistent(s: &Scratch, fresh: bool, old: bool) {
     assert!(!old || !fresh);
     let get = |p: &str| fs::read(mapped(s, "home", p)).unwrap();
     assert_eq!(get(MANIFEST), if old { OLD } else { NEW });
+    assert_eq!(fs::read(s.path("registration")).unwrap(), get(MANIFEST));
     assert_eq!(
         get(REQUIRED[0]),
         if old {
@@ -70,6 +81,15 @@ pub(super) fn consistent(s: &Scratch, fresh: bool, old: bool) {
     }
     if !fresh {
         assert_eq!(get(r"config\keep"), b"data");
+        assert_eq!(
+            get(&format!(r"{}\advanced.sqlite", records::backup::SETTINGS)),
+            b"history"
+        );
+        assert_eq!(s.path(r"home\config\sign-in-left.txt").exists(), old);
+        if old {
+            assert_eq!(get(r"config\sign-in-left.txt"), b"off");
+        }
+        assert_eq!(fs::read(s.path("disabled")).unwrap(), [1]);
     }
 }
 #[test]
@@ -201,4 +221,22 @@ fn registration_failure_is_retryable_and_an_uncertain_start_remains_due() {
         records::pending(&Folder::open(&s.path("home")).unwrap(), "1.1.0"),
         Ok(records::State::OwedStart)
     );
+}
+
+#[test]
+fn new_accounts_survive_a_commit_retry() {
+    for event in ["staged", "deleted"] {
+        let s = interrupt(false, event);
+        s.put(r"home\accounts\created-later", b"mine");
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Default::default()
+        };
+        case.run_install(&s, ARGS, false).unwrap();
+        assert_eq!(
+            fs::read(s.path(r"home\accounts\created-later")).unwrap(),
+            b"mine"
+        );
+    }
 }

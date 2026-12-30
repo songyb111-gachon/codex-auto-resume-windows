@@ -247,6 +247,39 @@ pub(crate) struct Flags<'a> {
     edition: Option<Edition>,
 }
 
+impl Flags<'_> {
+    // Presentation switches can change on retry. A saved off answer
+    // survives omission of SkipStartup by a silent caller.
+    pub(crate) fn binding(&self, origin: &Origin<'_>) -> String {
+        use car_machine::hash::{hex, sha256};
+        let plugin = self.plugin.unwrap_or("codex-auto-resume");
+        let operation = (
+            self.uninstall,
+            self.purge,
+            self.allow,
+            self.delete,
+            self.make,
+            self.remove,
+            self.answers,
+            self.mode,
+            self.edition,
+        );
+        hex(&sha256(
+            format!("{origin:?} {operation:?} {plugin:?}").as_bytes(),
+        ))
+    }
+    pub(crate) fn compatible(
+        &self,
+        origin: &Origin<'_>,
+        intent: &crate::records::phase::Intent,
+        answered: bool,
+    ) -> bool {
+        self.binding(origin) == intent.request
+            && (!self.skip || intent.skip_startup)
+            && (!answered || self.skip == intent.skip_startup)
+    }
+}
+
 const KEYS: [&str; 13] = [
     "SkipStartup",
     "Uninstall",
@@ -386,6 +419,7 @@ pub struct Archive<'a> {
     pub edition: Edition,
     pub version: &'a str,
 }
+#[derive(Debug)]
 pub enum Origin<'a> {
     Script {
         expected: Option<ExpectedHome<'a>>,

@@ -57,6 +57,8 @@ pub enum ClaimReply {
 /// The worker retains the setup process until its identity is durable and
 /// wait_setup observes exit. A lost answer never authorizes replacement.
 pub trait Worker: Engine {
+    /// Read-only quick_check and schema validation on a pinned database.
+    fn readable(&self, path: &Path, form: u8) -> bool;
     /// Enable counts only on setup and doctor. All setup calls use English output.
     fn counted_steps(&mut self, enabled: bool);
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply>;

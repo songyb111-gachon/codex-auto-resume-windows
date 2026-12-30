@@ -21,6 +21,9 @@ fn begin(folder: &Folder, store: &Store, removal: bool) -> Coordinator {
     };
     Coordinator::begin(Intent {
         transaction: 17,
+        user: car_platform::kernel::user_sid().unwrap(),
+        created: folder.directory_id().unwrap().1,
+        request: "a".repeat(64),
         home: folder.identity().unwrap(),
         source: Some(old),
         target: if removal { None } else { Some(new) },

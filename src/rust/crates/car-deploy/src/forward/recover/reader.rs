@@ -77,6 +77,13 @@ pub(super) fn register(
         say(out, M::InstallOldAgain);
         return Err(Unreadable::Changed.into());
     }
+    let code = if running
+        && worker.run(Source::Installed(site.proof), Role::WatcherRunning, out) != Ok(0)
+    {
+        2
+    } else {
+        code
+    };
     say(out, M::RegisteredAgain);
     if running {
         if code == 0 {

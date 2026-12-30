@@ -56,7 +56,7 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
         .map_or_else(|| "-".into(), |c| format!("{} {}", c.pid, c.created));
     let mut body = format!(
         concat!(
-            "{} {} {} {} {} {:?} {} {} {} {}\n",
+            "{} {} {} {} {} {} {} {} {:?} {} {} {} {}\n",
             "{} {} {} {} {} {} {} {}\n",
             "{:?} {:?} {} {}\n",
             "{} {} {} {} {} {} {} {} {}\n",
@@ -64,6 +64,9 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
         ),
         i.transaction,
         i.home,
+        i.user,
+        i.created,
+        i.request,
         operation(i.operation),
         release(&i.source),
         release(&i.target),
@@ -104,7 +107,7 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
     }
     if let Some(e) = &p.evidence {
         body.push_str(&format!(
-            "proof {} {} {} {} {} {:?} {} {} {}\n",
+            "proof {} {} {} {} {} {:?} {} {} {} {} {} {} {}\n",
             e.trees[0],
             e.trees[1],
             e.roots[0],
@@ -113,7 +116,11 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
             e.rollback,
             e.legacy,
             e.keep,
-            e.finishing
+            e.finishing,
+            e.accounts,
+            e.staged,
+            e.fresh,
+            e.returning
         ));
     }
     let mut body = body.into_bytes();
@@ -214,6 +221,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
     let mut intent = Intent {
         transaction: f.value()?,
         home: f.word()?.into(),
+        user: f.value()?,
+        created: f.value()?,
+        request: f.value()?,
         operation: f.operation()?,
         source: f.release()?,
         target: f.release()?,
@@ -317,6 +327,10 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
             legacy: f.value()?,
             keep: f.value()?,
             finishing: f.value()?,
+            accounts: f.value()?,
+            staged: f.value()?,
+            fresh: f.value()?,
+            returning: f.value()?,
         });
     }
     let record = Coordinator { intent, progress };

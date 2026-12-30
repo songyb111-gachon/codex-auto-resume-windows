@@ -366,6 +366,7 @@ catalog! {
     MarketSource(path: Location<'a>) => "       Source: {path}",
     RemoveFailed(path: Location<'a>) => "  [x]  Could not remove {path}. Close what is using it and run the archive uninstaller again.",
     KeptAt(path: Location<'a>) => "They are in {path} - re-installing picks them up again.",
+    ContinueInstall(version:Version<'a>,edition:Edition) => "  [x]  Continue with the original account and options using the v{version} {edition} installer.",
     Target(edition:Edition) => "edition: {edition}",
     WatcherPayload(path: Location<'a>) => "  [x]  Incomplete watcher payload at app\\{path}",
     OtherEdition(to:Edition,from:Edition) => "  [x]  This archive is the {to} edition, and the {from} edition is installed here.",

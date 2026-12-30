@@ -224,6 +224,7 @@ impl Folder {
         state: &Path,
         original: &Evidence,
         current: &Evidence,
+        readable: impl Fn(&Path) -> bool,
         eligible: impl Fn() -> bool,
     ) -> io::Result<()> {
         use windows::Win32::Storage::FileSystem::FILE_SHARE_DELETE;
@@ -238,12 +239,40 @@ impl Folder {
         require(matches!(kind(&held)?, Kind::File(_)))?;
         self.check_entry(backup, original)?;
         self.check_entry(state, current)?;
-        require(eligible())?;
+        require(eligible() && readable(&self.path.join(backup)))?;
         let size = source.metadata()?.len();
         require(size <= 4 * 1024 * 1024 * 1024_u64)?;
-        let mut stage = self.temporary(state)?;
+        // An abandoned copy may be torn at any byte. Never use it as input.
+        // Exclude a live writer, but leave the occupant where it was found.
+        let legacy = state.with_extension("sqlite.writing");
+        let _legacy = self
+            .inspect(&legacy)?
+            .map(|_| self.ordinary(&legacy))
+            .transpose()?;
+        let mut chosen = None;
+        for slot in 0..8 {
+            let sibling = state.with_extension(format!("sqlite.restore-{slot}"));
+            let previous = state.with_extension(format!("sqlite.displaced-{slot}"));
+            if self.inspect(&previous)?.is_some() {
+                continue;
+            }
+            match self.temporary(&sibling) {
+                Ok(mut stage) => {
+                    stage.dest = self.path.join(state);
+                    chosen = Some((stage, previous));
+                    break;
+                }
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        let (mut stage, previous) = chosen.ok_or(ErrorKind::AlreadyExists)?;
+        #[cfg(test)]
+        tests::space("copy")?;
         let copied = io::copy(&mut Read::by_ref(&mut source).take(size), &mut stage.file)?;
         require(copied == size)?;
+        #[cfg(test)]
+        tests::space("flush")?;
         stage.file.sync_all()?;
         drop(stage.file);
         let leaf = stage
@@ -262,8 +291,136 @@ impl Folder {
         require(eligible() && regular_identity(&stage.cleanup.path) == stage.cleanup.identity)?;
         // Unlike ordinary record moves, the destination must stay open to
         // exclude writers. std retries with FileRenameInfoEx on Windows.
+        let length = held.metadata()?.len();
+        require(length <= 4 * 1024 * 1024 * 1024_u64)?;
+        // Clean up a failed copy even on a full disk. After a successful
+        // replacement keep this file until the new database reopens.
+        let mut displaced;
+        let mut saved = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(self.path.join(&previous))?;
+        let id = crate::files::open_identity(&saved).ok_or(ErrorKind::InvalidData)?;
+        displaced = super::Unpublished {
+            path: self.path.join(&previous),
+            identity: Some(id),
+            born: saved.metadata()?.creation_time(),
+        };
+        let mut current_file = &held;
+        require(io::copy(&mut current_file, &mut saved)? == length)?;
+        #[cfg(test)]
+        tests::space("displaced")?;
+        saved.sync_all()?;
+        drop(saved);
+        let saved = self.ordinary(&previous)?;
+        require(
+            crate::files::open_identity(&saved) == displaced.identity
+                && saved.metadata()?.creation_time() == displaced.born,
+        )?;
+        let saved_id = self.evidence(&previous)?;
+        self.check_entry(state, current)?;
+        require(eligible() && regular_identity(&stage.cleanup.path) == stage.cleanup.identity)?;
+        require(
+            super::attributes(&stage.cleanup.path)?
+                .metadata()?
+                .creation_time()
+                == stage.cleanup.born,
+        )?;
+        #[cfg(test)]
+        tests::space("rename")?;
         std::fs::rename(&stage.cleanup.path, &stage.dest)?;
+        displaced.identity = None;
         let id = stage.cleanup.identity.take();
-        require(regular_identity(&stage.dest) == id)
+        // The displaced database is still open under the writer guard.
+        // Keep a durable copy as well until the new database has reopened.
+        require(regular_identity(&stage.dest) == id && readable(&stage.dest))?;
+        drop(held);
+        drop(saved);
+        self.retire_member(&previous, &saved_id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        static FULL: Cell<&'static str> = const { Cell::new("") };
+    }
+    pub(super) fn space(step: &str) -> io::Result<()> {
+        if FULL.get() == step {
+            FULL.set("");
+            return Err(io::Error::from_raw_os_error(112));
+        }
+        Ok(())
+    }
+
+    fn scratch(test: impl FnOnce(&Folder)) {
+        let dir = std::env::temp_dir().join(crate::random::token_hex(12).unwrap());
+        fs::create_dir(&dir).unwrap();
+        test(&Folder::open(&dir).unwrap());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn same_file_number_with_a_different_birth_is_preserved() {
+        scratch(|home| {
+            let mut temp = home.temporary(Path::new("note")).unwrap();
+            let path = temp.cleanup.path.clone();
+            temp.cleanup.born ^= 1;
+            drop(temp);
+            assert!(path.exists());
+        });
+    }
+
+    #[test]
+    fn full_disk_leaves_history_and_can_retry_beside_abandoned_stages() {
+        scratch(|home| {
+            let backup = Path::new("backup.sqlite");
+            let state = Path::new("state.sqlite");
+            let current = home.path.join(state);
+            let prior = home.path.join(backup);
+            let foreign = home.path.join("state.sqlite.restore-0.writing");
+            fs::write(&foreign, "foreign").unwrap();
+            fs::write(&current, "reduced").unwrap();
+            fs::write(&prior, "complete").unwrap();
+            let copy = home.evidence(backup).unwrap();
+            let original = home.evidence(state).unwrap();
+            let restore =
+                || home.restore_history(backup, state, &copy, &original, |_| true, || true);
+            for step in ["copy", "flush", "displaced", "rename"] {
+                FULL.set(step);
+                assert_eq!(restore().unwrap_err().raw_os_error(), Some(112));
+                assert_eq!(fs::read(&current).unwrap(), b"reduced");
+                assert_eq!(fs::read(&prior).unwrap(), b"complete");
+                assert_eq!(fs::read_dir(&home.path).unwrap().count(), 3);
+            }
+            restore().unwrap();
+            assert_eq!(fs::read(current).unwrap(), b"complete");
+            assert_eq!(fs::read(foreign).unwrap(), b"foreign");
+        });
+    }
+
+    #[test]
+    fn failed_reopen_retains_displaced_history() {
+        scratch(|home| {
+            let backup = Path::new("backup.sqlite");
+            let state = Path::new("state.sqlite");
+            fs::write(home.path.join(state), "reduced").unwrap();
+            fs::write(home.path.join(backup), "complete").unwrap();
+            let result = home.restore_history(
+                backup,
+                state,
+                &home.evidence(backup).unwrap(),
+                &home.evidence(state).unwrap(),
+                |path| path.ends_with(backup),
+                || true,
+            );
+            assert!(result.is_err());
+            let saved = home.path.join("state.sqlite.displaced-0");
+            assert_eq!(fs::read(saved).unwrap(), b"reduced");
+        });
     }
 }

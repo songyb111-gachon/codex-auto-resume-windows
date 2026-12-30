@@ -326,3 +326,28 @@ fn an_occupied_choice_temporary_does_not_erase_the_provisional_answer() {
         Ok(State::Interrupted(first, Some(Choice::Set)))
     );
 }
+
+#[test]
+fn reopening_preserves_unidentified_siblings() {
+    let tmp = Scratch::new();
+    tmp.put(OWNER, "");
+    let folder = tmp.folder();
+    let lock = tmp.lock();
+    let locked = lock.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let _ = Store::new(&proof, &folder).unwrap();
+    let name = format!("{PENDING}.writing");
+    tmp.put(&name, b"other program");
+    tmp.put(r"config\advanced.migrating.writing\personal", b"private");
+    let _ = Store::new(&proof, &folder).unwrap();
+    assert_eq!(
+        fs::read(tmp.path(&format!("{name}.retained"))).unwrap(),
+        b"other program"
+    );
+    assert_eq!(
+        fs::read(tmp.path(r"config\advanced.migrating.writing.retained\personal")).unwrap(),
+        b"private"
+    );
+}

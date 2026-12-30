@@ -11,3 +11,6 @@ workspace = true
 [dependencies]
 car-platform = { path = "../car-platform" }
 car-machine = { path = "../car-machine" }
+
+[dev-dependencies]
+car-store = { path = "../car-store" }
