@@ -352,7 +352,7 @@ pub fn task_item(
     let name = pyval::get(row, "name")?;
     let shown_name = match name {
         Value::Str(text)
-            if !car_machine::pytext::strip(&crate::popup::words::display_text(text)).is_empty() =>
+            if !car_machine::chars::strip(&crate::popup::words::display_text(text)).is_empty() =>
         {
             one_line(name, 120)
         }

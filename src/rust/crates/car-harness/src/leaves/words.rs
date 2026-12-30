@@ -1,8 +1,9 @@
 //! car-words' calls: the catalogs, the language choice, the direction marks and the usage sentences.
 
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::{float_repr, py_str};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
+use car_machine::scalar::{float_text, scalar_text};
 use car_words::l10n::{self, Environ};
 use car_words::words::{self, Say, Tm};
 
@@ -29,7 +30,7 @@ fn fields(value: &Value) -> Vec<(String, String)> {
             .map(|(name, each)| {
                 (
                     String::from_utf8_lossy(name.as_bytes()).into_owned(),
-                    py_str(each),
+                    scalar_text(each),
                 )
             })
             .collect(),
@@ -56,7 +57,7 @@ fn environment(value: &Value) -> impl Fn(&str) -> Option<String> {
 
 fn windows_of(value: &Value) -> impl Fn() -> Vec<String> {
     let tags: Vec<String> = match value {
-        Value::Array(items) => items.iter().map(py_str).collect(),
+        Value::Array(items) => items.iter().map(scalar_text).collect(),
         _ => Vec::new(),
     };
     move || tags.clone()
@@ -91,7 +92,7 @@ fn local_times(table: &Value) -> impl Fn(f64) -> Tm {
         _ => Vec::new(),
     };
     move |moment: f64| {
-        let key = float_repr(moment);
+        let key = float_text(moment);
         rows.iter()
             .find(|(each, _)| *each == key)
             .map_or((0, 0, 0, 0, 0), |(_, tm)| *tm)
@@ -250,7 +251,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "bidi.classes" => Ok(Value::from(bidi_classes())),
         // ui/words.py
         "words.countdown" => duration_arg(a.get(0))
-            .and_then(words::countdown)
+            .and_then(|given| words::countdown(given).map_err(FaultKind::class))
             .map(Value::from),
         "words.age" => (|| {
             let locale = a.text(1)?;
@@ -269,8 +270,12 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             };
             Ok(Value::from(words::window_name(a.get(0), &say as Say)))
         })(),
-        "words.share" => words::share(a.get(0)).map(Value::Int),
-        "words.left" => words::left(a.get(0)).map(Value::from),
+        "words.share" => words::share(a.get(0))
+            .map(Value::Int)
+            .map_err(FaultKind::class),
+        "words.left" => words::left(a.get(0))
+            .map(Value::from)
+            .map_err(FaultKind::class),
         "words.clock_time" => (|| {
             let (moment, today) = (tm(a.get(0))?, tm(a.get(1))?);
             Ok(Value::from(words::clock_time(moment, today)))
@@ -292,9 +297,11 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             if name == "words.usage_windows" {
                 words::usage_windows(a.get(0), &say as Say, a.get(3), &local, &keep)
                     .map(Value::from)
+                    .map_err(FaultKind::class)
             } else {
                 words::usage_line(a.get(0), &say as Say, a.get(3), &local, &keep)
                     .map(|found| found.map_or(Value::Null, Value::from))
+                    .map_err(FaultKind::class)
             }
         })(),
         _ => return None,

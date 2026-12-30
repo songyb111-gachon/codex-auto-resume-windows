@@ -3,6 +3,7 @@
 
 use car_machine::compat::loads;
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 use car_words::words::{countdown, left, share, usage_line};
 use car_words::{l10n, words};
 
@@ -12,8 +13,8 @@ fn hold(title: &str, now: &[String], then: &str) {
     assert!(now == then, "{title}:\n{}\n", now.join("\n"));
 }
 
-fn said<T: ToString>(answer: Result<T, &'static str>) -> String {
-    answer.map_or_else(str::to_owned, |each| each.to_string())
+fn said<T: ToString>(answer: Result<T, FaultKind>) -> String {
+    answer.map_or_else(|why| why.class().to_owned(), |each| each.to_string())
 }
 
 const VALUES: &[&str] = &[
@@ -87,7 +88,7 @@ fn a_reading_is_said_or_refused_as_before() {
     .iter()
     .map(|text| {
         let line = usage_line(&loads(text).unwrap(), &say, &Value::from(10), &local, &|time| format!("<{time}>"));
-        format!("{text} | {}", line.map_or_else(str::to_owned, |each| each.unwrap_or("-".into())))
+        format!("{text} | {}", line.map_or_else(|why| why.class().to_owned(), |each| each.unwrap_or("-".into())))
     })
     .collect();
     hold("readings", &now, READINGS);

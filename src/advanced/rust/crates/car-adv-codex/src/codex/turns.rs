@@ -82,7 +82,7 @@ pub fn unavailable(reason: &str) -> Failure {
 /// `str.isalpha()` of a whole text: every code point a letter of Python's Unicode database, and at least one
 /// (car-machine's, the one table both editions read).
 pub fn is_alpha(text: &str) -> bool {
-    car_machine::pytext::is_alpha(text)
+    car_machine::chars::is_alpha(text)
 }
 
 /// A shared handle on car-policy's `Os` (car-codex's `PolicyOs` in the product).

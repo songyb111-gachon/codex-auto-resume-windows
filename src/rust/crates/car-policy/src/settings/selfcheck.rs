@@ -5,8 +5,8 @@
 
 use car_machine::domain::public;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::to_float;
 use car_machine::pyval::{self, Py};
+use car_machine::scalar::number_of;
 use car_machine::vocab_gen::domain_public as table;
 
 use crate::classify::failures;
@@ -45,7 +45,7 @@ pub fn self_check(value: &Value, started_at: &Value) -> Py<Value> {
     let Some(written) = note.get("started_at").filter(numeric) else {
         return Ok(Value::Null);
     };
-    let started = to_float(started_at)?;
+    let started = number_of(started_at)?;
     if !pyval::eq(written, &Value::Float(started)) {
         return Ok(Value::Null);
     }

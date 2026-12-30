@@ -43,7 +43,8 @@ pub(super) fn location(
             // This limit is for a new location. An older installation
             // still needs verify-home, repair and its uninstaller.
             let os = car_config::Os::here(false, std::sync::Arc::new(car_control::host::Probe));
-            if car_config::Paths::new(Some(&home), "", env, os).and_then(|paths| paths.owns_home())
+            if car_config::Paths::new(Some(&home), "", env, os)
+                .and_then(|paths| Ok(paths.owns_home()?))
                 != Ok(true)
             {
                 return Err(CliError(super::NO_HOME.to_owned()));

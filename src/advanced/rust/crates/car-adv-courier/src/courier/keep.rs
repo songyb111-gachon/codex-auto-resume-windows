@@ -93,7 +93,7 @@ pub fn chat_label(chat: &Value) -> Option<String> {
             .code_points()
             .map(|point| char::from_u32(point).unwrap_or('\u{FFFD}'))
             .collect();
-        !car_machine::pytext::strip(&points).is_empty()
+        !car_machine::chars::strip(&points).is_empty()
     });
     let found = match title {
         Some(title) => title,
@@ -109,7 +109,7 @@ pub fn chat_label(chat: &Value) -> Option<String> {
         .filter(|point| car_codex::labels::is_printable(*point))
         .filter_map(char::from_u32)
         .collect();
-    let cut: String = car_machine::pytext::strip(&kept)
+    let cut: String = car_machine::chars::strip(&kept)
         .chars()
         .take(MAX_CHAT_NAME)
         .collect();

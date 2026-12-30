@@ -216,7 +216,7 @@ pub fn send(
     let Some(event_value) = row.get("event") else {
         return Err(Failure::raised("KeyError"));
     };
-    let event = car_machine::pytext::py_str(event_value);
+    let event = car_machine::scalar::scalar_text(event_value);
     let (category, task, at) = (get("category"), get("alias"), get("at"));
     let text = lines(&event, &category, &task, &at, &seams.words)?.join("\n");
     match channel {
@@ -302,7 +302,7 @@ pub fn mail(
     let field = |key: &str| match settings {
         Value::Object(map) => map
             .get(key)
-            .map(car_machine::pytext::py_str)
+            .map(car_machine::scalar::scalar_text)
             .unwrap_or_default(),
         _ => String::new(),
     };
@@ -423,7 +423,7 @@ pub fn drain_while(
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     let turned_on = || {
@@ -441,14 +441,14 @@ pub fn drain_while(
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     for channel in outbox::spent(state, now)? {
         counted(
             runtime,
             CAPABILITY,
-            &format!("dropped_{}", car_machine::pytext::py_str(&channel)),
+            &format!("dropped_{}", car_machine::scalar::scalar_text(&channel)),
         )?;
     }
     // turned off and on again counts as off: what waited then is dropped by the next pass (`outbox::stale`)
@@ -465,7 +465,7 @@ pub fn drain_while(
         if !on() || !go_on() || already + sent >= outbox::HOURLY {
             break;
         }
-        let channel = car_machine::pytext::py_str(sql::get(&row, "channel"));
+        let channel = car_machine::scalar::scalar_text(sql::get(&row, "channel"));
         let item = sql::get(&row, "item_id").clone();
         let options = state.options(&string(CAPABILITY))?;
         if !sql::py_eq(sql::get(&options, &channel), &int(ON)) {

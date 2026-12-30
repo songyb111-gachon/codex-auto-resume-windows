@@ -2,6 +2,7 @@
 
 use car_config::logbook::{Clock, Logbook, format_local, render, skipped, tail};
 use car_machine::compat::loads;
+use car_machine::lax::FaultKind;
 
 struct Tokyo;
 impl Clock for Tokyo {
@@ -53,8 +54,11 @@ fn a_line_is_rendered_as_before() {
     let mut now = Vec::new();
     for text in VALUES {
         let value = loads(text).unwrap();
-        let shown = |answer: Result<String, &'static str>| {
-            answer.map_or_else(str::to_owned, |line| line.escape_default().to_string())
+        let shown = |answer: Result<String, FaultKind>| {
+            answer.map_or_else(
+                |why| why.class().to_owned(),
+                |line| line.escape_default().to_string(),
+            )
         };
         now.push(format!("{text} time | {}", format_local(&value, &Tokyo)));
         now.push(format!(
@@ -109,7 +113,7 @@ fn the_file_holds_the_bytes_it_held_and_is_read_back() {
             &loads("null").unwrap(),
             &Tokyo
         ),
-        Err("TypeError")
+        Err(FaultKind::WrongKind)
     );
     drop(log);
     hold(

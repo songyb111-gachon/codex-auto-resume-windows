@@ -6,8 +6,8 @@ use car_machine::json::{
     Value::{Bool, Float, Int, Null, Object},
 };
 use car_machine::lax::FaultKind;
-use car_machine::pytext::to_float;
 use car_machine::pyval;
+use car_machine::scalar::number_of;
 use car_machine::vocab_gen::domain_public::SELF_CHECK_FORMAT;
 
 use super::failures::tag_shape;
@@ -180,7 +180,7 @@ impl<'a> SelfCheckView<'a> {
             return Ok(None);
         };
         // Only the caller's start is rounded. Of these two numeric kinds only a huge integer can fail.
-        let mine = to_float(started_at).map_err(|_| FaultKind::NumberOverflow)?;
+        let mine = number_of(started_at).map_err(|_| FaultKind::NumberOverflow)?;
         if !pyval::eq(theirs, &Float(mine)) {
             return Ok(None);
         }

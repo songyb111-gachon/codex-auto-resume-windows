@@ -11,7 +11,7 @@ pub type Stamp = Option<(std::time::SystemTime, u64)>;
 
 fn unavailable(error: std::io::Error) -> SettingsError {
     SettingsError::Unreadable {
-        reason: os_error_class(&error).to_owned(),
+        reason: FileFault::of(&error).class().to_owned(),
         transient: true,
     }
 }
@@ -56,7 +56,7 @@ impl Settings {
     }
 
     pub fn read_stamped(os: &dyn Os, path: &Path) -> Result<(Self, Stamp), SettingsError> {
-        read_open(os, path, false, |p| car_machine::pyfile::open(p))
+        read_open(os, path, false, |p| car_machine::files::open(p))
     }
 
     /// Display may fall back to defaults for an unreadable file.
@@ -68,11 +68,11 @@ impl Settings {
     }
 
     pub fn kept(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
-        read_open(os, path, true, |p| car_machine::pyfile::open(p)).map(|(settings, _)| settings)
+        read_open(os, path, true, |p| car_machine::files::open(p)).map(|(settings, _)| settings)
     }
 
     pub fn read_for_power(os: &dyn Os, path: &Path) -> Result<Self, SettingsError> {
-        read_checked(os, path, true, true, |p| car_machine::pyfile::open(p))
+        read_checked(os, path, true, true, |p| car_machine::files::open(p))
             .map(|(settings, _)| settings)
     }
 }
@@ -241,7 +241,7 @@ mod read_tests {
             let mut data = br#"{"observe_only":false}"#.to_vec();
             data.resize(MAX_SETTINGS_BYTES as usize + 1, b' ');
             std::fs::write(path, data)?;
-            car_machine::pyfile::open(path)
+            car_machine::files::open(path)
         });
         std::fs::remove_file(&path).unwrap();
         assert!(

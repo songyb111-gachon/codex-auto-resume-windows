@@ -53,13 +53,21 @@ fn a_runtime_json_past_the_reader_s_depth_leaves_owns_home() {
         let named = paths.home.replace('\\', "\\\\");
         for levels in [20_000_usize, 40_000] {
             write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
-            assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} levels");
+            assert_eq!(
+                paths.owns_home(),
+                Err(FaultKind::NestingLimit),
+                "{levels} levels"
+            );
             write(&format!(
                 "{{\"home\": \"{named}\", \"x\": {}1{}}}",
                 "{\"a\": ".repeat(levels),
                 "}".repeat(levels)
             ));
-            assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} objects");
+            assert_eq!(
+                paths.owns_home(),
+                Err(FaultKind::NestingLimit),
+                "{levels} objects"
+            );
         }
         // Below the limit the file is read: ours where it names this home, not ours where it does not or is no object.
         let nested = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));

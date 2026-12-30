@@ -4,7 +4,7 @@ use super::*;
 
 /// `str.split()` of a Python text: on runs of Unicode white space.
 pub(super) fn py_split(text: &str) -> Vec<&str> {
-    text.split(car_machine::pytext::is_space)
+    text.split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect()
 }
@@ -49,7 +49,7 @@ pub fn parse(text: &Value) -> (Option<&'static str>, Option<String>) {
         return (None, None);
     }
     let text = address::text_of(text).unwrap_or_default();
-    let words = py_split(car_machine::pytext::strip(&text));
+    let words = py_split(car_machine::chars::strip(&text));
     let Some(first) = words.first() else {
         return (None, None);
     };

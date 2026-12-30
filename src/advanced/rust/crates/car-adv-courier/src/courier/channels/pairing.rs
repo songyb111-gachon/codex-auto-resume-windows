@@ -69,7 +69,7 @@ fn read_codes(
                 _ => Map::new(),
             };
             let text = match message.get("text") {
-                Some(Value::Str(text)) => car_machine::pytext::strip(
+                Some(Value::Str(text)) => car_machine::chars::strip(
                     &as_text(&Value::Str(text.clone())).unwrap_or_default(),
                 )
                 .to_owned(),
@@ -87,7 +87,7 @@ fn read_codes(
             }
             if sql::py_eq(&Value::from(keep::digest(&text)), digest) {
                 // the name kept is the old chat's: it goes with it, and the new one's is written where it has one
-                let id = car_machine::pytext::py_str(&chat);
+                let id = car_machine::scalar::scalar_text(&chat);
                 let own = [(keep::CHAT_NAME, None)];
                 match keep::change(secrets, ("telegram_chat", &id), &own) {
                     Ok(before) => {

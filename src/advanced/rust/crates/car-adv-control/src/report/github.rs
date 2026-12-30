@@ -23,7 +23,8 @@ use std::sync::Arc;
 use car_config::winpath;
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::{decimal_value, is_space, py_str, strip};
+use car_machine::chars::{decimal_value, is_space, strip};
+use car_machine::scalar::{scalar_text};
 use car_platform::spawn::{Child, Spawn, SpawnError, Stream, SystemStarter};
 use car_policy::settings::os::Os;
 
@@ -423,7 +424,7 @@ pub fn destination(codex_version: &Value, login: &Value) -> Gh<(String, String)>
         "{BRANCH_PREFIX}{}",
         file.strip_suffix(".json").unwrap_or(&file)
     );
-    Ok((format!("{COMMUNITY}/{}/{file}", py_str(login)), branch))
+    Ok((format!("{COMMUNITY}/{}/{file}", scalar_text(login)), branch))
 }
 
 /// `GhSession`: gh, by its full path, pinned to github.com, never prompting, each call in the job.

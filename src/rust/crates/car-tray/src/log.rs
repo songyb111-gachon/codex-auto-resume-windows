@@ -40,7 +40,7 @@ fn append(bytes: &[u8], line: &str) -> String {
 }
 pub fn note(home: &Path, line: &str) {
     let _lock = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(file) = car_machine::pyfile::log_path(home, "launcher.log") else {
+    let Some(file) = car_machine::files::log_path(home, "launcher.log") else {
         return;
     };
     let bytes = match fs::read(&file) {
@@ -51,7 +51,7 @@ pub fn note(home: &Path, line: &str) {
     let _ = fs::write(file, append(&bytes, &(stamp() + line)));
 }
 pub fn complain(home: &Path, line: &str) {
-    let Some(file) = car_machine::pyfile::log_path(home, "errors.log") else {
+    let Some(file) = car_machine::files::log_path(home, "errors.log") else {
         return;
     };
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(file) {

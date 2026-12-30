@@ -7,7 +7,8 @@
 
 use std::collections::BTreeMap;
 
-use car_machine::pytext;
+use car_machine::chars;
+use car_machine::scalar;
 
 /// What an action does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,7 +206,7 @@ fn partition(text: &str) -> (String, Option<String>, Option<String>) {
 fn negative_number(text: &str) -> bool {
     text.strip_prefix('-').is_some_and(|rest| {
         let rest = rest.strip_prefix('.').unwrap_or(rest);
-        rest.chars().next().is_some_and(pytext::is_digit)
+        rest.chars().next().is_some_and(chars::is_digit)
     })
 }
 
@@ -318,7 +319,7 @@ fn argument_error(action: Option<&Action>, message: String) -> String {
 fn value_of(action: &Action, text: &str) -> Result<Got, String> {
     let got = match action.ty {
         Ty::Str => Got::Text(text.to_owned()),
-        Ty::Int => match pytext::parse_int(text, 10) {
+        Ty::Int => match scalar::parse_int(text, 10) {
             Some(parsed) => Got::Int(int_text(text, parsed)),
             None => {
                 return Err(argument_error(
@@ -327,7 +328,7 @@ fn value_of(action: &Action, text: &str) -> Result<Got, String> {
                 ));
             }
         },
-        Ty::Float => match pytext::float_from_text(text) {
+        Ty::Float => match scalar::number_from_text(text) {
             Ok(x) => Got::Float(x),
             Err(_) => {
                 return Err(argument_error(
@@ -341,7 +342,7 @@ fn value_of(action: &Action, text: &str) -> Result<Got, String> {
         let shown = match &got {
             Got::Text(text) => text.clone(),
             Got::Int(text) => text.clone(),
-            Got::Float(x) => car_machine::pytext::float_repr(*x),
+            Got::Float(x) => car_machine::scalar::float_text(*x),
             _ => String::new(),
         };
         if !choices.contains(&shown.as_str()) {
@@ -363,15 +364,15 @@ fn value_of(action: &Action, text: &str) -> Result<Got, String> {
 }
 
 /// `str(int(text))`: the sign and the digits, any size.
-fn int_text(text: &str, parsed: pytext::Parsed) -> String {
+fn int_text(text: &str, parsed: scalar::Parsed) -> String {
     let sign = if parsed.negative { "-" } else { "" };
     match parsed.magnitude {
         Some(0) => "0".to_owned(),
         Some(magnitude) => format!("{sign}{magnitude}"),
         None => {
-            let digits: String = pytext::strip(text)
+            let digits: String = chars::strip(text)
                 .chars()
-                .filter_map(pytext::decimal_value)
+                .filter_map(chars::decimal_value)
                 .map(|digit| char::from_digit(digit, 10).unwrap_or('0'))
                 .collect();
             format!("{sign}{}", digits.trim_start_matches('0'))

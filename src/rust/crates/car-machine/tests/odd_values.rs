@@ -5,7 +5,7 @@
 use car_machine::domain::record::Record;
 use car_machine::json::{self, Error, Int, Options, Str, Value};
 use car_machine::lax::{Lax, Number};
-use car_machine::{compat, pybytes, pyval};
+use car_machine::{blob, compat, pyval};
 
 #[test]
 fn optional_column_and_mapping_lookup_distinguish_presence_from_kind() {
@@ -111,7 +111,7 @@ fn blob_cells_keep_their_marker_and_do_not_decode_as_text() {
         let cell = json::from_str(input).unwrap();
         let row = Record::from_row([(Str::lit("note"), cell)].into_iter().collect());
         assert!(row.text("note").is_odd(), "{case}");
-        assert_eq!(pybytes::blob_bytes(row.field("note")), bytes, "{case}");
+        assert_eq!(blob::blob_bytes(row.field("note")), bytes, "{case}");
         assert_eq!(
             json::to_string(row.field("note"), &Options::wire()).unwrap(),
             wire,

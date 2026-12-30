@@ -353,8 +353,8 @@ impl config::Home for ConfigHome {
             car_config::paths::EnsureError::Config(refused) => {
                 config::ConfigFailure::ConfigError(Str::from(refused.0))
             }
-            car_config::paths::EnsureError::Os { class, .. } => {
-                config::ConfigFailure::Raised(class)
+            car_config::paths::EnsureError::Os { fault, .. } => {
+                config::ConfigFailure::Raised(fault.class())
             }
         })
     }

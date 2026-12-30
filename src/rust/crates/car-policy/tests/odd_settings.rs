@@ -129,7 +129,7 @@ impl Os for Paths {
         assert_eq!(from.parent(), to.parent());
         assert_eq!(to.file_name().unwrap(), "settings.json");
         self.0.borrow_mut().push("replace".into());
-        car_machine::pyfile::replace(from, to)
+        car_machine::files::replace(from, to)
     }
 }
 

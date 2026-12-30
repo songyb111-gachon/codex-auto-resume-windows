@@ -5,8 +5,8 @@
 
 use car_machine::domain::public;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::to_float;
 use car_machine::pyval::Py;
+use car_machine::scalar::number_of;
 
 use super::vocab_gen::demo as words;
 
@@ -25,7 +25,7 @@ fn object(pairs: Vec<(&str, Value)>) -> Value {
 
 /// `detail(now)`: the made-up interruption a demo card is built from.
 pub fn detail(now: &Value) -> Py<Value> {
-    let now = to_float(now)?;
+    let now = number_of(now)?;
     Ok(object(vec![
         ("thread_id", Value::from(DEMO_THREAD)),
         ("interruption_id", Value::from(DEMO_KEY)),
@@ -96,7 +96,7 @@ fn row(record: &Value) -> Py<Value> {
 /// `rows(now)`: the demo as the Dashboard plays it - its countdown, the made-up task on Pending, and the entry History
 /// shows once the countdown has run out. A pure function of `now`.
 pub fn rows(now: &Value) -> Py<Value> {
-    let now = to_float(now)?;
+    let now = number_of(now)?;
     let due = now + DEMO_SECONDS as f64;
     let mut waiting = Map::new();
     waiting.insert(Str::lit("state"), Value::from("waiting_reset"));

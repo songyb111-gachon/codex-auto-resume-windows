@@ -7,8 +7,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext::py_str;
 use car_machine::pyval;
+use car_machine::scalar::scalar_text;
 use car_policy::classify::projects;
 use car_policy::plug::{Answer, EXTRA, Surface};
 use car_policy::settings::{homefind, homes, is_custom_text};
@@ -47,7 +47,7 @@ fn put(map: &mut Map, name: &str, value: Value) {
 /// across the port (only its class is), so it is empty.
 fn said(failure: &Failure) -> String {
     match failure {
-        Failure::Control(error) => py_str(&Value::Str(error.message.clone())),
+        Failure::Control(error) => scalar_text(&Value::Str(error.message.clone())),
         Failure::Other(_) => String::new(),
     }
 }

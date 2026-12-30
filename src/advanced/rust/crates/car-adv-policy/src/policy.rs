@@ -12,7 +12,7 @@
 
 use std::collections::BTreeSet;
 
-use car_machine::pytext::is_space;
+use car_machine::chars::is_space;
 use car_platform::registry::{
     KEY_READ, Open, RegError, Registry, Root, TYPE_EXPAND_SZ, TYPE_SZ, Value,
 };

@@ -48,7 +48,7 @@ fn list(map: &Map, key: &str) -> Vec<Value> {
 }
 
 fn number(value: &Value) -> f64 {
-    car_machine::pytext::to_float(value).unwrap_or(0.0)
+    car_machine::scalar::number_of(value).unwrap_or(0.0)
 }
 
 /// A scripted answer: `{"raise": class}` or the value.

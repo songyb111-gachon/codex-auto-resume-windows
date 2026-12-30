@@ -4,7 +4,7 @@
 
 Python text answers by its own Unicode database, which Rust's `char` does not match exactly (`str.isspace`
 is true of U+001C..U+001F, `d` and `int()` take every decimal digit of every script, `unicodedata.bidirectional`
-is Unicode 15.1 or 16 by the interpreter). The ports (car-machine's `pytext`, car-words' bidi) therefore
+is Unicode 15.1 or 16 by the interpreter). The ports (car-machine's `chars`, car-words' bidi) therefore
 read tables made here, and the diffs (diffs_leaves_machine, diffs_leaves_words) ask both sides about every
 one of the 1,114,112 code points, so a table that goes stale fails a test.
 

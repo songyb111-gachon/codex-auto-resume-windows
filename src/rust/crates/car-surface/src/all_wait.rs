@@ -26,11 +26,16 @@ pub fn line(locale: &str, cell: &Map, now: i64) -> Option<Line> {
     let count = integer("count").filter(|n| (0..1_000_000).contains(n))?;
     let since = integer("since").filter(|n| *n >= 0)?;
     let elapsed = now.saturating_sub(since).max(0);
-    let say =
-        |k: &str, n: i64| l10n::text(k, locale, &[("n", l10n::embedded(&Value::from(n), locale))]);
+    let say = |k: &str, n: i64| {
+        l10n::text(
+            k,
+            locale,
+            &[("n", l10n::embedded_text(&n.to_string(), locale))],
+        )
+    };
     let waiting = if cause == "conversation_unreadable" {
         let title = say("pending.col_conversation", 0)?;
-        let n = l10n::embedded(&Value::from(count), locale);
+        let n = l10n::embedded_text(&count.to_string(), locale);
         format!("{title} · {n}")
     } else if count == 0 {
         say("activity.attention", 0)?

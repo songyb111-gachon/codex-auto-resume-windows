@@ -2,12 +2,13 @@
 //! an identifier or a sentence holds must not move when the routines behind it do. `number_text.rs` holds the readers'
 //! edges against the reference interpreter; this table holds the writers and the readers together.
 
+use car_machine::blob::{blob, blob_bytes};
+use car_machine::chars::{decimal_value, is_alpha, is_digit, is_space, split, strip};
 use car_machine::compat::loads;
-use car_machine::pybytes::{blob, blob_bytes};
-use car_machine::pyfile;
-use car_machine::pytext::{
-    decimal_value, float_from_text, float_hex, float_repr, is_alpha, is_digit, is_space, parse_int,
-    py_str, split, strip, to_float,
+use car_machine::files;
+use car_machine::lax::FaultKind;
+use car_machine::scalar::{
+    float_hex, float_text, number_from_text, number_of, parse_int, scalar_text,
 };
 
 fn hold(title: &str, now: &[String], then: &str) {
@@ -25,9 +26,9 @@ fn a_text_is_read_as_before() {
                 .map_or(format!("{sign}big"), |n| format!("{sign}{n}"))
         })
     };
-    let real = |text: &str| match float_from_text(text) {
+    let real = |text: &str| match number_from_text(text) {
         Ok(x) => float_hex(x),
-        Err(why) => why.to_owned(),
+        Err(why) => why.class().to_owned(),
     };
     let huge = "9".repeat(40);
     let now: Vec<String> = [
@@ -127,19 +128,19 @@ fn a_value_is_written_as_before() {
     .iter()
     .map(|text| {
         let value = loads(text).unwrap();
-        let number = match to_float(&value) {
-            Ok(x) => format!("{} {}", float_repr(x), float_hex(x)),
-            Err(why) => why.to_owned(),
+        let number = match number_of(&value) {
+            Ok(x) => format!("{} {}", float_text(x), float_hex(x)),
+            Err(why) => why.class().to_owned(),
         };
         format!(
             "{text} | {} | {number}",
-            py_str(&value).escape_unicode_short()
+            scalar_text(&value).escape_unicode_short()
         )
     })
     .collect();
     hold("values", &now, VALUES);
     let past = loads(&"9".repeat(400)).unwrap();
-    assert_eq!(to_float(&past), Err("OverflowError"));
+    assert_eq!(number_of(&past), Err(FaultKind::NumberOverflow));
 }
 
 #[test]
@@ -178,7 +179,7 @@ fn a_blob_is_carried_as_before() {
 fn a_refused_file_call_has_the_word_it_had() {
     let mut now: Vec<String> = Vec::new();
     for code in 0..=1300 {
-        let word = pyfile::os_error_class(&std::io::Error::from_raw_os_error(code));
+        let word = files::FileFault::of(&std::io::Error::from_raw_os_error(code)).class();
         if word != "OSError" {
             now.push(format!("{code} {word}"));
         }
@@ -190,7 +191,10 @@ fn a_refused_file_call_has_the_word_it_had() {
         std::io::ErrorKind::BrokenPipe,
         std::io::ErrorKind::InvalidData,
     ] {
-        now.push(format!("{kind:?} {}", pyfile::os_error_class(&kind.into())));
+        now.push(format!(
+            "{kind:?} {}",
+            files::FileFault::of(&kind.into()).class()
+        ));
     }
     hold("refusals", &now, REFUSALS);
 }
@@ -209,13 +213,13 @@ fn a_file_keeps_its_bytes() {
         "\u{ac00}\u{e9}\u{1f600}\n".as_bytes(),
         b"\xED\xA0\x80\xFF\x00",
     ] {
-        pyfile::write(&path, bytes).unwrap();
+        files::write(&path, bytes).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
-        assert_eq!(pyfile::read(&path).unwrap(), bytes);
+        assert_eq!(files::read(&path).unwrap(), bytes);
     }
-    pyfile::mark(&folder).unwrap();
+    files::mark(&folder).unwrap();
     assert_eq!(
-        std::fs::read(folder.join(pyfile::OWNER_MARKER)).unwrap(),
+        std::fs::read(folder.join(files::OWNER_MARKER)).unwrap(),
         b"Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\r\n"
     );
     std::fs::remove_dir_all(&folder).unwrap();

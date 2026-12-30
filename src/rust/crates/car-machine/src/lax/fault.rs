@@ -84,6 +84,13 @@ impl<S: AsRef<str>> Class<S> {
     }
 }
 
+/// Where a boundary still answers with the word alone, `?` gives it the word.
+impl From<FaultKind> for &'static str {
+    fn from(kind: FaultKind) -> Self {
+        kind.class()
+    }
+}
+
 /// The decisions available before a database operation is translated to a public refusal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DatabaseCause {

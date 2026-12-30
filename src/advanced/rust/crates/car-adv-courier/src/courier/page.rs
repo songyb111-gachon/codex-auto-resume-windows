@@ -65,7 +65,7 @@ pub fn render(catalog: &Map, locale: &Value) -> Result<Vec<u8>, ()> {
         };
         words.insert(Str::from(name), value);
     }
-    let title = car_machine::pytext::py_str(words.get("title").unwrap_or(&Value::Null));
+    let title = car_machine::scalar::scalar_text(words.get("title").unwrap_or(&Value::Null));
     let script = to_string(&Value::Object(words), &Options::new())
         .map_err(|_| ())?
         .replace('<', "\\u003c")

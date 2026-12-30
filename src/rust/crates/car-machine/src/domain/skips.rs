@@ -2,7 +2,7 @@
 //! [`crate::vocab_gen::domain_skips`]; `kind` is the one function.
 
 use crate::json::Value;
-use crate::pytext::py_str;
+use crate::scalar::scalar_text;
 
 /// Whether `repr(value)` of a list or a dict holds the word: some text nested in it does, whatever else it holds.
 fn nested_subagent(value: &Value) -> bool {
@@ -34,7 +34,7 @@ pub fn kind(value: &Value) -> String {
             }
             .into();
         }
-        other => py_str(other),
+        other => scalar_text(other),
     };
     if word.to_lowercase().contains("subagent") {
         return "subagent".into();

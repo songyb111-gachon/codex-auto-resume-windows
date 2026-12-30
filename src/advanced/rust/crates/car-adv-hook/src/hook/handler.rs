@@ -292,7 +292,7 @@ fn negative_number(text: &str) -> bool {
     };
     let digits = |part: &str| {
         part.chars()
-            .all(|each| car_machine::pytext::decimal_value(each).is_some())
+            .all(|each| car_machine::chars::decimal_value(each).is_some())
     };
     match rest.split_once('.') {
         None => !rest.is_empty() && digits(rest),

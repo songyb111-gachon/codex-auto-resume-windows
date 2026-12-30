@@ -25,9 +25,9 @@ pub trait Os {
     fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str>;
     /// `os.replace(from, to)`: MoveFileExW(MOVEFILE_REPLACE_EXISTING) alone, so a target another handle holds open
     /// is refused (PermissionError 5); the binaries hand car-platform's `files::replace` in. The default is
-    /// car-machine's std-only `pyfile::replace`, which refuses a held target the same way.
+    /// car-machine's std-only `files::replace`, which refuses a held target the same way.
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        car_machine::pyfile::replace(from, to)
+        car_machine::files::replace(from, to)
     }
 }
 

@@ -30,8 +30,8 @@ impl Os for Writer {
         if self.interleave {
             // The second save, another program's, comes after the first has read and before its atomic replace: here,
             // where the file is held. It is under way before this one goes on, and waits for it.
-            let held = car_machine::pyfile::sole(&lock_of(to)).unwrap_err();
-            assert_eq!(held.raw_os_error(), Some(car_machine::pyfile::IN_USE));
+            let held = car_machine::files::sole(&lock_of(to)).unwrap_err();
+            assert_eq!(held.raw_os_error(), Some(car_machine::files::IN_USE));
             let (to, (told, done)) = (to.to_path_buf(), std::sync::mpsc::channel());
             *self.second.lock().unwrap() = Some(std::thread::spawn(move || {
                 let changes = loads(r#"{"observe_only":true}"#).unwrap();
@@ -43,7 +43,7 @@ impl Os for Writer {
             let early = done.recv_timeout(std::time::Duration::from_millis(500));
             assert!(early.is_err(), "saved while the file was held");
         }
-        car_machine::pyfile::replace(from, to)
+        car_machine::files::replace(from, to)
     }
 }
 
@@ -103,7 +103,7 @@ fn observe_only_is_written_as_the_file_says_it_while_the_file_is_held() {
     let before = settings::defaults();
     let policy = settings::managed::Managed::default();
     let said = settings::observed(&Writer::default(), &path, &policy, &before, |on| {
-        let held = car_machine::pyfile::sole(&lock_of(&path)).unwrap_err();
+        let held = car_machine::files::sole(&lock_of(&path)).unwrap_err();
         (on, held.raw_os_error())
     });
     std::fs::write(&path, "not a setting").unwrap();
@@ -111,7 +111,7 @@ fn observe_only_is_written_as_the_file_says_it_while_the_file_is_held() {
     known.insert("observe_only".into(), Value::Bool(true));
     let unread = settings::observed(&Writer::default(), &path, &policy, &known, |on| on);
     std::fs::remove_dir_all(dir).unwrap();
-    assert_eq!(said, (true, Some(car_machine::pyfile::IN_USE)));
+    assert_eq!(said, (true, Some(car_machine::files::IN_USE)));
     assert!(unread, "a file that cannot be read changes nothing");
 }
 

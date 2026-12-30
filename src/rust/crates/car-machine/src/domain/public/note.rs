@@ -238,7 +238,7 @@ pub fn self_check_note_with_label(
 ) -> Result<Value, &'static str> {
     // Existing callers supply arbitrary details. Only the start and blocking
     // word are interpreted, and only a null label is omitted.
-    let started_at = to_float(started_at)?;
+    let started_at = number_of(started_at)?;
     Ok(SelfCheckNote {
         blocked: text(word).and_then(Blocked::parse),
         unknown_error: Some(UnknownError(unknown)),

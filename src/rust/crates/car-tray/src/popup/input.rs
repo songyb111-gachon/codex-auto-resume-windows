@@ -313,7 +313,7 @@ impl Model {
             let reason = if e == &Value::Null {
                 car_machine::lax::FaultKind::Runtime.class().into()
             } else {
-                car_machine::pytext::py_str(e)
+                car_machine::scalar::scalar_text(e)
             };
             Some(format!("tray popup {kind} failed ({reason})"))
         }

@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use car_machine::{hash, pyfile};
+use car_machine::{files, hash};
 use rusqlite::Connection;
 
 use super::{USAGE_BY_RESCAN, USAGE_BY_RETRY, read_ascii};
@@ -42,14 +42,14 @@ pub(crate) struct Request {
 impl Request {
     pub(super) fn read(path: &Path, key: &str) -> Option<Self> {
         let bytes = read_ascii(path)?;
-        let source = if car_machine::pytext::split(&bytes).nth(1) == Some(USAGE_BY_RESCAN) {
+        let source = if car_machine::chars::split(&bytes).nth(1) == Some(USAGE_BY_RESCAN) {
             USAGE_BY_RESCAN
         } else {
             USAGE_BY_RETRY
         };
-        let at = car_machine::pytext::split(&bytes)
+        let at = car_machine::chars::split(&bytes)
             .next()
-            .and_then(|word| car_machine::pytext::float_from_text(word).ok())
+            .and_then(|word| car_machine::scalar::number_from_text(word).ok())
             .unwrap_or(0.0);
         Some(Self {
             at,
@@ -65,7 +65,7 @@ impl Request {
             && let Some(current) = Self::read(&path, &self.key)
             && current.fingerprint == self.fingerprint
         {
-            let _ = pyfile::unlink(path);
+            let _ = files::unlink(path);
         }
     }
 }
@@ -95,7 +95,7 @@ impl Store {
             return Ok(());
         }
         let db = Connection::open_with_flags(
-            pyfile::extended(&path),
+            files::extended(&path),
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?;
         db.busy_timeout(std::time::Duration::ZERO)?;
@@ -129,7 +129,7 @@ impl Store {
             }
             let request = Request::read(&file, &key).ok_or_else(refused)?;
             if request.fingerprint == row.get::<_, String>(1)? {
-                pyfile::unlink(file).map_err(|_| refused())?;
+                files::unlink(file).map_err(|_| refused())?;
             }
         }
         Ok(())
@@ -231,13 +231,13 @@ impl Store {
         write: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {
         self.open_connection()?;
-        let path = pyfile::extended(path);
+        let path = files::extended(path);
         let name = path
             .to_str()
             .ok_or_else(|| Error::store("Invalid state path"))?;
         // Use a separate connection so no failed detach can block later writes.
         let db = Connection::open_with_flags(
-            pyfile::extended(&self.path),
+            files::extended(&self.path),
             rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
         )?;
         db.busy_timeout(std::time::Duration::ZERO)?;
