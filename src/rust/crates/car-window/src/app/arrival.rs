@@ -193,7 +193,10 @@ impl Arrival {
             1 => "status.aside_count_one",
             _ => "status.aside_count_many",
         };
-        let text = word(locale, key).replace("{n}", &car_words::l10n::embedded(&n.into(), locale));
+        let text = word(locale, key).replace(
+            "{n}",
+            &car_words::l10n::embedded_text(&n.to_string(), locale),
+        );
         self.aside = Some((self.count_after.max(now.as_millis() as u64), text))
     }
     pub(super) fn update(

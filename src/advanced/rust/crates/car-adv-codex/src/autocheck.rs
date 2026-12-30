@@ -516,7 +516,7 @@ pub fn read_record(advanced_dir: &Path) -> Py<Option<Value>> {
     if found.len() > MAX_BYTES {
         return Ok(None);
     }
-    let Ok(raw) = car_machine::pyfile::read(&path) else {
+    let Ok(raw) = car_machine::files::read(&path) else {
         return Ok(None);
     };
     let Ok(text) = std::str::from_utf8(&raw) else {

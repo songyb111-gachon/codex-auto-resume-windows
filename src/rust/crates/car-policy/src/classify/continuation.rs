@@ -9,8 +9,8 @@ use std::sync::OnceLock;
 
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
 use car_machine::pyval::{self, Py};
+use car_machine::scalar::scalar_text;
 use car_machine::vocab_gen::domain_ids::MARKER_PREFIX;
 use car_words::l10n;
 
@@ -362,7 +362,7 @@ pub fn fill(template: &str, values: &Map) -> String {
         position = end;
         let value = match values.get(name.as_str()) {
             None | Some(Value::Null) => String::new(),
-            Some(value) => py_str(value),
+            Some(value) => scalar_text(value),
         };
         if !value.is_empty() {
             out.extend(value.chars());
@@ -620,7 +620,7 @@ pub fn format_reset_time(stamp: &Value, clock: &dyn LocalClock) -> Value {
     if !truthy(stamp) {
         return Value::Null;
     }
-    let Ok(seconds) = car_machine::pytext::to_float(stamp) else {
+    let Ok(seconds) = car_machine::scalar::number_of(stamp) else {
         return Value::Null;
     };
     match clock.localtime(seconds) {

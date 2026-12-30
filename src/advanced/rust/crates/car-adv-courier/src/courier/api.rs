@@ -368,7 +368,7 @@ fn handle(
         let length = if length.is_empty() {
             Some(0)
         } else {
-            car_machine::pytext::parse_int(length, 10).and_then(|parsed| {
+            car_machine::scalar::parse_int(length, 10).and_then(|parsed| {
                 let magnitude = i64::try_from(parsed.magnitude?).ok()?;
                 Some(if parsed.negative {
                     -magnitude

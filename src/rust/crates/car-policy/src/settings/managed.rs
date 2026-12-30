@@ -6,8 +6,8 @@
 //! settings are read (`clamp`), never to the file; a write that would loosen what a key holds is refused (`admit`).
 //! Nothing here reads the registry, the clock or a file.
 
+use car_machine::chars;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext;
 use car_machine::pyval::{self, Num};
 
 use super::vocab_gen::managed as words;
@@ -120,7 +120,7 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
         .code_points()
         .map(|point| char::from_u32(point).unwrap_or('\u{fffd}'))
         .collect();
-    let space = |at: usize| chars.get(at).is_some_and(|each| pytext::is_space(*each));
+    let space = |at: usize| chars.get(at).is_some_and(|each| chars::is_space(*each));
     let skip = |mut at: usize| {
         while space(at) {
             at += 1;
@@ -130,7 +130,7 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
     let digit = |at: usize| {
         chars
             .get(at)
-            .is_some_and(|each| pytext::decimal_value(*each).is_some())
+            .is_some_and(|each| chars::decimal_value(*each).is_some())
     };
     // (\d{2}:\d{2})
     let clock = |at: usize| -> Option<(String, usize)> {

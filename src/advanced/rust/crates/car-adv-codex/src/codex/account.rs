@@ -55,7 +55,7 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 fn space(point: u32) -> bool {
-    char::from_u32(point).is_some_and(car_machine::pytext::is_space)
+    char::from_u32(point).is_some_and(car_machine::chars::is_space)
 }
 
 /// `text.strip()` by code points.

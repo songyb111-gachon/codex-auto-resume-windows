@@ -5,7 +5,7 @@
 
 use car_codex::refold;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
+use car_machine::scalar::scalar_text;
 use car_policy::classify::text::is_word;
 
 use super::{literals, mail, paths};
@@ -132,7 +132,7 @@ impl Redactor {
     /// `alias(value, prefix)`.
     pub fn alias(&self, value: &Value, prefix: &str) -> String {
         let mut data = self.key.clone();
-        data.extend_from_slice(py_str(value).to_lowercase().as_bytes());
+        data.extend_from_slice(scalar_text(value).to_lowercase().as_bytes());
         let digest = car_machine::hash::hex(&car_machine::hash::sha256(&data));
         format!("{prefix}-{}", &digest[..8])
     }

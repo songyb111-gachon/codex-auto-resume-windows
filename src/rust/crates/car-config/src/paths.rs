@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 
 use crate::winpath::{self, Env};
 mod which;
@@ -17,7 +16,9 @@ pub use which::Which;
 pub const ENV_HOME: &str = "CODEX_AUTO_RESUME_HOME";
 pub const ENV_CODEX_EXE: &str = "CODEX_AUTO_RESUME_CODEX_EXE";
 /// Provenance marker: uninstall deletes ONLY inside a directory this tool created.
-pub use car_machine::pyfile::{OWNER_MARKER, OWNER_TEXT_ON_DISK};
+use car_machine::files::FileFault;
+pub use car_machine::files::{OWNER_MARKER, OWNER_TEXT_ON_DISK};
+use car_machine::lax::FaultKind;
 pub const OWNER_TEXT: &str =
     "Created by codex-auto-resume. Deleting this file makes `uninstall` skip this directory.\n";
 const REPARSE_POINT: u32 = 0x400;
@@ -40,9 +41,9 @@ impl std::error::Error for ConfigError {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EnsureError {
     Config(ConfigError),
-    /// The exception's class (car-machine's `os_error_class`) and its text.
+    /// Why the folder or its marker could not be made, and the system's text.
     Os {
-        class: &'static str,
+        fault: FileFault,
         message: String,
     },
 }
@@ -52,7 +53,7 @@ impl EnsureError {
     pub fn class(&self) -> &'static str {
         match self {
             EnsureError::Config(_) => "ConfigError",
-            EnsureError::Os { class, .. } => class,
+            EnsureError::Os { fault, .. } => fault.class(),
         }
     }
 
@@ -433,7 +434,7 @@ impl Paths {
         }
         if let Err(error) = fs::create_dir_all(directory) {
             return Err(EnsureError::Os {
-                class: car_machine::pyfile::os_error_class(&error),
+                fault: FileFault::of(&error),
                 message: error.to_string(),
             });
         }
@@ -443,8 +444,8 @@ impl Paths {
             )
             .into());
         }
-        car_machine::pyfile::mark(Path::new(directory)).map_err(|error| EnsureError::Os {
-            class: car_machine::pyfile::os_error_class(&error),
+        car_machine::files::mark(Path::new(directory)).map_err(|error| EnsureError::Os {
+            fault: FileFault::of(&error),
             message: error.to_string(),
         })?;
         Ok(())
@@ -468,14 +469,13 @@ impl Paths {
         if fs::create_dir_all(&self.home).is_err() {
             return false;
         }
-        car_machine::pyfile::mark(Path::new(&self.home)).is_ok()
+        car_machine::files::mark(Path::new(&self.home)).is_ok()
     }
 
     /// `owns_home()`: whether this installation root is one we created: its marker, `config/`'s marker, or a
-    /// `runtime.json` that names this very home. `Err("RecursionError")` where `runtime.json` is nested past what
-    /// `json.loads` reads: the reference's `except (OSError, ValueError, AttributeError)` does not take it, so it
-    /// leaves `owns_home` (portfixc, AUDIT-v0628 88).
-    pub fn owns_home(&self) -> Py<bool> {
+    /// `runtime.json` that names this very home. Refused where `runtime.json` is nested past
+    /// what the reader takes ([`FaultKind::NestingLimit`]): whose home it is cannot be said, so nothing is claimed.
+    pub fn owns_home(&self) -> Result<bool, FaultKind> {
         if self.is_symlink(&self.home) || !is_dir(&self.home) || !self.confined(&self.home) {
             return Ok(false);
         }
@@ -486,7 +486,7 @@ impl Paths {
         if !is_file(&record) || self.is_symlink(&record) || !self.confined(&record) {
             return Ok(false);
         }
-        let Ok(raw) = car_machine::pyfile::read(&record) else {
+        let Ok(raw) = car_machine::files::read(&record) else {
             return Ok(false);
         };
         let Ok(text) = String::from_utf8(raw) else {
@@ -496,7 +496,7 @@ impl Paths {
         let parsed = loads(&text.replace("\r\n", "\n"));
         let document = match &parsed {
             Ok(Value::Object(document)) => document,
-            Err(LoadsError::Recursion) => return Err("RecursionError"),
+            Err(LoadsError::Recursion) => return Err(FaultKind::NestingLimit),
             _ => return Ok(false),
         };
         let Some(Value::Str(declared)) = document.get("home") else {
@@ -694,7 +694,7 @@ fn log_name(name: &str) -> bool {
                 return true;
             }
             if let Some(digits) = rest.strip_prefix('.') {
-                return !digits.is_empty() && digits.chars().all(car_machine::pytext::is_digit);
+                return !digits.is_empty() && digits.chars().all(car_machine::chars::is_digit);
             }
         }
     }

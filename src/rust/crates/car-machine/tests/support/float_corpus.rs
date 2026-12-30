@@ -1,4 +1,4 @@
-//! The floats every repr is held to against Python's own `repr` (car-machine's writer and `pytext::float_repr`,
+//! The floats every repr is held to against Python's own `repr` (car-machine's writer and `scalar::float_text`,
 //! car-brand's `pyfmt::repr`), and the reference that answers them.
 //!
 //! Random bits alone seldom reach the floats where a shortest-digits rule goes wrong: a power of two is one draw in

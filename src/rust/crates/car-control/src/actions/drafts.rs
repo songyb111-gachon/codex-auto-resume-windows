@@ -13,7 +13,7 @@ impl Control {
             Value::Null => true,
             Value::Str(each) => each
                 .as_str()
-                .is_some_and(|plain| car_machine::pytext::strip(plain).is_empty()),
+                .is_some_and(|plain| car_machine::chars::strip(plain).is_empty()),
             _ => false,
         };
         let reply = |set: bool| {

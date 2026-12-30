@@ -261,7 +261,7 @@ impl Origins {
         let mut first = None;
         if let Some(path) = path {
             let line = (|| -> std::io::Result<Vec<u8>> {
-                let mut stream = car_machine::pyfile::open(&path)?;
+                let mut stream = car_machine::files::open(&path)?;
                 let mut line = Vec::new();
                 let mut byte = [0u8; 1];
                 while line.len() < FIRST_LINE_BYTES + 1 {
@@ -314,7 +314,7 @@ impl Origins {
             return Ok((Vec::new(), offset));
         };
         let cannot = || unavailable("the rollout cannot be read");
-        let mut stream = car_machine::pyfile::open(&path).map_err(|_| cannot())?;
+        let mut stream = car_machine::files::open(&path).map_err(|_| cannot())?;
         let size = stream.seek(SeekFrom::End(0)).map_err(|_| cannot())? as i64;
         let offset = match offset {
             Some(offset) if offset <= size => offset,
@@ -361,7 +361,7 @@ impl Origins {
             return Ok(None);
         };
         let cannot = || unavailable("the rollout cannot be read");
-        let mut stream = car_machine::pyfile::open(&path).map_err(|_| cannot())?;
+        let mut stream = car_machine::files::open(&path).map_err(|_| cannot())?;
         let size = stream.seek(SeekFrom::End(0)).map_err(|_| cannot())?;
         stream
             .seek(SeekFrom::Start(size.saturating_sub(TAIL_BYTES)))

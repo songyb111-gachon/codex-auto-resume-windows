@@ -133,7 +133,7 @@ pub fn codex_home(registry: &dyn Registry) -> Option<String> {
         TYPE_SZ => text,
         _ => return None,
     };
-    let trimmed = car_machine::pytext::strip(&text);
+    let trimmed = car_machine::chars::strip(&text);
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 

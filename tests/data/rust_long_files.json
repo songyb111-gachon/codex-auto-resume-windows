@@ -7,7 +7,7 @@
   "src/advanced/rust/crates/car-adv-codex/src/compatdata.rs": 863,
   "src/advanced/rust/crates/car-adv-control/src/control/resets.rs": 708,
   "src/advanced/rust/crates/car-adv-control/src/report/flow.rs": 826,
-  "src/advanced/rust/crates/car-adv-control/src/report/github.rs": 812,
+  "src/advanced/rust/crates/car-adv-control/src/report/github.rs": 811,
   "src/advanced/rust/crates/car-adv-control/src/surfaces.rs": 1414,
   "src/advanced/rust/crates/car-adv-courier/src/courier/channels/smtp.rs": 718,
   "src/advanced/rust/crates/car-adv-courier/src/courier/nameprep_gen.rs": 1845,
@@ -62,7 +62,7 @@
   "src/rust/crates/car-surface/src/notice_card.rs": 1234,
   "src/rust/crates/car-surface/src/notifier.rs": 971,
   "src/rust/crates/car-surface/src/notify.rs": 1105,
-  "src/rust/crates/car-surface/src/popup/model.rs": 1200,
+  "src/rust/crates/car-surface/src/popup/model.rs": 1199,
   "src/rust/crates/car-watcher/src/app.rs": 855,
   "src/rust/crates/car-watcher/src/checkup.rs": 1130,
   "src/rust/crates/car-watcher/src/watchloop.rs": 817

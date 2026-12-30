@@ -155,7 +155,7 @@ pub fn python_int(value: &Value) -> Py<i128> {
         Value::Float(x) if x.is_infinite() => Err("OverflowError"),
         Value::Float(x) => Ok(x.trunc() as i128),
         Value::Str(word) => {
-            let parsed = car_machine::pytext::parse_int(word.as_str().ok_or("ValueError")?, 10)
+            let parsed = car_machine::scalar::parse_int(word.as_str().ok_or("ValueError")?, 10)
                 .ok_or("ValueError")?;
             let magnitude = parsed
                 .magnitude

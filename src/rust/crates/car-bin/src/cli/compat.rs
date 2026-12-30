@@ -4,7 +4,7 @@ use super::*;
 
 /// `" ".join(text.split())`.
 pub(super) fn words_joined(text: &str) -> String {
-    text.split(car_machine::pytext::is_space)
+    text.split(car_machine::chars::is_space)
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" ")

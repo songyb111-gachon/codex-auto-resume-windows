@@ -14,7 +14,7 @@ use super::AsStr;
 
 fn number(value: Option<&Value>) -> f64 {
     value.map_or(0.0, |found| {
-        car_machine::pytext::to_float(found).unwrap_or(0.0)
+        car_machine::scalar::number_of(found).unwrap_or(0.0)
     })
 }
 

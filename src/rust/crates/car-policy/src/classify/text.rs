@@ -90,19 +90,19 @@ pub fn contains(points: &[u32], needle: &str) -> bool {
 /// `bool(text.strip())`: a code point that is not `str.isspace()`.
 pub fn has_non_space(text: &Str) -> bool {
     text.code_points()
-        .any(|point| char::from_u32(point).is_none_or(|c| !car_machine::pytext::is_space(c)))
+        .any(|point| char::from_u32(point).is_none_or(|c| !car_machine::chars::is_space(c)))
 }
 
 /// `text.strip()` of a text with no lone surrogate.
 pub fn strip(text: &str) -> &str {
-    car_machine::pytext::strip(text)
+    car_machine::chars::strip(text)
 }
 
 /// An explicit refusal in an unstructured failure message (A14).
 pub(super) fn refusal(lowered: &[u32]) -> bool {
     let mut words = Vec::with_capacity(lowered.len());
     for &point in lowered {
-        if char::from_u32(point).is_some_and(car_machine::pytext::is_space) {
+        if char::from_u32(point).is_some_and(car_machine::chars::is_space) {
             if words.last() != Some(&32) {
                 words.push(32);
             }

@@ -46,7 +46,7 @@ impl HomesApp for SimApp<'_> {
                 .unwrap();
             if confirmed {
                 // A competing settings edit at entry to the blocked cancellation.
-                car_machine::pyfile::sole(&dir.join("settings.json.lock")).unwrap();
+                car_machine::files::sole(&dir.join("settings.json.lock")).unwrap();
                 self.check_at_cancel = None;
             }
         }

@@ -13,8 +13,8 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use car_machine::json::{Map, Value};
-use car_machine::pytext::py_str;
 use car_machine::pyval;
+use car_machine::scalar::scalar_text;
 use car_policy::plug::{Answer, StartRoute};
 
 use crate::error::Failure;
@@ -126,7 +126,7 @@ pub fn held_word(held: &Value) -> Option<String> {
 pub fn started_pid(decision: &str) -> Option<u32> {
     for opening in ["started through WMI pid ", "started pid "] {
         if let Some(rest) = decision.strip_prefix(opening) {
-            let digits = car_machine::pytext::strip(rest.split(',').next().unwrap_or_default());
+            let digits = car_machine::chars::strip(rest.split(',').next().unwrap_or_default());
             return (!digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
                 .then(|| digits.parse().ok())
                 .flatten();
@@ -173,9 +173,9 @@ impl Control {
         if self.host.is_symlink(parent)
             || !parent.is_dir()
             || self.host.is_symlink(path)
-            || !car_machine::pyfile::ordinary(parent, true)
-            || !car_machine::pyfile::ordinary(path, false)
-            || car_machine::pyfile::mark(parent).is_err()
+            || !car_machine::files::ordinary(parent, true)
+            || !car_machine::files::ordinary(path, false)
+            || car_machine::files::mark(parent).is_err()
         {
             return;
         }
@@ -473,12 +473,12 @@ impl Control {
         if let Some(uncertain) = outcome.get("uncertain") {
             return Ok(format!(
                 "start uncertain: WMI did not answer ({})",
-                py_str(uncertain)
+                scalar_text(uncertain)
             ));
         }
         let code = match outcome.get("code") {
             None | Some(Value::Null) => "no pid".to_owned(),
-            Some(code) => py_str(code),
+            Some(code) => scalar_text(code),
         };
         if code == "WmiBusy" {
             return Ok(PENDING.to_owned());

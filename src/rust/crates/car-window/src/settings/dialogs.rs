@@ -329,7 +329,7 @@ fn spin(tree: &mut Tree, p: Id, name: String, value: i64, max: i64, step: i64, w
                 step,
             },
         )
-        .validate_on_save(car_machine::pytext::decimal_value),
+        .validate_on_save(car_machine::chars::decimal_value),
     )
 }
 #[derive(Default)]

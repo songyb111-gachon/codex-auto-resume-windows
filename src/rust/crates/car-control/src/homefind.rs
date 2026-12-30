@@ -55,7 +55,7 @@ pub fn dismissed_with(os: &dyn Os, stored: &Value, path: &Str) -> Value {
 /// `text.strip()` over code points: half of a surrogate pair is never white space and is kept.
 fn strip_str(text: &Str) -> Str {
     let points: Vec<u32> = text.code_points().collect();
-    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::pytext::is_space);
+    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::chars::is_space);
     let start = points
         .iter()
         .position(|point| !space(point))
@@ -266,7 +266,7 @@ impl Control {
         let named = match path {
             Value::Str(text) => text
                 .as_str()
-                .map(car_machine::pytext::strip)
+                .map(car_machine::chars::strip)
                 .filter(|plain| !plain.is_empty())
                 .map(Str::from),
             _ => None,

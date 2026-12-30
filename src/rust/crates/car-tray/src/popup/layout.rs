@@ -76,7 +76,7 @@ fn share(room: i32, needs: &[i32]) -> Vec<i32> {
 fn pieces(s: &str) -> Vec<&str> {
     let mut out = vec![];
     for w in s
-        .split(car_machine::pytext::is_space)
+        .split(car_machine::chars::is_space)
         .filter(|s| !s.is_empty())
     {
         if w.chars()

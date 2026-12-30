@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use crate::Store;
 use crate::value::text_of;
+use car_machine::files;
 use car_machine::json::{self, Map, Value};
-use car_machine::pyfile;
 
 const RECORD: &str = ".codex-auto-resume-pick.json";
 
@@ -191,7 +191,7 @@ pub(crate) fn restore(store: &Store) -> io::Result<()> {
         return Err(refused());
     }
     if writing.try_exists()? {
-        pyfile::unlink(&writing)?;
+        files::unlink(&writing)?;
     }
     let mut temp = File::create_new(&writing)?;
     let result = (|| {
@@ -201,7 +201,7 @@ pub(crate) fn restore(store: &Store) -> io::Result<()> {
         fs::rename(&writing, &store.path)
     })();
     if result.is_err() {
-        let _ = pyfile::unlink(writing);
+        let _ = files::unlink(writing);
     }
     result
 }

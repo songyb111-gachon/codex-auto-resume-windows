@@ -62,7 +62,9 @@ fn sweep(args: &[Value]) -> Result<Value, String> {
         _ => None,
     };
     let running = match args.get(2) {
-        Some(Value::Array(items)) => Some(items.iter().map(car_machine::pytext::py_str).collect()),
+        Some(Value::Array(items)) => {
+            Some(items.iter().map(car_machine::scalar::scalar_text).collect())
+        }
         _ => None,
     };
     let paths = paths_of(home).map_err(str::to_owned)?;

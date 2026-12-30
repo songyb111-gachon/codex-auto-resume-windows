@@ -10,8 +10,8 @@ use crate::json::{
     Map, Str,
     Value::{self, Null, Object},
 };
-use crate::pytext::to_float;
 use crate::pyval::{self, Py, get, in_set, in_tuple, is, text, truthy};
+use crate::scalar::number_of;
 use crate::vocab_gen::domain_public as table;
 use crate::vocab_gen::domain_reason_vocabulary::ReasonCode;
 use crate::vocab_gen::domain_states as states;

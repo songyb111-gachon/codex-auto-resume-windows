@@ -211,7 +211,7 @@ fn typed_count(s: &str) -> Value {
     let digits: String = s
         .chars()
         .map(|c| {
-            car_machine::pytext::decimal_value(c)
+            car_machine::chars::decimal_value(c)
                 .and_then(|n| char::from_digit(n, 10))
                 .unwrap_or(c)
         })

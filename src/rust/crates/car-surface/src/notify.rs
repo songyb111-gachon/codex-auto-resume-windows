@@ -255,7 +255,7 @@ fn stripped(value: Option<&Value>) -> Option<String> {
     match value {
         Some(Value::Str(text)) => {
             let text = crate::popup::words::display_text(text);
-            let kept = car_machine::pytext::strip(&text).to_owned();
+            let kept = car_machine::chars::strip(&text).to_owned();
             (!kept.is_empty()).then_some(kept)
         }
         _ => None,

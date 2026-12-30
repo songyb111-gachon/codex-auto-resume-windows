@@ -59,16 +59,16 @@ pub fn wall_clock() -> f64 {
 
 /// Only held while publishing or consuming a fully written file.
 pub(crate) fn publication_lock(path: &Path) -> std::io::Result<std::fs::File> {
-    use car_machine::pyfile;
+    use car_machine::files;
     for _ in 0..100 {
-        match pyfile::sole(path) {
-            Err(e) if e.raw_os_error() == Some(pyfile::IN_USE) => {
+        match files::sole(path) {
+            Err(e) if e.raw_os_error() == Some(files::IN_USE) => {
                 std::thread::sleep(Duration::from_millis(5));
             }
             result => return result,
         }
     }
-    pyfile::sole(path)
+    files::sole(path)
 }
 
 /// The one question the store asks of Windows about a path (cut C3, as [`crate::open::Windows`]): whether it is a
@@ -78,7 +78,7 @@ pub(crate) fn publication_lock(path: &Path) -> std::io::Result<std::fs::File> {
 pub trait Links: Send + Sync {
     /// Publish a new state without replacing an existing one.
     fn publish(&self, from: &Path, to: &Path) -> std::io::Result<()> {
-        car_machine::pyfile::rename(from, to)
+        car_machine::files::rename(from, to)
     }
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
@@ -114,7 +114,7 @@ pub(crate) fn connect_with_timeout(path: &Path, timeout: Duration) -> rusqlite::
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
         | OpenFlags::SQLITE_OPEN_CREATE
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let connection = Connection::open_with_flags(car_machine::pyfile::extended(path), flags)?;
+    let connection = Connection::open_with_flags(car_machine::files::extended(path), flags)?;
     connection.busy_timeout(timeout)?;
     cap_page_cache(&connection, "main")?;
     Ok(connection)

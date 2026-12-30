@@ -122,7 +122,7 @@ pub fn iso_shape(text: &str) -> bool {
             return false;
         };
         if want == 'd' {
-            car_machine::pytext::decimal_value(c).is_some()
+            car_machine::chars::decimal_value(c).is_some()
         } else {
             c == want
         }
@@ -228,7 +228,7 @@ pub fn product_version(text: &str) -> bool {
     let run = |from: usize| {
         chars[from..]
             .iter()
-            .take_while(|c| car_machine::pytext::decimal_value(**c).is_some())
+            .take_while(|c| car_machine::chars::decimal_value(**c).is_some())
             .count()
     };
     let mut at = 0;
@@ -265,7 +265,7 @@ pub fn product_version(text: &str) -> bool {
     (1..=3).contains(&digits.len())
         && digits
             .iter()
-            .all(|c| car_machine::pytext::decimal_value(*c).is_some())
+            .all(|c| car_machine::chars::decimal_value(*c).is_some())
 }
 
 /// `WINDOWS.match`: `\A10\.0\.\d{5}\Z`.
@@ -277,7 +277,7 @@ pub fn windows_shape(text: &str) -> bool {
     chars.len() == 5
         && chars
             .iter()
-            .all(|c| car_machine::pytext::decimal_value(*c).is_some())
+            .all(|c| car_machine::chars::decimal_value(*c).is_some())
 }
 
 /// `encode(document)`: two-space JSON, ASCII, one newline at the end.

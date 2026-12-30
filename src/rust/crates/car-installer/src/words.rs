@@ -1,6 +1,5 @@
 //! InstallerWords uses the same compiled catalogs as the Dashboard.
 use crate::{Flow, Mode, NOT_STARTED, STILL_RUNNING};
-use car_machine::json::Value;
 use car_words::l10n;
 
 #[derive(Debug, Clone, Copy)]
@@ -19,10 +18,7 @@ impl Words {
     pub fn fill(self, key: &str, fields: &[(&str, &str)]) -> String {
         let mut text = self.say(key);
         for &(name, value) in fields {
-            text = text.replace(
-                &format!("{{{name}}}"),
-                &l10n::embedded(&Value::from(value), self.0),
-            );
+            text = text.replace(&format!("{{{name}}}"), &l10n::embedded_text(value, self.0));
         }
         text
     }

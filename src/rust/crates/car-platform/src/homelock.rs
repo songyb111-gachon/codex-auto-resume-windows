@@ -125,7 +125,7 @@ impl Held {
         // Never truncate a previous writer's bytes. Retry sharing violations
         // only at startup, not a held byte-range lock or a periodic probe.
         let open = || {
-            car_machine::pyfile::options()
+            car_machine::files::options()
                 .read(true)
                 .write(true)
                 .create(true)

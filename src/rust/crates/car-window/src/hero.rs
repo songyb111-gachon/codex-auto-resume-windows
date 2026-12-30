@@ -288,13 +288,15 @@ impl Hero {
         let pending = match count {
             n if messages > 0 => text("overview.waiting_count").replace(
                 "{n}",
-                &l10n::embedded(&still(status, n).saturating_add(messages).into(), locale),
+                &l10n::embedded_text(
+                    &still(status, n).saturating_add(messages).to_string(),
+                    locale,
+                ),
             ),
             0 => text("status.pending_none"),
             1 => text("status.pending_one"),
-            n => {
-                text("status.pending_many").replace("{n}", &l10n::embedded(&Value::from(n), locale))
-            }
+            n => text("status.pending_many")
+                .replace("{n}", &l10n::embedded_text(&n.to_string(), locale)),
         };
         let edition = status
             .edition()

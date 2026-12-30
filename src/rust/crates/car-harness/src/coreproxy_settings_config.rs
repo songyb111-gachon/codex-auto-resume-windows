@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use car_config::paths::EnsureError;
 use car_config::{Os, Paths, codex};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_policy::settings::config::{self as loaders, ConfigFailure, Home};
 
 use crate::coreproxy_settings::{OS, of_py, raise, raise_class, text};
@@ -105,7 +106,7 @@ pub(crate) fn paths_from(fields: &Map, cwd: &str) -> Result<Paths, &'static str>
 fn ensure_failure(error: &EnsureError) -> Value {
     match error {
         EnsureError::Config(refused) => raise("ConfigError", &refused.0, Vec::new()),
-        EnsureError::Os { class, .. } => raise_class(class),
+        EnsureError::Os { fault, .. } => raise_class(fault.class()),
     }
 }
 
@@ -120,7 +121,7 @@ impl Home for Held {
     fn ensure(&self) -> Result<(), ConfigFailure> {
         self.0.ensure().map_err(|raised| match raised {
             EnsureError::Config(refused) => ConfigFailure::ConfigError(Str::from(refused.0)),
-            EnsureError::Os { class, .. } => ConfigFailure::Raised(class),
+            EnsureError::Os { fault, .. } => ConfigFailure::Raised(fault.class()),
         })
     }
 }
@@ -171,7 +172,9 @@ pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
         }),
         "owns" => with_paths(2, &|paths| Value::Bool(paths.owns(text(args.get(1))))),
         "claim_home" => with_paths(1, &|paths| Value::Bool(paths.claim_home())),
-        "owns_home" => with_paths(1, &|paths| of_py(paths.owns_home().map(Value::Bool))),
+        "owns_home" => with_paths(1, &|paths| {
+            of_py(paths.owns_home().map(Value::Bool).map_err(FaultKind::class))
+        }),
         "owned_state_files" => with_paths(1, &|paths| strings(paths.owned_state_files())),
         "owned_advanced_files" => with_paths(1, &|paths| strings(paths.owned_advanced_files())),
         "owned_account_files" => with_paths(1, &|paths| strings(paths.owned_account_files())),

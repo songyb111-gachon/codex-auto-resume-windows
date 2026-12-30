@@ -1,5 +1,5 @@
 use crate::{log, pump, wire::*};
-use car_machine::{caught::catch, json::Value, pytext::py_str};
+use car_machine::{caught::catch, json::Value, scalar::scalar_text};
 use car_platform::ui::core_dll::{ABI, Core, DLL};
 use std::{
     path::{Path, PathBuf},
@@ -42,7 +42,7 @@ fn refusal(reply: Option<String>) -> Option<String> {
     }
     let shown = |key: &str, default: &str| match get(&answer, key) {
         Value::Null => default.to_owned(),
-        v => py_str(v),
+        v => scalar_text(v),
     };
     if number(get(&answer, "abi")) != Some(f64::from(ABI)) {
         return Some(format!(

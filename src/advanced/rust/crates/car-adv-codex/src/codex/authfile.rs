@@ -246,7 +246,7 @@ pub fn write_atomic(path: &Path, data: &[u8], tokens: &dyn Tokens) -> Result<(),
     let temporary = path.with_file_name(format!("{name}.car-{}", tokens.hex(4)));
     let outcome = (|| -> std::io::Result<()> {
         use std::io::Write;
-        let mut handle = car_machine::pyfile::options()
+        let mut handle = car_machine::files::options()
             .write(true)
             .create_new(true)
             .open(&temporary)?;

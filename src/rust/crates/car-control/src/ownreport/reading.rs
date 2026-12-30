@@ -106,7 +106,7 @@ pub fn present(paths: &Paths, path: &Path, unreadable: &'static str) -> Result<b
 /// `readonly(path)`: a SQLite file opened so that nothing can be written to it.
 pub fn readonly(path: &Path) -> rusqlite::Result<Connection> {
     let connection = Connection::open_with_flags(
-        car_machine::pyfile::extended(path),
+        car_machine::files::extended(path),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(Duration::from_secs(TIMEOUT))?;
@@ -361,7 +361,7 @@ fn read_engine<'a>(
             .is_some_and(|status| pyval::is(status, "ok"))
         && let Some(Value::Object(engine)) = view.get("engine")
         && let Some(version) = engine.get("version").and_then(pyval::text)
-        && !car_machine::pytext::strip(version).is_empty()
+        && !car_machine::chars::strip(version).is_empty()
     {
         let current = evidence::full(version);
         if evidence::version_matches(&current) {

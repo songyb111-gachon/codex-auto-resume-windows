@@ -11,6 +11,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 
 use car_machine::compat::loads;
 use car_machine::json::Value;
+use car_machine::lax::FaultKind;
 
 use crate::paths::{ConfigError, ENV_CODEX_EXE, Os};
 use crate::winpath::{self, Env};
@@ -40,9 +41,9 @@ fn parents(module: &str) -> Vec<String> {
 }
 
 /// `_project_root(module, levels, package)`: the installation root: the nearest directory above `module` that holds
-/// the plugin manifest and whose `src/<package>/` holds `module`; with none, `module.parents[2]`. `Err` is the
-/// IndexError of a path too shallow to have one.
-pub fn project_root(module: &str, levels: usize, package: &str) -> Result<String, &'static str> {
+/// the plugin manifest and whose `src/<package>/` holds `module`; with none, the third folder above `module`,
+/// refused where the path is too shallow to have one.
+pub fn project_root(module: &str, levels: usize, package: &str) -> Result<String, FaultKind> {
     let above = parents(module);
     for candidate in above.iter().take(levels) {
         let holder = winpath::join(&winpath::join(candidate, "src"), package);
@@ -53,12 +54,12 @@ pub fn project_root(module: &str, levels: usize, package: &str) -> Result<String
             return Ok(candidate.clone());
         }
     }
-    above.get(2).cloned().ok_or("IndexError")
+    above.get(2).cloned().ok_or(FaultKind::OutOfBounds)
 }
 
 /// `read_version(manifest)`: the version a plugin manifest declares, or the one sentence that says why it cannot be read.
 pub fn read_version(manifest: &str) -> Result<String, ConfigError> {
-    let raw = match car_machine::pyfile::read(manifest) {
+    let raw = match car_machine::files::read(manifest) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Err(ConfigError("the plugin manifest is missing".into()));
@@ -80,7 +81,7 @@ pub fn read_version(manifest: &str) -> Result<String, ConfigError> {
     match map.get("version") {
         Some(Value::Str(declared)) => {
             let shown = String::from_utf8_lossy(declared.as_bytes()).into_owned();
-            if car_machine::pytext::strip(&shown).is_empty() {
+            if car_machine::chars::strip(&shown).is_empty() {
                 Err(ConfigError(
                     "the plugin manifest has no version string".into(),
                 ))
@@ -364,6 +365,9 @@ mod tests {
             project_root("C:\\x\\src\\pkg\\config.py", 5, "pkg"),
             Ok("C:\\x".to_owned())
         );
-        assert_eq!(project_root("C:\\c.py", 5, "pkg"), Err("IndexError"));
+        assert_eq!(
+            project_root("C:\\c.py", 5, "pkg"),
+            Err(FaultKind::OutOfBounds)
+        );
     }
 }

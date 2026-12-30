@@ -130,7 +130,7 @@ impl SettingsError {
 }
 
 /// The Python class of an OSError raised for `error`: car-machine's (car-config's `Paths::ensure` answers it too).
-pub use car_machine::pyfile::os_error_class;
+use car_machine::files::FileFault;
 
 // ------------------------------------------------------------------------------------------ coercion
 
@@ -407,7 +407,7 @@ pub(crate) fn temporary_named(
             .collect();
         let path = folder.join(format!("{prefix}{name}.json.tmp"));
         // tempfile.mkstemp's os.open(O_CREAT | O_EXCL): shared as the C runtime shares.
-        match car_machine::pyfile::options()
+        match car_machine::files::options()
             .write(true)
             .create_new(true)
             .open(&path)
@@ -464,7 +464,7 @@ pub fn hold(path: &Path) -> Result<Held, SettingsError> {
     let name = Path::new(&name);
     let since = std::time::Instant::now();
     loop {
-        match car_machine::pyfile::sole(name) {
+        match car_machine::files::sole(name) {
             Ok(file) => {
                 held.file = Some(file);
                 HOLDING.with_borrow_mut(|holding| holding.push(held.path.clone()));
@@ -473,9 +473,9 @@ pub fn hold(path: &Path) -> Result<Held, SettingsError> {
             Err(error) => {
                 let waited = since.elapsed();
                 let most = match error.raw_os_error() {
-                    Some(car_machine::pyfile::IN_USE) => SAVE_WAIT,
+                    Some(car_machine::files::IN_USE) => SAVE_WAIT,
                     // One just let go of, still on its way out, answers so for a moment too.
-                    Some(car_machine::pyfile::DENIED) => SAVE_WAIT / 10,
+                    Some(car_machine::files::DENIED) => SAVE_WAIT / 10,
                     _ => std::time::Duration::ZERO,
                 };
                 let there = std::fs::symlink_metadata(name);
@@ -548,11 +548,11 @@ fn persist(
     }
     let folder = path.parent().unwrap_or(Path::new("."));
     if let Err(error) = std::fs::create_dir_all(folder) {
-        return Err(SettingsError::Raised(os_error_class(&error)));
+        return Err(SettingsError::Raised(FileFault::of(&error).class()));
     }
     let _held = hold(path)?;
     let (temporary, mut file) = temporary_named(folder, "settings.")
-        .map_err(|error| SettingsError::Raised(os_error_class(&error)))?;
+        .map_err(|error| SettingsError::Raised(FileFault::of(&error).class()))?;
     let written = file
         .write_all(&data)
         .and_then(|_| file.flush())

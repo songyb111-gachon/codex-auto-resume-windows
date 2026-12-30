@@ -1,7 +1,8 @@
 //! Notification counts and durations retain all decimal digits, even beyond machine integers.
+use car_machine::chars;
 use car_machine::json::{Int, Value};
 use car_machine::lax::FaultKind;
-use car_machine::pytext;
+use car_machine::scalar;
 use std::cmp::Ordering;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,13 +60,13 @@ impl Whole {
             }
             Value::Str(text) => {
                 let text = text.as_str().ok_or(FaultKind::InvalidValue)?;
-                let parsed = pytext::parse_int(text, 10).ok_or(FaultKind::InvalidValue)?;
+                let parsed = scalar::parse_int(text, 10).ok_or(FaultKind::InvalidValue)?;
                 let digits = match parsed.magnitude {
                     Some(n) => n.to_string(),
                     None => text
                         .chars()
                         .filter_map(|c| {
-                            pytext::decimal_value(c).and_then(|d| char::from_digit(d, 10))
+                            chars::decimal_value(c).and_then(|d| char::from_digit(d, 10))
                         })
                         .collect(),
                 };

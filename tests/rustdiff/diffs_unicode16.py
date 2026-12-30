@@ -201,7 +201,7 @@ class Unicode16Cases(Leaves):
         done = json.loads(made.stdout.decode("utf-8"))
         cases, expected = done["cases"], done["results"]
         # The car-surface half: car-surface is not in this tree, so Rust has no op for `near_limit_content`; its share is
-        # `100 - clamp(int(text))` and its `int` is car-machine's pytext, which the countdown reads the same way. The
+        # `100 - clamp(int(text))` and its `int` is car-machine's scalar, which the countdown reads the same way. The
         # near.left cases are the Python half of review8's ShippedInterpreterDiff texts, asserted below.
         by_text = {case[1]: result for case, result in zip(cases, expected) if case[0] == "words.countdown"}
         left = {case[1]: result for case, result in zip(cases, expected) if case[0] == "near.left"}

@@ -378,7 +378,7 @@ impl App {
 }
 
 fn pyval_float(value: &Value) -> Option<f64> {
-    car_machine::pytext::to_float(value).ok()
+    car_machine::scalar::number_of(value).ok()
 }
 
 /// `str(StoreError)`, as `main` prints it.
@@ -420,7 +420,7 @@ pub fn progress(machine: &Machine, io: &mut Io, step: &str, done: i64, total: i6
 }
 
 fn text_of(value: Option<&Value>) -> String {
-    car_machine::pytext::py_str(value.unwrap_or(&car_machine::json::NULL))
+    car_machine::scalar::scalar_text(value.unwrap_or(&car_machine::json::NULL))
 }
 
 fn get<'a>(row: &'a Map, name: &str) -> &'a Value {

@@ -16,9 +16,9 @@
 
 use std::io::{Read, Write};
 
+use car_machine::chars;
 use car_machine::compat::loads;
 use car_machine::json::{Map, Options, Str, Value, to_string};
-use car_machine::pytext;
 
 use crate::error::{ControlError, FALLBACK_CODE, Failure, Res, refuse};
 use crate::layer::Control;
@@ -377,7 +377,7 @@ pub fn serve(control: &Control, input: &mut dyn Read, output: &mut dyn Write) ->
 
 /// One line of the stream, answered and written. False where Python's loop would have died.
 fn line_done(control: &Control, raw: &str, output: &mut dyn Write) -> bool {
-    let line = pytext::strip(raw.trim_start_matches('\u{feff}'));
+    let line = chars::strip(raw.trim_start_matches('\u{feff}'));
     if line.is_empty() {
         return true;
     }

@@ -383,8 +383,8 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
             continue;
         }
         let used =
-            car_machine::pytext::to_float(get(window, "used_percent").unwrap_or(&Value::Null))
-                .map_err(|class| Fault::new(class, "float()"))?;
+            car_machine::scalar::number_of(get(window, "used_percent").unwrap_or(&Value::Null))
+                .map_err(|why| Fault::new(why.class(), "float()"))?;
         let reset = match get(window, "reset_at") {
             Some(reset @ Value::Int(_)) => reset.clone(),
             _ => Value::Null,

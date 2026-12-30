@@ -255,7 +255,7 @@ impl Fonts {
     }
     pub fn ink(&self, style: Style, height: i32, text: &str) -> Drawn<(i32, i32)> {
         let _font = self.select(style, height)?;
-        let text = car_machine::pytext::strip(text);
+        let text = car_machine::chars::strip(text);
         let bearings = |c: Option<char>| {
             c.and_then(|c| self.glyph(c))
                 .filter(|g| g.gmBlackBoxX != 0)
