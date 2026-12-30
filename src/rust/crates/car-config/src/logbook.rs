@@ -16,7 +16,7 @@ use car_machine::files;
 
 use car_machine::chars::is_space;
 use car_machine::domain::ids;
-use car_machine::json::Value;
+use car_machine::json::{NULL, Value};
 use car_machine::lax::FaultKind;
 use car_machine::pyval::text;
 use car_machine::scalar::scalar_text;
@@ -116,6 +116,9 @@ fn digit_detail(word: &str) -> bool {
     (1..=12).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// What the log says of one event, or why it cannot be said.
+pub type Line = Result<String, FaultKind>;
+
 /// A code, a reason or a detail is one word or number, never a list or an object.
 fn single(value: &Value) -> Result<(), FaultKind> {
     match value {
@@ -200,18 +203,13 @@ pub fn render(
     reason: &Value,
     detail: &Value,
     clock: &dyn Clock,
-) -> Result<String, FaultKind> {
+) -> Line {
     single(code)?;
     single(reason)?;
     let code_text = scalar_text(code);
     let reason_text = text(reason);
-    let wanted = if matches!(reason, Value::Null) {
-        None
-    } else {
-        reason_text
-    };
-    let mut sentence = match template(&code_text, wanted) {
-        Some(found) if wanted.is_some() || matches!(reason, Value::Null) => found.to_owned(),
+    let mut sentence = match template(&code_text, reason_text) {
+        Some(found) if reason_text.is_some() || matches!(reason, Value::Null) => found.to_owned(),
         _ => {
             let general =
                 template(&code_text, None).map_or_else(|| code_text.clone(), str::to_owned);
@@ -258,12 +256,7 @@ fn kind_word(word: &str) -> bool {
 }
 
 /// `skipped(thread_id, turn_id, reason, kind)`: the one line for a failed turn not taken up.
-pub fn skipped(
-    thread_id: &Value,
-    turn_id: &Value,
-    reason: &Value,
-    kind: &Value,
-) -> Result<String, FaultKind> {
+pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value) -> Line {
     single(reason)?;
     let known = |word: &str| SKIP_WORDS.iter().any(|(code, _)| *code == word);
     let reason = match text(reason) {
@@ -547,16 +540,16 @@ impl Logbook {
         let (reason, detail) = if is_state {
             (
                 if text(detail).is_some() {
-                    detail.clone()
+                    detail
                 } else {
-                    Value::Null
+                    &NULL
                 },
-                Value::Null,
+                &NULL,
             )
         } else {
-            (Value::Null, detail.clone())
+            (&NULL, detail)
         };
-        for line in render(thread_id, code, &reason, &detail, clock)?.split('\n') {
+        for line in render(thread_id, code, reason, detail, clock)?.split('\n') {
             if !self.emit(line, clock) && text(code) == Some("reconciliation_unavailable") {
                 return Err(FaultKind::Io);
             }

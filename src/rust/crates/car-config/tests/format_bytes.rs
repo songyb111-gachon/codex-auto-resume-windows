@@ -224,3 +224,18 @@ Infinity skip | failed turn 01890000-0000-7000-8000-000000000001 not taken up (o
 {} why | TypeError;
 {} skip | TypeError;"##;
 const FILE: &str = r##"[2023-11-15 07:13:20] thread 01890000-0000-7000-8000-000000000001: skipped\r\n[2023-11-15 07:13:20] thread 01890000-0000-7000-8000-000000000001: skipped\r\n[2023-11-15 07:13:20] thread 01890000-0000-7000-8000-000000000001: \u{ac00}\r\n[2023-11-15 07:13:20] thread 01890000-0000-7000-8000-000000000001: False\r\n;"##;
+
+#[test]
+fn an_id_that_is_none_is_not_written_into_the_line() {
+    let null = loads("null").unwrap();
+    for text in VALUES {
+        let id = loads(text).unwrap();
+        assert_eq!(
+            skipped(&id, &id, &null, &null).as_deref(),
+            Ok(
+                "failed turn ? not taken up (unknown_conversation): Codex knows no conversation by its id"
+            ),
+            "{text}"
+        );
+    }
+}
