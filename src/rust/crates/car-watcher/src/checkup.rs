@@ -358,11 +358,10 @@ pub fn system_presence() -> Result<Value, Raised> {
 }
 
 fn obj(pairs: Vec<(&str, Value)>) -> Map {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(key.into(), value);
-    }
-    map
+    pairs
+        .into_iter()
+        .map(|(key, value)| (key.into(), value))
+        .collect()
 }
 
 /// One Codex home as the check found it.

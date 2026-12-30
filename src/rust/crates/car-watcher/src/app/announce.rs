@@ -44,7 +44,7 @@ impl App {
                     _ => &nothing,
                 };
                 let sound = event == car_policy::classify::vocab_gen::needsyou::EVENT
-                    && switches::sounds(settings);
+                    && switches::Switches::of(settings).sounds;
                 let locale = crate::surface::language(settings);
                 let clock = crate::notices::local_clock();
                 let speech = car_surface::speech::Speech::new(locale, clock.as_ref());

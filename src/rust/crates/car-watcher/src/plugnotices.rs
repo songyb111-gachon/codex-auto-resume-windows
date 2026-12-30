@@ -107,7 +107,7 @@ impl Part {
             ]),
             Part::Update => detail([
                 ("version", cell("version")),
-                ("prerelease", is_true(item, "prerelease").into()),
+                ("prerelease", is_true(item.get("prerelease")).into()),
             ]),
             Part::Account => detail([("count", cell("count"))]),
             Part::Autoswitch => detail([("why", cell("why"))]),
@@ -115,8 +115,8 @@ impl Part {
     }
 }
 
-fn is_true(map: &Map, key: &str) -> bool {
-    map.get(key).and_then(bool::decode) == Some(true)
+fn is_true(cell: Option<&Value>) -> bool {
+    cell.and_then(bool::decode) == Some(true)
 }
 
 fn object<'a>(value: &'a Value, key: &str) -> Option<&'a Map> {
@@ -189,7 +189,9 @@ impl PlugNotices {
         notice: &mut dyn FnMut(&str, Map) -> Res<bool>,
     ) -> Res<()> {
         let on = |key: &str| match added {
-            Answer::Is(found) => object(found, "notice").is_some_and(|notice| is_true(notice, key)),
+            Answer::Is(found) => {
+                object(found, "notice").is_some_and(|notice| is_true(notice.get(key)))
+            }
             _ => false,
         };
         self.open_codex = on("open_codex");
