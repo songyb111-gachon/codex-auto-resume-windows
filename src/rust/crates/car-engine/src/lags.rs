@@ -8,7 +8,7 @@ use car_machine::json::{
     Value::{self, Bool},
 };
 use car_machine::lax::Fault;
-use car_machine::pyval::Py;
+use car_machine::pyval::{self, Py};
 use car_scheduler::TurnRow;
 
 use crate::py::{get, truthy};
@@ -102,6 +102,15 @@ impl Lags {
     }
 }
 
+/// Whether the reading whose column this is says usage is available: only true and false say it. A missing column, null,
+/// zero, "" and any other value are no answer.
+pub(crate) fn available(said: &Value) -> Option<bool> {
+    match said {
+        Value::Bool(said) => Some(*said),
+        _ => None,
+    }
+}
+
 /// Each source answer owns its original ordered columns, including unfamiliar ones.
 macro_rules! answers {
     ($($name:ident),+) => {$(
@@ -145,11 +154,87 @@ impl Progress {
     fn reports(&self, field: &str) -> bool {
         truthy(self.0.field(field))
     }
+    /// Read as `later_turn` is.
     pub(crate) fn answered(&self) -> bool {
         self.reports("assistant_reply") || self.reports("later_completed")
     }
+    /// Missing, null, false, zero, "" and an empty collection all say that no turn came after.
     pub(crate) fn later_turn(&self) -> bool {
         self.reports("later_turn")
+    }
+}
+
+impl PassedOver {
+    /// Only entries that are rows. A list that is missing or no list has none.
+    pub(crate) fn passed(&self) -> impl Iterator<Item = RecordRef<'_>> {
+        let passed = match self.0.field("passed") {
+            Value::Array(passed) => passed.as_slice(),
+            _ => &[],
+        };
+        passed.iter().filter_map(RecordRef::from_value)
+    }
+
+    /// How many failed turns the read saw, as it said it: null where it did not.
+    pub(crate) fn seen(&self) -> &Value {
+        self.0.field("seen")
+    }
+}
+
+impl ResetHint {
+    pub(crate) fn reset_at(&self) -> &Value {
+        self.0.field("reset_at")
+    }
+    pub(crate) fn limit_type(&self) -> &Value {
+        self.0.field("limit_type")
+    }
+}
+
+impl FailureSnapshot {
+    pub(crate) fn reset_at(&self) -> &Value {
+        self.0.field("reset_at")
+    }
+}
+
+impl TurnObservation {
+    /// Missing, null, false, zero, "" and an empty collection all say the turn was not found.
+    pub(crate) fn found(&self) -> bool {
+        truthy(self.0.field("found"))
+    }
+
+    /// Whether a person wrote into the turn. None is a count that is missing, null or no number: the caller refuses it,
+    /// and never takes it for no message.
+    pub(crate) fn joined(&self) -> Option<bool> {
+        pyval::greater(self.0.field("foreign_user_messages"), &Value::from(0)).ok()
+    }
+
+    /// Only a true says that the turn had worked before a person joined it.
+    pub(crate) fn worked_before(&self) -> bool {
+        matches!(self.0.field("progress_before_foreign"), Bool(true))
+    }
+
+    /// Read as `found` is.
+    pub(crate) fn progress(&self) -> bool {
+        truthy(self.0.field("progress"))
+    }
+
+    pub(crate) fn status(&self) -> &Value {
+        self.0.field("status")
+    }
+
+    /// A later turn that started, as the source says it: a null there is its answer, and only a source with no such
+    /// column is asked for one that ended.
+    pub(crate) fn followed(&self) -> bool {
+        let started = self.0.to_row().get("later_started");
+        truthy(started.unwrap_or(self.0.field("later_terminal")))
+    }
+}
+
+impl TaskFacts {
+    pub(crate) fn print(&self) -> &Value {
+        self.0.field("print")
+    }
+    pub(crate) fn tokens(&self) -> &Value {
+        self.0.field("tokens")
     }
 }
 

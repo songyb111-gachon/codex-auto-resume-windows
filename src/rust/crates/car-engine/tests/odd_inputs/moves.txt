@@ -1,0 +1,533 @@
+
+== told to a person
+[Ok(()), Ok(()), Ok(()), Ok(()), Ok(())]
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "recovered", "last_error": "progress_observed", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") recovered "progress_observed"
+    clock
+    clock
+    entered_before(KEY,terminal_failure)
+    clock
+    UPDATE(KEY,{"state": "terminal_failure", "last_error": null, "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") terminal_failure null
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "terminal_failure", "reason": null})
+    LOG Some("thread") notification_failed "stopped"
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "odd"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "odd"})
+    LOG Some("thread") notification_failed "result"
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    LOG Some("thread") submission_unknown "odd"
+    clock
+    clock
+    UPDATE(KEY,{"state": "turn_completed", "last_error": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None)
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": null})
+    LOG Some("thread") notification_failed "interruption"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "recovered"})
+    LOG Some("thread") notification_failed "result"
+
+row.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.thread_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
+row.category: #7 missing | #8 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.reset_at: = missing null | #9 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: = missing null | #10 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.budget_resets: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.hold: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+UPDATE(<KEY> 
+@8 1
+entered_before(<KEY> 
+@10 1
+UPDATE(<KEY> 
+@12 1
+ad", "interruption_id": <"KEY"> null
+@16 1
+entered_before(<KEY> 
+@18 1
+UPDATE(<KEY> 
+@20 1
+ad", "interruption_id": <"KEY"> null
+@24 1
+entered_before(<KEY> 
+@26 1
+UPDATE(<KEY> 
+@30 2
+UPDATE(<KEY> 
+ad", "interruption_id": <"KEY"> null
+@33 1
+ad", "interruption_id": <"KEY"> null
+
+#2
+@4 1
+UPDATE(<KEY> 
+@8 1
+entered_before(<KEY> 
+@10 1
+UPDATE(<KEY> 
+@12 1
+ad", "interruption_id": <"KEY"> <it>
+@16 1
+entered_before(<KEY> 
+@18 1
+UPDATE(<KEY> 
+@20 1
+ad", "interruption_id": <"KEY"> <it>
+@24 1
+entered_before(<KEY> 
+@26 1
+UPDATE(<KEY> 
+@30 2
+UPDATE(<KEY> 
+ad", "interruption_id": <"KEY"> <it>
+@33 1
+ad", "interruption_id": <"KEY"> <it>
+
+#3
+@4 1
+UPDATE(<KEY> odd
+@8 1
+entered_before(<KEY> odd
+@10 1
+UPDATE(<KEY> odd
+@12 1
+ad", "interruption_id": <"KEY"> <it>
+@16 1
+entered_before(<KEY> odd
+@18 1
+UPDATE(<KEY> odd
+@20 1
+ad", "interruption_id": <"KEY"> <it>
+@24 1
+entered_before(<KEY> odd
+@26 1
+UPDATE(<KEY> odd
+@30 2
+UPDATE(<KEY> odd
+ad", "interruption_id": <"KEY"> <it>
+@33 1
+ad", "interruption_id": <"KEY"> <it>
+
+#4
+@5 1
+LOG <Some("thread")> None
+@11 3
+LOG <Some("thread")> None
+y(stopped,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+@19 3
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+@27 1
+LOG <Some("thread")> None
+@31 4
+erruption,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+
+#5
+@5 1
+LOG <Some("thread")> None
+@11 3
+LOG <Some("thread")> None
+y(stopped,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+@19 3
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+@27 1
+LOG <Some("thread")> None
+@31 4
+erruption,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+
+#6
+@5 1
+LOG Some(<"thread"> <it>
+@11 3
+LOG Some(<"thread"> <it>
+y(stopped,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@19 3
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@27 1
+LOG Some(<"thread"> <it>
+@31 4
+erruption,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#7
+@12 1
+id": "KEY", "category": <"server_5xx"> null
+@20 1
+id": "KEY", "category": <"server_5xx"> null
+@31 1
+id": "KEY", "category": <"server_5xx"> null
+@33 1
+id": "KEY", "category": <"server_5xx"> null
+
+#8
+@12 1
+id": "KEY", "category": <"server_5xx"> <it>
+@20 1
+id": "KEY", "category": <"server_5xx"> <it>
+@31 1
+id": "KEY", "category": <"server_5xx"> <it>
+@33 1
+id": "KEY", "category": <"server_5xx"> <it>
+
+#9
+@12 1
+erver_5xx", "reset_at": <null> <it>
+@20 1
+erver_5xx", "reset_at": <null> <it>
+@31 1
+erver_5xx", "reset_at": <null> <it>
+@33 1
+erver_5xx", "reset_at": <null> <it>
+
+#10
+@31 0
+LOG Some("thread") turn_completed null
+
+== told to the plug
+[Ok(()), Ok(()), Ok(()), Ok(()), Ok(())]
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "recovered", "last_error": "progress_observed", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    plug.moved(recovered)
+    LOG Some("thread") recovered "progress_observed"
+    settings()
+    thread_enabled(thread)
+    plug.outcome({"interruption_id": "KEY", "thread_id": "thread", "turn_id": "turn", "ordinal": 4, "state": "recovered", "category": "server_5xx", "marker": "[marker]", "home_key": "", "completed_at": 1789999960.0, "detected_at": 1789999970.0, "next_retry_at": 1789999999.0, "reset_at": null, "not_before": null, "objection_at": null, "objection_until": null, "usage_probe_at": null, "usage_unavailable_seconds": 0.0, "submitted_at": null, "first_queued_at": null, "turn_started_at": null, "attempt_count": 0, "recovery_attempts": 0, "chain_continuations": 0, "no_progress_count": 0, "budget_resets": 0, "chain_origin_id": "KEY", "parent_interruption_id": null, "chain_first_detected_at": 1789999970.0, "limit_type": null, "last_error": "progress_observed", "gate_eval": null, "queue_id": null, "hold": null, "task_print": null, "cancel_requested": 0, "user_joined": 0, "withdraw_deleted": 0, "withdraw_reason": null, "recovery_turn_id": null, "recovery_turn_status": null, "recovery_client_id": null},recovered)
+    clock
+    clock
+    entered_before(KEY,terminal_failure)
+    clock
+    UPDATE(KEY,{"state": "terminal_failure", "last_error": null, "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    plug.moved(terminal_failure)
+    LOG Some("thread") terminal_failure null
+    notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "terminal_failure", "reason": null})
+    LOG Some("thread") notification_failed "stopped"
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    plug.moved(submission_unknown)
+    LOG Some("thread") submission_unknown "odd"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "odd"})
+    LOG Some("thread") notification_failed "result"
+    clock
+    clock
+    entered_before(KEY,submission_unknown)
+    clock
+    UPDATE(KEY,{"state": "submission_unknown", "last_error": "odd", "next_retry_at": 1790000005.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+    plug.moved(submission_unknown)
+    LOG Some("thread") submission_unknown "odd"
+    clock
+    clock
+    UPDATE(KEY,{"state": "turn_completed", "last_error": null, "next_retry_at": 1790000005.0},Some(1790000000.0),None)
+    notify(interruption,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": null})
+    LOG Some("thread") notification_failed "interruption"
+    notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "recovered"})
+    LOG Some("thread") notification_failed "result"
+
+row.interruption_id: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.thread_id: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty | #7 word
+row.category: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.reset_at: #10 missing | = null | #11 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #12 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.last_error: #13 missing | = null | #14 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.attempt_count: #15 missing | #16 null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = 0
+row.budget_resets: #17 missing | #18 null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = 0
+row.home_key: #19 missing | #20 null false true 0 -0.0 7 -2 1.5 later nan inf huge word surrogate list listed map | = empty
+row.cancel_requested: #21 missing | #22 null false -0.0 empty list map | #23 true 7 -2 1.5 later nan inf huge word surrogate listed | = 0
+row.hold: #24 missing | = null | #23 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 1
+UPDATE(<KEY> 
+@9 1
+plug.outcome({<"interruption_id": "KEY", "thread_id":> "thread_id":
+@12 1
+entered_before(<KEY> 
+@14 1
+UPDATE(<KEY> 
+@17 1
+ad", "interruption_id": <"KEY"> null
+@21 1
+entered_before(<KEY> 
+@23 1
+UPDATE(<KEY> 
+@26 1
+ad", "interruption_id": <"KEY"> null
+@30 1
+entered_before(<KEY> 
+@32 1
+UPDATE(<KEY> 
+@37 2
+UPDATE(<KEY> 
+ad", "interruption_id": <"KEY"> null
+@40 1
+ad", "interruption_id": <"KEY"> null
+
+#2
+@4 1
+UPDATE(<KEY> 
+@9 1
+ome({"interruption_id": <"KEY"> <it>
+@12 1
+entered_before(<KEY> 
+@14 1
+UPDATE(<KEY> 
+@17 1
+ad", "interruption_id": <"KEY"> <it>
+@21 1
+entered_before(<KEY> 
+@23 1
+UPDATE(<KEY> 
+@26 1
+ad", "interruption_id": <"KEY"> <it>
+@30 1
+entered_before(<KEY> 
+@32 1
+UPDATE(<KEY> 
+@37 2
+UPDATE(<KEY> 
+ad", "interruption_id": <"KEY"> <it>
+@40 1
+ad", "interruption_id": <"KEY"> <it>
+
+#3
+@4 1
+UPDATE(<KEY> odd
+@9 1
+ome({"interruption_id": <"KEY"> <it>
+@12 1
+entered_before(<KEY> odd
+@14 1
+UPDATE(<KEY> odd
+@17 1
+ad", "interruption_id": <"KEY"> <it>
+@21 1
+entered_before(<KEY> odd
+@23 1
+UPDATE(<KEY> odd
+@26 1
+ad", "interruption_id": <"KEY"> <it>
+@30 1
+entered_before(<KEY> odd
+@32 1
+UPDATE(<KEY> odd
+@37 2
+UPDATE(<KEY> odd
+ad", "interruption_id": <"KEY"> <it>
+@40 1
+ad", "interruption_id": <"KEY"> <it>
+
+#4
+@6 1
+LOG <Some("thread")> None
+@8 2
+thread_enabled(<thread> 
+nterruption_id": "KEY", <"thread_id": "thread", "turn_id":> "turn_id":
+@16 3
+LOG <Some("thread")> None
+y(stopped,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+@25 3
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+@34 1
+LOG <Some("thread")> None
+@38 4
+erruption,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> null
+LOG <Some("thread")> None
+
+#5
+@6 1
+LOG <Some("thread")> None
+@8 2
+thread_enabled(<thread> 
+d": "KEY", "thread_id": <"thread"> <it>
+@16 3
+LOG <Some("thread")> None
+y(stopped,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+@25 3
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+@34 1
+LOG <Some("thread")> None
+@38 4
+erruption,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+fy(result,{"thread_id": <"thread"> <it>
+LOG <Some("thread")> None
+
+#6
+@6 1
+LOG Some(<"thread"> <it>
+@8 2
+thread_enabled(<thread> 
+d": "KEY", "thread_id": <"thread"> <it>
+@16 3
+LOG Some(<"thread"> <it>
+y(stopped,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@25 3
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@34 1
+LOG Some(<"thread"> <it>
+@38 4
+erruption,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#7
+@6 1
+LOG Some(<"thread"> <it>
+@8 2
+thread_enabled(<thread> odd
+d": "KEY", "thread_id": <"thread"> <it>
+@16 3
+LOG Some(<"thread"> <it>
+y(stopped,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@25 3
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+@34 1
+LOG Some(<"thread"> <it>
+@38 4
+erruption,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+fy(result,{"thread_id": <"thread"> <it>
+LOG Some(<"thread"> <it>
+
+#8
+@9 1
+, "state": "recovered", <"category": "server_5xx", "marker":> "marker":
+@17 1
+id": "KEY", "category": <"server_5xx"> null
+@26 1
+id": "KEY", "category": <"server_5xx"> null
+@38 1
+id": "KEY", "category": <"server_5xx"> null
+@40 1
+id": "KEY", "category": <"server_5xx"> null
+
+#9
+@9 1
+recovered", "category": <"server_5xx"> <it>
+@17 1
+id": "KEY", "category": <"server_5xx"> <it>
+@26 1
+id": "KEY", "category": <"server_5xx"> <it>
+@38 1
+id": "KEY", "category": <"server_5xx"> <it>
+@40 1
+id": "KEY", "category": <"server_5xx"> <it>
+
+#10
+@9 1
+etry_at": 1789999999.0, <"reset_at": null, "not_before":> "not_before":
+
+#11
+@9 1
+89999999.0, "reset_at": <null> <it>
+@17 1
+erver_5xx", "reset_at": <null> <it>
+@26 1
+erver_5xx", "reset_at": <null> <it>
+@38 1
+erver_5xx", "reset_at": <null> <it>
+@40 1
+erver_5xx", "reset_at": <null> <it>
+
+#12
+@7 3
+@38 0
+plug.moved(turn_completed)
+LOG Some("thread") turn_completed null
+
+#13
+@9 1
+.0, "limit_type": null, <"last_error": "progress_observed", "gate_eval": null, "queue_id": null, "hold": null, "task_print": null, "cancel_requested": 0, "user_joined": 0, "withdraw_deleted": 0, "withdraw_reason": null, "recovery_turn_id": null, "recovery_turn_status": null, "recovery_client_id": null> "gate_eval": null, "queue_id": null, "hold": null, "task_print": null, "cancel_requested": 0, "user_joined": 0, "withdraw_deleted": 0, "withdraw_reason": null, "recovery_turn_id": null, "recovery_turn_status": null, "recovery_client_id": null, "last_error": "progress_observed"
+
+#14
+@38 0
+LOG Some("thread") turn_completed null
+
+#15
+@9 1
+turn_started_at": null, <"attempt_count": 0, "recovery_attempts":> "recovery_attempts":
+
+#16
+@9 1
+null, "attempt_count": <0> <it>
+
+#17
+@9 1
+"no_progress_count": 0, <"budget_resets": 0, "chain_origin_id":> "chain_origin_id":
+
+#18
+@9 1
+t": 0, "budget_resets": <0> <it>
+
+#19
+@9 1
+, "marker": "[marker]", <"home_key": "", "completed_at":> "completed_at":
+
+#20
+@9 1
+"[marker]", "home_key": <""> <it>
+
+#21
+@9 1
+ll, "task_print": null, <"cancel_requested": 0, "user_joined":> "user_joined":
+
+#22
+@9 1
+ll, "cancel_requested": <0> <it>
+
+#23
+@9 1
+
+#24
+@9 1
+null, "queue_id": null, <"hold": null, "task_print":> "task_print":

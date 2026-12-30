@@ -1,0 +1,1146 @@
+
+== Retry now asks for usage
+raised AttributeError
+    clock
+    settings()
+    thread_enabled(thread)
+    usage_check_asked(KEY)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    clock
+    USAGE_ANSWERED(KEY,1789999995,usage_unknown)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+
+click: #1 missing null | #2 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+reading.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+answered: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #5 map
+answered.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #6 later | #7 inf huge | #8 word surrogate listed
+answered.category: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 | #15 -2 | #16 1.5 | #17 later | #18 nan | #19 inf | #20 huge | #21 empty | #22 word | #23 surrogate | #24 list | #25 listed | #26 map
+row.category: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #28 later inf huge
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #28 later inf huge
+row.reset_at: #29 missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | = later inf huge
+row.interruption_id: #30 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #31 word
+row.thread_id: #32 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #33 empty | #34 word
+session.enabled: #29 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #35 true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@0 1
+<raised AttributeError> done
+@5 21
+
+#2
+@0 1
+<raised AttributeError> done
+@8 18
+USAGE_NOT_CHECKED(KEY,busy)
+
+#3
+@0 1
+raised <AttributeError> SourceError
+@10 16
+
+#4
+@0 1
+<raised AttributeError> done
+@10 16
+
+#5
+@0 1
+<raised AttributeError> done
+@10 1
+@14 3
+@18 7
+GATES(,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/BLOCK/possibly_sent)
+@26 0
+clock
+UPDATE(,{"state": "waiting_retry", "last_error": "other_recovery_in_flight", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
+LOG None waiting_retry "other_recovery_in_flight"
+
+#6
+@0 1
+<raised AttributeError> done
+@10 7
+@18 7
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@26 0
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#7
+@0 1
+<raised AttributeError> done
+@10 7
+@18 7
+GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
+@26 0
+clock
+UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
+LOG Some("thread") waiting_reset "waiting_reset"
+
+#8
+@0 1
+raised <AttributeError> TypeError
+@10 16
+
+#9
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#10
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#11
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#12
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#13
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#14
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#15
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#16
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#17
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#18
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#19
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#20
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#21
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#22
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#23
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#24
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#25
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#26
+@0 1
+<raised AttributeError> done
+@18 7
+@26 0
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/BLOCK/not_recoverable)
+clock
+entered_before(KEY,terminal_failure)
+clock
+UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") terminal_failure "not_recoverable"
+notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
+
+#27
+@0 1
+<raised AttributeError> done
+@8 18
+USAGE_NOT_CHECKED(KEY,held)
+
+#28
+@0 1
+<raised AttributeError> done
+@9 1
+usage()
+clock
+USAGE_ANSWERED(KEY,1789999995,usage_available)
+@26 0
+thread_tier(thread)
+get(KEY)
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+app_identity()
+loaded(thread,"app")
+clock
+words(KEY)
+clock
+CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+get(KEY)
+clock
+settings()
+thread_enabled(thread)
+latest(thread)
+detect()
+projection(thread)
+clock
+foreign_queued(thread,[marker])
+marker_presence(thread,[marker])
+home_lock
+unchanged(KEY,null)
+LOG Some("thread") queue_submission_started null
+SEND(thread,[marker])
+guard(KEY)
+clock
+LAUNCH
+get(KEY)
+clock
+clock
+clock
+UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+LOG Some("thread") queued null
+LOG Some("thread") continuation_submitted null
+notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1790000900.0})
+
+#29
+@0 1
+<raised AttributeError> done
+@4 22
+
+#30
+@4 2
+usage_check_asked(<KEY> 
+get(<KEY> 
+@9 1
+USAGE_ANSWERED(<KEY> 
+@13 1
+others_in_flight(thread,<KEY>
+
+#31
+@4 2
+usage_check_asked(<KEY> odd
+get(<KEY> odd
+@9 1
+USAGE_ANSWERED(<KEY> odd
+@13 1
+others_in_flight(thread,<KEY> odd
+
+#32
+@3 1
+thread_enabled(<thread> 
+@7 1
+thread_enabled(<thread> 
+@10 1
+LOG Some(<"thread"> ""
+@13 1
+others_in_flight(<thread> 
+@16 1
+projection(<thread> 
+@19 1
+loaded(<thread> 
+@21 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread>
+
+#33
+@3 1
+thread_enabled(<thread> 
+@7 1
+thread_enabled(<thread> 
+@10 1
+LOG Some(<"thread"> <it>
+@13 1
+others_in_flight(<thread> 
+@16 1
+projection(<thread> 
+@19 1
+loaded(<thread> 
+@21 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread>
+
+#34
+@3 1
+thread_enabled(<thread> odd
+@7 1
+thread_enabled(<thread> odd
+@10 1
+LOG Some(<"thread"> <it>
+@13 1
+others_in_flight(<thread> odd
+@16 1
+projection(<thread> odd
+@19 1
+loaded(<thread> odd
+@21 4
+LOG Some(<"thread"> <it>
+foreign_queued(<thread> odd
+recent_claims(<thread> odd
+recent_claim_count(<thread> odd
+
+#35
+@0 1
+<raised AttributeError> done
+@8 18
+USAGE_NOT_CHECKED(KEY,observe_only)
+
+== Retry now reads usage again
+done
+    clock
+    settings()
+    thread_enabled(thread)
+    usage_check_asked(KEY)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    clock
+    usage()
+    clock
+    USAGE_ANSWERED(KEY,1789999995,usage_available)
+    LOG Some("thread") checking_eligibility null
+    engine_state
+    home_lock
+    others_in_flight(thread,KEY)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    app_identity()
+    loaded(thread,"app")
+    session_holder()
+    LOG Some("thread") loaded null
+    foreign_queued(thread,[marker])
+    recent_claims(thread,1789913600)
+    recent_claim_count(thread)
+    clock
+    thread_tier(thread)
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    app_identity()
+    loaded(thread,"app")
+    clock
+    words(KEY)
+    clock
+    CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
+    get(KEY)
+    clock
+    settings()
+    thread_enabled(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    clock
+    foreign_queued(thread,[marker])
+    marker_presence(thread,[marker])
+    home_lock
+    unchanged(KEY,null)
+    LOG Some("thread") queue_submission_started null
+    SEND(thread,[marker])
+    guard(KEY)
+    clock
+    LAUNCH
+    get(KEY)
+    clock
+    clock
+    clock
+    UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
+    LOG Some("thread") queued null
+    LOG Some("thread") continuation_submitted null
+    notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1790000900.0})
+
+reading: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #3 map
+reading.available: #3 missing null 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #4 false | = true
+
+#1
+@0 1
+<done> raised SourceError
+@10 2
+USAGE_ANSWERED(KEY,1789999995,usage_unknown)
+@28 37
+usage()
+
+#2
+@0 1
+<done> raised AttributeError
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unknown
+@28 37
+
+#3
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unknown
+@28 31
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/UNKNOWN/usage_unknown)
+@61 4
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unknown", "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unknown"
+
+#4
+@11 1
+ANSWERED(KEY,1789999995,<usage_available> usage_unavailable
+@28 31
+GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/WAIT/usage_unavailable)
+@61 4
+UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 0.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
+LOG Some("thread") waiting_for_usage "usage_unavailable"
+
+== requests left at the end of a paused tick
+done
+    clock
+    usage_checks_asked()
+    records(11,Some(""))
+    clock
+    records(4,Some(""))
+    records(2,Some(""))
+    settings()
+    LOG None recovery_off null
+    clock
+    usage_checks_asked()
+    get(KEY)
+    settings()
+    thread_enabled(thread)
+    USAGE_NOT_CHECKED(KEY,paused)
+
+asked: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge word surrogate list listed map | = empty
+row.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
+
+#1
+@9 6
+
+#2
+@12 3
+
+#3
+@13 1
+thread_enabled(<thread>
+
+#4
+@13 1
+thread_enabled(<thread> odd
+
+#5
+@8 1
+set_kinds
+records(7,Some(""))
+@10 0
+settings()
+corroborates()
+latest_failures(1789978340,,false,false)
+passed_over(1789978340,1789373540)
+LOG None failed_turns_seen "None"
+records(7,Some(""))
+clock
+@14 1
+USAGE_NOT_CHECKED(KEY,<paused> held
+
+== withdrawals behind the projection
+done
+    records(11,Some(""))
+    projection(thread)
+    clock
+    clock
+    UPDATE(KEY,{"withdraw_reason": "projection_stale"},Some(1790000000.0),None)
+
+row.withdraw_deleted: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.withdraw_reason: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@4 2
+
+#2
+@2 1
+projection(<thread>
+
+#3
+@2 1
+projection(<thread> odd
+
+#4
+@5 1
+UPDATE(<KEY>
+
+#5
+@5 1
+UPDATE(<KEY> odd
+
+== fell due asleep
+1
+    clock
+    records(7,None)
+    HOLD_WAITING(KEY,after_sleep)
+    LOG None held_after_sleep 1
+    notify(after_sleep,{"slept": 8900.0, "count": 1})
+
+row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty list map | #2 0 | #3 word surrogate listed
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #3 word surrogate listed
+row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #3 list listed map
+row.hold: = missing null | #1 false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word surrogate list listed map | #8 0 | #9 7 -2
+
+#1
+@0 1
+<1> 0
+@3 3
+
+#2
+@0 1
+<1> <it>
+@3 3
+
+#3
+@0 1
+<1> raised TypeError
+@3 3
+
+#4
+@3 1
+HOLD_WAITING(<KEY>
+
+#5
+@3 1
+HOLD_WAITING(<KEY> odd
+
+#6
+@0 1
+<1> raised SourceError
+@4 2
+
+#7
+@0 1
+<1> 0
+@4 2
+
+#8
+@0 1
+<1> <it>
+@4 2
+
+#9
+@0 1
+<1> <it>
+@4 2
+G None held_after_sleep <1> <it>
+lept": 8900.0, "count": <1> <it>
+
+== fell due since
+1
+    clock
+    records(7,None)
+    retried_at(KEY,1789999995)
+    HOLD_WAITING(KEY,after_sleep)
+    LOG None held_after_sleep 1
+    notify(after_sleep,{"slept": 8900.0, "count": 1})
+
+row.next_retry_at: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty list map | #2 0 | #3 word surrogate listed
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge | #3 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge | #3 word surrogate listed
+row.interruption_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.state: #1 missing null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 0 | #3 list listed map
+row.hold: = missing null | #1 false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 0
+row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+held: #6 missing | #7 null false true -0.0 1.5 later nan inf huge empty word surrogate list listed map | #8 0 | #9 7 -2
+
+#1
+@0 1
+<1> 0
+@3 4
+
+#2
+@0 1
+<1> <it>
+@3 4
+
+#3
+@0 1
+<1> raised TypeError
+@3 4
+
+#4
+@3 2
+retried_at(<KEY> 
+HOLD_WAITING(<KEY>
+
+#5
+@3 2
+retried_at(<KEY> odd
+HOLD_WAITING(<KEY> odd
+
+#6
+@0 1
+<1> raised SourceError
+@5 2
+
+#7
+@0 1
+<1> 0
+@5 2
+
+#8
+@0 1
+<1> <it>
+@5 2
+
+#9
+@0 1
+<1> <it>
+@5 2
+G None held_after_sleep <1> <it>
+lept": 8900.0, "count": <1> <it>
+
+== what may still run
+{"history": true, "running": 1, "queued": 0}
+    watcher_status()
+    clock
+    activity(thread,9.0)
+
+status: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 null
+status.booted_at: #1 missing | #2 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.history: #4 missing | #5 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+found.running: #6 missing | #7 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.queued: #8 missing | #9 null false true -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = 0
+
+#1
+@3 1
+activity(thread,<9.0> null
+
+#2
+@3 1
+activity(thread,<9.0> <it>
+
+#3
+@0 1
+{"history": <true, "running": 1, "queued": 0> null, "running": null, "queued": null
+
+#4
+@0 1
+{"history": <true> null
+
+#5
+@0 1
+{"history": <true> <it>
+
+#6
+@0 1
+tory": true, "running": <1> null
+
+#7
+@0 1
+tory": true, "running": <1> <it>
+
+#8
+@0 1
+"running": 1, "queued": <0> null
+
+#9
+@0 1
+"running": 1, "queued": <0> <it>
+
+== still the latest
+true
+    latest(thread)
+    detect()
+
+row.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.limit_type: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found: #5 missing | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@1 1
+latest(<thread>
+
+#4
+@1 1
+latest(<thread> odd
+
+#5
+@0 1
+<true> raised SourceError
+
+== still the latest of another home
+true
+    latest(thread)
+    detect()
+
+row.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.limit_type: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found: #5 missing | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #2 false | #6 map
+found.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@1 1
+latest(<thread>
+
+#4
+@1 1
+latest(<thread> odd
+
+#5
+@0 1
+<true> raised SourceError
+
+#6
+@0 1
+<true> raised TypeError
+
+== still the latest unknown
+true
+    latest(thread)
+    admissible()
+
+row.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.category: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
+row.limit_type: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found: #6 missing | #1 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@2 1
+<admissible(> detect(
+
+#4
+@1 1
+latest(<thread>
+
+#5
+@1 1
+latest(<thread> odd
+
+#6
+@0 1
+<true> raised SourceError
+
+== still the latest corroborated
+true
+    latest(thread)
+    detect()
+
+row.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+row.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.thread_id: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #4 word
+row.limit_type: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found: #5 missing | #6 null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #7 false | #1 map
+found.interruption_id: #1 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | #2 false
+found.thread_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.completed_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+
+#1
+@0 1
+<true> false
+
+#2
+@0 1
+<true> <it>
+
+#3
+@1 1
+latest(<thread>
+
+#4
+@1 1
+latest(<thread> odd
+
+#5
+@0 1
+<true> raised SourceError
+
+#6
+@0 1
+<true> false
+@3 0
+needing(unknown)
+
+#7
+@0 1
+<true> <it>
+@3 0
+needing(unknown)
+
+== why it is superseded
+("superseded_by_user", "later_turn_exists")
+    progress(thread,4,Some("turn"))
+
+progress: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+progress.later_turn: #1 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+row.thread_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
+row.ordinal: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.turn_id: #6 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty word
+
+#1
+@0 1
+(<"superseded_by_user", "later_turn_exists"> "superseded", "latest_turn_changed"
+
+#2
+@1 1
+progress(<thread>
+
+#3
+@1 1
+progress(<thread> odd
+
+#4
+@1 1
+progress(thread,<4> null
+
+#5
+@1 1
+progress(thread,<4> <it>
+
+#6
+@1 1
+progress(thread,4,<Some("turn")> None
+
+#7
+@1 1
+progress(thread,4,Some(<"turn"> <it>
+
+== no app, and whether it is loaded
+app_server_unmatched Ok("\"loaded\"")
+    app_look()
+    app_unmatched_reason()
+    clock
+    app_identity()
+    loaded(thread,"app")
+
+look: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+named: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+app: #2 missing | #3 null false 0 -0.0 empty list map | #4 true 7 -2 1.5 later nan inf huge word surrogate listed
+loaded: #5 missing | #6 null | #7 false | #8 true | #9 0 | #10 -0.0 | #11 7 | #12 -2 | #13 1.5 | #14 later | #15 nan | #16 inf | #17 huge | #18 empty | #19 word | #20 surrogate | #21 list | #22 listed | #23 map
+
+#1
+@0 1
+<app_server_unmatched> desktop_app_unavailable
+@2 1
+
+#2
+@0 1
+app_server_unmatched <Ok("\"loaded\""> Err("SourceError"
+@5 1
+
+#3
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"unknown\""
+@5 1
+
+#4
+@5 1
+loaded(thread,<"app"> <it>
+
+#5
+@0 1
+app_server_unmatched <Ok("\"loaded\""> Err("SourceError"
+
+#6
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "null"
+
+#7
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "false"
+
+#8
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "true"
+
+#9
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "0"
+
+#10
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "-0.0"
+
+#11
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "7"
+
+#12
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "-2"
+
+#13
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "1.5"
+
+#14
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "1790000500.0"
+
+#15
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"NaN\""
+
+#16
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"inf\""
+
+#17
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+
+#18
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"\""
+
+#19
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"odd\""
+
+#20
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "\"\\ud800\""
+
+#21
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "[]"
+
+#22
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "[1]"
+
+#23
+@0 1
+app_server_unmatched Ok(<"\"loaded\""> "{}"
