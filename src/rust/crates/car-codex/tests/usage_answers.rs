@@ -108,6 +108,18 @@ fn a_denial_keeps_windows_and_has_its_own_reason() {
         r#"{"ordinaryUsageAllowed":false}"#,
         r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_ordinary_usage_blocked","windows":[]}"#,
     );
+    // Null is no bucket, not one that cannot be read.
+    for modern in [
+        "",
+        r#""rateLimitsByLimitId":null,"#,
+        r#""rateLimitsByLimitId":{},"#,
+    ] {
+        check(
+            &format!(r#"{{"ordinaryUsageAllowed":false,{modern}"rateLimits":null}}"#),
+            r#"{"available":false,"reset_at":null,"limit_type":"unattributed","reason":"server_reports_ordinary_usage_blocked","windows":[]}"#,
+        );
+    }
+    check(r#"{"rateLimits":null}"#, UNKNOWN);
 }
 
 #[test]

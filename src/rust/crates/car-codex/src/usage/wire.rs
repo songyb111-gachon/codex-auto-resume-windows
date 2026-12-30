@@ -22,7 +22,10 @@ pub(super) fn permission(reply: &Map) -> Result<Option<bool>, ()> {
 pub(super) fn buckets(reply: &Map) -> impl Iterator<Item = (Bucket, &Value)> {
     let (modern, legacy) = match field(reply, "rateLimitsByLimitId") {
         Object(rows) if !rows.is_empty() => (Some(rows), None),
-        Object(_) | Null => (None, reply.get("rateLimits")),
+        Object(_) | Null => (
+            None,
+            Some(field(reply, "rateLimits")).filter(|row| !matches!(row, Null)),
+        ),
         _ => (None, None),
     };
     modern
