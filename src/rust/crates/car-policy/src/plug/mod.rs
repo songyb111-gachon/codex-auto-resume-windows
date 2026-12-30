@@ -13,14 +13,9 @@
 //!
 //! # How the advanced edition plugs in (D2)
 //!
-//! This workspace never names the advanced edition's crate or folder (check_groundwork.py holds it to that); the
-//! advanced workspace depends on car-policy by path, never the other way round (PLAN 1.1, 1.4). The advanced edition's
-//! one library crate implements this trait on its own type (`impl car_policy::plug::Plug for AdvancedPlug`),
-//! overriding only the hooks its capabilities use - every other hook keeps the trait's default, which is NULL's answer -
-//! and hands [`edition::load`] an [`edition::Factory`] with the PLUG_API it was written for and the function that makes
-//! its plug; a factory that fails, or makes no advanced plug, becomes a [`DamagedPlug`] ("Advanced - not loaded"). The
-//! advanced binaries pass that factory; the standard binaries pass none (or call [`Guarded::null`]) and link no
-//! advanced code at all, so their bytes are the same with the advanced folder deleted.
+//! The advanced workspace depends on this trait by path and supplies an [`edition::Factory`]
+//! to [`edition::load`]. A failed factory becomes a [`DamagedPlug`]. The standard binaries
+//! use [`Guarded::null`] and link no advanced code.
 //!
 //! What a hook is handed that core owns and car-policy cannot name - the engine's view of its store (P2, P8, P22),
 //! the claim's connection (P11) - is a trait object of this module ([`View`], [`Ledger`]), which car-engine and
@@ -323,6 +318,11 @@ pub trait Plug: Send + Sync {
     /// Not a point: whether a capability may answer at `point` now. NULL wants nothing.
     fn wants(&self, _point: Point) -> Result<bool, HookFailed> {
         Ok(false)
+    }
+
+    /// Under the watcher mutex, settle interrupted reservations before handover.
+    fn before_handover(&self) -> Result<(), HookFailed> {
+        Ok(())
     }
 
     /// Not a point: the installer has just replaced an installation of edition `previous` with this one.

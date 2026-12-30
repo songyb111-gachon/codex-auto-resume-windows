@@ -1,79 +1,19 @@
 #[path = "cloud_store/arming.rs"]
 mod arming;
 
+#[path = "cloud_store/support.rs"]
+mod support;
 use car_adv_policy::cloud::{ID, Scope};
-use car_adv_store::state::{AdvancedState, cloud::*, schema, seam::Tokens};
+use car_adv_store::state::{AdvancedState, arming::Move, seam::Tokens};
+use car_adv_store::state::{cloud::*, schema};
 use car_machine::json::Value;
 use rusqlite::Connection;
-use std::{path::PathBuf, sync::Arc};
-const AT: i64 = 1_800_000_000;
-const THREAD: &str = "11111111-1111-4111-8111-111111111111";
-#[derive(Debug)]
-struct Home(PathBuf);
-impl Drop for Home {
-    fn drop(&mut self) {
-        std::fs::remove_dir_all(&self.0).unwrap();
-    }
-}
-#[derive(Debug)]
-struct Fixed;
-impl Tokens for Fixed {
-    fn hex(&self, n: usize) -> String {
-        "0".repeat(2 * n)
-    }
-}
-impl car_config::Links for Fixed {
-    fn is_symlink(&self, _: &std::path::Path) -> bool {
-        false
-    }
-}
-impl Home {
-    fn new(label: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("car-cloud-{label}-{}", std::process::id()));
-        std::fs::create_dir(&dir).unwrap();
-        Self(dir)
-    }
-    fn open(&self) -> AdvancedState {
-        let path = self.0.to_str().unwrap();
-        let paths = car_config::Paths::new(
-            Some(path),
-            path,
-            &|_| None,
-            car_config::Os::here(false, Arc::new(Fixed)),
-        )
-        .unwrap();
-        AdvancedState::new(
-            paths,
-            Arc::new(car_adv_policy::registry::product(false).unwrap()),
-            Box::new(|| AT as f64),
-            Arc::new(Fixed),
-        )
-    }
-}
-fn occurrence(scope: &Scope) -> Occurrence<'_> {
-    Occurrence {
-        scope,
-        thread: THREAD,
-        turn: "turn-42",
-        failed_at: AT - 30,
-        blocked_at: AT - 40,
-        reset_at: Some(AT + 30),
-    }
-}
-fn scope() -> Scope {
-    Scope::new("viewer", "workspace").unwrap()
-}
-fn core(state: &AdvancedState) -> Connection {
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,submitted_at,last_claim_at,attempt_count)").unwrap();
-    assert!(state.attach(&db).unwrap());
-    db
-}
+use support::*;
 #[test]
 fn format_nine_creation_and_migration() {
     for fresh in [true, false] {
         let home = Home::new(if fresh { "new" } else { "upgrade" });
-        let state = home.open();
+        let state = home.offered();
         let scope = scope();
         let item = occurrence(&scope);
         if !fresh {
@@ -85,6 +25,7 @@ fn format_nine_creation_and_migration() {
                 .unwrap();
             state.close();
         }
+        arm(&state);
         assert_eq!(
             state.observe_cloud(&item, AT).unwrap(),
             Admission::Added(item.id().unwrap())
@@ -127,7 +68,8 @@ fn format_nine_creation_and_migration() {
 #[test]
 fn identity_cancel_bounds_and_invalid_metadata() {
     let home = Home::new("bounds");
-    let state = home.open();
+    let state = home.offered();
+    arm(&state);
     let scope = scope();
     let item = occurrence(&scope);
     let id = item.id().unwrap();
@@ -223,7 +165,8 @@ fn identity_cancel_bounds_and_invalid_metadata() {
 #[test]
 fn terminal_space_is_reserved_and_protected_until_expiry() {
     let home = Home::new("terminal");
-    let state = home.open();
+    let state = home.offered();
+    arm(&state);
     let scope = scope();
     let item = occurrence(&scope);
     let id = item.id().unwrap();
@@ -284,7 +227,8 @@ fn terminal_space_is_reserved_and_protected_until_expiry() {
 #[test]
 fn malformed_ledger_is_not_replaced() {
     let home = Home::new("malformed");
-    let state = home.open();
+    let state = home.offered();
+    arm(&state);
     state
         .writing(|db| {
             db.execute("CREATE TABLE sqliteCloud_recoveries(record_id TEXT)", [])?;
@@ -297,91 +241,102 @@ fn malformed_ledger_is_not_replaced() {
 }
 
 #[test]
-fn writers_and_interrupted_claim() {
-    let home = Home::new("claim");
-    let state = home.open();
-    let other = home.open();
+fn off_cannot_observe() {
+    let home = Home::new("off");
+    let state = home.offered();
+    assert_eq!(
+        state.observe_cloud(&occurrence(&scope()), AT).unwrap(),
+        Admission::Invalid
+    );
+    assert!(!state.exists());
+    state.writing(|_| Ok(())).unwrap();
+    assert_eq!(
+        state.observe_cloud(&occurrence(&scope()), AT).unwrap(),
+        Admission::Invalid
+    );
+    arm(&state);
+    let scope = scope();
+    let earlier = Occurrence {
+        failed_at: AT - 61,
+        ..occurrence(&scope)
+    };
+    assert_eq!(
+        state.observe_cloud(&earlier, AT).unwrap(),
+        Admission::Invalid
+    );
+    assert!(state.cloud_rows(&scope).unwrap().is_empty());
+}
+
+fn disarm(all: bool) {
+    let home = Home::new(if all { "all" } else { "one" });
+    let state = home.offered();
+    arm(&state);
     let scope = scope();
     let item = occurrence(&scope);
-    let id = item.id().unwrap();
-    state.observe_cloud(&item, AT).unwrap();
-    let mut a = core(&state);
-    let mut b = core(&other);
-    let tx = a.transaction().unwrap();
-    assert!(!state.claim_cloud(&tx, &item, AT + 50).unwrap());
-    tx.rollback().unwrap();
-    state
-        .writing(|db| {
-            db.execute(
-                "INSERT INTO arming(capability,state,since,actor,statement_revision)
-             VALUES (?,'armed',1,'dashboard',1)",
-                [ID],
-            )?;
-            Ok(())
+    for row in [
+        item,
+        Occurrence {
+            turn: "second",
+            reset_at: None,
+            ..item
+        },
+    ] {
+        assert_eq!(
+            state.observe_cloud(&row, AT).unwrap(),
+            Admission::Added(row.id().unwrap())
+        );
+    }
+    let hidden = home.open();
+    if all {
+        hidden
+            .all_off(
+                &Value::lit("dashboard"),
+                &Value::lit("all_off"),
+                &(AT + 1).into(),
+            )
+            .unwrap();
+    } else {
+        hidden
+            .move_capability(
+                &Value::lit(ID),
+                &Value::lit("off"),
+                &car_adv_store::state::arming::Move {
+                    actor: Value::lit("dashboard"),
+                    at: (AT + 1).into(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+    let rows = state.cloud_rows(&scope).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows.iter()
+            .all(|row| row.state == Stage::Cancelled && row.ended_at == Some(AT + 1))
+    );
+    let count = state
+        .read(|db| {
+            let sql = "SELECT count(*) FROM records
+                   WHERE state='cancelled' AND claims=0 AND finished_at=?";
+            Ok(db
+                .unwrap()
+                .query_row(sql, [AT + 1], |row| row.get::<_, i64>(0))?)
         })
         .unwrap();
-    let tx = a.transaction().unwrap();
-    assert!(
-        !state
-            .claim_record(&tx, &Value::from(id.as_str()), &Value::from(AT + 50), true)
-            .unwrap()
-    );
-    assert!(!state.claim_cloud(&tx, &item, AT + 44).unwrap());
-    assert!(state.claim_cloud(&tx, &item, AT + 50).unwrap());
-    b.busy_timeout(std::time::Duration::ZERO).unwrap();
-    let competing = b.transaction().unwrap();
-    assert!(
-        matches!(other.claim_cloud(&competing,&item,AT+50), Err(car_adv_store::state::Error::Sqlite(error)) if error.sqlite_error_code()==Some(rusqlite::ErrorCode::DatabaseBusy))
-    );
-    competing.rollback().unwrap();
-    tx.rollback().unwrap();
-    let tx = b.transaction().unwrap();
-    assert!(other.claim_cloud(&tx, &item, AT + 50).unwrap());
-    tx.commit().unwrap();
-    let tx = a.transaction().unwrap();
-    assert!(!state.claim_cloud(&tx, &item, AT + 1000).unwrap());
-    tx.rollback().unwrap();
-    assert!(!state.cancel_cloud(&id, AT + 51).unwrap());
-    assert!(
-        !state
-            .move_record(
-                &Value::from(id.as_str()),
-                &Value::lit("waiting"),
-                &Value::from(AT + 60)
-            )
-            .unwrap()
-    );
-    state.close();
-    assert_eq!(state.recover_cloud(AT + 60).unwrap(), 1);
-    assert_eq!(state.recover_cloud(AT + 61).unwrap(), 0);
+    assert_eq!(count, 2);
+    arm(&state);
     assert_eq!(
-        state.observe_cloud(&item, AT + 62).unwrap(),
+        state.observe_cloud(&item, AT + 2).unwrap(),
         Admission::Duplicate
     );
-    assert_eq!(
-        state.cloud_rows(&scope).unwrap(),
-        [Recovery {
-            id,
-            thread: THREAD.into(),
-            failed_at: AT - 30,
-            blocked_at: AT - 40,
-            reset_at: Some(AT + 30),
-            state: Stage::SubmissionUnknown,
-            claimed_at: Some(AT + 50),
-            ended_at: Some(AT + 60)
-        }]
-    );
-    assert_eq!(
-        a.query_row(
-            "SELECT claims,state,(SELECT count(*) FROM advanced.spend) FROM advanced.records",
-            [],
-            |r| Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, i64>(2)?
-            ))
-        )
-        .unwrap(),
-        (1, "finished".into(), 1)
-    );
+    assert_eq!(state.cloud_rows(&scope).unwrap(), rows);
+}
+
+#[test]
+fn individual_off_closes_both_waits() {
+    disarm(false)
+}
+#[test]
+fn all_off_closes_both_waits() {
+    disarm(true)
 }

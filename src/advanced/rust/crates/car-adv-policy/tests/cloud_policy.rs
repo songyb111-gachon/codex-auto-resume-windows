@@ -1,71 +1,29 @@
-use car_adv_machine::vocabulary::{ArmingState, ArmingWarning, OffReason};
-use car_adv_policy::{arming, policy, registry, seam::ArmRow, statement::Catalogs};
-use car_machine::json::Value;
+use car_adv_machine::vocabulary::Measurement;
+use car_adv_policy::{arming, cloud, measured, registry, statement::Catalogs};
 use car_policy::plug::Point;
 
 #[test]
-fn product_only_and_off_until_armed() {
-    let id = "cloud_continue";
-    assert!(registry::shipped(false).unwrap().get(id).is_none());
-    let registry = registry::product(false).unwrap();
-    let def = registry.get(id).expect("Cloud route");
-    assert_eq!(registry::problems(def), Vec::<String>::new());
-    assert_eq!(def.revision, 1);
-    assert!(!def.resends && !arming::offers_send_again(def, &[Point::Tick, Point::Sender]));
-    let row = ArmRow {
-        state: ArmingState::Armed,
-        since: Some(1.0),
-        actor: None,
-        reason: None,
-        statement_revision: Some(1),
-        engine_version: None,
-        warnings: vec![ArmingWarning::CompatUnknown],
-        keep_on: true,
-        send_again: false,
-    };
-    let check = |row: Option<&ArmRow>, policy| {
-        arming::standing(
-            def,
-            row,
-            &policy,
-            &Value::Null,
-            &Default::default(),
-            &Default::default(),
-        )
-    };
-    let off = arming::Standing {
-        state: ArmingState::Off,
-        change: None,
-        notice: None,
-        held: None,
-    };
-    assert_eq!(check(None, policy::none()), off);
-    assert_eq!(check(Some(&row), policy::strictest()), off);
-    assert_eq!(
-        check(Some(&row), policy::none()),
-        arming::Standing {
-            state: ArmingState::Armed,
-            ..off
-        }
-    );
-    let old = ArmRow {
-        statement_revision: Some(0),
-        keep_on: false,
-        ..row
-    };
-    assert_eq!(
-        check(Some(&old), policy::none()),
-        arming::Standing {
-            change: Some(OffReason::StatementChanged),
-            ..off
-        }
-    );
+fn cloud_waits_outside_the_dashboard_and_tick() {
+    for installed in [false, true] {
+        let product = registry::product(installed).unwrap();
+        assert!(product.get(cloud::ID).is_none());
+        assert!(registry::shown(&product).iter().all(|d| d.id != cloud::ID));
+        assert!(product.at(Point::Tick).iter().all(|d| d.id != cloud::ID));
+    }
+    let def = cloud::definition();
+    assert_eq!(registry::problems(&def), Vec::<String>::new());
+    assert_eq!(def.measurements, [Measurement::Mcloud]);
+    assert!(registry::product_waiting().contains(&(def.clone(), vec![Measurement::Mcloud])));
+    assert!(!matches!(
+        measured::table().get(&Measurement::Mcloud),
+        Some((car_adv_machine::vocabulary::Verdict::Pass, _))
+    ));
+    assert!(!def.resends && !arming::offers_send_again(&def, &[Point::Tick, Point::Sender]));
 }
 
 #[test]
 fn switch_is_complete_in_every_language() {
-    let registry = registry::product(true).unwrap();
-    let def = registry.get("cloud_continue").unwrap();
+    let def = &cloud::definition();
     let catalogs = Catalogs::new(
         concat!(
             env!("CARGO_MANIFEST_DIR"),
