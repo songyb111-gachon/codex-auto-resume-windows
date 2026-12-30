@@ -318,7 +318,7 @@ impl ClaimLedger<'_> {
             return Ok(Answer::Hold);
         }
         if py::is_word(&found.capability, &["prompt_queue"]) {
-            if !found.assigned(connection, fields, home)? {
+            if !found.assigned(connection, home)? {
                 return Ok(Answer::Hold);
             }
             let prompt = py::py_str(&found.row);
@@ -548,20 +548,13 @@ struct Owned {
 }
 
 impl Owned {
-    /// The offer, the one persisted assignment, and the active home must all agree.
-    fn assigned(
-        &self,
-        db: &Connection,
-        offer: &Row,
-        current: impl FnOnce() -> Option<String>,
-    ) -> Result<bool> {
+    /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
+    /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
+    fn assigned(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
         let Some(path) = current().filter(|path| !path.is_empty()) else {
             return Ok(false);
         };
         let expected = crate::state::prompt_save::note(&self.row, &path);
-        if sql::get(offer, "home_note") != &string(&expected) {
-            return Ok(false);
-        }
         let query = format!(
             "SELECT count(*)=1 AND min(choice)=?2 AND min(value)=?1
              FROM {ATTACHED}.options WHERE capability='prompt_queue'

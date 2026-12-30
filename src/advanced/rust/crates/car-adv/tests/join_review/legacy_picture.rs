@@ -56,7 +56,7 @@ fn check(case: &str) {
                     state.close();
                     assert!(state.pictures_missing("1"));
                     assert_eq!(state.pictures_kept(&id).unwrap(), saved);
-                    assert!(runtime.records(&On).unwrap().is_empty());
+                    assert!(core_takes(runtime, &On).unwrap().is_empty());
                     state.close();
                 }
             }
@@ -64,17 +64,17 @@ fn check(case: &str) {
         }
         state.close();
         let next = add("second", vec![]);
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
         state.close();
         assert_eq!(
             state.prompt(&id).unwrap().unwrap()["reason"],
             text("expired")
         );
-        assert_eq!(runtime.records(&On).unwrap().len(), 1);
+        assert_eq!(core_takes(runtime, &On).unwrap().len(), 1);
         let key = state.prompt(&next).unwrap().unwrap()["record_id"].clone();
         assert_ne!(key, Value::Null);
         state.close();
-        assert_eq!(runtime.records(&On).unwrap().len(), 1);
+        assert_eq!(core_takes(runtime, &On).unwrap().len(), 1);
         assert_eq!(state.prompt(&next).unwrap().unwrap()["record_id"], key);
         done(&ask(
             runtime,
@@ -82,7 +82,7 @@ fn check(case: &str) {
             fields([("prompt", next), ("generation", generation(runtime))]),
         ));
         state.close();
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
     });
 }
 #[test]

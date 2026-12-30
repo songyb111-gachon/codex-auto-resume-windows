@@ -56,7 +56,7 @@ fn a_missing_local_predecessor_never_authorizes_delivery() {
             })
             .unwrap();
         assert!(watched(runtime).is_empty());
-        assert!(runtime.records(&On).unwrap().is_empty());
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
         let row = runtime.state.prompt(&2.into()).unwrap().unwrap();
         assert_eq!(row["state"], text("held"));
         assert_eq!(row["reason"], text("dependency_failed"));
@@ -123,7 +123,7 @@ fn a_legacy_predecessor_counts_before_binding() {
         drive(runtime, "First");
         legacy(runtime, "old");
         done(&dependent(runtime, None));
-        let offered = runtime.records(&On).unwrap();
+        let offered = core_takes(runtime, &On).unwrap();
         assert_eq!(field(&offered[0], "words"), text("old"));
         inuse::forget(&runtime.paths.home);
     });
@@ -145,9 +145,9 @@ fn a_paused_first_scan_elsewhere_cannot_detach_a_legacy_dependency() {
             let id = edit.then(|| add_here(runtime, "edit"));
             done(&dependent(runtime, id));
             drive(runtime, "Second");
-            assert!(runtime.records(&Paused).unwrap().is_empty());
+            assert!(core_takes(runtime, &Paused).unwrap().is_empty());
             drive(runtime, "First");
-            assert!(runtime.records(&On).unwrap().is_empty());
+            assert!(core_takes(runtime, &On).unwrap().is_empty());
             assert!(watched(runtime).is_empty());
             assert!(
                 runtime
