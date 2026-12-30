@@ -97,7 +97,7 @@ impl Host for Scratch {
     }
     fn compat_view(&self, _state_dir: &Path, _settings: &Map) -> Value {
         std::fs::read(Path::new(&self.codex).join("compat.json")).map_or(Value::Null, |said| {
-            car_machine::json::from_slice(&said).unwrap()
+            car_machine::compat::loads(&String::from_utf8(said).unwrap()).unwrap()
         })
     }
     fn state_access(&self, _path: &Path) -> String {

@@ -195,7 +195,45 @@ fn every_odd_cell_of_a_surface_is_read_as_it_was() {
     std::fs::create_dir(&file).unwrap();
     said.push(format!("power refused => {}", icon(before)));
     std::fs::remove_dir(&file).unwrap();
-    const FAILURES: &str = r#"{"failures":{"failed_at":5.0,"unconfirmed_at":6.0}}"#;
+    // One armed and counting, with each cell the icon shows or judges by made odd.
+    const ARMED: &str = r#"{"format":1,"armed":{"nonce":"aaaaaaaaaaaaaaaa","action":"sleep","after":"batch","repeat":"once","grace_seconds":300,"armed_at":1798000000.0,"since":1798000000.0,"carried":[],"stop_at":null},"shown":{"nonce":"aaaaaaaaaaaaaaaa","phase":"grace","waiting_for":null,"grace_until":1798000300.0},"last":null}"#;
+    let powered = |given: &Value| {
+        std::fs::write(&file, compact(given)).unwrap();
+        icon(before)
+    };
+    said.push(format!("armed => {}", powered(&cells::json(ARMED))));
+    for path in [
+        "armed",
+        "armed/nonce",
+        "armed/action",
+        "armed/grace_seconds",
+        "armed/armed_at",
+        "shown",
+        "shown/phase",
+        "shown/grace_until",
+    ] {
+        said.extend(cells::each(ARMED, path, powered));
+    }
+    for (action, phase, until) in [
+        ("shutdown", "grace", "1798000300.0"),
+        ("hibernate", "waiting", "null"),
+        ("restart", "waiting", "null"),
+        ("sign_out", "waiting", "null"),
+        ("lock", "waiting", "null"),
+    ] {
+        let text = ARMED
+            .replace("\"sleep\"", &format!("\"{action}\""))
+            .replace("\"grace\"", &format!("\"{phase}\""))
+            .replace("1798000300.0", until);
+        said.push(format!(
+            "armed {action} {phase} => {}",
+            powered(&cells::json(&text))
+        ));
+    }
+    std::fs::remove_file(&file).unwrap();
+    // A person looked at 5.5: what failed before that is seen, what failed after is not.
+    std::fs::write(&start.paths.failure_seen_file, r#"{"seen_at":5.5}"#).unwrap();
+    const FAILURES: &str = r#"{"failures":{"failed_at":7.0,"unconfirmed_at":6.0}}"#;
     for path in ["failures", "failures/failed_at", "failures/unconfirmed_at"] {
         said.extend(cells::each(FAILURES, path, |given| icon(&compact(given))));
     }
@@ -213,7 +251,6 @@ fn every_odd_setting_is_read_as_it_was() {
     ) else {
         return;
     };
-    let events = start.events.clone();
     let file = start.paths.settings_file.clone();
     let log = start.paths.log_file.clone();
     let mut app = App::new(start);
@@ -236,22 +273,9 @@ fn every_odd_setting_is_read_as_it_was() {
             })
             .collect();
         let toasts = *sink.0.lock().unwrap();
-        // With the icon off nothing starts; else the host is asked for the surfaces, in the language in force.
-        app.start_tray();
-        let mut locale = "-".to_owned();
-        while let Some(event) = events.next(Duration::ZERO) {
-            if let Some(found) = object(&event).get("locale") {
-                locale = compact(found);
-            }
-        }
-        app.stop_tray();
-        while events.next(Duration::ZERO).is_some() {}
-        events.tray_started(false);
-        format!("{} toasts {toasts} locale {locale}", told.join(" "))
+        format!("{} toasts {toasts}", told.join(" "))
     };
     for path in [
-        "show_tray",
-        "interface_language",
         "notifications",
         "notify_result",
         "notify_needs_you",
@@ -263,6 +287,54 @@ fn every_odd_setting_is_read_as_it_was() {
         said.extend(cells::each(&defaults, path, asked));
     }
     said.push(format!("nothing => {}", asked(&Value::Object(Map::new()))));
+
+    // With the icon off nothing starts; else the host is asked for the surfaces, in the language in force. An App
+    // asks once, so each cell has its own.
+    let fresh = || {
+        isolated::start(
+            "every_odd_setting_is_read_as_it_was",
+            Box::new(Keeps(Rc::new(RefCell::new(None)))),
+        )
+        .unwrap()
+    };
+    let drawn = |given: &Value| {
+        let start = fresh();
+        let events = start.events.clone();
+        let mut app = App::new(start);
+        app.harness_assign_settings(Some(object(given)), Some(object(given)));
+        app.start_tray();
+        let mut locale = "-".to_owned();
+        while let Some(event) = events.next(Duration::ZERO) {
+            if let Some(found) = object(&event).get("locale") {
+                locale = compact(found);
+            }
+        }
+        app.stop_tray();
+        format!("locale {locale}")
+    };
+    for path in ["show_tray", "interface_language"] {
+        said.extend(cells::each(&defaults, path, drawn));
+    }
+    for language in ["ko", "KO", "en", "xx", "system"] {
+        let mut given = car_policy::settings::defaults();
+        given.insert("interface_language".into(), language.into());
+        let ended = drawn(&Value::Object(given));
+        said.push(format!("interface_language {language} => {ended}"));
+    }
+
+    // A file that cannot be read when the watcher starts: no engine on the defaults.
+    for text in ["", "{", "[]", r#"{"config_version":2}"#] {
+        std::fs::write(&file, text).unwrap();
+        let mut app = App::new(fresh());
+        let (store, _) = app.open_store().unwrap();
+        let unheld = app.engine(&store).err().map(|failed| failed.to_string());
+        assert!(app.enter_home_lock().is_ok());
+        let held = app.engine(&store).err().map(|failed| failed.to_string());
+        app.exit_home_lock();
+        said.push(format!("started on {text} => {unheld:?} then {held:?}"));
+    }
+    std::fs::remove_file(&file).unwrap();
+    assert!(app.borrow_mut().enter_home_lock().is_ok());
 
     // The stored file as damaged as it comes: what is adopted, what is said, and whether an engine may be built.
     let (store, _) = app.borrow_mut().open_store().unwrap();

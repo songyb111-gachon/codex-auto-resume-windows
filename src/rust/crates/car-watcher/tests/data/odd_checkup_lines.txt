@@ -1,0 +1,242 @@
+Most likely: the watcher is not running.
+
+Recent conversations (last 72 hours): how each one's latest turn is recorded, and whether it is taken up
+  Older conversations not shown: 3 (only the newest 200 are).
+  Conversations not checked in time: 2.
+  16 min ago  thread-1: latest turn failed (usage_limit) - taken up
+  33 min ago  thread-2: latest turn failed (unknown) - not taken up: it is not a desktop conversation of your own (exec)
+
+For each one taken up above: what else holds it
+  thread-1: recovery of this kind is turned off in Settings
+  thread-1: the watcher is not running
+
+Conversations whose turns Codex records under another id
+  thread-1: its turns are recorded under thread-9; the watcher follows them there
+
+Codex homes the watcher knows
+  The default Codex home: its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+
+Cloud tasks the app knows: 2. They run on OpenAI's servers, so none of them can be recovered yet.
+Last usage reading 1 min ago: 5-hour 12.5% used, weekly 40% used, next reset in 1 h.
+Notices are shown as this product's own card. Do not disturb: off. This app's notifications: allowed.
+Codex 1.2.3, compatibility: verified, engine found.
+
+The watcher's last reasons for not taking a failed turn up
+  a line
+summary missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 0: Most likely: .
+summary "word" => 0: Most likely: word.
+summary "12" => 0: Most likely: 12.
+summary "\ud800" => 0: Most likely: �.
+watcher_running missing null false 0 0.0 "" [] {} => 
+watcher_running true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 24 lines: 
+conversations missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => 23 lines: No conversation had a turn in the last 72 hours. / None is taken up above, so nothing more is checked.
+conversations ["word",3,null] => 5: never  None: latest turn ? - not taken up: its latest turn did not fail / 6: never  None: latest turn ? - not taken up: its latest turn did not fail / 7: never  None: latest turn ? - not taken up: its latest turn did not fail / 8:  / 9: For each one taken up above: what else holds it / 10: None is taken up above, so nothing more is checked.
+conversations/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 24 lines: never  None: latest turn ? - not taken up: its latest turn did not fail / None is taken up above, so nothing more is checked.
+conversations/0/thread missing null => 5: 16 min ago  None: latest turn failed (usage_limit) - taken up / 9: None: recovery of this kind is turned off in Settings / 10: None: the watcher is not running
+conversations/0/thread true => 5: 16 min ago  True: latest turn failed (usage_limit) - taken up / 9: True: recovery of this kind is turned off in Settings / 10: True: the watcher is not running
+conversations/0/thread false => 5: 16 min ago  False: latest turn failed (usage_limit) - taken up / 9: False: recovery of this kind is turned off in Settings / 10: False: the watcher is not running
+conversations/0/thread 0 => 5: 16 min ago  0: latest turn failed (usage_limit) - taken up / 9: 0: recovery of this kind is turned off in Settings / 10: 0: the watcher is not running
+conversations/0/thread 7 => 5: 16 min ago  7: latest turn failed (usage_limit) - taken up / 9: 7: recovery of this kind is turned off in Settings / 10: 7: the watcher is not running
+conversations/0/thread -3 => 5: 16 min ago  -3: latest turn failed (usage_limit) - taken up / 9: -3: recovery of this kind is turned off in Settings / 10: -3: the watcher is not running
+conversations/0/thread 100000000000000000000000000000000000000000000 => 5: 16 min ago  100000000000000000000000000000000000000000000: latest turn failed (usage_limit) - taken up / 9: 100000000000000000000000000000000000000000000: recovery of this kind is turned off in Settings / 10: 100000000000000000000000000000000000000000000: the watcher is not running
+conversations/0/thread 0.0 => 5: 16 min ago  0.0: latest turn failed (usage_limit) - taken up / 9: 0.0: recovery of this kind is turned off in Settings / 10: 0.0: the watcher is not running
+conversations/0/thread 2.5 => 5: 16 min ago  2.5: latest turn failed (usage_limit) - taken up / 9: 2.5: recovery of this kind is turned off in Settings / 10: 2.5: the watcher is not running
+conversations/0/thread 1e300 => 5: 16 min ago  1e+300: latest turn failed (usage_limit) - taken up / 9: 1e+300: recovery of this kind is turned off in Settings / 10: 1e+300: the watcher is not running
+conversations/0/thread "" [] ["word",3,null] {} {"word":1} => 5: 16 min ago  : latest turn failed (usage_limit) - taken up / 9: : recovery of this kind is turned off in Settings / 10: : the watcher is not running
+conversations/0/thread "word" => 5: 16 min ago  word: latest turn failed (usage_limit) - taken up / 9: word: recovery of this kind is turned off in Settings / 10: word: the watcher is not running
+conversations/0/thread "12" => 5: 16 min ago  12: latest turn failed (usage_limit) - taken up / 9: 12: recovery of this kind is turned off in Settings / 10: 12: the watcher is not running
+conversations/0/thread "\ud800" => 5: 16 min ago  ���: latest turn failed (usage_limit) - taken up / 9: ���: recovery of this kind is turned off in Settings / 10: ���: the watcher is not running
+conversations/0/status missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 5: 16 min ago  thread-1: latest turn ? (usage_limit) - taken up
+conversations/0/status "word" => 5: 16 min ago  thread-1: latest turn word (usage_limit) - taken up
+conversations/0/status "12" => 5: 16 min ago  thread-1: latest turn 12 (usage_limit) - taken up
+conversations/0/status "\ud800" => 5: 16 min ago  thread-1: latest turn � (usage_limit) - taken up
+conversations/0/category missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 5: 16 min ago  thread-1: latest turn failed - taken up
+conversations/0/category "word" => 5: 16 min ago  thread-1: latest turn failed (word) - taken up
+conversations/0/category "12" => 5: 16 min ago  thread-1: latest turn failed (12) - taken up
+conversations/0/category "\ud800" => 5: 16 min ago  thread-1: latest turn failed (�) - taken up
+conversations/0/completed_at missing null true false 0 0.0 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 5: never  thread-1: latest turn failed (usage_limit) - taken up
+conversations/0/completed_at 7 -3 2.5 => 5: 27 h ago  thread-1: latest turn failed (usage_limit) - taken up
+conversations/0/completed_at 100000000000000000000000000000000000000000000 1e300 => 5: 0 min ago  thread-1: latest turn failed (usage_limit) - taken up
+conversations/0/reason missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 
+conversations/0/kind missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 
+conversations/0/brought missing null false 0 0.0 "" [] {} => 24 lines: 16 min ago  thread-1: latest turn failed (usage_limit) - not taken up: its latest turn did not fail / None is taken up above, so nothing more is checked.
+conversations/0/brought true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+conversations/0/remaining missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => 24 lines: 
+conversations/0/remaining ["word",3,null] => 27 lines: thread-1: word / thread-1: 3 / thread-1: None
+conversations/0/records missing null false 0 0.0 "" [] {} => 
+conversations/0/records true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" {"word":1} => 24 lines: thread-1: already taken up -
+conversations/0/records ["word",3,null] => 24 lines: thread-1: already taken up - word, 3, None
+conversations/1/status missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 6: 33 min ago  thread-2: latest turn ? (unknown) - not taken up: it is not a desktop conversation of your own (exec)
+conversations/1/status "word" => 6: 33 min ago  thread-2: latest turn word (unknown) - not taken up: it is not a desktop conversation of your own (exec)
+conversations/1/status "12" => 6: 33 min ago  thread-2: latest turn 12 (unknown) - not taken up: it is not a desktop conversation of your own (exec)
+conversations/1/status "\ud800" => 6: 33 min ago  thread-2: latest turn � (unknown) - not taken up: it is not a desktop conversation of your own (exec)
+conversations/1/reason missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: its latest turn did not fail (exec)
+conversations/1/reason "word" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: word
+conversations/1/reason "12" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: 12
+conversations/1/reason "\ud800" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: �
+conversations/1/kind missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: it is not a desktop conversation of your own
+conversations/1/kind "word" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: it is not a desktop conversation of your own (word)
+conversations/1/kind "12" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: it is not a desktop conversation of your own (12)
+conversations/1/kind "\ud800" => 6: 33 min ago  thread-2: latest turn failed (unknown) - not taken up: it is not a desktop conversation of your own (�)
+conversations/1/brought missing null false 0 0.0 "" [] {} => 
+conversations/1/brought true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 26 lines: 33 min ago  thread-2: latest turn failed (unknown) - taken up / thread-2: already taken up - waiting_reset
+left_out missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 23 lines: 
+left_out/conversations missing null false 0 0.0 "" [] {} => 24 lines: 
+left_out/conversations true => 3: Older conversations not shown: True (only the newest 200 are).
+left_out/conversations 7 => 3: Older conversations not shown: 7 (only the newest 200 are).
+left_out/conversations -3 => 3: Older conversations not shown: -3 (only the newest 200 are).
+left_out/conversations 100000000000000000000000000000000000000000000 => 3: Older conversations not shown: 100000000000000000000000000000000000000000000 (only the newest 200 are).
+left_out/conversations 2.5 => 3: Older conversations not shown: 2.5 (only the newest 200 are).
+left_out/conversations 1e300 => 3: Older conversations not shown: 1e+300 (only the newest 200 are).
+left_out/conversations "word" => 3: Older conversations not shown: word (only the newest 200 are).
+left_out/conversations "12" => 3: Older conversations not shown: 12 (only the newest 200 are).
+left_out/conversations "\ud800" => 3: Older conversations not shown: ��� (only the newest 200 are).
+left_out/conversations ["word",3,null] {"word":1} => 3: Older conversations not shown:  (only the newest 200 are).
+left_out/unchecked missing null false 0 0.0 "" [] {} => 24 lines: 
+left_out/unchecked true => 4: Conversations not checked in time: True.
+left_out/unchecked 7 => 4: Conversations not checked in time: 7.
+left_out/unchecked -3 => 4: Conversations not checked in time: -3.
+left_out/unchecked 100000000000000000000000000000000000000000000 => 4: Conversations not checked in time: 100000000000000000000000000000000000000000000.
+left_out/unchecked 2.5 => 4: Conversations not checked in time: 2.5.
+left_out/unchecked 1e300 => 4: Conversations not checked in time: 1e+300.
+left_out/unchecked "word" => 4: Conversations not checked in time: word.
+left_out/unchecked "12" => 4: Conversations not checked in time: 12.
+left_out/unchecked "\ud800" => 4: Conversations not checked in time: ���.
+left_out/unchecked ["word",3,null] {"word":1} => 4: Conversations not checked in time: .
+split missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => 13: None.
+split ["word",3,null] => 27 lines: None: its turns are recorded under None; the watcher follows them there / None: its turns are recorded under None; the watcher follows them there / None: its turns are recorded under None; the watcher follows them there
+split/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 13: None: its turns are recorded under None; the watcher follows them there
+split/0/thread missing null => 13: None: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread true => 13: True: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread false => 13: False: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 0 => 13: 0: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 7 => 13: 7: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread -3 => 13: -3: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 100000000000000000000000000000000000000000000 => 13: 100000000000000000000000000000000000000000000: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 0.0 => 13: 0.0: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 2.5 => 13: 2.5: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread 1e300 => 13: 1e+300: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread "" [] ["word",3,null] {} {"word":1} => 13: : its turns are recorded under thread-9; the watcher follows them there
+split/0/thread "word" => 13: word: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread "12" => 13: 12: its turns are recorded under thread-9; the watcher follows them there
+split/0/thread "\ud800" => 13: ���: its turns are recorded under thread-9; the watcher follows them there
+split/0/turns_under missing null => 13: thread-1: its turns are recorded under None; the watcher follows them there
+split/0/turns_under true => 13: thread-1: its turns are recorded under True; the watcher follows them there
+split/0/turns_under false => 13: thread-1: its turns are recorded under False; the watcher follows them there
+split/0/turns_under 0 => 13: thread-1: its turns are recorded under 0; the watcher follows them there
+split/0/turns_under 7 => 13: thread-1: its turns are recorded under 7; the watcher follows them there
+split/0/turns_under -3 => 13: thread-1: its turns are recorded under -3; the watcher follows them there
+split/0/turns_under 100000000000000000000000000000000000000000000 => 13: thread-1: its turns are recorded under 100000000000000000000000000000000000000000000; the watcher follows them there
+split/0/turns_under 0.0 => 13: thread-1: its turns are recorded under 0.0; the watcher follows them there
+split/0/turns_under 2.5 => 13: thread-1: its turns are recorded under 2.5; the watcher follows them there
+split/0/turns_under 1e300 => 13: thread-1: its turns are recorded under 1e+300; the watcher follows them there
+split/0/turns_under "" [] ["word",3,null] {} {"word":1} => 13: thread-1: its turns are recorded under ; the watcher follows them there
+split/0/turns_under "word" => 13: thread-1: its turns are recorded under word; the watcher follows them there
+split/0/turns_under "12" => 13: thread-1: its turns are recorded under 12; the watcher follows them there
+split/0/turns_under "\ud800" => 13: thread-1: its turns are recorded under ���; the watcher follows them there
+homes missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => 24 lines: 
+homes ["word",3,null] => 27 lines: The default Codex home: cannot be read / The default Codex home: cannot be read / The default Codex home: cannot be read
+homes/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 16: The default Codex home: cannot be read
+homes/0/home missing null => 
+homes/0/home true => 16: Another Codex home (True): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home false => 16: Another Codex home (False): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 0 => 16: Another Codex home (0): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 7 => 16: Another Codex home (7): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home -3 => 16: Another Codex home (-3): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 100000000000000000000000000000000000000000000 => 16: Another Codex home (100000000000000000000000000000000000000000000): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 0.0 => 16: Another Codex home (0.0): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 2.5 => 16: Another Codex home (2.5): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home 1e300 => 16: Another Codex home (1e+300): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home "" [] ["word",3,null] {} {"word":1} => 16: Another Codex home (): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home "word" => 16: Another Codex home (word): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home "12" => 16: Another Codex home (12): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/home "\ud800" => 16: Another Codex home (���): its state written 2 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/readable missing null false 0 0.0 "" [] {} => 16: The default Codex home: cannot be read
+homes/0/readable true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+homes/0/state_written missing null true false "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 16: The default Codex home: its state written never, its history written 2 h ago - the app writes to this one now
+homes/0/state_written 0 7 -3 0.0 2.5 => 16: The default Codex home: its state written 27 h ago, its history written 2 h ago - the app writes to this one now
+homes/0/state_written 100000000000000000000000000000000000000000000 1e300 => 16: The default Codex home: its state written 0 min ago, its history written 2 h ago - the app writes to this one now
+homes/0/history_written missing null true false "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 16: The default Codex home: its state written 2 h ago, its history written never - the app writes to this one now
+homes/0/history_written 0 7 -3 0.0 2.5 => 16: The default Codex home: its state written 2 h ago, its history written 27 h ago - the app writes to this one now
+homes/0/history_written 100000000000000000000000000000000000000000000 1e300 => 16: The default Codex home: its state written 2 h ago, its history written 0 min ago - the app writes to this one now
+homes/0/current missing null false 0 0.0 "" [] {} => 16: The default Codex home: its state written 2 h ago, its history written 2 h ago
+homes/0/current true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+cloud_tasks missing null false 0 0.0 "" [] {} => 18: Cloud tasks the app knows: none.
+cloud_tasks true => 18: Cloud tasks the app knows: True. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks 7 => 18: Cloud tasks the app knows: 7. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks -3 => 18: Cloud tasks the app knows: -3. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks 100000000000000000000000000000000000000000000 => 18: Cloud tasks the app knows: 100000000000000000000000000000000000000000000. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks 2.5 => 18: Cloud tasks the app knows: 2.5. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks 1e300 => 18: Cloud tasks the app knows: 1e+300. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks "word" => 18: Cloud tasks the app knows: word. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks "12" => 18: Cloud tasks the app knows: 12. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks "\ud800" => 18: Cloud tasks the app knows: ���. They run on OpenAI's servers, so none of them can be recovered yet.
+cloud_tasks ["word",3,null] {"word":1} => 18: Cloud tasks the app knows: . They run on OpenAI's servers, so none of them can be recovered yet.
+usage missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 19: No usage reading has worked yet.
+usage/read missing null false 0 0.0 "" [] {} => 19: No usage reading has worked yet.
+usage/read true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+usage/read_at missing null false 0 0.0 "" [] {} => 19: Last usage reading ?: 5-hour 12.5% used, weekly 40% used, next reset in 1 h.
+usage/read_at true "word" "12" "\ud800" ["word",3,null] {"word":1} => 19: Last usage reading never: 5-hour 12.5% used, weekly 40% used, next reset in 1 h.
+usage/read_at 7 -3 2.5 => 19: Last usage reading 27 h ago: 5-hour 12.5% used, weekly 40% used, next reset in 1 h.
+usage/read_at 100000000000000000000000000000000000000000000 1e300 => 19: Last usage reading 0 min ago: 5-hour 12.5% used, weekly 40% used, next reset in 1 h.
+usage/five_hour missing null "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 19: Last usage reading 1 min ago: 5-hour ?% used, weekly 40% used, next reset in 1 h.
+usage/five_hour true => 19: Last usage reading 1 min ago: 5-hour 1% used, weekly 40% used, next reset in 1 h.
+usage/five_hour false 0 0.0 => 19: Last usage reading 1 min ago: 5-hour 0% used, weekly 40% used, next reset in 1 h.
+usage/five_hour 7 => 19: Last usage reading 1 min ago: 5-hour 7% used, weekly 40% used, next reset in 1 h.
+usage/five_hour -3 => 19: Last usage reading 1 min ago: 5-hour -3% used, weekly 40% used, next reset in 1 h.
+usage/five_hour 100000000000000000000000000000000000000000000 => 19: Last usage reading 1 min ago: 5-hour 1e+44% used, weekly 40% used, next reset in 1 h.
+usage/five_hour 2.5 => 19: Last usage reading 1 min ago: 5-hour 2.5% used, weekly 40% used, next reset in 1 h.
+usage/five_hour 1e300 => 19: Last usage reading 1 min ago: 5-hour 1e+300% used, weekly 40% used, next reset in 1 h.
+usage/weekly missing null "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly ?% used, next reset in 1 h.
+usage/weekly true => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 1% used, next reset in 1 h.
+usage/weekly false 0 0.0 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 0% used, next reset in 1 h.
+usage/weekly 7 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 7% used, next reset in 1 h.
+usage/weekly -3 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly -3% used, next reset in 1 h.
+usage/weekly 100000000000000000000000000000000000000000000 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 1e+44% used, next reset in 1 h.
+usage/weekly 2.5 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 2.5% used, next reset in 1 h.
+usage/weekly 1e300 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 1e+300% used, next reset in 1 h.
+usage/reset_at missing null true false 0 0.0 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 40% used, next reset ?.
+usage/reset_at 7 -3 2.5 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 40% used, next reset in 0 min.
+usage/reset_at 100000000000000000000000000000000000000000000 1e300 => 19: Last usage reading 1 min ago: 5-hour 12.5% used, weekly 40% used, next reset in 2562047788015215 h.
+notices missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 20: Notices are shown as unknown. Do not disturb: unknown. This app's notifications: unknown.
+notices/route missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" [] ["word",3,null] {} {"word":1} => 20: Notices are shown as unknown. Do not disturb: off. This app's notifications: allowed.
+notices/route "word" => 20: Notices are shown as check.route.word. Do not disturb: off. This app's notifications: allowed.
+notices/route "12" => 20: Notices are shown as check.route.12. Do not disturb: off. This app's notifications: allowed.
+notices/route "\ud800" => 20: Notices are shown as check.route.�. Do not disturb: off. This app's notifications: allowed.
+notices/do_not_disturb missing null => 20: Notices are shown as this product's own card. Do not disturb: unknown. This app's notifications: allowed.
+notices/do_not_disturb true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 20: Notices are shown as this product's own card. Do not disturb: on. This app's notifications: allowed.
+notices/do_not_disturb false 0 0.0 "" [] {} => 
+notices/app_allowed missing null => 20: Notices are shown as this product's own card. Do not disturb: off. This app's notifications: unknown.
+notices/app_allowed true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+notices/app_allowed false 0 0.0 "" [] {} => 20: Notices are shown as this product's own card. Do not disturb: off. This app's notifications: turned off.
+codex missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => 21: Codex unknown, compatibility: unknown, engine not found.
+codex/version missing null false 0 0.0 "" [] {} => 21: Codex unknown, compatibility: verified, engine found.
+codex/version true => 21: Codex True, compatibility: verified, engine found.
+codex/version 7 => 21: Codex 7, compatibility: verified, engine found.
+codex/version -3 => 21: Codex -3, compatibility: verified, engine found.
+codex/version 100000000000000000000000000000000000000000000 => 21: Codex 100000000000000000000000000000000000000000000, compatibility: verified, engine found.
+codex/version 2.5 => 21: Codex 2.5, compatibility: verified, engine found.
+codex/version 1e300 => 21: Codex 1e+300, compatibility: verified, engine found.
+codex/version "word" => 21: Codex word, compatibility: verified, engine found.
+codex/version "12" => 21: Codex 12, compatibility: verified, engine found.
+codex/version "\ud800" => 21: Codex ���, compatibility: verified, engine found.
+codex/version ["word",3,null] {"word":1} => 21: Codex , compatibility: verified, engine found.
+codex/tier missing null false 0 0.0 "" [] {} => 21: Codex 1.2.3, compatibility: unknown, engine found.
+codex/tier true => 21: Codex 1.2.3, compatibility: True, engine found.
+codex/tier 7 => 21: Codex 1.2.3, compatibility: 7, engine found.
+codex/tier -3 => 21: Codex 1.2.3, compatibility: -3, engine found.
+codex/tier 100000000000000000000000000000000000000000000 => 21: Codex 1.2.3, compatibility: 100000000000000000000000000000000000000000000, engine found.
+codex/tier 2.5 => 21: Codex 1.2.3, compatibility: 2.5, engine found.
+codex/tier 1e300 => 21: Codex 1.2.3, compatibility: 1e+300, engine found.
+codex/tier "word" => 21: Codex 1.2.3, compatibility: word, engine found.
+codex/tier "12" => 21: Codex 1.2.3, compatibility: 12, engine found.
+codex/tier "\ud800" => 21: Codex 1.2.3, compatibility: ���, engine found.
+codex/tier ["word",3,null] {"word":1} => 21: Codex 1.2.3, compatibility: , engine found.
+codex/engine_found missing null false 0 0.0 "" [] {} => 21: Codex 1.2.3, compatibility: verified, engine not found.
+codex/engine_found true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => 
+skips missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => 24: None in the log.
+skips ["word",3,null] => 27 lines: word / 3 / None
+whole null => Most likely: . /  / Recent conversations (last 72 hours): how each one's latest turn is recorded, and whether it is taken up /   No conversation had a turn in the last 72 hours. /  / For each one taken up above: what else holds it /   None is taken up above, so nothing more is checked. /  / Conversations whose turns Codex records under another id /   None. /  / Codex homes the watcher knows /  / Cloud tasks the app knows: none. / No usage reading has worked yet. / Notices are shown as unknown. Do not disturb: unknown. This app's notifications: unknown. / Codex unknown, compatibility: unknown, engine not found. /  / The watcher's last reasons for not taking a failed turn up /   None in the log.
+whole [] => Most likely: . /  / Recent conversations (last 72 hours): how each one's latest turn is recorded, and whether it is taken up /   No conversation had a turn in the last 72 hours. /  / For each one taken up above: what else holds it /   None is taken up above, so nothing more is checked. /  / Conversations whose turns Codex records under another id /   None. /  / Codex homes the watcher knows /  / Cloud tasks the app knows: none. / No usage reading has worked yet. / Notices are shown as unknown. Do not disturb: unknown. This app's notifications: unknown. / Codex unknown, compatibility: unknown, engine not found. /  / The watcher's last reasons for not taking a failed turn up /   None in the log.
+whole {} => Most likely: . /  / Recent conversations (last 72 hours): how each one's latest turn is recorded, and whether it is taken up /   No conversation had a turn in the last 72 hours. /  / For each one taken up above: what else holds it /   None is taken up above, so nothing more is checked. /  / Conversations whose turns Codex records under another id /   None. /  / Codex homes the watcher knows /  / Cloud tasks the app knows: none. / No usage reading has worked yet. / Notices are shown as unknown. Do not disturb: unknown. This app's notifications: unknown. / Codex unknown, compatibility: unknown, engine not found. /  / The watcher's last reasons for not taking a failed turn up /   None in the log.
+whole 3 => Most likely: . /  / Recent conversations (last 72 hours): how each one's latest turn is recorded, and whether it is taken up /   No conversation had a turn in the last 72 hours. /  / For each one taken up above: what else holds it /   None is taken up above, so nothing more is checked. /  / Conversations whose turns Codex records under another id /   None. /  / Codex homes the watcher knows /  / Cloud tasks the app knows: none. / No usage reading has worked yet. / Notices are shown as unknown. Do not disturb: unknown. This app's notifications: unknown. / Codex unknown, compatibility: unknown, engine not found. /  / The watcher's last reasons for not taking a failed turn up /   None in the log.

@@ -1,0 +1,31 @@
+show_tray missing => true false false toasts 1 locale "ko"
+show_tray null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+interface_language missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+notifications missing true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true false false toasts 1 locale -
+notifications null false 0 0.0 "" [] {} => false false false toasts 0 locale -
+notify_result missing true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true false false toasts 1 locale -
+notify_result null false 0 0.0 "" [] {} => false false false toasts 0 locale -
+notify_needs_you missing null false 0 0.0 "" [] {} => true false false toasts 1 locale -
+notify_needs_you true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 "word" "12" "\ud800" ["word",3,null] {"word":1} => true true false toasts 2 locale -
+needs_you_sound missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+notification_card missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+notice_click missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+notices_stay missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => true false false toasts 1 locale -
+nothing => true false false toasts 1 locale -
+file missing => Some("AdapterError: home_unavailable") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said 
+file  => Some("AdapterError: home_unavailable") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said the settings file could not be read (JSONDecodeError); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick
+file { => Some("AdapterError: home_unavailable") observing false observe_only=missing/missing codex_exe=missing/missing show_tray=missing/missing interface_language=missing/missing said 
+file [] => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file was read again ; settings reloaded
+file null => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said 
+file {} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said 
+file {"config_version":2,"observe_only":true} => Some("AdapterError: home_unavailable") observing false observe_only=true/true codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"observe_only":1} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"observe_only":null,"codex_exe":""} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said 
+file {"config_version":2,"codex_exe":"D:\\nowhere\\codex.exe","show_tray":"no"} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe="D:\\nowhere\\codex.exe"/"D:\\nowhere\\codex.exe" show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":2,"codex_exe":7,"interface_language":"ko"} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="ko"/"ko" said settings reloaded
+file {"config_version":2,"interface_language":["ko"]} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file {"config_version":99999999999999999999} => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said 
+file not text => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file could not be read (UnicodeDecodeError); the settings in force are kept, nothing is done on the defaults, and it is read again at the next tick
+file huge => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said the settings file was read again
+file good again => Some("AdapterError: home_unavailable") observing false observe_only=true/true codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
+file missing again => Some("AdapterError: home_unavailable") observing false observe_only=false/false codex_exe=null/null show_tray=true/true interface_language="system"/"system" said settings reloaded
