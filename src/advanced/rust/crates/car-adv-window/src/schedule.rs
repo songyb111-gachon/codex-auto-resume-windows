@@ -526,10 +526,7 @@ impl Page for Bar {
         let note = self
             .chosen(&s)
             .filter(|m| {
-                matches!(get(m, "row_kind"), "steer" | "message_retry")
-                    || (get(m, "row_kind") == "message"
-                        && object(m, "row_source")
-                            .is_some_and(|source| crate::joined::numeric(source, "retry_at")))
+                matches!(get(m, "row_kind"), "steer" | "message_retry") || yes(m, "row_retry")
             })
             .map(|m| get(m, "row_said"))
             .or_else(|| self.note.as_ref().map(|p| p.1.as_str()));
