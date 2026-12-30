@@ -59,6 +59,11 @@ DIFFERENCES = (
     ("settings", r"settings\.allow_agent_created_threads", "0.6.30",
      "the setting is new; an older version keeps the file without it and asks the turn's trigger as it always did"),
     ("status", r"status\.settings\.allow_agent_created_threads", "0.6.30", "the same setting, in the status answer"),
+    ("status", r"status\.advanced\.prompt_revision", "0.6.29",
+     "the mark by which a window sees that the message list changed; an older one reads the list again without it"),
+    ("status", r"status\.advanced\.prompt_revision", "0.6.31",
+     "the mark counts the time of the next try too, and each version compares it only with its own"),
+    ("status", r"status\.advanced\.due_prompts", "0.6.31", "the number of messages that are due is new"),
     ("advanced-prompts", r"prompts\[2\]\.retry_at", "0.6.31",
      "a send that never left waits a minute or more for its next try; an older version reads the row as one that waits "
      "to be sent, tries it at its next look with the same guards, and leaves the time as it stands"),
