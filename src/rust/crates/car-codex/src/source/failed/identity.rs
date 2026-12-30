@@ -5,15 +5,18 @@ impl LocalSource {
     /// read as a title: `title`, `preview` and `first_user_message` hold the raw first prompt (up to 67 KB seen), so
     /// they are never touched; `name` is capped and single-line-checked anyway. A missing column is no error.
     pub fn identity(&self, thread_id: &str) -> Result<Map> {
+        Ok(self.identity_typed(thread_id)?.to_map())
+    }
+
+    pub fn identity_typed(&self, thread_id: &str) -> Result<Labels> {
         if !is_uuid(thread_id) {
-            return Ok(blank_identity());
+            return Ok(Labels::default());
         }
-        blank_unread(
-            self.with_db("state", About::Thread(thread_id), |connection| {
-                let columns = sql::columns(connection, "threads")?;
-                identity_in(connection, &columns, thread_id)
-            }),
-        )
+        let read = self.with_db("state", About::Thread(thread_id), |connection| {
+            let columns = sql::columns(connection, "threads")?;
+            identity_in(connection, &columns, thread_id)
+        });
+        Ok(unless_unread(read)?.unwrap_or_default())
     }
 
     /// `identity` of each of `threads`, the state database opened once for all of them rather than once each: what a
@@ -24,13 +27,23 @@ impl LocalSource {
         &self,
         threads: impl IntoIterator<Item = &'a str>,
     ) -> std::collections::BTreeMap<&'a str, Map> {
+        self.identities_typed(threads)
+            .into_iter()
+            .map(|(thread, labels)| (thread, labels.to_map()))
+            .collect()
+    }
+
+    pub fn identities_typed<'a>(
+        &self,
+        threads: impl IntoIterator<Item = &'a str>,
+    ) -> std::collections::BTreeMap<&'a str, Labels> {
         let mut found = std::collections::BTreeMap::new();
         let mut wanted = std::collections::BTreeSet::new();
         for thread in threads {
             if is_uuid(thread) {
                 wanted.insert(thread);
             } else {
-                found.insert(thread, blank_identity());
+                found.insert(thread, Labels::default());
             }
         }
         if wanted.is_empty() {
@@ -39,17 +52,15 @@ impl LocalSource {
         let read = self.with_db("state", About::DatabaseOnly, |connection| {
             let columns = sql::columns(connection, "threads")?;
             for thread in &wanted {
-                if let Ok(labels) = blank_unread(identity_in(connection, &columns, thread)) {
-                    found.insert(*thread, labels);
+                if let Ok(labels) = unless_unread(identity_in(connection, &columns, thread)) {
+                    found.insert(*thread, labels.unwrap_or_default());
                 }
             }
-            Ok(blank_identity())
+            Ok(())
         });
         // A database none of them can be read from names none of them.
-        if read.is_err()
-            && let Ok(blank) = blank_unread(read)
-        {
-            found.extend(wanted.into_iter().map(|thread| (thread, blank.clone())));
+        if matches!(unless_unread(read), Ok(None)) {
+            found.extend(wanted.into_iter().map(|thread| (thread, Labels::default())));
         }
         found
     }
@@ -76,14 +87,7 @@ impl LocalSource {
                 &[Param::Text(thread_id)],
             )?)
         });
-        let row = match found {
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                return Ok(None);
-            }
-            Err(other) => return Err(other),
-            Ok(row) => row,
-        };
-        let Some(row) = row else {
+        let Some(row) = unless_unread(found)?.flatten() else {
             return Ok(None);
         };
         let project = if row.has("project_id") {
@@ -105,7 +109,18 @@ impl LocalSource {
     /// cannot be read. Each column only if it is there (B5); only the digest and the count leave, and neither guard is
     /// on at the defaults.
     pub fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Result<Map> {
-        let mut found = obj(vec![("print", Value::Null), ("tokens", Value::Null)]);
+        Ok(self
+            .task_facts_typed(thread_id, fingerprint, tokens)?
+            .to_map())
+    }
+
+    pub fn task_facts_typed(
+        &self,
+        thread_id: &str,
+        fingerprint: bool,
+        tokens: bool,
+    ) -> Result<TaskFacts> {
+        let mut found = TaskFacts::default();
         if !is_uuid(thread_id) || !(fingerprint || tokens) {
             return Ok(found);
         }
@@ -134,19 +149,11 @@ impl LocalSource {
             )?
             .map(|row| (row, counted)))
         });
-        let (row, counted) = match read {
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                return Ok(found);
-            }
-            Err(other) => return Err(other),
-            Ok(None) => return Ok(found),
-            Ok(Some(pair)) => pair,
+        let Some((row, counted)) = unless_unread(read)?.flatten() else {
+            return Ok(found);
         };
         if counted {
-            found.insert(
-                Str::from("tokens"),
-                guards::tokens(&row.value("tokens_used")).map_or(Value::Null, Value::from),
-            );
+            found.tokens = guards::tokens(&row.value("tokens_used"));
         }
         if fingerprint {
             let text = |name: &str| match row.get(name) {
@@ -160,40 +167,24 @@ impl LocalSource {
                 }
                 _ => workspace::UNREADABLE.to_owned(),
             };
-            let print = guards::fingerprint(&model, &approval, &Value::from(head.as_str()))?;
-            found.insert(Str::from("print"), Value::from(print));
+            found.print = Some(guards::fingerprint(
+                &model,
+                &approval,
+                &Value::from(head.as_str()),
+            )?);
         }
         Ok(found)
     }
 }
 
-/// No label: what a conversation that cannot be named answers.
-fn blank_identity() -> Map {
-    obj(vec![
-        ("name", Value::Null),
-        ("project", Value::Null),
-        ("cwd_basename", Value::Null),
-    ])
-}
-
-/// What could not be read names nothing; any other error stays one.
-fn blank_unread(found: Result<Map>) -> Result<Map> {
-    match found {
-        Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-            Ok(blank_identity())
-        }
-        other => other,
-    }
-}
-
 /// One conversation's labels, read on an open state database whose `threads` has `columns`.
-fn identity_in(connection: &Connection, columns: &[String], thread_id: &str) -> Result<Map> {
+fn identity_in(connection: &Connection, columns: &[String], thread_id: &str) -> Result<Labels> {
     let wanted: Vec<&str> = ["name", "cwd", "project_id"]
         .into_iter()
         .filter(|name| columns.iter().any(|each| each == name))
         .collect();
     if wanted.is_empty() {
-        return Ok(blank_identity());
+        return Ok(Labels::default());
     }
     let row = sql::first(
         connection,
@@ -201,9 +192,9 @@ fn identity_in(connection: &Connection, columns: &[String], thread_id: &str) -> 
         &[Param::Text(thread_id)],
     )?;
     let Some(row) = row else {
-        return Ok(blank_identity());
+        return Ok(Labels::default());
     };
-    let mut project = Value::Null;
+    let mut project = None;
     let project_id = row.get("project_id");
     if *project_id != Cell::Null {
         let has_projects = sql::first(
@@ -225,23 +216,22 @@ fn identity_in(connection: &Connection, columns: &[String], thread_id: &str) -> 
                 &[project_id.param()],
             )?;
             if let Some(named) = named {
-                project = label(&named.value("name")).map_or(Value::Null, Value::from);
+                project = label(&named.value("name"));
             }
         }
     }
     let cwd = row.get("cwd");
-    let mut base = Value::Null;
+    let mut folder = None;
     if let Cell::Text(cwd) = cwd
         && !car_machine::pytext::strip(cwd).is_empty()
     {
         // SQLite stores Windows extended paths; the prefix is not part of a name.
         let plain = cwd.strip_prefix("\\\\?\\").unwrap_or(cwd);
-        base = label(&Value::from(name_of(plain).as_str())).map_or(Value::Null, Value::from);
+        folder = label(&Value::from(name_of(plain).as_str()));
     }
-    let name = row.value("name");
-    Ok(obj(vec![
-        ("name", label(&name).map_or(Value::Null, Value::from)),
-        ("project", project),
-        ("cwd_basename", base),
-    ]))
+    Ok(Labels {
+        name: label(&row.value("name")),
+        project,
+        folder,
+    })
 }

@@ -9,8 +9,10 @@
 
 pub mod cache;
 pub mod evaluator;
+pub mod facts;
 pub mod files;
 pub mod probes;
+pub mod refresh;
 pub mod report;
 pub mod reported;
 pub mod standing;

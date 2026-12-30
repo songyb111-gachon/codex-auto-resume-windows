@@ -11,6 +11,7 @@ use car_machine::json::{Map, Options, Str, Value, to_string};
 use car_machine::pyval;
 use car_machine::vocab_gen::compat_model as words;
 
+use super::facts::{text, word_of};
 use super::files::{load_bundled, read_capped, write_json_atomic};
 use super::standing::{RESULTS, Source, UNAVAILABLE, accepted_word, document_standing};
 
@@ -23,7 +24,7 @@ pub struct Cache {
     pub state: &'static str,
     pub sequence: Option<i64>,
     pub fetched_at: Option<f64>,
-    pub origin: Option<String>,
+    pub origin: Option<&'static str>,
     pub raw: Value,
     /// The document as validated, for `judge_cache`.
     pub validated: Option<Document>,
@@ -47,7 +48,7 @@ impl Cache {
         );
         out.insert(
             Str::from("origin"),
-            self.origin.as_deref().map_or(Value::Null, Value::from),
+            self.origin.map_or(Value::Null, Value::from),
         );
         out.insert(Str::from("raw"), self.raw.clone());
         out.insert(Str::from("validated"), document(&self.validated));
@@ -116,7 +117,7 @@ pub fn read_cache(path: &str, bundled: Option<&Document>, product: &str, now: f6
         state: "absent",
         sequence: Some(document.sequence),
         fetched_at: fetched,
-        origin: pyval::text(get(&envelope, "origin")).map(str::to_owned),
+        origin: word_of(get(&envelope, "origin"), words::CACHE_ORIGINS),
         raw: get(&envelope, "document").clone(),
         validated: Some(document),
     };
@@ -181,16 +182,38 @@ pub fn engine_word(
     accepted_word(version, &sources_of(bundled.as_ref(), &cache))
 }
 
-fn refused(reason: &str, sequence: Option<i64>) -> Value {
-    let mut out = Map::new();
-    out.insert(Str::from("imported"), Value::Bool(false));
-    out.insert(Str::from("reason"), Value::from(reason));
-    out.insert(
-        Str::from("sequence"),
-        sequence.map_or(Value::Null, Value::from),
-    );
-    out.insert(Str::from("cache"), Value::Null);
-    Value::Object(out)
+/// What came of an import.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Imported {
+    /// The cache is this document now, in this standing.
+    Taken { sequence: i64, cache: &'static str },
+    Refused {
+        reason: &'static str,
+        /// The document's own number, where it could be read.
+        sequence: Option<i64>,
+    },
+}
+
+impl Imported {
+    pub fn to_value(&self) -> Value {
+        let (reason, sequence, cache) = match self {
+            Imported::Taken { sequence, cache } => (None, Some(*sequence), Some(*cache)),
+            Imported::Refused { reason, sequence } => (Some(*reason), *sequence, None),
+        };
+        let mut out = Map::new();
+        out.insert(Str::lit("imported"), Value::Bool(reason.is_none()));
+        out.insert(Str::lit("reason"), text(reason));
+        out.insert(
+            Str::lit("sequence"),
+            sequence.map_or(Value::Null, Value::from),
+        );
+        out.insert(Str::lit("cache"), text(cache));
+        Value::Object(out)
+    }
+}
+
+fn refused(reason: &'static str, sequence: Option<i64>) -> Imported {
+    Imported::Refused { reason, sequence }
 }
 
 /// `Path(file).suffix` as pathlib gives it (3.13): from the last dot of the name, where that dot is neither its first
@@ -216,6 +239,19 @@ pub fn import_document(
     product: &str,
     now: f64,
 ) -> Value {
+    import_document_typed(bundled_path, cache_path, ensure, file, origin, product, now).to_value()
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn import_document_typed(
+    bundled_path: &str,
+    cache_path: &str,
+    ensure: &dyn Fn() -> bool,
+    file: Option<&str>,
+    origin: &Value,
+    product: &str,
+    now: f64,
+) -> Imported {
     if !pyval::in_tuple(origin, words::CACHE_ORIGINS) {
         return refused("invalid_field", None);
     }
@@ -285,17 +321,14 @@ pub fn import_document(
     if write_json_atomic(cache_path, &envelope, "compat-cache.").is_err() {
         return refused("write_failed", sequence);
     }
-    let mut out = Map::new();
-    out.insert(Str::from("imported"), Value::Bool(true));
-    out.insert(Str::from("reason"), Value::Null);
-    out.insert(Str::from("sequence"), Value::from(document.sequence));
-    let state = if standing == "ok" && document.published_at > now {
-        "from_the_future"
-    } else {
-        standing
-    };
-    out.insert(Str::from("cache"), Value::from(state));
-    Value::Object(out)
+    Imported::Taken {
+        sequence: document.sequence,
+        cache: if standing == "ok" && document.published_at > now {
+            "from_the_future"
+        } else {
+            standing
+        },
+    }
 }
 
 /// `_coerce(result)`: a local check's result, or UNAVAILABLE.

@@ -437,6 +437,10 @@ impl LocalSource {
 
     /// `latest(thread_id)`: a conversation's latest turn, read as `normalize` reads one.
     pub fn latest(&self, thread_id: &str) -> Result<Option<Map>> {
+        Ok(self.latest_typed(thread_id)?.map(|turn| turn.to_map()))
+    }
+
+    pub fn latest_typed(&self, thread_id: &str) -> Result<Option<Latest>> {
         if !is_uuid(thread_id) {
             return Ok(None);
         }
@@ -455,21 +459,9 @@ impl LocalSource {
             })?;
         match row {
             Some(row) => {
-                let mut placed = rollout::placed(
-                    &row.dict(),
-                    &Value::from(thread_id),
-                    self.slot(&chain, index)?,
-                );
-                let provisional = documented && !self.recorded(thread_id, &row);
-                if provisional {
-                    // Normalize the status and times independently of the list position.
-                    placed.insert("rollout_ordinal".into(), Value::from(0));
-                }
-                let mut latest = normalize(&Value::Object(placed))?;
-                if provisional && let Some(turn) = &mut latest {
-                    turn.insert("ordinal".into(), Value::Null);
-                }
-                Ok(latest)
+                let placed =
+                    TurnRow::of_row(&row).placed(Value::from(thread_id), self.slot(&chain, index)?);
+                Latest::of(placed, documented && !self.recorded(thread_id, &row))
             }
             None => Ok(None),
         }

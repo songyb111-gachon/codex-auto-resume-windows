@@ -6,10 +6,11 @@
 use std::collections::BTreeSet;
 
 use car_machine::compat::loads;
-use car_machine::domain::{ids, states};
+use car_machine::domain::states;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_policy::classify::failures;
+
+use crate::turn::TurnRow;
 
 pub const MAX_SCAN_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_META_BYTES: usize = 256 * 1024;
@@ -91,15 +92,6 @@ pub fn turn_status(value: &Value) -> Py<Option<&'static str>> {
     ))
 }
 
-/// `_turn_status(row["status"])` for a value read from a column: a BLOB, which this crate carries as car-machine's
-/// `pybytes` value, is Python's `bytes` - hashable, and no status of Codex's.
-pub fn row_status(value: &Value) -> Py<Option<&'static str>> {
-    if car_machine::pybytes::blob_bytes(value).is_some() {
-        return Ok(Some("other"));
-    }
-    turn_status(value)
-}
-
 /// `epoch(value)`: a plausible time in Codex's window (2000 to 2100), a number and no subclass.
 pub fn epoch(value: &Value) -> Py<bool> {
     let (low, high) = states::EPOCH_CODEX;
@@ -130,129 +122,22 @@ pub fn text_value(text: &str) -> Value {
     Value::Str(Str::from(text))
 }
 
-fn dict_get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    match value {
-        Value::Object(map) => map.get(key),
-        _ => None,
-    }
-}
-
-static NULL: Value = Value::Null;
-
-fn or_null(value: Option<&Value>) -> &Value {
-    value.unwrap_or(&NULL)
-}
-
 /// `normalize(row)`: just the required scalar fields of a turn's row, its raw error text discarded: None for a row
-/// that is not one of a turn this product reads.
+/// that is not one of a turn this product reads. [`crate::turn::TurnRow::read`] by its fields' names.
 pub fn normalize(row: &Value) -> Py<Option<Map>> {
     let Value::Object(map) = row else {
         return Ok(None);
     };
-    let thread = or_null(map.get("thread_id"));
-    let turn = or_null(map.get("turn_id"));
-    let status = or_null(map.get("status"));
-    let ordinal = match map.get("ordinal") {
-        Some(found) => found,
-        None => or_null(map.get("rollout_ordinal")),
-    };
-    let status_word = match status {
-        Value::Str(text) => text.as_str(),
-        _ => None,
-    };
-    if !ids::is_uuid(thread)
-        || !ids::is_uuid(turn)
-        || !matches!(status, Value::Str(_))
-        || !status_word.is_some_and(|word| KNOWN_STATUSES.contains(&word))
-        || !pyval::is_int(ordinal)
-        || pyval::less(ordinal, &Value::from(0))?
-    {
-        return Ok(None);
+    match TurnRow::of_map(map).read() {
+        Ok(turn) => Ok(turn.map(|turn| turn.to_map())),
+        Err(error) => Err(error.class()),
     }
-    let started = or_null(map.get("started_at"));
-    let completed = or_null(map.get("completed_at"));
-    if !epoch(started)? || (!matches!(completed, Value::Null) && !epoch(completed)?) {
-        return Ok(None);
-    }
-    if !matches!(completed, Value::Null) && pyval::less(completed, started)? {
-        return Ok(None);
-    }
-    let category: Option<&'static str>;
-    let wait: Option<i64>;
-    if map.contains_key("category") {
-        // Already normalized once: keep the decision rather than reclassifying from fields that no longer exist, so
-        // normalize() stays idempotent.
-        let held = &map["category"];
-        pyval::hashable(held)?;
-        category = failures::CATEGORIES
-            .iter()
-            .find(|word| pyval::is(held, word))
-            .copied();
-        wait = failures::wait_seconds(or_null(map.get("retry_after")));
-    } else {
-        let (info, text) = error_parts(map);
-        // The raw error is classified here and then dropped: only the category name continues past this point, so no
-        // error text can reach state, logs or a toast.
-        category = (status_word == Some("failed")).then(|| failures::classify(&info, &text));
-        // v0.6.11: a Retry-After the structured error names, kept as a number of seconds for a temporary failure only.
-        wait = if category.is_some_and(|word| failures::TRANSIENT.contains(&word)) {
-            failures::retry_after(&info)
-        } else {
-            None
-        };
-    }
-    let mut found = Map::new();
-    found.insert(Str::lit("thread_id"), thread.clone());
-    found.insert(Str::lit("turn_id"), turn.clone());
-    found.insert(Str::lit("status"), status.clone());
-    found.insert(Str::lit("started_at"), started.clone());
-    found.insert(Str::lit("completed_at"), completed.clone());
-    found.insert(Str::lit("ordinal"), ordinal.clone());
-    found.insert(
-        Str::lit("category"),
-        category.map_or(Value::Null, Value::from),
-    );
-    if let Some(seconds) = wait
-        && category.is_some_and(|word| failures::TRANSIENT.contains(&word))
-    {
-        found.insert(Str::lit("retry_after"), Value::from(seconds));
-    }
-    Ok(Some(found))
-}
-
-/// The structured error of a row and its message: `error_json` read as `_json` reads it, else the row's
-/// `error_info` (or `codexErrorInfo`) and `message`.
-fn error_parts(row: &Map) -> (Value, Value) {
-    if let Some(raw) = row.get("error_json") {
-        let err = json_of(raw);
-        let info = err
-            .as_ref()
-            .and_then(|each| dict_get(each, "codexErrorInfo"));
-        let text = err.as_ref().and_then(|each| dict_get(each, "message"));
-        return (
-            info.cloned().unwrap_or(Value::Null),
-            text.cloned().unwrap_or(Value::Null),
-        );
-    }
-    let info = match row.get("error_info") {
-        Some(found) => found.clone(),
-        None => or_null(row.get("codexErrorInfo")).clone(),
-    };
-    (info, or_null(row.get("message")).clone())
 }
 
 /// `error_shape(row)`: what a failed turn's error says of itself (`failures.shape`), read from its row as
-/// `normalize` reads it: Codex's code, a status, a form, whether a message exists - never the message. An error that
-/// is there and is no JSON object is unrecognised.
+/// `normalize` reads it.
 pub fn error_shape(row: &Map) -> Value {
-    if let Some(raw) = row.get("error_json") {
-        let err = json_of(raw);
-        if !matches!(raw, Value::Null) && !matches!(err, Some(Value::Object(_))) {
-            return failures::shape(&Value::Bool(false), &car_machine::json::NULL);
-        }
-    }
-    let (info, text) = error_parts(row);
-    failures::shape(&info, &text)
+    TurnRow::of_map(row).error_shape()
 }
 
 #[cfg(test)]

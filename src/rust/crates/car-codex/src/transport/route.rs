@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub(super) fn preflight_error(error: Error) -> Map {
+pub(super) fn preflight_error(error: Error) -> Receipt {
     match error {
         Error::Adapter(
             "engine_incompatible"
@@ -10,8 +10,8 @@ pub(super) fn preflight_error(error: Error) -> Map {
             | "unsupported_codex_location"
             | "codex_binary_unavailable"
             | "unsupported_codex_version",
-        ) => not_started("engine_incompatible"),
-        _ => not_started("queue_preflight_failed"),
+        ) => Receipt::NotStarted("engine_incompatible"),
+        _ => Receipt::NotStarted("queue_preflight_failed"),
     }
 }
 
@@ -26,13 +26,13 @@ fn compatibility_refusals_after_reservation_are_refundable() {
     ] {
         assert_eq!(
             preflight_error(Error::Adapter(why)),
-            not_started("engine_incompatible"),
+            Receipt::NotStarted("engine_incompatible"),
             "{why}"
         );
     }
     assert_eq!(
         preflight_error(Error::Python("ValueError")),
-        not_started("queue_preflight_failed")
+        Receipt::NotStarted("queue_preflight_failed")
     );
 }
 
@@ -139,58 +139,55 @@ pub const ADD_REFUSALS: [i64; 2] = [-32601, -32602];
 
 /// `markerfree._queue_id(result)`: the queued item's id in what thread/queue/add answered, in a shape this knows.
 pub fn added_queue_id(result: &Value) -> Option<String> {
+    let id_of = |map: &Map, name: &str| {
+        map.get(name)
+            .filter(|id| is_uuid(id))
+            .and_then(pyval::text)
+            .map(str::to_owned)
+    };
     let Value::Object(map) = result else {
         return None;
     };
-    let mut found: Vec<Value> = vec![
-        map.get("queuedSubmissionId")
-            .cloned()
-            .unwrap_or(Value::Null),
-        map.get("id").cloned().unwrap_or(Value::Null),
-    ];
-    for name in ["queuedSubmission", "item"] {
-        if let Some(Value::Object(nested)) = map.get(name) {
-            found.push(nested.get("id").cloned().unwrap_or(Value::Null));
-        }
-    }
-    found.into_iter().find(is_uuid).and_then(|id| match &id {
-        Value::Str(text) => text.as_str().map(str::to_owned),
-        _ => None,
-    })
+    id_of(map, "queuedSubmissionId")
+        .or_else(|| id_of(map, "id"))
+        .or_else(|| {
+            ["queuedSubmission", "item"]
+                .into_iter()
+                .find_map(|name| match map.get(name) {
+                    Some(Value::Object(nested)) => id_of(nested, "id"),
+                    _ => None,
+                })
+        })
 }
 
 /// The add's receipt (NU11-13-DESIGN 1.3): a canonical queued id is `accepted`; a refusal before acting is
 /// `not_started`; everything else is `unknown` (A6: never sent again).
 pub fn add_receipt(answered: AddAnswer) -> Map {
+    added(answered).to_map()
+}
+
+pub fn added(answered: AddAnswer) -> Receipt {
+    let whole = |answer: &Value| !matches!(answer, Value::Object(map) if map.contains_key(crate::appserver::OVERSIZE));
     match answered {
-        AddAnswer::Result(result) => {
-            let oversize = matches!(&result, Value::Object(map)
-                if map.contains_key(crate::appserver::OVERSIZE));
-            match added_queue_id(&result).filter(|_| !oversize) {
-                Some(queue_id) => answer(vec![
-                    ("outcome", Value::from("accepted")),
-                    ("queue_id", Value::from(queue_id.as_str())),
-                ]),
-                None => answer(vec![
-                    ("outcome", Value::from("unknown")),
-                    ("error_code", Value::from("queue_response_unconfirmed")),
-                    ("receipt_detail", Value::from("unrecognized_result")),
-                ]),
-            }
-        }
+        AddAnswer::Result(result) => match added_queue_id(&result).filter(|_| whole(&result)) {
+            Some(queue_id) => Receipt::Accepted { queue_id },
+            None => Receipt::unconfirmed("unrecognized_result", None),
+        },
         AddAnswer::Error(error) => {
-            let refused = matches!(&error, Value::Object(map)
-                if !map.contains_key(crate::appserver::OVERSIZE)
-                    && matches!(map.get("code"), Some(Value::Int(code))
-                        if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code))));
-            if refused {
-                not_started(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
+            let code = match &error {
+                Value::Object(map) => map.get("code"),
+                _ => None,
+            };
+            let refused = matches!(code, Some(Value::Int(code))
+                if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code)));
+            if refused && whole(&error) {
+                Receipt::NotStarted(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
             } else {
-                unknown("queue_result_unknown")
+                Receipt::unknown("queue_result_unknown")
             }
         }
-        AddAnswer::Timeout => unknown("queue_timeout"),
-        AddAnswer::Ended => unknown("queue_result_unknown"),
+        AddAnswer::Timeout => Receipt::unknown("queue_timeout"),
+        AddAnswer::Ended => Receipt::unknown("queue_result_unknown"),
     }
 }
 

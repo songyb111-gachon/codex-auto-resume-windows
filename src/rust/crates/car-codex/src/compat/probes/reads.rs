@@ -1,4 +1,4 @@
-use super::super::standing::{READ_CHECKS, UNKNOWN, failed};
+use super::super::standing::{READ_CHECKS, UNKNOWN};
 use super::*;
 use crate::appserver::READ_METHODS;
 use std::time::{Duration, Instant};
@@ -9,7 +9,7 @@ pub(in crate::compat) fn documented_checks(
     system: &dyn System,
     home: &str,
     backend: Option<&Backend>,
-) -> Map {
+) -> Checks {
     let (mut checks, absent) = inspect(home, |path| system.resolve(path));
     add(&mut checks, absent, crate::documented::on(), || {
         backend.and_then(verdicts).unwrap_or([UNKNOWN; 2])
@@ -17,18 +17,18 @@ pub(in crate::compat) fn documented_checks(
     checks
 }
 
-fn add(checks: &mut Map, absent: [bool; 2], enabled: bool, ask: impl FnOnce() -> Verdicts) {
+fn add(checks: &mut Checks, absent: [bool; 2], enabled: bool, ask: impl FnOnce() -> Verdicts) {
     if !enabled {
         return;
     }
     let mut needed = absent;
     for ((db, _), want) in READ_CHECKS.into_iter().zip(&mut needed) {
-        *want |= failed(checks, db);
+        *want |= checks.is(db, Verdict::Fail);
     }
     if needed.contains(&true) {
         for (((_, read), want), result) in READ_CHECKS.into_iter().zip(needed).zip(ask()) {
             if want {
-                put(checks, read, result);
+                checks.put(read, Verdict::of_word(result));
             }
         }
     }
@@ -93,17 +93,13 @@ impl Cache {
 pub(crate) fn verdicts(backend: &Backend) -> Option<Verdicts> {
     use crate::compat::files::stamp;
     static CACHE: std::sync::Mutex<Cache> = std::sync::Mutex::new(Cache(Vec::new()));
-    let checked = backend.last_checks()?;
+    let checked = backend.last_checks_typed()?;
     let exe = &backend.codex_exe;
-    if !pyval::is(checked.get("official_location")?, PASS)
-        || !pyval::is(checked.get("version_runs")?, PASS)
-    {
+    if checked.official_location != PASS || checked.version_runs != PASS {
         return None;
     }
     let at = stamp(exe).ok()??;
-    if checked.get("signature")?
-        != &Value::Array(vec![Value::from(at.0 as i64), Value::from(at.1 as i64)])
-    {
+    if checked.signature != Some(at) {
         return None;
     }
     let answers = CACHE.try_lock().ok()?.get(exe, at, Instant::now(), || {
@@ -160,13 +156,9 @@ mod tests {
     #[test]
     fn only_failed_databases_ask_and_all_share_one_answer() {
         for mask in 0..4 {
-            let mut checks = Map::new();
+            let mut checks = Checks::default();
             for (i, (db, _)) in READ_CHECKS.iter().enumerate() {
-                put(
-                    &mut checks,
-                    db,
-                    if mask & (1 << i) != 0 { FAIL } else { PASS },
-                );
+                checks.put(db, passed(mask & (1 << i) == 0));
             }
             let before = checks.clone();
             add(&mut checks, [false; 2], false, || panic!("disabled"));
@@ -179,16 +171,21 @@ mod tests {
             });
             assert_eq!(asked, usize::from(mask != 0));
             for (i, (db, read)) in READ_CHECKS.into_iter().enumerate() {
-                assert_eq!(checks[db], before[db]);
-                let want = (mask & (1 << i) != 0).then(|| Value::from(answers[i]));
-                assert_eq!(checks.get(read), want.as_ref());
+                assert_eq!(checks.get(db), before.get(db));
+                let want = (mask & (1 << i) != 0).then(|| Verdict::of_word(answers[i]));
+                assert_eq!(checks.get(read), want);
             }
         }
-        for other in [NOT_APPLICABLE, UNAVAILABLE, UNKNOWN] {
-            let mut checks = Map::new();
-            put(&mut checks, "history_schema", other);
+        for other in [
+            Verdict::NotApplicable,
+            Verdict::Unavailable,
+            Verdict::Unknown,
+        ] {
+            let mut checks = Checks::default();
+            checks.put("history_schema", other);
+            let before = checks.clone();
             add(&mut checks, [false; 2], true, || panic!("not a failure"));
-            assert_eq!(checks.len(), 1);
+            assert_eq!(checks, before);
         }
     }
 

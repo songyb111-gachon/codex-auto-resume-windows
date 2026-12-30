@@ -1,0 +1,526 @@
+engine none {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 0}
+engine one official_location=missing {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=missing {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=null {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=null {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=true {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=true {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=0 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=0 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=-1 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=-1 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=5.5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=5.5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=1790000000 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=1790000000 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=1790000000.5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=1790000000.5 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=4102444801 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=4102444801 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=99999999999999999999 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=99999999999999999999 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="failed" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="failed" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="inProgress" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="inProgress" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="paused" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="paused" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="usage_limit" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="usage_limit" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="\ud800" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="\ud800" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=[] {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=[] {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location={} {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location={} {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=[1] {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=[1] {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location={"type":"text"} {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location={"type":"text"} {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=10**400 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=10**400 {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one official_location=blob {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two official_location=blob {"official_location": "UNAVAILABLE", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=missing {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=missing {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=null {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=null {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=true {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=true {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=0 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=0 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=-1 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=-1 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=5.5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=5.5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=1790000000 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=1790000000 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=1790000000.5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=1790000000.5 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=4102444801 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=4102444801 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=99999999999999999999 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=99999999999999999999 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="failed" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="failed" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="inProgress" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="inProgress" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="paused" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="paused" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="usage_limit" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="usage_limit" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="\ud800" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="\ud800" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=[] {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=[] {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs={} {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs={} {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=[1] {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=[1] {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs={"type":"text"} {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs={"type":"text"} {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=10**400 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=10**400 {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version_runs=blob {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version_runs=blob {"official_location": "PASS", "version_runs": "UNAVAILABLE", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=missing {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=missing {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=null {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=null {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=true {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=true {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=0 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=0 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=-1 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=-1 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=5.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=5.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=1790000000 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=1790000000 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=1790000000.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=1790000000.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=4102444801 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=4102444801 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=99999999999999999999 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=99999999999999999999 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="failed" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="failed" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="inProgress" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="inProgress" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="paused" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="paused" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="usage_limit" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="usage_limit" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="\ud800" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="\ud800" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=[] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=[] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags={} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags={} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=[1] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=[1] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags={"type":"text"} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags={"type":"text"} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=10**400 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=10**400 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one queue_flags=blob {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two queue_flags=blob {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": "codex-cli 0.171.0", "signature": null, "path_digest": null, "candidates": 2}
+engine one version=missing {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=missing {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=null {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=null {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=true {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=true {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=0 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=0 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=-1 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=-1 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=5.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=5.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=1790000000 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=1790000000 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=1790000000.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=1790000000.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=4102444801 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=4102444801 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=99999999999999999999 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=99999999999999999999 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="failed" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "failed", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="failed" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="inProgress" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "inProgress", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="inProgress" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="paused" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "paused", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="paused" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="usage_limit" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "usage_limit", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="usage_limit" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="\ud800" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="\ud800" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "0a1b2c3d-0001-7000-8000-0000000000c9", "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=[] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=[] !TypeError
+engine one version={} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version={} !TypeError
+engine one version=[1] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=[1] !TypeError
+engine one version={"type":"text"} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version={"type":"text"} !TypeError
+engine one version=10**400 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=10**400 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine one version=blob {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": null, "signature": [1, 2], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine two version=blob !TypeError
+engine one signature=missing {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=null {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=true {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=0 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=-1 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=5.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=1790000000 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=1790000000.5 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=4102444801 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=99999999999999999999 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="failed" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="inProgress" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="paused" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="usage_limit" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="\ud800" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature="0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=[] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature={} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=[1] {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": [1], "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature={"type":"text"} {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=10**400 {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine one signature=blob {"official_location": "PASS", "version_runs": "PASS", "queue_flags": "FAIL", "single_candidate": "PASS"} {"found": true, "version": "codex-cli 0.171.0", "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine bare missing {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both missing {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare null {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both null {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare true {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both true {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 0 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 0 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare -1 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both -1 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 5.5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 5.5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 1790000000 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 1790000000 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 1790000000.5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 1790000000.5 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 4102444801 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 4102444801 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 99999999999999999999 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 99999999999999999999 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "failed" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "failed" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "inProgress" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "inProgress" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "paused" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "paused" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "usage_limit" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "usage_limit" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "\ud800" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "\ud800" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare "0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both "0a1b2c3d-0001-7000-8000-0000000000c9" {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare [] {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both [] {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare {} {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both {} {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare [1] {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both [1] {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare {"type":"text"} {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both {"type":"text"} {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare 10**400 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both 10**400 {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+engine bare blob {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "PASS"} {"found": true, "version": null, "signature": null, "path_digest": "7c8a479c347b80a67b728d7fe638f41759f1ebed494c6c448b31cff4682966ab", "candidates": 1}
+engine both blob {"official_location": "UNAVAILABLE", "version_runs": "UNAVAILABLE", "queue_flags": "UNAVAILABLE", "single_candidate": "UNAVAILABLE"} {"found": false, "version": null, "signature": null, "path_digest": null, "candidates": 2}
+cache absent false {"document": null, "state": "absent", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=missing false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=null false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=true false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=0 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=-1 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=5.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=1790000000 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=1790000000.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=4102444801 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=99999999999999999999 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="failed" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="inProgress" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="paused" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="usage_limit" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="\ud800" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format="0a1b2c3d-0001-7000-8000-0000000000c9" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=[] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format={} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=[1] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format={"type":"text"} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=10**400 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache format=blob false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=missing false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=null false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=true false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=0 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=-1 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=5.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=1790000000 false {"document": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}, "state": "ok", "sequence": 2, "fetched_at": 1790000000.0, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+cache fetched_at=1790000000.5 false {"document": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}, "state": "ok", "sequence": 2, "fetched_at": 1790000000.5, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+cache fetched_at=4102444801 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=99999999999999999999 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="failed" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="inProgress" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="paused" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="usage_limit" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="\ud800" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at="0a1b2c3d-0001-7000-8000-0000000000c9" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=[] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at={} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=[1] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at={"type":"text"} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=10**400 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache fetched_at=blob false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=missing false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=null false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=true false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=0 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=-1 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=5.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=1790000000 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=1790000000.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=4102444801 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=99999999999999999999 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="failed" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="inProgress" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="paused" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="usage_limit" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="\ud800" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin="0a1b2c3d-0001-7000-8000-0000000000c9" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=[] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin={} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=[1] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin={"type":"text"} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=10**400 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache origin=blob false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=missing false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=null false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=true false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=0 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=-1 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=5.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=1790000000 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=1790000000.5 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=4102444801 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=99999999999999999999 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="failed" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="inProgress" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="paused" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="usage_limit" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="\ud800" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document="0a1b2c3d-0001-7000-8000-0000000000c9" false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=[] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document={} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=[1] false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document={"type":"text"} false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=10**400 false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache document=blob false {"document": null, "state": "rejected", "sequence": null, "fetched_at": null, "origin": null, "raw": null, "validated": null}
+cache at 1730000000 false {"document": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}, "state": "from_the_future", "sequence": 2, "fetched_at": 1790000000.0, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+cache at 1790000000 false {"document": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}, "state": "ok", "sequence": 2, "fetched_at": 1790000000.0, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+cache at 1990000000 false {"document": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}, "state": "expired", "sequence": 2, "fetched_at": 1790000000.0, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+cache old product false {"document": null, "state": "from_newer_product", "sequence": 2, "fetched_at": 1790000000.0, "origin": "main", "raw": {"format": "codex-auto-resume-compat/1", "sequence": 2, "min_product": "0.6.5", "published_at": "2025-01-01T00:00:00Z", "expires_at": "2030-01-03T00:00:00Z"}, "validated": {"sequence": 2, "published_at": 1735689600.0, "expires_at": 1893628800.0, "min_product": [0, 6, 5], "requires_signature": false, "engines": {}, "advisories": []}}
+import bad json {"imported": false, "reason": "not_json", "sequence": null, "cache": null}
+import bad txt {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import bad none {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import good json {"imported": true, "reason": null, "sequence": 2, "cache": "ok"}
+import good txt {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import good none {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import again json {"imported": true, "reason": null, "sequence": 2, "cache": "ok"}
+import again txt {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import again none {"imported": false, "reason": "not_a_json_file", "sequence": null, "cache": null}
+import where json {"imported": false, "reason": "invalid_field", "sequence": null, "cache": null}
+import where txt {"imported": false, "reason": "invalid_field", "sequence": null, "cache": null}
+import where none {"imported": false, "reason": "invalid_field", "sequence": null, "cache": null}
+reported version=missing Err("invalid_field")
+reported version=null Err("invalid_field")
+reported version=true Err("invalid_field")
+reported version=0 Err("invalid_field")
+reported version=-1 Err("invalid_field")
+reported version=5 Err("invalid_field")
+reported version=5.5 Err("invalid_field")
+reported version=1790000000 Err("invalid_field")
+reported version=1790000000.5 Err("invalid_field")
+reported version=4102444801 Err("invalid_field")
+reported version=99999999999999999999 Err("invalid_field")
+reported version="" Err("invalid_field")
+reported version="failed" Err("invalid_field")
+reported version="inProgress" Err("invalid_field")
+reported version="paused" Err("invalid_field")
+reported version="usage_limit" Err("invalid_field")
+reported version="\ud800" Err("invalid_field")
+reported version="0a1b2c3d-0001-7000-8000-0000000000c9" Err("invalid_field")
+reported version=[] Err("invalid_field")
+reported version={} Err("invalid_field")
+reported version=[1] Err("invalid_field")
+reported version={"type":"text"} Err("invalid_field")
+reported version=10**400 Err("invalid_field")
+reported version=blob Err("invalid_field")
+reported reports=missing Err("invalid_field")
+reported reports=null Err("invalid_field")
+reported reports=true Err("invalid_field")
+reported reports=0 Err("invalid_field")
+reported reports=-1 Err("invalid_field")
+reported reports=5 Err("invalid_field")
+reported reports=5.5 Err("invalid_field")
+reported reports=1790000000 Err("invalid_field")
+reported reports=1790000000.5 Err("invalid_field")
+reported reports=4102444801 Err("invalid_field")
+reported reports=99999999999999999999 Err("invalid_field")
+reported reports="" Err("invalid_field")
+reported reports="failed" Err("invalid_field")
+reported reports="inProgress" Err("invalid_field")
+reported reports="paused" Err("invalid_field")
+reported reports="usage_limit" Err("invalid_field")
+reported reports="\ud800" Err("invalid_field")
+reported reports="0a1b2c3d-0001-7000-8000-0000000000c9" Err("invalid_field")
+reported reports=[] Err("invalid_field")
+reported reports={} Err("invalid_field")
+reported reports=[1] Err("invalid_field")
+reported reports={"type":"text"} Err("invalid_field")
+reported reports=10**400 Err("invalid_field")
+reported reports=blob Err("invalid_field")
+reported worked=missing Err("invalid_field")
+reported worked=null Err("invalid_field")
+reported worked=true Err("invalid_field")
+reported worked=0 Err("invalid_field")
+reported worked=-1 Err("invalid_field")
+reported worked=5 Err("invalid_field")
+reported worked=5.5 Err("invalid_field")
+reported worked=1790000000 Err("invalid_field")
+reported worked=1790000000.5 Err("invalid_field")
+reported worked=4102444801 Err("invalid_field")
+reported worked=99999999999999999999 Err("invalid_field")
+reported worked="" Err("invalid_field")
+reported worked="failed" Err("invalid_field")
+reported worked="inProgress" Err("invalid_field")
+reported worked="paused" Err("invalid_field")
+reported worked="usage_limit" Err("invalid_field")
+reported worked="\ud800" Err("invalid_field")
+reported worked="0a1b2c3d-0001-7000-8000-0000000000c9" Err("invalid_field")
+reported worked=[] Err("invalid_field")
+reported worked={} Err("invalid_field")
+reported worked=[1] Err("invalid_field")
+reported worked={"type":"text"} Err("invalid_field")
+reported worked=10**400 Err("invalid_field")
+reported worked=blob Err("invalid_field")
+reported both=missing Err("invalid_field")
+reported both=null Err("invalid_field")
+reported both=true Err("invalid_field")
+reported both=0 Ok([("codex-cli 0.171.0", [3, 2, 1, 0, 0])])
+reported both=-1 Err("invalid_field")
+reported both=5 Err("invalid_field")
+reported both=5.5 Err("invalid_field")
+reported both=1790000000 Err("invalid_field")
+reported both=1790000000.5 Err("invalid_field")
+reported both=4102444801 Err("invalid_field")
+reported both=99999999999999999999 Err("invalid_field")
+reported both="" Err("invalid_field")
+reported both="failed" Err("invalid_field")
+reported both="inProgress" Err("invalid_field")
+reported both="paused" Err("invalid_field")
+reported both="usage_limit" Err("invalid_field")
+reported both="\ud800" Err("invalid_field")
+reported both="0a1b2c3d-0001-7000-8000-0000000000c9" Err("invalid_field")
+reported both=[] Err("invalid_field")
+reported both={} Err("invalid_field")
+reported both=[1] Err("invalid_field")
+reported both={"type":"text"} Err("invalid_field")
+reported both=10**400 Err("invalid_field")
+reported both=blob Err("invalid_field")
+reported later=missing Ok([("codex-cli 0.171.0", [3, 2, 1, 0, 0])])
+reported later=null Err("invalid_field")
+reported later=true Err("invalid_field")
+reported later=0 Err("invalid_field")
+reported later=-1 Err("invalid_field")
+reported later=5 Err("invalid_field")
+reported later=5.5 Err("invalid_field")
+reported later=1790000000 Err("invalid_field")
+reported later=1790000000.5 Err("invalid_field")
+reported later=4102444801 Err("invalid_field")
+reported later=99999999999999999999 Err("invalid_field")
+reported later="" Err("invalid_field")
+reported later="failed" Err("invalid_field")
+reported later="inProgress" Err("invalid_field")
+reported later="paused" Err("invalid_field")
+reported later="usage_limit" Err("invalid_field")
+reported later="\ud800" Err("invalid_field")
+reported later="0a1b2c3d-0001-7000-8000-0000000000c9" Err("invalid_field")
+reported later=[] Err("invalid_field")
+reported later={} Err("invalid_field")
+reported later=[1] Err("invalid_field")
+reported later={"type":"text"} Err("invalid_field")
+reported later=10**400 Err("invalid_field")
+reported later=blob Err("invalid_field")
+lookup missing {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup missing {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup null {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup true {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 0 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup -1 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 5 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 5.5 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 1790000000 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 1790000000.5 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 4102444801 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 99999999999999999999 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "failed" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "inProgress" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "paused" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "usage_limit" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "\ud800" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup "0a1b2c3d-0001-7000-8000-0000000000c9" {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup [] {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup {} {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup [1] {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup {"type":"text"} {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup 10**400 {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup blob {"state": "unavailable", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup bare {"state": "reported", "reports": 3, "worked": 2, "failed": 1, "neither": 0, "both": 0}
+lookup other {"state": "none_yet", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}
+lookup broken {"state": "rejected", "reports": 0, "worked": 0, "failed": 0, "neither": 0, "both": 0}

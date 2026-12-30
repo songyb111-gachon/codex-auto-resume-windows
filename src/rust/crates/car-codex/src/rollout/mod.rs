@@ -33,7 +33,7 @@ use indexmap::IndexMap;
 
 use crate::errors::Result;
 use crate::paths::{child, name_of, safe_path};
-use crate::payload::{choose_reset, unknown_reset};
+use crate::payload::{ResetHint, blocking_reset};
 use crate::values::{MAX_ITEM_BYTES, MAX_META_BYTES, MAX_SCAN_BYTES, json_text};
 
 mod lines;
@@ -399,20 +399,21 @@ pub fn named_after(os: &dyn Os, home: &str, turns_id: &str) -> Vec<String> {
 /// (SPAN) - itself for a conversation never split, where `index` is 0.
 pub fn placed(row: &Map, owner: &Value, index: usize) -> Map {
     let mut found = row.clone();
-    let ordinal = row.get("rollout_ordinal").cloned().unwrap_or(Value::Null);
+    let ordinal = place(row.get("rollout_ordinal").unwrap_or(&Value::Null), index);
     found.insert(Str::from("thread_id"), owner.clone());
-    let moved = match &ordinal {
-        Value::Int(number) => {
-            let base: i128 = number.to_string().parse().unwrap_or(0);
-            Value::Int(
-                Int::parse(&(index as i128 * SPAN + base).to_string())
-                    .unwrap_or_else(|| Int::from(0)),
-            )
-        }
-        other => other.clone(),
-    };
-    found.insert(Str::from("rollout_ordinal"), moved);
+    found.insert(Str::from("rollout_ordinal"), ordinal);
     found
+}
+
+/// An ordinal at the `index`-th part of a split conversation (SPAN). Anything but an int stays what it was.
+pub(crate) fn place(ordinal: &Value, index: usize) -> Value {
+    let Value::Int(number) = ordinal else {
+        return ordinal.clone();
+    };
+    let base: i128 = number.to_string().parse().unwrap_or(0);
+    Value::Int(
+        Int::parse(&(index as i128 * SPAN + base).to_string()).unwrap_or_else(|| Int::from(0)),
+    )
 }
 
 /// `confined(home, thread_id, raw)`: `raw`, the rollout path Codex's `threads` row names, as a path if it is this

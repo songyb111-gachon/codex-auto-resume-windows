@@ -17,19 +17,26 @@ pub(super) fn split(id: &str, path: Option<&str>) -> bool {
 impl LocalSource {
     /// One independent result per input, including duplicate and malformed IDs.
     pub fn projections<'a>(&'a self, ids: &'a [String]) -> impl Iterator<Item = Result<Map>> + 'a {
+        self.projections_typed(ids).map(|found| Ok(found?.to_map()))
+    }
+
+    pub fn projections_typed<'a>(
+        &'a self,
+        ids: &'a [String],
+    ) -> impl Iterator<Item = Result<CaughtUp>> + 'a {
         let mut state = Rows::default();
         let mut history = Rows::default();
         (0..ids.len()).map(move |i| {
             let id = &ids[i];
             if !is_uuid(id) {
-                return self.projection(id);
+                return self.projection_typed(id);
             }
             let mut batch = ReadBatch::new(self);
             let Some((_, rows)) = state.get(&mut batch, "state", &ids[i..], THREADS) else {
-                return self.projection(id);
+                return self.projection_typed(id);
             };
             let [row] = rows.as_slice() else {
-                return self.projection(id);
+                return self.projection_typed(id);
             };
             let outcome = (|| {
                 let (file, why) =

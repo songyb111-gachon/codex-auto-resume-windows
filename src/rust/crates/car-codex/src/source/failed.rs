@@ -1,6 +1,7 @@
 //! Failures and what a notice names: latest_failures, passed-over turns, identity, task facts, progress, reset hints.
 
 use super::*;
+use rollout::Ended;
 
 mod identity;
 
@@ -20,6 +21,17 @@ impl LocalSource {
         admissible: bool,
         shapes: bool,
     ) -> Result<Vec<Map>> {
+        let found = self.latest_failures_typed(since, needs_you, admissible, shapes)?;
+        Ok(maps(found, Failure::to_map))
+    }
+
+    pub fn latest_failures_typed(
+        &self,
+        since: &Value,
+        needs_you: &BTreeSet<String>,
+        admissible: bool,
+        shapes: bool,
+    ) -> Result<Vec<Failure>> {
         if !epoch(since)? {
             return Err(Error::source("Invalid detection start timestamp"));
         }
@@ -38,8 +50,9 @@ impl LocalSource {
         let mut candidates = batch::Candidates::new(&rows);
         for (position, row) in rows.iter().enumerate() {
             // A turn recorded under another id is read as its conversation's (`owner`); no owner, no failure.
-            let dict = row.dict();
-            let (owner, why, index) = if judge(&dict, needs_you, admissible, shapes)?.is_some() {
+            let held = TurnRow::of_row(row);
+            let judged = |held: &TurnRow| Failure::judge(held, needs_you, admissible, shapes);
+            let (owner, why, index) = if judged(&held)?.is_some() {
                 candidates.owner(self, position, row.get("turn_id").text())?
             } else {
                 (None, None, 0)
@@ -47,8 +60,8 @@ impl LocalSource {
             if let Some(owner) = owner
                 && why.is_none()
             {
-                let placed = rollout::placed(&dict, &Value::from(owner.as_str()), index);
-                if let Some(found) = judge(&placed, needs_you, admissible, shapes)? {
+                let placed = held.placed(Value::from(owner.as_str()), index);
+                if let Some(found) = judged(&placed)? {
                     if let Some(turn) = row.get("turn_id").text() {
                         self.accepted(&owner, turn);
                     }
@@ -77,6 +90,19 @@ impl LocalSource {
         newest: Option<usize>,
         deadline: Option<f64>,
     ) -> Result<Map> {
+        let found = self.passed_over_typed(since, before, every_status, known, newest, deadline)?;
+        Ok(found.to_map())
+    }
+
+    pub fn passed_over_typed(
+        &self,
+        since: &Value,
+        before: &Value,
+        every_status: bool,
+        known: &BTreeSet<String>,
+        newest: Option<usize>,
+        deadline: Option<f64>,
+    ) -> Result<PassedOver> {
         self.passed_over_with(
             since,
             before,
@@ -97,6 +123,17 @@ impl LocalSource {
         before: &Value,
         known: &BTreeSet<String>,
     ) -> Result<Map> {
+        Ok(self
+            .passed_over_remembered_typed(since, before, known)?
+            .to_map())
+    }
+
+    pub fn passed_over_remembered_typed(
+        &self,
+        since: &Value,
+        before: &Value,
+        known: &BTreeSet<String>,
+    ) -> Result<PassedOver> {
         self.passed_over_with(since, before, false, known, None, None, Scan::Remember)
     }
 
@@ -118,7 +155,7 @@ impl LocalSource {
         newest: Option<usize>,
         deadline: Option<f64>,
         scan: Scan,
-    ) -> Result<Map> {
+    ) -> Result<PassedOver> {
         if !epoch(since)? || !epoch(before)? {
             return Err(Error::source("Invalid detection start timestamp"));
         }
@@ -165,106 +202,69 @@ impl LocalSource {
             if (every_status && later) || turn.text().is_some_and(|word| known.contains(word)) {
                 continue;
             }
-            let dict = row.dict();
-            let category: Option<&'static str> = if failed {
-                normalize(&Value::Object(dict.clone()))?
-                    .and_then(|found| found.get("category").cloned())
-                    .and_then(|held| match &held {
-                        Value::Str(text) => text.as_str().and_then(|word| {
-                            failures::CATEGORIES
-                                .iter()
-                                .find(|each| **each == word)
-                                .copied()
-                        }),
-                        _ => None,
-                    })
+            let held = TurnRow::of_row(row);
+            let category = if failed {
+                held.read()?.and_then(|found| found.category)
             } else {
                 None
             };
             let mut change = HistoryChange::None;
-            let thread_value = row.value("thread_id");
-            let (owner, why, index): (Value, Option<Why>, usize) = if later {
-                (thread_value.clone(), Some(Why::new(skips_newer(), None)), 0)
+            let recorded = row.value("thread_id");
+            // None where the conversation was not looked for, or not found.
+            let (owner, why, index): Owned = if later {
+                (None, Some(Why::new(skips_newer(), None)), 0)
             } else if failed && !inside {
-                (
-                    thread_value.clone(),
-                    Some(Why::new(skips_before(), None)),
-                    0,
-                )
+                (None, Some(Why::new(skips_before(), None)), 0)
             } else {
                 let turn = turn.text();
                 let (owned, observed) =
                     self.owner_for(row.get("thread_id").text(), turn, scan, |check| {
                         candidates.inspect(self, position, turn, check)
                     })?;
-                let (owner, why, index) = owned;
                 change = observed;
-                (
-                    owner.map_or(Value::Null, |each| Value::from(each.as_str())),
-                    why,
-                    index,
-                )
+                owned
             };
             let mut why = why;
             if why.is_none() && failed {
-                let placed = rollout::placed(&dict, &owner, index);
-                if judge(&placed, &BTreeSet::new(), false, false)?.is_none() {
+                let owner = owner.as_deref().map_or(Value::Null, Value::from);
+                if Failure::recoverable(&held.placed(owner, index))?.is_none() {
                     why = Some(Why::new(
                         skips_not_recovered(),
                         Some(skips::kind(&category.map_or(Value::Null, Value::from))),
                     ));
                 }
             }
-            let owner_or = if pyval::truthy(&owner) {
-                owner.clone()
-            } else {
-                thread_value.clone()
+            let elsewhere = owner
+                .as_deref()
+                .is_some_and(|owner| !pyval::is(&recorded, owner));
+            let mut entry = Passed {
+                thread: match owner.as_deref().filter(|owner| !owner.is_empty()) {
+                    Some(owner) => Value::from(owner),
+                    None => recorded.clone(),
+                },
+                turn: row.value("turn_id"),
+                turns: elsewhere.then_some(recorded),
+                status: Status::stored(&row.value("status"))?,
+                category,
+                completed: if epoch(&when)? {
+                    Number::decode(&when)
+                } else {
+                    None
+                },
+                why,
+                changed: None,
             };
-            let turns_id = if !pyval::eq(&owner, &car_machine::json::NULL)
-                && !pyval::eq(&owner, &thread_value)
-            {
-                thread_value.clone()
-            } else {
-                Value::Null
-            };
-            let status = row_status(&row.value("status"))?;
-            let mut entry = obj(vec![
-                ("thread_id", owner_or),
-                ("turn_id", row.value("turn_id")),
-                ("turns_id", turns_id),
-                ("status", status.map_or(Value::Null, Value::from)),
-                ("category", category.map_or(Value::Null, Value::from)),
-                (
-                    "completed_at",
-                    if epoch(&when)? {
-                        when.clone()
-                    } else {
-                        Value::Null
-                    },
-                ),
-                (
-                    "reason",
-                    why.as_ref()
-                        .map_or(Value::Null, |each| Value::from(each.reason)),
-                ),
-                (
-                    "kind",
-                    why.as_ref()
-                        .and_then(|each| each.kind.as_deref())
-                        .map_or(Value::Null, Value::from),
-                ),
-            ]);
             if scan == Scan::Check && category.is_some_and(failures::is_recoverable) {
                 self.mark_change(&mut entry, change);
             }
-            found.push(Value::Object(entry));
+            found.push(entry);
         }
-        Ok(obj(vec![
-            ("seen", Value::from(seen)),
-            ("passed", Value::Array(found)),
-            ("more", Value::from(more as i64)),
-            ("unchecked", Value::from(unchecked)),
-        ]))
+        Ok(PassedOver {
+            seen,
+            passed: found,
+            more,
+            unchecked,
+        })
     }
 
     /// `progress(thread_id, after_ordinal)`: content-free evidence that something happened after a given turn:
@@ -281,15 +281,19 @@ impl LocalSource {
         after_ordinal: &Value,
         after_turn: Option<&str>,
     ) -> Result<Map> {
-        let empty = || {
-            obj(vec![
-                ("later_turn", Value::Bool(false)),
-                ("later_completed", Value::Bool(false)),
-                ("assistant_reply", Value::Bool(false)),
-            ])
-        };
+        Ok(self
+            .progress_typed(thread_id, after_ordinal, after_turn)?
+            .to_map())
+    }
+
+    pub fn progress_typed(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+    ) -> Result<Progress> {
         if !is_uuid(thread_id) || !pyval::is_int(after_ordinal) {
-            return Ok(empty());
+            return Ok(Progress::default());
         }
         let outcome = (|| -> Result<(Vec<Row>, bool)> {
             let chain = self.ids(thread_id)?;
@@ -316,22 +320,21 @@ impl LocalSource {
             Err(error) if self.history_fallback() => {
                 return Err(error);
             }
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                return Ok(empty());
-            }
-            Err(other) => return Err(other),
-            Ok(pair) => pair,
+            other => match unless_unread(other)? {
+                Some(pair) => pair,
+                None => return Ok(Progress::default()),
+            },
         };
-        let mut result = empty();
-        result.insert(Str::from("later_turn"), Value::Bool(!rows.is_empty()));
+        let mut result = Progress {
+            later_turn: !rows.is_empty(),
+            ..Progress::default()
+        };
         for row in &rows {
             if row.get("status").text() == Some("completed")
                 && *row.get("completed_at") != Cell::Null
             {
-                result.insert(Str::from("later_completed"), Value::Bool(true));
-                if last && row.get("final_agent_item_id").truthy() {
-                    result.insert(Str::from("assistant_reply"), Value::Bool(true));
-                }
+                result.later_completed = true;
+                result.assistant_reply |= last && row.get("final_agent_item_id").truthy();
             }
         }
         Ok(result)
@@ -340,7 +343,11 @@ impl LocalSource {
     /// `reset_hint(thread_id, turn_id)`: when the usage limit a turn failed on says it resets, from the file its turn
     /// was written to.
     pub fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
-        self.hint(thread_id, turn_id, false)
+        Ok(self.reset_hint_typed(thread_id, turn_id)?.to_map())
+    }
+
+    pub fn reset_hint_typed(&self, thread_id: &str, turn_id: &str) -> Result<ResetHint> {
+        self.hint(thread_id, turn_id, Ended::UsageLimit)
     }
 
     /// v0.6.27 beta (seat nu-a, NU6): `failure_snapshot(thread_id, turn_id)`: the rate-limit snapshot Codex wrote
@@ -349,18 +356,23 @@ impl LocalSource {
     /// (`failures::snapshot_spent`, `snapshot_high`). The unknown hint for anything else: a turn not failed, one
     /// classified (a usage limit's own hint is `reset_hint`), a file not readable.
     pub fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
-        self.hint(thread_id, turn_id, true)
+        Ok(self.failure_snapshot_typed(thread_id, turn_id)?.to_map())
     }
 
-    /// The reset hint of a usage limit (`unknown_tag` false, v0.6.26's `reset_hint`) or of an unknown failure
-    /// (`unknown_tag` true, NU6), read the same way from the file its turn was written to.
-    fn hint(&self, thread_id: &str, turn_id: &str, unknown_tag: bool) -> Result<Map> {
+    pub fn failure_snapshot_typed(&self, thread_id: &str, turn_id: &str) -> Result<ResetHint> {
+        self.hint(thread_id, turn_id, Ended::AnyError)
+    }
+
+    /// The reset hint of a usage limit (v0.6.26's `reset_hint`) or of an unknown failure (`Ended::AnyError`, NU6), read
+    /// the same way from the file its turn was written to.
+    fn hint(&self, thread_id: &str, turn_id: &str, ended: Ended) -> Result<ResetHint> {
+        let unknown_tag = matches!(ended, Ended::AnyError);
         if !is_uuid(thread_id) || !is_uuid(turn_id) {
-            return Ok(unknown_reset());
+            return Ok(ResetHint::unknown());
         }
         let (path, chain, _) = self.chain(thread_id, false, None)?;
         let Some(path) = path else {
-            return Ok(unknown_reset());
+            return Ok(ResetHint::unknown());
         };
         let (row, bounded) = self.with_db("history", About::Chain(&chain), |connection| {
             let mut parameters = texts(&chain);
@@ -391,12 +403,11 @@ impl LocalSource {
         })?;
         let eligible = match &row {
             Some(row) => {
-                let mut dict = row.dict();
-                dict.insert(Str::from("thread_id"), Value::from(thread_id));
+                let turn = TurnRow::of_row(row).under(Value::from(thread_id));
                 if unknown_tag {
-                    payload::needing(&Value::Object(dict), &[failures::UNKNOWN])?
+                    Failure::of_kinds(&turn, &[failures::UNKNOWN])?
                 } else {
-                    detect(&Value::Object(dict))?
+                    Failure::recoverable(&turn)?
                 }
             }
             None => None,
@@ -422,22 +433,12 @@ impl LocalSource {
         } else {
             failures::USAGE_LIMIT
         };
-        let usage = eligible.as_ref().is_some_and(|found| {
-            pyval::is(
-                found.get("category").unwrap_or(&car_machine::json::NULL),
-                wanted,
-            )
-        });
+        let usage = eligible.is_some_and(|found| found.turn.category == Some(wanted));
         let (Some(row), Some(held), true) = (&row, held, usage) else {
-            return Ok(unknown_reset());
+            return Ok(ResetHint::unknown());
         };
         // F5 (AUDIT-v0628): a rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
         // - v0.6.26 let its OverflowError out of the call, so the one conversation's hint ended the tick's read.
-        let scan = if unknown_tag {
-            rollout::failure_scan
-        } else {
-            rollout::reset_scan
-        };
         // Seat nufix2 (REVIEW-nu11 NU11R-2): NU6's snapshot DECIDES whether an unknown failure is taken up (car-engine
         // detect.rs `corroborated`), so where the history has no byte-bound column at all it is read up to the end of the
         // line holding the turn's own task_complete, found in the file (`rollout::turn_end`) - the bytes the column would
@@ -450,7 +451,8 @@ impl LocalSource {
         } else {
             row.value("rollout_end_byte_offset")
         };
-        Ok(scan(&held, &end, turn_id, &row.value("completed_at"))
-            .unwrap_or_else(|_| unknown_reset()))
+        let completed = row.value("completed_at");
+        Ok(rollout::snapshot(&held, &end, turn_id, &completed, ended)
+            .unwrap_or_else(|_| ResetHint::unknown()))
     }
 }

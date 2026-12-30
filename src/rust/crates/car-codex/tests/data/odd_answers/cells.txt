@@ -1,0 +1,13 @@
+NULL null false None none false {"Held": null, "other": 1}
+0 0 false None 0 false {"Held": 0, "other": 1}
+-1 -1 true None -1 false {"Held": -1, "other": 1}
+7 7 true None 7 false {"Held": 7, "other": 1}
+1790000050 1790000050 true None 1790000050 false {"Held": 1790000050, "other": 1}
+1790000050.5 1790000050.5 true None 1790000050.5 false {"Held": 1790000050.5, "other": 1}
+9223372036854775807 9223372036854775807 true None 9223372036854775807 false {"Held": 9223372036854775807, "other": 1}
+'' "" false Some("") other false {"Held": "", "other": 1}
+'failed' "failed" true Some("failed") failed false {"Held": "failed", "other": 1}
+'inProgress' "inProgress" true Some("inProgress") inProgress false {"Held": "inProgress", "other": 1}
+'[1]' "[1]" true Some("[1]") other false {"Held": "[1]", "other": 1}
+'0a1b2c3d-0001-7000-8000-0000000000c9' "0a1b2c3d-0001-7000-8000-0000000000c9" true Some("0a1b2c3d-0001-7000-8000-0000000000c9") other false {"Held": "0a1b2c3d-0001-7000-8000-0000000000c9", "other": 1}
+x'6661696c6564' {"\u0000bytes": "6661696c6564"} true None other false {"Held": {"\u0000bytes": "6661696c6564"}, "other": 1}

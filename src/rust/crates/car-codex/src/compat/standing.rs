@@ -4,8 +4,10 @@
 use car_machine::compat::model::{
     Advisory, Document, FUTURE_SKEW_SECONDS, MAX_SEQUENCE_LEAD, parse_version, product_key,
 };
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Py};
+
+use super::facts::{Capabilities, Checks, Standing, Verdict, word_of};
 
 pub const VERIFIED: &str = "VERIFIED";
 pub const CHECKED: &str = "CHECKED";
@@ -102,17 +104,11 @@ pub const READ_CHECKS: [(&str, &str); 2] = [
 ];
 pub const BETA_CHECKS: [&str; 3] = [QUEUE_ADD_CHECK, READ_CHECKS[0].1, READ_CHECKS[1].1];
 
-pub(super) fn failed(checks: &Map, key: &str) -> bool {
-    checks.get(key).is_some_and(|v| pyval::is(v, FAIL))
+pub(super) fn needs_read(checks: &Checks, key: &str) -> bool {
+    matches!(checks.get(key), Some(Verdict::Fail | Verdict::Unavailable))
 }
 
-pub(super) fn needs_read(checks: &Map, key: &str) -> bool {
-    checks
-        .get(key)
-        .is_some_and(|v| pyval::is(v, FAIL) || pyval::is(v, UNAVAILABLE))
-}
-
-fn read_instead(checks: &Map, capability: &str, key: &str) -> bool {
+fn read_instead(checks: &Checks, capability: &str, key: &str) -> bool {
     if !crate::documented::on() || !needs_read(checks, key) {
         return false;
     }
@@ -138,27 +134,15 @@ fn read_instead(checks: &Map, capability: &str, key: &str) -> bool {
         key
     };
     READ_CHECKS.iter().any(|&(schema, read)| {
-        db == schema
-            && needs_read(checks, schema)
-            && checks.get(read).is_some_and(|v| pyval::is(v, PASS))
+        db == schema && needs_read(checks, schema) && checks.is(read, Verdict::Pass)
     })
 }
 
 /// Whether `checks` accept the engine by A2's second way: `queue_flags` FAIL and `protocol_queue_add_method` PASS.
 /// `exact_thread_recovery` is then proven by official_location + version_runs + the schema, and capped at COMPATIBLE:
 /// the registry's VERIFIED and CHECKED were made on `codex queue`, never on this route; its INCOMPATIBLE still wins.
-pub fn second_way(checks: &Map) -> bool {
-    pyval::is(
-        checks
-            .get("queue_flags")
-            .unwrap_or(&car_machine::json::NULL),
-        FAIL,
-    ) && pyval::is(
-        checks
-            .get(QUEUE_ADD_CHECK)
-            .unwrap_or(&car_machine::json::NULL),
-        PASS,
-    )
+pub fn second_way(checks: &Checks) -> bool {
+    checks.is("queue_flags", Verdict::Fail) && checks.is(QUEUE_ADD_CHECK, Verdict::Pass)
 }
 
 /// Worst first: `_ORDER`.
@@ -236,25 +220,27 @@ pub fn document_standing(
 
 /// `combine(results)`: several check results to one.
 pub fn combine(results: &[&Value]) -> &'static str {
-    let words: Vec<&str> = results
-        .iter()
+    combined(results.iter().map(|each| Verdict::of(each)))
+}
+
+fn combined(results: impl Iterator<Item = Verdict>) -> &'static str {
+    let results: Vec<Verdict> = results
         .map(|each| {
-            RESULTS
-                .iter()
-                .copied()
-                .find(|word| pyval::is(each, word))
-                .unwrap_or(UNAVAILABLE)
+            if each.is_result() {
+                each
+            } else {
+                Verdict::Unavailable
+            }
         })
         .collect();
-    if words.is_empty() {
+    if results.is_empty() {
         return NOT_APPLICABLE;
     }
-    for word in [FAIL, UNAVAILABLE, NOT_APPLICABLE] {
-        if words.contains(&word) {
-            return word;
-        }
-    }
-    PASS
+    [Verdict::Fail, Verdict::Unavailable, Verdict::NotApplicable]
+        .into_iter()
+        .find(|each| results.contains(each))
+        .unwrap_or(Verdict::Pass)
+        .word()
 }
 
 /// `resolve(local, evidence)`: (state, reason) for one capability.
@@ -365,24 +351,20 @@ pub fn evidence_for<'a>(
 
 /// `evaluate(checks, version=, sources=)`: every capability's state.
 pub fn evaluate(checks: &Map, version: &Value, sources: &[Source<'_>]) -> Map {
-    static MISSING: std::sync::LazyLock<Value> =
-        std::sync::LazyLock::new(|| Value::from(UNAVAILABLE));
-    static TAKEN: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| Value::from(PASS));
+    evaluate_typed(&Checks::of_map(checks), version, sources).to_map()
+}
+
+pub fn evaluate_typed(checks: &Checks, version: &Value, sources: &[Source<'_>]) -> Capabilities {
     let second = second_way(checks);
-    let mut capabilities = Map::new();
-    for (name, needed, tier) in CAPABILITIES {
+    let standing = |(name, needed, tier): (&'static str, &[&str], &'static str)| {
         let routed = second && name == "exact_thread_recovery";
-        let results: Vec<&Value> = needed
-            .iter()
-            .map(|check| {
-                if (routed && *check == "queue_flags") || read_instead(checks, name, check) {
-                    &TAKEN
-                } else {
-                    checks.get(*check).unwrap_or(&MISSING)
-                }
-            })
-            .collect();
-        let local = combine(&results);
+        let local = combined(needed.iter().map(|check| {
+            if (routed && *check == "queue_flags") || read_instead(checks, name, check) {
+                Verdict::Pass
+            } else {
+                checks.get(check).unwrap_or(Verdict::Unavailable)
+            }
+        }));
         let (mut evidence, mut origin, why) = evidence_for(name, version, sources);
         if routed && matches!(evidence, Some(VERIFIED | CHECKED)) {
             (evidence, origin) = (None, None);
@@ -391,61 +373,49 @@ pub fn evaluate(checks: &Map, version: &Value, sources: &[Source<'_>]) -> Map {
         if needed.is_empty() && reason == "local_check_unavailable" {
             reason = "not_implemented";
         }
-        let mut entry = Map::new();
-        entry.insert(Str::from("state"), Value::from(state));
-        entry.insert(Str::from("reason"), Value::from(reason));
-        entry.insert(
-            Str::from("source"),
-            if reason.starts_with("registry_") {
-                origin.map_or(Value::Null, Value::from)
+        Standing {
+            name,
+            state,
+            reason,
+            source: if reason.starts_with("registry_") {
+                origin.map(str::to_owned)
             } else {
-                Value::from("local")
+                Some("local".to_owned())
             },
-        );
-        entry.insert(Str::from("tier"), Value::from(tier));
-        if reason == "registry_incompatible" {
-            entry.insert(
-                Str::from("registry_reason"),
-                why.as_deref().map_or(Value::Null, Value::from),
-            );
+            tier,
+            registry_reason: why.filter(|_| reason == "registry_incompatible"),
         }
-        capabilities.insert(Str::from(name), Value::Object(entry));
-    }
-    capabilities
+    };
+    Capabilities(CAPABILITIES.into_iter().map(standing).collect())
 }
 
 /// `aggregate(capabilities, names=SEND_GATE)`: the worst state over `names`, as the heartbeat stores it.
 pub fn aggregate(capabilities: &Value, names: &[&str]) -> Py<&'static str> {
-    let mut worst = VERIFIED;
+    let mut states = Vec::new();
     for name in names {
         let entry = match capabilities {
             Value::Object(map) => map.get(*name),
             _ => None,
         };
         let state = match entry {
-            Some(Value::Object(entry)) => entry.get("state").cloned().unwrap_or(Value::Null),
-            _ => Value::from(UNKNOWN),
+            Some(Value::Object(entry)) => entry.get("state").unwrap_or(&car_machine::json::NULL),
+            _ => &car_machine::json::NULL,
         };
-        pyval::hashable(&state)?;
-        let word = pyval::text(&state)
-            .and_then(|word| order(word).map(|_| word))
-            .unwrap_or(UNKNOWN);
-        let word: &'static str = [
-            INCOMPATIBLE,
-            FAILED_HERE,
-            UNKNOWN,
-            COMPATIBLE,
-            CHECKED,
-            VERIFIED,
-        ]
-        .into_iter()
-        .find(|each| *each == word)
-        .unwrap_or(UNKNOWN);
-        if order(word) < order(worst) {
-            worst = word;
-        }
+        pyval::hashable(state)?;
+        states
+            .push(word_of(state, car_machine::vocab_gen::compat_model::STATES).unwrap_or(UNKNOWN));
     }
-    Ok(coarse(worst))
+    Ok(worst(states.into_iter()))
+}
+
+/// The heartbeat's word for the worst of `states`.
+pub(super) fn worst(states: impl Iterator<Item = &'static str>) -> &'static str {
+    coarse(
+        states
+            .chain([VERIFIED])
+            .min_by_key(|state| order(state))
+            .unwrap_or(UNKNOWN),
+    )
 }
 
 /// The send gate's capabilities.
@@ -459,20 +429,19 @@ pub fn accepted_word(version: &Value, sources: &[Source<'_>]) -> &'static str {
 /// [`accepted_word`] for an engine accepted by the route it takes: `second` where it was accepted by A2's second way
 /// (NU11: `queue_flags` FAIL, `protocol_queue_add_method` PASS - at most COMPATIBLE).
 pub fn accepted_word_on(version: &Value, sources: &[Source<'_>], second: bool) -> &'static str {
-    let mut checks = Map::new();
+    let mut checks = Checks::default();
     for (name, result) in ACCEPTED_CHECKS {
-        checks.insert(Str::from(name), Value::from(result));
+        checks.put(name, Verdict::of_word(result));
     }
     if second {
-        checks.insert(Str::from("queue_flags"), Value::from(FAIL));
-        checks.insert(Str::from(QUEUE_ADD_CHECK), Value::from(PASS));
+        checks.put("queue_flags", Verdict::Fail);
+        checks.put(QUEUE_ADD_CHECK, Verdict::Pass);
     }
     let version = match version {
         Value::Str(_) => version.clone(),
         _ => Value::Null,
     };
-    let capabilities = evaluate(&checks, &version, sources);
-    aggregate(&Value::Object(capabilities), &SEND_GATE).unwrap_or("unknown")
+    evaluate_typed(&checks, &version, sources).overall()
 }
 
 /// `verified_versions(document)`: exact versions a document marks VERIFIED for sending, sorted.

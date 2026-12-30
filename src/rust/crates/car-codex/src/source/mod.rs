@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex};
 use car_config::winpath;
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Decode, Number};
 use car_machine::pyval;
 use car_policy::classify::{failures, guards, projects};
 use car_policy::settings::os::Os;
@@ -25,14 +26,19 @@ use crate::eligibility::{self, ThreadRow};
 use crate::errors::{Error, Result};
 use crate::labels::label;
 use crate::paths::{DB_KINDS, Kind, child, name_of, newest_generation, parent_of, safe_path};
-use crate::payload::{self, detect, judge, later_turn, queue_has_marker, unknown_reset};
+use crate::payload::{self, Evidence, LaterTurn, ResetHint, queue_has_marker};
 use crate::rollout::{self, SPAN};
 use crate::sql::{self, Cell, Param, Row};
-use crate::values::{
-    AGENT_CREATED_THREAD, COMPOSER, PROGRESS_ITEM_TYPES, epoch, json_of, normalize, row_status,
-};
+use crate::turn::{Failure, Status, Turn, TurnRow};
+use crate::values::{AGENT_CREATED_THREAD, COMPOSER, PROGRESS_ITEM_TYPES, epoch, json_of};
 use crate::workspace;
 
+mod answers;
+pub use answers::{
+    Activity, CaughtUp, Copies, Labels, Latest, Observation, Passed, PassedOver, Progress,
+    QueuePlace, Queued, Stalled, TaskFacts,
+};
+use answers::{Changed, unless_unread};
 mod batch;
 mod fallback;
 mod look;
@@ -197,6 +203,11 @@ impl Owners {
             };
         }
     }
+}
+
+/// Answers for the callers that read them by their fields' names.
+fn maps<T>(found: Vec<T>, to_map: impl Fn(&T) -> Map) -> Vec<Map> {
+    found.iter().map(to_map).collect()
 }
 
 /// Codex's own files, read read-only.
@@ -399,13 +410,10 @@ impl LocalSource {
 /// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
 /// not (the class Python raises). F5 (AUDIT-v0628): a turn with no ordinal (a NULL) comes last, in the order it was read -
 /// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
-fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
+fn sort_by_ordinal<T: Clone>(placed: &mut [T], ordinal: impl Fn(&T) -> &Value) -> Result<()> {
     let mut failure: Option<&'static str> = None;
     car_machine::pyval::sort_by(placed, &mut |a, b| {
-        let (x, y) = (
-            a.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
-            b.get("rollout_ordinal").unwrap_or(&car_machine::json::NULL),
-        );
+        let (x, y) = (ordinal(a), ordinal(b));
         match (x, y) {
             (Value::Null, Value::Null) => return std::cmp::Ordering::Equal,
             (Value::Null, _) => return std::cmp::Ordering::Greater,
@@ -460,43 +468,31 @@ pub fn kinds() -> impl Iterator<Item = &'static str> {
 mod fixa_tests {
     use super::*;
 
-    fn turn(name: &str, ordinal: Value) -> Map {
-        let mut row = Map::new();
-        row.insert(Str::lit("turn_id"), Value::from(name));
-        row.insert(Str::lit("rollout_ordinal"), ordinal);
-        row
-    }
+    type Placed = (&'static str, Value);
 
-    fn names(rows: &[Map]) -> Vec<String> {
-        rows.iter()
-            .map(|row| match row.get("turn_id") {
-                Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-                other => panic!("no id: {other:?}"),
-            })
-            .collect()
+    fn sorted(rows: &mut [Placed]) -> Result<()> {
+        sort_by_ordinal(rows, |row| &row.1)
     }
 
     /// F5 (AUDIT-v0628): a turn with no ordinal among two or more comes last, in the order read.
     #[test]
     fn a_turn_with_no_ordinal_comes_last() {
         let mut rows = vec![
-            turn("none-1", Value::Null),
-            turn("nine", Value::from(9i64)),
-            turn("seven", Value::from(7i64)),
-            turn("none-2", Value::Null),
+            ("none-1", Value::Null),
+            ("nine", Value::from(9i64)),
+            ("seven", Value::from(7i64)),
+            ("none-2", Value::Null),
         ];
-        sort_by_ordinal(&mut rows).expect("a sorted list, not an exception");
-        assert_eq!(names(&rows), ["seven", "nine", "none-1", "none-2"]);
+        sorted(&mut rows).expect("a sorted list, not an exception");
+        let names: Vec<_> = rows.iter().map(|row| row.0).collect();
+        assert_eq!(names, ["seven", "nine", "none-1", "none-2"]);
     }
 
     /// A list holding any other pair that cannot be compared still raises the class Python raises.
     #[test]
     fn values_that_cannot_be_compared_still_raise() {
-        let mut rows = vec![
-            turn("text", Value::from("5")),
-            turn("number", Value::from(7i64)),
-        ];
-        assert_eq!(sort_by_ordinal(&mut rows), Err(Error::Python("TypeError")));
+        let mut rows = vec![("text", Value::from("5")), ("number", Value::from(7i64))];
+        assert_eq!(sorted(&mut rows), Err(Error::Python("TypeError")));
     }
 }
 
