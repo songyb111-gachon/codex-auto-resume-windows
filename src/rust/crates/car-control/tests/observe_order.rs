@@ -40,6 +40,16 @@ fn observe_only(on: bool) -> Value {
     Value::Object(map)
 }
 
+/// The length and the time of `file` as its folder lists them, which opens no handle on it.
+fn listed(file: &std::path::Path) -> Option<(u64, std::time::SystemTime)> {
+    let entry = std::fs::read_dir(file.parent()?)
+        .ok()?
+        .flatten()
+        .find(|entry| Some(entry.file_name().as_os_str()) == file.file_name())?;
+    let facts = entry.metadata().ok()?;
+    Some((facts.len(), facts.modified().ok()?))
+}
+
 #[test]
 fn the_file_is_held_until_the_state_says_the_same() {
     let made = twin_common::made("observe-order");
@@ -48,6 +58,7 @@ fn the_file_is_held_until_the_state_says_the_same() {
     made.control.update_settings(&observe_only(true)).unwrap();
     let file = made.control.settings_path();
     let lock = file.with_file_name("settings.json.lock");
+    let before = listed(&file);
     // Another program writes into the state: the save below stops between the file and the state, as one that is put
     // aside there would.
     let (busy, begun) = channel();
@@ -58,8 +69,12 @@ fn the_file_is_held_until_the_state_says_the_same() {
                 .submission_guard("none", |_| {
                     busy.send(()).unwrap();
                     for _ in 0..500 {
-                        let said = std::fs::read_to_string(&file).unwrap_or_default();
-                        if said.contains("\"observe_only\": false") {
+                        // Read only once it is another file: a file somebody has open cannot be replaced, so a look
+                        // that opened it could refuse the very save it waits for.
+                        if listed(&file) != before
+                            && std::fs::read_to_string(&file)
+                                .is_ok_and(|said| said.contains("\"observe_only\": false"))
+                        {
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(10));
