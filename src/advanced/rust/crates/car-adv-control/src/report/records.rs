@@ -169,7 +169,22 @@ pub fn ledger_within(
                 [],
                 |row| row.get(0),
             )?;
-            Value::from(top.unwrap_or(0))
+            // A unit given back was never pruned: the ledger tells its claim as fully as before it was paid.
+            let options: i64 = db.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'options'",
+                [],
+                |row| row.get(0),
+            )?;
+            let returned: i64 = if options != 0 {
+                db.query_row(
+                    "SELECT coalesce(sum(value), 0) FROM options WHERE capability = ?",
+                    [crate::state::spend::RETURNED],
+                    |row| row.get(0),
+                )?
+            } else {
+                0
+            };
+            Value::from(top.unwrap_or(0) - returned)
         } else {
             Value::Null
         };

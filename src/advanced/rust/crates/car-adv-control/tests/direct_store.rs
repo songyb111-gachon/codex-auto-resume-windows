@@ -561,3 +561,58 @@ fn the_newest_twenty_are_live_and_history_can_change_between_reads() {
     assert!(surfaces::rows(&r).is_empty());
     assert!(surfaces::runs(&r).is_empty());
 }
+
+/// A claim given back takes its unit out of the ledger. Nothing was pruned, so the report still tells every claim.
+#[test]
+fn a_refunded_claim_hides_nothing_from_the_report() {
+    use car_adv_control::report::{evidence::Reach, records};
+    use car_adv_store::ledger::{Answer, ClaimLedger};
+    use runtime::NOW;
+    let r = Room::new("refunded");
+    let s = &r.store;
+    let key = text(KEY);
+    assert!(
+        s.add_continuation(
+            &key,
+            &text("empty_response"),
+            &text("empty_response"),
+            &text(THREAD),
+            &text("once"),
+            &int(0),
+            &int(1),
+            &Value::Float(NOW),
+        )
+        .unwrap()
+    );
+    r.writer(
+        "INSERT INTO arming(capability,state,since,actor) VALUES('empty_response','armed',1,'dashboard')",
+    );
+    let mut core = rusqlite::Connection::open_in_memory().unwrap();
+    core.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,attempt_count,submitted_at,last_claim_at)").unwrap();
+    assert!(s.attach(&core).unwrap());
+    let reach = |now| records::ledger(&s.paths, now).unwrap().2;
+    let mut claim = |at| {
+        let tx = core.transaction().unwrap();
+        let row = Map::from_iter([
+            ("record_id".into(), key.clone()),
+            ("thread_id".into(), text(THREAD)),
+            ("phase".into(), text("claim")),
+        ]);
+        let answer = ClaimLedger { state: s }.record_in(&tx, &row, at, || None);
+        tx.commit().unwrap();
+        assert_eq!(answer.unwrap(), Answer::Defer);
+    };
+    for back in [NOW, NOW + 100., NOW + 300.] {
+        claim(back);
+        assert_eq!(reach(back), Reach::All);
+        s.continuation_moved(&key, &text("released"), &Value::Float(back), &Value::Null)
+            .unwrap()
+            .unwrap();
+        assert_eq!(reach(back), Reach::All);
+    }
+    claim(NOW + 1000.);
+    assert_eq!(reach(NOW + 1000.), Reach::All);
+    // What was really pruned still bounds it, a refund beside it or not.
+    r.writer("DELETE FROM spend");
+    assert!(matches!(reach(NOW + 1000.), Reach::From(_)));
+}
