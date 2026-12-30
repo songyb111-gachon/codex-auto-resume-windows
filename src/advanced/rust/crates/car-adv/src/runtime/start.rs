@@ -4,7 +4,7 @@ use car_machine::json::Value;
 use car_policy::plug::Point;
 
 use super::ask::{StrValue, null_answer};
-use super::{HELD_WORDS, Py, Runtime, caught, field};
+use super::{HELD_WORDS, HookResult, Runtime, caught, field};
 use crate::capabilities::Said;
 use crate::registry::CapabilityDef;
 use crate::vocabulary::{ArmingState, OffReason};
@@ -13,7 +13,7 @@ impl Runtime {
     /// `start_route(request)`: P9, asked where Codex has just started this plugin's MCP server. What every capability
     /// here stands at is read afresh, with a fresh check of Codex for those stored on or watched; where none names a
     /// route, why is kept for core's line (`start_held`).
-    pub fn start_route(&self, request: &Value) -> Py<Said> {
+    pub fn start_route(&self, request: &Value) -> HookResult<Said> {
         let definitions = self.registry.at(Point::StartRoute);
         *self.start_held.borrow_mut() = Value::Null;
         if definitions.is_empty() {
@@ -23,7 +23,7 @@ impl Runtime {
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
-        self.states(true, &live);
+        self.try_states(true, &live)?;
         let answer = self.ask(Point::StartRoute, &[request])?;
         if answer.is_defer() {
             *self.start_held.borrow_mut() = self.held_start(&definitions)?;
@@ -37,7 +37,7 @@ impl Runtime {
     }
 
     /// `supervise(facts)`: P13, asked by the launcher before it runs the watcher and once a watcher it ran has ended.
-    pub fn supervise(&self, facts: &Value) -> Py<Said> {
+    pub fn supervise(&self, facts: &Value) -> HookResult<Said> {
         let definitions = self.registry.at(Point::Supervision);
         *self.supervise_held.borrow_mut() = Value::Null;
         if definitions.is_empty() {
@@ -47,7 +47,7 @@ impl Runtime {
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
-        self.states(true, &live);
+        self.try_states(true, &live)?;
         let answer = self.ask(Point::Supervision, &[facts])?;
         if answer.is_defer() && field(facts, "phase").as_str_value() == Some("start") {
             *self.supervise_held.borrow_mut() = self.held_start(&definitions)?;
@@ -62,7 +62,7 @@ impl Runtime {
 
     /// `_held_start(definitions)`: why no capability named a route, as one word, for the first stored on or watched at
     /// the read; None where every one was stored off. One only held back gets its `held` line here.
-    fn held_start(&self, definitions: &[&CapabilityDef]) -> Py<Value> {
+    fn held_start(&self, definitions: &[&CapabilityDef]) -> HookResult<Value> {
         if self.unreadable.get() {
             return Ok(Value::Str("unreadable".into()));
         }

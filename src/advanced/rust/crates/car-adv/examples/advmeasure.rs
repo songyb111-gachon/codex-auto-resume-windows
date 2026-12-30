@@ -15,7 +15,8 @@ use std::sync::{Arc, Mutex};
 
 use car_adv::evidence::{self, Envelope};
 use car_adv::measure::{
-    self, BackendView, Hand, MeasureSession, Raised, Request, Res, SessionFactory, Timing, World,
+    self, BackendView, Hand, MeasureSession, ProbeFault, Request, Res, SessionFactory, Timing,
+    World,
 };
 use car_adv_machine::vocabulary::{Measurement, NoteCode, Verdict, parse};
 use car_machine::json::{Map, Options, Str, Value, from_slice, to_string};
@@ -51,14 +52,14 @@ fn answer(spec: &Value) -> Res<Value> {
     };
     let class = text_of(get(raise, "class")).unwrap_or_else(|| "ValueError".into());
     Err(match class.as_str() {
-        "SessionRefused" => Raised::Refused,
-        "EvidenceUnavailable" => Raised::Unavailable("stand-in"),
-        "AdapterError" | "RefusedByCodex" => Raised::Adapter {
+        "SessionRefused" => ProbeFault::Refused,
+        "EvidenceUnavailable" => ProbeFault::Unavailable("stand-in"),
+        "AdapterError" | "RefusedByCodex" => ProbeFault::Adapter {
             method: text_of(get(raise, "method")),
             code: get(raise, "code").cloned().unwrap_or(Value::Null),
             class,
         },
-        _ => Raised::Other(class),
+        _ => ProbeFault::Other(class.into()),
     })
 }
 
@@ -182,7 +183,7 @@ impl MeasureSession for FakeSession {
             vec![s("call"), s(method), params.clone().unwrap_or(Value::Null)],
         );
         if !self.allowed.contains(method) {
-            return Err(Raised::Refused);
+            return Err(ProbeFault::Refused);
         }
         let mut held;
         let replies = match &mut self.replies {
@@ -500,13 +501,13 @@ fn seams(case: &Value, log: &Log) -> measure::Seams {
     let users_log = log.clone();
     seams.resource_users = Some(Box::new(move |path: &Path| {
         if users.is_none() {
-            return Err(Raised::Other("RuntimeError".into()));
+            return Err(ProbeFault::Other("RuntimeError".into()));
         }
         note(&users_log, vec![s("users"), s(&path.to_string_lossy())]);
         users_queue
             .next(Value::Array(vec![]))?
             .into_array()
-            .map_err(|_| Raised::Other("TypeError".into()))
+            .map_err(|_| ProbeFault::Other("TypeError".into()))
     }));
     // `pairing.session_kind(pairing.inventory(), user, ctx.backend.codex_exe)`.
     let mut holder_queue = Queue::of(get(case, "holder"));
@@ -514,7 +515,7 @@ fn seams(case: &Value, log: &Log) -> measure::Seams {
     seams.holder_kind = Some(Box::new(move |user: &Value, exe: Option<&Value>| {
         note(&holder_log, vec![s("inventory")]);
         let Some(exe) = exe else {
-            return Err(Raised::Other("AttributeError".into()));
+            return Err(ProbeFault::Other("AttributeError".into()));
         };
         note(
             &holder_log,
@@ -580,7 +581,7 @@ fn files_then(found: Value, arguments: &[Value]) -> Res<Value> {
     answer(get(&found, "$answer").unwrap_or(&Value::Null))
 }
 
-fn raised(error: &Raised) -> Value {
+fn raised(error: &ProbeFault) -> Value {
     let mut map = Map::new();
     map.insert(Str::new("raised"), s(&error.class()));
     Value::Object(map)
@@ -589,7 +590,7 @@ fn raised(error: &Raised) -> Value {
 fn word<W: car_adv_machine::vocabulary::ClosedWord>(case: &Value, name: &str) -> Result<W, Value> {
     text_of(get(case, name))
         .and_then(|found| parse::<W>(&found))
-        .ok_or_else(|| raised(&Raised::Other("ValueError".into())))
+        .ok_or_else(|| raised(&ProbeFault::Other("ValueError".into())))
 }
 
 fn ok(value: Value) -> Value {
@@ -689,7 +690,7 @@ fn one(case: &Value, log: &Log) -> Value {
                 folder.as_deref(),
             )
             .map(|path| s(&path.to_string_lossy()))
-            .map_err(Raised::Evidence)
+            .map_err(ProbeFault::Evidence)
         }
         "build" | "build_write" => {
             let measurement = match word::<Measurement>(case, "measurement") {
@@ -720,14 +721,14 @@ fn one(case: &Value, log: &Log) -> Value {
                 },
                 note,
             )
-            .map_err(Raised::Evidence)
+            .map_err(ProbeFault::Evidence)
             .and_then(|record| {
                 if op == "build" {
                     Ok(Value::Object(record))
                 } else {
                     evidence::write(&record, folder.as_deref())
                         .map(|path| s(&path.to_string_lossy()))
-                        .map_err(Raised::Evidence)
+                        .map_err(ProbeFault::Evidence)
                 }
             })
         }
@@ -770,7 +771,7 @@ fn one(case: &Value, log: &Log) -> Value {
             measure::goal_status(get(case, "value").unwrap_or(&Value::Null))
                 .map_or(Value::Null, |found| s(&found)),
         ),
-        other => Err(Raised::Other(format!("unknown op {other}"))),
+        other => Err(ProbeFault::Other(format!("unknown op {other}").into())),
     };
     match outcome {
         Ok(value) => ok(value),

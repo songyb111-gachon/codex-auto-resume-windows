@@ -357,7 +357,7 @@ fn main() {
                 runtime
                     .ask(point, &refs)
                     .map(|found| said(&found))
-                    .map_err(|raise| raise.0.to_owned())
+                    .map_err(|raise| raise.class().to_owned())
             }
             "tick" | "resident" => {
                 let view = view();
@@ -375,7 +375,7 @@ fn main() {
                         last = None;
                         Ok(text("DEFER"))
                     }
-                    Err(raise) => Err(raise.0.to_owned()),
+                    Err(raise) => Err(raise.class().to_owned()),
                 }
             }
             "records" => runtime
@@ -387,23 +387,23 @@ fn main() {
                         value(Value::Array(found))
                     }
                 })
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "partition" => runtime
                 .partition(&arg(0))
                 .map(|found| found.map_or_else(|| text("DEFER"), value))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "moved" => runtime
                 .moved(&arg(0), arg(1).as_text().unwrap_or_default())
                 .map(|()| text("DEFER"))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "sessions" => runtime
                 .sessions()
                 .map(words)
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "eligibility" => runtime
                 .eligibility()
                 .map(words)
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "wants" => Ok(Value::Bool(
                 arg(0)
                     .as_text()
@@ -413,17 +413,17 @@ fn main() {
             "start_route" => runtime
                 .start_route(&arg(0))
                 .map(|found| said(&found))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "start_held" => Ok(runtime.start_held()),
             "supervise" => runtime
                 .supervise(&arg(0))
                 .map(|found| said(&found))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "supervise_held" => Ok(runtime.supervise_held()),
             "conversation_off" => runtime
                 .conversation_off(&arg(0))
                 .map(|()| value(Value::Null))
-                .map_err(|raise| raise.0.to_owned()),
+                .map_err(|raise| raise.class().to_owned()),
             "states" => {
                 let found = runtime.states(car_machine::pyval::truthy(&arg(0)), &[]);
                 let mut pairs: Vec<(String, car_adv_machine::vocabulary::ArmingState)> =

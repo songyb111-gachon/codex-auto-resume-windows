@@ -3,6 +3,7 @@ policy arming_localproof
 policy arming_nu9_tests vocabulary
 policy arming_nur_tests vocabulary
 policy arming_owed
+policy arming_raising
 policy arming_words_tests
 control asked
 policy assessment vocabulary
@@ -202,6 +203,8 @@ store ledger cloud registry vocabulary
 tooling measure assessment capabilities codex::goals codex::headless codex::protocol codex::session codex::turns engine::goal engine::goaltry try_result vocabulary
 tooling measure_accounts autocheck codex::restart measured registry vocabulary
 tooling measure_audit_m2b_tests
+tooling measure_fault codex::session codex::turns raised vocabulary
+tooling measure_fault_tests
 tooling measure_held codex::turns vocabulary
 tooling measure_history codex::lineage codex::sessions codex::turns engine::emptyreply engine::subagent vocabulary
 tooling measure_history_tokens
@@ -257,13 +260,14 @@ engine runtime::agent_host codex::home control::resets
 engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
 engine runtime::claim codex::home ledger state vocabulary
+engine runtime::fault raised state
 engine runtime::faults seam state::faults vocabulary
 engine runtime::lists vocabulary
 engine runtime::measurement measure vocabulary
 engine runtime::moved asked codex::headless control::resets proof state state::sql vocabulary
 engine runtime::records arming codex::home registry state state::prompts state::resets state::sql vocabulary
 engine runtime::start registry vocabulary
-engine runtime::tick vocabulary
+engine runtime::tick raised vocabulary
 engine runtime::values
 policy seam raised vocabulary
 policy standards

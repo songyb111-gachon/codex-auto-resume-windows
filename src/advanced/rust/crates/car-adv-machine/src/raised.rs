@@ -8,6 +8,40 @@ pub struct CapabilityFault {
     pub at: Option<String>,
 }
 
+impl CapabilityFault {
+    /// A failure met at the caller's own place: a file and a line, never a folder.
+    #[track_caller]
+    pub fn here(diagnostic: impl Into<FaultContext<'static>>) -> Self {
+        Self {
+            diagnostic: diagnostic.into(),
+            cause: None,
+            at: Some(place(std::panic::Location::caller())),
+        }
+    }
+}
+
+/// A name a caller supplied, whose kind is known only where the shared vocabulary has it.
+impl From<String> for CapabilityFault {
+    fn from(class: String) -> Self {
+        Self {
+            diagnostic: FaultContext::from_external(class, ""),
+            cause: None,
+            at: None,
+        }
+    }
+}
+
+impl From<&str> for CapabilityFault {
+    fn from(class: &str) -> Self {
+        class.to_owned().into()
+    }
+}
+
+fn place(location: &std::panic::Location<'_>) -> String {
+    let file = location.file().rsplit(['/', '\\']).next();
+    format!("{}:{}", file.unwrap_or_default(), location.line())
+}
+
 impl From<Raised> for CapabilityFault {
     fn from(error: Raised) -> Self {
         Self {
@@ -92,16 +126,10 @@ impl Raised {
     /// DECISIONS.md: test_advanced_window_anchor_state's SaidTests on the amendment list). Never a folder.
     #[track_caller]
     pub fn here(class: &str) -> Self {
-        let location = std::panic::Location::caller();
-        let file = location
-            .file()
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or_default();
         Self {
             class: class.to_owned(),
             cause: None,
-            at: Some(format!("{file}:{}", location.line())),
+            at: Some(place(std::panic::Location::caller())),
         }
     }
 }

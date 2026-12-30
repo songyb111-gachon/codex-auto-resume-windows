@@ -5,12 +5,12 @@
 //! session factory, the launcher, the engine's CLI, the Desktop's IPC look, the named hands, the clock and the random
 //! ids. A seat proves it only over the tests' fakes (the maintainer's Q2 (a)); no seat ever runs it for real.
 //!
-//! The Python exceptions a probe lets out are [`Raised`]: what `probe()` turns into a verdict (an `AdapterError`, an
+//! The Python exceptions a probe lets out are [`ProbeFault`]: what `probe()` turns into a verdict (an `AdapterError`, an
 //! `EvidenceUnavailable`, a `SessionRefused`) and what `run()` lets out (anything else, by class).
 //!
 //! Ported here (the diffs hold each to the tag): `Context` and its hands, `probe`, `run`, `complete`,
 //! `_threads_valid`, `_versions`, `_iso`, `_completed_status`, `_await_turn`, `_await_taken`, `_goal_status` and the
-//! probes named in [`ported`]. The others answer [`Raised::Unported`].
+//! probes named in [`ported`]. The others answer [`ProbeFault::Unported`].
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -18,15 +18,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_machine::domain::ids::is_uuid;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pytext::py_str;
 
 use crate::codex::protocol::methods_for;
 use crate::codex::session::SessionError;
-use crate::evidence::{self, Envelope, Fault};
+use crate::evidence::{self, Envelope};
 use crate::vocabulary::{Measurement, Verdict};
 
 #[path = "measure_accounts.rs"]
 mod accounts;
+#[path = "measure_fault.rs"]
+mod fault;
 #[path = "measure_held.rs"]
 mod held;
 #[path = "measure_history.rs"]
@@ -42,91 +45,7 @@ mod stage4;
 #[path = "measure_usage.rs"]
 mod usage;
 
-// ------------------------------------------------------------------------------------------------ the raised
-/// A Python exception out of a probe or a seam, by what the reference does with it.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Raised {
-    /// `AdapterError` and its subclasses: `class` is the class's name, `method` the attribute a `RefusedByCodex`
-    /// carries (`hasattr(exc, "method")`), `code` its `code`.
-    Adapter {
-        class: String,
-        method: Option<String>,
-        code: Value,
-    },
-    /// `EvidenceUnavailable(reason)`.
-    Unavailable(&'static str),
-    /// `SessionRefused`.
-    Refused,
-    /// `EvidenceError` (evidence.build/write) or another error class out of them.
-    Evidence(Fault),
-    /// Any other exception, by class: it leaves `run()`.
-    Other(String),
-    /// A probe that has no Rust port.
-    Unported(Measurement),
-}
-
-impl Raised {
-    pub fn class(&self) -> String {
-        match self {
-            Raised::Adapter { class, .. } => class.clone(),
-            Raised::Unavailable(_) => "EvidenceUnavailable".into(),
-            Raised::Refused => "SessionRefused".into(),
-            Raised::Evidence(fault) => fault.class().into(),
-            Raised::Other(class) => class.clone(),
-            Raised::Unported(_) => "NotPorted".into(),
-        }
-    }
-
-    fn is_adapter(&self) -> bool {
-        matches!(self, Raised::Adapter { .. })
-    }
-
-    /// `except (AdapterError, SessionRefused, OSError)` (MAL's read).
-    fn is_read_failure(&self) -> bool {
-        match self {
-            Raised::Adapter { .. } | Raised::Refused => true,
-            Raised::Other(class) => matches!(
-                class.as_str(),
-                "OSError" | "FileNotFoundError" | "PermissionError" | "TimeoutError"
-            ),
-            _ => false,
-        }
-    }
-}
-
-/// A read of Codex's databases that did not answer, as the reference raises it: `TurnsUnavailable` (what
-/// `except TurnsUnavailable` catches) or the class it lets out.
-impl From<crate::codex::turns::Failure> for Raised {
-    fn from(failure: crate::codex::turns::Failure) -> Self {
-        match failure {
-            crate::codex::turns::Failure::Unavailable(_) => {
-                Raised::Other("TurnsUnavailable".into())
-            }
-            crate::codex::turns::Failure::Raised(class) => Raised::Other(class.into()),
-        }
-    }
-}
-
-impl From<SessionError> for Raised {
-    fn from(error: SessionError) -> Self {
-        match error {
-            SessionError::Refused => Raised::Refused,
-            SessionError::Adapter(code) => Raised::Adapter {
-                class: "AdapterError".into(),
-                method: None,
-                code: Value::Str(Str::new(code)),
-            },
-            SessionError::ByCodex { method, code } => Raised::Adapter {
-                class: "RefusedByCodex".into(),
-                method: Some(method),
-                code: code.map_or(Value::Null, Value::from),
-            },
-            SessionError::Raised(class) => Raised::Other(class.into()),
-        }
-    }
-}
-
-pub type Res<T> = Result<T, Raised>;
+pub use fault::{ProbeFault, Res};
 
 // ------------------------------------------------------------------------------------------------ the seams
 /// A one-turn session as a probe uses it (`codex/protocol.Session` or a test's fake).
@@ -142,10 +61,10 @@ pub trait MeasureSession {
 
 impl MeasureSession for crate::codex::session::Session {
     fn enter(&mut self) -> Res<()> {
-        crate::codex::session::Channel::enter(self).map_err(Raised::from)
+        crate::codex::session::Channel::enter(self).map_err(ProbeFault::from)
     }
     fn call(&mut self, method: &str, params: Option<Value>) -> Res<Value> {
-        crate::codex::session::Channel::call(self, method, params).map_err(Raised::from)
+        crate::codex::session::Channel::call(self, method, params).map_err(ProbeFault::from)
     }
     fn drain_events(&mut self) -> Vec<Value> {
         crate::codex::session::Channel::drain_events(self)
@@ -430,10 +349,10 @@ impl Context<'_> {
             .iter()
             .all(|method| *method == "initialize" || *method == "initialized")
         {
-            return Err(Raised::Unavailable("this measurement opens no session"));
+            return Err(ProbeFault::Unavailable("this measurement opens no session"));
         }
         let Some(factory) = self.seams.session_factory.as_mut() else {
-            return Err(Raised::Unavailable("no session was provided"));
+            return Err(ProbeFault::Unavailable("no session was provided"));
         };
         factory.open(self.measurement, None, None)
     }
@@ -1051,10 +970,10 @@ struct TryChannel {
 }
 
 /// What a probe's raise is to the channel (`SessionError`), as the session would have raised it.
-fn session_error(raised: Raised) -> SessionError {
+fn session_error(raised: ProbeFault) -> SessionError {
     match raised {
-        Raised::Refused => SessionError::Refused,
-        Raised::Adapter {
+        ProbeFault::Refused => SessionError::Refused,
+        ProbeFault::Adapter {
             method: Some(method),
             code,
             ..
@@ -1065,14 +984,14 @@ fn session_error(raised: Raised) -> SessionError {
                 _ => None,
             },
         },
-        Raised::Adapter { code, .. } => SessionError::Adapter(
+        ProbeFault::Adapter { code, .. } => SessionError::Adapter(
             if matches!(&code, Value::Str(found) if found.as_bytes() == b"protocol_timeout") {
                 "protocol_timeout"
             } else {
                 "protocol_request_failed"
             },
         ),
-        Raised::Other(class) => SessionError::Raised(match class.as_str() {
+        ProbeFault::Other(fault) => SessionError::Raised(match fault.diagnostic.class() {
             "OSError" => "OSError",
             "TimeoutError" => "TimeoutError",
             "ValueError" => "ValueError",
@@ -1370,7 +1289,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         .as_mut()
         .and_then(|factory| factory.shared())
     else {
-        return Err(Raised::Unavailable("no session was provided"));
+        return Err(ProbeFault::Unavailable("no session was provided"));
     };
     let (home, os) = (ctx.home_text(), ctx.os());
     let interruption = ctx.world.uuid4();
@@ -1398,7 +1317,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             &|_| None,
             car_config::Os::here(false, Arc::new(NoLinks)),
         )
-        .map_err(|class| Raised::Other(class.into()))?;
+        .map_err(|class| ProbeFault::Other(class.into()))?;
         // The capability is the plug's (asked at P5 by the engine's dispatch) and the probe's (P14 and P23 after it).
         let goal = Arc::new(Mutex::new(GoalContinuation::new(
             paths,
@@ -1654,7 +1573,7 @@ fn dispatch(ctx: &mut Context<'_>) -> Res<Found> {
 pub fn probe(ctx: &mut Context<'_>) -> Res<Found> {
     match dispatch(ctx) {
         Ok((verdict, seen, note)) => Ok((verdict, ctx.given(seen), note)),
-        Err(Raised::Adapter {
+        Err(ProbeFault::Adapter {
             method: Some(method),
             code,
             ..
@@ -1666,7 +1585,10 @@ pub fn probe(ctx: &mut Context<'_>) -> Res<Found> {
             ])),
             Some("Codex refused a call this measurement needs".into()),
         )),
-        Err(raised @ (Raised::Adapter { .. } | Raised::Unavailable(_) | Raised::Refused)) => Ok((
+        Err(
+            raised
+            @ (ProbeFault::Adapter { .. } | ProbeFault::Unavailable(_) | ProbeFault::Refused),
+        ) => Ok((
             Verdict::Blocked,
             observed(vec![("thread_given", Value::Bool(ctx.thread_given))]),
             Some(format!("not reached: {}", raised.class())),
@@ -1715,18 +1637,15 @@ pub fn versions(
 /// -43200 to 32536850399 and raises OSError outside (OverflowError for an infinity, ValueError for a NaN).
 pub fn iso(now: f64) -> Res<String> {
     if now.is_nan() {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     }
     let seconds = now.floor();
     if !(-43_200.0..=32_536_850_399.0).contains(&seconds) {
-        return Err(Raised::Other(
-            if seconds.is_finite() {
-                "OSError"
-            } else {
-                "OverflowError"
-            }
-            .into(),
-        ));
+        return Err(ProbeFault::of(if seconds.is_finite() {
+            FaultKind::Io
+        } else {
+            FaultKind::NumberOverflow
+        }));
     }
     let seconds = seconds as i64;
     let days = seconds.div_euclid(86_400);
@@ -1781,7 +1700,7 @@ pub fn run(
     if let Some(thread) = thread
         && !threads_valid(measurement, thread)
     {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the conversation id is not a Codex thread id",
         ));
     }
@@ -1796,7 +1715,7 @@ pub fn run(
         _ => false,
     };
     if unknown {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the Codex version this would measure could not be read",
         ));
     }
@@ -1846,8 +1765,8 @@ pub fn run(
         },
         note.as_ref(),
     )
-    .map_err(Raised::Evidence)?;
-    let written = evidence::write(&record, directory).map_err(Raised::Evidence)?;
+    .map_err(ProbeFault::Evidence)?;
+    let written = evidence::write(&record, directory).map_err(ProbeFault::Evidence)?;
     Ok(observed(vec![
         ("measurement", text(measurement.as_str())),
         ("verdict", text(verdict.as_str())),
@@ -1872,7 +1791,7 @@ pub fn complete(
         request.directory,
     );
     let Some(word) = crate::vocabulary::parse::<crate::vocabulary::NoteCode>(note) else {
-        return Err(Raised::Other("ValueError".into()));
+        return Err(ProbeFault::of(FaultKind::InvalidValue));
     };
     let found = match versions_given {
         Some(given) if !given.is_empty() => given,
@@ -1885,7 +1804,7 @@ pub fn complete(
         _ => false,
     };
     let Some(codex) = codex.filter(|_| !unknown) else {
-        return Err(Raised::Unavailable(
+        return Err(ProbeFault::Unavailable(
             "the Codex version this would complete could not be read",
         ));
     };
@@ -1899,7 +1818,7 @@ pub fn complete(
         &recorded_at,
         directory,
     )
-    .map_err(Raised::Evidence)?;
+    .map_err(ProbeFault::Evidence)?;
     Ok(observed(vec![
         ("measurement", text(measurement.as_str())),
         ("verdict", text(verdict.as_str())),
@@ -1911,6 +1830,9 @@ pub fn complete(
 #[cfg(test)]
 #[path = "measure_audit_m2b_tests.rs"]
 mod audit_m2b_tests;
+#[cfg(test)]
+#[path = "measure_fault_tests.rs"]
+mod fault_tests;
 
 // Seat GF5's tests of m2b-try, in a file of their own (it is `#![cfg(test)]`) since seat a1b17: I15 holds this file
 // to its pin in tests/data/rust_long_files.json.

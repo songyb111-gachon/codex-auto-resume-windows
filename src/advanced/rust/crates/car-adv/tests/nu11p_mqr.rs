@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use car_adv::measure::{self, BackendView, Raised, Request, Seams, Timing, World};
+use car_adv::measure::{self, BackendView, ProbeFault, Request, Seams, Timing, World};
 use car_adv_machine::vocabulary::{Measurement, Verdict};
 use car_codex::errors::{Error, Result};
 use car_codex::system::System;
@@ -786,7 +786,7 @@ impl Opts {
 }
 
 struct Ran {
-    answer: std::result::Result<Map, Raised>,
+    answer: std::result::Result<Map, ProbeFault>,
     made: usize,
 }
 

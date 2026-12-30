@@ -36,7 +36,7 @@ use car_machine::json::{Map, Value};
 
 use super::MQR_ABSENT_THREAD as ABSENT_THREAD;
 use super::held::{holds, look, seconds};
-use super::{Context, Found, M2B_PROMPT, Raised, Res, blocked, get, is_str_eq, key, observed};
+use super::{Context, Found, M2B_PROMPT, ProbeFault, Res, blocked, get, is_str_eq, key, observed};
 use crate::vocabulary::{Measurement, Verdict};
 
 #[path = "measure_route_refusals.rs"]
@@ -533,7 +533,7 @@ pub(super) fn mqr(ctx: &mut Context<'_>) -> Res<Found> {
     }
     let mut backend = match ctx.seams.route.as_mut() {
         Some(make) => make()?,
-        None => return Err(Raised::Unavailable("no route was provided")),
+        None => return Err(ProbeFault::Unavailable("no route was provided")),
     };
     // The probe-only argument: core's own App Server route, whatever `codex queue` still offers.
     backend.second_route = true;

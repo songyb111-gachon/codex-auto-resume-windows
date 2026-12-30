@@ -17,6 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "arming_reads.rs"]
 mod reads;
+#[path = "arming_tried.rs"]
+pub(super) mod tried;
 
 struct Script<'a> {
     target: &'a str,
@@ -387,12 +389,12 @@ fn exercise(name: &str, a: &Arming<'_>, def: &crate::registry::CapabilityDef) ->
     }
 }
 
-fn run(
-    name: &str,
+fn forwarded<T>(
     script: &Script<'_>,
     registry: &registry::Registry,
     catalogs: &Catalogs,
-) -> char {
+    ask: impl FnOnce(&Arming<'_>) -> T,
+) -> T {
     let faults = Arc::new(Faults::default());
     let state = Faulted {
         inner: script,
@@ -413,7 +415,17 @@ fn run(
         },
         &memo,
     );
-    match caught::catch(|| exercise(name, &a, registry.get(ID).unwrap())) {
+    ask(&a)
+}
+
+fn run(
+    name: &str,
+    script: &Script<'_>,
+    registry: &registry::Registry,
+    catalogs: &Catalogs,
+) -> char {
+    let ask = |a: &Arming<'_>| exercise(name, a, registry.get(ID).unwrap());
+    match caught::catch(|| forwarded(script, registry, catalogs, ask)) {
         Ok(answer) => answer,
         Err(payload) => {
             let exception = caught::raised(&*payload).expect("only the scripted exception");
@@ -427,8 +439,14 @@ fn run(
     }
 }
 
+type Run = fn(&str, &Script<'_>, &registry::Registry, &Catalogs) -> char;
+
 #[test]
 fn arming_outcomes() {
+    outcomes(run);
+}
+
+fn outcomes(run: Run) {
     let catalogs = catalogs();
     let shipped = registry::shipped(false).unwrap();
     let narrow = registry::Registry::new(vec![shipped.get(ID).unwrap().clone()]).unwrap();
@@ -523,25 +541,17 @@ without_hook V all_off=SGRTO ever_moved=VVVTO
 ";
 
 #[test]
-fn the_state_returns_a_bad_sample_and_only_the_forwarder_raises_it() {
+fn a_bad_sample_is_the_same_failure_from_the_state_and_through_the_forwarder() {
     let home = Home::new("bad-sample");
     let samples = [car_machine::json::from_str(r#"{"at":[]}"#).unwrap()];
     home.plain().runtime().enter(|r| {
         let state: &dyn StatePort = &*r.state;
         let message = "float() argument must be a string or a real number";
-        assert_eq!(
-            state.aggregated(&samples),
-            Err(car_machine::lax::Fault::of("TypeError", message).into())
-        );
-        let outer = &r.faulted;
+        let failure = Err(car_machine::lax::Fault::of("TypeError", message).into());
+        assert_eq!(state.aggregated(&samples), failure);
         // Even an installed fault cannot turn aggregation into a StateError.
         r.faults.set("aggregated", true);
-        let payload = caught::catch(|| outer.aggregated(&samples)).expect_err("raised");
-        let exception = caught::raised(&*payload).unwrap();
-        assert_eq!(
-            (exception.class, exception.message.as_str()),
-            ("TypeError", message)
-        );
+        assert_eq!(r.faulted.aggregated(&samples), failure);
     });
 }
 

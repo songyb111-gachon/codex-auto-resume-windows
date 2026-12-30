@@ -13,7 +13,6 @@
 //! refused the way the tag refuses it. Every method makes the same calls of the state and the edges, in the same order, as
 //! the tag's: the diffs hold the whole call log equal.
 
-use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use car_adv_machine::raised::RuntimeResult;
@@ -28,8 +27,8 @@ use crate::policy::{self, Policy};
 use crate::registry::{CapabilityDef, GLOBAL_HOURLY, Registry, shown as shown_in_order};
 use crate::seam::{
     ACCOUNT_CAPABILITY, ArmRow, CREDIT, ContinuationRow, DAY, Edges, HOOK_CAPABILITY, METER, Meta,
-    Move, PAUSE, POWER_TASKS_CAPABILITY, PROMPT_QUEUE, RECENT_DAYS, RULES_LIMIT, ReadMode,
-    STEER_SEND, StateFault, StatePort, StateResult, Unavailable, WRAP_UP,
+    Move, PAUSE, POWER_TASKS_CAPABILITY, PROMPT_QUEUE, RECENT_DAYS, RULES_LIMIT, STEER_SEND,
+    StateFault, StatePort, StateResult, Unavailable, WRAP_UP,
 };
 use crate::statement::{Catalogs, EXPIRED_FAIL_KEY, Undecodable};
 use crate::vocabulary::{
@@ -805,7 +804,6 @@ pub struct Memo {
 /// A view can be recreated even on a nested entry into the runtime.
 #[derive(Clone, Copy)]
 pub struct Arming<'a> {
-    mode: ReadMode,
     state: &'a dyn StatePort,
     edges: &'a dyn Edges,
     registry: &'a Registry,
@@ -828,7 +826,6 @@ impl<'a> Arming<'a> {
         memo: &'a Memo,
     ) -> Arming<'a> {
         Arming {
-            mode: ReadMode::Original,
             state,
             edges,
             registry,
@@ -1022,15 +1019,6 @@ impl<'a> Arming<'a> {
 
     // ------------------------------------------------------------------------------------------------ now
     /// `current(view, policy)`: `{id: state now}`, carrying out every trip and reset `standing` finds.
-    pub fn current(&self, view: Option<&Value>, policy: Option<&Policy>) -> States {
-        self.read(view, policy, &[]).states
-    }
-
-    /// `read(view=, policy=, live=)`: `current`, with what the runtime needs beside it.
-    pub fn read(&self, view: Option<&Value>, policy: Option<&Policy>, live: &[&str]) -> Read {
-        StateFault::finish(self.read_pass(view, policy, live))
-    }
-
     pub fn try_current(
         &self,
         view: Option<&Value>,
@@ -1039,20 +1027,8 @@ impl<'a> Arming<'a> {
         Ok(self.try_read(view, policy, &[])?.states)
     }
 
+    /// `read(view=, policy=, live=)`: `current`, with what the runtime needs beside it.
     pub fn try_read(
-        &self,
-        view: Option<&Value>,
-        policy: Option<&Policy>,
-        live: &[&str],
-    ) -> RuntimeResult<Read> {
-        Self {
-            mode: ReadMode::Fallible,
-            ..*self
-        }
-        .read_pass(view, policy, live)
-    }
-
-    fn read_pass(
         &self,
         view: Option<&Value>,
         policy: Option<&Policy>,
@@ -1065,7 +1041,7 @@ impl<'a> Arming<'a> {
                 failed: false,
             });
         }
-        let (rows, failed) = match self.mode.read(|| self.state.arming())? {
+        let (rows, failed) = match StateFault::read(self.state.arming())? {
             Some(rows) => (rows, false),
             None => (Vec::new(), true),
         };
@@ -1197,7 +1173,7 @@ impl<'a> Arming<'a> {
     }
 
     fn off(&self, capability: &str, reason: OffReason) -> RuntimeResult<()> {
-        let _ = self.mode.read(|| self.write_off(capability, reason))?;
+        StateFault::read(self.write_off(capability, reason))?;
         Ok(())
     }
 
@@ -1226,43 +1202,42 @@ impl<'a> Arming<'a> {
         Ok(turned)
     }
 
-    fn hook_declaration(&self) {
-        StateFault::finish(self.follow())
-    }
-
     /// A refusal on one follow-up does not prevent the next.
     fn follow(&self) -> RuntimeResult<()> {
         let armed = |rows: &[(String, ArmRow)], id| {
             row_of(rows, id).is_some_and(|row| row.state == ArmingState::Armed)
         };
         if self.registry.get(POWER_TASKS_CAPABILITY).is_some()
-            && let Some(rows) = self.mode.read(|| self.state.arming())?
+            && let Some(rows) = StateFault::read(self.state.arming())?
         {
             self.edges
                 .power_tasks_follow(armed(&rows, POWER_TASKS_CAPABILITY));
         }
         if self.registry.get(HOOK_CAPABILITY).is_none() {
-            if let Some(true) = self.mode.read(|| self.state.ever_moved(HOOK_CAPABILITY))? {
+            if let Some(true) = StateFault::read(self.state.ever_moved(HOOK_CAPABILITY))? {
                 self.edges.hook_follow(false);
             }
-        } else if let Some(rows) = self.mode.read(|| self.state.arming())? {
+        } else if let Some(rows) = StateFault::read(self.state.arming())? {
             self.edges.hook_follow(armed(&rows, HOOK_CAPABILITY));
         }
         Ok(())
     }
 
     /// `trip(capability, reason)`: a tripwire: `capability` off, with why - or, kept on, noted. Whether it was turned off.
-    pub fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, Unavailable> {
+    pub fn try_trip(
+        &self,
+        capability: &str,
+        reason: OffReason,
+    ) -> RuntimeResult<Result<bool, Unavailable>> {
         if !TRIPWIRES.contains(&reason) {
-            return Err(Unavailable);
+            return Ok(Err(Unavailable));
         }
-        Ok(self.trip_or_keep(capability, reason, None).unwrap_or(false))
+        let turned = StateFault::read(self.trip_or_keep(capability, reason, None))?;
+        Ok(Ok(turned.unwrap_or(false)))
     }
 
     fn keep(&self, capability: &str, reason: OffReason) -> RuntimeResult<()> {
-        let _ = self
-            .mode
-            .read(|| self.state.note_kept(capability, reason, self.now()))?;
+        StateFault::read(self.state.note_kept(capability, reason, self.now()))?;
         Ok(())
     }
 
@@ -1292,39 +1267,34 @@ impl<'a> Arming<'a> {
     }
 
     /// `kept(capability)`: whether `capability` is kept on now (K8); not, where the state cannot be read.
-    pub fn kept(&self, capability: &str) -> bool {
-        match self.state.arming() {
-            Ok(rows) => row_of(&rows, capability).is_some_and(|row| row.keep_on),
-            Err(_) => false,
-        }
+    pub fn try_kept(&self, capability: &str) -> RuntimeResult<bool> {
+        let rows = StateFault::read(self.state.arming())?;
+        Ok(rows.is_some_and(|rows| row_of(&rows, capability).is_some_and(|row| row.keep_on)))
     }
 
     /// `_paid()`: `{capability: (since when it is on, {record: when it paid a send of it} since then, its row)}` for each
     /// capability that is on, or `None` where the state cannot be read.
     #[allow(clippy::type_complexity)]
-    fn paid(&self) -> Option<Vec<(String, f64, Vec<(String, Vec<f64>)>, ArmRow)>> {
-        let rows = self.state.arming().ok()?;
-        let mut found = Vec::new();
-        for (capability, row) in rows {
-            if row.state == ArmingState::Armed
-                && let Some(since) = row.since
-            {
-                found.push((
-                    capability.clone(),
-                    since,
-                    self.state.spends_since(&capability, since).ok()?,
-                    row,
-                ));
+    fn paid(&self) -> RuntimeResult<Option<Vec<(String, f64, Vec<(String, Vec<f64>)>, ArmRow)>>> {
+        StateFault::read((|| {
+            let mut found = Vec::new();
+            for (capability, row) in self.state.arming()? {
+                if row.state == ArmingState::Armed
+                    && let Some(since) = row.since
+                {
+                    let spent = self.state.spends_since(&capability, since)?;
+                    found.push((capability, since, spent, row));
+                }
             }
-        }
-        Some(found)
+            Ok(found)
+        })())
     }
 
     /// `_settle(core_view)`: turn off every capability that is on and paid for the very send core told this plug went into
     /// submission_unknown while it was on - and, with `core_view`, for one core holds so now. Whether any was turned off.
-    fn settle(&self, core_view: Option<&dyn CoreView>) -> bool {
-        let Some(paid) = self.paid() else {
-            return false;
+    fn settle(&self, core_view: Option<&dyn CoreView>) -> RuntimeResult<bool> {
+        let Some(paid) = self.paid()? else {
+            return Ok(false);
         };
         let (mut tripped, mut failed) = (false, false);
         for (capability, since, spent, row) in &paid {
@@ -1343,45 +1313,46 @@ impl<'a> Arming<'a> {
             if !(owed || held) {
                 continue;
             }
-            match self.trip_or_keep(capability, OffReason::SubmissionUnknown, Some(row)) {
-                Ok(done) => tripped = done || tripped,
-                Err(_) => failed = true,
+            let turned = self.trip_or_keep(capability, OffReason::SubmissionUnknown, Some(row));
+            match StateFault::read(turned)? {
+                Some(done) => tripped = done || tripped,
+                None => failed = true,
             }
         }
         if !failed {
             self.memo.owed.borrow_mut().clear();
         }
-        tripped
+        Ok(tripped)
     }
 
     /// `sweep(core_view)`: once a tick: every trip and reset `standing` finds, and a send a capability paid for, since it was
     /// last turned on, that core holds as submission_unknown now; and every continuation sent once more that core found twice,
     /// and every person's request a capability that does not stand on can no longer use.
-    pub fn sweep(&self, core_view: &dyn CoreView) {
-        let states = self.current(None, None);
+    pub fn try_sweep(&self, core_view: &dyn CoreView) -> RuntimeResult<()> {
+        let states = self.try_current(None, None)?;
         if self.registry.is_empty() {
-            return;
+            return Ok(());
         }
-        self.settle(Some(core_view));
-        self.duplicates(core_view);
-        self.void_requests(&states);
-        self.end_resets(&states);
+        self.settle(Some(core_view))?;
+        self.duplicates(core_view)?;
+        self.void_requests(&states)?;
+        self.end_resets(&states)?;
         self.end_account(&states);
+        Ok(())
     }
 
-    fn void_requests(&self, states: &States) {
-        let Ok(opened) = self.state.open_overrides(OverrideKind::ForceOnce) else {
-            return;
-        };
-        for item in opened {
+    fn void_requests(&self, states: &States) -> RuntimeResult<()> {
+        let opened = StateFault::read(self.state.open_overrides(OverrideKind::ForceOnce))?;
+        for item in opened.unwrap_or_default() {
             if states.state_of(&item.capability) != ArmingState::Armed {
-                self.close(&item.interruption_id, &item.capability);
+                self.close(&item.interruption_id, &item.capability)?;
             }
         }
+        Ok(())
     }
 
-    fn end_resets(&self, states: &States) {
-        let _ = (|| -> StateResult<()> {
+    fn end_resets(&self, states: &States) -> RuntimeResult<()> {
+        StateFault::read((|| -> StateResult<()> {
             let rules = self.state.reset_rules()?;
             for rule in rules {
                 // A watched one keeps its rules; read down to off, they end.
@@ -1429,7 +1400,8 @@ impl<'a> Arming<'a> {
                 }
             }
             Ok(())
-        })();
+        })())?;
+        Ok(())
     }
 
     fn end_account(&self, states: &States) {
@@ -1440,15 +1412,13 @@ impl<'a> Arming<'a> {
         }
     }
 
-    fn duplicates(&self, core_view: &dyn CoreView) {
-        let Ok(watched) = self.state.open_overrides(OverrideKind::ResendOnce) else {
-            return;
+    fn duplicates(&self, core_view: &dyn CoreView) -> RuntimeResult<()> {
+        let watched = StateFault::read(self.state.open_overrides(OverrideKind::ResendOnce))?;
+        let Some(watched) = watched.filter(|watched| !watched.is_empty()) else {
+            return Ok(());
         };
-        if watched.is_empty() {
-            return;
-        }
-        let Ok(rows) = self.state.arming() else {
-            return;
+        let Some(rows) = StateFault::read(self.state.arming())? else {
+            return Ok(());
         };
         let now = self.now();
         for item in watched {
@@ -1459,13 +1429,13 @@ impl<'a> Arming<'a> {
             let duplicate = matches!(&found, Value::Object(map) if matches!(map.get("last_error"), Some(Value::Str(word)) if word.as_str() == Some(DUPLICATE)));
             if !duplicate {
                 if !matches!(found, Value::Object(_)) || now - item.created_at > RESEND_WATCH {
-                    self.close(key, capability);
+                    self.close(key, capability)?;
                 }
                 continue;
             }
             let row = row_of(&rows, capability);
             let definition = self.registry.get(capability);
-            let result = (|| -> StateResult<()> {
+            let settled = StateFault::read((|| -> StateResult<()> {
                 if let Some(row) = row
                     && row.state != ArmingState::Off
                     && row.since.is_some()
@@ -1479,41 +1449,47 @@ impl<'a> Arming<'a> {
                     }
                 }
                 Ok(())
-            })();
-            if result.is_err() {
-                continue;
+            })())?;
+            if settled.is_some() {
+                self.close(key, capability)?;
             }
-            self.close(key, capability);
         }
+        Ok(())
     }
 
-    fn close(&self, key: &str, capability: &str) {
-        let _ = self.state.use_override(key, capability, self.now());
+    fn close(&self, key: &str, capability: &str) -> RuntimeResult<()> {
+        StateFault::read(self.state.use_override(key, capability, self.now()))?;
+        Ok(())
     }
 
     /// `resender(record, states)`: (the capability, where it stands) whose Keep on's Send again sends `record` once more, or
     /// `None`. A state that cannot be read sends nothing again.
-    pub fn resender(&self, record: &Value, states: &States) -> Option<(String, ArmingState)> {
+    pub fn try_resender(
+        &self,
+        record: &Value,
+        states: &States,
+    ) -> RuntimeResult<Option<(String, ArmingState)>> {
         let Value::Object(map) = record else {
-            return None;
+            return Ok(None);
         };
-        let key = str_of(map.get("interruption_id")?)?;
-        if str_of(map.get("state")?) != Some(SUBMISSION_UNKNOWN) {
-            return None;
+        let said = |name| map.get(name).and_then(str_of);
+        let Some(key) = said("interruption_id") else {
+            return Ok(None);
+        };
+        if said("state") != Some(SUBMISSION_UNKNOWN) || !self.policy().admits(ONCE_MORE_ID) {
+            return Ok(None);
         }
-        if !self.policy().admits(ONCE_MORE_ID) {
-            return None;
-        }
-        let (rows, payers) = (|| -> StateResult<Option<_>> {
+        let read = StateFault::read((|| {
             let rows = self.state.arming()?;
             if !rows.iter().any(|(_, row)| row.send_again) || self.state.resent(key)? {
                 return Ok(None);
             }
             let payers = self.state.payers(key, claimed_at(record))?;
             Ok(Some((rows, payers)))
-        })()
-        .ok()
-        .flatten()?;
+        })())?;
+        let Some((rows, payers)) = read.flatten() else {
+            return Ok(None);
+        };
         for definition in self.registry.iter() {
             let row = row_of(&rows, &definition.id);
             let state = states.state_of(&definition.id);
@@ -1538,33 +1514,34 @@ impl<'a> Arming<'a> {
                         .is_some_and(|each| each.points.iter().any(channel))
                 })
             {
-                return None;
+                return Ok(None);
             }
-            return Some((definition.id.clone(), state));
+            return Ok(Some((definition.id.clone(), state)));
         }
-        None
+        Ok(None)
     }
 
     /// `moved(record, state)` (P14): core has just moved `record` to `state`. Into submission_unknown, every capability that
     /// paid for that send since it was last turned on is turned off. Whether any was.
-    pub fn moved(&self, record: &Value, state: &str) -> bool {
+    pub fn try_moved(&self, record: &Value, state: &str) -> RuntimeResult<bool> {
         let key = match record {
             Value::Object(map) => map.get("interruption_id").and_then(str_of),
             _ => None,
         };
         let Some(key) = key else {
-            return false;
+            return Ok(false);
         };
         if state != SUBMISSION_UNKNOWN || self.registry.is_empty() {
-            return false;
+            return Ok(false);
         }
         self.memo.owe(key, self.now(), claimed_at(record));
         self.settle(None)
     }
 
     // ------------------------------------------------------------------------------------------------ on
-    fn generation(&self) -> i64 {
-        self.state.meta().map_or(0, |meta| meta.generation)
+    fn generation(&self) -> RuntimeResult<i64> {
+        let meta = StateFault::read(self.state.meta())?;
+        Ok(meta.map_or(0, |meta| meta.generation))
     }
 
     /// `arm(capability, state=, revision=, generation=, acknowledged_version=, warnings=, also=, keep_on=, actor=)`: move
@@ -1572,25 +1549,15 @@ impl<'a> Arming<'a> {
     ///
     /// A statement catalog that is not UTF-8 ends the call with `UnicodeDecodeError`, where the tag's `complete_in` raises it:
     /// nothing is written and nothing more is asked of the state or the edges (kept: AUDIT-v0628.md).
-    pub fn arm(&self, request: &ArmRequest) -> Result<Value, Undecodable> {
-        let undecodable = Cell::new(false);
-        let answer = self.arm_value(request, &undecodable);
-        if undecodable.get() {
-            Err(Undecodable)
-        } else {
-            Ok(answer)
-        }
-    }
-
-    fn arm_value(&self, request: &ArmRequest, undecodable: &Cell<bool>) -> Value {
+    pub fn try_arm(&self, request: &ArmRequest) -> RuntimeResult<Result<Value, Undecodable>> {
         let mut shown: Vec<ArmingWarning> = Vec::new();
         let refuse = |why: Refusal, shown: &[ArmingWarning]| {
-            record([
+            Ok(Ok(record([
                 ("done", Value::Bool(false)),
                 ("refusal", refusal_value(why)),
                 ("warnings", warning_texts(shown)),
-                ("generation", int(self.generation())),
-            ])
+                ("generation", int(self.generation()?)),
+            ])))
         };
         if !actor_is(&request.actor, Actor::Dashboard) {
             return refuse(Refusal::NotTheDashboard, &shown);
@@ -1678,10 +1645,7 @@ impl<'a> Arming<'a> {
             }
             let complete = match self.catalogs.complete_in(definition, "en") {
                 Ok(complete) => complete,
-                Err(Undecodable) => {
-                    undecodable.set(true);
-                    return Value::Null;
-                }
+                Err(Undecodable) => return Ok(Err(Undecodable)),
             };
             if !complete {
                 return refuse(Refusal::StatementIncomplete, &shown);
@@ -1701,23 +1665,23 @@ impl<'a> Arming<'a> {
                 Some(generation),
                 self.now(),
             );
-            return match moved {
+            return match StateFault::attempt(moved)? {
                 Ok((_moved, after)) => {
-                    self.hook_declaration();
-                    record([
+                    self.follow()?;
+                    Ok(Ok(record([
                         ("done", Value::Bool(true)),
                         ("refusal", Value::Null),
                         ("warnings", warning_texts(&shown)),
                         ("generation", int(after)),
-                    ])
+                    ])))
                 }
-                Err(StateFault::Stale) => refuse(Refusal::StaleGeneration, &shown),
+                Err(Refusal::StaleGeneration) => refuse(Refusal::StaleGeneration, &shown),
                 Err(_) => refuse(Refusal::StateUnavailable, &shown),
             };
         }
 
         // Turning it on. Every requirement that is not ARMED now is turned on with it, one confirmation.
-        let states = self.current(Some(&view), Some(&policy));
+        let states = self.try_current(Some(&view), Some(&policy))?;
         // A requirement graded Failed here keeps the dependent off, as a policy on it does: no confirmation turns it on.
         for other in self.registry.requires(&definition.id) {
             if let Some(other_def) = self.registry.get(&other)
@@ -1760,10 +1724,7 @@ impl<'a> Arming<'a> {
 
         let reason = match check(definition, revision, &confirmed, &acknowledged) {
             Ok(reason) => reason,
-            Err(Undecodable) => {
-                undecodable.set(true);
-                return Value::Null;
-            }
+            Err(Undecodable) => return Ok(Err(Undecodable)),
         };
         shown = self.warnings(definition, Some(&view));
         if let Some(reason) = reason {
@@ -1811,10 +1772,7 @@ impl<'a> Arming<'a> {
                 &version,
             ) {
                 Ok(reason) => reason,
-                Err(Undecodable) => {
-                    undecodable.set(true);
-                    return Value::Null;
-                }
+                Err(Undecodable) => return Ok(Err(Undecodable)),
             };
             if let Some(reason) = reason {
                 // A policy on the required one keeps the dependent off; a stale confirmation can be asked again.
@@ -1832,20 +1790,20 @@ impl<'a> Arming<'a> {
                 warnings: other_shown,
             });
         }
-        match self
+        let moved = self
             .state
-            .move_set(&moves, Actor::Dashboard, generation, self.now(), &kept)
-        {
+            .move_set(&moves, Actor::Dashboard, generation, self.now(), &kept);
+        match StateFault::attempt(moved)? {
             Ok((_written, after)) => {
-                self.hook_declaration();
-                record([
+                self.follow()?;
+                Ok(Ok(record([
                     ("done", Value::Bool(true)),
                     ("refusal", Value::Null),
                     ("warnings", warning_texts(&shown)),
                     ("generation", int(after)),
-                ])
+                ])))
             }
-            Err(StateFault::Stale) => refuse(Refusal::StaleGeneration, &shown),
+            Err(Refusal::StaleGeneration) => refuse(Refusal::StaleGeneration, &shown),
             Err(_) => refuse(Refusal::StateUnavailable, &shown),
         }
     }
@@ -1853,7 +1811,7 @@ impl<'a> Arming<'a> {
     // ------------------------------------------------------------------------------------------------ off
     /// `disarm(capability, actor=)`: one capability off, from any surface. Needs nothing, and always wins. What requires this
     /// one and is on or watched now is turned off first, named first in `also_off`.
-    pub fn disarm(&self, capability: &Value, actor: &Value) -> Value {
+    pub fn try_disarm(&self, capability: &Value, actor: &Value) -> RuntimeResult<Value> {
         let answer = |done: bool, refusal: Option<Refusal>, changed: bool, also_off: &[String]| {
             record([
                 ("done", Value::Bool(done)),
@@ -1864,14 +1822,14 @@ impl<'a> Arming<'a> {
         };
         let surface = actor_of(actor).filter(|each| SURFACES.contains(each));
         let Some(actor) = surface else {
-            return answer(false, Some(Refusal::InvalidRequest), false, &[]);
+            return Ok(answer(false, Some(Refusal::InvalidRequest), false, &[]));
         };
         let Some(definition) = registry_get(self.registry, capability) else {
-            return answer(false, Some(Refusal::UnknownCapability), false, &[]);
+            return Ok(answer(false, Some(Refusal::UnknownCapability), false, &[]));
         };
         let mut also_off: Vec<String> = Vec::new();
         let outcome = (|| -> StateResult<bool> {
-            let states = self.current(None, None);
+            let states = self.try_current(None, None).map_err(StateFault::from)?;
             for dependent in self.registry.required_by(&definition.id) {
                 if states.state_of(&dependent) != ArmingState::Off {
                     let (turned, _after) = self.state.move_to(
@@ -1905,70 +1863,57 @@ impl<'a> Arming<'a> {
                 )?
                 .0)
         })();
-        match outcome {
-            Err(_) => answer(false, Some(Refusal::StateUnavailable), false, &also_off),
-            Ok(changed) => {
-                self.hook_declaration();
-                answer(true, None, changed, &also_off)
-            }
-        }
+        let Some(changed) = StateFault::read(outcome)? else {
+            let why = Some(Refusal::StateUnavailable);
+            return Ok(answer(false, why, false, &also_off));
+        };
+        self.follow()?;
+        Ok(answer(true, None, changed, &also_off))
     }
 
     /// `all_off(actor=)`: "All advanced features off": every capability, at once, from any surface.
-    pub fn all_off(&self, actor: &Value) -> Value {
+    pub fn try_all_off(&self, actor: &Value) -> RuntimeResult<Value> {
+        let answer = |refusal: Option<Refusal>, count: i64| {
+            record([
+                ("done", Value::Bool(refusal.is_none())),
+                ("refusal", refusal.map_or(Value::Null, refusal_value)),
+                ("count", int(count)),
+            ])
+        };
         let surface = actor_of(actor).filter(|each| SURFACES.contains(each));
         let Some(actor) = surface else {
-            return record([
-                ("done", Value::Bool(false)),
-                ("refusal", refusal_value(Refusal::InvalidRequest)),
-                ("count", int(0)),
-            ]);
+            return Ok(answer(Some(Refusal::InvalidRequest), 0));
         };
-        match self.state.all_off(actor, OffReason::AllOff, self.now()) {
-            Err(_) => record([
-                ("done", Value::Bool(false)),
-                ("refusal", refusal_value(Refusal::StateUnavailable)),
-                ("count", int(0)),
-            ]),
-            Ok((count, _after)) => {
-                self.hook_declaration();
-                record([
-                    ("done", Value::Bool(true)),
-                    ("refusal", Value::Null),
-                    ("count", int(count)),
-                ])
-            }
-        }
+        let turned = self.state.all_off(actor, OffReason::AllOff, self.now());
+        let Some((count, _after)) = StateFault::read(turned)? else {
+            return Ok(answer(Some(Refusal::StateUnavailable), 0));
+        };
+        self.follow()?;
+        Ok(answer(None, count))
     }
 
     /// `edition_entered()`: the installer has just entered this edition: every capability off, whatever an earlier advanced
     /// installation of this home left on.
-    pub fn edition_entered(&self) -> StateResult<i64> {
+    pub fn try_edition_entered(&self) -> StateResult<i64> {
         let count = self
             .state
             .all_off(Actor::EditionEntry, OffReason::EditionEntered, self.now())?
             .0;
-        self.hook_declaration();
+        self.follow().map_err(StateFault::from)?;
         Ok(count)
+    }
+
+    fn declined_at_generation(&self, why: Refusal) -> RuntimeResult<Value> {
+        Ok(record([
+            completion(false),
+            ("refusal", refusal_value(why)),
+            ("generation", int(self.generation()?)),
+        ]))
     }
 
     // ------------------------------------------------------------------------------------------------ kept on
     /// `set_keep_on(capability, keep_on, send_again=, generation=, confirmed=, actor=)`: keep `capability` on (K8) - with Send
     /// again or without - or let it turn itself off again, for a person in the Dashboard.
-    pub fn set_keep_on(&self, request: &KeepRequest) -> Value {
-        StateFault::finish(self.try_set_keep_on(request))
-    }
-
-    fn declined_at_generation(&self, why: Refusal) -> RuntimeResult<Value> {
-        let generation =
-            StateFault::attempt(|| self.state.meta())?.map_or(0, |meta| meta.generation);
-        Ok(record([
-            completion(false),
-            ("refusal", refusal_value(why)),
-            ("generation", int(generation)),
-        ]))
-    }
-
     pub fn try_set_keep_on(&self, request: &KeepRequest) -> RuntimeResult<Value> {
         let refuse = |why| self.declined_at_generation(why);
         if !actor_is(&request.actor, Actor::Dashboard) {
@@ -1988,7 +1933,7 @@ impl<'a> Arming<'a> {
         if !generation_ok || (send_again && (!keep_on || !definition.permits_send_again())) {
             return refuse(Refusal::InvalidRequest);
         }
-        let Ok(rows) = StateFault::attempt(|| self.state.arming())? else {
+        let Ok(rows) = StateFault::attempt(self.state.arming())? else {
             return refuse(Refusal::StateUnavailable);
         };
         let row = row_of(&rows, &definition.id);
@@ -2035,16 +1980,14 @@ impl<'a> Arming<'a> {
         } else {
             generation = None; // letting go never waits on a generation
         }
-        match StateFault::attempt(|| {
-            self.state.set_keep_on(
-                &definition.id,
-                keep_on,
-                send_again,
-                Actor::Dashboard,
-                generation,
-                self.now(),
-            )
-        })? {
+        match StateFault::attempt(self.state.set_keep_on(
+            &definition.id,
+            keep_on,
+            send_again,
+            Actor::Dashboard,
+            generation,
+            self.now(),
+        ))? {
             Ok(after) => Ok(record([
                 completion(true),
                 ("refusal", Value::Null),
@@ -2057,7 +2000,12 @@ impl<'a> Arming<'a> {
     // ------------------------------------------------------------------------------------------------ ceiling
     /// `set_global_hourly(value, generation=, actor=)`: lower the one ceiling over every capability together, in the
     /// Dashboard. It can be set anywhere from 1 to GLOBAL_HOURLY, and never above.
-    pub fn set_global_hourly(&self, value: &Value, generation: &Value, actor: &Value) -> Value {
+    pub fn try_set_global_hourly(
+        &self,
+        value: &Value,
+        generation: &Value,
+        actor: &Value,
+    ) -> RuntimeResult<Value> {
         let answer = |done: bool, refusal: Option<Refusal>| {
             record([
                 completion(done),
@@ -2065,26 +2013,26 @@ impl<'a> Arming<'a> {
             ])
         };
         if !actor_is(actor, Actor::Dashboard) {
-            return answer(false, Some(Refusal::NotTheDashboard));
+            return Ok(answer(false, Some(Refusal::NotTheDashboard)));
         }
         let (Some(hourly), Some(generation)) = (int_of(value), int_of(generation)) else {
-            return answer(false, Some(Refusal::InvalidRequest));
+            return Ok(answer(false, Some(Refusal::InvalidRequest)));
         };
         if !(1..=GLOBAL_HOURLY).contains(&hourly) {
-            return answer(false, Some(Refusal::InvalidRequest));
+            return Ok(answer(false, Some(Refusal::InvalidRequest)));
         }
-        match self
-            .state
-            .set_global_hourly(hourly, generation, Actor::Dashboard, self.now())
-        {
+        let lowered =
+            self.state
+                .set_global_hourly(hourly, generation, Actor::Dashboard, self.now());
+        Ok(match StateFault::attempt(lowered)? {
             Ok(after) => record([
                 completion(true),
                 ("refusal", Value::Null),
                 ("generation", int(after)),
             ]),
-            Err(StateFault::Stale) => answer(false, Some(Refusal::StaleGeneration)),
+            Err(Refusal::StaleGeneration) => answer(false, Some(Refusal::StaleGeneration)),
             Err(_) => answer(false, Some(Refusal::StateUnavailable)),
-        }
+        })
     }
 
     // ------------------------------------------------------------------------------------------------ choices and rules
@@ -2093,7 +2041,7 @@ impl<'a> Arming<'a> {
         &self,
         write: impl FnOnce() -> StateResult<Vec<(&'static str, Value)>>,
     ) -> RuntimeResult<Value> {
-        match StateFault::attempt(write)? {
+        match StateFault::attempt(write())? {
             Ok(mut gave) => {
                 gave.push(completion(true));
                 gave.push(("refusal", Value::Null));
@@ -2104,17 +2052,6 @@ impl<'a> Arming<'a> {
     }
 
     /// `set_option(capability, key, value, generation=, actor=)`: one of a capability's own choices, in the Dashboard.
-    pub fn set_option(
-        &self,
-        capability: &Value,
-        key: &Value,
-        value: &Value,
-        generation: &Value,
-        actor: &Value,
-    ) -> Value {
-        StateFault::finish(self.try_set_option(capability, key, value, generation, actor))
-    }
-
     pub fn try_set_option(
         &self,
         capability: &Value,
@@ -2135,18 +2072,15 @@ impl<'a> Arming<'a> {
             let option = str_of(key)
                 .and_then(parse::<OptionKey>)
                 .and_then(|each| found.option(each));
-            let values = StateFault::attempt(
-                || -> StateResult<BTreeMap<String, BTreeMap<OptionKey, i64>>> {
-                    let mut values = BTreeMap::new();
-                    for other in [METER, WRAP_UP, PAUSE] {
-                        if self.registry.get(other).is_some() {
-                            values.insert(other.to_owned(), self.state.options(other)?);
-                        }
+            let values = StateFault::read((|| {
+                let mut values: BTreeMap<String, BTreeMap<OptionKey, i64>> = BTreeMap::new();
+                for other in [METER, WRAP_UP, PAUSE] {
+                    if self.registry.get(other).is_some() {
+                        values.insert(other.to_owned(), self.state.options(other)?);
                     }
-                    Ok(values)
-                },
-            )?
-            .ok();
+                }
+                Ok(values)
+            })())?;
             if let (Some(mut values), Some(option), Some(number)) = (values, option, int_of(value))
                 && option.takes(number)
             {
@@ -2181,14 +2115,14 @@ impl<'a> Arming<'a> {
     }
 
     /// `wordings_view(capability)`: a capability's own wordings as the Dashboard's page shows them, with what they may hold.
-    pub fn wordings_view(&self, capability: &Value) -> Value {
+    pub fn try_wordings_view(&self, capability: &Value) -> RuntimeResult<Value> {
         let Some(definition) =
             registry_get(self.registry, capability).filter(|each| !each.wordings.is_empty())
         else {
-            return declined(Refusal::UnknownCapability);
+            return Ok(declined(Refusal::UnknownCapability));
         };
-        let Ok(found) = self.state.wordings(&definition.id) else {
-            return declined(Refusal::StateUnavailable);
+        let Some(found) = StateFault::read(self.state.wordings(&definition.id))? else {
+            return Ok(declined(Refusal::StateUnavailable));
         };
         // (a): what would be sent for each window, exactly - shown under the wording choice.
         let shown = if definition.id == WRAP_UP {
@@ -2210,53 +2144,49 @@ impl<'a> Arming<'a> {
             object(shown.iter().map(|(minutes, words)| {
                 (leak(&minutes.to_string()), maybe_text(words.as_deref()))
             }));
-        record([
+        Ok(record([
             completion(true),
             ("refusal", Value::Null),
             ("wordings", wordings),
             ("limit", int(self.edges.wording_limit())),
             ("placeholders", texts(&self.edges.wording_placeholders())),
             ("previews", previews),
-            ("generation", int(self.generation())),
-        ])
+            ("generation", int(self.generation()?)),
+        ]))
     }
 
     /// `set_wording(capability, key, words, generation=, actor=)`: a person's own wording set in the Dashboard - or taken away.
-    pub fn set_wording(
+    pub fn try_set_wording(
         &self,
         capability: &Value,
         key: &Value,
         words: &Value,
         generation: &Value,
         actor: &Value,
-    ) -> Value {
+    ) -> RuntimeResult<Value> {
         if !actor_is(actor, Actor::Dashboard) {
-            return declined(Refusal::NotTheDashboard);
+            return Ok(declined(Refusal::NotTheDashboard));
         }
         let Some(found) = registry_get(self.registry, capability) else {
-            return declined(Refusal::UnknownCapability);
+            return Ok(declined(Refusal::UnknownCapability));
         };
         // v0.6.22: fleet_view's alias and folder are no message: they are checked and kept by control/fleet.save alone.
         if matches!(str_of(key), Some(word) if word == WordingKey::FleetAlias.as_str() || word == WordingKey::FleetFolder.as_str())
         {
-            return record([
-                completion(false),
-                ("refusal", refusal_value(Refusal::WordingInvalid)),
-                ("generation", int(self.generation())),
-            ]);
+            return self.declined_at_generation(Refusal::WordingInvalid);
         }
         if !matches!(words, Value::Null)
             && let Some(problem) = self.edges.wording_problem(words)
         {
-            return record([
+            return Ok(record([
                 completion(false),
                 ("refusal", refusal_value(Refusal::WordingInvalid)),
                 ("problem", text(&problem)),
-                ("generation", int(self.generation())),
-            ]);
+                ("generation", int(self.generation()?)),
+            ]));
         }
         let id = found.id.clone();
-        StateFault::finish(self.try_chosen(|| {
+        self.try_chosen(|| {
             let after = self.state.set_wording(
                 &id,
                 key,
@@ -2266,12 +2196,12 @@ impl<'a> Arming<'a> {
                 self.now(),
             )?;
             Ok(vec![("generation", int(after))])
-        }))
+        })
     }
 
     /// `add_rule(tag, status_from, status_to, category, generation=, actor=)`: a rule for one of Codex's error codes.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_rule(
+    pub fn try_add_rule(
         &self,
         tag: &Value,
         status_from: &Value,
@@ -2279,11 +2209,11 @@ impl<'a> Arming<'a> {
         category: &Value,
         generation: &Value,
         actor: &Value,
-    ) -> Value {
+    ) -> RuntimeResult<Value> {
         if !actor_is(actor, Actor::Dashboard) {
-            return declined(Refusal::NotTheDashboard);
+            return Ok(declined(Refusal::NotTheDashboard));
         }
-        StateFault::finish(self.try_chosen(|| {
+        self.try_chosen(|| {
             let (rule, after) = self.state.add_rule(
                 tag,
                 status_from,
@@ -2294,29 +2224,34 @@ impl<'a> Arming<'a> {
                 self.now(),
             )?;
             Ok(vec![("rule", rule), ("generation", int(after))])
-        }))
+        })
     }
 
     /// `remove_rule(rule, generation=, actor=)`: a rule removed, in the Dashboard.
-    pub fn remove_rule(&self, rule: &Value, generation: &Value, actor: &Value) -> Value {
+    pub fn try_remove_rule(
+        &self,
+        rule: &Value,
+        generation: &Value,
+        actor: &Value,
+    ) -> RuntimeResult<Value> {
         if !actor_is(actor, Actor::Dashboard) {
-            return declined(Refusal::NotTheDashboard);
+            return Ok(declined(Refusal::NotTheDashboard));
         }
-        StateFault::finish(self.try_chosen(|| {
+        self.try_chosen(|| {
             let after = self
                 .state
                 .remove_rule(rule, generation, Actor::Dashboard, self.now())?;
             Ok(vec![("generation", int(after))])
-        }))
+        })
     }
 
     /// `_options(definition)`: a capability's choices as a surface shows them: the defaults where the state cannot be read.
-    fn options_of(&self, definition: &CapabilityDef) -> Value {
+    fn options_of(&self, definition: &CapabilityDef) -> RuntimeResult<Value> {
         if definition.options.is_empty() {
-            return Value::Array(Vec::new());
+            return Ok(Value::Array(Vec::new()));
         }
-        let values = self.state.options(&definition.id).unwrap_or_default();
-        Value::Array(
+        let values = StateFault::read(self.state.options(&definition.id))?.unwrap_or_default();
+        Ok(Value::Array(
             definition
                 .options
                 .iter()
@@ -2339,21 +2274,21 @@ impl<'a> Arming<'a> {
                     record(shown)
                 })
                 .collect(),
-        )
+        ))
     }
 
     /// `rules_view()`: the rules as the Dashboard's editor shows them, oldest first.
-    pub fn rules_view(&self) -> Value {
+    pub fn try_rules_view(&self) -> RuntimeResult<Value> {
         let since = self.now() - (RECENT_DAYS * DAY) as f64;
-        let read = (|| -> StateResult<_> {
+        let read = StateFault::read((|| {
             let rules = self.state.rules()?;
             let hits = self.state.rule_hits(since)?;
             let samples = self.state.failure_samples(since)?;
             let meta = self.state.meta()?;
             Ok((rules, hits, samples, meta))
-        })();
-        let Ok((rules, hits, samples, meta)) = read else {
-            return declined(Refusal::StateUnavailable);
+        })())?;
+        let Some((rules, hits, samples, meta)) = read else {
+            return Ok(declined(Refusal::StateUnavailable));
         };
         let field = |rule: &Value, name: &str| match rule {
             Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
@@ -2386,25 +2321,25 @@ impl<'a> Arming<'a> {
             })
             .filter(|tag| self.state.tag_is_valid(tag))
             .collect();
-        record([
+        Ok(record([
             completion(true),
             ("generation", int(meta.generation)),
             ("limit", int(RULES_LIMIT)),
             ("rules", Value::Array(shown)),
             ("tags", texts(&tags.into_iter().collect::<Vec<_>>())),
-        ])
+        ]))
     }
 
     /// `samples_view()`: the samples of the last 30 days, as the Dashboard and a diagnostics export show them.
-    pub fn samples_view(&self) -> Value {
-        match self
+    pub fn try_samples_view(&self) -> RuntimeResult<Value> {
+        let shown = self
             .state
             .failure_samples(self.now() - (RECENT_DAYS * DAY) as f64)
-            .and_then(|samples| self.state.aggregated(&samples))
-        {
-            Ok(shown) => record([completion(true), ("samples", shown)]),
-            Err(_) => declined(Refusal::StateUnavailable),
-        }
+            .and_then(|samples| self.state.aggregated(&samples));
+        Ok(match StateFault::read(shown)? {
+            Some(shown) => record([completion(true), ("samples", shown)]),
+            None => declined(Refusal::StateUnavailable),
+        })
     }
 
     // ------------------------------------------------------------------------------------------------ shown
@@ -2587,22 +2522,17 @@ impl<'a> Arming<'a> {
     }
 
     /// `listing()`: every capability as a surface shows it, in `registry.SHOWN_ORDER`.
-    pub fn listing(&self) -> Value {
+    pub fn try_listing(&self) -> RuntimeResult<Value> {
         let sending = self.edges.sending_points();
         let view = self.view();
         let policy = self.policy();
-        let states = self.current(Some(&view), Some(&policy));
+        let states = self.try_current(Some(&view), Some(&policy))?;
         let fallback = Meta {
             generation: 0,
             global_hourly: GLOBAL_HOURLY,
         };
-        let (rows, meta) = match self.state.arming() {
-            Ok(rows) => match self.state.meta() {
-                Ok(meta) => (rows, meta),
-                Err(_) => (Vec::new(), fallback),
-            },
-            Err(_) => (Vec::new(), fallback),
-        };
+        let read = (|| Ok((self.state.arming()?, self.state.meta()?)))();
+        let (rows, meta) = StateFault::read(read)?.unwrap_or((Vec::new(), fallback));
         let mut shown: Vec<Value> = Vec::new();
         // Read once for the whole list, which every snapshot with the page in front reads again.
         let table = self.table(&view);
@@ -2738,7 +2668,7 @@ impl<'a> Arming<'a> {
                         ]),
                     },
                 ),
-                ("options", self.options_of(definition)),
+                ("options", self.options_of(definition)?),
                 ("rules_editor", Value::Bool(definition.rules_editor)),
                 ("samples", Value::Bool(definition.samples)),
             ]);
@@ -2750,7 +2680,7 @@ impl<'a> Arming<'a> {
             }
             shown.push(item);
         }
-        record([
+        Ok(record([
             ("generation", int(meta.generation)),
             ("global_hourly", int(meta.global_hourly)),
             ("global_hourly_default", int(GLOBAL_HOURLY)),
@@ -2761,7 +2691,7 @@ impl<'a> Arming<'a> {
             ("policy", policy.as_json()),
             ("on", int(on)),
             ("capabilities", Value::Array(shown)),
-        ])
+        ]))
     }
 }
 
@@ -2785,6 +2715,8 @@ mod localproof_view;
 mod nu9_tests;
 #[path = "arming_owed.rs"]
 mod owed;
+#[path = "arming_raising.rs"]
+mod raising;
 
 #[cfg(test)]
 #[path = "arming_nur_tests.rs"]

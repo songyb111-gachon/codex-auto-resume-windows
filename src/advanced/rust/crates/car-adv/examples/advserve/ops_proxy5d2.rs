@@ -93,8 +93,8 @@ struct BridgeLive {
     session_asked: bool,
 }
 
-fn adapter_refused() -> measure::Raised {
-    measure::Raised::Adapter {
+fn adapter_refused() -> measure::ProbeFault {
+    measure::ProbeFault::Adapter {
         class: "AdapterError".into(),
         method: None,
         code: Value::Null,
@@ -111,7 +111,7 @@ impl measure::SessionFactory for NoLiveSession {
         _home: Option<&std::path::Path>,
         _config: Option<Vec<(String, String)>>,
     ) -> measure::Res<Box<dyn measure::MeasureSession>> {
-        Err(measure::Raised::Unavailable(
+        Err(measure::ProbeFault::Unavailable(
             "the advanced proxy opens no live session",
         ))
     }
@@ -124,7 +124,7 @@ impl measure::SessionFactory for NoLiveSession {
 }
 
 fn refused_look() -> measure::Look {
-    Box::new(|| Err(measure::Raised::Other("RuntimeError".into())))
+    Box::new(|| Err(measure::ProbeFault::Other("RuntimeError".into())))
 }
 
 impl Live for BridgeLive {
@@ -141,7 +141,7 @@ impl Live for BridgeLive {
         match crate::ops_proxy4b2::backend(&Value::Object(line), &self.asker) {
             Ok(Some(view)) => Ok(view),
             // a backend whose home is outside the scratch tree: refused before anything is run
-            Ok(None) | Err(_) => Err(measure::Raised::Other("RuntimeError".into())),
+            Ok(None) | Err(_) => Err(measure::ProbeFault::Other("RuntimeError".into())),
         }
     }
     fn session_factory(
@@ -174,9 +174,9 @@ impl Live for BridgeLive {
     ) -> measure::Cli {
         match self.inner.as_mut() {
             Some(inner) => inner.cli(backend, paths),
-            None => {
-                Box::new(|_arguments: &[String]| Err(measure::Raised::Other("RuntimeError".into())))
-            }
+            None => Box::new(|_arguments: &[String]| {
+                Err(measure::ProbeFault::Other("RuntimeError".into()))
+            }),
         }
     }
     fn ipc(&mut self) -> measure::Look {
@@ -449,7 +449,7 @@ mod tests {
         let live = made.live.as_mut().expect("a live of its own");
         assert!(matches!(
             live.backend(&paths),
-            Err(measure::Raised::Adapter { .. })
+            Err(measure::ProbeFault::Adapter { .. })
         ));
         assert!(live.hands(None, &paths).is_empty());
         assert!(made.session_factory.is_none() && made.backend.is_none());

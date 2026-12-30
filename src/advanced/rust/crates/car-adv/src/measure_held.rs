@@ -18,8 +18,8 @@ use car_machine::pyval::{self, Num};
 use super::history::{latest_kinds, turns_after};
 use super::stage4::app_running;
 use super::{
-    Context, Found, M2B_PROMPT, MeasureSession, Raised, Res, as_text, await_taken_on, await_turn,
-    blocked, get, goal_status, is_dict, is_str_eq, key, object, observed, text,
+    Context, Found, M2B_PROMPT, MeasureSession, ProbeFault, Res, as_text, await_taken_on,
+    await_turn, blocked, get, goal_status, is_dict, is_str_eq, key, object, observed, text,
 };
 use crate::codex::turns::{SharedOs, Turn, Turns};
 use crate::vocabulary::{Measurement, ObservedWord, Verdict};
@@ -100,7 +100,7 @@ impl Context<'_> {
                 kinds: Vec::new(),
                 started_at: None,
             })),
-            Err(Raised::Other(class)) if class == "TurnsUnavailable" => {
+            Err(raised) if raised.is_unread_history() => {
                 Err(Failure::Unavailable("replaced".into()))
             }
             Err(raised) => Err(Failure::Raised(Box::leak(raised.class().into_boxed_str()))),
@@ -115,7 +115,7 @@ impl Context<'_> {
         use car_codex::system::System;
         car_codex::system::Platform::new()
             .resource_users(&[path.to_string_lossy().into_owned()])
-            .map_err(|error| Raised::Other(error.class().into()))
+            .map_err(|error| ProbeFault::Other(error.class().into()))
     }
 
     /// `pairing.session_kind(pairing.inventory(), user, ctx.backend.codex_exe)`.
@@ -130,16 +130,16 @@ impl Context<'_> {
         }
         let platform = car_codex::system::Platform::new();
         let rows = car_codex::pairing::inventory(&platform)
-            .map_err(|error| Raised::Other(error.class().into()))?;
+            .map_err(|error| ProbeFault::Other(error.class().into()))?;
         let Some(exe) = exe else {
-            return Err(Raised::Other("AttributeError".into()));
+            return Err(ProbeFault::of(super::FaultKind::MissingAttribute));
         };
         let exe = match &exe {
             Value::Str(found) => found.as_str().unwrap_or_default().to_owned(),
             other => car_machine::pytext::py_str(other),
         };
         car_codex::pairing::session_kind(&platform, Some(&rows), user, &exe)
-            .map_err(|error| Raised::Other(error.class().into()))
+            .map_err(|error| ProbeFault::Other(error.class().into()))
     }
 
     /// The conversation's writer lock in the Codex home.
@@ -568,7 +568,7 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
     ) {
         Some(found) => match &found? {
             Value::Array(given) => given.iter().map(car_machine::pytext::py_str).collect(),
-            _ => return Err(Raised::Other("TypeError".into())),
+            _ => return Err(ProbeFault::of(super::FaultKind::WrongKind)),
         },
         None => threads.iter().map(|_| ctx.world.uuid4()).collect(),
     };
@@ -938,7 +938,7 @@ fn note_keys(note: &Value) -> Res<Vec<String>> {
             .map(|name| car_machine::pytext::py_str(&Value::Str(name.clone())))
             .collect(),
         Value::Str(_) => py_str(&keys).chars().map(String::from).collect(),
-        _ => return Err(Raised::Other("TypeError".into())),
+        _ => return Err(ProbeFault::of(super::FaultKind::WrongKind)),
     })
 }
 
@@ -1249,7 +1249,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
     seen_map.insert(key("steer_calls"), Value::from(1i64));
     let answered = match answered {
         Ok(found) => found,
-        Err(Raised::Adapter {
+        Err(ProbeFault::Adapter {
             method: Some(_),
             code,
             ..
@@ -1265,7 +1265,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
                 ),
             ));
         }
-        Err(Raised::Adapter { .. }) => {
+        Err(ProbeFault::Adapter { .. }) => {
             seen_map.insert(key("steer_accepted"), Value::Bool(false));
             seen_map.insert(key("answer_uncertain"), Value::Bool(true));
             return blocked(

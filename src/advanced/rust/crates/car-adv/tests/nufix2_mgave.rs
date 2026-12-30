@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::measure::{self, BackendView, Raised, Request, Seams, Timing, World};
+use car_adv::measure::{self, BackendView, ProbeFault, Request, Seams, Timing, World};
 use car_adv_machine::vocabulary::Measurement;
 use car_machine::json::{Map, Value};
 
@@ -126,7 +126,7 @@ fn mgave(scratch: &Path, home: &Path) -> (String, Map) {
         directory: Some(&evidence),
         timing: Timing::default(),
     };
-    let answer: Result<Map, Raised> =
+    let answer: Result<Map, ProbeFault> =
         measure::run(Measurement::Mgave, &mut seams, request, &mut Fixed);
     let answer = match answer {
         Ok(answer) => answer,

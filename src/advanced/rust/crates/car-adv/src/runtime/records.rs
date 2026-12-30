@@ -7,12 +7,13 @@ use car_policy::plug::hands::RECORDS_LIMIT;
 use car_policy::plug::{Point, View};
 
 use super::ask::{hook, null_answer};
-use super::{Py, Runtime, caught, field, key_value, number};
+use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
 use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::state::resets::UNLAUNCHED_AFTER;
 use crate::vocabulary::{ArmingState, ContinuationReason, JournalCode, KeepReason, PromptReason};
+use car_machine::lax::FaultKind;
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
 /// `records`, as the reference's `except StateError` lets it.
@@ -23,7 +24,7 @@ fn raise_on(class: &'static str) -> crate::state::Error {
 impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
-    pub fn records(&self, view: &dyn View) -> Py<Vec<Value>> {
+    pub fn records(&self, view: &dyn View) -> HookResult<Vec<Value>> {
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
@@ -117,7 +118,7 @@ impl Runtime {
             )?;
             row.insert("capability".into(), capability);
             row.insert("trip".into(), Value::Bool(true));
-            self.follow_move(&row, "unproven");
+            self.follow_move(&row, "unproven")?;
         }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core
@@ -142,7 +143,7 @@ impl Runtime {
             flying.truncate(RECORDS_LIMIT);
             return Ok(flying);
         }
-        let states = self.states(false, &[]);
+        let states = self.try_states(false, &[])?;
         let mut due: Vec<Vec<Value>> = Vec::new();
         for definition in self.registry.at(Point::Records) {
             let state = states.state_of(&definition.id);
@@ -156,7 +157,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.records(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.try_tripped(definition, None, &raised)?;
                     continue;
                 }
             };
@@ -203,15 +204,13 @@ impl Runtime {
     /// `_holders(states)`: the `holds` of every capability on (v0.6.16-beta.3, usage_pause); each says whether a record
     /// of the edition's own waiting is held back this tick, True only. One that raises holds nothing; a code without
     /// `holds` answers None and holds nothing. The codes are made here, as `_own(self._code_of(definition), ...)` is.
-    fn holders(&self, states: &crate::arming::States) -> Py<Vec<String>> {
+    fn holders(&self, states: &crate::arming::States) -> HookResult<Vec<String>> {
         let mut found = Vec::new();
         for definition in self.registry.iter() {
             if states.state_of(&definition.id) != ArmingState::Armed {
                 continue;
             }
-            if let Err(raised) = self.code_of(definition) {
-                return Err(super::Raise(super::ask::class_of(&raised)));
-            }
+            self.code_of(definition)?;
             found.push(definition.id.clone());
         }
         Ok(found)
@@ -235,9 +234,9 @@ impl Runtime {
         &self,
         definition: &crate::registry::CapabilityDef,
         view: &dyn View,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let keys = match self.call_own(definition, |code| code.watched_due(view)) {
-            Err(raised) => return Err(super::Raise(super::ask::class_of(&raised))),
+            Err(raised) => return Err(raised.into()),
             Ok(None) => return Ok(()),
             Ok(Some(Err(_))) => return Ok(()), // a watched one's look costs nothing, and trips nothing
             Ok(Some(Ok(keys))) => keys,
@@ -266,7 +265,7 @@ impl Runtime {
                 },
                 _ => None,
             };
-            items.ok_or(super::Raise("TypeError"))?
+            items.ok_or(HookFault::of(FaultKind::WrongKind))?
         };
         for key in keys {
             if let Value::Str(_) = key {
@@ -286,7 +285,7 @@ impl Runtime {
     }
 
     /// `conversation_off(thread_id)`: every message, continuation, keep going and prompt waiting there ends at once.
-    pub fn conversation_off(&self, thread_id: &Value) -> Py<()> {
+    pub fn conversation_off(&self, thread_id: &Value) -> HookResult<()> {
         let ended = (|| -> Result<(), crate::state::Error> {
             self.state
                 .end_messages_in(thread_id, &Value::Float(self.now()))?;
@@ -314,12 +313,12 @@ impl Runtime {
 
     /// `_own_record_answer(point, arguments)`: P5 and P15 for a record of this edition's own - the prompt queue's
     /// pictures, the chat's own channel while chat is on, and NULL's answer for everything else.
-    pub(crate) fn own_record_answer(&self, point: Point, args: &[&Value]) -> Py<Said> {
+    pub(crate) fn own_record_answer(&self, point: Point, args: &[&Value]) -> HookResult<Said> {
         let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
-        if let Some(pictured) = self.pictured_answer(point, args) {
+        if let Some(pictured) = self.pictured_answer(point, args)? {
             return Ok(pictured);
         }
-        let armed = self.states(false, &[]).state_of(CHAT) == ArmingState::Armed;
+        let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
         if point == Point::Delivery || (point == Point::Sender && armed) {
             let definition = self.registry.get(CHAT);
             let owned = definition.is_some()
@@ -328,32 +327,31 @@ impl Runtime {
                     Ok(Some(Some(_)))
                 );
             if let (true, Some(definition)) = (owned, definition) {
-                return match self.call(definition, |code| hook(code, point, args)) {
-                    Ok(said) => Ok(said),
-                    Err(raised) => Err(super::Raise(super::ask::class_of(&raised))),
-                };
+                return Ok(self.call(definition, |code| hook(code, point, args))?);
             }
         }
         Ok(null_answer(point))
     }
 
     /// `_pictured_answer(point, arguments)`: P5 and P15 for a scheduled message with pictures (v0.6.20).
-    fn pictured_answer(&self, point: Point, args: &[&Value]) -> Option<Said> {
+    fn pictured_answer(&self, point: Point, args: &[&Value]) -> HookResult<Option<Said>> {
         if !matches!(point, Point::Sender | Point::Delivery) {
-            return None;
+            return Ok(None);
         }
-        let definition = self.registry.get(PROMPT_QUEUE)?;
+        let Some(definition) = self.registry.get(PROMPT_QUEUE) else {
+            return Ok(None);
+        };
         if point == Point::Sender
-            && self.states(false, &[]).state_of(PROMPT_QUEUE) != ArmingState::Armed
+            && self.try_states(false, &[])?.state_of(PROMPT_QUEUE) != ArmingState::Armed
         {
-            return None;
+            return Ok(None);
         }
         let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
         // `if not code.images_of(record)`: inside the reference's try, so a raise - or no code - is None.
         match self.call_own(definition, |code| code.images_of(record)) {
             Ok(Some(Ok(images))) if images.truthy() => {}
-            _ => return None,
+            _ => return Ok(None),
         }
-        self.call(definition, |code| hook(code, point, args)).ok()
+        Ok(self.call(definition, |code| hook(code, point, args)).ok())
     }
 }
