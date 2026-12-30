@@ -28,6 +28,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import make_setup  # noqa: E402  (the one place that names the setup programs)
+import ref26  # noqa: E402  (the published v0.6.26 packages)
 
 ROOT = Path(__file__).resolve().parents[2]
 CHANGELOG = ROOT / "docs" / "CHANGELOG.md"
@@ -219,7 +220,6 @@ HIDDEN_PHRASES = ("pick it up", "이어 둘게요")
 
 def day_looks() -> dict:
     """DAY_LOOKS as days.py writes it, read without importing the product."""
-    import ref26
     source = ref26.published() / "src/codex_auto_resume/brand/days.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     for node in tree.body:
