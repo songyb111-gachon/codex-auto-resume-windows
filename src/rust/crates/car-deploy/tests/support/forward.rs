@@ -56,6 +56,18 @@ impl windows::Catalog for Desk {
                 });
             }
         }
+        for (what, name) in [("python", "python.exe"), ("host", "CodexAutoResume.exe")] {
+            if self.5 == what {
+                // Another account's program: Windows shows its name and nothing more.
+                programs.push(Program {
+                    pid: 22,
+                    parent: 0,
+                    created: None,
+                    name: name.into(),
+                    image: None,
+                });
+            }
+        }
         Ok(programs)
     }
 }

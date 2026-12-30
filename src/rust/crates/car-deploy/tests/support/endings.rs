@@ -192,6 +192,23 @@ fn a_folder_that_is_somebodys_names_their_files() {
 }
 
 #[test]
+fn an_unreadable_python_elsewhere_does_not_stop_a_recovery() {
+    let s = interrupt(false, "exit");
+    let mut case = again();
+    case.problem = "python";
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(case.restored, "{:?}", case.lines);
+    consistent(&s, false, true);
+    // The watcher itself has to be known.
+    let s = interrupt(false, "exit");
+    let mut case = again();
+    case.problem = "host";
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(!case.restored);
+    intact(&s, false);
+}
+
+#[test]
 fn a_dashboard_closed_for_an_update_opens_again_once_on_every_way_out() {
     for (after, old) in [("copied", true), ("exit", true), ("deleted", false)] {
         let (s, mut case) = older(true);
