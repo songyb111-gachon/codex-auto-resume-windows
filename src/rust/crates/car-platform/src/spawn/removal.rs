@@ -218,7 +218,7 @@ impl Pair {
             .filter(|(k, _)| !k.eq_ignore_ascii_case(PAIR))
             .collect();
         if let Some(parent) = parent {
-            let note = handles.get(2).map_or(0, |h| h.0 as usize);
+            let note = handles[2..].first().map_or(0, |h| h.0 as usize);
             env.push((
                 PAIR.into(),
                 format!(

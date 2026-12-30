@@ -87,7 +87,7 @@ impl Note {
 
 impl Drop for Note {
     fn drop(&mut self) {
-        if !self.left.get() {
+        if !self.left.replace(true) {
             let _ = self.retire();
         }
     }
