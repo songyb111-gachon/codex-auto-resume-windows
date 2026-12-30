@@ -136,6 +136,139 @@ fn interrupted_journal_restores_the_two_originals() {
     }
 }
 
+/// Each state in which a released installer can lose power, or stop, between its
+/// journal and the end of its own put-back.
+#[test]
+fn a_released_installers_journal_never_blocks_an_installation() {
+    let stamp = "20251231121314";
+    // copied, app, runtime. Each tree: in place, aside, both, or new aside.
+    let states = [
+        (false, "here", "here"),
+        (false, "aside", "here"),
+        (false, "aside", "aside"),
+        (false, "both", "aside"),
+        (false, "both", "both"),
+        (false, "here", "aside"),
+        (false, "here", "both"),
+        (false, "both", "here"),
+        (true, "both", "both"),
+        (true, "aside", "both"),
+        (true, "aside", "aside"),
+        (true, "here", "aside"),
+        (true, "here", "here"),
+        (false, "aside", "none"),
+        (false, "both", "none"),
+        (false, "none", "aside"),
+        (true, "both", "new"),
+    ];
+    for (copied, app, runtime) in states {
+        for (copies, python) in [(false, false), (true, false), (true, true)] {
+            // The root files are replaced only after the copy.
+            if copies && !copied || python && runtime == "new" {
+                continue;
+            }
+            let what = format!("{copied} {app} {runtime} {copies} {python}");
+            let s = seed(false);
+            if python {
+                fs::remove_file(mapped(&s, "home", REQUIRED[0])).unwrap();
+            }
+            let both = [(Tree::App, app), (Tree::Runtime, runtime)];
+            let trees: Vec<_> = both
+                .iter()
+                .filter(|(_, at)| !matches!(*at, "none" | "new"))
+                .map(|(tree, _)| *tree)
+                .collect();
+            let plan = Journal::new(Stamp::parse(stamp).unwrap(), &trees, WHEN, copied).unwrap();
+            for (tree, at) in both {
+                let path = mapped(&s, "home", tree.name());
+                match at {
+                    "aside" | "both" => {
+                        fs::rename(&path, mapped(&s, "home", &plan.aside(tree))).unwrap();
+                    }
+                    "none" | "new" => fs::remove_dir_all(&path).unwrap(),
+                    _ => {}
+                }
+                if matches!(at, "both" | "new") {
+                    if copied {
+                        copy_tree(&s.path("payload").join(tree.name()), &path);
+                    } else if tree == Tree::App {
+                        s.put(&format!(r"home\{}", records::TAG), "");
+                    } else {
+                        fs::create_dir(&path).unwrap();
+                    }
+                }
+            }
+            // Restored from a backup, or under a folder of another name.
+            let root = if app == "aside" {
+                r"C:\elsewhere\.codex-auto-resume".to_owned()
+            } else {
+                s.path("home").to_str().unwrap().to_owned()
+            };
+            s.put(&format!(r"home\{JOURNAL}"), plan.bytes(&root).unwrap());
+            s.put(
+                &format!(r"home\{}", records::PENDING),
+                "advanced running off 1.1.0",
+            );
+            if python {
+                let saved = format!(r"home\{}\advanced.sqlite", records::backup::SETTINGS_BACKUP);
+                s.put(&saved, b"history");
+            }
+            if copies {
+                for root in [REQUIRED[4], REQUIRED[5]] {
+                    let path = mapped(&s, "home", root);
+                    fs::rename(
+                        &path,
+                        path.with_extension(format!(
+                            "{}.migrating",
+                            path.extension().unwrap().to_string_lossy()
+                        )),
+                    )
+                    .unwrap();
+                    s.put(&format!(r"home\{root}"), b"content");
+                }
+            }
+            let mut case = Case {
+                recover: true,
+                running: 1,
+                ..Default::default()
+            };
+            let first = case.run_install(&s, ARGS, false);
+            assert!(
+                first.is_ok() || case.restored,
+                "{what} {first:?} {:?}",
+                case.lines
+            );
+            assert!(!mapped(&s, "home", JOURNAL).exists(), "{what}");
+            assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history", "{what}");
+            if case.restored && !python {
+                super::recover::consistent(&s, false, true);
+            }
+            let mut case = Case {
+                recover: true,
+                running: 1,
+                problem: "later",
+                ..Default::default()
+            };
+            let again = case.run_install(&s, ARGS, false);
+            assert!(again.is_ok(), "{what} {again:?} {:?}", case.lines);
+            assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+            assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
+        }
+    }
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir(to).unwrap();
+    for entry in fs::read_dir(from).unwrap().flatten() {
+        let to = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &to);
+        } else {
+            fs::copy(entry.path(), to).unwrap();
+        }
+    }
+}
+
 fn failed_setup(version: &str, refused: bool) -> Scratch {
     let s = seed(false);
     s.put(
@@ -337,14 +470,14 @@ fn an_added_runtime_never_joins_an_old_app() {
         running: 1,
         ..Default::default()
     };
-    case.run_install(&s, ARGS, false).unwrap_err();
-    assert!(
-        !case
-            .calls
-            .iter()
-            .any(|role| matches!(role, Role::Setup { .. }))
-    );
+    // That pair is never started or called restored. An installation goes over it.
+    case.run_install(&s, ARGS, false).unwrap();
     assert!(!case.restored);
+    assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+    assert_eq!(
+        fs::read(mapped(&s, "home", REQUIRED[1])).unwrap(),
+        b"content"
+    );
 }
 
 #[test]

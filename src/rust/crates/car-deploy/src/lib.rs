@@ -10,6 +10,7 @@ pub mod plugin;
 #[path = "../tests/support/points.rs"]
 pub(crate) mod points;
 pub mod records;
+pub mod removal;
 pub mod request;
 pub mod transaction;
 pub mod windows;

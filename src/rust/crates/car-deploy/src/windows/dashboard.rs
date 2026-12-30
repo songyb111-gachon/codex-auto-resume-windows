@@ -250,22 +250,21 @@ impl Installation<'_> {
     }
 }
 
-impl Closed<'_> {
-    /// Consume before the first start, on rollback as well as on success.
-    pub fn reopen(&mut self, desk: &impl Desktop, updated: bool) -> Vec<Line> {
-        let Some((folder, since)) = self.again.take() else {
-            return Vec::new();
-        };
+/// The windows closed for an update, each with the words it opens again on.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Reopen(Vec<Vec<String>>);
+impl Reopen {
+    pub(crate) fn open(self, folder: &Folder, desk: &impl Desktop, updated: bool) -> Vec<Line> {
         let mut lines = Vec::new();
-        let mut open = |args: Vec<String>| {
+        for args in self.0 {
             if !matches!(
                 folder.inspect(Path::new(DASHBOARD)),
                 Ok(Some(Kind::File(_)))
             ) {
-                return;
+                break;
             }
             let path = folder.path().join(DASHBOARD);
-            let Some(exe) = path.to_str() else { return };
+            let Some(exe) = path.to_str() else { break };
             let start =
                 Spawn::new(std::iter::once(exe.to_owned()).chain(args)).with_cwd(folder.path());
             let msg = if !desk.open(&start) {
@@ -276,7 +275,17 @@ impl Closed<'_> {
                 M::Reopened
             };
             lines.push(msg.line());
-        };
+        }
+        lines
+    }
+}
+
+impl Closed<'_> {
+    /// Take the obligation over in memory. The notes go as they are read, so that
+    /// neither a later start nor a later update can use one again.
+    pub fn owe(&mut self) -> Option<Reopen> {
+        let (folder, since) = self.again.take()?;
+        let mut starts = Vec::new();
         notes(
             folder,
             false,
@@ -284,7 +293,7 @@ impl Closed<'_> {
                 if stamp >= since
                     && let Some(args) = grammar::fresh(name, &bytes)
                 {
-                    open(args);
+                    starts.push(args);
                 }
             }),
         );
@@ -300,14 +309,21 @@ impl Closed<'_> {
                 }
             }
         }
-        for page in self.fallback.drain(..) {
-            open(
-                page.filter(|&i| i < PAGES.len())
-                    .map(|i| format!("--page={}", PAGES[i]))
-                    .into_iter()
-                    .collect(),
-            );
+        starts.extend(self.fallback.drain(..).map(|page| {
+            page.filter(|&i| i < PAGES.len())
+                .map(|i| format!("--page={}", PAGES[i]))
+                .into_iter()
+                .collect()
+        }));
+        (!starts.is_empty()).then_some(Reopen(starts))
+    }
+
+    /// On rollback as well as on success, once.
+    pub fn reopen(&mut self, desk: &impl Desktop, updated: bool) -> Vec<Line> {
+        let folder = self.again.map(|(folder, _)| folder);
+        match (folder, self.owe()) {
+            (Some(folder), Some(owed)) => owed.open(folder, desk, updated),
+            _ => Vec::new(),
         }
-        lines
     }
 }

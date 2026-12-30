@@ -71,7 +71,8 @@ impl Row {
     }
     fn relevant(&self, role: Role) -> bool {
         match role {
-            Role::Watcher => self.possible_watcher(),
+            // The mutex answers for a watcher that runs in a Python (watcher_ended).
+            Role::Watcher => self.name.eq_ignore_ascii_case(HOST),
             Role::Dashboard => self.dashboard(),
             Role::Plugin => self.name.eq_ignore_ascii_case(LAUNCHER),
             Role::Holder => {
@@ -193,18 +194,14 @@ impl Observation<'_> {
     }
 
     /// A runtime is only a possible watcher. The installed engine must
-    /// confirm its role, and it is never automatically spared as a host.
+    /// confirm its role, and it is never automatically spared as a host. A Python
+    /// whose path Windows withholds is some other account's, and no evidence:
+    /// the mutex and the renames themselves still stand between it and our trees.
     pub fn runtime_candidates(&self) -> Answer<Vec<Identity>> {
         self.rows
             .iter()
-            .filter(|r| r.runtime || (r.image.is_none() && bundled_runtime_name(&r.name)))
-            .map(|r| {
-                if r.image.is_none() {
-                    Err(Unreadable::Denied)
-                } else {
-                    r.identity()
-                }
-            })
+            .filter(|r| r.runtime)
+            .map(Row::identity)
             .collect()
     }
 
@@ -253,6 +250,9 @@ impl Observation<'_> {
         let mut result = Vec::new();
         for row in &self.rows {
             if row.image.is_none() && row.name.eq_ignore_ascii_case(name) {
+                if bundled_runtime_name(name) {
+                    continue;
+                }
                 return Err(Unreadable::Denied);
             }
             if row.image.as_ref() == Some(&path) {

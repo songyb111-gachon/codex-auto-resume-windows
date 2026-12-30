@@ -1,6 +1,7 @@
 //! Resume only a transaction belonging to this pinned home. The forward
 //! entry point alone remains deliberately incapable of discarding a journal.
 use super::*;
+use crate::outcome::Rollback;
 use crate::records::{
     backup::{Aside, Item, Purpose, SETTINGS_BACKUP},
     journal::{JOURNAL, Tree},
@@ -27,6 +28,14 @@ pub enum Registration {
 pub enum Resolution {
     Installed(Success),
     Restored(Registration),
+    /// The previous version could not come back. The new one is whole and stays,
+    /// and the next run repairs it.
+    KeptNew,
+}
+impl Resolution {
+    pub fn code(&self) -> i32 {
+        i32::from(!matches!(self, Self::Installed(_)))
+    }
 }
 fn require(ok: bool) -> Result<()> {
     if ok {
@@ -51,16 +60,13 @@ pub(super) fn check_request(
     let intent = &saved.intent;
     let target = intent.target.as_ref().ok_or(Fault::Damaged)?;
     if moved::changed(home, &saved)? {
-        if flags.destructive() || !moved::complete(home, &saved).unwrap_or(false) {
+        // Another owner or another folder. What was approved there is not asked here.
+        if flags.destructive() {
             say(
                 out,
                 M::MovedHome(crate::output::Version(&target.version), target.edition),
             );
-            return Err(crate::forward::Stop {
-                code: 1,
-                recovery: Some(Recovery::Reconcile),
-                fault: None,
-            });
+            return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
         }
         return Ok((Some(saved), true));
     }
@@ -72,13 +78,13 @@ pub(super) fn check_request(
             out,
             M::ContinueInstall(crate::output::Version(&target.version), target.edition),
         );
-        return Err(crate::forward::Stop {
-            code: 1,
-            recovery: Some(Recovery::Reconcile),
-            fault: None,
-        });
+        return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
     }
     Ok((Some(saved), false))
+}
+
+pub(super) fn whole(home: &Folder, record: Option<&Coordinator>) -> bool {
+    record.is_some_and(|c| moved::complete(home, c).unwrap_or(false))
 }
 
 impl Locked<'_> {
@@ -89,7 +95,10 @@ impl Locked<'_> {
         mut input: Input<'_>,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Resolution> {
-        match self.recover(&mut input, io) {
+        let home = input.home;
+        let recovered = self.recover(&mut input, io);
+        let owed = input.reopen.take();
+        let result = match recovered {
             Ok(None) => self.forward(input, io).map(Resolution::Installed),
             Ok(Some(done)) => Ok(done),
             Err(mut stop) => {
@@ -100,7 +109,13 @@ impl Locked<'_> {
                 stop.recovery.get_or_insert(Recovery::Reconcile);
                 Err(stop)
             }
+        };
+        // Every way out opens again what the update closed, where nothing has yet.
+        if let Some(owed) = owed {
+            let updated = matches!(result, Ok(Resolution::Installed(_) | Resolution::KeptNew));
+            lines(io.out, owed.open(home, io.environment, updated));
         }
+        result
     }
 
     fn recover(
@@ -111,15 +126,21 @@ impl Locked<'_> {
         let home = input.home;
         let archive = input.payload;
         let mut prior = false;
-        for name in [PHASE, JOURNAL, PICK, SETTINGS_BACKUP] {
+        for name in [PHASE, JOURNAL, PICK] {
             prior |= home.inspect(Path::new(name))?.is_some();
         }
-        for root in ROOTS {
-            prior |= home.inspect(Path::new(&root.backup()))?.is_some();
+        // Beside a whole installation of this layout the copies are what a finished
+        // update could not remove. Anything else may still need them.
+        if !prior && links(home)?.is_empty() && !home::payload(home)? {
+            prior = home.inspect(Path::new(SETTINGS_BACKUP))?.is_some();
+            for root in ROOTS {
+                prior |= home.inspect(Path::new(&root.backup()))?.is_some();
+            }
         }
         if !prior {
             return Ok(None);
         }
+        linked(home, io.out)?;
         let flags = Request::switches(&input.origin, input.switches)
             .map_err(|e| end(io.out, Outcome::Refused(e)))?;
         let root = home::canonical(home.path())?;
@@ -138,7 +159,12 @@ impl Locked<'_> {
             input.answers.sign_in_answered,
             io.out,
         )?;
-        if moved {
+        // Install another version was used after that cut, and cut short in turn.
+        let picked = checked
+            .as_ref()
+            .is_some_and(|c| c.progress.phase == Verified)
+            && home.inspect(Path::new(PICK))?.is_some();
+        if moved && !picked && whole(home, checked.as_ref()) {
             // Re-enter the ordinary preflight. No old answers or side effects.
             return Ok(None);
         }
@@ -154,12 +180,8 @@ impl Locked<'_> {
             match io.worker.claim(home)? {
                 ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path))?,
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
-                _ => {
-                    return Err(failed(
-                        io.out,
-                        F::Unclaimed(Location(&home.path().to_string_lossy())),
-                    ));
-                }
+                ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
+                _ => return Err(unclaimed(home, &[], io.out)),
             }
         };
         proof.protect_moved(home, input.profile)?;
@@ -171,8 +193,15 @@ impl Locked<'_> {
                 &flags,
                 input.answers.sign_in_answered,
                 io.out,
-            )? == (checked, false),
+            )? == (checked.clone(), moved),
         )?;
+        if picked {
+            // Nothing had been changed yet. Only the pick is left to settle.
+            Records::retire(home, PHASE)?;
+        } else if moved {
+            moved::take_over(home, checked.as_ref().ok_or(Fault::Damaged)?, &proof)?;
+            return Ok(None);
+        }
         let site = Installation {
             proof: &proof,
             catalog: io.environment,
@@ -181,6 +210,13 @@ impl Locked<'_> {
         };
         let store = Store::inspect_only(&proof, home)?;
         let Some(record) = store.coordinator()? else {
+            // It names only the two trees and one stamp, whatever folder they were in.
+            if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)?
+                && let Some(ours) =
+                    Journal::rebased(&bytes, home.path().to_str().ok_or(Fault::Damaged)?)?
+            {
+                home.write(JOURNAL, &ours, true)?;
+            }
             store.journal()?;
             store.pick()?;
             let store = Store::new(&proof, home)?;
@@ -230,9 +266,11 @@ impl Locked<'_> {
             written: input.written,
             originals: Default::default(),
             uninstaller: input.uninstaller,
+            reopen: input.reopen.take(),
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
+        input.reopen = run.reopen.take();
         result.map_err(|mut stop| {
             stop.recovery.get_or_insert_with(|| run.recovery());
             stop
@@ -249,16 +287,16 @@ fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Resu
     }
     Ok(())
 }
-fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+fn ended(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<bool> {
     // A historical engine's 2 conflates absence and an unreadable mutex.
     // Ask the verified archive for the three-way answer even during a split move.
-    if site.watcher_ended(|| worker.run(Source::Archive, Role::WatcherRunning, out).ok())? {
+    Ok(site.watcher_ended(|| worker.run(Source::Archive, Role::WatcherRunning, out).ok())?)
+}
+fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+    if ended(site, worker, out)? {
         return Ok(());
     }
-    lines(
-        out,
-        [M::NewWatcherHeld, M::StopRequested, M::KeepWhole].map(M::line),
-    );
+    say(out, M::PreviousRunning);
     Err(Unreadable::Changed.into())
 }
 
@@ -289,7 +327,16 @@ impl Run<'_> {
     ) -> Result<Option<Resolution>> {
         idle(self.site, self.home, self.record.progress.child)?;
         self.check_journal()?;
+        if self.saved()?.rollback == Undo::Kept {
+            return self.keep_new(io.out);
+        }
         if let Some(result) = self.record.progress.result {
+            if !self.whole()? {
+                // Accepted, and a file of it has gone since. Waiting cannot bring it
+                // back: settle this record and install over what is left.
+                self.owed_accounts(io.out)?;
+                return self.keep_new(io.out);
+            }
             return self
                 .finish_accepted(result, io)
                 .map(Resolution::Installed)
@@ -299,16 +346,27 @@ impl Run<'_> {
         let launched = matches!(phase, SetupStarting | SetupAccepted)
             && self.record.progress.conversion_possible;
         let changed = matches!(phase, RootsReplacing | SetupStarting | SetupAccepted);
+        let moved = changed || matches!(phase, TreesMoving | Copying | TreesCopied);
         if self.saved()?.rollback == Undo::Forward {
             self.preflight()?;
             if launched {
                 let _ = io.worker.run(Source::Archive, Role::Stop, io.out);
             }
-            if phase != IntentRecorded {
+            if launched && self.whole()? {
+                if !ended(self.site, io.worker, io.out)? {
+                    if self.upgrade() {
+                        lines(
+                            io.out,
+                            [M::NewWatcherHeld, M::StopRequested, M::KeepWhole].map(M::line),
+                        );
+                    }
+                    return self.keep_new(io.out);
+                }
+            } else if phase != IntentRecorded {
                 stopped(self.site, io.worker, io.out)?;
             }
-            if launched && self.upgrade() {
-                self.convert(io.worker, io.out)?;
+            if launched && self.upgrade() && !self.convert(io.worker, io.out)? {
+                return self.keep_new(io.out);
             }
             self.advance(Undo::Reversing)?;
         }
@@ -318,6 +376,16 @@ impl Run<'_> {
             }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
+            if moved && self.upgrade() {
+                say(
+                    io.out,
+                    if self.legacy {
+                        M::LegacyRestored
+                    } else {
+                        M::FilesRestored
+                    },
+                );
+            }
         }
         if self.saved()?.rollback == Undo::Registering {
             let code = if self.upgrade()
@@ -389,7 +457,17 @@ impl Run<'_> {
         if !self.upgrade() {
             return Ok(None);
         }
-        say(io.out, M::FilesRestored);
+        if let Some(owed) = self.reopen.take() {
+            lines(io.out, owed.open(self.home, io.environment, false));
+        }
+        end(
+            io.out,
+            Outcome::Failed(if moved && !changed {
+                F::CopyRestored
+            } else {
+                F::Rollback(Rollback::Restored)
+            }),
+        );
         Ok(Some(Resolution::Restored(if unconfirmed {
             Registration::Unconfirmed
         } else if changed
@@ -402,17 +480,60 @@ impl Run<'_> {
         })))
     }
 
+    /// The new version's own files, all of them, as the watcher and setup need them.
+    fn whole(&self) -> Result<bool> {
+        for name in home::REQUIRED.iter().chain(home::WATCHER.iter()) {
+            if !matches!(self.home.inspect(Path::new(name))?, Some(Kind::File(1..))) {
+                return Ok(false);
+            }
+        }
+        Ok(version(self.home).as_ref() == Some(&self.target.version)
+            && edition(self.home).ok() == Some(self.target.edition))
+    }
+
+    /// Settle on the new version. Record that first: from then on no cut returns to
+    /// the previous one, whose trees may be half removed. The pending line stays, so
+    /// the next run repairs this version and starts its watcher again.
+    fn keep_new(&mut self, out: &mut dyn Output) -> Result<Option<Resolution>> {
+        if self.saved()?.rollback != Undo::Kept {
+            self.advance(Undo::Kept)?;
+        }
+        let accepted = self.record.progress.result.is_some();
+        let pending = if self.upgrade() || accepted {
+            Pending::new(
+                Origin::Existing(self.target.edition),
+                self.intent().running || (accepted && !self.keep()),
+                self.intent().skip_startup,
+                &self.target.version,
+                None,
+            )
+        } else {
+            Pending::new(
+                self.origin,
+                self.intent().running,
+                self.intent().skip_startup,
+                "",
+                Some(self.choice),
+            )
+        };
+        self.store.save(&pending, self.choice)?;
+        Records::retire(self.home, JOURNAL)?;
+        let whole = self.whole()?;
+        self.discard_originals(whole);
+        Records::retire(self.home, PHASE)?;
+        if accepted || !self.upgrade() {
+            return Ok(None);
+        }
+        end(out, Outcome::Failed(F::Rollback(Rollback::KeptNew)));
+        Ok(Some(Resolution::KeptNew))
+    }
+
     fn finish_accepted(
         &mut self,
         result: SetupResult,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
-        require(
-            self.saved()?.rollback == Undo::Forward
-                && home::payload(self.home)?
-                && version(self.home).as_ref() == Some(&self.target.version)
-                && edition(self.home)? == self.target.edition,
-        )?;
+        require(self.saved()?.rollback == Undo::Forward)?;
         self.prepare_cleanup()?;
         let cli = if self.record.progress.registration_due {
             Discovery::find(io.environment, Check::Now(Core::Archive))

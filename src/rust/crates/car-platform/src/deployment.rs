@@ -6,7 +6,7 @@ use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf, Prefix};
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
 
 pub mod codex;
@@ -43,8 +43,18 @@ fn kind(file: &File) -> io::Result<Kind> {
 }
 
 fn attributes(path: &Path) -> io::Result<File> {
+    examine(path, FILE_READ_ATTRIBUTES.0)
+}
+
+/// Windows checks sharing only for a handle that reads, writes or deletes: one that
+/// asks for the attributes alone lets the folder be renamed under us.
+fn pin(path: &Path) -> io::Result<File> {
+    examine(path, FILE_READ_ATTRIBUTES.0 | FILE_LIST_DIRECTORY.0)
+}
+
+fn examine(path: &Path, access: u32) -> io::Result<File> {
     OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .access_mode(access)
         .share_mode(SHARE)
         .custom_flags(OPEN)
         .open(path)
@@ -133,13 +143,19 @@ impl Folder {
     }
 
     fn extend(mut self, path: &Path) -> io::Result<Self> {
-        for part in path.components() {
+        // Only the last folder needs the stronger handle. Windows renames no folder
+        // while anything below it is open, and one above may be closed to listing.
+        let last = path.components().count();
+        for (n, part) in path.components().enumerate() {
             self.path.push(part.as_os_str());
             if matches!(part, Component::Normal(_)) {
                 if self.pins.len() >= DEPTH {
                     return Err(ErrorKind::InvalidInput.into());
                 }
-                let file = attributes(&self.path)?;
+                let mut file = attributes(&self.path)?;
+                if kind(&file)? == Kind::Directory && n + 1 == last {
+                    file = pin(&self.path)?;
+                }
                 if kind(&file)? != Kind::Directory {
                     return Err(ErrorKind::InvalidData.into());
                 }

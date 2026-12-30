@@ -154,6 +154,8 @@ pub(crate) enum Undo {
     Registering,
     Registered,
     Unconfirmed,
+    /// The new version stays. Nothing returns to the previous one from here.
+    Kept,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -352,7 +354,7 @@ impl Store<'_> {
         use Undo::*;
         if !matches!(
             (proof.rollback, next),
-            (Forward, Reversing)
+            (Forward, Reversing | Kept)
                 | (Reversing, Registering)
                 | (Registering, Registered | Unconfirmed)
         ) {
@@ -382,6 +384,7 @@ impl Store<'_> {
 
     /// Called after re-observing the final postcondition. An owed start
     /// survives only in the existing, version-matched pending protocol.
+    /// A pick made since the commit is another installer's, and settled after this.
     pub fn finish(&self) -> Result<()> {
         let Some(record) = self.coordinator()? else {
             return Ok(());
@@ -394,7 +397,6 @@ impl Store<'_> {
             || p.cleanup_due
             || p.deletion_due
             || self.journal()?.is_some()
-            || self.pick()?.is_some()
         {
             return Err(Fault::Damaged);
         }
