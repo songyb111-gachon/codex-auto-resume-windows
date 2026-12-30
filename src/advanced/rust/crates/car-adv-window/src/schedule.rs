@@ -37,7 +37,9 @@ impl Catalog {
         }
     }
 }
-const READ_TIMEOUT: f64 = 10.;
+/// Until the bridge must have answered. Asked again before that, a slow reading would only lengthen the bridge's line,
+/// and its answer would be refused as the older one.
+const READ_TIMEOUT: f64 = car_window::bridge::ANSWERED as f64 / 1000.;
 /// How long after a failed reading it is asked for again.
 const ASK_AGAIN: f64 = 10.;
 const BUTTONS: [(Key, Key); 5] = [
@@ -137,7 +139,7 @@ impl Bar {
             };
             self.deadline = now + READ_TIMEOUT;
             self.reading = Some(cmd);
-            self.attempt = self.shared.borrow_mut().begin_read(cmd);
+            self.attempt = self.shared.borrow_mut().begin_read();
             let mut request = call(cmd, args, false);
             if let Effect::Call(_, _, work) = &mut request {
                 *work = car_window::page::Work::Attempt(self.attempt);
@@ -331,7 +333,7 @@ impl Bar {
         let mut s = shared.borrow_mut();
         if self.reading == Some(k) {
             self.reading = None;
-            if !s.latest.contains(&(k, self.attempt)) {
+            if !s.newest(k, self.attempt) {
                 drop(s);
                 self.next(d.now, out);
                 return;
@@ -339,11 +341,12 @@ impl Bar {
             s.owe(k, (!done).then_some(d.now + ASK_AGAIN));
             if k == "advanced-words" {
                 if done && let Some(words) = object(&r, "words") {
-                    s.c.words = words.clone()
+                    s.c.words = words.clone();
+                    s.took(k, self.attempt)
                 }
             } else {
                 let active = s.standing("prompt_queue");
-                s.adopt(k, &r, d);
+                s.adopt_read(k, self.attempt, &r, d);
                 if k == "advanced-list" && !active && s.standing("prompt_queue") {
                     self.queue("advanced-conversations")
                 }
