@@ -319,11 +319,13 @@ jobs:
         run: |
           $folder = $env:CAR_PUBLISHED_ARCHIVES
           foreach ($asset in (Get-Content -Raw -Encoding UTF8 "$folder/plan.json" | ConvertFrom-Json)) {
-            gh release download "v$($asset.version)" --repo songyb111-gachon/codex-auto-resume-windows --pattern $asset.name --dir $folder
+            gh release download "v$($asset.version)" --repo songyb111-gachon/codex-auto-resume-windows --pattern $asset.name --pattern $asset.setup --dir $folder
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Check every published archive against scripts/release.json
         run: python tests/published_updown.py --verify
+      # test_published_updown goes through the installers, test_published_programs starts each published program and this
+      # build's on what the other wrote, and asks each archive's setup program before each change of version.
       - name: Update, repair, go back and update again on scratch homes
         env:
           PYTHONPATH: "src;tests"
@@ -333,7 +335,7 @@ jobs:
           CAR_NO_REAL_PROCESSES: "1"
           CAR_NO_REAL_SECRETS: "1"
           CAR_NO_REAL_NETWORK: "1"
-        run: python -m unittest test_published_updown
+        run: python -m unittest test_published_updown test_published_programs
       # Here and not in rust-build, which every lane waits for: these are the programs the archives above were packed from.
       - name: Check the shipped DLLs for panic wires and soak probes
         shell: bash
