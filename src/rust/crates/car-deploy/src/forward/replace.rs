@@ -285,7 +285,20 @@ impl Run<'_> {
     pub(super) fn retire_tree(&self, name: &Path, expected: &Evidence) -> io::Result<()> {
         let tree = self.home.child_folder(name)?;
         self.home.check_entry(name, expected)?;
-        for (path, proof) in tree.members()?.into_iter().rev() {
+        let members = tree.members()?;
+        if name.to_str().is_some_and(|s| s.starts_with(".accounts-")) {
+            let approved = self
+                .record
+                .progress
+                .evidence
+                .as_ref()
+                .ok_or(io::ErrorKind::InvalidData)?;
+            if approved.accounts != membership(expected, &members) {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        // Use precisely the checked inventory. Never walk the tree again.
+        for (path, proof) in members.into_iter().rev() {
             tree.retire_member(&path, &proof)?;
             #[cfg(test)]
             crate::points::at("retired member", &path.to_string_lossy()).unwrap();
@@ -328,4 +341,29 @@ impl Run<'_> {
         }
         Ok(())
     }
+}
+
+// An insertion, replacement or write invalidates the whole approval. A
+// later arrival outside this enumeration cannot be retired by this walk.
+fn membership(root: &Evidence, members: &[(std::path::PathBuf, Evidence)]) -> String {
+    use car_machine::hash::{hex, sha256};
+    let mut keys: Vec<_> = members
+        .iter()
+        .map(|item| sha256(format!("{item:?}").as_bytes()))
+        .collect();
+    keys.sort_unstable();
+    let mut bytes = format!("{root:?}").into_bytes();
+    for key in keys {
+        bytes.extend(key);
+    }
+    hex(&sha256(&bytes))
+}
+
+pub(super) fn approval(home: &Folder, name: &str) -> Result<String> {
+    let path = Path::new(name);
+    if home.inspect(path)?.is_none() {
+        return Ok("-".into());
+    }
+    let tree = home.child_folder(path)?;
+    Ok(membership(&home.evidence(path)?, &tree.members()?))
 }

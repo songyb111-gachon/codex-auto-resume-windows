@@ -18,8 +18,10 @@ fn history(s: &Scratch, mode: &str) -> (Vec<u8>, Vec<u8>) {
     let db_path = config.join("state.sqlite");
     let db = car_store::session::connect(&db_path).unwrap();
     car_store::schema::create_schema(&db).unwrap();
-    db.execute_batch("INSERT INTO threads(thread_id,enabled) VALUES ('retained',1)")
-        .unwrap();
+    db.execute_batch(
+        "INSERT INTO threads(thread_id,enabled) VALUES ('12345678-1234-4234-8234-123456789abc',1)",
+    )
+    .unwrap();
     drop(db);
     let backup = fs::read(&db_path).unwrap();
     car_store::downgrade::downgrade_state(&config, 4, &worker::Plain).unwrap();
@@ -405,4 +407,109 @@ fn torn_legacy_stage_is_never_promoted_or_needed_for_recovery() {
             .iter()
             .any(|line| line.contains("state.sqlite.writing"))
     );
+}
+
+#[test]
+fn malformed_columns_and_extra_tables_cannot_replace_history() {
+    for form in [4, 3, 2, 5, 6] {
+        let s = seed(false);
+        let (current, _) = history(&s, "original");
+        let dir = s.path("candidate");
+        let path = dir.join("state.sqlite");
+        let mut store = car_store::Store::open(&dir, std::sync::Arc::new(worker::Plain)).unwrap();
+        if form == 6 {
+            store.prepare_folders().unwrap();
+        }
+        store.close();
+        if form < 5 {
+            car_store::downgrade::downgrade_state(&dir, i64::from(form), &worker::Plain).unwrap();
+        }
+        assert!(car_store::pick::readable(&path, form));
+        let db = car_store::session::connect(&path).unwrap();
+        db.execute_batch(if form < 5 {
+            "ALTER TABLE interruptions RENAME COLUMN ordinal TO missing"
+        } else {
+            "CREATE TABLE extra (a INTEGER)"
+        })
+        .unwrap();
+        drop(db);
+        let bytes = fs::read(&path).unwrap();
+        assert!(!car_store::pick::readable(&path, form), "{form}");
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        if form == 5 {
+            s.put(BACK, bytes);
+            let mut case = Case {
+                recover: true,
+                running: 1,
+                ..Default::default()
+            };
+            case.run_install(&s, &[], false).unwrap_err();
+            assert!(!case.restored);
+            assert_eq!(fs::read(s.path(DB)).unwrap(), current);
+        }
+    }
+}
+
+#[test]
+fn a_missing_runtime_aside_needs_a_recorded_exchange() {
+    let s = super::recover::interrupt(false, "exit");
+    fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+    fs::rename(s.path(r"home\runtime.old-20260101121314"), s.path("away")).unwrap();
+    let before = collect(&s.path("home"));
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(!case.restored);
+    assert_eq!(collect(&s.path("home")), before);
+    assert!(!case.calls.iter().any(|r| matches!(r, Role::Setup { .. })));
+    assert!(case.lines.iter().any(|s| s.contains("archive")));
+}
+
+#[test]
+fn a_recorded_exchange_can_finish_after_another_cut() {
+    for tree in ["app", "runtime"] {
+        let s = super::recover::interrupt(false, "exit");
+        fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+        let guard = crate::points::observe(move |action, name| {
+            if action == "reversed" && name == tree {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Default::default()
+        };
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(!case.restored);
+        assert!(!s.path(&format!(r"home\{tree}.old-20260101121314")).exists());
+        drop(guard);
+        let resumed = super::recover::recovered(&s, false);
+        assert!(resumed.restored);
+    }
+}
+
+#[test]
+fn an_abandoned_exchange_note_does_not_block_a_verified_pair() {
+    let s = super::recover::interrupt(false, "exit");
+    fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+    let note = ".restoring-20260101121314-app.writing";
+    s.put(&format!(r"home\{note}"), "left");
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(case.restored, "{:?}", case.lines);
+    assert!(
+        collect(&s.path("home"))
+            .iter()
+            .any(|(p, data)| p.to_string_lossy().contains(note) && data == b"left")
+    );
+    assert!(case.lines.iter().any(|l| l.contains(note)));
 }

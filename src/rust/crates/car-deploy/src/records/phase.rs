@@ -134,6 +134,8 @@ pub struct Progress {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Snapshot {
+    pub root: String,
+    pub manifests: [String; 2],
     pub accounts: String,
     pub staged: bool,
     pub fresh: bool,
@@ -273,7 +275,22 @@ impl Store<'_> {
         }
         let old = self.coordinator()?;
         if let Some(old) = &old {
-            next.follows(old)?;
+            let previous = &old.intent;
+            if old.progress.phase == Phase::Verified && next.position()? == 0 {
+                if previous.user != next.intent.user
+                    || previous.created != next.intent.created
+                    || previous.request != next.intent.request
+                    || previous.target != next.intent.target
+                    || previous.skip_startup != next.intent.skip_startup
+                    || old.progress.pending
+                    || old.progress.child.is_some()
+                    || self.journal()?.is_some()
+                {
+                    return Err(Fault::Damaged);
+                }
+            } else {
+                next.follows(old)?;
+            }
         } else if next.position()? != 0 {
             return Err(Fault::Damaged);
         }

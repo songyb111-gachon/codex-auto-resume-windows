@@ -63,11 +63,13 @@ impl Run<'_> {
                 delete_accounts: true
             }
         ) {
-            fingerprint(self.home, "accounts").unwrap_or_else(|_| "?".into())
+            crate::forward::replace::approval(self.home, "accounts").unwrap_or_else(|_| "?".into())
         } else {
             "-".into()
         };
         Ok(Snapshot {
+            root: super::moved::location(self.home),
+            manifests: Default::default(),
             accounts,
             staged: false,
             fresh: self.choice == Choice::New,

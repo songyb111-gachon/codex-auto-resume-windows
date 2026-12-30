@@ -12,6 +12,7 @@ pub enum Evidence {
     Folder(String, u64),
     File {
         identity: (u32, u64),
+        born: u64,
         written: u64,
         size: u64,
     },
@@ -44,6 +45,7 @@ impl Folder {
             }
             Kind::File(size) => Ok(Evidence::File {
                 identity: regular_identity(&path).ok_or(ErrorKind::InvalidData)?,
+                born: file.metadata()?.creation_time(),
                 written: file.metadata()?.last_write_time(),
                 size,
             }),
@@ -63,7 +65,16 @@ impl Folder {
         }
         self.check_entry(name, expected)?;
         rename(&self.path.join(name), &self.path.join(aside))?;
-        self.check_entry(aside, expected)?;
+        // Reusing a recently vacated name can inherit its creation time.
+        // Compare file index, last write and length across this rename,
+        // keeping the full birth check for deletion at an unchanged name.
+        let mut moved = self.evidence(aside)?;
+        if let (Evidence::File { born, .. }, Evidence::File { born: prior, .. }) =
+            (&mut moved, expected)
+        {
+            *born = *prior;
+        }
+        require(&moved == expected)?;
         require(self.inspect(name)?.is_none())
     }
 
@@ -102,6 +113,39 @@ impl Folder {
             pending[start..].reverse();
         }
         Ok(entries)
+    }
+
+    /// Bind a release to its file names, lengths and contents across a move.
+    /// Use fixed-size chunks so no single file has to fit in memory.
+    pub fn tree_manifest(&self, exclude: Option<&Path>) -> io::Result<[u8; 32]> {
+        use car_machine::hash::sha256;
+        let mut members = self.members()?;
+        members.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        let mut inventory = Vec::new();
+        let mut buffer = vec![0; 128 * 1024];
+        for (name, proof) in members {
+            if Some(name.as_path()) == exclude {
+                require(matches!(proof, Evidence::File { size: 0, .. }))?;
+                continue;
+            }
+            let mut entry = name.as_os_str().as_encoded_bytes().to_vec();
+            entry.push(0);
+            if let Evidence::File { size, .. } = proof {
+                let mut file = self.ordinary(&name)?;
+                self.check_entry(&name, &proof)?;
+                entry.extend(size.to_le_bytes());
+                let mut left = size;
+                while left > 0 {
+                    let count = left.min(buffer.len() as u64) as usize;
+                    file.read_exact(&mut buffer[..count])?;
+                    entry.extend(sha256(&buffer[..count]));
+                    left -= count as u64;
+                }
+            }
+            self.check_entry(&name, &proof)?;
+            inventory.extend(sha256(&entry));
+        }
+        Ok(sha256(&inventory))
     }
 
     /// New trees use create-new exclusively. The root replacements are the
@@ -154,10 +198,10 @@ impl Folder {
     pub fn retire_member(&self, child: &Path, expected: &Evidence) -> io::Result<()> {
         let _guard = self.parent(child)?;
         self.check_entry(child, expected)?;
-        if expected.directory() {
-            fs::remove_dir(self.path.join(child))?;
+        if let Evidence::File { identity, born, .. } = expected {
+            crate::setup::retire_matching(&self.path.join(child), None, Some((*identity, *born)))?;
         } else {
-            self.retire(child)?;
+            fs::remove_dir(self.path.join(child))?;
         }
         require(self.inspect(child)?.is_none())
     }
@@ -249,24 +293,11 @@ impl Folder {
             .inspect(&legacy)?
             .map(|_| self.ordinary(&legacy))
             .transpose()?;
-        let mut chosen = None;
-        for slot in 0..8 {
-            let sibling = state.with_extension(format!("sqlite.restore-{slot}"));
-            let previous = state.with_extension(format!("sqlite.displaced-{slot}"));
-            if self.inspect(&previous)?.is_some() {
-                continue;
-            }
-            match self.temporary(&sibling) {
-                Ok(mut stage) => {
-                    stage.dest = self.path.join(state);
-                    chosen = Some((stage, previous));
-                    break;
-                }
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e),
-            }
-        }
-        let (mut stage, previous) = chosen.ok_or(ErrorKind::AlreadyExists)?;
+        let token = crate::random::token_hex(16).map_err(|_| ErrorKind::Other)?;
+        let sibling = state.with_extension(format!("sqlite.restore-{token}"));
+        let previous = state.with_extension(format!("sqlite.displaced-{token}"));
+        let mut stage = self.temporary(&sibling)?;
+        stage.dest = self.path.join(state);
         #[cfg(test)]
         tests::space("copy")?;
         let copied = io::copy(&mut Read::by_ref(&mut source).take(size), &mut stage.file)?;
@@ -331,6 +362,8 @@ impl Folder {
         tests::space("rename")?;
         std::fs::rename(&stage.cleanup.path, &stage.dest)?;
         displaced.identity = None;
+        #[cfg(test)]
+        tests::space("installed")?;
         let id = stage.cleanup.identity.take();
         // The displaced database is still open under the writer guard.
         // Keep a durable copy as well until the new database has reopened.
@@ -350,6 +383,9 @@ mod tests {
         static FULL: Cell<&'static str> = const { Cell::new("") };
     }
     pub(super) fn space(step: &str) -> io::Result<()> {
+        if std::env::var("CAR_TEST_HISTORY_CUT").as_deref() == Ok(step) {
+            std::process::exit(82);
+        }
         if FULL.get() == step {
             FULL.set("");
             return Err(io::Error::from_raw_os_error(112));
@@ -419,8 +455,94 @@ mod tests {
                 || true,
             );
             assert!(result.is_err());
-            let saved = home.path.join("state.sqlite.displaced-0");
+            let mut files = fs::read_dir(&home.path)
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .filter(|p| {
+                    p.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with("state.sqlite.displaced-")
+                });
+            let saved = files.next().unwrap();
+            assert!(files.next().is_none());
             assert_eq!(fs::read(saved).unwrap(), b"reduced");
+        });
+    }
+
+    const CHILD: &str = "CAR_TEST_HISTORY_FOLDER";
+    #[test]
+    fn restoration_child() {
+        let Ok(name) = std::env::var(CHILD) else {
+            return;
+        };
+        assert!(name.len() == 24 && name.bytes().all(|b| b.is_ascii_hexdigit()));
+        let home = Folder::open(&std::env::temp_dir().join(name)).unwrap();
+        let state = Path::new("state.sqlite");
+        let backup = Path::new("backup.sqlite");
+        assert_eq!(fs::read(home.path.join(backup)).unwrap(), b"complete");
+        assert_eq!(fs::read(home.path.join(state)).unwrap(), b"reduced");
+        home.restore_history(
+            backup,
+            state,
+            &home.evidence(backup).unwrap(),
+            &home.evidence(state).unwrap(),
+            |_| true,
+            || true,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn power_loss_never_uses_up_the_last_slot() {
+        use std::os::windows::process::CommandExt;
+        scratch(|home| {
+            let state = home.path.join("state.sqlite");
+            fs::write(&state, "reduced").unwrap();
+            fs::write(home.path.join("backup.sqlite"), "complete").unwrap();
+            for i in 0..11 {
+                let step = match i {
+                    0..=4 => "copy",
+                    5..=8 => "rename",
+                    9 => "installed",
+                    _ => "done",
+                };
+                let status = std::process::Command::new(std::env::current_exe().unwrap())
+                    .arg("deployment::replacement::tests::restoration_child")
+                    .arg("--exact")
+                    .env(CHILD, home.path.file_name().unwrap())
+                    .env("CAR_TEST_HISTORY_CUT", step)
+                    .creation_flags(0x08000000)
+                    .output()
+                    .unwrap();
+                assert_eq!(
+                    status.status.code(),
+                    Some(if i == 10 { 0 } else { 82 }),
+                    "cut {i}: {status:?}"
+                );
+                if i == 9 {
+                    assert_eq!(fs::read(&state).unwrap(), b"complete");
+                    fs::write(&state, "reduced").unwrap();
+                }
+            }
+            assert_eq!(fs::read(state).unwrap(), b"complete");
+            assert_eq!(fs::read_dir(&home.path).unwrap().count(), 16);
+        });
+    }
+
+    #[test]
+    fn earlier_retained_material_cannot_exhaust_preservation() {
+        scratch(|home| {
+            for i in 0..12 {
+                fs::write(home.path.join("note.writing"), [i]).unwrap();
+                home.preserve(Path::new("note.writing")).unwrap();
+            }
+            let mut bytes: Vec<_> = fs::read_dir(&home.path)
+                .unwrap()
+                .map(|e| fs::read(e.unwrap().path()).unwrap()[0])
+                .collect();
+            bytes.sort();
+            assert_eq!(bytes, (0..12).collect::<Vec<_>>());
         });
     }
 }

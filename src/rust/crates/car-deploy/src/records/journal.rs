@@ -99,6 +99,18 @@ impl Journal {
         format!("{}.old-{}", tree.name(), self.stamp.digits())
     }
 
+    pub(crate) fn previous_root(bytes: &[u8], here: &str) -> Result<bool> {
+        let (body, _) = input(bytes, LIMIT)?;
+        let old = json::from_slice_bounded(body, 5)
+            .map_err(|_| Fault::Damaged)?
+            .into_object()
+            .map_err(|_| Fault::Damaged)?
+            .shift_remove("home")
+            .and_then(|v| String::decode(&v))
+            .ok_or(Fault::Damaged)?;
+        Self::read(bytes, &old)?;
+        Ok(!old.eq_ignore_ascii_case(here))
+    }
     pub fn read(bytes: &[u8], home: &str) -> Result<Self> {
         let (bytes, members) = input(bytes, LIMIT)?;
         let mut fields = json::from_slice_bounded(bytes, 5)

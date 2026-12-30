@@ -9,6 +9,13 @@ impl Run<'_> {
         support: Support,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
+        let mut snapshot = self.snapshot()?;
+        if let Some(prior) = self.store.coordinator()?.and_then(|c| c.progress.evidence) {
+            snapshot.accounts = prior.accounts;
+        }
+        snapshot.manifests = [self.home, self.archive]
+            .map(|folder| recover::moved::manifest(folder).unwrap_or_else(|_| "-".into()));
+        self.record.progress.evidence = Some(snapshot);
         self.begin(Verified, io.out)?;
         self.site.proof.check(self.home)?;
         if self.store.inventory()? != self.intent().inventory
@@ -17,7 +24,7 @@ impl Run<'_> {
         {
             return Err(Unreadable::Changed.into());
         }
-        self.record.progress.evidence = Some(self.snapshot()?);
+        self.confirm_snapshot()?;
         self.done(Verified, io.out)?;
         self.record.progress.owed_start = self.intent().running;
         self.record.progress.removing = file(self.home, REMOVING)?;

@@ -5,19 +5,12 @@
 
 use rusqlite::Connection;
 
-use crate::columns::{
-    SCHEMA_2_COLUMNS, SCHEMA_3_COLUMNS, SCHEMA_4_COLUMNS, SCHEMA_5_COLUMNS, V2_COLUMNS,
-    V4_WATCHER_COLUMNS, v3_columns, v4_record_columns,
-};
+use crate::columns::{SCHEMA_2_COLUMNS, SCHEMA_3_COLUMNS, SCHEMA_4_COLUMNS, SCHEMA_5_COLUMNS};
 use crate::errors::{Error, Result};
 use crate::journal::{Event, event};
 use crate::machine::vocab::{STATES, TERMINAL};
-use crate::schema::{TABLES_V2, TABLES_V3, TABLES_V4, column_set, table_set, tables};
+use crate::schema::{TABLES_V2, column_set, table_set, tables};
 use crate::value::{execute, integer, marks, words_but};
-
-fn columns_are(connection: &Connection, table: &str, columns: &[&str]) -> Result<bool> {
-    Ok(column_set(connection, table)? == table_set(columns))
-}
 
 /// `_migrate_1_to_2`: the general-recovery columns on a schema-1 database.
 fn migrate_1_to_2(connection: &Connection) -> Result<()> {
@@ -112,12 +105,7 @@ pub fn add_schema_3(connection: &Connection) -> Result<()> {
 
 /// `_migrate_2_to_3`: the journal, the heartbeat and the chains, with their backfills.
 fn migrate_2_to_3(connection: &Connection, now: f64) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V2) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    if !columns_are(connection, "interruptions", V2_COLUMNS)? {
-        return Err(Error::store("Malformed state schema"));
-    }
+    crate::schema::validate_form(connection, 2)?;
     add_schema_3(connection)?;
     execute(
         connection,
@@ -189,23 +177,7 @@ fn migrate_3_to_4(
     clock: &dyn Fn() -> f64,
     migrated_from: i64,
 ) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V3) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    let v3 = v3_columns();
-    let shapes: [(&str, &[&str]); 3] = [
-        ("interruptions", &v3),
-        ("threads", &["thread_id", "enabled"]),
-        (
-            "settings",
-            &["singleton", "enabled", "armed_at", "poll_seconds"],
-        ),
-    ];
-    for (table, columns) in shapes {
-        if !columns_are(connection, table, columns)? {
-            return Err(Error::store("Malformed state schema"));
-        }
-    }
+    crate::schema::validate_form(connection, 3)?;
     add_schema_4(connection)?;
     if migrated_from == 3 {
         let count = integer(connection, "SELECT count(*) FROM interruptions", &[])?;
@@ -243,19 +215,7 @@ fn migrate_4_to_5(
     clock: &dyn Fn() -> f64,
     migrated_from: i64,
 ) -> Result<()> {
-    if tables(connection)? != table_set(TABLES_V4) {
-        return Err(Error::store("Unsupported or malformed state schema"));
-    }
-    let v4 = v4_record_columns();
-    let shapes: [(&str, &[&str]); 2] = [
-        ("interruptions", &v4),
-        ("watcher_status", V4_WATCHER_COLUMNS),
-    ];
-    for (table, columns) in shapes {
-        if !columns_are(connection, table, columns)? {
-            return Err(Error::store("Malformed state schema"));
-        }
-    }
+    crate::schema::validate_form(connection, 4)?;
     add_schema_5(connection)?;
     if migrated_from == 4 {
         let count = integer(connection, "SELECT count(*) FROM interruptions", &[])?;

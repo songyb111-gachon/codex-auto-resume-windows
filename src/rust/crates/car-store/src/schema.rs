@@ -236,17 +236,64 @@ pub fn column_set(connection: &Connection, table: &str) -> rusqlite::Result<BTre
 /// `_validate_schema(connection, newer=...)`: every table exactly as this version makes it - or, in a later
 /// version's state marked readable from this one, holding at least this version's columns, first.
 pub fn validate_schema(connection: &Connection, newer: bool) -> Result<()> {
-    let records = record_columns();
-    let watcher = watcher_columns();
+    shape(connection, SCHEMA_VERSION, newer)
+}
+
+/// The same preconditions apply before migrating a live database and
+/// before accepting a read-only backup. Future readers may allow extensions.
+pub(crate) fn validate_form(connection: &Connection, version: i64) -> Result<()> {
+    let mut expected = table_set(match version {
+        2 => TABLES_V2,
+        3 => TABLES_V3,
+        4..=6 => TABLES_V4,
+        _ => return Err(Error::store("Unsupported or malformed state schema")),
+    });
+    if version == 6 {
+        expected.insert("record_folders".into());
+        if !crate::folders::owners::ours(connection)? {
+            return Err(Error::store("Malformed state schema"));
+        }
+    }
+    if integer(connection, "PRAGMA user_version", &[])? != version
+        || tables(connection)? != expected
+    {
+        return Err(Error::store("Unsupported or malformed state schema"));
+    }
+    shape(connection, version, false)
+}
+
+fn shape(connection: &Connection, version: i64, newer: bool) -> Result<()> {
+    use crate::columns::{V2_COLUMNS, V4_WATCHER_COLUMNS, v3_columns, v4_record_columns};
+    let records = match version {
+        2 => V2_COLUMNS.to_vec(),
+        3 => v3_columns(),
+        4 => v4_record_columns(),
+        _ => record_columns(),
+    };
+    let watcher = match version {
+        3 => V4_WATCHER_COLUMNS[..8].to_vec(),
+        4 => V4_WATCHER_COLUMNS.to_vec(),
+        _ => watcher_columns(),
+    };
+    let (settings, threads) = if version < 4 {
+        (&SETTINGS_COLUMNS[..4], &THREAD_COLUMNS[..2])
+    } else {
+        (SETTINGS_COLUMNS, THREAD_COLUMNS)
+    };
     let expected: [(&str, &[&str], &str); 6] = [
-        ("settings", SETTINGS_COLUMNS, "singleton"),
-        ("threads", THREAD_COLUMNS, "thread_id"),
+        ("settings", settings, "singleton"),
+        ("threads", threads, "thread_id"),
         ("interruptions", &records, "interruption_id"),
         ("events", EVENT_COLUMNS, "event_id"),
         ("watcher_status", &watcher, "singleton"),
         ("notices", NOTICE_COLUMNS, "interruption_id"),
     ];
     for (table, columns, primary_name) in expected {
+        if (version == 2 && !TABLES_V2.contains(&table))
+            || (version == 3 && !TABLES_V3.contains(&table))
+        {
+            continue;
+        }
         let information = table_info(connection, table)?;
         let found: BTreeSet<&str> = if newer {
             information

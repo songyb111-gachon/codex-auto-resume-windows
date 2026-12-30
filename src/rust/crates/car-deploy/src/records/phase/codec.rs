@@ -107,7 +107,7 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
     }
     if let Some(e) = &p.evidence {
         body.push_str(&format!(
-            "proof {} {} {} {} {} {:?} {} {} {} {} {} {} {}\n",
+            "proof {} {} {} {} {} {:?} {} {} {} {} {} {} {} {} {} {}\n",
             e.trees[0],
             e.trees[1],
             e.roots[0],
@@ -120,7 +120,10 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
             e.accounts,
             e.staged,
             e.fresh,
-            e.returning
+            e.returning,
+            e.root,
+            e.manifests[0],
+            e.manifests[1]
         ));
     }
     let mut body = body.into_bytes();
@@ -331,6 +334,8 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
             staged: f.value()?,
             fresh: f.value()?,
             returning: f.value()?,
+            root: f.value()?,
+            manifests: [f.value()?, f.value()?],
         });
     }
     let record = Coordinator { intent, progress };
