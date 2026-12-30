@@ -251,7 +251,13 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
     };
     let home = PathBuf::from(named);
     let Some(script) = copied_script(parent, beside, temp, &home) else {
-        return pc.refuse(&home, named);
+        let code = pc.refuse(&home, named);
+        // The installation went while this copy started, by another copy or by
+        // hand: this one still takes itself away.
+        if ours(beside, temp) {
+            let _ = pc.tidy(beside, temp);
+        }
+        return code;
     };
     pc.wait(parent as u32);
     let code = pc.show(&home, &script);
@@ -365,6 +371,15 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
         ];
         assert_eq!(pc.said, steps);
     }
+    // The installation went before this copy looked, as another uninstall takes it: said, and the copy goes too.
+    fs::remove_file(&script).unwrap();
+    let mut pc = Told::default();
+    assert_eq!(entry(&copied, place, Some(71), &temp.path, &mut pc), 1);
+    assert_eq!(
+        pc.said,
+        [format!("refuse {place} {place}"), format!("tidy {folder}")]
+    );
+    fs::write(&script, b"").unwrap();
     // Anywhere else, it is no copy, and the installation's own program never removes itself.
     let mut pc = Told::default();
     assert_eq!(entry(&exe, place, Some(71), &temp.path, &mut pc), 1);

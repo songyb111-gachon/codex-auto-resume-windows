@@ -19,6 +19,11 @@ pub(super) fn local(path: &Path) -> io::Result<Folder> {
     Folder::open(path)
 }
 
+// Windows itself or an administrator made many a profile's folders.
+pub(super) fn trusted(owner: &str, user: &str) -> bool {
+    [user, "S-1-5-18", "S-1-5-32-544"].contains(&owner)
+}
+
 pub(super) fn choose_root(temp: &Path, personal: impl FnOnce() -> Option<PathBuf>) -> PathBuf {
     if local(temp).is_ok() {
         return temp.to_owned();
@@ -27,7 +32,7 @@ pub(super) fn choose_root(temp: &Path, personal: impl FnOnce() -> Option<PathBuf
         for candidate in [base.join("Temp"), base] {
             if let Ok(pin) = local(&candidate)
                 && let Some(sid) = crate::kernel::user_sid()
-                && crate::acl::security(pin.path()).is_some_and(|acl| acl.owner == sid)
+                && crate::acl::security(pin.path()).is_some_and(|acl| trusted(&acl.owner, &sid))
                 && OpenOptions::new()
                     .access_mode(FILE_ADD_SUBDIRECTORY.0)
                     .custom_flags(OPEN)
@@ -47,16 +52,45 @@ pub(super) fn choose_root(temp: &Path, personal: impl FnOnce() -> Option<PathBuf
 pub(super) fn compatible(path: &Path, source: &mut File) -> io::Result<Pair> {
     check(path.is_absolute())?;
     fs::create_dir(path)?;
-    let folder = OpenOptions::new()
-        .access_mode(FILE_READ_ATTRIBUTES.0 | FILE_LIST_DIRECTORY.0)
-        .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
-        .custom_flags(OPEN)
-        .open(path)?;
+    let made = fill(path, source);
+    if made.is_err() {
+        // Only an empty folder goes this way.
+        let _ = fs::remove_dir(path);
+    }
+    made
+}
+
+fn fill(path: &Path, source: &mut File) -> io::Result<Pair> {
+    // The folder goes with the last handle to it, and only where it is empty.
+    // Until then nobody renames it. Where a share cannot do that, it stays.
+    let hold = |access: u32, more: u32| {
+        OpenOptions::new()
+            .access_mode(FILE_LIST_DIRECTORY.0 | access)
+            .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE).0)
+            .custom_flags(OPEN | more)
+            .open(path)
+    };
+    let folder =
+        hold(ACCESS, FILE_FLAG_DELETE_ON_CLOSE.0).or_else(|_| hold(FILE_READ_ATTRIBUTES.0, 0))?;
     stamp(&folder, true)?;
     let name = path.join(PROGRAM);
-    let mut out = File::create_new(&name)?;
-    io::copy(source, &mut out)?;
-    let image = arm(&out).or_else(|_| attributes(&name))?;
-    check(stamp(&out, false)? == stamp(&image, false)?)?;
-    Ok(Pair { image, folder })
+    let mut out = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .access_mode(GENERIC_WRITE.0 | ACCESS)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(&name)?;
+    let image = io::copy(source, &mut out)
+        .and_then(|_| arm(&out).or_else(|_| attributes(&name)))
+        .and_then(|image| {
+            check(stamp(&out, false)? == stamp(&image, false)?)?;
+            Ok(image)
+        });
+    if image.is_err() {
+        let _ = crate::setup::dispose(&out);
+    }
+    Ok(Pair {
+        image: image?,
+        folder,
+    })
 }

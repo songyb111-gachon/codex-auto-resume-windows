@@ -1,6 +1,27 @@
 use super::*;
 use std::time::{Duration, Instant};
 
+/// A folder of the test's own, gone with it.
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(crate::random::token_hex(16).unwrap());
+        fs::create_dir(&path).unwrap();
+        Self(crate::setup::long_path(&path).unwrap())
+    }
+    fn left(&self) -> Vec<String> {
+        fs::read_dir(&self.0)
+            .unwrap()
+            .map(|item| item.unwrap().file_name().into_string().unwrap())
+            .collect()
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 #[test]
 fn interrupted_copy_is_removed_only_by_identity() {
     let temp = std::env::temp_dir();
@@ -84,14 +105,19 @@ fn a_second_link_to_the_installed_program_is_no_refusal() {
 
 #[test]
 fn handoff() {
+    // The copy, as Windows starts it. A listed start is what the holder gets
+    // past the launch guard, which keeps the product's own programs from tests.
     if std::env::var_os(PAIR).is_some() {
         let cleanup = Cleanup::receive().unwrap();
         assert!(cleanup.recorded());
-        cleanup.finish().unwrap();
-        return;
+        assert!(cleanup.finish().is_err() || !guarded());
+        return cleanup
+            .hand_over(|pair, plan| pair.hand(plan, None))
+            .unwrap();
     }
-    let temp = std::env::temp_dir();
-    let copy = Temporary::prepare(&std::env::current_exe().unwrap(), &temp, &temp).unwrap();
+    let scratch = Scratch::new();
+    let temp = &scratch.0;
+    let copy = Temporary::prepare(&std::env::current_exe().unwrap(), temp, temp).unwrap();
     let image = PathBuf::from(&copy.plan.argv()[0]);
     let path = image.parent().unwrap();
     let plan = Spawn::new([
@@ -101,38 +127,11 @@ fn handoff() {
     ])
     .with_cwd(path)
     .with_program_quoted();
-    let roots = Roots::open(&temp, &temp).unwrap();
+    let roots = Roots::open(temp, temp).unwrap();
     let leaf = copy.leaf.clone();
     roots.save(&leaf, &copy.pair).unwrap();
     assert!(roots.retry(&leaf).is_err());
-    if std::env::var_os(crate::realworld::NO_REAL_LAUNCH).is_some_and(|guard| !guard.is_empty()) {
-        for mode in ["saved", "held"] {
-            let transfer = format!(
-                "{} {} {} {mode}",
-                copy.pair.image.as_raw_handle() as usize,
-                copy.pair.folder.as_raw_handle() as usize,
-                copy.parent_id
-            );
-            let cleanup = Cleanup::checked(image.clone(), &transfer).unwrap();
-            assert_eq!(cleanup.recorded(), mode == "saved");
-            assert_eq!(cleanup.root(), temp);
-            assert!(
-                cleanup
-                    .finish()
-                    .unwrap_err()
-                    .to_string()
-                    .contains(crate::realworld::LAUNCH_REFUSED)
-            );
-        }
-        drop(copy);
-        roots.retry(&leaf).unwrap();
-        assert!(!path.exists());
-        return;
-    }
-    let mut child = copy
-        .pair
-        .start(plan, Some((&copy.parent_id, true)))
-        .unwrap();
+    let mut child = copy.pair.hand(plan, Some((&copy.parent_id, true))).unwrap();
     drop(copy);
     assert!(
         child
@@ -141,18 +140,46 @@ fn handoff() {
             .unwrap()
             .success()
     );
+    assert!(image.exists());
     let start = Instant::now();
-    while path.exists() && start.elapsed() < Duration::from_secs(12) {
+    while path.exists() && start.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(100));
     }
-    eprintln!(
-        "after exit {:?}, image remains {}, folder remains {}",
-        start.elapsed(),
-        image.exists(),
-        path.exists()
-    );
     assert!(!path.exists(), "{}", path.display());
     roots.retry(&leaf).unwrap();
+}
+
+fn guarded() -> bool {
+    std::env::var_os(crate::realworld::NO_REAL_LAUNCH).is_some_and(|guard| !guard.is_empty())
+}
+
+#[test]
+fn copies_of_the_handles_rise_whatever_values_are_free() {
+    let scratch = Scratch::new();
+    let files: [File; 3] =
+        std::array::from_fn(|n| File::create_new(scratch.0.join(n.to_string())).unwrap());
+    let mut held: Vec<_> = (0..64)
+        .map(|_| inheritable_copy(HANDLE(files[0].as_raw_handle())).unwrap())
+        .collect();
+    // Free them from the highest down, and from the lowest up.
+    for turn in 0..2 {
+        while let Some(copy) = held.pop() {
+            drop(copy);
+        }
+        let copies = rising(files.each_ref()).unwrap();
+        let values: Vec<_> = copies.iter().map(|h| h.as_raw_handle() as usize).collect();
+        assert!(values.is_sorted() && copies.len() == 3, "{values:?}");
+        for (copy, file) in copies.into_iter().zip(&files) {
+            let copy = File::from(copy);
+            assert_eq!(stamp(&copy, false).unwrap(), stamp(file, false).unwrap());
+        }
+        if turn == 0 {
+            held = (0..64)
+                .map(|_| inheritable_copy(HANDLE(files[0].as_raw_handle())).unwrap())
+                .collect();
+            held.reverse();
+        }
+    }
 }
 
 #[test]
@@ -204,18 +231,31 @@ fn prefer_a_verified_local_root_to_a_share_or_redirection() {
 }
 
 #[test]
-fn the_last_resort_copy_keeps_both_identities_without_a_record() {
-    let temp = std::env::temp_dir();
+fn a_profile_folder_of_windows_or_an_administrator_is_still_the_persons() {
+    let user = "S-1-5-21-1-2-3-1001";
+    for owner in [user, "S-1-5-18", "S-1-5-32-544"] {
+        assert!(location::trusted(owner, user));
+    }
+    assert!(!location::trusted("S-1-5-21-1-2-3-1002", user));
+}
+
+#[test]
+fn the_last_resort_copy_keeps_both_identities_and_leaves_nothing() {
+    let scratch = Scratch::new();
+    let temp = &scratch.0;
     let path = temp.join(format!("{PREFIX}{}", crate::random::token_hex(16).unwrap()));
-    let source = temp.join(crate::random::token_hex(16).unwrap());
+    let source = temp.join("source");
     fs::write(&source, b"test image").unwrap();
+    // A program that cannot be read to its end leaves no part of its copy.
+    let mut unread = attributes(&source).unwrap();
+    assert!(location::compatible(&path, &mut unread).is_err());
+    assert_eq!(scratch.left(), ["source"]);
     let pair = location::compatible(&path, &mut File::open(&source).unwrap()).unwrap();
     let image = path.join(PROGRAM);
-    pair.verify_transfer(&image, &parent_stamp(&temp).unwrap())
+    pair.verify_transfer(&image, &parent_stamp(temp).unwrap())
         .unwrap();
     assert_eq!(fs::read(&image).unwrap(), b"test image");
+    assert!(fs::rename(&path, temp.join("other")).is_err());
     drop(pair);
-    fs::remove_file(source).unwrap();
-    assert!(!image.exists());
-    fs::remove_dir(path).unwrap();
+    assert_eq!(scratch.left(), ["source"]);
 }

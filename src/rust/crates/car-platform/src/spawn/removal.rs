@@ -3,7 +3,10 @@ use super::{Child, Spawn, SystemStarter, inheritable_copy, nt};
 use std::{
     fs::{self, File, OpenOptions},
     io,
-    os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+    os::windows::{
+        fs::OpenOptionsExt,
+        io::{AsRawHandle, OwnedHandle},
+    },
     path::Path,
 };
 use windows::Win32::Foundation::HANDLE;
@@ -109,6 +112,28 @@ fn arm(file: &File) -> io::Result<File> {
     }
 }
 
+// Windows closes an ended process's handles from the lowest value up, and a
+// folder goes only when it is empty. Give the copies rising values, so that
+// the image goes before its folder whatever values were free.
+fn rising<const N: usize>(files: [&File; N]) -> io::Result<Vec<OwnedHandle>> {
+    let mut passed = Vec::new();
+    let mut copies: Vec<OwnedHandle> = Vec::new();
+    for file in files {
+        loop {
+            let copy = inheritable_copy(HANDLE(file.as_raw_handle()))?;
+            if copies
+                .last()
+                .is_none_or(|last| last.as_raw_handle() < copy.as_raw_handle())
+            {
+                copies.push(copy);
+                break;
+            }
+            passed.push(copy); // Held, so that its value is not given again.
+        }
+    }
+    Ok(copies)
+}
+
 fn stamp(file: &File, dir: bool) -> io::Result<String> {
     let meta = file.metadata()?;
     let info = crate::files::inspect_handle(file).ok_or(ErrorKind::InvalidData)?;
@@ -162,27 +187,29 @@ impl Pair {
         ))
     }
 
-    fn hold(&self) -> io::Result<Child> {
+    // It outlives this program by some seconds: until then the image is in use
+    // and cannot go.
+    fn holder() -> io::Result<Spawn> {
         let system = crate::setup::system_directory()?;
         let program = system.join("ping.exe");
-        let plan = Spawn::new([
+        Ok(Spawn::new([
             program.to_str().ok_or(io::ErrorKind::InvalidData)?,
             "-n",
-            "4",
+            "11",
             "127.0.0.1",
         ])
         .with_program_quoted()
-        .with_cwd(&system);
-        self.start(plan, None)
+        .with_cwd(&system))
     }
 
-    fn start(&self, mut plan: Spawn, forward: Option<(&str, bool)>) -> io::Result<Child> {
+    fn start(&self, plan: Spawn, forward: Option<(&str, bool)>) -> io::Result<Child> {
         super::launch_guard(plan.argv()).map_err(io::Error::other)?;
-        let copies = [
-            inheritable_copy(HANDLE(self.image.as_raw_handle()))?,
-            inheritable_copy(HANDLE(self.folder.as_raw_handle()))?,
-        ];
-        let handles = copies.each_ref().map(|h| HANDLE(h.as_raw_handle()));
+        self.hand(plan, forward)
+    }
+
+    fn hand(&self, mut plan: Spawn, forward: Option<(&str, bool)>) -> io::Result<Child> {
+        let copies = rising([&self.image, &self.folder])?;
+        let handles: Vec<_> = copies.iter().map(|h| HANDLE(h.as_raw_handle())).collect();
         let mut env: Vec<_> = std::env::vars_os()
             .filter(|(k, _)| !k.eq_ignore_ascii_case(PAIR))
             .collect();
@@ -522,8 +549,12 @@ impl Cleanup {
     }
 
     pub fn finish(&self) -> io::Result<()> {
+        self.hand_over(|pair, plan| pair.start(plan, None))
+    }
+
+    fn hand_over(&self, hold: impl FnOnce(&Pair, Spawn) -> io::Result<Child>) -> io::Result<()> {
         self.pair.verify_transfer(&self.image, &self.parent)?;
-        self.pair.hold().map(drop)
+        hold(&self.pair, Pair::holder()?).map(drop)
     }
 }
 
