@@ -270,6 +270,10 @@ impl Drop for Items<'_> {
 }
 #[path = "r6_seam_panics/scheduler.rs"]
 mod scheduler;
+#[path = "r6_seam_panics/sending.rs"]
+mod sending;
+#[path = "r6_seam_panics/source.rs"]
+mod source;
 #[path = "r6_seam_panics/store.rs"]
 mod store;
 
@@ -489,6 +493,18 @@ fn failed_batches_resume_at_the_current_id_and_never_replay() {
             }
         };
         assert_eq!(answers, expected);
+        assert_eq!(calls.borrow().join(" "), order);
+        calls.take();
+        assert!(source.try_projections(&[]).next().is_none());
+        let mut typed = source.try_projections(&ids);
+        assert!(calls.borrow().is_empty());
+        let observed: Vec<_> = typed
+            .by_ref()
+            .map(|answer| answer.err().map(|e| e.class()))
+            .collect();
+        assert!(typed.next().is_none());
+        drop(typed);
+        assert_eq!(observed, expected);
         assert_eq!(calls.borrow().join(" "), order);
     }
 }

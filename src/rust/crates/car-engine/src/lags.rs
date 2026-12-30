@@ -2,10 +2,16 @@
 //! recovery. They answer different questions about the same conversation.
 use std::collections::HashMap;
 
-use car_machine::json::{Map, Value};
+use car_machine::domain::record::{Record, RecordRef};
+use car_machine::json::{
+    Map,
+    Value::{self, Bool},
+};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
+use car_scheduler::TurnRow;
 
-use crate::py::get;
+use crate::py::{get, truthy};
 
 /// How many conversations seen behind their rollout are remembered.
 const LAGS_KEPT: usize = 512;
@@ -37,11 +43,11 @@ impl Lags {
         found: &Py<Map>,
         clock: &dyn Fn() -> f64,
     ) -> Option<bool> {
-        if matches!(found, Ok(row) if matches!(get(row, "table"), Value::Bool(false))) {
+        if matches!(found, Ok(row) if matches!(get(row, "table"), Bool(false))) {
             return None;
         }
         let now = clock();
-        if matches!(found, Ok(row) if matches!(get(row, "fresh"), Value::Bool(true))) {
+        if matches!(found, Ok(row) if matches!(get(row, "fresh"), Bool(true))) {
             if self.since.remove(thread_id).is_some() {
                 self.forget_lags(now);
             }
@@ -95,6 +101,149 @@ impl Lags {
         }
     }
 }
+
+/// Each source answer owns its original ordered columns, including unfamiliar ones.
+macro_rules! answers {
+    ($($name:ident),+) => {$(
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct $name(Record);
+        impl $name {
+            pub fn from_row(row: crate::Row) -> Self {
+                Self(Record::from_row(row))
+            }
+            pub fn as_value(&self) -> &Value { self.0.as_value() }
+            pub fn as_ref(&self) -> RecordRef<'_> { self.0.as_ref() }
+            pub fn into_row(self) -> crate::Row { self.0.into_row() }
+        }
+    )+};
+}
+answers!(
+    Projection,
+    Progress,
+    PassedOver,
+    ResetHint,
+    FailureSnapshot,
+    TurnObservation,
+    MarkerPresence,
+    TaskFacts,
+    Activity
+);
+
+#[derive(Debug, PartialEq)]
+pub enum History<T> {
+    NotYetCreated,
+    Present(T),
+}
+
+impl Projection {
+    pub fn fresh_for_launch(&self) -> bool {
+        !matches!(self.0.field("table"), Bool(false)) && matches!(self.0.field("fresh"), Bool(true))
+    }
+}
+
+impl MarkerPresence {
+    pub fn clear_for_launch(&self) -> bool {
+        !truthy(self.0.field("history")) && !truthy(self.0.field("queue"))
+    }
+}
+
+pub type FailureHistory = History<Vec<TurnRow>>;
+
+impl FailureHistory {
+    pub fn from_read(answer: Result<Vec<crate::Row>, Fault>) -> Result<Self, Fault> {
+        match answer {
+            Err(fault) if fault.class() == "HistoryNotYet" => Ok(Self::NotYetCreated),
+            rows => rows.map(|rows| Self::Present(turns(rows))),
+        }
+    }
+}
+
+pub(crate) fn turns(rows: Vec<crate::Row>) -> Vec<TurnRow> {
+    rows.into_iter().map(TurnRow::from_row).collect()
+}
+
+pub type Readings<'a> = Box<dyn Iterator<Item = Result<Projection, Fault>> + 'a>;
+
+// Keep the default call and its panic boundary on the same signature.
+macro_rules! readings {
+    ($implement:ident) => {
+        $implement! {
+            projection, try_projection(thread: &str) -> Projection = Projection::from_row;
+            latest, try_latest(thread: &str) -> Option<TurnRow> = |r| r.map(TurnRow::from_row);
+            progress, try_progress(thread: &str, after: &Value) -> Progress = Progress::from_row;
+            passed_over, try_passed_over(since: f64, before: f64, known: &BTreeSet<String>) -> PassedOver =
+                PassedOver::from_row;
+            passed_over_remembered, try_passed_over_remembered(since: f64, before: f64, known: &BTreeSet<String>) -> PassedOver =
+                PassedOver::from_row;
+            reset_hint, try_reset_hint(thread: &str, turn: &str) -> ResetHint = ResetHint::from_row;
+            failure_snapshot, try_failure_snapshot(thread: &str, turn: &str) -> FailureSnapshot = FailureSnapshot::from_row;
+            turn_observation, try_turn_observation(thread: &str, turn: &str, marker: &str) -> TurnObservation =
+                TurnObservation::from_row;
+            marker_presence, try_marker_presence(thread: &str, marker: &str) -> MarkerPresence = MarkerPresence::from_row;
+            task_facts, try_task_facts(thread: &str, fingerprint: bool, tokens: bool) -> TaskFacts = TaskFacts::from_row;
+            stalled_turns, try_stalled_turns(since: f64, quiet: f64, now: f64) -> Vec<TurnRow> = $crate::lags::turns;
+            activity, try_activity(threads: &[String], now: f64, booted: &Value) -> Activity = Activity::from_row;
+            turn_markers, try_turn_markers(thread: &str, turn: &str, markers: &[String]) -> Vec<String> =
+                std::convert::identity;
+            turn_progress, try_turn_progress(thread: &str, turn: &str) -> Option<bool> = std::convert::identity;
+            project_key, try_project_key(thread: &str) -> Option<String> = std::convert::identity;
+            newer_than_engine, try_newer_than_engine(thread: &str, kinds: &BTreeSet<String>, version: &Value) -> bool =
+                std::convert::identity;
+            taken, try_taken(thread: &str, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) -> bool =
+                std::convert::identity;
+        }
+    };
+}
+pub(crate) use readings;
+
+macro_rules! defaults {
+    ($($old:ident,$typed:ident($($arg:ident:$ty:ty),*) -> $out:ty = $convert:expr;)+) => {$(
+        fn $typed(&self, $($arg:$ty),*) -> Result<$out, Fault>{
+            self.$old($($arg),*).map($convert).map_err(Fault::from_class)
+        }
+    )+};
+}
+pub(crate) use defaults;
+
+macro_rules! source_methods {
+    () => {
+        crate::lags::readings!(defaults);
+        fn try_projections<'a>(&'a self, ids: &'a [String]) -> Readings<'a> {
+            Box::new(
+                self.projections(ids)
+                    .map(|r| r.map(Projection::from_row).map_err(Fault::from_class)),
+            )
+        }
+        fn try_latest_failures(
+            &self,
+            since: f64,
+            needs: &[&str],
+            admissible: bool,
+            shapes: bool,
+        ) -> Result<FailureHistory, Fault> {
+            FailureHistory::from_read(
+                self.latest_failures(since, needs, admissible, shapes)
+                    .map_err(Fault::from_class),
+            )
+        }
+        fn try_detect(&self, row: &TurnRow) -> Result<Option<Detection>, Fault> {
+            self.detect(row.as_value())
+                .map(|r| r.map(Detection::from_row))
+                .map_err(Fault::from_class)
+        }
+        fn try_admissible(&self, row: &TurnRow) -> Result<Option<Detection>, Fault> {
+            self.admissible(row.as_value())
+                .map(|r| r.map(Detection::from_row))
+                .map_err(Fault::from_class)
+        }
+        fn try_needing(&self, row: &TurnRow, kinds: &[&str]) -> Result<Option<Detection>, Fault> {
+            self.needing(row.as_value(), kinds)
+                .map(|r| r.map(Detection::from_row))
+                .map_err(Fault::from_class)
+        }
+    };
+}
+pub(crate) use source_methods;
 
 #[cfg(test)]
 mod tests {

@@ -15,6 +15,9 @@ struct MeasurementGuard;
 
 impl LaunchGuard for MeasurementGuard {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.try_enter(body).map_err(|e| e.class())
+    }
+    fn try_enter(&self, body: crate::seam::GuardBody<'_, bool>) -> crate::seam::GuardReply {
         Ok(body(true))
     }
 }

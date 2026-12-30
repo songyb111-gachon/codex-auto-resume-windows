@@ -23,9 +23,16 @@
 
 use std::collections::BTreeSet;
 
-use crate::caught::scalar_defaults;
+use crate::caught::{
+    attributes, backend_methods, delegate, scalar_defaults, shared_attributes, shared_calls,
+};
+use crate::lags::defaults;
+pub use crate::lags::{
+    Activity, FailureHistory, FailureSnapshot, History, MarkerPresence, PassedOver, Progress,
+    Projection, Readings, ResetHint, TaskFacts, TurnObservation,
+};
 use car_machine::domain::record::{Record, RecordRef};
-use car_machine::domain::usage::UsageRequests;
+use car_machine::domain::usage::{UsageReply, UsageRequests};
 use car_machine::json::{
     Map, Str,
     Value::{self, Null},
@@ -34,6 +41,7 @@ use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{Limits, Vector};
 use car_policy::plug::{Guarded, Point};
+use car_scheduler::TurnRow;
 
 pub use car_scheduler::{Correlate, Row, SessionSettings, Withdrawn};
 
@@ -474,6 +482,7 @@ pub type Projections<'a> = Box<dyn Iterator<Item = Py<Map>> + 'a>;
 
 /// The engine's reader of Codex: `LocalSource`'s methods the engine calls, beyond the watch's.
 pub trait Source: car_scheduler::Source {
+    crate::lags::source_methods!();
     /// One reading per conversation, in order, for the tick's first look.
     /// A final check before a send always uses a new scalar reading.
     fn projections<'a>(&'a self, thread_ids: &'a [String]) -> Projections<'a> {
@@ -504,16 +513,9 @@ pub trait Source: car_scheduler::Source {
         self.passed_over(since, before, known)
     }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
-    /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
-    /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
-    /// stand-ins) answers the unknown hint (car-codex's `payload::unknown_reset()`), so nothing is ever corroborated
-    /// there and its traces stay v0.6.26's. No default: the hint is car-codex's value, which the engine does not name
-    /// (B17), so each source answers it (seat intodev).
+    /// A source without rollouts returns the unknown hint.
     fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
-    /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
-    /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
-    /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
-    /// read exactly (`latest_failures(since)`, the tag's test_needs_you, test_plug_points and test_engine test_06).
+    /// Only ask for additional failure shapes when the source can corroborate them.
     fn corroborates(&self) -> bool {
         false
     }
@@ -561,6 +563,9 @@ pub trait LaunchGuard {
         true
     }
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value>;
+    fn try_enter(&self, body: GuardBody<'_, bool>) -> GuardReply {
+        self.enter(body).map_err(Fault::from_class)
+    }
     /// The record whose `store.submission_guard(key)` this is, where there is one: what a backend that is handed the
     /// reference's own guard object (the scenario proxy's, asked back over a pipe) builds it from.
     fn key(&self) -> Option<&str> {
@@ -572,6 +577,23 @@ pub trait LaunchGuard {
 /// (`codex/transport.py` `Backend`, S3.3's). The defaults are what `getattr(backend, name, default)` reads of a backend
 /// without that attribute.
 pub trait Backend {
+    backend_methods!(scalar_defaults);
+    scalar_defaults! {
+        send, try_send(thread: &str, prompt: &Str, guard: &dyn LaunchGuard) -> Value;
+    }
+    fn try_usage(&self) -> Result<UsageReply, Fault> {
+        self.usage().map(UsageReply).map_err(Fault::from_class)
+    }
+    fn try_holder(&self, id: &str) -> Option<GuardReply> {
+        self.holder(id).map(|r| r.map_err(Fault::from_class))
+    }
+    fn try_worker_send(&self) -> Option<TryWorkerSend> {
+        let send = self.worker_send()?;
+        Some(std::sync::Arc::new(move |id, prompt, guard| {
+            send(id, prompt, guard).map_err(Fault::from_class)
+        }))
+    }
+
     /// `app_identity()`: the app's process identity, or `None` (`Value::Null`).
     fn app_identity(&self) -> Py<Value>;
     /// A home may need its own writer lock to establish which app serves it.
@@ -622,56 +644,30 @@ pub trait Backend {
     }
 }
 
-/// The backend's send as a worker calls it: `send(thread_id, prompt, launch_guard=...)`.
-pub type WorkerSend =
-    std::sync::Arc<dyn Fn(&str, &Str, &dyn LaunchGuard) -> Py<Value> + Send + Sync>;
-
-/// One backend held by the engine and by whoever built it (the watcher's App keeps `self._backend` beside the engine
-/// that drives it: the evaluator, the layout watch and `engine_moved` read the same object).
+// Keep the shared backend's existing queue_ready default.
 impl<T: Backend + ?Sized> Backend for std::sync::Arc<T> {
-    fn app_identity(&self) -> Py<Value> {
-        (**self).app_identity()
+    attributes!(shared_attributes);
+    backend_methods!(shared_calls);
+    fn send(&self, thread: &str, prompt: &Str, guard: &dyn LaunchGuard) -> Py<Value> {
+        (**self).send(thread, prompt, guard)
     }
-    fn app_for_thread(&self, thread_id: &str) -> Py<Value> {
-        (**self).app_for_thread(thread_id)
-    }
-    fn loaded(&self, thread_id: &str, app_identity: &Value) -> Py<Value> {
-        (**self).loaded(thread_id, app_identity)
-    }
-    fn usage(&self) -> Py<Value> {
-        (**self).usage()
-    }
-    fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        (**self).send(thread_id, prompt, launch_guard)
-    }
-    fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
-        (**self).delete_queue(thread_id, queue_id)
-    }
-    fn app_look(&self) -> Value {
-        (**self).app_look()
-    }
-    fn app_unmatched_reason(&self) -> Value {
-        (**self).app_unmatched_reason()
-    }
-    fn protocol_results(&self) -> Value {
-        (**self).protocol_results()
-    }
-    fn session_holder(&self) -> Value {
-        (**self).session_holder()
-    }
-    fn engine_version(&self) -> Value {
-        (**self).engine_version()
-    }
-    fn holder(&self, thread_id: &str) -> Option<Py<Value>> {
-        (**self).holder(thread_id)
-    }
-    fn worker_send(&self) -> Option<WorkerSend> {
-        (**self).worker_send()
+    delegate! {
+        fn try_send(thread: &str, prompt: &Str, guard: &dyn LaunchGuard) -> GuardReply;
+        fn usage() -> Py<Value>;
+        fn try_usage() -> Result<UsageReply, Fault>;
+        fn holder(thread: &str) -> Option<Py<Value>>;
+        fn try_holder(thread: &str) -> Option<GuardReply>;
+        fn worker_send() -> Option<WorkerSend>;
+        fn try_worker_send() -> Option<TryWorkerSend>;
     }
 }
 
+pub use crate::caught::{Preparation, TryWorkerSend, WordRead, WorkerSend};
+
 /// A person's words for this time (`control/oncewords.py`'s `OnceWords`).
 pub trait OnceWords {
+    crate::caught::word_methods!();
+
     fn words(&self, interruption_id: &str) -> Py<Value>;
     fn preparing(
         &self,

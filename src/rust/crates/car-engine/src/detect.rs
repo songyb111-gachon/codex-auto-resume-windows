@@ -280,13 +280,17 @@ impl Engine {
             || self.managed.disable_auto_resume;
         // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
         let shapes = asking || corroborates;
-        let mut found = match self.source.latest_failures(since, &wanted, asking, shapes) {
-            Ok(found) => found,
-            // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
-            // one it saves - has nothing to detect yet: a detection that read nothing, not one that could not read.
-            Err("HistoryNotYet") => return Ok(()),
-            Err(error) => return Err(error),
+        let history = self
+            .source
+            .try_latest_failures(since, &wanted, asking, shapes)
+            .map_err(|e| e.class())?;
+        let crate::seam::History::Present(turns) = history else {
+            return Ok(());
         };
+        let mut found: Vec<_> = turns
+            .into_iter()
+            .map(car_scheduler::TurnRow::into_row)
+            .collect();
         for raw in found.iter_mut() {
             let shape = raw.shift_remove("shape").unwrap_or(Value::Null);
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));

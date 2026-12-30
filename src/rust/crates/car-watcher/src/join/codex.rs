@@ -22,16 +22,42 @@
 //! lock, so the send is car-codex's `send_within`, whose scope is that guard: the process is started inside the body.
 
 use std::collections::BTreeSet;
+use std::convert::identity;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use car_codex::source::LocalSource;
 use car_codex::transport::{Backend as Codex, Raised};
-use car_engine::seam::{Backend, LaunchGuard, Source, WorkerSend};
+use car_engine::seam::{
+    Activity, Backend, FailureHistory, FailureSnapshot, GuardReply, History, LaunchGuard,
+    MarkerPresence, PassedOver, Progress, Projection, Readings, ResetHint, Source, TaskFacts,
+    TryWorkerSend, TurnObservation, WorkerSend,
+};
+use car_machine::domain::usage::UsageReply;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
+use car_scheduler::{MarkerRow, QueueRow, Row, TurnRow};
 
-fn codex<T>(found: car_codex::errors::Result<T>) -> Py<T> {
-    found.map_err(|error| error.class())
+fn diagnostic(error: car_codex::errors::Error) -> Fault {
+    let class = error.class();
+    match error {
+        car_codex::errors::Error::Source(source) => Fault::of(class, source.0),
+        other => Fault::of(class, other.message()),
+    }
+}
+
+// Keep the two surfaces on one native call, including each read's argument order.
+macro_rules! reads {
+    ($(fn $old:ident,$typed:ident($($arg:ident:$ty:ty),*) -> $raw:ty, $out:ty =
+        |$db:ident| $call:expr, $wrap:expr, $unwrap:expr;)+) => {$(
+        fn $old(&self,$($arg:$ty),*) -> Py<$raw>{
+            self.$typed($($arg),*).map($unwrap).map_err(|e|e.class())
+        }
+        fn $typed(&self, $($arg:$ty),*) -> Result<$out, Fault>{
+            let $db=&self.0;
+            $call.map($wrap).map_err(diagnostic)
+        }
+    )+};
 }
 
 fn set(words: &[&str]) -> BTreeSet<String> {
@@ -45,151 +71,116 @@ impl car_scheduler::Source for CodexSource {
     fn queue_fingerprints(&self) -> bool {
         true
     }
-    fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::marker_rows(&self.0, thread_id, marker))
+    reads! {
+        fn marker_rows, try_marker_rows(thread: &str, marker: &str) -> Vec<Row>, Vec<MarkerRow> =
+            |db| db.marker_rows(thread, marker),
+                |rows| rows.into_iter().map(MarkerRow::from_row).collect(),
+                |rows| rows.into_iter().map(MarkerRow::into_row).collect();
+        fn queued_rows, try_queued_rows(thread: &str, marker: &str) -> Vec<Row>, Vec<QueueRow> =
+            |db| db.queued_fingerprints(thread, marker),
+                |rows| rows.into_iter().map(QueueRow::from_row).collect(),
+                |rows| rows.into_iter().map(QueueRow::into_row).collect();
+        fn queue_row, try_queue_row(thread: &str, id: &str, marker: &str) -> Row, QueueRow =
+            |db| db.queue_row(thread, id, marker), QueueRow::from_row, QueueRow::into_row;
+        fn later_turns, try_later_turns(thread: &str, after: &Value, marker: &str) -> Vec<Row>, Vec<TurnRow> =
+            |db| db.later_turns(thread, after, marker), turns, columns;
+        fn foreign_queued, try_foreign_queued(thread: &str, marker: &str) -> i64, i64 =
+            |db| db.foreign_queued(thread, marker), identity, identity;
     }
-    fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::queued_fingerprints(&self.0, thread_id, marker))
-    }
-    fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::queue_row(&self.0, thread_id, queue_id, marker))
-    }
-    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
-        codex(LocalSource::later_turns(
-            &self.0,
-            thread_id,
-            after_ordinal,
-            marker,
-        ))
-    }
-    fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64> {
-        codex(LocalSource::foreign_queued(&self.0, thread_id, marker))
-    }
+}
+fn turns(rows: Vec<Row>) -> Vec<TurnRow> {
+    rows.into_iter().map(TurnRow::from_row).collect()
+}
+fn columns(rows: Vec<TurnRow>) -> Vec<Row> {
+    rows.into_iter().map(TurnRow::into_row).collect()
 }
 
 impl Source for CodexSource {
-    fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
-        codex(LocalSource::latest(&self.0, thread_id))
+    reads! {
+        fn projection, try_projection(thread: &str) -> Row, Projection =
+            |db| db.projection(thread), Projection::from_row, Projection::into_row;
+        fn latest, try_latest(thread: &str) -> Option<Row>, Option<TurnRow> =
+            |db| db.latest(thread), |row| row.map(TurnRow::from_row), |row| row.map(TurnRow::into_row);
+        fn progress, try_progress(thread: &str, after: &Value) -> Row, Progress =
+            |db| db.progress(thread, after), Progress::from_row, Progress::into_row;
+        fn passed_over, try_passed_over(since: f64, before: f64, known: &BTreeSet<String>) -> Row, PassedOver =
+            |db| db.passed_over(&Value::Float(since), &Value::Float(before), false, known, None, None),
+                PassedOver::from_row, PassedOver::into_row;
+        fn passed_over_remembered, try_passed_over_remembered(since: f64, before: f64, known: &BTreeSet<String>) -> Row, PassedOver =
+            |db| db.watch_skips(&Value::Float(since), &Value::Float(before), known), PassedOver::from_row, PassedOver::into_row;
+        fn reset_hint, try_reset_hint(thread: &str, turn: &str) -> Row, ResetHint =
+            |db| db.reset_hint(thread, turn), ResetHint::from_row, ResetHint::into_row;
+        fn failure_snapshot, try_failure_snapshot(thread: &str, turn: &str) -> Row, FailureSnapshot =
+            |db| db.failure_snapshot(thread, turn), FailureSnapshot::from_row, FailureSnapshot::into_row;
+        fn turn_markers, try_turn_markers(thread: &str, turn: &str, markers: &[String]) -> Vec<String>, Vec<String> =
+            |db| db.turn_markers(thread, turn, markers), identity, identity;
+        fn turn_progress, try_turn_progress(thread: &str, turn: &str) -> Option<bool>, Option<bool> =
+            |db| db.turn_progress(thread, turn), identity, identity;
+        fn turn_observation, try_turn_observation(thread: &str, turn: &str, marker: &str) -> Row, TurnObservation =
+            |db| db.turn_observation(thread, turn, marker), TurnObservation::from_row, TurnObservation::into_row;
+        fn marker_presence, try_marker_presence(thread: &str, marker: &str) -> Row, MarkerPresence =
+            |db| db.marker_presence(thread, marker), MarkerPresence::from_row, MarkerPresence::into_row;
+        fn project_key, try_project_key(thread: &str) -> Option<String>, Option<String> =
+            |db| db.project_key(thread), identity, identity;
+        fn task_facts, try_task_facts(thread: &str, fingerprint: bool, tokens: bool) -> Row, TaskFacts =
+            |db| db.task_facts(thread, fingerprint, tokens), TaskFacts::from_row, TaskFacts::into_row;
+        fn stalled_turns, try_stalled_turns(since: f64, quiet: f64, now: f64) -> Vec<Row>, Vec<TurnRow> =
+            |db| db.stalled_turns(&Value::Float(since), &Value::Float(quiet), &Value::Float(now)), turns, columns;
+        fn activity, try_activity(threads: &[String], now: f64, booted: &Value) -> Row, Activity =
+            |db| db.activity(threads, &Value::Float(now), &Value::Float(3600.0), booted), Activity::from_row, Activity::into_row;
+        fn newer_than_engine, try_newer_than_engine(thread: &str, kinds: &BTreeSet<String>, version: &Value) -> bool, bool =
+            |db| db.newer_than_engine(thread, kinds, version), identity, identity;
+        fn taken, try_taken(thread: &str, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) -> bool, bool =
+            |db| db.taken(thread, kinds, Some(widened)), identity, identity;
     }
+
     fn gone(&self, thread_id: &str) -> Option<bool> {
-        LocalSource::gone(&self.0, thread_id).ok()
-    }
-    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
-        codex(LocalSource::progress(&self.0, thread_id, after_ordinal))
-    }
-    fn latest_failures(
-        &self,
-        since: f64,
-        needs_you: &[&str],
-        admissible: bool,
-        shapes: bool,
-    ) -> Py<Vec<Map>> {
-        codex(LocalSource::latest_failures(
-            &self.0,
-            &Value::Float(since),
-            &set(needs_you),
-            admissible,
-            shapes,
-        ))
-    }
-    fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
-        codex(LocalSource::passed_over(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(before),
-            false,
-            known,
-            None,
-            None,
-        ))
-    }
-    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
-        codex(LocalSource::watch_skips(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(before),
-            known,
-        ))
-    }
-    fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
-        codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
-    }
-    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
-        codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
+        self.0.gone(thread_id).ok()
     }
     fn corroborates(&self) -> bool {
         true
     }
-    fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
-        codex(LocalSource::turn_markers(
-            &self.0, thread_id, turn_id, markers,
-        ))
+
+    fn latest_failures(
+        &self,
+        since: f64,
+        needs: &[&str],
+        admissible: bool,
+        shapes: bool,
+    ) -> Py<Vec<Row>> {
+        match self
+            .try_latest_failures(since, needs, admissible, shapes)
+            .map_err(|e| e.class())?
+        {
+            History::Present(rows) => Ok(columns(rows)),
+            History::NotYetCreated => Err("HistoryNotYet"),
+        }
     }
-    fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>> {
-        codex(LocalSource::turn_progress(&self.0, thread_id, turn_id))
-    }
-    fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::turn_observation(
-            &self.0, thread_id, turn_id, marker,
-        ))
-    }
-    fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map> {
-        codex(LocalSource::marker_presence(&self.0, thread_id, marker))
+    fn try_latest_failures(
+        &self,
+        since: f64,
+        needs: &[&str],
+        admissible: bool,
+        shapes: bool,
+    ) -> Result<FailureHistory, Fault> {
+        FailureHistory::from_read(
+            self.0
+                .latest_failures(&Value::Float(since), &set(needs), admissible, shapes)
+                .map_err(diagnostic),
+        )
     }
     fn projections<'a>(&'a self, ids: &'a [String]) -> car_engine::Projections<'a> {
-        Box::new(self.0.projections(ids).map(codex))
+        Box::new(
+            self.try_projections(ids)
+                .map(|r| r.map(Projection::into_row).map_err(|e| e.class())),
+        )
     }
-    fn projection(&self, thread_id: &str) -> Py<Map> {
-        codex(LocalSource::projection(&self.0, thread_id))
-    }
-    fn project_key(&self, thread_id: &str) -> Py<Option<String>> {
-        codex(LocalSource::project_key(&self.0, thread_id))
-    }
-    fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Py<Map> {
-        codex(LocalSource::task_facts(
-            &self.0,
-            thread_id,
-            fingerprint,
-            tokens,
-        ))
-    }
-    fn stalled_turns(&self, since: f64, quiet_seconds: f64, now: f64) -> Py<Vec<Map>> {
-        codex(LocalSource::stalled_turns(
-            &self.0,
-            &Value::Float(since),
-            &Value::Float(quiet_seconds),
-            &Value::Float(now),
-        ))
-    }
-    fn activity(&self, threads: &[String], now: f64, booted: &Value) -> Py<Map> {
-        codex(LocalSource::activity(
-            &self.0,
-            threads,
-            &Value::Float(now),
-            &Value::Float(3600.0),
-            booted,
-        ))
-    }
-    fn newer_than_engine(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        engine_version: &Value,
-    ) -> Py<bool> {
-        codex(LocalSource::newer_than_engine(
-            &self.0,
-            thread_id,
-            kinds,
-            engine_version,
-        ))
-    }
-    fn taken(
-        &self,
-        thread_id: &str,
-        kinds: &BTreeSet<String>,
-        widened: &BTreeSet<String>,
-    ) -> Py<bool> {
-        codex(LocalSource::taken(&self.0, thread_id, kinds, Some(widened)))
+    fn try_projections<'a>(&'a self, ids: &'a [String]) -> Readings<'a> {
+        Box::new(
+            self.0
+                .projections(ids)
+                .map(|r| r.map(Projection::from_row).map_err(diagnostic)),
+        )
     }
     fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
         self.0.session_kinds = kinds.clone();
@@ -249,46 +240,40 @@ fn results(kept: &[(String, (String, u64))]) -> Value {
     Value::Object(map)
 }
 
+macro_rules! transport_calls {
+    ($($old:ident,$typed:ident($($arg:ident:$ty:ty),*) = |$db:ident| $call:expr;)+) => {$(
+        fn $old(&self,$($arg:$ty),*) -> Py<Value>{
+            self.$typed($($arg),*).map_err(|e|e.class())
+        }
+        fn $typed(&self,$($arg:$ty),*) -> GuardReply{
+            let mut $db=self.held();
+            $call.map_err(diagnostic)
+        }
+    )+};
+}
+
 impl Backend for Transport {
     fn queue_ready(&self) -> bool {
         self.held().queue_ready()
     }
 
-    fn app_identity(&self) -> Py<Value> {
-        self.held()
-            .recovery_identity(None)
-            .map_err(|error| error.class())
+    transport_calls! {
+        app_identity, try_app_identity() = |db| db.recovery_identity(None);
+        app_for_thread, try_app_for_thread(id: &str) = |db| db.recovery_identity(Some(id));
+        loaded, try_loaded(id: &str, app: &Value) = |db| db.loaded(id, app).map(Value::from);
+        delete_queue, try_delete_queue(thread: &str, queue: &str) = |db| db.delete_queue(thread, queue).map(Value::Bool);
     }
-
-    fn app_for_thread(&self, thread_id: &str) -> Py<Value> {
-        self.held()
-            .recovery_identity(Some(thread_id))
-            .map_err(|error| error.class())
-    }
-
-    fn loaded(&self, thread_id: &str, app_identity: &Value) -> Py<Value> {
-        self.held()
-            .loaded(thread_id, app_identity)
-            .map(Value::from)
-            .map_err(|error| error.class())
-    }
-
     fn usage(&self) -> Py<Value> {
+        self.try_usage().map(|r| r.0).map_err(|e| e.class())
+    }
+    fn try_usage(&self) -> Result<UsageReply, Fault> {
         self.held()
             .usage()
-            .map(Value::Object)
-            .map_err(|error| error.class())
+            .map(|r| UsageReply(Value::Object(r)))
+            .map_err(diagnostic)
     }
-
-    fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        shared_send(&self.0, thread_id, prompt, launch_guard)
-    }
-
-    fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
-        self.held()
-            .delete_queue(thread_id, queue_id)
-            .map(Value::Bool)
-            .map_err(|error| error.class())
+    fn send(&self, id: &str, prompt: &Str, guard: &dyn LaunchGuard) -> Py<Value> {
+        shared_send(&self.0, id, prompt, guard).map_err(|e| e.class())
     }
 
     fn app_look(&self) -> Value {
@@ -330,22 +315,23 @@ impl Backend for Transport {
         word(self.held().engine_version.as_deref())
     }
 
-    fn holder(&self, thread_id: &str) -> Option<Py<Value>> {
-        Some(
-            self.held()
-                .holder(thread_id)
-                .map(Value::from)
-                .map_err(|error| error.class()),
-        )
+    fn holder(&self, id: &str) -> Option<Py<Value>> {
+        self.try_holder(id).map(|r| r.map_err(|e| e.class()))
     }
-
+    fn try_holder(&self, id: &str) -> Option<GuardReply> {
+        Some(self.held().holder(id).map(Value::from).map_err(diagnostic))
+    }
     fn worker_send(&self) -> Option<WorkerSend> {
         let backend = Arc::clone(&self.0);
-        Some(Arc::new(
-            move |thread_id: &str, prompt: &Str, guard: &dyn LaunchGuard| {
-                shared_send(&backend, thread_id, prompt, guard)
-            },
-        ))
+        Some(Arc::new(move |id, prompt, guard| {
+            shared_send(&backend, id, prompt, guard).map_err(|e| e.class())
+        }))
+    }
+    fn try_worker_send(&self) -> Option<TryWorkerSend> {
+        let backend = Arc::clone(&self.0);
+        Some(Arc::new(move |id, prompt, guard| {
+            shared_send(&backend, id, prompt, guard)
+        }))
     }
 }
 
@@ -356,7 +342,7 @@ fn shared_send(
     thread_id: &str,
     prompt: &Str,
     launch_guard: &dyn LaunchGuard,
-) -> Py<Value> {
+) -> GuardReply {
     let mut scope = |body: &mut dyn FnMut(bool)| -> Result<(), Raised> {
         // send_shared has dropped the transport mutex, so the guard can safely ask it again.
         car_codex::pairing::forget_inventory();
@@ -365,7 +351,7 @@ fn shared_send(
             return Ok(());
         }
         launch_guard
-            .enter(&mut |permitted| {
+            .try_enter(&mut |permitted| {
                 body(permitted);
                 Value::Bool(permitted)
             })
@@ -421,6 +407,42 @@ mod tests {
         fn package_roots(&self, _family: &str) -> car_codex::errors::Result<Vec<String>> {
             Ok(Vec::new())
         }
+    }
+
+    #[test]
+    fn read_only_and_refused_backends_do_not_grant_a_launch() {
+        let guard = Counted(std::cell::Cell::new(0));
+        let backend = crate::reading::NoBackend;
+        let absent = Fault::from_class("AttributeError");
+        assert_eq!(backend.try_usage(), Err(absent.clone()));
+        assert_eq!(backend.try_holder("id"), None);
+        assert!(backend.try_worker_send().is_none());
+        assert_eq!(
+            backend.try_send("id", &Str::lit("text"), &guard),
+            Err(absent)
+        );
+        let backend = transport();
+        let expected = backend
+            .send("not-a-uuid", &Str::lit("words"), &guard)
+            .map_err(Fault::from_class);
+        let worker = backend.try_worker_send().unwrap();
+        assert_eq!(worker("not-a-uuid", &Str::lit("words"), &guard), expected);
+        assert_eq!(
+            backend.try_send("not-a-uuid", &Str::lit("words"), &guard),
+            expected
+        );
+        assert_eq!(guard.0.get(), 0);
+        let loaded = backend.loaded("not-a-uuid", &Value::Null);
+        assert_eq!(loaded, Ok(Value::lit("unknown")));
+        assert_eq!(
+            backend.try_loaded("not-a-uuid", &Value::Null),
+            loaded.map_err(Fault::from_class)
+        );
+        assert_eq!(
+            backend.try_delete_queue("bad", "bad"),
+            Ok(Value::Bool(false))
+        );
+        assert_eq!(backend.try_holder("bad"), Some(Ok(Value::lit("unknown"))));
     }
 
     struct Counted(std::cell::Cell<u32>);
@@ -537,6 +559,38 @@ mod projection_tests {
     }
 
     #[test]
+    fn absent_tables_keep_unknown_readings_and_invalid_time_keeps_its_diagnostic() {
+        let path = std::env::temp_dir().join(format!("car-source-check-{}", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        let home = Home(path);
+        let source = CodexSource(
+            LocalSource::new(Arc::new(PolicyOs), home.0.to_str().unwrap(), None).unwrap(),
+        );
+        let id = "0a1b2c3d-0001-7000-8000-000000000001";
+        let expected = source.projection(id).unwrap();
+        assert_eq!(source.try_projection(id).unwrap().into_row(), expected);
+        assert_eq!(
+            source
+                .try_projections(&[id.into()])
+                .map(|r| r.unwrap().into_row())
+                .collect::<Vec<_>>(),
+            vec![expected]
+        );
+        let error = source
+            .0
+            .latest_failures(&Value::Float(1.), &BTreeSet::new(), false, false)
+            .unwrap_err();
+        assert_eq!(
+            source.latest_failures(1., &[], false, false),
+            Err(error.class())
+        );
+        assert_eq!(
+            source.try_latest_failures(1., &[], false, false),
+            Err(car_machine::lax::Fault::of(error.class(), error.message()))
+        );
+    }
+
+    #[test]
     fn ordered_readings_match_individual_checks_across_chunks() {
         let path =
             std::env::temp_dir().join(format!("car-v0629-r6-projections-{}", std::process::id()));
@@ -583,6 +637,11 @@ mod projection_tests {
         for n in [0, 1, 2, 65, 130] {
             let scalar: Vec<_> = ids[..n].iter().map(|id| reader.projection(id)).collect();
             assert_eq!(reader.projections(&ids[..n]).collect::<Vec<_>>(), scalar);
+            let typed = reader
+                .try_projections(&ids[..n])
+                .map(|r| r.map(|p| p.into_row()).map_err(|e| e.class()))
+                .collect::<Vec<_>>();
+            assert_eq!(typed, scalar);
         }
         assert_eq!(
             reader.projection(&ids[0]).unwrap().get("fresh"),

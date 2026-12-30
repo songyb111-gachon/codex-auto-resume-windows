@@ -818,28 +818,23 @@ impl Backend for AskBackend {
     fn usage(&self) -> Py<Value> {
         backend("usage", Vec::new())
     }
-    fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        let asked = |decided: Value| {
-            backend(
-                "send",
-                vec![
-                    s(thread_id),
-                    Value::Str(prompt.clone()),
-                    opt_s(launch_guard.key()),
-                    decided,
-                ],
-            )
+    fn send(&self, id: &str, prompt: &Str, guard: &dyn LaunchGuard) -> Py<Value> {
+        let asked = |decision| {
+            let words = Value::Str(prompt.clone());
+            backend("send", vec![s(id), words, opt_s(guard.key()), decision])
         };
-        if launch_guard.key().is_some() {
+        if guard.key().is_some() {
             return asked(Value::Null);
         }
         // A record guard or one checking a draft cannot be reconstructed
         // from a key. Enter it here and hand the backend its decision.
-        let mut answer: Option<Py<Value>> = None;
-        launch_guard.enter(&mut |permitted| {
-            answer = Some(asked(Value::Bool(permitted)));
-            Value::Null
-        })?;
+        let mut answer = None;
+        guard
+            .try_enter(&mut |permitted| {
+                answer = Some(asked(Value::Bool(permitted)));
+                Value::Null
+            })
+            .map_err(|e| e.class())?;
         answer.unwrap_or_else(|| asked(Value::Bool(false)))
     }
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
@@ -870,10 +865,12 @@ impl Backend for AskBackend {
             Err(raised) => Some(Err(raised)),
         }
     }
-    /// P12 (seat proxy5h2): the test's backend's send from a worker of car-engine's pool, asked on that worker's own
-    /// Python thread with the worker's own store's launch guard (`workers.rs`), as the reference's workers send.
+    /// Each worker uses its own store and guard.
     fn worker_send(&self) -> Option<car_engine::seam::WorkerSend> {
         Some(crate::workers::send())
+    }
+    fn try_worker_send(&self) -> Option<car_engine::seam::TryWorkerSend> {
+        Some(crate::workers::try_send())
     }
 }
 
