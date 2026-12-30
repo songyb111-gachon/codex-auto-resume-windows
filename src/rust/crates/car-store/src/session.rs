@@ -152,7 +152,7 @@ pub struct Store {
     connection: Option<Connection>,
     pub(crate) unwritten_owners: crate::folders::Unwritten,
     pub(crate) usage_request_seen: std::cell::RefCell<Option<crate::schedule::Request>>,
-    pub(crate) claimed_under: std::cell::RefCell<Option<crate::plugclaims::Under>>,
+    pub(crate) claimed_under: std::cell::RefCell<Option<Box<crate::plugclaims::Under>>>,
     /// The schema the open upgraded from, or None.
     pub migrated_from: Option<i64>,
     /// How a record is read: `SELECT *`, or this version's own columns in a later version's readable state.

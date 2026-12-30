@@ -46,20 +46,17 @@ fn phased(record: &Map, phase: &str) -> Value {
 
 /// The consent one record was claimed under: its id, when recovery was last turned on, and the last time a
 /// conversation was. A switch turned off and on again reads as on, and only these say that it moved.
-#[derive(Clone, PartialEq)]
-pub(crate) struct Under(String, Value, i64);
+#[derive(PartialEq)]
+pub(crate) struct Under(Value, f64, i64);
 
-fn under(connection: &rusqlite::Connection, record: &Map) -> Result<Under> {
-    let settings = read_settings(connection)?;
-    Ok(Under(
-        car_machine::pytext::py_str(field(record, "record_id")?),
-        crate::value::get(&settings, "armed_at").clone(),
-        connection.query_row(
-            "SELECT coalesce(max(event_id), 0) FROM events WHERE code='thread_enabled'",
-            [],
-            |row| row.get(0),
-        )?,
-    ))
+fn under(connection: &rusqlite::Connection, key: &Value) -> Result<Box<Under>> {
+    let (armed, thread) = connection.query_row(
+        "SELECT armed_at, (SELECT coalesce(max(event_id), 0) FROM events WHERE code='thread_enabled') FROM settings
+         WHERE singleton=1",
+        [],
+        |row| row.try_into(),
+    )?;
+    Ok(Box::new(Under(key.clone(), armed, thread)))
 }
 
 impl Store {
@@ -141,7 +138,8 @@ impl Store {
             )? {
                 return Ok(refused("submission_safe", HELD));
             }
-            self.claimed_under.replace(Some(under(connection, record)?));
+            self.claimed_under
+                .replace(Some(under(connection, field(record, "record_id")?)?));
             Ok((true, None, None))
         })
     }
@@ -170,7 +168,7 @@ impl Store {
             }
             if permitted {
                 // The consent of the claim, or of the first check where this store did not make it, unmoved since.
-                let now = under(connection, record)?;
+                let now = under(connection, field(record, "record_id")?)?;
                 let mut kept = self.claimed_under.borrow_mut();
                 let seen = kept.take().filter(|seen| seen.0 == now.0);
                 permitted = seen.as_ref().is_none_or(|seen| *seen == now);

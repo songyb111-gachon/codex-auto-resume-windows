@@ -30,10 +30,10 @@ struct Attempt {
 }
 
 #[derive(Default)]
-pub(super) struct Attempts(Mutex<VecDeque<(String, Attempt)>>);
+pub(super) struct Attempts(Mutex<VecDeque<(Value, Attempt)>>);
 
 impl Attempts {
-    fn with<T>(&self, change: impl FnOnce(&mut VecDeque<(String, Attempt)>) -> T) -> T {
+    fn with<T>(&self, change: impl FnOnce(&mut VecDeque<(Value, Attempt)>) -> T) -> T {
         change(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
@@ -77,22 +77,20 @@ impl AdvancedState {
             permission: permission(db, capability)?,
             paid: None,
         };
-        let key = super::py::py_str(key);
         self.attempts.with(|kept| {
-            kept.retain(|(held, _)| *held != key);
+            kept.retain(|(held, _)| held != key);
             if kept.len() >= MOST {
                 kept.pop_front();
             }
-            kept.push_back((key, attempt));
+            kept.push_back((key.clone(), attempt));
         });
         Ok(())
     }
 
     /// The unit `unit` paid for the claim just begun, and the wait `delay` its return would have.
     pub(crate) fn attempt_paid(&self, key: &Value, unit: i64, delay: f64) {
-        let key = super::py::py_str(key);
         self.attempts.with(|kept| {
-            if let Some((_, attempt)) = kept.iter_mut().find(|(held, _)| *held == key) {
+            if let Some((_, attempt)) = kept.iter_mut().find(|(held, _)| held == key) {
                 attempt.paid = Some((unit, delay));
             }
         });
@@ -101,10 +99,9 @@ impl AdvancedState {
     /// This process's own try of `key`, where the row still holds that very claim. The time alone does not say so: a
     /// clock set back gives two claims one time, and their units differ.
     fn attempt(&self, db: &Connection, schema: &str, key: &Value) -> Result<Option<Attempt>> {
-        let named = super::py::py_str(key);
         let Some(attempt) = self.attempts.with(|kept| {
             kept.iter()
-                .find(|(held, _)| *held == named)
+                .find(|(held, _)| held == key)
                 .map(|(_, attempt)| attempt.clone())
         }) else {
             return Ok(None);
