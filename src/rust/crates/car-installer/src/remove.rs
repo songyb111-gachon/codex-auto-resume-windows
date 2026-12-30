@@ -176,6 +176,8 @@ pub fn refused() -> i32 {
 
 /// What the entry does to the PC. A test's only writes it down.
 trait Acts {
+    /// Where the copy's note is kept, for the next uninstall if this one is cut off.
+    fn notes(&self) -> Option<PathBuf>;
     fn refuse(&mut self, home: &Path, where_: &str) -> i32;
     fn start(&mut self, copy: Temporary) -> io::Result<()>;
     fn wait(&mut self, parent: u32);
@@ -194,6 +196,9 @@ fn start_copy(
 }
 struct Windows(Option<removal::Cleanup>);
 impl Acts for Windows {
+    fn notes(&self) -> Option<PathBuf> {
+        removal::records()
+    }
     fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
         refuse(home, where_)
     }
@@ -244,7 +249,9 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
         if kept(beside, Path::new(named)).is_none() {
             return pc.refuse(beside, named);
         }
-        return match Temporary::prepare(exe, beside, temp).and_then(|copy| pc.start(copy)) {
+        return match Temporary::prepare(exe, beside, temp, pc.notes().as_deref())
+            .and_then(|copy| pc.start(copy))
+        {
             Ok(()) => 0,
             Err(e) => pc.refuse(beside, &crate::lines::windows(&e)),
         };
@@ -275,8 +282,12 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
         held: Option<Temporary>,
         blocked: bool,
         code: Option<i32>,
+        notes: PathBuf,
     }
     impl Acts for Told {
+        fn notes(&self) -> Option<PathBuf> {
+            Some(self.notes.clone())
+        }
         fn refuse(&mut self, home: &Path, where_: &str) -> i32 {
             let w = refusal(observed_window(home, |_| false), where_);
             assert_eq!((w.page, w.code), (crate::Page::Finish, Some(NOT_STARTED)));
@@ -339,6 +350,7 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
     let named = script.to_str().unwrap();
     let mut pc = Told {
         blocked: true,
+        notes: temp.path.clone(),
         ..Told::default()
     };
     assert_eq!(entry(&exe, named, None, &temp.path, &mut pc), 1);
@@ -489,7 +501,7 @@ fn only_the_started_copy_gets_foreground_rights() {
     fs::write(&exe, "sample").unwrap();
     for blocked in [false, true] {
         let mut grant = None;
-        let result = Temporary::prepare(&exe, temp, temp).and_then(|copy| {
+        let result = Temporary::prepare(&exe, temp, temp, None).and_then(|copy| {
             start_copy(
                 copy.plan(),
                 |p| {
