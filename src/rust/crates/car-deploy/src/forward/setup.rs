@@ -301,7 +301,17 @@ impl Run<'_> {
             && now != id
             && !(done && now == "-")
         {
-            kept(out, checked);
+            // A name under .accounts- is deleted by the next setup. What was never
+            // approved goes back under a name that nothing deletes.
+            let mut stays = current.to_owned();
+            if started {
+                if self.home.inspect(current)?.is_some() {
+                    stays = Folder::retained_name("accounts")?.into();
+                }
+                let proof = self.home.evidence(staged)?;
+                self.home.move_sibling(staged, &stays, &proof)?;
+            }
+            kept(out, &stays);
             return Ok(());
         }
         let mut remove = || -> Result<()> {
@@ -335,7 +345,12 @@ impl Run<'_> {
                 return Ok(());
             }
             let proof = self.home.evidence(staged)?;
-            if approval(self.home, &name)? == id && self.retire_tree(staged, &proof).is_ok() {
+            let gone = if done {
+                super::replace::retire_named(self.home, staged)
+            } else {
+                self.retire_tree(staged, &proof)
+            };
+            if gone.is_ok() {
                 say(out, M::AccountsDeleted);
                 return Ok(());
             }

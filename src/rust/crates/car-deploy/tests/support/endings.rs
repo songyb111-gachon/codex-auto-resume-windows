@@ -404,3 +404,69 @@ fn a_cut_while_the_new_version_is_kept_never_returns_to_the_old_one() {
     cut("published", records::PENDING);
     cut("retired", JOURNAL);
 }
+
+#[test]
+fn saved_accounts_that_could_not_be_deleted_are_deleted_by_the_next_setup() {
+    let (s, mut case) = older(false);
+    let token = s.path(r"home\accounts\scratch");
+    let mut rights = fs::metadata(&token).unwrap().permissions();
+    rights.set_readonly(true);
+    fs::set_permissions(&token, rights).unwrap();
+    case.run_install(&s, ARGS, false).unwrap();
+    assert_eq!(said(&case, M::AccountsDeleted), 1, "{:?}", case.lines);
+    let staged = |s: &Scratch| {
+        fs::read_dir(s.path("home"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with(".accounts-")
+            })
+    };
+    assert_eq!(staged(&s), None);
+
+    let (s, mut case) = older(false);
+    let kept = Rc::new(RefCell::new(None));
+    let hold = Rc::clone(&kept);
+    let home = s.path("home");
+    let guard = crate::points::observe(move |action, _| {
+        if action == "staged" {
+            let folder = fs::read_dir(&home)
+                .unwrap()
+                .map(|e| e.unwrap().path())
+                .find(|p| p.to_string_lossy().contains(".accounts-"))
+                .unwrap();
+            *hold.borrow_mut() = Some(held(&folder.join("scratch")));
+        }
+        Ok(())
+    });
+    case.run_install(&s, ARGS, false).unwrap();
+    drop(guard);
+    let left = staged(&s).unwrap();
+    assert_eq!(
+        said(&case, M::AccountsLeft(Location(left.to_str().unwrap()))),
+        1,
+        "{:?}",
+        case.lines
+    );
+    s.put(r"home\accounts\later", b"mine");
+    // Still held: said again, and the update is finished all the same.
+    let mut case = again();
+    case.problem = "later";
+    case.run_install(&s, &["-SkipStartup"], false).unwrap();
+    assert_eq!(
+        said(&case, M::AccountsLeft(Location(left.to_str().unwrap()))),
+        1
+    );
+    drop(kept.borrow_mut().take());
+    let mut case = Case {
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, &["-SkipStartup"], false).unwrap();
+    assert_eq!(said(&case, M::AccountsDeleted), 1, "{:?}", case.lines);
+    assert_eq!(staged(&s), None);
+    assert_eq!(fs::read(s.path(r"home\accounts\later")).unwrap(), b"mine");
+}

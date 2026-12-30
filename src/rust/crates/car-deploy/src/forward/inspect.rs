@@ -311,6 +311,7 @@ impl Locked<'_> {
         }
         reconcile(home, &Store::inspect_only(&proof, home)?, io.out)?;
         let store = Store::new(&proof, home)?;
+        replace::due_accounts(home, io.out);
         retained(home, io.out);
         let state = records::pending(home, &manifest).map_err(|_| {
             failed(

@@ -287,7 +287,8 @@ fn later_members_are_kept_before_and_after_staging() {
             ..Default::default()
         };
         case.run_install(&s, ARGS, false).unwrap();
-        assert_eq!(fs::read(s.path(&new)).unwrap(), b"later");
+        // It stays, where accounts are kept.
+        assert_eq!(fs::read(s.path(r"home\accounts\extra")).unwrap(), b"later");
         assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
         assert!(case.lines.iter().any(|l| l.contains("accounts")));
     }
