@@ -1,10 +1,13 @@
 //! The one hand-over to a channel of the plug's, and what stands for one that was refused.
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{
+    Map, Str,
+    Value::{self, Bool},
+};
 use car_machine::pyval::Py;
 use car_policy::plug::{Edition, RecordPurpose};
 
 use super::{Engine, FINAL, purpose_is, text_field, text_of};
-use crate::seam::LaunchGuard;
+use crate::seam::{GuardBody, GuardReply, LaunchGuard};
 
 /// The launch guard of a record of the plug's own: `store.record_guard(record, plug, now)`, entered when the send
 /// enters it.
@@ -78,9 +81,12 @@ impl LaunchGuard for RecordGuard<'_> {
     }
 
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.try_enter(body).map_err(|e| e.class())
+    }
+    fn try_enter(&self, body: GuardBody<'_, bool>) -> GuardReply {
         let mut record = self.record.clone();
         if self.opening.replace(false) {
-            record.insert("opening".into(), Value::Bool(true));
+            record.insert("opening".into(), Bool(true));
         }
         if self.engine.plug.edition() == Edition::Advanced
             && purpose_is(&record, RecordPurpose::Message)?
@@ -90,22 +96,24 @@ impl LaunchGuard for RecordGuard<'_> {
                 idle
             } else {
                 let thread = text_field(&record, "thread_id")?;
-                let Ok(Some(row)) = self.engine.source.latest(thread) else {
+                let Ok(Some(row)) = self.engine.source.try_latest(thread) else {
                     return Ok(body(false));
                 };
+                let row = row.as_ref().to_row();
                 if ["turn_id", "ordinal"]
                     .iter()
                     .any(|key| row.get(*key) != self.latest.get(*key))
                 {
                     return Ok(body(false));
                 }
-                text_of(&row, "status").is_some_and(|s| FINAL.contains(&s))
+                text_of(row, "status").is_some_and(|s| FINAL.contains(&s))
             };
-            record.insert("turn_idle".into(), Value::Bool(idle));
+            record.insert("turn_idle".into(), Bool(idle));
         }
         let mut changed = false;
-        let result = self.engine.store.record_guard(
-            &record,
+        let record = car_machine::domain::record::Record::from_row(record);
+        let result = self.engine.store.try_record_guard(
+            record.as_ref(),
             &self.engine.plug,
             self.now,
             &mut |permitted| {
@@ -134,11 +142,15 @@ pub(crate) fn guarded_send(
     client_id: Option<&str>,
     guard: &dyn LaunchGuard,
 ) -> Py<Value> {
-    if !guard.prepared() || !matches!(guard.enter(&mut Value::Bool)?, Value::Bool(true)) {
+    if !guard.prepared()
+        || !matches!(
+            guard.try_enter(&mut Bool).map_err(|e| e.class())?,
+            Bool(true)
+        )
+    {
         return Ok(refused_launch());
     }
-    let still =
-        || guard.prepared() && matches!(guard.enter(&mut Value::Bool), Ok(Value::Bool(true)));
+    let still = || guard.prepared() && matches!(guard.try_enter(&mut Bool), Ok(Bool(true)));
     Ok(channel.send(thread_id, words, client_id, &still))
 }
 
@@ -149,3 +161,7 @@ pub(crate) fn refused_launch() -> Value {
         ("error_code", Value::from("queue_consent_refused")),
     ]))
 }
+
+#[cfg(test)]
+#[path = "../../tests/r6_seam_panics/handover.rs"]
+mod checks;

@@ -11,7 +11,7 @@ use car_machine::domain::{
     newtypes::{HomeKey, InterruptionId},
     record::{Record, RecordRef},
     states::RecordState,
-    usage::UsageRequests,
+    usage::{UsageReply, UsageRequests},
 };
 use car_machine::json::{
     Map, Str,
@@ -23,11 +23,23 @@ use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
 use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, TurnRow};
 
+use crate::lags::{
+    Activity, FailureHistory, FailureSnapshot, MarkerPresence, PassedOver, Progress, Projection,
+    Readings, ResetHint, TaskFacts, TurnObservation,
+};
 use crate::seam::{
     Backend, Claim, ClaimDecision, Claimed, Consent, Correlate, Detection, GuardBody, GuardReply,
     LaunchGuard, OnceWords, Projections, RecordFacts, Register, Row, Session, Source, Store,
     Withdrawn,
 };
+pub type WorkerSend<R = Py<Value>> =
+    std::sync::Arc<dyn Fn(&str, &Str, &dyn LaunchGuard) -> R + Send + Sync>;
+pub type TryWorkerSend = WorkerSend<GuardReply>;
+
+/// A scripted file can return a non-text value. Keep it until the continuation
+/// checks it. Absence and a declined preparation are separate outcomes.
+pub type WordRead = Option<Lax<Str>>;
+pub type Preparation = Option<WordRead>;
 
 /// A seam whose panics are its exceptions.
 pub struct Caught<T: ?Sized>(pub Box<T>);
@@ -301,16 +313,16 @@ struct HeldProjections<'a> {
     source: &'a dyn Source,
     ids: &'a [String],
     at: usize,
-    batch: Option<Projections<'a>>,
+    batch: Option<Readings<'a>>,
 }
 
 impl Iterator for HeldProjections<'_> {
-    type Item = Py<Map>;
+    type Item = Result<Projection, Fault>;
 
     fn next(&mut self) -> Option<Self::Item> {
         let id = self.ids.get(self.at)?;
         if self.at == 0 {
-            self.batch = catch(|| self.source.projections(self.ids)).ok();
+            self.batch = catch(|| self.source.try_projections(self.ids)).ok();
         }
         self.at += 1;
         if let Some(batch) = &mut self.batch {
@@ -319,7 +331,10 @@ impl Iterator for HeldProjections<'_> {
             }
             self.close();
         }
-        Some(held(|| self.source.projection(id)))
+        Some(
+            catch(|| self.source.try_projection(id))
+                .unwrap_or_else(|_| Err(Fault::from_class("Exception"))),
+        )
     }
 }
 
@@ -335,6 +350,12 @@ impl Drop for HeldProjections<'_> {
     }
 }
 
+macro_rules! source_calls {
+    ($($old:ident,$typed:ident($($arg:ident:$ty:ty),*) -> $out:ty = $convert:expr;)+) => {
+        typed_each! { $(fn $typed($($arg:$ty),*) -> $out;)+ }
+    };
+}
+
 impl Source for Caught<dyn Source> {
     fn launch_clear(
         &self,
@@ -345,6 +366,18 @@ impl Source for Caught<dyn Source> {
         queued: &mut bool,
     ) -> bool {
         catch(|| self.0.launch_clear(id, proof, marker, valid, queued)).unwrap_or(false)
+    }
+
+    fn try_launch_clear(
+        &self,
+        id: &str,
+        proof: &str,
+        marker: &str,
+        valid: &mut dyn FnMut(&Row) -> bool,
+        queued: &mut bool,
+    ) -> Result<bool, Fault> {
+        catch(|| self.0.try_launch_clear(id, proof, marker, valid, queued))
+            .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
     }
 
     fn discard_snapshot(&self, thread: &str) {
@@ -382,7 +415,26 @@ impl Source for Caught<dyn Source> {
         catch(|| self.0.history_fallback()).unwrap_or(false)
     }
 
+    crate::lags::readings!(source_calls);
+    typed_each! {
+        fn try_latest_failures(since: f64, needs: &[&str], admissible: bool, shapes: bool) -> FailureHistory;
+    }
+    fn try_detect(&self, row: &TurnRow) -> Result<Option<Detection>, Fault> {
+        self.0.try_detect(row)
+    }
+    fn try_admissible(&self, row: &TurnRow) -> Result<Option<Detection>, Fault> {
+        self.0.try_admissible(row)
+    }
+    fn try_needing(&self, row: &TurnRow, kinds: &[&str]) -> Result<Option<Detection>, Fault> {
+        self.0.try_needing(row, kinds)
+    }
     fn projections<'a>(&'a self, ids: &'a [String]) -> Projections<'a> {
+        Box::new(
+            self.try_projections(ids)
+                .map(|r| r.map(Projection::into_row).map_err(|e| e.class())),
+        )
+    }
+    fn try_projections<'a>(&'a self, ids: &'a [String]) -> Readings<'a> {
         Box::new(HeldProjections {
             source: self.0.as_ref(),
             ids,
@@ -435,58 +487,201 @@ impl Source for Caught<dyn Source> {
     }
 }
 
-impl Backend for Caught<dyn Backend> {
-    held_each! {
-        fn app_identity() -> Value;
-        fn seek_writer(thread_id: &str) -> ();
-        fn app_for_thread(thread_id: &str) -> Value;
-        fn app_with_writer(thread_id: &str) -> (Value, bool);
-        fn loaded(thread_id: &str, app_identity: &Value) -> Value;
-        fn usage() -> Value;
-        fn delete_queue(thread_id: &str, queue_id: &str) -> Value;
-    }
+macro_rules! backend_methods {
+    ($implement:ident) => {
+        $implement! {
+            app_identity, try_app_identity() -> Value;
+            seek_writer, try_seek_writer(thread: &str) -> ();
+            app_with_writer, try_app_with_writer(thread: &str) -> (Value, bool);
+            app_for_thread, try_app_for_thread(thread: &str) -> Value;
+            loaded, try_loaded(thread: &str, app: &Value) -> Value;
+            delete_queue, try_delete_queue(thread: &str, queue: &str) -> Value;
+        }
+    };
+}
+pub(crate) use backend_methods;
 
+macro_rules! delegate {
+    ($(fn $name:ident($($arg:ident:$ty:ty),*) -> $out:ty;)+) => {$(
+        fn $name(&self,$($arg:$ty),*) -> $out { (**self).$name($($arg),*) }
+    )+};
+}
+
+macro_rules! shared_calls {
+    ($($old:ident,$typed:ident($($arg:ident:$ty:ty),*) -> $out:ty;)+) => {
+        delegate! { $(
+            fn $old($($arg:$ty),*) -> Py<$out>;
+            fn $typed($($arg:$ty),*) -> Result<$out, Fault>;
+        )+ }
+    };
+}
+
+macro_rules! attributes {
+    ($apply:ident) => {
+        $apply!(
+            app_look,
+            app_unmatched_reason,
+            protocol_results,
+            session_holder,
+            engine_version
+        );
+    };
+}
+macro_rules! shared_attributes {
+    ($($name:ident),+) => {delegate! {$(fn $name() -> Value;)+}};
+}
+macro_rules! held_attributes {
+    ($($name:ident),+) => {$(
+        fn $name(&self)->Value {catch(||self.0.$name()).unwrap_or(Null)}
+    )+};
+}
+
+pub(crate) use {attributes, delegate, shared_attributes, shared_calls};
+
+impl Backend for Caught<dyn Backend> {
+    backend_methods!(scalar_calls);
+    fn send(&self, thread: &str, prompt: &Str, guard: &dyn LaunchGuard) -> Py<Value> {
+        held(|| self.0.send(thread, prompt, guard))
+    }
+    fn try_send(&self, thread: &str, prompt: &Str, guard: &dyn LaunchGuard) -> GuardReply {
+        catch(|| self.0.try_send(thread, prompt, guard))
+            .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+    }
+    typed_each! {fn try_usage()->UsageReply;}
+    fn usage(&self) -> Py<Value> {
+        self.try_usage()
+            .map(|answer| answer.0)
+            .map_err(|e| e.class())
+    }
+    fn try_holder(&self, thread: &str) -> Option<GuardReply> {
+        catch(|| self.0.try_holder(thread))
+            .unwrap_or_else(|_| Some(Err(Fault::from_class("Exception"))))
+    }
+    fn try_worker_send(&self) -> Option<TryWorkerSend> {
+        let send = self.0.try_worker_send()?;
+        Some(std::sync::Arc::new(move |id, words, guard| {
+            catch(|| send(id, words, guard)).unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+        }))
+    }
     fn usage_image(&self) -> Option<crate::seam::UsageImage> {
         catch(|| self.0.usage_image()).ok().flatten()
     }
     fn queue_ready(&self) -> bool {
         catch(|| self.0.queue_ready()).unwrap_or(false)
     }
-    fn worker_send(&self) -> Option<crate::seam::WorkerSend> {
-        let send = self.0.worker_send()?;
-        Some(std::sync::Arc::new(
-            move |thread_id: &str, prompt: &Str, guard: &dyn LaunchGuard| {
-                held(|| send(thread_id, prompt, guard))
-            },
-        ))
+    fn worker_send(&self) -> Option<WorkerSend> {
+        let send = self.try_worker_send()?;
+        Some(std::sync::Arc::new(move |id, text, guard| {
+            send(id, text, guard).map_err(|e| e.class())
+        }))
     }
-    fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        held(|| self.0.send(thread_id, prompt, launch_guard))
-    }
-    fn app_look(&self) -> Value {
-        catch(|| self.0.app_look()).unwrap_or(Null)
-    }
-    fn app_unmatched_reason(&self) -> Value {
-        catch(|| self.0.app_unmatched_reason()).unwrap_or(Null)
-    }
-    fn protocol_results(&self) -> Value {
-        catch(|| self.0.protocol_results()).unwrap_or(Null)
-    }
-    fn session_holder(&self) -> Value {
-        catch(|| self.0.session_holder()).unwrap_or(Null)
-    }
-    fn engine_version(&self) -> Value {
-        catch(|| self.0.engine_version()).unwrap_or(Null)
-    }
+    attributes!(held_attributes);
     fn holder(&self, _thread_id: &str) -> Option<Py<Value>> {
         catch(|| self.0.holder(_thread_id)).unwrap_or(Some(Err("Exception")))
     }
 }
 
+pub(crate) fn word_read(value: Value) -> WordRead {
+    (value != Null).then(|| value.into_text().map_or_else(Lax::Odd, Lax::Typed))
+}
+
+fn original(read: WordRead) -> Value {
+    match read {
+        None => Null,
+        Some(Lax::Typed(words)) => Value::Str(words),
+        Some(Lax::Odd(other)) => other,
+    }
+}
+
+// An older file provider passes only the class of a failed proof or keep
+// callback. Preserve its diagnostic only if the call propagates that failure.
+pub(crate) fn file_call<T>(
+    call: impl FnOnce(&dyn Fn(Fault) -> &'static str) -> Py<T>,
+) -> Result<T, Fault> {
+    let failure = std::cell::Cell::new(None);
+    call(&|fault| {
+        let class = fault.class();
+        failure.set(Some(fault));
+        class
+    })
+    .map_err(|class| {
+        failure
+            .take()
+            .filter(|f| f.class() == class)
+            .unwrap_or_else(|| Fault::from_class(class))
+    })
+}
+
+macro_rules! word_methods {
+    () => {
+        fn try_words(&self, id: &str) -> Result<WordRead, Fault> {
+            self.words(id)
+                .map(crate::caught::word_read)
+                .map_err(Fault::from_class)
+        }
+        fn try_preparing(
+            &self,
+            id: &str,
+            folder: &str,
+            proven: &dyn Fn() -> Result<bool, Fault>,
+        ) -> Result<Preparation, Fault> {
+            crate::caught::file_call(|save| self.preparing(id, folder, &|| proven().map_err(save)))
+                .map(|reply| reply.map(crate::caught::word_read))
+        }
+        fn try_unchanged(&self, id: &str, seen: Option<&Str>) -> Result<Option<Lax<bool>>, Fault> {
+            self.unchanged(id, &seen.cloned().map_or(Null, Value::Str))
+                .map(|v| (v != Null).then(|| Lax::decode(v)))
+                .map_err(Fault::from_class)
+        }
+        fn try_remove(&self, id: &str, words: &Str) -> Result<Lax<bool>, Fault> {
+            self.remove(id, &Value::Str(words.clone()))
+                .map(Lax::decode)
+                .map_err(Fault::from_class)
+        }
+        fn try_restore(&self, id: &str, words: &Str) -> Result<(), Fault> {
+            self.restore(id, &Value::Str(words.clone()))
+                .map_err(Fault::from_class)
+        }
+        fn try_ready(&self, id: &str, spent: bool) -> Result<bool, Fault> {
+            self.ready(id, spent).map_err(Fault::from_class)
+        }
+        fn try_forget(&self, id: &str) -> Result<(), Fault> {
+            self.forget(id).map_err(Fault::from_class)
+        }
+        fn try_prune(
+            &self,
+            keep: &mut dyn FnMut(&str) -> Result<bool, Fault>,
+        ) -> Result<(), Fault> {
+            crate::caught::file_call(|save| self.prune(&mut |id| keep(id).map_err(save)))
+        }
+    };
+}
+pub(crate) use word_methods;
+
 impl OnceWords for Caught<dyn OnceWords> {
+    typed_each! {
+        fn try_words(id: &str)->WordRead;
+        fn try_preparing(id: &str, folder: &str, proven: &dyn Fn()->Result<bool, Fault>)->Preparation;
+        fn try_unchanged(id: &str, seen: Option<&Str>)->Option<Lax<bool>>;
+        fn try_ready(id: &str, spent: bool)->bool;
+        fn try_remove(id: &str, words: &Str)->Lax<bool>;
+        fn try_forget(id: &str)->();
+        fn try_restore(id: &str, words: &Str)->();
+        fn try_prune(keep: &mut dyn FnMut(&str)->Result<bool, Fault>)->();
+    }
+    fn preparing(
+        &self,
+        id: &str,
+        folder: &str,
+        proven: &dyn Fn() -> Py<bool>,
+    ) -> Py<Option<Value>> {
+        self.try_preparing(id, folder, &|| proven().map_err(Fault::from_class))
+            .map(|r| r.map(original))
+            .map_err(|e| e.class())
+    }
+
     held_each! {
         fn words(interruption_id: &str) -> Value;
-        fn preparing(key: &str, folder: &str, proven: &dyn Fn() -> Py<bool>) -> Option<Value>;
         fn unchanged(interruption_id: &str, seen: &Value) -> Value;
         fn ready(key: &str, spent: bool) -> bool;
         fn remove(interruption_id: &str, seen: &Value) -> Value;

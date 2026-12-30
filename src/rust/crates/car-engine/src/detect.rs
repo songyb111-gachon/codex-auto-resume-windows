@@ -76,13 +76,13 @@ impl Engine {
     pub fn supersede_reason(&mut self, row: &Row) -> (String, String) {
         let progress = self
             .source
-            .progress(
+            .try_progress(
                 &s(row, "thread_id"),
                 get(row, "ordinal"),
                 text_of(row, "turn_id"),
             )
-            .unwrap_or_default();
-        if truthy(get(&progress, "later_turn")) && !self.only_wrap_ups_after(row) {
+            .is_ok_and(|answer| answer.later_turn());
+        if progress && !self.only_wrap_ups_after(row) {
             return ("superseded_by_user".into(), "later_turn_exists".into());
         }
         ("superseded".into(), "latest_turn_changed".into())
@@ -99,7 +99,7 @@ impl Engine {
             return false;
         }
         let proof = self.proof(row);
-        let Ok(later) = self.source.later_turns(
+        let Ok(later) = self.source.try_later_turns(
             &thread,
             get(row, "ordinal"),
             text_of(row, "turn_id"),
@@ -107,7 +107,16 @@ impl Engine {
         ) else {
             return false;
         };
-        !later.is_empty() && self.persons_turns(&thread, later).is_empty()
+        !later.is_empty()
+            && self
+                .persons_turns(
+                    &thread,
+                    later
+                        .into_iter()
+                        .map(car_scheduler::TurnRow::into_row)
+                        .collect(),
+                )
+                .is_empty()
     }
 
     /// `detection_since(settings)`: where the look-back window opens (A16).
@@ -252,11 +261,11 @@ impl Engine {
         }
         let Ok(progress) =
             self.source
-                .progress(&thread, get(last, "ordinal"), text_of(last, "turn_id"))
+                .try_progress(&thread, get(last, "ordinal"), text_of(last, "turn_id"))
         else {
             return Ok(Value::Null); // unreadable progress is not evidence of failure
         };
-        if truthy(get(&progress, "assistant_reply")) || truthy(get(&progress, "later_completed")) {
+        if progress.answered() {
             return Ok(Value::Null); // something happened; the chain starts over
         }
         py::plus_one(get(last, "no_progress_count"))
@@ -285,18 +294,25 @@ impl Engine {
             || self.managed.disable_auto_resume;
         // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
         let shapes = asking || corroborates;
-        let mut found = match self.source.latest_failures(since, &wanted, asking, shapes) {
-            Ok(found) => found,
-            // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
-            // one it saves - has nothing to detect yet: a detection that read nothing, not one that could not read.
-            Err("HistoryNotYet") => return Ok(()),
-            Err("SourceError") if self.source.history_fallback() => {
-                *recorded_only = true;
-                return Err("SourceError");
+        use crate::seam::History;
+        let turns = match self
+            .source
+            .try_latest_failures(since, &wanted, asking, shapes)
+        {
+            Ok(History::Present(rows)) => rows,
+            Ok(History::NotYetCreated) => return Ok(()),
+            Err(error) => {
+                if error.class() == "SourceError" && self.source.history_fallback() {
+                    *recorded_only = true;
+                }
+                return Err(error.class());
             }
-            Err(error) => return Err(error),
         };
-        for raw in found.iter_mut() {
+        let mut found: Vec<_> = turns
+            .into_iter()
+            .map(car_scheduler::TurnRow::into_row)
+            .collect();
+        for raw in &mut found {
             let shape = raw.shift_remove("shape").unwrap_or(Value::Null);
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));
             let failure = crate::Rec::from_row(std::mem::take(raw));
@@ -674,26 +690,4 @@ fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{UNKNOWN, wanted_kinds};
-
-    #[test]
-    fn a_source_that_cannot_corroborate_is_asked_v0_6_26s_kinds() {
-        // At the defaults no needs-you kind is on: the read is `latest_failures(since)`, as v0.6.26's.
-        assert!(wanted_kinds(&[], false).is_empty());
-        assert_eq!(
-            wanted_kinds(&["terminal_auth", "terminal_failure"], false),
-            ["terminal_auth", "terminal_failure"]
-        );
-    }
-
-    #[test]
-    fn the_products_reader_is_asked_for_unknown_failures_once() {
-        assert_eq!(wanted_kinds(&[], true), [UNKNOWN]);
-        assert_eq!(
-            wanted_kinds(&["terminal_auth"], true),
-            ["terminal_auth", UNKNOWN]
-        );
-        assert_eq!(wanted_kinds(&[UNKNOWN], true), [UNKNOWN]);
-    }
-}
+mod tests;

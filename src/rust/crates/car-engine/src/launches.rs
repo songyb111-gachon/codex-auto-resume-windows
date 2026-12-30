@@ -15,12 +15,16 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{
+    Map,
+    Value::{self, Bool, Object},
+};
 use car_machine::pyval::Py;
 
 use crate::Engine;
 use crate::py::row;
-use crate::seam::LaunchGuard;
+use crate::seam::{Consent, GuardBody, GuardReply, LaunchGuard};
+use car_machine::lax::Fault;
 
 /// One launch begun at least this long after the one before it.
 pub const LAUNCH_SPACING: f64 = 1.0;
@@ -32,13 +36,21 @@ pub trait WorkerStore: Send {
     /// `with store.submission_guard(key) as permitted:`.
     fn submission_guard(&self, key: &str, body: &mut dyn FnMut(bool) -> Value) -> Py<Value>;
     fn close(&self) -> Py<()>;
+    fn try_submission_guard(&self, key: &str, body: GuardBody<'_, bool>) -> GuardReply {
+        self.submission_guard(key, body).map_err(Fault::from_class)
+    }
+    fn try_close(&self) -> Result<(), Fault> {
+        self.close().map_err(Fault::from_class)
+    }
 }
 
 /// `open_store`: a store for one worker, or the exception opening it raised.
-pub type Opener = Arc<dyn Fn() -> Py<Box<dyn WorkerStore>> + Send + Sync>;
+pub type Opener<E = &'static str> = Arc<dyn Fn() -> Result<Box<dyn WorkerStore>, E> + Send + Sync>;
+pub type TryOpener = Opener<Fault>;
 
 /// The bound send handed to a worker: called once with the worker's launch guard.
-pub type Call = Box<dyn FnOnce(&dyn LaunchGuard) -> Py<Value> + Send>;
+pub type Call<E = &'static str> = Box<dyn FnOnce(&dyn LaunchGuard) -> Result<Value, E> + Send>;
+pub type TryCall = Call<Fault>;
 
 /// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
 /// quiet hours inside it (`Engine::launch_now`).
@@ -116,9 +128,9 @@ impl LaunchUsage {
         if age.max(elapsed) <= reuse {
             return true;
         }
-        let allowed = e.backend.usage().is_ok_and(|r| {
-            matches!(r, Value::Object(ref map) if map.get("available") == Some(&Value::Bool(true)))
-        });
+        let allowed = e.backend.try_usage().is_ok_and(
+            |r| matches!(r.0, Object(ref map) if map.get("available") == Some(&Bool(true))),
+        );
         if !allowed || !e.same_image() {
             // Every consumer of the cached reading requires its image.
             // Revoke it for the entire engine, including later sends this tick.
@@ -145,18 +157,18 @@ impl Engine {
         mut valid: impl FnMut(&Map) -> bool,
         refresh: impl FnOnce() -> bool,
     ) -> bool {
-        use crate::py::{eq, get, s};
+        use crate::py::{eq, s};
         let thread = s(claim, "thread_id");
         // An unloaded route has its own holder predicate. Its conversation
         // still needs the same independent check after opening.
         if let Some(app) = app
             && (!self
                 .backend
-                .app_for_thread(&thread)
+                .try_app_for_thread(&thread)
                 .is_ok_and(|id| eq(&id, app))
                 || !self
                     .backend
-                    .loaded(&thread, app)
+                    .try_loaded(&thread, app)
                     .is_ok_and(|loaded| car_machine::pyval::is(&loaded, "loaded")))
         {
             return false;
@@ -164,13 +176,10 @@ impl Engine {
         if self.documented_reads() {
             let mut queued = false;
             let clear = refresh()
-                && self.source.launch_clear(
-                    &thread,
-                    proof,
-                    &s(claim, "marker"),
-                    &mut valid,
-                    &mut queued,
-                );
+                && self
+                    .source
+                    .try_launch_clear(&thread, proof, &s(claim, "marker"), &mut valid, &mut queued)
+                    .unwrap_or(false);
             if queued {
                 self.glimpsed.set(true);
             }
@@ -180,33 +189,29 @@ impl Engine {
             return refresh();
         }
         self.source.discard_snapshot(&thread);
-        let Ok(Some(latest)) = self.source.latest(&thread) else {
+        let Ok(Some(latest)) = self.source.try_latest(&thread) else {
             return false;
         };
-        if !valid(&latest) {
+        if !valid(latest.as_ref().to_row()) {
             return false;
         }
-        let Ok(projection) = self.source.projection(&thread) else {
+        let Ok(projection) = self.source.try_projection(&thread) else {
             return false;
         };
         let clear = |token: &str| {
             self.source
-                .marker_presence(&thread, token)
-                .is_ok_and(|seen| !self.stands(&seen))
+                .try_marker_presence(&thread, token)
+                .is_ok_and(|seen| !self.stands(seen.as_ref().to_row()))
         };
         let marker = s(claim, "marker");
         let absent = || clear(proof) && (marker == proof || clear(&marker));
-        if matches!(get(&projection, "table"), Value::Bool(false))
-            || !matches!(get(&projection, "fresh"), Value::Bool(true))
-            || !absent()
-            || !refresh()
-        {
+        if !projection.fresh_for_launch() || !absent() || !refresh() {
             return false;
         }
-        self.source.foreign_queued(&thread, proof) == Ok(0)
+        self.source.try_foreign_queued(&thread, proof) == Ok(0)
             // A queued message can become the latest turn while we inspect the queue.
-            && self.source.latest(&thread) == Ok(Some(latest))
-            && self.source.projection(&thread) == Ok(projection)
+            && self.source.try_latest(&thread) == Ok(Some(latest))
+            && self.source.try_projection(&thread) == Ok(projection)
             // A switch during file reads needs the witnessed path next time.
             && !self.documented_reads()
             && (self.home_lock)() == Ok(true)
@@ -227,6 +232,9 @@ impl LaunchGuard for SubmissionGuard<'_> {
     }
 
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.try_enter(body).map_err(|e| e.class())
+    }
+    fn try_enter(&self, body: GuardBody<'_, bool>) -> GuardReply {
         // Never wait for a file lock while holding the state's write lock.
         if !self.engine.words_ready(&self.key) {
             self.local_refusal.set(true);
@@ -236,10 +244,10 @@ impl LaunchGuard for SubmissionGuard<'_> {
         let result = self
             .engine
             .store
-            .submission_consent(&self.key, &mut |answer| {
+            .try_submission_consent(&self.key, &mut |answer| {
                 entered = true;
-                self.local_refusal.set(answer.is_none());
-                if answer != Some(true) {
+                self.local_refusal.set(answer == Consent::Busy);
+                if answer != Consent::Granted {
                     return body(false);
                 }
                 let now = self.engine.now();
@@ -276,8 +284,11 @@ struct WorkerGuard<'a> {
 
 impl LaunchGuard for WorkerGuard<'_> {
     fn enter(&self, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        self.try_enter(body).map_err(|e| e.class())
+    }
+    fn try_enter(&self, body: GuardBody<'_, bool>) -> GuardReply {
         self.store
-            .submission_guard(self.key.as_deref().unwrap_or_default(), body)
+            .try_submission_guard(self.key.as_deref().unwrap_or_default(), body)
     }
     fn key(&self) -> Option<&str> {
         self.key.as_deref()
@@ -299,7 +310,7 @@ pub struct Slot(());
 /// `launch` the send through it, and every launch is joined and settled - in claim order - by `close`.
 pub struct LaunchPool<C> {
     pub workers: usize,
-    open_store: Opener,
+    open_store: TryOpener,
     launches: VecDeque<Launch<C>>,
     last_start: Option<f64>,
     clock: Box<dyn Fn() -> f64>,
@@ -314,6 +325,19 @@ impl<C> LaunchPool<C> {
         clock: Box<dyn Fn() -> f64>,
         sleep: Box<dyn Fn(f64)>,
     ) -> LaunchPool<C> {
+        Self::with_opener(
+            workers,
+            Arc::new(move || open_store().map_err(Fault::from_class)),
+            clock,
+            sleep,
+        )
+    }
+    pub fn with_opener(
+        workers: usize,
+        open_store: TryOpener,
+        clock: Box<dyn Fn() -> f64>,
+        sleep: Box<dyn Fn(f64)>,
+    ) -> Self {
         LaunchPool {
             workers,
             open_store,
@@ -359,6 +383,23 @@ impl<C> LaunchPool<C> {
     /// `Slot.launch(call, thread, words, key, carrying, settle=context)`: hand `call` to a worker, a launch begun at
     /// least LAUNCH_SPACING after the one before it.
     pub fn launch(&mut self, slot: Slot, call: Call, key: Option<String>, context: C) {
+        self.start(
+            slot,
+            move |guard| call(guard).map_err(Fault::from_class),
+            key,
+            context,
+        );
+    }
+    pub fn try_launch(&mut self, slot: Slot, call: TryCall, key: Option<String>, context: C) {
+        self.start(slot, call, key, context);
+    }
+    fn start(
+        &mut self,
+        slot: Slot,
+        call: impl FnOnce(&dyn LaunchGuard) -> GuardReply + Send + 'static,
+        key: Option<String>,
+        context: C,
+    ) {
         let Slot(()) = slot;
         if let Some(last) = self.last_start {
             let wait = last + LAUNCH_SPACING - (self.clock)();
@@ -422,7 +463,11 @@ fn settle_one<C>(launch: Launch<C>, settle: &mut dyn FnMut(C, Map)) {
 
 /// `_work(...)`: the worker - its own store, its launch guard, the send and its receipt. A store that cannot be opened
 /// launched nothing (not started); a send that raised, or answered nothing a send answers, may have gone (unknown).
-fn work(open_store: &Opener, call: Call, key: Option<String>) -> Map {
+fn work(
+    open_store: &TryOpener,
+    call: impl FnOnce(&dyn LaunchGuard) -> GuardReply,
+    key: Option<String>,
+) -> Map {
     let Ok(Ok(store)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| open_store()))
     else {
         return row(vec![
@@ -444,7 +489,7 @@ fn work(open_store: &Opener, call: Call, key: Option<String>) -> Map {
             _ => row(vec![("outcome", Value::from("unknown"))]),
         }
     };
-    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.close()));
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.try_close()));
     response
 }
 
