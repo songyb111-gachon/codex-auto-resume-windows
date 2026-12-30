@@ -31,6 +31,7 @@ pub mod chat;
 pub mod choices;
 pub mod cloud;
 mod cloud_schema;
+mod cloud_settle;
 pub mod continuations;
 pub mod errors;
 pub mod faults;
