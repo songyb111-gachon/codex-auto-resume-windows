@@ -11,7 +11,7 @@ use car_ui::{
     layout::{Flow, Style},
     list::providers::Part,
     theme::{Appearance, Design, Theme},
-    tree::{Room, Tree},
+    tree::{Room, Tree, Widget},
 };
 use car_window::{
     page::{Book, Key, Nodes, View, measure},
