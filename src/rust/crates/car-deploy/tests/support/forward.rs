@@ -577,7 +577,7 @@ fn forward_refusals_have_no_extra_banner_or_other_writes() {
     .unwrap();
     for (route, args, claim) in [
         ("refused", &[][..], None),
-        ("unreadable", &[], Some(ClaimReply::Foreign)),
+        ("unreadable", &[], Some(ClaimReply::Foreign(vec![]))),
         (
             "second",
             &[],

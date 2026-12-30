@@ -130,6 +130,7 @@ impl Locked<'_> {
         if !prior {
             return Ok(None);
         }
+        linked(home, io.out)?;
         let flags = Request::switches(&input.origin, input.switches)
             .map_err(|e| end(io.out, Outcome::Refused(e)))?;
         let root = home::canonical(home.path())?;
@@ -164,12 +165,8 @@ impl Locked<'_> {
             match io.worker.claim(home)? {
                 ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path))?,
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
-                _ => {
-                    return Err(failed(
-                        io.out,
-                        F::Unclaimed(Location(&home.path().to_string_lossy())),
-                    ));
-                }
+                ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
+                _ => return Err(unclaimed(home, &[], io.out)),
             }
         };
         proof.protect_moved(home, input.profile)?;

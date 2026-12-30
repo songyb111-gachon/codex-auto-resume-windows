@@ -108,6 +108,90 @@ fn an_unregistered_old_version_is_the_last_word() {
 }
 
 #[test]
+fn a_linked_program_folder_is_named_and_never_followed() {
+    for (tree, recover) in [
+        ("app", false),
+        ("runtime", false),
+        ("app", true),
+        ("runtime", true),
+    ] {
+        let s = if recover {
+            interrupt(false, "exit")
+        } else {
+            seed(false)
+        };
+        let there = Scratch::new();
+        let path = s.path(&format!(r"home\{tree}"));
+        fs::rename(&path, there.path(tree)).unwrap();
+        link(&path, &there.path(tree));
+        let before = collect(&there.0);
+        let mut case = Case {
+            recover,
+            running: 1,
+            ..Default::default()
+        };
+        let stop = case.run_install(&s, ARGS, false).unwrap_err();
+        assert_eq!(stop.code, 1);
+        let home = s.path("home");
+        for message in [
+            M::Unresolved(crate::output::Name("installed")),
+            M::Link(Location(path.to_str().unwrap())),
+            M::MoveBack(Location(home.to_str().unwrap())),
+        ] {
+            assert_eq!(said(&case, message), 1, "{tree} {:?}", case.lines);
+        }
+        assert_eq!(collect(&there.0), before);
+        assert!(case.calls.is_empty());
+    }
+}
+
+#[test]
+fn a_folder_that_is_somebodys_names_their_files() {
+    let s = seed(true);
+    s.put(r"home\app\mine\letter.txt", b"mine");
+    s.put(r"home\uninstall\notes.txt", b"mine");
+    s.put(r"home\App.old-letters\one", b"mine");
+    s.put(r"home\elsewhere\one", b"mine");
+    fs::create_dir_all(s.path(r"home\runtime\empty")).unwrap();
+    let before = collect(&s.path("home"));
+    let names = ["app", "App.old-letters", r"uninstall\notes.txt"];
+    let mut case = scenario(true);
+    case.claim = Some(ClaimReply::Foreign(names.map(String::from).to_vec()));
+    case.run_install(&s, &[], false).unwrap_err();
+    let told = case.lines.clone();
+    let at = told
+        .iter()
+        .position(|l| *l == M::Unclaimed.line().text)
+        .unwrap();
+    let want = [
+        M::Path(Location(s.path("home").to_str().unwrap()))
+            .line()
+            .text,
+        "         app".into(),
+        "         App.old-letters".into(),
+        r"         uninstall\notes.txt".into(),
+        M::WouldMove.line().text,
+    ];
+    assert_eq!(told[at + 1..at + 6], want);
+    assert_eq!(collect(&s.path("home")), before);
+    // The check made here once the core has claimed the folder finds the same.
+    let mut case = scenario(true);
+    case.run_install(&s, &[], false).unwrap_err();
+    assert_eq!(
+        case.lines.iter().filter(|l| told.contains(l)).count(),
+        told.len(),
+        "{:?}",
+        case.lines
+    );
+    let shown = Scratch::new().script(&format!(
+        "{}\nGet-NotOurs -Root '{}'",
+        part("function Get-NotOurs", "function Write-NotOurs"),
+        s.path("home").display()
+    ));
+    assert_eq!(shown.lines().collect::<Vec<_>>(), names);
+}
+
+#[test]
 fn a_dashboard_closed_for_an_update_opens_again_once_on_every_way_out() {
     for (after, old) in [("copied", true), ("exit", true), ("deleted", false)] {
         let (s, mut case) = older(true);

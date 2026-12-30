@@ -163,7 +163,7 @@ fn refusals() {
     check(
         "unreadable",
         preflight(Standard),
-        Outcome::Failed(Failure::Unclaimed(Location("<home>"))),
+        Outcome::Failed(Failure::Unclaimed(Location("<home>"), &[])),
     );
     for (route, word) in [("quiet", "Quiet"), ("force", "Force")] {
         check(route, vec![], Outcome::Refused(Refusal::Parameter(word)));

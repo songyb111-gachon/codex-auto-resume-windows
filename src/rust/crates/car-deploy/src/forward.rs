@@ -51,7 +51,8 @@ pub struct Input<'a> {
 pub enum ClaimReply {
     Owned(String),
     Second(String),
-    Foreign,
+    /// The names the core gave for what is not ours.
+    Foreign(Vec<String>),
     Refused(i32),
     NoAnswer(i32),
 }
