@@ -3,7 +3,17 @@
 /// `said` is the table's answers now, `written` the file they were written to. A difference names its line, and the
 /// answers now are left beside the temporary files for a look.
 pub fn hold(name: &str, said: &[String], written: &str) {
-    let now = said.join("\n") + "\n";
+    // An answer that ends in nothing says so: a file of ours has no space at a line's end.
+    let now: String = said
+        .iter()
+        .flat_map(|line| line.split('\n'))
+        .map(|line| {
+            format!(
+                "{line}{}\n",
+                if line.ends_with(' ') { "(nothing)" } else { "" }
+            )
+        })
+        .collect();
     let written = written.replace("\r\n", "\n");
     if now == written {
         return;

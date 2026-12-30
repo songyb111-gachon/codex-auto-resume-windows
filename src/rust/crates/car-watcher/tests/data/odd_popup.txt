@@ -10,7 +10,7 @@ drawn status/enabled missing null true false 0 7 -3 1000000000000000000000000000
 counts rows missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" {} {"word":1} => {"enabled":true}
 counts rows [] => {"enabled":true,"waiting":0,"running":0,"held":0,"unmatched":0,"next_at":null}
 counts rows ["word",3,null] => {"enabled":true,"waiting":0,"running":3,"held":0,"unmatched":0,"next_at":null}
-drawn rows missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => error=null menus 
+drawn rows missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => error=null menus (nothing)
 drawn rows ["word",3,null] => no view, menus []
 counts rows/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] => {"enabled":true,"waiting":1,"running":2,"held":0,"unmatched":0,"next_at":120}
 counts rows/0 {} {"word":1} => {"enabled":true,"waiting":1,"running":2,"held":0,"unmatched":0,"next_at":120,"recovering":true}
