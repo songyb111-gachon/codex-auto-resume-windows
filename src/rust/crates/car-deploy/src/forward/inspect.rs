@@ -136,6 +136,7 @@ impl Locked<'_> {
             stamp,
             written,
             uninstaller,
+            reopen,
         } = input;
         let mut flags =
             Request::switches(&origin, switches).map_err(|e| end(io.out, Outcome::Refused(e)))?;
@@ -392,6 +393,7 @@ impl Locked<'_> {
             first_here,
             written,
             uninstaller,
+            reopen,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));

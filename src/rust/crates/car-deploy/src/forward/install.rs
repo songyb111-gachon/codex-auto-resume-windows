@@ -94,7 +94,11 @@ impl Run<'_> {
             self.replace(&mut watcher, io.out)?;
             self.configure(support, &mut watcher, &mut closed, io)
         })();
-        if result.is_err() && self.recovery() == Recovery::Reconcile {
+        let mut stop = match result {
+            Ok(success) => return Ok(success),
+            Err(stop) => stop,
+        };
+        if self.recovery() == Recovery::Reconcile {
             let _ = watcher.on_failure(
                 || {
                     self.intent()
@@ -107,8 +111,20 @@ impl Run<'_> {
                 io.out,
             );
             lines(io.out, closed.reopen(io.environment, false));
+        } else {
+            stop.reopen = closed.owe();
         }
-        result
+        // The setup step has said it already where it was the one that stopped.
+        if stop.recovery.is_none()
+            && self.restore()
+            && matches!(
+                self.recovery(),
+                Recovery::UndoMigration | Recovery::ResolveChild
+            )
+        {
+            say(io.out, M::Interrupted);
+        }
+        Err(stop)
     }
 
     fn prepare(
@@ -228,14 +244,10 @@ impl Run<'_> {
         }
         self.sweep(false)?;
         if !file(self.home, CORE)? {
-            if self.restore() {
-                say(out, M::GoneFromCopy);
-                return Err(defer(out, Recovery::UndoMigration));
-            }
             return Err(failed(
                 out,
                 F::LostCore {
-                    restoring: false,
+                    restoring: self.restore(),
                     upgrade: self.upgrade(),
                 },
             ));

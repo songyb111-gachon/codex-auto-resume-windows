@@ -141,6 +141,8 @@ struct Case {
     root: PathBuf,
     recover: bool,
     restored: bool,
+    kept: bool,
+    reopen: Option<windows::Reopen>,
     claim: Option<ClaimReply>,
     stderr: Vec<String>,
     interactive: bool,
@@ -275,6 +277,7 @@ impl Case {
             })
             .unwrap(),
             written: WHEN,
+            reopen: self.reopen.take(),
         };
         let recover = self.recover;
         let mut services = Services {
@@ -291,12 +294,15 @@ impl Case {
         let result = if recover {
             match guard.resume(input, &mut services) {
                 Ok(Resolution::Installed(ok)) => Ok(ok),
-                Ok(Resolution::Restored(_)) => {
-                    self.restored = true;
+                Ok(ended) => {
+                    assert_eq!(ended.code(), 1);
+                    self.restored = matches!(ended, Resolution::Restored(_));
+                    self.kept = matches!(ended, Resolution::KeptNew);
                     Err(Stop {
                         code: 1,
                         recovery: None,
                         fault: None,
+                        reopen: None,
                     })
                 }
                 Err(stop) => Err(stop),

@@ -367,7 +367,15 @@ pub(super) fn recover(
             }
         }
     }
-    say(io.out, M::FilesRestored);
+    say(
+        io.out,
+        if legacy {
+            M::LegacyRestored
+        } else {
+            M::FilesRestored
+        },
+    );
+    end(io.out, Outcome::Failed(F::Rollback(Rollback::Restored)));
     Ok(Some(Resolution::Restored(if code == 2 {
         Registration::Unconfirmed
     } else {

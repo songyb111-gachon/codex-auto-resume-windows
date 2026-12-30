@@ -190,9 +190,8 @@ fn a_full_disk_names_the_failed_copy_and_keeps_the_native_error() {
         let problem = std::io::Error::from_raw_os_error(112).to_string();
         let mut expected = vec![M::ReplaceError(Detail(&problem)).line().text];
         if route == "first" {
-            expected.push(M::FirstFailed.line().text);
+            expected.extend([M::FirstFailed, M::RetryInstaller].map(|m| m.line().text));
         }
-        expected.push(M::RetryInstaller.line().text);
         assert!(case.lines.ends_with(&expected), "{:?}", case.lines);
         assert!(!case.lines.contains(&M::OldIntact.line().text));
         assert!(case.calls.is_empty());

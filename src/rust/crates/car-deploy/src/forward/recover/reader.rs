@@ -1,5 +1,6 @@
 //! Published reader versions and their installer protocols (install.ps1 2020-2103).
 use super::*;
+use crate::outcome::Rollback;
 type Key = [u32; 5];
 fn key(word: &str) -> Result<Key> {
     fn number(s: &str) -> Result<u32> {
@@ -75,7 +76,7 @@ pub(super) fn register(
             say(out, M::OldWatcherStopped);
         }
         say(out, M::InstallOldAgain);
-        return Err(Unreadable::Changed.into());
+        return Err(failed(out, F::Rollback(Rollback::Unregistered)));
     }
     let code = if running
         && worker.run(Source::Installed(site.proof), Role::WatcherRunning, out) != Ok(0)

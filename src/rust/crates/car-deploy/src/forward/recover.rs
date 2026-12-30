@@ -8,6 +8,7 @@ use crate::records::{
     pick::{PICK, Restore},
 };
 use Phase::*;
+use crate::outcome::Rollback;
 use car_machine::hash::{hex, sha256};
 use car_platform::deployment::Evidence;
 
@@ -27,6 +28,14 @@ pub enum Registration {
 pub enum Resolution {
     Installed(Success),
     Restored(Registration),
+    /// The previous version could not come back. The new one is whole and stays,
+    /// and the next run repairs it.
+    KeptNew,
+}
+impl Resolution {
+    pub fn code(&self) -> i32 {
+        i32::from(!matches!(self, Self::Installed(_)))
+    }
 }
 fn require(ok: bool) -> Result<()> {
     if ok {
@@ -56,11 +65,7 @@ pub(super) fn check_request(
                 out,
                 M::MovedHome(crate::output::Version(&target.version), target.edition),
             );
-            return Err(crate::forward::Stop {
-                code: 1,
-                recovery: Some(Recovery::Reconcile),
-                fault: None,
-            });
+            return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
         }
         return Ok((Some(saved), true));
     }
@@ -72,11 +77,7 @@ pub(super) fn check_request(
             out,
             M::ContinueInstall(crate::output::Version(&target.version), target.edition),
         );
-        return Err(crate::forward::Stop {
-            code: 1,
-            recovery: Some(Recovery::Reconcile),
-            fault: None,
-        });
+        return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
     }
     Ok((Some(saved), false))
 }
@@ -89,7 +90,10 @@ impl Locked<'_> {
         mut input: Input<'_>,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Resolution> {
-        match self.recover(&mut input, io) {
+        let home = input.home;
+        let recovered = self.recover(&mut input, io);
+        let owed = input.reopen.take();
+        let result = match recovered {
             Ok(None) => self.forward(input, io).map(Resolution::Installed),
             Ok(Some(done)) => Ok(done),
             Err(mut stop) => {
@@ -100,7 +104,13 @@ impl Locked<'_> {
                 stop.recovery.get_or_insert(Recovery::Reconcile);
                 Err(stop)
             }
+        };
+        // Every way out opens again what the update closed, where nothing has yet.
+        if let Some(owed) = owed {
+            let updated = matches!(result, Ok(Resolution::Installed(_) | Resolution::KeptNew));
+            lines(io.out, owed.open(home, io.environment, updated));
         }
+        result
     }
 
     fn recover(
@@ -230,9 +240,11 @@ impl Locked<'_> {
             written: input.written,
             originals: Default::default(),
             uninstaller: input.uninstaller,
+            reopen: input.reopen.take(),
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
+        input.reopen = run.reopen.take();
         result.map_err(|mut stop| {
             stop.recovery.get_or_insert_with(|| run.recovery());
             stop
@@ -299,6 +311,7 @@ impl Run<'_> {
         let launched = matches!(phase, SetupStarting | SetupAccepted)
             && self.record.progress.conversion_possible;
         let changed = matches!(phase, RootsReplacing | SetupStarting | SetupAccepted);
+        let moved = changed || matches!(phase, TreesMoving | Copying | TreesCopied);
         if self.saved()?.rollback == Undo::Forward {
             self.preflight()?;
             if launched {
@@ -318,6 +331,16 @@ impl Run<'_> {
             }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
+            if moved && self.upgrade() {
+                say(
+                    io.out,
+                    if self.legacy {
+                        M::LegacyRestored
+                    } else {
+                        M::FilesRestored
+                    },
+                );
+            }
         }
         if self.saved()?.rollback == Undo::Registering {
             let code = if self.upgrade()
@@ -389,7 +412,17 @@ impl Run<'_> {
         if !self.upgrade() {
             return Ok(None);
         }
-        say(io.out, M::FilesRestored);
+        if let Some(owed) = self.reopen.take() {
+            lines(io.out, owed.open(self.home, io.environment, false));
+        }
+        end(
+            io.out,
+            Outcome::Failed(if moved && !changed {
+                F::CopyRestored
+            } else {
+                F::Rollback(Rollback::Restored)
+            }),
+        );
         Ok(Some(Resolution::Restored(if unconfirmed {
             Registration::Unconfirmed
         } else if changed

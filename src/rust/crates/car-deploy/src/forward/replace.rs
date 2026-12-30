@@ -214,12 +214,7 @@ impl Run<'_> {
         if !self.upgrade() {
             return failed(out, F::CopyFirst);
         }
-        say(out, M::RetryInstaller);
-        Stop {
-            code: 1,
-            recovery: Some(Recovery::UndoCopy),
-            fault: None,
-        }
+        Stop::new(Some(Recovery::UndoCopy), None)
     }
 
     pub(super) fn confirm_files(&self) -> Result<()> {

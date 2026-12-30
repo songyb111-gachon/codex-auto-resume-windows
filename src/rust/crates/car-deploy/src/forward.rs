@@ -44,6 +44,8 @@ pub struct Input<'a> {
     pub transaction: u128,
     pub stamp: Stamp,
     pub written: &'a str,
+    /// What an earlier call in this process still owes (Stop::reopen).
+    pub reopen: Option<windows::Reopen>,
 }
 
 pub enum ClaimReply {
@@ -109,16 +111,25 @@ pub struct Stop {
     pub code: i32,
     pub recovery: Option<Recovery>,
     pub fault: Option<Fault>,
+    /// Dashboard windows this run closed and has not opened again. Hand them to
+    /// the recovery, which opens each of them once.
+    pub reopen: Option<windows::Reopen>,
+}
+impl Stop {
+    fn new(recovery: Option<Recovery>, fault: Option<Fault>) -> Self {
+        Self {
+            code: 1,
+            recovery,
+            fault,
+            reopen: None,
+        }
+    }
 }
 type Result<T> = std::result::Result<T, Stop>;
 
 impl From<Fault> for Stop {
     fn from(fault: Fault) -> Self {
-        Self {
-            code: 1,
-            recovery: None,
-            fault: Some(fault),
-        }
+        Self::new(None, Some(fault))
     }
 }
 impl From<Unreadable> for Stop {
@@ -139,8 +150,7 @@ fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
     lines(out, outcome.last().into_iter().map(M::line));
     Stop {
         code: outcome.code(),
-        recovery: None,
-        fault: None,
+        ..Stop::new(None, None)
     }
 }
 fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
@@ -148,11 +158,7 @@ fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
 }
 fn defer(out: &mut dyn Output, recovery: Recovery) -> Stop {
     say(out, M::PreserveJournal);
-    Stop {
-        code: 1,
-        recovery: Some(recovery),
-        fault: None,
-    }
+    Stop::new(Some(recovery), None)
 }
 
 struct Run<'a> {
@@ -170,6 +176,7 @@ struct Run<'a> {
     written: &'a str,
     originals: replace::Originals,
     uninstaller: Option<&'a [u8]>,
+    reopen: Option<windows::Reopen>,
 }
 
 impl Run<'_> {

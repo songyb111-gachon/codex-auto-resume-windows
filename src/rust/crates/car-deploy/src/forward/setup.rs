@@ -105,12 +105,7 @@ impl Run<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
         if self.record.progress.phase == SetupAccepted {
-            self.record.progress.deletion_due = matches!(
-                self.intent().operation,
-                Operation::ToStandard {
-                    delete_accounts: true
-                }
-            );
+            self.record.progress.deletion_due = self.deletes_accounts();
             self.record.progress.owed_start = watcher.need_start(self.keep());
             self.begin(Committing, io.out)?;
         }
@@ -196,20 +191,7 @@ impl Run<'_> {
                     ]
                     .map(M::line),
                 );
-                let mut stop = failed(
-                    out,
-                    if self.restore() {
-                        F::Setup
-                    } else {
-                        F::SetupReplaced
-                    },
-                );
-                stop.recovery = Some(if self.restore() {
-                    Recovery::UndoMigration
-                } else {
-                    Recovery::Reconcile
-                });
-                return Err(stop);
+                return Err(self.not_set_up(F::SetupReplaced, out));
             }
         };
         #[cfg(test)]
@@ -225,20 +207,12 @@ impl Run<'_> {
             missing(out, path, false);
         }
         let Ok(result) = SetupResult::try_from(if lost.is_some() { 1 } else { code }) else {
-            let mut stop = failed(
-                out,
-                if lost.is_some() && !self.restore() {
-                    F::SetupFirst
-                } else {
-                    F::Setup
-                },
-            );
-            stop.recovery = Some(if self.restore() {
-                Recovery::UndoMigration
+            let failure = if lost.is_some() {
+                F::SetupFirst
             } else {
-                Recovery::Reconcile
-            });
-            return Err(stop);
+                F::Setup
+            };
+            return Err(self.not_set_up(failure, out));
         };
         if version(self.home).as_ref() != Some(&self.target.version)
             || edition(self.home)? != self.target.edition
@@ -249,6 +223,46 @@ impl Run<'_> {
         self.record.progress.result = Some(result);
         self.done(SetupAccepted, out)?;
         Ok(result)
+    }
+
+    /// Setup answered, or never started. Where the previous version comes back,
+    /// say that and nothing about an installation that stays.
+    fn not_set_up(&self, failure: F<'_>, out: &mut dyn Output) -> super::Stop {
+        if self.restore() {
+            say(
+                out,
+                if self.legacy {
+                    M::RestoreLegacy
+                } else {
+                    M::RestorePrevious
+                },
+            );
+            return super::Stop::new(Some(Recovery::UndoMigration), None);
+        }
+        let mut stop = failed(out, failure);
+        stop.recovery = Some(Recovery::Reconcile);
+        stop
+    }
+
+    fn deletes_accounts(&self) -> bool {
+        matches!(
+            self.intent().operation,
+            Operation::ToStandard {
+                delete_accounts: true
+            }
+        )
+    }
+
+    /// The approved deletion of a transaction that ends without its commit.
+    pub(super) fn owed_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
+        let due = match self.record.progress.phase {
+            SetupAccepted => self.deletes_accounts(),
+            _ => self.record.progress.deletion_due,
+        };
+        if due {
+            self.remove_accounts(out)?;
+        }
+        Ok(())
     }
 
     fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
@@ -400,6 +414,9 @@ impl Run<'_> {
             missing(io.out, path, true);
         }
         lines(io.out, closed.reopen(io.environment, true));
+        if let Some(owed) = self.reopen.take() {
+            lines(io.out, owed.open(self.home, io.environment, true));
+        }
         if lost.is_some() {
             return Err(failed(io.out, F::Problems));
         }
