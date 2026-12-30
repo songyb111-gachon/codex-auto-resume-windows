@@ -121,6 +121,30 @@ impl History {
         &self.0
     }
 
+    /// What usage was at the last reading, if it was this owner's.
+    pub fn last(&self, owner: &Owner) -> Option<Usage> {
+        let last = self.0.last().filter(|s| s.owner == *owner)?;
+        Some(last.usage)
+    }
+    /// The name of the closed time that still lasts.
+    pub fn closing(&self, owner: &Owner) -> Option<i64> {
+        let closed = |s: &&Span| s.usage == Usage::Closed && s.owner == *owner;
+        self.0
+            .iter()
+            .rev()
+            .take_while(closed)
+            .last()
+            .map(|s| s.from)
+    }
+    /// The first open reading after the last closed time that ended.
+    pub fn opening(&self, owner: &Owner) -> Option<i64> {
+        self.0.windows(2).rev().find_map(|pair| {
+            let same = pair.iter().all(|s| s.owner == *owner);
+            let usage = (pair[0].usage, pair[1].usage);
+            (same && usage == (Usage::Closed, Usage::Open)).then_some(pair[1].from)
+        })
+    }
+
     pub fn read(&mut self, reading: Reading) {
         let Reading { owner, usage, at } = reading;
         if at <= 0 {
@@ -290,7 +314,7 @@ pub struct Rule {
 
 impl Rule {
     /// The closed time `updated` lies in: its first reading, and the first open one after it.
-    fn closed(
+    pub(crate) fn closed(
         &self,
         history: &History,
         owner: &Owner,
