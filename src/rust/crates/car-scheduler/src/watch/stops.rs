@@ -284,7 +284,7 @@ pub(super) fn guard<H: Host>(
         }
         if state_of(row) == Some(RecordState::Submitting) {
             let first = if columns(row).timestamp(Timestamp::FirstQueued).is_set() {
-                get(row, "first_queued_at").clone()
+                columns(row).timestamp(Timestamp::FirstQueued).to_cell()
             } else {
                 Value::Float(host.clock())
             };

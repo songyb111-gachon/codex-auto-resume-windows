@@ -195,6 +195,15 @@ impl Field<'_, NumberRef<'_>> {
         }
     }
 
+    /// The cell to hand on as it came. A missing column hands on null.
+    pub fn to_cell(self) -> json::Value {
+        match self {
+            Self::Present(NumberRef::Int(number)) => Int(number.clone()),
+            Self::Present(NumberRef::Float(number)) => Float(number),
+            other => other.required().err().cloned().unwrap_or(Null),
+        }
+    }
+
     /// The number itself: a boolean is none.
     pub fn exact(self) -> Option<f64> {
         matches!(self, Self::Present(_))
@@ -461,6 +470,9 @@ impl<'a> ColumnsRef<'a> {
         item_id => "id",
         turn_kind => "kind",
         turn_status => "status",
+        outcome => "outcome",
+        error_code => "error_code",
+        receipt_detail => "receipt_detail",
     );
     fields!(bool, bool::decode,
         cancel_requested => "cancel_requested",
@@ -493,6 +505,7 @@ impl<'a> ColumnsRef<'a> {
         withdraw_failures => "withdraw_failures",
         context_tokens => "context_tokens",
         retry_now_count => "retry_now_count",
+        exit_code => "exit_code",
     );
     fields!(NumberRef<'a>, number, usage_unavailable_seconds => "usage_unavailable_seconds");
 

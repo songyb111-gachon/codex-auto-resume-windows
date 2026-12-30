@@ -364,6 +364,7 @@ fn set_same_and_unchanged_follow_the_values_themselves() {
             .timestamp(Timestamp::Withdrawn);
         let number = matches!(value, Value::Int(_) | Value::Float(_));
         assert_eq!(time.exact(), time.arithmetic().filter(|_| number));
+        assert_eq!(&time.to_cell(), value, "{input:?}");
         for other in &cells {
             let with = other.as_ref().unwrap_or(&null);
             let equal = pyval::eq(value, with);
