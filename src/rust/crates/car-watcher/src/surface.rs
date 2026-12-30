@@ -637,6 +637,7 @@ mod tests {
         }
     }
 
+    mod odd;
     mod readiness;
 
     /// REVRACE F3: while a click's action waits on a store write holding the popup, the watch loop's turn at it

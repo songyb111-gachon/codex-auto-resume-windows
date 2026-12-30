@@ -96,7 +96,9 @@ impl Host for Scratch {
         Boot::default()
     }
     fn compat_view(&self, _state_dir: &Path, _settings: &Map) -> Value {
-        Value::Null
+        std::fs::read(Path::new(&self.codex).join("compat.json")).map_or(Value::Null, |said| {
+            car_machine::json::from_slice(&said).unwrap()
+        })
     }
     fn state_access(&self, _path: &Path) -> String {
         "owner_only".into()
@@ -227,3 +229,8 @@ fn rediscovery_obeys_a_new_managed_pause_even_if_the_build_fails() {
     assert!(!store.settings_facts().unwrap().enabled);
     assert!(app.managed().disable_auto_resume);
 }
+
+#[path = "fixa_checkup/odd.rs"]
+mod odd;
+#[path = "support/written.rs"]
+mod written;
