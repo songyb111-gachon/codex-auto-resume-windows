@@ -24,6 +24,7 @@ use car_codex::appserver::{Message, TextReader, next_message};
 use car_codex::errors::Error;
 use car_codex::transport::Backend;
 use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
 use super::protocol;
@@ -38,7 +39,7 @@ pub const EVENTS: usize = 1024;
 /// `str(SessionRefused(...))`.
 pub const NOT_PERMITTED: &str = "method not permitted for this session";
 
-/// What a session raised, by the reference's class.
+/// Why a session did not answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionError {
     /// `SessionRefused`: a method this session may not call.
@@ -47,7 +48,7 @@ pub enum SessionError {
     Adapter(&'static str),
     /// `RefusedByCodex` (an AdapterError "protocol_request_failed"): Codex answered no, with its numeric code.
     ByCodex { method: String, code: Option<i64> },
-    /// Any other exception, by class (`ValueError`, `TypeError`, `OSError`, ...).
+    /// Any other failure, by its outside name. A failure of the session's own comes from its [`FaultKind`].
     Raised(&'static str),
 }
 
@@ -80,24 +81,41 @@ impl SessionError {
     }
 }
 
-fn from_core(error: Error) -> SessionError {
-    match error {
-        Error::Adapter(code) => SessionError::Adapter(code),
-        Error::Os => SessionError::Raised("OSError"),
-        Error::Python(class) => SessionError::Raised(class),
-        Error::Sqlite => SessionError::Raised("Error"),
-        Error::Source(refused) => SessionError::Raised(refused.class()),
+impl From<FaultKind> for SessionError {
+    fn from(kind: FaultKind) -> Self {
+        Self::Raised(kind.class())
     }
 }
+
+/// Core's failure keeps its own class, and a refusal its code.
+impl From<Error> for SessionError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::Adapter(code) => Self::Adapter(code),
+            other => Self::Raised(other.class()),
+        }
+    }
+}
+
+/// The closed words alone: never a request, a reply or a path.
+impl std::fmt::Display for SessionError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Raised(class) => formatter.write_str(class),
+            named => write!(formatter, "{}: {}", named.class(), named.text()),
+        }
+    }
+}
+
+impl std::error::Error for SessionError {}
 
 type Input = Arc<Mutex<Option<ChildStdin>>>;
 
 /// `_write(payload)`: one line as a text-mode pipe writes it (`\n` as `\r\n`, what UTF-8 cannot carry replaced).
 fn write_line(input: &Input, payload: &Value) -> Result<(), SessionError> {
-    let text =
-        to_string(payload, &Options::wire()).map_err(|_| SessionError::Raised("ValueError"))?;
+    let text = to_string(payload, &Options::wire()).map_err(|_| FaultKind::InvalidValue)?;
     let mut held = input.lock().unwrap_or_else(PoisonError::into_inner);
-    let stream = held.as_mut().ok_or(SessionError::Raised("ValueError"))?;
+    let stream = held.as_mut().ok_or(FaultKind::InvalidValue)?;
     let bytes = String::from_utf8_lossy(text.as_bytes())
         .replace('\n', "\r\n")
         .into_bytes();
@@ -105,7 +123,7 @@ fn write_line(input: &Input, payload: &Value) -> Result<(), SessionError> {
         .write_all(&bytes)
         .and_then(|()| stream.write_all(b"\r\n"))
         .and_then(|()| stream.flush())
-        .map_err(|_| SessionError::Raised("OSError"))
+        .map_err(|_| FaultKind::Io.into())
 }
 
 /// What the reader counts: what was declined with a refusal and what was refused with an error, by method.
@@ -299,7 +317,7 @@ impl Session {
         let allowed = match (measurement, capability) {
             (Some(measurement), None) => protocol::methods_for(measurement),
             (None, Some(capability)) => protocol::methods_for_capability(capability),
-            _ => return Err(SessionError::Raised("ValueError")),
+            _ => return Err(FaultKind::InvalidValue.into()),
         };
         Ok(Session {
             backend,
@@ -343,13 +361,12 @@ impl Session {
             );
         let system = self.backend.system.as_ref();
         let mut child = car_codex::pairing::start_engine(system, &spawn, cfg!(test))
-            .map_err(|_| SessionError::Raised("OSError"))?;
+            .map_err(|_| FaultKind::Io)?;
         let stdout = child.stdout.take();
         *self.input.lock().unwrap_or_else(PoisonError::into_inner) = child.stdin.take();
         let pid = Value::from(i64::from(child.id()));
         self.process = Some(child);
-        self.own = car_codex::pairing::own_server(self.backend.system.as_ref(), &pid)
-            .map_err(from_core)?;
+        self.own = car_codex::pairing::own_server(self.backend.system.as_ref(), &pid)?;
         let (send, receive) = sync_channel(RESPONSES);
         self.responses = Some(receive);
         if let Some(stdout) = stdout {
@@ -387,13 +404,13 @@ impl Session {
         let home = match reply.get("codexHome") {
             None => String::new(),
             Some(Value::Str(text)) => String::from_utf8_lossy(text.as_bytes()).into_owned(),
-            Some(_) => return Err(SessionError::Raised("TypeError")),
+            Some(_) => return Err(FaultKind::WrongKind.into()),
         };
         let resolved = self
             .backend
             .system
             .resolve(&car_config::winpath::path_str(&home))
-            .ok_or(SessionError::Raised("OSError"))?;
+            .ok_or(FaultKind::Io)?;
         let fold = |text: &str| car_codex::refold::lower_points(&car_codex::refold::points(text));
         if fold(&resolved) != fold(&self.backend.codex_home) {
             return Err(SessionError::Adapter("protocol_home_mismatch"));
@@ -510,7 +527,7 @@ impl Channel for Session {
     /// `__enter__`: the engine checked, the server started, `initialize` answered for this home, `initialized` said.
     fn enter(&mut self) -> Result<(), SessionError> {
         // Codex's version asked and its server started outside the runtime's Gil, as `subprocess` runs them (seat advgil).
-        car_adv_machine::outside_the_gil(|| self.backend.compatible()).map_err(from_core)?;
+        car_adv_machine::outside_the_gil(|| self.backend.compatible())?;
         car_adv_machine::outside_the_gil(|| self.start())?;
         match self.hello() {
             Ok(()) => Ok(()),

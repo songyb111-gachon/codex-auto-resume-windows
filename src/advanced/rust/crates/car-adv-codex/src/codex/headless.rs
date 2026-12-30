@@ -748,13 +748,13 @@ struct Spent;
 
 impl Channel for Spent {
     fn enter(&mut self) -> Result<(), SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn submit(&mut self, _: &str, _: Option<Value>) -> Result<i64, SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn receive(&mut self, _: &str, _: i64, _: Option<&Value>) -> Result<Value, SessionError> {
-        Err(SessionError::Raised("ValueError"))
+        Err(car_machine::lax::FaultKind::InvalidValue.into())
     }
     fn drain_events(&mut self) -> Vec<Value> {
         Vec::new()
