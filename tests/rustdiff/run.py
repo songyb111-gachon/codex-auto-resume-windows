@@ -335,20 +335,8 @@ def main(argv=None) -> int:
     import importlib
 
     from rustdiff import core, refpython, reference
-    reference.ref26.reference_path()
     if args.reference_python:
         refpython.select(args.reference_python)
-    # Every family is imported, a part's too, so each sees the import-time setup a whole run has; a part loads the tests
-    # of its own families only (`selected`).
-    modules = [importlib.import_module("rustdiff." + name) for name in families()]
-    if args.part:
-        index, count = args.part
-        share = set(deal(count)[index - 1])
-        selected = [module for module in modules if module.__name__.rsplit(".", 1)[-1] in share]
-        print("part %d/%d: %s" % (index, count, " ".join(sorted(share))), flush=True)
-    else:
-        selected = modules
-
     if args.build:
         core.build()
         core.build_rest()
@@ -363,6 +351,21 @@ def main(argv=None) -> int:
     except RuntimeError as error:
         print("reference Python: %s" % error, file=sys.stderr)
         return 2
+    if reference.TAG == reference.STAND_IN:
+        reference.ref26.reference_path()
+    else:
+        sys.path.insert(0, str(reference.raw()))
+    # Every family is imported, a part's too, so each sees the import-time setup a whole run has; a part loads the tests
+    # of its own families only (`selected`).
+    modules = [importlib.import_module("rustdiff." + name) for name in families()]
+    if args.part:
+        index, count = args.part
+        share = set(deal(count)[index - 1])
+        selected = [module for module in modules if module.__name__.rsplit(".", 1)[-1] in share]
+        print("part %d/%d: %s" % (index, count, " ".join(sorted(share))), flush=True)
+    else:
+        selected = modules
+
     print("reference %s on %s; rust %s" % (reference.TAG, python, shown), flush=True)
     if args.pattern:
         unittest.defaultTestLoader.testNamePatterns = ["*%s*" % each for each in args.pattern]

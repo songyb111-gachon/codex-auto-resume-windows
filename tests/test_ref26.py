@@ -1,6 +1,7 @@
 """The published v0.6.26 Python is a single offline input, including in parallel workers."""
 from pathlib import Path
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,7 +73,38 @@ class PublishedTests(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0)
             self.assertEqual(done.stdout, "")
             self.assertEqual(len(done.stderr.splitlines()), 1)
-            self.assertIn(ref26.TAG, done.stderr)
+            self.assertIn("git fetch origin tag v0.6.26", done.stderr)
+
+    def test_missing_optional_installation_comparison_skips_only_locally(self):
+        import ref26
+        import test_rust_instfix as fixes
+        with mock.patch.object(ref26, "_git", return_value=mock.Mock(returncode=1)), mock.patch.dict(os.environ):
+            ref26._checked.cache_clear()
+            self.addCleanup(ref26._checked.cache_clear)
+            os.environ.pop("CI", None)
+            with self.assertRaisesRegex(unittest.SkipTest, "^v0.6.26 is missing.*git fetch origin tag v0.6.26$"):
+                fixes.tag_source()
+            os.environ["CI"] = "1"
+            with self.assertRaisesRegex(SystemExit, "git fetch origin tag v0.6.26"):
+                fixes.tag_source()
+
+    def test_live_evidence_help_is_offline_in_a_shallow_checkout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            result = subprocess.run([sys.executable, "-B", "scripts/live_evidence.py", "--help"],
+                                    cwd=ROOT, capture_output=True, text=True, timeout=90,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                    env=dict(os.environ, CAR_REF26_REPOSITORY=temp,
+                                             GIT_CEILING_DIRECTORIES=str(Path(temp).parent)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--product-version", result.stdout)
+
+    def test_missing_binaries_need_no_reference(self):
+        from rustdiff import core, run
+        import ref26
+        with mock.patch.object(core, "missing", return_value=["car-harness"]), mock.patch.object(
+                ref26, "reference_path", side_effect=AssertionError("premature activation")), mock.patch.object(
+                sys, "path", sys.path[:]), mock.patch.dict(os.environ):
+            self.assertEqual(run.main([]), 2)
 
     def test_no_checkout_no_reference_even_with_a_warm_cache(self):
         import ref26
@@ -95,6 +127,46 @@ class PublishedTests(unittest.TestCase):
                 folder.rmdir()
                 self.assertEqual(ref26.published(), Path(parent))
                 self.assertEqual(materialize.call_count, 2)
+
+    def test_raw_recovers_a_single_missing_member_but_rejects_edits(self):
+        import ref26
+        from rustdiff import reference
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(tempfile, "gettempdir", return_value=temp):
+            ref26._checked.cache_clear()
+            self.addCleanup(ref26._checked.cache_clear)
+            source = reference.raw(ref26.TAG)
+            name = "codex_auto_resume/config.py"
+            original = (source / name).read_bytes()
+            (source / name).unlink()
+            recovered = reference.raw(ref26.TAG)
+            self.assertEqual((recovered / name).read_bytes(), original)
+            (recovered / name).write_bytes(b"#" + original[1:])
+            with self.assertRaisesRegex(RuntimeError, "digest"):
+                reference.raw(ref26.TAG)
+
+    def test_standard_rebuild_sees_only_verified_standard_inputs(self):
+        import ref26
+        import rust_edition_audit as audit
+        ref26.published()
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp)
+            (work / "tree/src/advanced").mkdir(parents=True)
+            with mock.patch.object(audit.audit, "_git", return_value=b""), mock.patch.object(audit.tarfile, "open"), mock.patch.object(
+                    audit.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+                audit.rebuild_standard(ROOT, work, "1.2.3")
+            env = run.call_args.kwargs["env"]
+            self.assertFalse("CAR_REF26_REPOSITORY" in env)
+            with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(ref26, "_git", side_effect=AssertionError):
+                ref26._checked.cache_clear()
+                self.addCleanup(ref26._checked.cache_clear)
+                root = ref26.published()
+                self.assertTrue(root.is_relative_to(work))
+                self.assertFalse((root / "advanced").exists())
+                self.assertTrue((root / "src/codex_auto_resume/config.py").is_file())
+                (root / "src/codex_auto_resume/config.py").write_bytes(b"changed")
+                ref26._checked.cache_clear()
+                with self.assertRaisesRegex(RuntimeError, "digest"):
+                    ref26.published()
 
     def test_a_bad_archive_never_becomes_visible(self):
         import ref26
@@ -181,6 +253,47 @@ class ToolTests(unittest.TestCase):
                     import codex_auto_resume
                     self.assertEqual(Path(codex_auto_resume.__file__), ref26.published() / "src/codex_auto_resume/__init__.py")
 
+
+    def test_short_soak_jobs_check_out_the_reference(self):
+        found = []
+        for workflow in (ROOT / ".github/workflows").iterdir():
+            if workflow.suffix not in (".yml", ".yaml"):
+                continue
+            body = workflow.read_text(encoding="utf-8").partition("\njobs:")[2]
+            for job in re.split(r"(?m)^  (?=[\w-]+:)", body):
+                steps = re.sub(r"(?m)^ *#.*$", "", job)
+                launch = re.search(r"tests/(?:fastcheck\.py|rustdiff/soak\.py\b.*--short)", steps)
+                if launch:
+                    found.append(job.splitlines()[0])
+                    with self.subTest(workflow=workflow.name, job=found[-1]):
+                        checkout = steps[:launch.start()].rpartition("uses: actions/checkout@")[2]
+                        self.assertIn("uses: actions/checkout@", steps[:launch.start()])
+                        self.assertIn("fetch-depth: 0", checkout.split("\n      - ")[0])
+        self.assertTrue(found)
+
+    def test_implicit_soak_reports_the_tag_it_opened(self):
+        from types import SimpleNamespace
+        from rustdiff import reference, soak
+        options = SimpleNamespace(engine="rust", reference=None, hours=1, slot_seconds=150, drain=60,
+                                  fault=None, probe_file=None)
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(reference, "raw", return_value=Path(temp)) as raw:
+            with mock.patch.object(soak, "build_script", return_value=[]):
+                run = soak.Soak(options)
+            run.world = soak.World(Path(temp), "rust", Path(temp), None)
+            run.origin = 0
+            run.codex = SimpleNamespace(requests=[], deletes=0)
+            with mock.patch.object(soak, "verdict_of", return_value={"memory": {}}), mock.patch.object(
+                    soak.time, "monotonic", return_value=0), mock.patch.object(soak.time, "time", return_value=0):
+                report = run.report([])
+            raw.assert_called_once_with("v0.6.26")
+            self.assertEqual(report, {
+                "engine": "rust", "edition": "standard", "reference": "v0.6.26", "fault": None,
+                "tray_light": False, "hours": 1, "slot_seconds": 150, "started_utc": "1970-01-01T00:00:00Z",
+                "verdict": {"memory": {"first_recovery_answered_s": None}, "stopped_by_event": False,
+                            "left_running": []},
+                "child_processes_seen": [], "queue": {"continuations_sent": 0, "deletes": 0},
+                "events": [], "samples": [], "log": [],
+            })
 
     def test_the_daily_jobs_check_out_the_tag_the_probe_imports(self):
         workflow = (ROOT / ".github/workflows/codex-early.yml").read_text(encoding="utf-8")

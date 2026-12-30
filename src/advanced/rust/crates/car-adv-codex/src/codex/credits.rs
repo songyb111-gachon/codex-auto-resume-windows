@@ -98,8 +98,7 @@ fn soonest(count: Option<i64>, listed: Option<&Value>) -> Py<(bool, Option<Value
 
 /// `parse(reply)`: `{windows, credits, expiry_known, nearest_expiry, ordinary_usage_allowed}`.
 pub fn parse(reply: &Value) -> Py<Value> {
-    let parsed = car_codex::usage::parse_usage(reply)?;
-    let windows = car_machine::domain::usage::windows_of(&Value::Object(parsed))?;
+    let windows = car_codex::usage::credit_windows(reply).map_err(|fault| fault.class())?;
     let summary =
         get(reply, "rateLimitResetCredits").filter(|summary| matches!(summary, Value::Object(_)));
     let credits = summary.and_then(|summary| count(get(summary, "availableCount")));
@@ -152,4 +151,39 @@ pub fn full(windows: &[Value]) -> Py<Vec<Value>> {
         }
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use car_machine::json::from_str;
+
+    #[test]
+    fn unreadable_permission_keeps_both_windows() {
+        let reply = from_str(
+            r#"{
+            "ordinaryUsageAllowed":"yes","rateLimitResetCredits":null,
+            "rateLimitsByLimitId":{"codex":{
+                "primary":{"usedPercent":50,"windowDurationMins":300,"resetsAt":1800000600},
+                "secondary":{"usedPercent":50,"windowDurationMins":10080,"resetsAt":1800000600}
+            }}
+        }"#,
+        )
+        .unwrap();
+        let expected = from_str(r#"{
+            "windows":[
+                {"bucket":"codex","window":"primary","used_percent":50,"window_minutes":300,"reset_at":1800000600},
+                {"bucket":"codex","window":"secondary","used_percent":50,"window_minutes":10080,"reset_at":1800000600}
+            ],
+            "credits":null,"expiry_known":false,"nearest_expiry":null,"ordinary_usage_allowed":null
+        }"#).unwrap();
+        assert_eq!(parse(&reply), Ok(expected));
+    }
+
+    #[test]
+    fn unreadable_permission_keeps_window_conversion_errors() {
+        let raw = r#"{"ordinaryUsageAllowed":"yes","rateLimits":{"primary":{"usedPercent":HUGE}}}"#;
+        let reply = from_str(&raw.replace("HUGE", &"9".repeat(400))).unwrap();
+        assert_eq!(parse(&reply), Err("OverflowError"));
+    }
 }

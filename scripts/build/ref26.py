@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 TAG = "v0.6.26"
 COMMIT = "29115e6e646191b1c25336c7db60a44309ee4139"
 DIGEST = "5f87ce261e2d6c85d841d33574743c61be2453e8a11f8206fae3789795dfc53d"
+STANDARD_DIGEST = "1e452b80386fc8f9aacc5f68dc9626efcab16f12a66b22b941e158b57559d348"
+MEMBERS = 447  # Both packages and the plugin manifest.
 TREES = ("src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced", ".codex-plugin/plugin.json")
 
 
 def _git(*args):
-    # The edition audit exports HEAD without Git metadata. Use its invoking checkout.
     repository = os.environ.get("CAR_REF26_REPOSITORY", str(ROOT))
     return subprocess.run(["git", "--no-replace-objects", "-C", repository, *args],
                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1"), capture_output=True, timeout=120,
@@ -45,28 +46,33 @@ def _files(folder):
             if entry.is_dir():
                 yield from _files(entry.path)
             else:
-                yield Path(entry.path)
+                yield entry
 
 
-def file_names(folder):
+def _inventory(folder):
     """A bounded inventory without a stat per file on Windows, also used for the reviewed copy."""
     if folder.is_symlink() or folder.is_junction():
         raise RuntimeError(f"Unexpected link at the {TAG} reference root.")
-    names = []
-    for path in _files(folder):
-        if len(names) >= 447:  # both packages plus the plugin manifest
+    names = {}
+    for entry in _files(folder):
+        if len(names) >= MEMBERS:
             raise RuntimeError(f"Unexpected files in the {TAG} reference.")
-        names.append(path.relative_to(folder).as_posix())
-    return sorted(names)
+        info = entry.stat(follow_symlinks=False)
+        names[Path(entry.path).relative_to(folder).as_posix()] = (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    return names
 
 
-def _verify(folder):
+def file_names(folder):
+    return sorted(_inventory(folder))
+
+
+def _verify(folder, expected=DIGEST):
     """Bind both the sorted relative names and each file's exact bytes."""
     digest = hashlib.sha256()
     for name in file_names(folder):
         with (folder / name).open("rb") as stream:
             digest.update(name.encode() + b"\0" + hashlib.file_digest(stream, "sha256").digest())
-    if digest.hexdigest() != DIGEST:
+    if digest.hexdigest() != expected:
         raise RuntimeError(f"The {TAG} reference in {folder} failed its digest check.")
 
 
@@ -98,44 +104,70 @@ class MissingTag(RuntimeError):
 
 def materialize(cache: Path) -> Path:
     revision = _git("rev-parse", "--verify", "--quiet", f"refs/tags/{TAG}^{{commit}}")
-    if revision.returncode or revision.stdout.strip() != COMMIT.encode():
-        raise MissingTag(f"{TAG} is missing or moved in this checkout, which needs the published tag.")
+    if revision.returncode:
+        raise MissingTag("v0.6.26 is missing from this checkout, so run git fetch origin tag v0.6.26")
+    if revision.stdout.strip() != COMMIT.encode():
+        raise RuntimeError(f"{TAG} has moved from the published commit.")
     folder = cache / COMMIT
-    if not folder.exists():
-        cache.mkdir(parents=True, exist_ok=True)
-        with _publisher(cache / "publish.lock"):
+    if folder.exists() and len(file_names(folder)) == MEMBERS:
+        _verify(folder)
+        return folder
+    cache.mkdir(parents=True, exist_ok=True)
+    with _publisher(cache / "publish.lock"):
+        if folder.exists() and len(file_names(folder)) == MEMBERS:
+            _verify(folder)
+            return folder
+        with tempfile.TemporaryDirectory(dir=cache) as stage:
+            tree = Path(stage) / "tree"
+            try:
+                with tarfile.open(fileobj=io.BytesIO(_archive())) as archive:
+                    archive.extractall(tree, filter="data")
+            except tarfile.TarError as exc:
+                raise RuntimeError(f"The {TAG} archive is incomplete.") from exc
+            _verify(tree)
             if not folder.exists():
-                with tempfile.TemporaryDirectory(dir=cache) as stage:
-                    tree = Path(stage) / "tree"
-                    try:
-                        with tarfile.open(fileobj=io.BytesIO(_archive())) as archive:
-                            archive.extractall(tree, filter="data")
-                    except tarfile.TarError as exc:
-                        raise RuntimeError(f"The {TAG} archive is incomplete.") from exc
-                    _verify(tree)
-                    tree.rename(folder)
-                    return folder
-    _verify(folder)
+                tree.rename(folder)
+            else:
+                # A sweep may remove members. Never overwrite a surviving member.
+                present = set(file_names(folder))
+                complete = set(file_names(tree))
+                if not present <= complete or any((tree / name).read_bytes() != (folder / name).read_bytes()
+                                                  for name in present):
+                    raise RuntimeError(f"The {TAG} reference in {folder} failed its digest check.")
+                for name in complete - present:
+                    target = folder / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    (tree / name).rename(target)
+                _verify(folder)
     return folder
 
 
 @lru_cache(maxsize=1)
-def _checked() -> Path:
-    try:
-        return materialize(Path(tempfile.gettempdir()) / "car-reference")
-    except MissingTag as error:
-        raise SystemExit(str(error)) from None
+def _checked(standard):
+    if standard:
+        folder = Path(standard)
+        _verify(folder, STANDARD_DIGEST)
+    else:
+        folder = materialize(Path(tempfile.gettempdir()) / "car-reference")
+    return folder, _inventory(folder)
 
 
-def published() -> Path:
-    """Verify once per process, and again if a long run outlives its temp folder."""
+def published(*, optional=False) -> Path:
+    """Recheck the digest when the verified inventory changes during a long run."""
     sys.dont_write_bytecode = True
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
-    folder = _checked()
-    if not folder.is_dir():
-        _checked.cache_clear()
-        folder = _checked()
-    return folder
+    standard = os.environ.get("CAR_REF26_STANDARD")
+    try:
+        folder, verified = _checked(standard)
+        if not folder.is_dir() or _inventory(folder) != verified:
+            _checked.cache_clear()
+            folder, _ = _checked(standard)
+        return folder
+    except MissingTag as error:
+        if optional and not os.environ.get("CI"):
+            import unittest
+            raise unittest.SkipTest(str(error)) from None
+        raise SystemExit(str(error)) from None
 
 
 def roots(advanced=False):

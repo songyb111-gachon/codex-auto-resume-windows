@@ -133,6 +133,26 @@ impl RecordChanges {
     }
 }
 
+fn read_records(
+    store: &(impl Store + ?Sized),
+    states: &[RecordState],
+    home_key: Option<&HomeKey>,
+    wanted: &mut dyn FnMut(&Row) -> bool,
+) -> Result<Vec<Record>, Fault> {
+    let states: Vec<&str> = states.iter().map(|state| state.as_str()).collect();
+    let home = home_key
+        .map(|key| {
+            key.as_text()
+                .as_str()
+                .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))
+        })
+        .transpose()?;
+    store
+        .records_where(&states, home, wanted)
+        .map(|rows| rows.into_iter().map(Record::from_row).collect())
+        .map_err(Fault::from_class)
+}
+
 fn text_id(id: &InterruptionId) -> Result<&str, Fault> {
     id.as_text()
         .as_str()
@@ -225,17 +245,7 @@ pub trait Store {
         states: &[RecordState],
         home_key: Option<&HomeKey>,
     ) -> Result<Vec<Record>, Fault> {
-        let states: Vec<&str> = states.iter().map(|state| state.as_str()).collect();
-        let home = home_key
-            .map(|key| {
-                key.as_text()
-                    .as_str()
-                    .ok_or_else(|| Fault::from_class("UnicodeEncodeError"))
-            })
-            .transpose()?;
-        self.records_where(&states, home, &mut |_| true)
-            .map(|rows| rows.into_iter().map(Record::from_row).collect())
-            .map_err(Fault::from_class)
+        read_records(self, states, home_key, &mut |_| true)
     }
     fn update_record(
         &self,
@@ -275,17 +285,18 @@ pub trait Store {
             .map_err(Fault::from_class)
     }
 
-    /// Scripted providers already return owned answers. A database reader
-    /// overrides this to apply the predicate while the snapshot is open.
+    /// Offer each row as it is read, even when a later read fails.
     fn select_records(
         &self,
         states: &[RecordState],
         home: Option<&HomeKey>,
         wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
     ) -> Result<Vec<Record>, Fault> {
-        let mut records = self.records_with(states, home)?;
-        records.retain(|record| wanted(record.as_ref()));
-        Ok(records)
+        // The compatibility provider lends only columns. RecordRef also needs
+        // the enclosing object. The database provider lends that object directly.
+        read_records(self, states, home, &mut |row| {
+            wanted(Record::from_row(row.clone()).as_ref())
+        })
     }
 
     /// Live projection and queue work only. A durable store can discard

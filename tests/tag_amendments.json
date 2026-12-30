@@ -533,9 +533,10 @@
       "class": "W-i",
       "decision": "csharp1228",
       "commits": [
-        "0e8c5e5c9"
+        "0e8c5e5c9",
+        "17b678934"
       ],
-      "sha256": "cce0f9fe80dc8e3868661d97cc022ecbe3a79eddd869afb1482c296b72ee23dc",
+      "sha256": "0450b90849e51eebf6b1797e2d2a5b8567960fbaa629cb4cc6ce2867525adb6a",
       "keeps": "csharp1228: Keep both reply routes and only one additional language reopen for manual, theme and update launches with no marker saved by the installer."
     },
     "tests/test_gui_layout.py": {
@@ -589,9 +590,10 @@
       "decision": "csharp1228",
       "commits": [
         "0e8c5e5c9",
-        "97c4a90e2"
+        "97c4a90e2",
+        "17b678934"
       ],
-      "sha256": "5c00f60a9bf7cf8358171c385edec2acbebcc6400d40607796f7fe3d456eac2c",
+      "sha256": "255cafe958587b21bba0abae8bee1d91972374e3e0df9c2a4d6c389fb87bc265",
       "keeps": "S6.2a: every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`; ChildTree.Spared is an array that adds CodexAutoResume.exe and the alive map gains the host csharp1228: Check the native bridge deadlines, monitor and language handoff, log overlap and published progress alongside the Rust process tests."
     },
     "tests/test_guiscan.py": {
