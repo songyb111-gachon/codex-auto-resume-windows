@@ -1,8 +1,6 @@
 //! The sign-in a switch put in, as its intent knows it.
 
-use car_machine::json::Value;
-
-use crate::profiles::{bytes_value, value_bytes};
+use super::{Value, bytes_value, value_bytes};
 
 /// What a put-in is known by: the bytes a switch put there, the intent's digest of them, or anything else an intent
 /// file held (which no file in place ever is).
@@ -32,10 +30,11 @@ impl Copy {
 
     /// The intent's `put_in`: None where it has none.
     pub(super) fn kept(value: &Value) -> Option<Copy> {
+        let kept = value.clone();
         match value {
             Value::Null => None,
-            Value::Str(_) => Some(Copy::Digest(value.clone())),
-            other => Some(Copy::Other(other.clone())),
+            Value::Str(_) => Some(Copy::Digest(kept)),
+            _ => Some(Copy::Other(kept)),
         }
     }
 

@@ -326,8 +326,8 @@ fn a_usage_reading_keeps_the_class_of_what_it_could_not_read() {
     ));
     assert_eq!(meters(&[huge]), Err(Fault::new("OverflowError", "float()")));
     assert_eq!(
-        core("TypeError"),
-        Fault::new("TypeError", "raised by core's usage reading")
+        core("OverflowError"),
+        Fault::new("OverflowError", "raised by core's usage reading")
     );
 }
 

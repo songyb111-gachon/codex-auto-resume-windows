@@ -214,8 +214,7 @@ fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
     env.push((READER.into(), if stays { "stays" } else { "leaves" }.into()));
     let spawn = Spawn::new(vec![
         program.to_str().unwrap().to_owned(),
-        "--exact".into(),
-        "codex::session::tests::greeted_reader".into(),
+        "session::tests::greeted_reader".into(),
     ])
     .with_env(env)
     .with_streams(Stream::Piped, Stream::Null, Stream::Null);
@@ -226,13 +225,16 @@ fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
     session.responses = Some(receive);
     let answer = answer(&format!(r#"{{"id":1,"result":{reply}}}"#));
     let served = std::thread::spawn(move || {
-        if stays {
-            send.send(answer).unwrap();
-        }
-        let code = child.wait().unwrap().code().unwrap();
-        if !stays {
-            send.send(answer).unwrap();
-        }
+        let reply = || send.send(answer).unwrap();
+        let left = |child: &mut car_platform::spawn::Child| child.wait().unwrap().code().unwrap();
+        let code = if stays {
+            reply();
+            left(&mut child)
+        } else {
+            let code = left(&mut child);
+            reply();
+            code
+        };
         code - 20
     });
     let done = session.hello();
