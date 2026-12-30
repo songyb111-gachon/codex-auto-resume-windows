@@ -176,11 +176,7 @@ pub fn protocol_check(method: &str) -> &'static str {
 }
 
 /// `api_checks()`.
-pub fn api_checks(system: &dyn System) -> Map {
-    api_checks_typed(system).to_map()
-}
-
-pub fn api_checks_typed(system: &dyn System) -> Checks {
+pub fn api_checks(system: &dyn System) -> Checks {
     let mut checks = Checks::default();
     checks.put(
         "restart_manager",

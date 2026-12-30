@@ -13,8 +13,8 @@ use super::cache::{Cache, read_cache, sources_of};
 use super::facts::{Capabilities, Checks, Data, Engine, Verdict};
 use super::files::{load_bundled, path_digest, product_version, read_capped, signature};
 use super::probes::{
-    self, api_checks_typed, candidate_paths, discover, documented_checks,
-    engine_from_backend_typed, engine_from_discovery_typed, served_engines,
+    self, api_checks, candidate_paths, discover, documented_checks, engine_from_backend_typed,
+    engine_from_discovery_typed, served_engines,
 };
 use super::report::{Report, View, build_report, validate_report};
 use super::reported;
@@ -371,7 +371,7 @@ pub fn live_report_typed(
         &super::probes::source_home(codex_home),
         backend.as_deref(),
     );
-    other.join(&api_checks_typed(registry.system.as_ref()));
+    other.join(&api_checks(registry.system.as_ref()));
     assemble_typed(
         other,
         &engine_checks,

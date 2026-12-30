@@ -9,7 +9,7 @@ use super::cache::{Cache, cache_empty, coerce, judge_cache, read_cache, sources_
 use super::facts::Verdict;
 use super::files::{load_bundled, stamp, write_json_atomic};
 use super::probes::{
-    api_checks_typed, candidate_paths, documented_checks, engine_from_backend_typed,
+    api_checks, candidate_paths, documented_checks, engine_from_backend_typed,
     engine_from_discovery_typed, server_check,
 };
 pub use super::refresh::{Ran, Refreshed, Runner, SystemRunner, run_refresh, run_refresh_typed};
@@ -215,7 +215,7 @@ impl Evaluator {
                 &super::probes::source_home(&self.codex_home),
                 backend.as_deref(),
             );
-            other.join(&api_checks_typed(self.registry.system.as_ref()));
+            other.join(&api_checks(self.registry.system.as_ref()));
             let mut report = assemble_typed(
                 other,
                 &engine_checks,

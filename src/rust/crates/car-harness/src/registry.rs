@@ -426,7 +426,7 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
             car_codex::appserver::set_results(results);
             ok(Value::Null)
         }
-        "registry.api_checks" => ok(Value::Object(probes::api_checks(system))),
+        "registry.api_checks" => ok(Value::Object(probes::api_checks(system).to_map())),
         "registry.protocol_check" => ok(Value::from(probes::protocol_check(&text_of(&arg(0))))),
         "registry.engine_part" => ok(Value::Object(probes::engine_part(&arg(0)))),
         "registry.engine_from_discovery" => {
