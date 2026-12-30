@@ -263,6 +263,12 @@ impl Screen {
     }
 }
 
+/// Whether a line of [`Screen::lines`] may have been cut at the right edge. A wide character that no longer
+/// fits leaves the last column blank, so the last two columns count.
+pub(super) fn reaches_edge(line: &str) -> bool {
+    line.chars().map(width).sum::<usize>() + 1 >= WIDTH
+}
+
 // Combining marks and selectors occupy no separate cell. Wide continuations
 // are explicit so a partial erase cannot leave half a row marker.
 fn width(c: char) -> usize {

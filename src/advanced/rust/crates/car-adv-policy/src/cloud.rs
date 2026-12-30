@@ -9,6 +9,19 @@ use crate::vocabulary::{CapabilityKind, Measurement};
 pub const ID: &str = "cloud_continue";
 pub const REVISION: i64 = 1;
 
+/// What every other start of Codex by this product is given with `-c`, and what the Cloud commands refuse: any one of
+/// these ends `codex ... --cloud` before it looks at a conversation. The switch's own words have to say so.
+pub const NOT_CARRIED: [&str; 6] = [
+    "analytics.enabled=false",
+    "otel.exporter=\"none\"",
+    "otel.trace_exporter=\"none\"",
+    "otel.metrics_exporter=\"none\"",
+    "otel.log_user_prompt=false",
+    "chatgpt_base_url=\"https://chatgpt.com/backend-api/\"",
+];
+/// The one protection that does not go through the command line. It stands in for none of the six.
+pub const KEPT_BY_ENVIRONMENT: (&str, &str) = ("OTEL_SDK_DISABLED", "true");
+
 pub fn definition() -> CapabilityDef {
     CapabilityDef {
         id: ID.into(),

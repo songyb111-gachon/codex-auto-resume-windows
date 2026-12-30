@@ -21,8 +21,13 @@ codex codex
 codex codex::account state::seam state::seam::accounts vocabulary
 codex codex::authfile profiles state::seam state::seam::accounts state::session win::replace
 codex codex::authfile::toml
+codex codex::cloud_exec state::cloud
+codex codex::cloud_exec::tests
 codex codex::cloud_list
+codex codex::cloud_list::confirm
+codex codex::cloud_list::tests
 codex codex::cloud_screen
+codex codex::cloud_start cloud
 codex codex::cloud_usage cloud
 codex codex::conversation
 codex codex::credits vocabulary
