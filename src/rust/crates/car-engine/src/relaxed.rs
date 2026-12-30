@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::eligible_at;
+use car_machine::domain::record::{RecordRef, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN as UNKNOWN_KIND, USAGE_LIMIT};
@@ -21,7 +22,8 @@ use car_policy::plug::{Alternative, Answer, Point, paced_as};
 
 use crate::dispatch::{Known, vector_value};
 use crate::options::{LimitsMap, limits_of};
-use crate::py::{self, get, row, s, text, text_of, with};
+use crate::py::{self, get, row, with};
+use crate::rec::{columns, count, number};
 use crate::{Engine, Row};
 
 /// How often a failure P17 did not take up is put to it again, at most.
@@ -37,10 +39,12 @@ impl Engine {
 
     /// `chain_started_at(row)`: when a record's task first failed, on the clock (v0.6.14).
     pub fn chain_started_at(&self, row: &Row) -> Py<Value> {
-        if py::eq(get(row, "chain_origin_id"), get(row, "interruption_id")) {
+        // A record with neither id is its own origin, as two nulls are the same.
+        let record = columns(row);
+        if record.chain_origin_id().same(record.id()) {
             return Ok(get(row, "detected_at").clone());
         }
-        let origin = self.store.get(&s(row, "chain_origin_id"))?;
+        let origin = self.store.get(record.chain_origin_id().or_empty())?;
         Ok(origin.map_or(Value::Null, |origin| get(&origin, "detected_at").clone()))
     }
 
@@ -50,16 +54,17 @@ impl Engine {
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut current = Some(std::borrow::Cow::Borrowed(row));
         while let Some(row) = current {
-            let key = s(&row, "interruption_id");
-            if seen.contains(&key) || seen.len() >= CHAIN_WALK {
+            let record = columns(&row);
+            let key = record.id().or_empty();
+            if seen.contains(key) || seen.len() >= CHAIN_WALK {
                 break;
             }
-            found.insert(s(&row, "category"));
-            if py::eq(get(&row, "interruption_id"), get(&row, "chain_origin_id")) {
+            found.insert(record.category_text().or_empty().to_owned());
+            if record.id().same(record.chain_origin_id()) {
                 return Ok(Some(found.into_iter().collect()));
             }
-            seen.insert(key);
-            current = match text(get(&row, "parent_interruption_id")) {
+            seen.insert(key.to_owned());
+            current = match record.parent_id().as_str() {
                 Some(parent) => self.store.get(parent)?.map(std::borrow::Cow::Owned),
                 None => None,
             };
@@ -106,8 +111,10 @@ impl Engine {
                 Some((Answer::Defer, None))
             });
         }
+        let failed = columns(record);
+        let (thread, turn) = (failed.thread_id().or_empty(), failed.turn_id().or_empty());
         let parent = self
-            .local_parent(&s(record, "thread_id"), &s(record, "turn_id"), owner)
+            .local_parent(thread, turn, owner)
             .map_err(|err| err.0)?;
         let progress = progress.map_or(Value::Null, Value::Bool);
         if admissible
@@ -121,7 +128,7 @@ impl Engine {
             )
             .is_some()
         {
-            self.unadmit(&s(record, "interruption_id"), now);
+            self.unadmit(failed.id().or_empty(), now);
             return Ok(None);
         }
         let chain = match &parent {
@@ -195,7 +202,7 @@ impl Engine {
             answer = Answer::Defer;
         }
         if admissible && answer == Answer::Defer {
-            self.unadmit(&s(record, "interruption_id"), now);
+            self.unadmit(failed.id().or_empty(), now);
             return Ok(None);
         }
         Ok(Some((answer, parent)))
@@ -209,12 +216,7 @@ impl Engine {
 
     /// `_capacity_wait(parent)`: core's own step for the attempt at its task, lengthened by up to a fifth.
     pub(crate) fn capacity_wait(&mut self, parent: Option<&Row>) -> Py<f64> {
-        let steps = ladder::CAPACITY_WAITS;
-        let index = match parent {
-            Some(parent) => py_index(py::int_of(get(parent, "recovery_attempts"))?, steps.len())?,
-            None => 0,
-        };
-        let wait = Value::from(steps[index as usize]);
+        let wait = Value::from(step_of(&ladder::CAPACITY_WAITS, parent)?);
         let draw = self.draw();
         let values = Value::Object(row(vec![("retry_jitter", Value::Bool(true))]));
         py::num(&ladder::jittered(&wait, &values, &Value::Float(draw))?)
@@ -225,23 +227,18 @@ impl Engine {
     pub(crate) fn admitted_wait(
         &mut self,
         parent: Option<&Row>,
-        detection: &Map,
+        detection: RecordRef<'_>,
         owner: Option<&str>,
     ) -> Py<f64> {
-        let steps = ladder::ADMITTED_WAITS;
-        let index = match parent {
-            Some(parent) => py_index(py::int_of(get(parent, "recovery_attempts"))?, steps.len())?,
-            None => 0,
-        };
-        let mut wait = Value::from(steps[index as usize]);
-        if matches!(get(self.policy_map(), "retry_jitter"), Value::Bool(true)) {
+        let mut wait = Value::from(step_of(&ladder::ADMITTED_WAITS, parent)?);
+        if self.jitters() {
             let draw = self.draw();
             wait = ladder::jittered(&wait, &self.policy(), &Value::Float(draw))?;
         }
         let first = self.detection_wait(
             UNKNOWN_KIND,
-            &s(detection, "thread_id"),
-            &s(detection, "turn_id"),
+            detection.thread_id().or_empty(),
+            detection.turn_id().or_empty(),
             owner,
             &Value::Null,
         )?;
@@ -256,14 +253,15 @@ impl Engine {
         now: f64,
     ) -> Py<Known> {
         let row = rec.row();
-        let category = s(row, "category");
+        let category = rec.as_ref().category_text().or_empty();
+        let last = rec.as_ref().last_error().as_str();
         let poll = self.options.conservative_poll_seconds;
         let consent = vector.or_unknown("consent").0 == PASS;
-        if failures::is_recoverable(&category) {
-            if !self.recovers(&category) {
+        if failures::is_recoverable(category) {
+            if !self.recovers(category) {
                 vector.set("known_failure", gate(BLOCK, "category_disabled"));
-                let state = s(row, "state");
-                self.wait(row, &state, Some("category_disabled"), poll, vector)?;
+                let disabled = Some("category_disabled");
+                self.wait(row, rec.state_text(), disabled, poll, vector)?;
                 return Ok(Known::Stopped);
             }
             vector.set("known_failure", gate(PASS, "ok"));
@@ -280,7 +278,7 @@ impl Engine {
                 return Ok(Known::Stopped);
             }
             if answer == Answer::Is(Alternative::Capacity)
-                && failures::readmits(&Value::from(category.as_str()), &Value::from("capacity"))?
+                && failures::readmits(&Value::from(category), &Value::from("capacity"))?
                 && Engine::capacity_open(&self.chain_started_at(row)?, now)
             {
                 vector.set("known_failure", gate(PASS, PLUGGED));
@@ -297,14 +295,14 @@ impl Engine {
         }
         if !consent {
             vector.set("known_failure", gate(UNKNOWN, OBSERVE_ONLY));
-            let (state, last) = (s(row, "state"), py::opt(row, "last_error"));
-            self.wait(row, &state, last.as_deref(), poll, vector)?;
+            self.wait(row, rec.state_text(), last, poll, vector)?;
             return Ok(Known::Stopped);
         }
-        if self.plug.is_null() || !ADMISSIBLE.contains(&category.as_str()) {
+        if self.plug.is_null() || !ADMISSIBLE.contains(&category) {
             return self.not_recovered(row, vector, "not_recoverable");
         }
-        if now - py::num(get(row, "detected_at"))? >= ladder::ADMITTED_MAX_SECONDS as f64 {
+        let detected = rec.as_ref().timestamp(Timestamp::Detected);
+        if now - number(detected)? >= ladder::ADMITTED_MAX_SECONDS as f64 {
             return self.not_recovered(row, vector, "admission_expired");
         }
         let chained = self.chained(row)?;
@@ -320,7 +318,7 @@ impl Engine {
             Answer::Is(word) => Value::from(word.as_str()),
             Answer::Defer => Value::Null,
         };
-        if !failures::readmits(&Value::from(category.as_str()), &word)? {
+        if !failures::readmits(&Value::from(category), &word)? {
             return self.not_recovered(row, vector, "not_recoverable");
         }
         if let Answer::Is(word) = answer
@@ -328,8 +326,8 @@ impl Engine {
             && !self.recovers(paced)
         {
             vector.set("known_failure", gate(BLOCK, "category_disabled"));
-            let state = s(row, "state");
-            self.wait(row, &state, Some("category_disabled"), poll, vector)?;
+            let disabled = Some("category_disabled");
+            self.wait(row, rec.state_text(), disabled, poll, vector)?;
             return Ok(Known::Stopped);
         }
         vector.set("known_failure", gate(PASS, PLUGGED));
@@ -359,8 +357,8 @@ impl Engine {
         }
         let schedule = vector.or_unknown("schedule");
         if vector.or_unknown("consent").0 != PASS
-            || text_of(row, "category") != Some(USAGE_LIMIT)
-            || !text_of(row, "state").is_some_and(|state| EARLY_STATES.contains(&state))
+            || rec.as_ref().category_text().as_str() != Some(USAGE_LIMIT)
+            || !EARLY_STATES.contains(&rec.state_text())
             || !matches!(schedule.1.as_str(), "not_due" | "waiting_reset")
             || gate_schedule(row, now, quiet_until, true, false).0 != PASS
         {
@@ -393,7 +391,7 @@ impl Engine {
                 self.store.early_check_taken()?;
             }
         }
-        self.early_look = Some(s(row, "interruption_id"));
+        self.early_look = Some(rec.key().to_owned());
         vector.set("schedule", gate(PASS, PLUGGED));
         Ok(true)
     }
@@ -470,20 +468,21 @@ impl Engine {
             return Ok(false);
         }
         vector.set(name, gate(WAIT, HELD));
-        let (state, last) = (s(row, "state"), py::opt(row, "last_error"));
+        let record = columns(row);
+        let (state, last) = (record.state_text().or_empty(), record.last_error());
         let poll = self.options.state_poll_seconds;
-        self.wait(row, &state, last.as_deref(), poll, vector)?;
+        self.wait(row, state, last.as_str(), poll, vector)?;
         Ok(true)
     }
 
     /// `_parked(row, vector)`: while `row` is looked at early, a wait is its gate vector alone.
     pub(crate) fn parked(&mut self, row: &Row, vector: &Vector) -> Py<bool> {
-        let key = s(row, "interruption_id");
-        if self.early_look.as_deref() != Some(key.as_str()) {
+        let key = columns(row).id().or_empty();
+        if self.early_look.as_deref() != Some(key) {
             return Ok(false);
         }
         let now = self.now();
-        self.store.record_gates(&key, vector, now)?;
+        self.store.record_gates(key, vector, now)?;
         Ok(true)
     }
 
@@ -503,7 +502,7 @@ impl Engine {
         vector.set("known_failure", gate(BLOCK, reason));
         let now = self.now();
         self.store
-            .record_gates(&s(row, "interruption_id"), vector, now)?;
+            .record_gates(columns(row).id().or_empty(), vector, now)?;
         self.transition(
             row,
             "terminal_failure",
@@ -514,6 +513,15 @@ impl Engine {
         )?;
         Ok(Known::Stopped)
     }
+}
+
+/// The step for the attempt at its task: the first without a parent, and never past the last.
+fn step_of(steps: &[i64], parent: Option<&Row>) -> Py<i64> {
+    let index = match parent {
+        Some(parent) => py_index(count(columns(parent).recovery_attempts())?, steps.len())?,
+        None => 0,
+    };
+    Ok(steps[index as usize])
 }
 
 /// `steps[min(n, len(steps) - 1)]`'s index, as Python takes it: a negative count counts from the end.

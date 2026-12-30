@@ -186,6 +186,15 @@ impl FailureSnapshot {
     }
 }
 
+impl TaskFacts {
+    pub(crate) fn print(&self) -> &Value {
+        self.0.field("print")
+    }
+    pub(crate) fn tokens(&self) -> &Value {
+        self.0.field("tokens")
+    }
+}
+
 impl MarkerPresence {
     pub fn clear_for_launch(&self) -> bool {
         !truthy(self.0.field("history")) && !truthy(self.0.field("queue"))

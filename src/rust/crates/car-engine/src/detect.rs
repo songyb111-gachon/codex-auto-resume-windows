@@ -595,11 +595,7 @@ impl Engine {
             let wait = self.detection_wait(paced, thread, turn, owner.as_deref(), &Value::Null)?;
             (RecordState::WaitingBackoff, now + wait)
         } else if admissible {
-            let wait = self.admitted_wait(
-                parent.as_ref(),
-                detection.as_ref().to_row(),
-                owner.as_deref(),
-            )?;
+            let wait = self.admitted_wait(parent.as_ref(), detection.as_ref(), owner.as_deref())?;
             (RecordState::WaitingBackoff, now + wait)
         } else {
             // The preset's first wait, as in v0.6.10; from v0.6.11 the Custom ladder's step for this attempt at the

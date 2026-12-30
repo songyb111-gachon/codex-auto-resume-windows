@@ -489,6 +489,11 @@ impl Engine {
         self.setting(keys::observe_only()).coerced()
     }
 
+    /// Only a true puts jitter on: one, "yes" and every other value leave a wait as it is.
+    pub(crate) fn jitters(&self) -> bool {
+        self.setting(keys::retry_jitter()).literal_true()
+    }
+
     /// The state's switches as they are now.
     pub(crate) fn settings_now(&self) -> Py<SessionSettings> {
         self.store.try_session().map_err(|error| error.class())
