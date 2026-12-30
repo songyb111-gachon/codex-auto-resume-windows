@@ -40,14 +40,17 @@ pub(crate) fn dashboard(path: &str, args: &str, dir: &str) -> bool {
 
 /// Only the sign-in command for this installation, as supplied by the controller.
 pub fn watcher(home: &str, command: &str, timeout: Duration) -> Answer {
-    if !Path::new(home).is_absolute()
-        || command.contains('\0')
-        || !command.starts_with('"')
-        || !crate::startup::run_belongs_to(command, home)
-    {
+    if !watcher_for(home, command) {
         return Answer::Failed;
     }
     hidden(command, timeout)
+}
+
+fn watcher_for(home: &str, command: &str) -> bool {
+    Path::new(home).is_absolute()
+        && !command.contains('\0')
+        && command.starts_with('"')
+        && crate::startup::run_belongs_to(command, home)
 }
 
 /// Only the current executable's heartbeat role, writing its own record.
@@ -251,6 +254,16 @@ mod tests {
             completion(windows::Win32::Foundation::E_FAIL),
             Err(Answer::Failed)
         );
+    }
+
+    #[test]
+    fn the_controller_command_only_qualifies_for_its_own_home() {
+        let home = r"C:\My App\test home";
+        let command = crate::startup::host_command(home);
+        assert!(watcher_for(home, &command));
+        assert!(!watcher_for(r"C:\My App\other", &command));
+        assert!(!watcher_for(home, &format!("{command} --outside")));
+        assert!(!watcher_for(home, &format!("{command}\0")));
     }
 
     #[test]
