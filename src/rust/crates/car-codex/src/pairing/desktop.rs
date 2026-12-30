@@ -171,6 +171,14 @@ pub(crate) fn live_main(
     Ok(live)
 }
 
+/// Who holds this conversation's lock, for [`live_main`] to tell several roots apart by. A program that only looks
+/// for a moment does not hide the one engine.
+pub(crate) fn lock_owner(system: &dyn System, rows: &[Value], lock: &str) -> Result<Vec<Value>> {
+    let locks = [lock.to_owned()];
+    let look = super::lock_read::Look::new(system, rows, &locks)?;
+    Ok(look.candidate().cloned().into_iter().collect())
+}
+
 /// Ask Windows for the whole lock owner set before looking at any engine name.
 /// Compare its start time to the inventory and live process. A writer outside
 /// the tree must supply separate evidence and survive a second lock read.

@@ -22,7 +22,7 @@ mod manifest;
 pub(crate) mod outside;
 mod reported;
 pub use desktop::{bind_desktop, bind_inventory, conversation_writer, desktop_pair};
-pub(crate) use desktop::{live_main, paths_for_home, same_process};
+pub(crate) use desktop::{live_main, lock_owner, paths_for_home, same_process};
 pub use held::{start_engine, start_engine_here};
 pub use manifest::main_place;
 pub use reported::{agent_host_version, reported_apps};

@@ -231,10 +231,9 @@ impl Backend {
             .or(self.writer.thread.as_ref())
             .and_then(|thread| {
                 let lock = self.lock_path(thread);
-                let main = pairing::live_main(system, &rows, || {
-                    system.resource_users(std::slice::from_ref(&lock))
-                })
-                .ok()?;
+                let main =
+                    pairing::live_main(system, &rows, || pairing::lock_owner(system, &rows, &lock))
+                        .ok()?;
                 pairing::conversation_writer(system, &rows, &main, &lock)
                     .ok()?
                     .0
@@ -315,7 +314,7 @@ impl Backend {
             if !std::path::Path::new(&self.lock_folder()).is_dir() {
                 return Ok(Vec::new());
             }
-            self.users(id)
+            pairing::lock_owner(self.system.as_ref(), rows, &self.lock_path(id))
         }) else {
             return Ok((Value::Null, false));
         };

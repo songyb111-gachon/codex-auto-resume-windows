@@ -122,7 +122,7 @@ pub(crate) fn discover(
         }
         let lock = path.to_str()?.to_owned();
         let main = live_main(system, rows, || {
-            system.resource_users(std::slice::from_ref(&lock))
+            super::desktop::lock_owner(system, rows, &lock)
         })
         .ok()?;
         super::conversation_writer(system, rows, &main, &lock)

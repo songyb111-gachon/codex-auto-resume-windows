@@ -1,6 +1,8 @@
 //! Exercise the real backend's discovery-to-lock boundary on a scratch engine and synthetic
 //! Restart Manager answers. Only --version and queue --help can run here. No real Codex home.
 
+#[path = "support/bystander.rs"]
+mod bystander;
 #[path = "support/desktop.rs"]
 mod desktop;
 #[path = "support/lock_age.rs"]
@@ -183,6 +185,7 @@ fn main() {
         );
     }
     let result = std::panic::catch_unwind(|| {
+        bystander::check(&scratch, &path, &updated);
         two_mains::check(&scratch, &path, &updated);
         parent::without_outside_proof(&scratch, &path, &updated);
         outside::refreshed_descendants(&scratch, &path, &updated);
