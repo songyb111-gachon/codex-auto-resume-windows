@@ -52,7 +52,11 @@ pub fn confirm(
         // As long as the first frame: the rows may follow the letters late.
         let found = walk.frame(true)?;
         walk.key(Key::Details)?;
-        let opened = walk.frame(false)?;
+        let mut opened = walk.frame(false)?;
+        // The picker may draw over what stands there before the row opens. The frame of before the key is no answer.
+        while opened == found {
+            opened = walk.frame(false)?;
+        }
         Ok::<_, Halt>(sole(&found, opened, id))
     })();
     if answer.is_ok() {
