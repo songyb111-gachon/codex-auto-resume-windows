@@ -1,4 +1,4 @@
-//! `diagnostics.py`: a diagnostics bundle a person can read before deciding whether to share it - built here, written
+//! A diagnostics bundle a person can read before deciding whether to share it - built here, written
 //! to a file the person picks, sent nowhere, and redacted before it is written: ids become aliases valid only inside
 //! the one bundle (the key is random and discarded with it), and paths, the Windows user name and e-mail addresses
 //! are replaced.
@@ -6,16 +6,17 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use car_machine::domain::record::{Field, Record};
 use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::lax::FaultKind;
 use car_machine::pytext::py_str;
 use car_machine::pyval;
 use car_policy::classify::projects;
 use car_policy::plug::{Answer, EXTRA, Surface};
 use car_policy::settings::{homefind, homes, is_custom_text};
-use car_store::value::get;
 
 use crate::error::{ControlError, Failure, Res, refuse};
-use crate::layer::{Control, State};
+use crate::layer::Control;
 
 mod literals;
 mod mail;
@@ -24,7 +25,7 @@ mod paths;
 mod redact;
 pub use redact::Redactor;
 
-/// `LOG_LINES`: the tail of each log the bundle carries.
+/// The tail of each log the bundle carries.
 pub const LOG_LINES: i64 = 300;
 pub const FORMAT: &str = "codex-auto-resume-diagnostics/1";
 pub const NOTE: &str = "Redacted: ids are aliases valid only inside this file; paths, the Windows user name and e-mail addresses are removed. The logs never held prompts or replies. errors.log holds exception messages that are not filtered - read it before sharing this file.";
@@ -35,74 +36,39 @@ const LOGS: &[&str] = &[
     "codex-start.log",
 ];
 
-fn first(text: &str, count: usize) -> String {
-    text.chars().take(count).collect()
-}
-
 fn put(map: &mut Map, name: &str, value: Value) {
     map.insert(Str::from(name), value);
 }
 
-/// `str(exc)` of what a part of the bundle raised: the refusal's sentence; another exception's text is not carried
-/// across the port (only its class is), so it is empty.
-fn said(failure: &Failure) -> String {
+fn class_of(failure: &Failure) -> &str {
     match failure {
-        Failure::Control(error) => py_str(&Value::Str(error.message.clone())),
-        Failure::Other(_) => String::new(),
-    }
-}
-
-fn class_of(failure: &Failure) -> String {
-    match failure {
-        Failure::Control(_) => "ControlError".to_owned(),
-        Failure::Other(class) => class.clone(),
+        Failure::Control(_) => FaultKind::Control.class(),
+        Failure::Other(class) => class,
     }
 }
 
 impl Control {
-    /// `_record(row, redact)`.
-    fn bundle_record(&self, row: &Map, redact: &Redactor) -> Res<Value> {
-        let record = Value::Object(row.clone());
-        let held = |name: &str| get(row, name).clone();
-        let gates = if row.get("gate_eval").is_some_and(pyval::truthy) {
-            let decoded = car_policy::classify::gates::decode_gates(get(row, "gate_eval"));
-            let mut map = Map::new();
+    /// One record with aliases for its ids, and nothing else that could name a conversation.
+    fn bundle_record(&self, record: &Record, redact: &Redactor) -> Res<Value> {
+        let held = |name: &str| record.field(name).clone();
+        let mut gates = Map::new();
+        if matches!(record.as_ref().gate_eval(), Field::Present(text) if !text.is_empty()) {
+            let decoded = car_policy::classify::gates::decode_gates(record.field("gate_eval"));
             for (name, (result, reason)) in decoded.0 {
                 put(
-                    &mut map,
+                    &mut gates,
                     &name,
                     Value::Array(vec![Value::from(result), Value::from(reason)]),
                 );
             }
-            if map.is_empty() {
-                Value::Null
-            } else {
-                Value::Object(map)
-            }
-        } else {
-            Value::Null
-        };
-        let code = car_machine::domain::public::public_code(&record)
-            .map_err(|class| Failure::Other(class.to_owned()))?;
-        let reason = car_machine::domain::public::public_reason(&record)
-            .map_err(|class| Failure::Other(class.to_owned()))?;
-        let flag = |name: &str| Value::Bool(pyval::truthy(get(row, name)));
+        }
+        let code = car_machine::domain::public::public_code(record.as_value())?;
+        let reason = car_machine::domain::public::public_reason(record.as_value())?;
+        let alias = |name: &str, kind: &str| Value::from(redact.alias(record.field(name), kind));
         let mut out = Map::new();
-        put(
-            &mut out,
-            "record",
-            Value::from(redact.alias(get(row, "interruption_id"), "record")),
-        );
-        put(
-            &mut out,
-            "thread",
-            Value::from(redact.alias(get(row, "thread_id"), "thread")),
-        );
-        put(
-            &mut out,
-            "chain",
-            Value::from(redact.alias(get(row, "chain_origin_id"), "record")),
-        );
+        put(&mut out, "record", alias("interruption_id", "record"));
+        put(&mut out, "thread", alias("thread_id", "thread"));
+        put(&mut out, "chain", alias("chain_origin_id", "record"));
         put(&mut out, "state", held("state"));
         put(&mut out, "code", Value::from(code));
         put(&mut out, "reason", reason);
@@ -128,24 +94,33 @@ impl Control {
         ] {
             put(&mut out, name, held(name));
         }
-        for name in [
-            "cancel_requested",
-            "user_joined",
-            "after_user_work",
-            "legacy",
+        let read = record.as_ref();
+        for (name, flag) in [
+            ("cancel_requested", read.cancel_requested()),
+            ("user_joined", read.user_joined()),
+            ("after_user_work", read.after_user_work()),
+            ("legacy", read.legacy()),
         ] {
-            put(&mut out, name, flag(name));
+            put(&mut out, name, Value::Bool(flag.coerced()));
         }
         put(
             &mut out,
             "hidden",
-            Value::Bool(!matches!(get(row, "history_hidden_at"), Value::Null)),
+            Value::Bool(*record.field("history_hidden_at") != Value::Null),
         );
-        put(&mut out, "gates", gates);
+        put(
+            &mut out,
+            "gates",
+            if gates.is_empty() {
+                Value::Null
+            } else {
+                Value::Object(gates)
+            },
+        );
         Ok(Value::Object(out))
     }
 
-    /// `_installation(control)`: whether the pieces outside the state file are where they should be.
+    /// Whether the pieces outside the state file are where they should be.
     fn installation(&self) -> Value {
         let mut found = Map::new();
         let language = match self.get_settings() {
@@ -216,7 +191,7 @@ impl Control {
         Value::Object(found)
     }
 
-    /// `_compatibility(control)`: the registry's view as a reader checks it, content-free.
+    /// The registry's view as a reader checks it, content-free.
     pub fn bundle_compatibility(&self) -> Value {
         match self.get_settings() {
             Ok(values) => {
@@ -237,7 +212,7 @@ impl Control {
         }
     }
 
-    /// `collect(control, redact=..., check=..., report=...)`: the whole bundle, redacted.
+    /// The whole bundle, redacted.
     pub fn collect_bundle(&self, redact: &Redactor) -> Res<Value> {
         let mut bundle = self.bundle_header();
         put(&mut bundle, "settings", self.bundle_settings()?);
@@ -255,7 +230,7 @@ impl Control {
         Ok(Value::Object(bundle))
     }
 
-    /// `diagnostics.write(control, target, check=..., report=...)`: the bundle as one JSON file, never over another.
+    /// The bundle as one JSON file, never over another.
     pub fn write_bundle(&self, target: &Path) -> Res<PathBuf> {
         let exists = || {
             Failure::Control(ControlError::new(
@@ -269,28 +244,27 @@ impl Control {
         let redact = Redactor::new(self);
         let bundle = self.collect_bundle(&redact)?;
         let text = to_string(&bundle, &Options::new().indent(1).ensure_ascii(false))
-            .map_err(|_| Failure::Other("ValueError".to_owned()))?;
+            .map_err(|_| Failure::of(FaultKind::InvalidValue))?;
         if let Some(parent) = target.parent()
             && !parent.as_os_str().is_empty()
         {
-            // `mkdir(parents=True, exist_ok=True)` over a file of that name raises FileExistsError, which the
-            // bridge answers as the name taken.
+            // A file where a folder has to be is a name taken.
             match std::fs::create_dir_all(parent) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                     return Err(exists());
                 }
-                Err(_) => return Err(Failure::Other("OSError".to_owned())),
+                Err(_) => return Err(Failure::of(FaultKind::Io)),
             }
         }
         let mut file = match self.host.create_file(target) {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Err(exists()),
-            Err(_) => return Err(Failure::Other("OSError".to_owned())),
+            Err(_) => return Err(Failure::of(FaultKind::Io)),
         };
         // A text-mode file on Windows writes each "\n" as "\r\n".
         file.write_all(text.replace('\n', "\r\n").as_bytes())
-            .map_err(|_| Failure::Other("OSError".to_owned()))?;
+            .map_err(|_| Failure::of(FaultKind::Io))?;
         Ok(target.to_path_buf())
     }
 

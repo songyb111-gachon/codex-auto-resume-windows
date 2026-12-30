@@ -1,5 +1,4 @@
 //! E-mail addresses: whatever stands before the @, quoted or in any script, and a domain that ends in a word.
-//! `diagnostics.py`'s `_mail`, read by hand.
 
 use super::paths::{before, blank, slashes, word, word_exact};
 use super::redact::Span;

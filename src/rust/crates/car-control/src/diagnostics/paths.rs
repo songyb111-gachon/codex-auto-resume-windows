@@ -1,6 +1,5 @@
 //! Where a line names a place on this PC: a drive, a share, a folder of WSL, a variable that stands for one, or
-//! relative paths. `diagnostics.py`'s `PATH_RE` and `_paths`, read by hand: every search is bounded or
-//! never reads a character twice.
+//! relative paths. Every search is bounded or never reads a character twice.
 
 use super::literals::{Literal, holding};
 use super::redact::Span;
