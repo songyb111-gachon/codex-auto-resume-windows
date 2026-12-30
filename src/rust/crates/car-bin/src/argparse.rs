@@ -7,8 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use car_machine::chars;
-use car_machine::scalar;
+use car_machine::{chars, scalar};
 
 /// What an action does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -342,7 +341,7 @@ fn value_of(action: &Action, text: &str) -> Result<Got, String> {
         let shown = match &got {
             Got::Text(text) => text.clone(),
             Got::Int(text) => text.clone(),
-            Got::Float(x) => car_machine::scalar::float_text(*x),
+            Got::Float(x) => scalar::float_text(*x),
             _ => String::new(),
         };
         if !choices.contains(&shown.as_str()) {

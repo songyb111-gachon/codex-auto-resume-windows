@@ -1,6 +1,7 @@
 //! The report's writes: its title and body, the base64 of its file, and publish's pull request.
 
 use super::*;
+use car_machine::scalar::scalar_text;
 
 // ------------------------------------------------------------------------------ the writes
 /// `title(report, login)`.

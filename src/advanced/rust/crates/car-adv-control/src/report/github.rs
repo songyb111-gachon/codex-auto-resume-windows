@@ -21,10 +21,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use car_config::winpath;
-use car_machine::chars::{decimal_value, is_space, strip};
+use car_machine::chars::{is_digit, is_space, strip};
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Map, Str, Value};
-use car_machine::scalar::scalar_text;
 use car_platform::spawn::{Child, Spawn, SpawnError, Stream, SystemStarter};
 use car_policy::settings::os::Os;
 
@@ -420,11 +419,10 @@ pub fn destination(codex_version: &Value, login: &Value) -> Gh<(String, String)>
         .map(|text| text.chars().skip("codex-cli ".len()).collect())
         .ok_or_else(|| GhError::Raised("UnicodeEncodeError".to_owned()))?;
     let file = format!("codex-cli-{version}.json");
-    let branch = format!(
-        "{BRANCH_PREFIX}{}",
-        file.strip_suffix(".json").unwrap_or(&file)
-    );
-    Ok((format!("{COMMUNITY}/{}/{file}", scalar_text(login)), branch))
+    let name = file.strip_suffix(".json").unwrap_or(&file);
+    let branch = format!("{BRANCH_PREFIX}{name}");
+    let folder = car_machine::scalar::scalar_text(login);
+    Ok((format!("{COMMUNITY}/{folder}/{file}"), branch))
 }
 
 /// `GhSession`: gh, by its full path, pinned to github.com, never prompting, each call in the job.
@@ -629,7 +627,7 @@ pub fn pull_in(text: &str, whole: bool) -> Option<String> {
         }
         let digits: Vec<char> = text[start + prefix.len()..]
             .chars()
-            .take_while(|each| decimal_value(*each).is_some())
+            .take_while(|each| is_digit(*each))
             .collect();
         let taken = digits.len().min(9);
         if taken == 0 {
