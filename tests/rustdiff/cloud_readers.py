@@ -34,7 +34,7 @@ def archive(tag, folder):
         tree.extractall(folder, filter="data")
 
 
-def probe(folder, source, home, mode):
+def probe(folder, source, home, mode, client=Path(__file__).with_suffix(".rs")):
     """Compile the same small client against each tree, offline and without editing the reader."""
     manifest = folder / "Cargo.toml"
     crates = {"car-adv-store": "advanced/rust", "car-adv-policy": "advanced/rust",
@@ -43,9 +43,9 @@ def probe(folder, source, home, mode):
                     for name, area in crates.items()]
     manifest.write_text("\n".join([
         '[workspace]', '[package]', 'name = "cloud-reader"', 'version = "0.0.0"', 'edition = "2024"',
-        '[[bin]]', 'name = "cloud-reader"', f'path = "{Path(__file__).with_suffix(".rs").as_posix()}"',
+        '[[bin]]', 'name = "cloud-reader"', f'path = "{client.as_posix()}"',
         '[features]', 'current = []', '[profile.dev]', 'debug = "line-tables-only"', '[dependencies]',
-        *dependencies]), encoding="utf-8")
+        *dependencies, 'rusqlite = "0.43"']), encoding="utf-8")
     args = ["cargo", "run", "--offline", "-j", "8", "--quiet", "--target-dir", str(TARGET),
             "--manifest-path", str(manifest)]
     if source == ROOT:
