@@ -33,7 +33,7 @@ pub fn switched() -> bool {
     std::env::var_os(SWITCH).is_some()
 }
 
-fn known(folder: &GUID) -> Option<String> {
+pub(crate) fn known(folder: &GUID) -> Option<String> {
     // SAFETY: the folder id is a constant; the string Windows returns is ours to free with CoTaskMemFree.
     let path = unsafe { SHGetKnownFolderPath(folder, KNOWN_FOLDER_FLAG(0), None) }.ok()?;
     // SAFETY: a NUL-terminated string from the call above.

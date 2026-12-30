@@ -9,7 +9,9 @@ use car_platform::wmi::Answer;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
-pub type Runner = Arc<dyn Fn(&str, Duration) -> Result<Answer, &'static str> + Send + Sync>;
+/// The native runner always returns an answer. Only a comparison can
+/// supply an exit code from the retired transport.
+pub type Runner = Arc<dyn Fn(&str, Duration) -> Result<Answer, Value> + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Create {
@@ -19,13 +21,13 @@ pub struct Create {
 impl Create {
     pub fn run(&self, command: &str) -> Value {
         let (key, value) = match (self.runner)(command, TIMEOUT) {
-            Ok(Answer::Started(pid)) => ("pid", Value::from(i64::from(pid))),
+            Ok(Answer::Started(pid)) => ("pid", Value::from(pid)),
             Ok(Answer::Refused(number)) => ("code", Value::from(100 + i64::from(number))),
-            Ok(Answer::NoReply) => ("code", Value::from(4)),
+            // A provider failure leaves the invocation without a result.
+            Ok(Answer::NoReply | Answer::Failed) => ("code", Value::from(4)),
             Ok(Answer::Timeout) => ("uncertain", Value::from("timeout")),
-            Ok(Answer::Failed) => ("code", Value::from("PowerShellError")),
             Ok(Answer::Invalid) => ("code", Value::from("no_pid")),
-            Err(word) => ("code", Value::from(word)),
+            Err(code) => ("code", code),
         };
         let mut map = Map::new();
         map.insert(key.into(), value);
@@ -45,17 +47,19 @@ mod tests {
             (Ok(Answer::Refused(21)), r#"{"code":121}"#),
             (Ok(Answer::NoReply), r#"{"code":4}"#),
             (Ok(Answer::Timeout), r#"{"uncertain":"timeout"}"#),
-            (Ok(Answer::Failed), r#"{"code":"PowerShellError"}"#),
+            (Ok(Answer::Failed), r#"{"code":4}"#),
+            (Ok(Answer::Started(0)), r#"{"pid":0}"#),
+            (Ok(Answer::Refused(0)), r#"{"code":100}"#),
             (Ok(Answer::Invalid), r#"{"code":"no_pid"}"#),
-            (Err("no_powershell"), r#"{"code":"no_powershell"}"#),
-            (Err("PermissionError"), r#"{"code":"PermissionError"}"#),
+            (Ok(Answer::Started(-25)), r#"{"pid":-25}"#),
+            (Ok(Answer::Refused(-1)), r#"{"code":99}"#),
         ] {
             let called = AtomicBool::new(false);
             let create = Create {
                 runner: Arc::new(move |line, timeout| {
                     assert!(!called.swap(true, Ordering::SeqCst));
                     assert_eq!((line, timeout), ("watcher", Duration::from_secs(30)));
-                    answer
+                    answer.clone()
                 }),
             };
             assert_eq!(

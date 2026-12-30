@@ -84,6 +84,7 @@ mod capture;
 pub use capture::Captured;
 mod install;
 pub mod place;
+pub mod removal;
 
 impl Spawn {
     /// A program and its arguments (`argv[0]` is the program), standard streams to NUL, this process's environment.
@@ -1284,18 +1285,16 @@ impl SystemStarter {
         self.start_listed_guarded(spawn, false)
     }
 
-    /// Start `spawn` and hand back its [`Child`]: `subprocess.Popen(argv, ..., close_fds=True)` with its streams
-    /// (NUL, this process's own, or a pipe the caller reads or writes): `CreateProcessW` with no application name and
-    /// [`Spawn::command_line`] (Windows finds the program, as for `Popen` - see `launch_line`), the request's
-    /// environment block, working folder and flags (always with `CREATE_NO_WINDOW` and `CREATE_UNICODE_ENVIRONMENT`),
-    /// and `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming the child's stream handles and nothing else, so no other
-    /// inheritable handle of this process reaches it (with no stream handed at all, nothing is inherited). NUL is
-    /// opened once for every stream that asks for it; a stream of this process's own that it does not have is a pipe
-    /// whose other end is closed ([`Stream::Inherit`]) or none ([`Stream::Own`]). The child's ends are closed here
-    /// once it is started, so ours sees a stream's end when the child closes its. Where the real-engine guard is on
-    /// (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`), this PC's Codex engine or app is refused as a program that
-    /// is not there.
     pub fn start_listed_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
+        self.start_with_handles(spawn, test, &[])
+    }
+
+    fn start_with_handles(
+        &self,
+        spawn: &Spawn,
+        test: bool,
+        extra: &[windows::Win32::Foundation::HANDLE],
+    ) -> Result<Child, SpawnError> {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
         use windows::Win32::Foundation::HANDLE;
         use windows::Win32::System::Threading::CREATE_UNICODE_ENVIRONMENT;
@@ -1335,11 +1334,12 @@ impl SystemStarter {
                 })
         });
         // .NET's start lists nothing and inherits everything; Popen's lists the child's streams only.
-        let listed = if spawn.every_handle {
+        let mut listed = if spawn.every_handle {
             Vec::new()
         } else {
             listed_handles(&streams)
         };
+        listed.extend_from_slice(extra);
         let flags = spawn.flags();
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         let made = create_listed(Creation {

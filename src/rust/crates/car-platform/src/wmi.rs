@@ -1,5 +1,6 @@
 //! Local process creation for the Dashboard and two windowless starts.
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::System::{
     Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
@@ -14,8 +15,9 @@ use windows::core::{BSTR, Error, HRESULT, IUnknown, Interface, w};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
-    Started(u32),
-    Refused(u32),
+    // Retain even a zero or negative reported ID for the caller's wording.
+    Started(i64),
+    Refused(i32),
     NoReply,
     Timeout,
     Failed,
@@ -35,7 +37,7 @@ impl From<Error> for Answer {
 #[cfg(feature = "ui")]
 pub(crate) fn dashboard(path: &str, args: &str, dir: &str) -> bool {
     let line = format!("{} {args}", crate::cmdline::quote_argument(path));
-    matches!(create(&line, Start::Dashboard(dir)), Ok(Answer::Started(_)))
+    matches!(create(&line, Start::Dashboard(dir)), Ok(Answer::Started(id)) if id > 0 && id <= i64::from(i32::MAX))
 }
 
 /// Only the sign-in command for this installation, as supplied by the controller.
@@ -76,7 +78,49 @@ fn hidden(command: &str, timeout: Duration) -> Answer {
     if crate::realworld::launch_refused(&[command.into()]) {
         return Answer::Failed;
     }
-    create(command, Start::Hidden(Instant::now(), timeout)).unwrap_or_else(|answer| answer)
+    let command = command.to_owned();
+    bounded(&BUSY, timeout, move |start| {
+        create(&command, start).unwrap_or_else(|answer| answer)
+    })
+}
+
+// Only one outstanding hidden call per process, including after its caller leaves.
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+fn bounded(
+    busy: &'static AtomicBool,
+    timeout: Duration,
+    run: impl FnOnce(Start<'static>) -> Answer + Send + 'static,
+) -> Answer {
+    struct Slot(&'static AtomicBool);
+    impl Drop for Slot {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::Release);
+        }
+    }
+
+    let begin = Instant::now();
+    if timeout.is_zero() || busy.swap(true, Ordering::Acquire) {
+        return Answer::Timeout;
+    }
+    let slot = Slot(busy);
+    let (reply, receive) = std::sync::mpsc::sync_channel(1);
+    // The worker owns the apartment and all interfaces through their final
+    // release. Neither a blocked connection nor teardown can hold the caller.
+    let worker = std::thread::Builder::new().spawn(move || {
+        let answer = run(Start::Hidden(begin, timeout));
+        drop(slot);
+        let _ = reply.send(answer);
+    });
+    if worker.is_err() {
+        return Answer::Failed;
+    }
+    let left = timeout.saturating_sub(begin.elapsed());
+    let result = receive.recv_timeout(left);
+    if begin.elapsed() >= timeout {
+        return Answer::Timeout;
+    }
+    result.unwrap_or(Answer::Failed)
 }
 
 enum Start<'a> {
@@ -111,7 +155,7 @@ impl Start<'_> {
         send: impl FnOnce(
             WBEM_GENERIC_FLAG_TYPE,
             Option<*mut Option<IWbemClassObject>>,
-            Option<*mut Option<IWbemCallResult>>,
+            Option<&mut Option<IWbemCallResult>>,
         ) -> windows::core::Result<()>,
     ) -> Result<IWbemClassObject, Answer> {
         let mut object = None;
@@ -143,15 +187,28 @@ fn completion(status: HRESULT) -> Result<(), Answer> {
     status.ok().map_err(Answer::from)
 }
 
-fn decode(status: Option<i32>, pid: impl FnOnce() -> Option<i32>) -> Answer {
+fn decode(status: Option<i32>, pid: impl FnOnce() -> Option<i64>) -> Answer {
     match status {
-        Some(0) => match pid() {
-            Some(id) if id > 0 => Answer::Started(id as u32),
-            _ => Answer::Invalid,
-        },
-        Some(number) if number > 0 => Answer::Refused(number as u32),
-        _ => Answer::Invalid,
+        Some(0) => pid().map_or(Answer::Invalid, Answer::Started),
+        // A missing return property took the refusal branch, then converted to zero.
+        other => Answer::Refused(other.unwrap_or_default()),
     }
+}
+
+fn properties(mut get: impl FnMut(windows::core::PCWSTR) -> Option<VARIANT>) -> Answer {
+    let status = get(w!("ReturnValue")).filter(|v| !v.is_empty());
+    decode(status.as_ref().and_then(|v| i32::try_from(v).ok()), || {
+        let value = get(w!("ProcessId"))?;
+        match value.vt() {
+            windows::Win32::System::Variant::VT_BSTR => {
+                let text = BSTR::try_from(&value).ok()?.to_string();
+                text.trim().parse().ok()
+            }
+            windows::Win32::System::Variant::VT_EMPTY
+            | windows::Win32::System::Variant::VT_NULL => None,
+            _ => i64::try_from(&value).ok(),
+        }
+    })
 }
 
 fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
@@ -172,7 +229,9 @@ fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
             None,
         )?;
         let class = |name: &BSTR| {
-            start.request(|flags, out, call| services.GetObject(name, flags, None, out, call))
+            start.request(|flags, out, call| {
+                services.GetObject(name, flags, None, out, call.map(std::ptr::from_mut))
+            })
         };
         let process = BSTR::from("Win32_Process");
         let mut signature = None;
@@ -191,24 +250,22 @@ fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
             &VARIANT::from(show.cast::<IUnknown>()?),
             0,
         )?;
+        let method = BSTR::from("Create");
         let result = start.request(|flags, out, call| {
             services.ExecMethod(
                 &process,
-                &BSTR::from("Create"),
+                &method,
                 flags,
                 None,
                 &input,
                 out,
-                call,
+                call.map(std::ptr::from_mut),
             )
         })?;
-        let number = |name| {
+        Ok(properties(|name| {
             let mut value = VARIANT::default();
             result.Get(name, 0, &mut value, None, None).ok()?;
-            i32::try_from(&value).ok()
-        };
-        Ok(decode(number(w!("ReturnValue")), || {
-            number(w!("ProcessId"))
+            Some(value)
         }))
     }
 }
@@ -217,14 +274,134 @@ fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "ui")]
     #[test]
-    fn only_a_success_needs_a_positive_pid() {
+    fn a_different_apartment_can_call() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let _caller = crate::win::Apartment::mta().unwrap();
+        assert_eq!(
+            bounded(&SLOT, Duration::from_secs(5), |_| {
+                let _entry = crate::win::Apartment::sta().unwrap();
+                Answer::Started(71)
+            }),
+            Answer::Started(71)
+        );
+    }
+
+    #[test]
+    fn a_blocked_connection_cannot_submit_or_collect_workers() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let (release, wait) = std::sync::mpsc::channel();
+        let (done, result) = std::sync::mpsc::channel();
+        let answer = bounded(&SLOT, Duration::from_millis(150), move |start| {
+            let _ = wait.recv_timeout(Duration::from_secs(15));
+            let response = start.request(|_, _, _| panic!("late submission"));
+            done.send(response.err()).unwrap();
+            Answer::Started(23)
+        });
+        assert_eq!(answer, Answer::Timeout);
+        assert_eq!(
+            bounded(&SLOT, Duration::from_secs(1), |_| panic!("second worker")),
+            Answer::Timeout
+        );
+        release.send(()).unwrap();
+        assert_eq!(
+            result.recv_timeout(Duration::from_secs(5)),
+            Ok(Some(Answer::Timeout))
+        );
+    }
+
+    #[cfg(feature = "ui")]
+    mod pending {
+        use super::*;
+        use windows::Win32::System::Wmi::{IWbemCallResult_Impl, IWbemServices};
+
+        #[windows::core::implement(IWbemCallResult)]
+        struct Pending(std::sync::mpsc::Sender<i32>);
+
+        impl IWbemCallResult_Impl for Pending_Impl {
+            fn GetResultObject(&self, wait: i32) -> windows::core::Result<IWbemClassObject> {
+                let _ = self.0.send(wait);
+                Err(windows::Win32::Foundation::E_FAIL.into())
+            }
+            fn GetResultString(&self, _: i32) -> windows::core::Result<BSTR> {
+                Err(Error::empty())
+            }
+            fn GetResultServices(&self, _: i32) -> windows::core::Result<IWbemServices> {
+                Err(Error::empty())
+            }
+            fn GetCallStatus(&self, _: i32) -> windows::core::Result<i32> {
+                Err(Error::empty())
+            }
+        }
+
+        #[test]
+        fn a_pending_call_is_read_once_with_the_remaining_budget() {
+            let start = Start::Hidden(
+                Instant::now() - Duration::from_secs(10),
+                Duration::from_secs(30),
+            );
+            let (sent, answers) = std::sync::mpsc::channel();
+            let answer = start.request(|_, _, call| {
+                *call.unwrap() = Some(Pending(sent).into());
+                Ok(())
+            });
+            assert_eq!(answer.err(), Some(Answer::Failed));
+            let waits: Vec<_> = answers.iter().collect();
+            assert!(matches!(waits.as_slice(), [1..=20000]));
+        }
+    }
+
+    #[test]
+    fn late_creation_is_not_repeated_or_accepted() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let (send, calls) = std::sync::mpsc::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let answer = bounded(&SLOT, Duration::from_secs(3), move |start| {
+            let _ = start.request(|_, _, _| {
+                send.send(1).unwrap();
+                let _ = wait.recv_timeout(Duration::from_secs(15));
+                Ok(())
+            });
+            Answer::Started(23)
+        });
+        assert_eq!(answer, Answer::Timeout);
+        release.send(()).unwrap();
+        assert_eq!(calls.iter().collect::<Vec<_>>(), [1]);
+        // A fresh call has its own reply, even if the previous one finished late.
+        let end = Instant::now() + Duration::from_secs(5);
+        while SLOT.load(Ordering::Acquire) && Instant::now() < end {
+            std::thread::yield_now();
+        }
+        assert_eq!(
+            bounded(&SLOT, Duration::from_secs(5), |_| Answer::Started(27)),
+            Answer::Started(27)
+        );
+    }
+
+    #[test]
+    fn malformed_results_keep_the_reference_exit_and_pid() {
+        assert_eq!(decode(Some(0), || Some(0)), Answer::Started(0));
+        assert_eq!(decode(None, || panic!()), Answer::Refused(0));
+    }
+
+    #[test]
+    fn only_success_reads_the_pid_property() {
         assert_eq!(decode(Some(0), || Some(41)), Answer::Started(41));
         assert_eq!(decode(Some(21), || panic!()), Answer::Refused(21));
-        assert_eq!(decode(None, || panic!()), Answer::Invalid);
-        for pid in [None, Some(-1), Some(0)] {
-            assert_eq!(decode(Some(0), || pid), Answer::Invalid);
+        for (value, expected) in [
+            (VARIANT::default(), Answer::Invalid),
+            (VARIANT::from("bad"), Answer::Invalid),
+            (VARIANT::from("-25"), Answer::Started(-25)),
+            (VARIANT::from(0), Answer::Started(0)),
+            (VARIANT::from(117), Answer::Started(117)),
+        ] {
+            let mut values = [VARIANT::from(0), value].into_iter();
+            assert_eq!(properties(|_| values.next()), expected);
         }
+        assert_eq!(properties(|_| None), Answer::Refused(0));
+        let mut status = Some(VARIANT::from(0));
+        assert_eq!(properties(|_| status.take()), Answer::Invalid);
     }
 
     #[test]
