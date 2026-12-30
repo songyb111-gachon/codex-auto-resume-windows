@@ -85,13 +85,14 @@ STANDARD = {
     # S5.2: car-core-stub (the CODEX_AR_CORE=rust shim's program) runs car-bin's roles and command line.
     # S6.1: it runs car-watcher's loop over a scripted world and its pieces (src/watcher.rs: `watcher.loop`, `watcher.batch`).
     # Seat R0: `bench host` calls car-host's six exports in-process, as car-host's own tests do (src/bench/host.rs).
+    "car-entry": {"car-bin"},
     "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
                     "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface", "car-watcher",
                     "car-words"},
 }
 # Exact direct edges. Only the composition crate takes the full set of standard libraries.
 # Only the edition window needs car-ui and Direct2D.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-bin", "car-host", "car-legacy", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
+LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-bin", "car-host", "car-legacy", "car-entry", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,

@@ -123,6 +123,7 @@ STANDARD_GRAPH = {
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate
     # depends on it - held below. car-host since seat R0's `bench host` (4781debcf, RUSTIFY-DESIGN 3.3), as
     # check_groundwork.py has it.
+    "car-entry": {"car-bin"},
     "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
                     "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface",
                     "car-watcher", "car-words"},
@@ -160,7 +161,7 @@ RANK = {
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
-    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-harness": 7,
+    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-entry": 7, "car-harness": 7,
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,
