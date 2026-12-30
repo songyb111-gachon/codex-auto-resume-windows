@@ -62,6 +62,27 @@ fn a_second_link_disqualifies_the_copy() {
 }
 
 #[test]
+fn a_second_link_to_the_installed_program_is_no_refusal() {
+    let temp = std::env::temp_dir().join(crate::random::token_hex(16).unwrap());
+    fs::create_dir(&temp).unwrap();
+    let installed = temp.join("installed.exe");
+    fs::write(&installed, b"program").unwrap();
+    fs::hard_link(&installed, temp.join("second.exe")).unwrap();
+    let copy = Temporary::prepare(&installed, &temp, &temp).unwrap();
+    let image = PathBuf::from(&copy.plan.argv()[0]);
+    assert_eq!(fs::read(&image).unwrap(), b"program");
+    let alias = temp.join("alias.exe");
+    fs::hard_link(&image, &alias).unwrap();
+    assert!(copy.pair.verify_transfer(&image, &copy.parent_id).is_err());
+    fs::remove_file(alias).unwrap();
+    copy.pair.verify_transfer(&image, &copy.parent_id).unwrap();
+    drop(copy);
+    assert!(!image.exists());
+    assert_eq!(fs::read(&installed).unwrap(), b"program");
+    fs::remove_dir_all(temp).unwrap();
+}
+
+#[test]
 fn handoff() {
     if std::env::var_os(PAIR).is_some() {
         let cleanup = Cleanup::receive().unwrap();

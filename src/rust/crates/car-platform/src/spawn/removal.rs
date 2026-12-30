@@ -368,8 +368,9 @@ impl Temporary {
         );
         let path = temp.join(&leaf);
         let image = path.join(PROGRAM);
-        let mut source = OpenOptions::new().read(true).custom_flags(OPEN).open(exe)?;
-        stamp(&source, false)?;
+        // The installed program is only read. A second hard link to it is
+        // nobody's harm: just the copy, which is deleted, must have one name.
+        let mut source = File::open(exe)?;
         let pair = if parent.is_some() {
             let folder = fresh(&attributes(temp)?, &leaf, true)?;
             let mut out = fresh(&folder, PROGRAM, false)?;
