@@ -1,4 +1,4 @@
-//! Read-only walk of the English picker. No transcript or title crosses this boundary.
+//! Read-only walk of the English picker. Ids and times cross this boundary, no transcript, title or other text.
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -9,7 +9,10 @@ use car_platform::pseudoconsole::{Console, Key};
 use car_platform::spawn::Spawn;
 
 mod confirm;
+mod shown;
 pub use confirm::{Confirmed, confirm};
+use shown::Times;
+pub use shown::{Less, Listed};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Coverage {
@@ -23,14 +26,14 @@ pub enum Coverage {
 /// Candidates. [`confirm`] is the second source an id needs before anything is sent to it.
 #[derive(PartialEq, Eq)]
 pub struct Census {
-    pub ids: Vec<String>,
+    pub rows: Vec<Listed>,
     pub coverage: Coverage,
 }
 
 impl std::fmt::Debug for Census {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Census")
-            .field("count", &self.ids.len())
+            .field("count", &self.rows.len())
             .field("coverage", &self.coverage)
             .finish()
     }
@@ -140,50 +143,7 @@ struct Frame {
     loading: bool,
     rows: Vec<Row>,
     id: Option<Named>,
-}
-
-fn date(text: &str) -> bool {
-    let Some((relative, absolute)) = text.split_once(" ago · ") else {
-        return false;
-    };
-    let Some((amount, unit)) = relative.split_once(' ') else {
-        return false;
-    };
-    if number(amount).is_none()
-        || !matches!(
-            unit.strip_suffix('s').unwrap_or(unit),
-            "second" | "minute" | "hour" | "day" | "week" | "month" | "year"
-        )
-    {
-        return false;
-    }
-    let Some((day, clock)) = absolute
-        .strip_suffix(" AM")
-        .or_else(|| absolute.strip_suffix(" PM"))
-        .and_then(|s| s.rsplit_once(' '))
-    else {
-        return false;
-    };
-    let (Some((year, rest)), Some((hour, rest_time))) =
-        (day.split_once('-'), clock.split_once(':'))
-    else {
-        return false;
-    };
-    let (Some((month, day)), Some((minute, second))) =
-        (rest.split_once('-'), rest_time.split_once(':'))
-    else {
-        return false;
-    };
-    year.len() == 4
-        && matches!(number(year), Some(2000..=9999))
-        && month.len() == 2
-        && matches!(number(month), Some(1..=12))
-        && day.len() == 2
-        && matches!(number(day), Some(1..=31))
-        && matches!(number(hour), Some(1..=12))
-        && [minute, second]
-            .iter()
-            .all(|part| part.len() == 2 && matches!(number(part), Some(0..=59)))
+    times: Times,
 }
 
 // Only word lengths survived the measurement for the column labels
@@ -271,6 +231,7 @@ fn recognize(lines: &[String], query: &str) -> Option<Frame> {
         loading,
         rows: Vec::new(),
         id: None,
+        times: Times::default(),
     };
     if total == 0 {
         return matches!(body, [line] if (loading && line.trim()=="Loading") || (!loading && line.trim()=="No sessions")).then_some(frame);
@@ -285,11 +246,14 @@ fn recognize(lines: &[String], query: &str) -> Option<Frame> {
             }
             if lines.peek().is_some_and(|s| field(s).is_some()) {
                 let id = session(lines.next()?)?;
-                for label in ["Created:", "Updated:"] {
-                    if !date(field(lines.next()?)?.strip_prefix(label)?.trim()) {
-                        return None;
-                    }
-                }
+                frame.times = Times::read(|label| {
+                    let told = |line: &&String| {
+                        field(line).and_then(|text| text.strip_prefix(label).map(str::to_owned))
+                    };
+                    let text = lines.peek().and_then(told)?;
+                    lines.next();
+                    Some(text)
+                })?;
                 field(lines.next()?)?.strip_prefix("Directory:")?;
                 field(lines.next()?)?.strip_prefix("Branch:")?;
                 if field(lines.next()?)? != "Conversation:" {
@@ -324,7 +288,8 @@ use Halt::{Changed, End};
 
 fn visit(
     mut base: Frame,
-    ids: &mut Vec<String>,
+    at: i64,
+    listed: &mut Vec<Listed>,
     mut step: impl FnMut(Key) -> Result<Frame, Halt>,
 ) -> Result<bool, Halt> {
     if base.id.is_some() || base.pos > 1 {
@@ -335,6 +300,7 @@ fn visit(
     for pos in 1..=total.min(512) {
         let mut expanded = step(Key::Details)?;
         let id = expanded.id.take().ok_or(End(Incompatible))?;
+        let times = std::mem::take(&mut expanded.times);
         if expanded != base {
             return Err(Changed);
         }
@@ -342,7 +308,9 @@ fn visit(
             return Err(Changed);
         }
         match id {
-            Named::Id(id) if !ids.contains(&id) => ids.push(id),
+            Named::Id(id) if !listed.iter().any(|row| row.thread() == id) => {
+                listed.push(Listed::new(id, times, at));
+            }
             Named::Id(_) => {}
             Named::Cut => every = false,
         }
@@ -368,6 +336,7 @@ struct Walk<'a> {
     query: &'a str,
     stopped: &'a dyn Fn() -> bool,
     deadline: Instant,
+    at: i64,
 }
 
 impl<'a> Walk<'a> {
@@ -378,6 +347,7 @@ impl<'a> Walk<'a> {
         stopped: &'a dyn Fn() -> bool,
         deadline: Instant,
     ) -> Result<Self, Coverage> {
+        let at = shown::clock();
         let (console, folder) = open(system, program, home)?;
         Ok(Walk {
             console,
@@ -386,6 +356,7 @@ impl<'a> Walk<'a> {
             query: "",
             stopped,
             deadline,
+            at,
         })
     }
 
@@ -463,10 +434,10 @@ impl<'a> Walk<'a> {
         }
     }
 
-    fn run(&mut self, ids: &mut Vec<String>) -> Result<Coverage, Halt> {
+    fn run(&mut self, listed: &mut Vec<Listed>) -> Result<Coverage, Halt> {
         let base = self.frame(true)?;
         let total = base.total;
-        let every = visit(base, ids, |key| {
+        let every = visit(base, self.at, listed, |key| {
             self.key(key)?;
             self.frame(false)
         })?;
@@ -501,7 +472,7 @@ impl<'a> Walk<'a> {
 pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() -> bool) -> Census {
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut result = Census {
-        ids: Vec::new(),
+        rows: Vec::new(),
         coverage: Partial,
     };
     for _ in 0..2 {
@@ -516,16 +487,16 @@ pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() 
                 break;
             }
         };
-        match walk.run(&mut result.ids) {
+        match walk.run(&mut result.rows) {
             Ok(reason) | Err(End(reason)) => {
                 result.coverage = reason;
                 break;
             }
-            Err(Changed) => result.ids.clear(),
+            Err(Changed) => result.rows.clear(),
         }
     }
     if !matches!(result.coverage, Complete | Partial) {
-        result.ids.clear();
+        result.rows.clear();
     }
     result
 }
