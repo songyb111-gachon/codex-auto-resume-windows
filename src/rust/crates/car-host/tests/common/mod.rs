@@ -19,7 +19,7 @@ impl Drop for Scratch {
     }
 }
 
-/// The power-action guard, before any App is made (REVIEW-std F3): the watch loop's App always hands the real port
+/// The power-action guard, before any App is made: the watch loop's App always hands the real port
 /// (car-watcher afterwork.rs `ThisPowerdown` -> `powerdown::act`), and car-platform's `cfg!(test)` holds only its own
 /// unit tests, so a test of this harness that armed a power action would sleep or shut down this PC. Both ways: the
 /// variable every runner of the repository sets (also for a process a test starts) and the in-process switch.

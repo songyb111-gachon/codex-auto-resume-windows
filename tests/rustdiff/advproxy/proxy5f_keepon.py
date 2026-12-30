@@ -1,4 +1,4 @@
-"""Seat proxy5f2: Keep on's Send again through the advanced proxy (test_advanced_keep_on).
+"""Keep on's Send again through the advanced proxy (test_advanced_keep_on).
 
 * `runtime.arming.resender(record, states)` - car-adv's `Arming::resender` (advserve `arming` method `resender`), its
   answer given back as the reference's: (the runtime's definition, where it stands), or None.

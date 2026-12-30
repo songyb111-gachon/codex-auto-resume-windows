@@ -1,4 +1,4 @@
-//! The repeat check over the Rust engine, standard edition (v0.6.28 stage 3 and 4): every event kind N, 2N and 4N
+//! The repeat check over the Rust engine, standard edition (v0.6.28): every event kind N, 2N and 4N
 //! times on a scratch Codex and a clock of its own, what is kept named by the stack that keeps it, each action shown to
 //! catch a fault of its own, and all of them in a seeded random order.
 //!

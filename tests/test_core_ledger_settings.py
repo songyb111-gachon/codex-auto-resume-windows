@@ -1,6 +1,6 @@
-"""The core proxy's settings seat (seat coreproxy-settings, TESTS-RUST-DESIGN 8 row 3c) against the tree: every function its
+"""The core proxy's settings area against the tree: every function its
 table rows forward is the reference module's and has an arm in car-harness's Rust, every mutation kill names a forward and a
-test of a ledger file, every DIFFER of this seat is explained, and the forwarders' own rules (a value JSON cannot carry exactly
+test of a ledger file, every DIFFER of this area is explained, and the forwarders' own rules (a value JSON cannot carry exactly
 is refused, never converted; a raise of the Rust side is the reference's class) hold.
 
 Reads files and imports the reference's modules; starts nothing (no harness, no product program).
@@ -110,8 +110,8 @@ class LedgerTests(unittest.TestCase):
         self.assertTrue(self.rows)
         for row in self.rows:
             explained = [key for key in self.own.DIFFERS if key.split(".")[0] == row["file"][:-3]]
-            # a file another seat's forwards reach too (seat cpint's merge) may differ there as well, explained in
-            # ledger.py's DIFFERS: every one of this seat's is in the row's count, and the count is the whole file's
+            # A file also reached through other forwarders may differ there as well, explained in
+            # ledger.py's DIFFERS: every one of this area's is in the row's count, and the count is the whole file's
             everyone = [key for key in self.ledger.DIFFERS if key.split(".")[0] == row["file"][:-3]]
             self.assertLessEqual(set(explained), set(everyone), row)
             self.assertEqual(row["differ"], len(everyone), row)

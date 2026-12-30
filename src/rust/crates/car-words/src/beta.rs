@@ -1,15 +1,15 @@
 //! Words the v0.6.27 betas added, read from the catalogs in `locales/` like every other word.
 //!
-//! Until seat catjson (the maintainer, 2026-12-09: one source per language, the JSON catalogs) this file held the betas'
+//! Before JSON catalogs became the single source for each language, this file held the betas'
 //! words in its own tables and laid the translated ones into the Dashboard's strings ([`crate::interface::catalog`]).
 //! They are now keys of every language's catalog, here and in the Python's (`src/codex_auto_resume/locales`), in the
 //! same place and words (tests/test_catalog_copies.py), so the language checks read them like any other:
-//! `power.unavailable.no_power_action` (O4), `reason.channel_not_taken` (P23), `selfcheck.unknown_label` and
-//! `selfcheck.unknown_label.pointer` (NU5). A beta key a language has not been translated into yet is simply missing
+//! `power.unavailable.no_power_action`, `reason.channel_not_taken` (P23), `selfcheck.unknown_label` and
+//! `selfcheck.unknown_label.pointer`. A beta key a language has not been translated into yet is simply missing
 //! from that language's catalog: [`crate::l10n::catalog`] lays every key over the English one, so English stands in.
 //! What is left here is the one sentence the core composes from those words.
 
-/// NU5: the self-check's line for a label of Codex's this version does not know, in `locale`: `kind` (`thread_source` or
+/// The self-check's line for a label of Codex's this version does not know, in `locale`: `kind` (`thread_source` or
 /// `originator`) and `word` kept one run each, and `count` (how many conversations in the last day). With `pointer`, the
 /// advanced edition's, which says which capability takes such conversations up. The product's own words only: a word
 /// is a kind and a plain word `domain/skips.py` made, never a conversation's text.
@@ -36,7 +36,7 @@ pub fn label_text(locale: &str, kind: &str, word: &str, count: i64, pointer: boo
 mod tests {
     use super::*;
 
-    /// The words the betas added, now catalog keys (seat catjson).
+    /// The words the betas added, now catalog keys.
     const MOVED: &[&str] = &[
         "power.unavailable.no_power_action",
         "reason.channel_not_taken",

@@ -1,4 +1,4 @@
-"""The administrator's policy values as the real readers read them (review 4, S4 and note 1): winreg against
+"""The administrator's policy values as the real readers read them: winreg against
 car-platform's `WinRegistry`, on a private hive, and `policykeys.read()` against the product's `policy_places`.
 
 A scratch hive file (RegLoadAppKey: private to the process that loads it, gone with its handle; never HKCU or HKLM) is
@@ -96,7 +96,7 @@ SCENARIOS = {
         "QuietHours": (REG_BINARY, text("22:00-06:00")),
         "ForceObserveOnly": (REG_SZ, text("1")),
     },
-    # Review 4, note 1: winreg reads a REG_DWORD or REG_QWORD of any length - none is 0, a short one the number its
+    # winreg reads a REG_DWORD or REG_QWORD of any length - none is 0, a short one the number its
     # first bytes make (read past its end: the bytes past what was written are whatever winreg's buffer holds, so only
     # the written bytes are compared). A 1-byte DisableAutoResume of 01 is honoured by the reference.
     "short-numbers": {

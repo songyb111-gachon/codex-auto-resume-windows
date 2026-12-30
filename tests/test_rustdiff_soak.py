@@ -73,7 +73,7 @@ class ScriptTests(unittest.TestCase):
         self.assertLess(len(soak.build_script(0.05)), len(script))
 
     def test_no_recovery_falls_due_while_an_app_cycle_keeps_the_app_closed(self):
-        """Seat soakfix (2026-12-11): the first compact script closed the app at 100 s, while its usage limit (3 s), settings
+        """The first compact script closed the app at 100 s, while its usage limit (3 s), settings
         (30 s) and transient (44 s) fell due; each then waited for the app and the product's state poll past its opening,
         and was answered 280-310 s after its event in v0.6.26 and in Rust alike. In every script the app cycles answer for
         themselves alone."""
@@ -111,7 +111,7 @@ class ScriptTests(unittest.TestCase):
 
 
 class MemoryRuleTests(unittest.TestCase):
-    """The maintainer's rule (2026-12-01): the Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
+    """The Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
 
     MIB = 1 << 20
 
@@ -234,12 +234,12 @@ class MemoryRuleTests(unittest.TestCase):
         self.assertEqual(kwargs["creationflags"], NO_WINDOW)
         self.assertNotIn("--edition", command)
         # the reference is a tag's Python, v0.6.26 unless named: this tree's src is v0.6.27's, which pairs with this PC's
-        # own Codex app where one runs (seat soakfix)
+        # own Codex app where one runs
         self.assertEqual(command[command.index("--reference") + 1], "v0.6.26")
 
 
 class WarmupTests(unittest.TestCase):
-    """Seat soakgrow: both watchers pay a one-time cost on their first continuation (the Rust core's word catalogs, read
+    """Both watchers pay a one-time cost on their first continuation (the Rust core's word catalogs, read
     and cached on first use; v0.6.26 rose as much at its first send). Judged against a reference, the reference windows
     open after the warm-up both runs share - the later of their first recoveries answered - so a run whose first send
     fell later than the other's is not failed for when it fell."""
@@ -369,7 +369,7 @@ class VerdictTests(unittest.TestCase):
 
 
 class ProbeTests(unittest.TestCase):
-    """--probe (seat soakmem): the watcher's CAR_SOAK_PROBE file read back, and the guards every world's watcher gets."""
+    """--probe: the watcher's CAR_SOAK_PROBE file read back, and the guards every world's watcher gets."""
 
     def line(self, t, rust, sizes, heaps=((10 << 20, 12 << 20, 16 << 20), (1 << 20, 2 << 20, 4 << 20))):
         return json.dumps({"t": t, "private": 20 << 20, "rust_live": rust, "rust_blocks": 100, "rust_allocations": 1000,
@@ -791,7 +791,7 @@ class SharedWriteTests(unittest.TestCase):
         self.assertEqual(self.path.read_text(encoding="ascii"), "old\n")
 
     def test_a_database_held_against_writers_is_waited_out_not_opened_read_only(self):
-        """The accelerated soak's end (seat soakmem): SQLite fell back to a read-only open and the driver's write failed."""
+        """The accelerated soak's end: SQLite fell back to a read-only open and the driver's write failed."""
         sqlite3 = soak.sqlite3
         self.path = self.folder / "state_5.sqlite"
         with sqlite3.connect(self.path) as made:
@@ -1270,13 +1270,13 @@ class SelfCheckTests(unittest.TestCase):
         every event answered, the verdict passed. About 5.5 minutes: run it detached. Sampled every 10 s: the memory rule
         needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60.
 
-        Since the maintainer's parity rule (seat soakmem, 6525b3267) a Rust run with no v0.6.26 run of the same script is
+        Since the parity check (6525b3267) a Rust run with no v0.6.26 run of the same script is
         "not judged" and its verdict never passes (exit 1), so the self-check holds every other part of the verdict and
-        that the memory is not judged for exactly that reason (seat b3fix). It does not pair: five minutes is the watcher's
+        that the memory is not judged for exactly that reason. It does not pair: five minutes is the watcher's
         warm-up (it rose 1.2-1.3 MiB here and on CI, v0.6.26 0.01 MiB, past the rule's 1 MiB), and two worlds at once on
-        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's (gate check 6).
+        one PC left two of seven events unanswered here - the parity verdict is the 24-hour soak's.
 
-        Seat soakgrow measured that rise: it is the first continuation's one-time cost (the word catalogs read and cached,
+        That rise is the first continuation's one-time cost (the word catalogs read and cached,
         and the heap's committed size after their 1.3 MiB transient), which v0.6.26 pays too; the compact script's first
         recovery is answered at ~150-300 s, so no window of a 288-second run lies past the warm-up a pair would share
         (`first_recovery_answered`), and a paired self-check would only ever be "not judged" for that reason. The report

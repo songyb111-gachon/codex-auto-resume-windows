@@ -1,5 +1,5 @@
-"""What a second reading of the bootstrap found: a pick a restart ended is put right by the next run (REV-INST-5), and a run
-that waited for its download looks at what is installed again before it replaces it (REV-INST-6).
+"""What a second reading of the bootstrap found: a pick a restart ended is put right by the next run, and a run
+that waited for its download looks at what is installed again before it replaces it.
 
 The bootstrap's own functions and regions against scratch folders, with the installed version's setup and the install lock's
 name stood in, as tests/test_bootstrap_older_route_review.py runs them. No installation, registry, watcher or network.

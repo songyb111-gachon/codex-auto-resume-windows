@@ -1,4 +1,4 @@
-"""S6.0, car-surface: notice_card.py - the card's words, every rectangle it draws, its life on a clock, the stack, the
+"""car-surface: notice_card.py - the card's words, every rectangle it draws, its life on a clock, the stack, the
 shadow it floats on and its rounded edge.
 
 * ViewDiff - `view` and `texts` of every notice kind in all 22 languages (the product's name, the chip, a long or

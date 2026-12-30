@@ -37,7 +37,7 @@ fn names_are_the_pythons() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
-/// portfixc (AUDIT-v0628 88): a `runtime.json` nested past what `json.loads` reads raises RecursionError out of
+/// A `runtime.json` nested past what `json.loads` reads raises RecursionError out of
 /// `owns_home` (the reference's `except` takes OSError, ValueError and AttributeError); one below the limit is
 /// read, and says whose it is.
 #[test]
@@ -123,7 +123,7 @@ fn ownership_requires_a_file_for_each_marker() {
     assert!(refused);
 }
 
-/// F1 (AUDIT-v0628): an owned folder that is a junction is refused as a symbolic link is, and nothing is made in it.
+/// An owned folder that is a junction is refused as a symbolic link is, and nothing is made in it.
 #[test]
 fn ensure_refuses_a_junction_at_config_or_logs() {
     for name in ["config", "logs"] {

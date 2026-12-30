@@ -25,7 +25,7 @@ what the product's own entry points do (make_release.collect_runtime), and nothi
 Stdlib only, and the tag's own code: if a diff's script ever needs a package the embeddable runtime lacks, `check()`
 (run once, when the runtime is first resolved) names the import that failed.
 
-Every reference process runs refguard.py's program first, on any runtime (Integration 10): core's process lookups and the
+Every reference process runs refguard.py's program first, on any runtime: core's process lookups and the
 advanced edition's engine discovery refuse, and CODEX_AUTO_RESUME_CODEX_EXE points where no codex.exe is, unless the
 caller's environment names one. So `command` and `script_command` always start through the boot, an installed
 interpreter too (its PYTHONPATH then names the same folders the boot puts first).
@@ -215,8 +215,8 @@ def boot(paths, guard: bool = True) -> str:
     """The program text that runs `script` (argv[1]) with `paths` on sys.path, for a runtime that ignores PYTHONPATH.
     `sys.argv` is what `-c script args` would have given: ['-c', *args]. It runs in __main__, as -c does. The script runs
     one Python frame deeper than under -c (this boot's own module frame), so the recursion limit is raised by that one
-    frame: a recursion the product's entry points (`-c`, no exec) stop at depth N stops at N here too (Integration 8:
-    the MCP server's batch depth, RecursionError at 995 under -c, came at 994 under this boot)."""
+    frame: a recursion the product's entry points (`-c`, no exec) stop at depth N stops at N here too
+    (the MCP server's batch depth, RecursionError at 995 under -c, came at 994 under this boot)."""
     return refguard.boot(paths, guard)  # the guard first (refguard.py), then the path and the frame's recursion room
 
 

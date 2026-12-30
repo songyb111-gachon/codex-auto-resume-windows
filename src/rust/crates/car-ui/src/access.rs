@@ -1,5 +1,5 @@
 //! What a screen reader is told of a [`Tree`]: read from the same walk that draws it, so that what is said is what is
-//! shown, in the order it is read (WINDOW-DESIGN.md 3.8, step W0e). The providers behind it are car-platform's
+//! shown, in the order it is read. The providers behind it are car-platform's
 //! ([`car_platform::ui::access`]).
 //!
 //! A widget says what it is with [`Widget::said`]; a box without one, or one that says nothing, is not there for a

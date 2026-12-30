@@ -1,4 +1,4 @@
-//! The config module of the core proxy's settings area (seat coreproxy-settings): car-config's `Paths` and the three
+//! The config module of the core proxy's settings area: car-config's `Paths` and the three
 //! settings loaders over it, asked as `config.*` names of `coreproxy.settings.call`.
 //!
 //! A `Paths` holds nothing here across requests: the Python object's own attributes (its fields as text) come with every

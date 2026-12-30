@@ -1,4 +1,4 @@
-"""Gate check 4, its scratch half (DECISIONS.md "When the port may go to dev and main", seat updown): an upgrade from
+"""Scratch upgrade and downgrade tests: an upgrade from
 v0.6.26 (Python) to Rust and back down keeps settings, history, arming and waiting recoveries, and repair works.
 
 Each proof builds a v0.6.26 installation on a scratch home with the tag's own installer, exactly as tests/test_rust_install.py
@@ -18,7 +18,7 @@ Then the Rust installer (src/setup/rust/install.ps1 as rust_release.py stages it
 runs it, and repairs it; the bootstrap's way back (scripts/bootstrap.ps1's rule for the target's schema, its
 Stop-WatcherBeforeOlder) and v0.6.26's own installer take it back down. At every step:
 
-* the installers keep every byte of config\\, logs\\ and accounts\\ (D13) until something of the product reads the state;
+* the installers keep every byte of config\\, logs\\ and accounts\\ until something of the product reads the state;
 * what the home holds is read the same by both sides' own readers - the bridge the Dashboard reads (settings,
   pending-all, history, advanced-list) and the command line's `pending --all --json` - the built Rust core
   (`src/rust/target/release`, `src/advanced/rust/target/release`) after the update and the repair, the tag's own Python before
@@ -32,7 +32,7 @@ Further down (standard): from the Rust installation, the bootstrap's Convert-Sta
 for a version on schema 4 (v0.6.14) and 3 (v0.6.10); that version's own store reads it as it reads the same state
 converted by v0.6.26's own `downgrade-state`.
 
-What stays the live half (the main session's acceptance on this PC): the real core's `setup` (it writes HKCU, so the
+What stays the live half: the real core's `setup` (it writes HKCU, so the
 double answers it here), the real registry values and entry, the installed host with its tray, an update through the
 published Setup exe.
 
@@ -87,8 +87,8 @@ READS = (("settings", None), ("pending-all", None), ("history", None))
 ADVANCED_READS = (("advanced-list", {}),)
 
 
-# goal_continuation's listing fields the #70 goal try changes (DECISIONS.md "Goal continuation on unmeasured engines:
-# try, verify, fall back"; intended entries GF3-listing-m2b and pyword-updown-goal-try), as diffs_advsurface_goaltried
+# goal_continuation's listing fields the #70 goal try changes
+# (intended entries GF3-listing-m2b and pyword-updown-goal-try), as diffs_advsurface_goaltried
 # reads them: a field the row does not have is "<absent>".
 GOAL_TRY_FIELDS = ("tried", "warnings", "check", "measurements")
 # The option v0.6.27 added to account_auto_switch (issue #74; intended entry acctmask-full-email-option), as the listing shows
@@ -183,7 +183,7 @@ def rust(scratch, edition: str, *words: str, stdin: str | None = None, home: Pat
 
 
 def put_back(stub: Path, program: Path, seconds: float = 15.0) -> None:
-    """`stub.replace(program)`, waiting while Windows still holds the core that just ran (Integration 15: after the
+    """`stub.replace(program)`, waiting while Windows still holds the core that just ran (after the
     host's `stop`, three runs of eight met WinError 5 here, the same module passing alone the next time and no other
     process of that image seen). A hold longer than `seconds` is raised as before."""
     deadline = time.monotonic() + seconds
@@ -468,8 +468,8 @@ class UpAndDown(unittest.TestCase):
         goal-try fields (GOAL_TRY_FIELDS: intended entry pyword-updown-goal-try, the difference GF3-listing-m2b holds
         in diffs_advsurface_goaltried; every other field of that row stays v0.6.26's). v0.6.26 offered it on an
         installation (its bundled Python beside app); the Rust build ships no Python - runtime\\python.exe is
-        car-legacy's stand-in - so it keeps the definition and is never offered (P7 Q1 (a); intended entry
-        pyword-no-python-choice, DECISIONS.md "The product's words say what is true of the Rust build")."""
+        car-legacy's stand-in - so it keeps the definition and is never offered (intended entry
+        pyword-no-python-choice)."""
         def ids(reply):
             return [each["id"] for each in reply["result"]["capabilities"]]
 
@@ -487,8 +487,8 @@ class UpAndDown(unittest.TestCase):
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
         intended.held(self, "advanced-list %s: goal_continuation" % when, goal_try(expected), goal_try(found), when)
-        # The statement revisions the beta raised (car-adv-policy registry.rs BETA_REVISIONS, seat rcnow, the maintainer's word of
-        # 2026-12-04): the product's registry lists them, v0.6.26 its own. The tag's is what v0.6.26 lists.
+        # The statement revisions the beta raised (car-adv-policy registry.rs BETA_REVISIONS):
+        # the product's registry lists them, v0.6.26 its own. The tag's is what v0.6.26 lists.
         rows = {kind: {each["id"]: each for each in reply["result"]["capabilities"]}
                 for kind, reply in (("found", found), ("expected", expected))}
         for capability, revision in BETA_REVISIONS.items():

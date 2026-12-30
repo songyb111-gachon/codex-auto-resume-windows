@@ -1,4 +1,4 @@
-//! The acting half of `bridge.run`'s world (S5.1b): what car-control asks the machine to do, or asks only the
+//! The acting half of `bridge.run`'s world: what car-control asks the machine to do, or asks only the
 //! watcher and the registry - each answered from the request's world, and each call written down, in order, with its
 //! arguments (`calls`), so the diff holds the calls to the reference's, which `tests/rustdiff/actworld.py` patches
 //! to the same stand-ins and records the same way.

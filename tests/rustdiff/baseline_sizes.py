@@ -50,7 +50,7 @@ ROOT = common.ROOT
 EDITIONS = ("standard", "advanced")
 # The two files per edition a release makes besides their .sha256 sidecars, and the two a binary list reads.
 BINARIES = ("car_core.dll", "codex-auto-resume.exe")
-# RUSTIFY-DESIGN 5: the goals after stage 3, in bytes.
+# Size targets in bytes.
 GOALS = {"standard zip": 5 * common.MIB, "advanced zip": int(6.5 * common.MIB),
          "car_core.dll": 6 * common.MIB, "codex-auto-resume.exe": 6 * common.MIB}
 DEAD_PROXY = "http://127.0.0.1:9"

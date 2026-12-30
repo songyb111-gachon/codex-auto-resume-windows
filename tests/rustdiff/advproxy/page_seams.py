@@ -1,4 +1,4 @@
-"""Seat page: the two module functions of the advanced edition's control package that the C# page's tests patch, as
+"""The two module functions of the advanced edition's control package that the C# page's tests patch, as
 car-adv's - and the test's patch of each asked back while car-adv's bridge runs (car-adv `asked`, advserve
 `ops_page.rs`).
 
@@ -13,7 +13,7 @@ with the patch's value (or the class it raised) where the test replaced the name
 calls its own. The reference's own function is never called here.
 
 A home that is this PC's own Codex home (`%USERPROFILE%\\.codex`) is never read: latest_status answers None for it, as
-the reference's answers None for any home it cannot read (seat proxy4a2's rule, worlds._not_this_pcs).
+the reference's answers None for any home it cannot read (worlds._not_this_pcs).
 """
 from __future__ import annotations
 

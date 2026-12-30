@@ -1,4 +1,4 @@
-//! `engine.step` {op: "judge"} (review 6, S4): car-engine's `impossible` - the watcher's judge of its own looks, pure -
+//! `engine.step` {op: "judge"}: car-engine's `impossible` - the watcher's judge of its own looks, pure -
 //! run through the same script and cases as the reference's `engine/impossible.py` (`enginerun.judge`).
 //!
 //! * `script`: `["look", now, app_runs, facts]`, `["tick", app_runs, facts]`, `["word", now]` on one fresh `Judge`;

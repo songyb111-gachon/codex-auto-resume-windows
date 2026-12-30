@@ -1,4 +1,4 @@
-//! The control layer of the core proxy's settings area (seat coreproxy-settings): the methods of `control.policy`'s
+//! The control layer of the core proxy's settings area: the methods of `control.policy`'s
 //! `SettingsMixin` a test calls on a `Control` are car-control's own, over the same `Paths` the Python object holds and a
 //! world the Python side builds at the call from the answers its own functions give now (the clock, the version, the
 //! policy keys, the language, whether a newer install has replaced the files): the bridge diffs' way (`bridge.rs`

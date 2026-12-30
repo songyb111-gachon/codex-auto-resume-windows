@@ -1,4 +1,4 @@
-"""S6.1, car-watcher: the watch loop (runtime/loop.py) over one scripted world, traced on both sides.
+"""car-watcher: the watch loop (runtime/loop.py) over one scripted world, traced on both sides.
 
 `LOOP` runs under the reference tag's Python: the tag's own `App` on a scratch home, every collaborator the loop asks
 of `self` answered from the scenario (the named objects entered, busy, abandoned or refused; every wait - stop, wake,
@@ -295,7 +295,7 @@ SCENARIOS = [
      "memory": [[300 * MIB, 310 * MIB]]},
     {"name": "memory guard warns", "settings": {"memory_guard": "warn", "memory_guard_limit": "mb256"},
      "memory": [[100 * MIB, 120 * MIB], [300 * MIB, 305 * MIB], [301 * MIB, 302 * MIB]], "waits": [TIMEOUT, TIMEOUT, STOP]},
-    # F15 (fixa): the first notice of the warning raises; v0.6.26 never says it again, Rust says it at the next look.
+    # The first notice of the warning raises; v0.6.26 never says it again, Rust says it at the next look.
     {"name": "memory guard warns, its notice fails once",
      "settings": {"memory_guard": "warn", "memory_guard_limit": "mb256"},
      "memory": [[300 * MIB, 305 * MIB], [301 * MIB, 302 * MIB], [302 * MIB, 303 * MIB]],
@@ -314,7 +314,7 @@ SCENARIOS = [
      "waits": [wait(None, 61.0), wait(None, 61.0), STOP]},
     {"name": "poll from the settings", "settings": {"poll_seconds": 7}, "waits": [TIMEOUT, STOP]},
     {"name": "poll argument clamped", "poll": 2, "waits": [TIMEOUT, STOP]},
-    # portfixc (AUDIT 88): the sweep's owns_home raises RecursionError for a runtime.json nested past json.loads' depth;
+    # The sweep's owns_home raises RecursionError for a runtime.json nested past json.loads' depth;
     # nothing in `_loop` catches it, so the run ends with 1 and the locks released as `run`'s finallys release them.
     {"name": "the sweep raises", "sweeps": [{"raise": "RecursionError"}], "waits": [TIMEOUT, STOP]},
 ]

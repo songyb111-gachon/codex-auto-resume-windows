@@ -1,4 +1,4 @@
-"""Seat spawnfix2: car-platform's listed start starts a child as v0.6.26's `subprocess.Popen` does on the bundled 3.14.10
+"""car-platform's listed start starts a child as v0.6.26's `subprocess.Popen` does on the bundled 3.14.10
 (and, for the two launchers, as .NET Framework's `Process.Start` does).
 
 The child is a small C# program built here with the in-box compiler (`SpawnReport`): it says which file it is
@@ -301,7 +301,7 @@ class SpawnDiff(Base):
         RECORD.append("spawnfix2 scripts: %d .cmd/.bat starts, the same output and code" % len(cases))
 
     def test_the_environment_block_is_the_one_winapi_writes(self):
-        """REVIEW-int15a n2: names ordered and merged without regard to case as CompareStringOrdinal folds them, every
+        """names ordered and merged without regard to case as CompareStringOrdinal folds them, every
         letter Windows has a capital for."""
         system = os.environ.get("SystemRoot", r"C:\Windows")
         sets = [[["é", "1"], ["É", "2"]], [["É", "2"], ["é", "1"]],

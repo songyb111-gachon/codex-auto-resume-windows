@@ -1,4 +1,4 @@
-"""S2.2, car-policy's settings held to the tag: every value through the coercers, the strict validator, the
+"""car-policy's settings held to the tag: every value through the coercers, the strict validator, the
 migration, the schema and the readers of a settings dict; a person's own values (ownvalues); the Codex homes'
 checks; the kinds of notice; the memory guard.
 

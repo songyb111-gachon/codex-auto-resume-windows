@@ -1,4 +1,4 @@
-"""S7.1b, the words: vocabulary, standards, the measurement table, the administrator's policy, the registry and the statements.
+"""The words: vocabulary, standards, the measurement table, the administrator's policy, the registry and the statements.
 
 Each family runs a script under the reference tag's advanced edition (`advref.run`) and the same cases through car-adv's probe
 (`advprobe`, an example of the crate); every answer must be the reference's, byte for byte (`advdiff.AdvDiff`).

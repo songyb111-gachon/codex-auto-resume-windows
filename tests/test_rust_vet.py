@@ -1,4 +1,4 @@
-"""cargo-vet says who has read the code of our dependencies (DECISIONS.md D7: blocking from v0.6.29).
+"""cargo-vet says who has read the code of our dependencies (blocking from v0.6.29).
 
 Each of the two Rust workspaces keeps a supply-chain/ folder: the audits imported from organisations that publish theirs
 (imports.lock), and an exemption, at its exact version, for each crate nobody has read (config.toml). The verdict itself is

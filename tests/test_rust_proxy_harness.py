@@ -1,4 +1,4 @@
-"""The engine proxy's own rules (seat coreharness, tests/rustdiff/engineproxy.py), held on the Python lane.
+"""The engine proxy's own rules (tests/rustdiff/engineproxy.py), held on the Python lane.
 
 On the Rust core (CODEX_AR_CORE=rust) a test's engine is car-engine in `car-harness serve`, and what the engine is handed -
 a plug's errand guards, its view, its route, the engine's adopted policy - is the Python side's half of the pipe. These are
@@ -84,10 +84,10 @@ def _by_path(name: str, file: str):
 
 
 class RealWorldTests(unittest.TestCase):
-    """car-platform realworld.rs (seat coreport2) refuses a power action where CAR_NO_REAL_POWER is set and a window or
+    """car-platform realworld.rs refuses a power action where CAR_NO_REAL_POWER is set and a window or
     program of ours where CAR_NO_REAL_LAUNCH is: every Rust process the lane starts is given both - the stub, the engine
-    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them). Seat
-    guardfix: the same for CAR_NO_REAL_SECRETS (this PC's Credential Manager) and CAR_NO_REAL_NETWORK (beyond 127.0.0.1,
+    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them).
+    The same for CAR_NO_REAL_SECRETS (this PC's Credential Manager) and CAR_NO_REAL_NETWORK (beyond 127.0.0.1,
     gh among it)."""
     GUARDS = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"}
 
@@ -144,7 +144,7 @@ class RealWorldTests(unittest.TestCase):
 
 class EditionStubTests(unittest.TestCase):
     """Each lane's stub hands the plug its edition's codex-auto-resume.exe hands car-bin: the standard workspace's
-    car-core-stub the NULL plug, the advanced workspace's example of the same body car-adv's (seat coreharness)."""
+    car-core-stub the NULL plug, the advanced workspace's example of the same body car-adv's."""
     STANDARD = ROOT / "src" / "rust" / "target" / "release" / "car-core-stub.exe"
     ADVANCED = ROOT / "src" / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
 
@@ -163,7 +163,7 @@ class EditionStubTests(unittest.TestCase):
                          ["CODEX_AR_PROJECT_ROOT"], "D:\\elsewhere")
 
     def test_the_stub_is_told_which_plug_the_tests_edition_plug_answers(self):
-        """Seat core5: the reference's command line asks `edition.plug`; the advanced stub is told what it answers - its
+        """The reference's command line asks `edition.plug`; the advanced stub is told what it answers - its
         own (the installation's), a test's NULL, or anything else as the advanced plug - and the test's stand-in is
         read, never called (a test may count its calls)."""
         from codex_auto_resume import edition
@@ -201,7 +201,7 @@ class EditionStubTests(unittest.TestCase):
         import json
         import subprocess
         import tempfile
-        # Seat core5: the advanced stub told what the test's edition.plug answers (shim.stub_plug): the installation's
+        # The advanced stub told what the test's edition.plug answers (shim.stub_plug): the installation's
         # - NULL in the repository, the advanced plug where the package sits beside the core's -, a test's NULL, or
         # a test's advanced plug; told nothing (outside the shim), the advanced plug.
         runs = ((self.STANDARD, "standard", None, None), (self.ADVANCED, "advanced", None, None),
@@ -226,7 +226,7 @@ class EditionStubTests(unittest.TestCase):
                     self.assertEqual(json.loads(done.stdout)["status"]["edition"], edition)
 
     def test_the_advanced_stub_never_reaches_this_pcs_credential_manager_network_or_hands(self):
-        """Seat guardfix (REVIEW-gate2 FIX 3): the advanced example sets CAR_NO_REAL_SECRETS and CAR_NO_REAL_NETWORK
+        """The advanced example sets CAR_NO_REAL_SECRETS and CAR_NO_REAL_NETWORK
         itself where they are not named, before anything runs, and installs its cards' world - the product's, every
         hand that acts outside answered as car-adv's bare world answers - before car-adv's plug installs the product's.
         Read from its source: running it without the guards would read this PC's Credential Manager."""
@@ -279,7 +279,7 @@ class EditionStubTests(unittest.TestCase):
 
 class BundledDataTests(unittest.TestCase):
     """A test that points a bundled data file elsewhere (`reported.BUNDLED`) gets a stub whose installation holds that
-    file where the Rust core reads it - the repository for everything else (seat coreharness round 3, shim.py
+    file where the Rust core reads it - the repository for everything else (shim.py
     `overlay_root`) - and taking the installation away again leaves the repository's own files where they are."""
 
     def test_the_patched_file_is_the_installations_and_the_rest_the_repositorys(self):

@@ -1,4 +1,4 @@
-"""P12's pooled sends through the scenario proxy (seat proxy5h2): car-engine's workers send through the test's backend.
+"""P12's pooled sends through the scenario proxy: car-engine's workers send through the test's backend.
 
 Each case runs one scenario twice in this process, on two worlds built alike (test_engine's Harness: a Store, a codexsim
 home, the real LocalSource and SimBackend, one clock) with a plug that answers P12 (`partition`: 2 sends may wait for
@@ -10,7 +10,7 @@ error and counters, the engine's log, the notifications, the backend's sends (in
 what every claim carried (CONCURRENCY for each pooled one).
 
 The cases: two conversations pooled and accepted; pooled with an unknown fate (not sent again); and a worker store that
-cannot be opened (`worker_store_unavailable`: nothing launched). Before seat proxy5h2 car-harness's backend handed no
+cannot be opened (`worker_store_unavailable`: nothing launched). Previously car-harness's backend handed no
 worker send and its engine no store opener, so nothing pooled: CONCURRENCY was never carried and the first case differs.
 """
 from __future__ import annotations

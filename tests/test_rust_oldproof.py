@@ -1,4 +1,4 @@
-"""The two ends of the older-version claims the v0.6.27 final's notes make, run whole in scratch (seat oldproof).
+"""The two ends of the older-version claims the v0.6.27 final's notes make, run whole in scratch.
 
 tests/test_rust_oldup.py runs every earlier version's own update to the Rust core, but from v0.5.x only a put-back after a
 failed Rust setup, and tests/test_rust_updown.py goes down only to v0.6.26 (and converts the state for v0.6.14 and v0.6.10

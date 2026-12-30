@@ -1,5 +1,5 @@
-//! Rust twin of what seat amend dropped from tests/test_start_with_codex.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): PlugReasonTests `test_the_mcp_server_asks_for_the_look`
+//! Rust twin of checks removed from tests/test_start_with_codex.py on the Rust core (tests/tag_amendments.json
+//! class W-d): PlugReasonTests `test_the_mcp_server_asks_for_the_look`
 //! (`threading.Thread`'s kwargs: `confirm_seconds=codexstart.CONFIRM_SECONDS`), StarterThreadTests
 //! `test_the_start_for_codex_thread_is_a_daemon` (the thread is named "start-for-codex" and is a daemon: a finished
 //! server waits STARTER_GRACE_SECONDS for the start and never more) and SurfaceTests
@@ -9,7 +9,7 @@
 //! * PlugReasonTests is held on car-bin's MCP role's source (src/roles.rs `mcp`) and car-control's constants: only for an
 //!   installation the start runs on a thread of its own beside the handshake and asks
 //!   `start_for_codex(CONFIRM_SECONDS)` (8 s, the reference's).
-//! * The other two run the MCP role in process on tests/twin_machine's host (seat heldfix): the host writes down the
+//! * The other two run the MCP role in process on tests/twin_machine's host: the host writes down the
 //!   thread each start for Codex asks its first question on (`process_context`) and can make that question slow, and
 //!   the log a start writes its line through (the host is asked whether it is a link first) names the home it was made for.
 

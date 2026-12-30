@@ -1,4 +1,4 @@
-//! The emulation ratchet (RUSTIFY-DESIGN 3.3, seat R0): the shipped crates of both workspaces carry no more of Python's
+//! The emulation ratchet: the shipped crates of both workspaces carry no more of Python's
 //! behaviour than the baseline file allows, and the ratchet itself is held by tests that break it on purpose.
 //!
 //! The first two tests read the real tree and the shipped baseline. The rest build small scratch workspaces under the temp
@@ -110,7 +110,7 @@ fn the_baseline_holds_every_shipped_crate_of_the_standard_workspace() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(baseline_path(manifest)).expect("the baseline file");
     let baseline = read_baseline(&text).expect("the baseline reads");
-    // PROVISIONAL until the main session resets it at the alpha's commit (`--write-baseline --base <sha> --status ALPHA`).
+    // PROVISIONAL until reset at the alpha's commit (`--write-baseline --base <sha> --status ALPHA`).
     assert!(
         !baseline.status.is_empty() && !baseline.base.is_empty(),
         "{baseline:?}"

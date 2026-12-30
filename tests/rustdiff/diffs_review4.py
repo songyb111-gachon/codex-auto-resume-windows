@@ -1,6 +1,6 @@
-"""Review 4 (branch car-v0627-review4): differences between the reference and the Rust crates that no other diff feeds.
+"""Differences between the reference and the Rust crates that no other diff feeds.
 
-Each class reproduces one finding of outputs/plans/v0627-rust/REVIEW-int4.md and FAILS on car-v0627-rust at 76baf21dd;
+Each class reproduces a mismatch at 76baf21dd;
 a fixer makes it pass by changing the product crate, never this file's expectation (the reference's answer is the
 expectation). Scratch folders only; nothing here reads or writes the real install, the real Codex home or the registry.
 
@@ -60,7 +60,7 @@ class LegacySkillLines(unittest.TestCase):
 
     def test_every_skill_command_reaches_the_core(self):
         built = core.target_dir() / "release" / "python.exe"
-        # The stub core (car-bin's car-core-proof.exe, as scripts/build/rust_legacy_bootstraps.py's PROOF_CORE): since S6.2b the
+        # The stub core (car-bin's car-core-proof.exe, as scripts/build/rust_legacy_bootstraps.py's PROOF_CORE): the
         # release codex-auto-resume.exe is the real core, whose setup and uninstall would act on this PC.
         core_stub = core.target_dir() / "release" / "car-core-proof.exe"
         for program in (built, core_stub):

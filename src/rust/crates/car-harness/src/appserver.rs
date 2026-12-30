@@ -1,4 +1,4 @@
-//! car-codex's app-server half and the registry (S3.3), one way in: `codexapp.script`.
+//! car-codex's app-server half and the registry, one way in: `codexapp.script`.
 //!
 //! A case is a stand-in world - the process list, who holds which file, the identities of live processes, the
 //! signers of files, the four variables the pairing reads, this process's pid, the clock and the Restart Manager -
@@ -253,7 +253,7 @@ impl System for World {
             .collect())
     }
 
-    /// Seat nufix (REVIEW-nu NUR-N2): the world's `identities` (a file's whole signer: its subject and chain) where it
+    /// The world's `identities` (a file's whole signer: its subject and chain) where it
     /// names the file; else the signer the world's `signers` gives, as the identity of that name alone - so worlds that
     /// say nothing of chains answer as before.
     fn signer_identity(&self, path: &str) -> Result<String, Option<&'static str>> {
@@ -756,7 +756,7 @@ impl Case {
             "backend.set" => match self.backend() {
                 Ok(backend) => {
                     backend.named_engine = pyval::truthy(field(&arg(0), "named_engine"));
-                    // NU11 (seat nu11a): the second route on this backend alone, where a case names it.
+                    // The second route on this backend alone, where a case names it.
                     if let Value::Bool(on) = field(&arg(0), "second_route") {
                         backend.second_route = *on;
                     }
@@ -764,19 +764,19 @@ impl Case {
                 }
                 Err(error) => failed(&error),
             },
-            // NU11 (seat nu11a, for nud's diffs_codex_nu11): every Backend made from now on starts with the second
+            // diffs_codex_nu11: every Backend made from now on starts with the second
             // route on or off (`transport::set_second_route`; a fresh case starts with the build's SECOND_ROUTE).
             "transport.second_route" => {
                 transport::set_second_route(pyval::truthy(&arg(0)));
                 ok(Value::Null)
             }
-            // NU11 (seat nud, for diffs_codex_nu11): the words the watcher's log says of an engine, given the registry's word
+            // diffs_codex_nu11: the words the watcher's log says of an engine, given the registry's word
             // (or none) and whether the engine was accepted on the second route (`cliengine::engine_log_words`).
             "engine.log_words" => ok(Value::from(car_watcher::cliengine::engine_log_words(
                 pyval::text(&arg(0)),
                 pyval::truthy(&arg(1)),
             ))),
-            // NU11: the route the last engine check accepted and the queue-add check it made (None where none).
+            // The route the last engine check accepted and the queue-add check it made (None where none).
             "backend.route" => match self.backend() {
                 Ok(backend) => ok(object([
                     (
@@ -867,7 +867,7 @@ impl Case {
                     Err(error) => failed(&error),
                 }
             }
-            // Integration 6: the send as the engine makes it, through car-engine's `Transport` over this backend and
+            // The send as the engine makes it, through car-engine's `Transport` over this backend and
             // a guard of the engine's shape; the reference answers it with the same `send` and `Guard`.
             "backend.send_scoped" => match self.backend.take() {
                 Some(backend) => {
@@ -884,7 +884,7 @@ impl Case {
                 }
                 None => failed(&Error::Python("AttributeError")),
             },
-            // seat portfixa (AUDIT :224): one send on each of `count` threads at once, as the engine's P12 pool sends
+            // One send on each of `count` threads at once, as the engine's P12 pool sends
             // through the backend's `worker_send`; the answers in order and whether the receipts came beside each other.
             "backend.sends_beside" => match self.backend.take() {
                 Some(backend) => {

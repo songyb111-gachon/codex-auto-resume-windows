@@ -1,4 +1,4 @@
-//! W1c, the menus, the combo and the list ([`super::w1c`] holds the rest and the helpers).
+//! The menus, the combo and the list ([`super::w1c`] holds the rest and the helpers).
 
 use car_platform::ui::{
     Colour, Drawing, Pixels, Rect,

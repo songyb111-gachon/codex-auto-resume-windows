@@ -1,4 +1,4 @@
-//! INST-6: a purge includes recovery history in pre-conversion backups. What the other edition adds is held by a
+//! A purge includes recovery history in pre-conversion backups. What the other edition adds is held by a
 //! test of its own workspace.
 
 use std::path::Path;

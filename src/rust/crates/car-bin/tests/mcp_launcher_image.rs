@@ -1,9 +1,9 @@
-//! The MCP launcher's image (seat gate2twin, the Rust twins of the checks D18 dropped from v0.6.26's own tests): what the
+//! The MCP launcher's image (checks from v0.6.26): what the
 //! tag's tests/test_reproducible.py VersionResourceTests read from `codex-auto-resume-mcp.exe` through Windows - the
 //! manifest's version, product and publisher, the copyright and "Codex Auto Resume MCP launcher" - and what its
 //! tests/test_edition_window.py read from its optional header: a console program (IMAGE_SUBSYSTEM_WINDOWS_CUI, 3), as a
 //! launcher over stdio must be. Read here from cargo's own build of the binary, parsed by hand from the PE image (no
-//! Windows call: D3); tests/test_rust_launcher_twins.py reads the release build through FileVersionInfo as the tag did.
+//! Windows call); tests/test_rust_launcher_twins.py reads the release build through FileVersionInfo as the tag did.
 
 use std::collections::BTreeMap;
 
@@ -292,7 +292,7 @@ fn the_fixed_part_carries_the_same_numbers_and_the_strings_are_where_windows_loo
 
 #[test]
 fn the_reader_sees_what_it_is_written_to_see() {
-    // Every program of this crate carries its own resource since Integration 16 (version_resource.rs): the reader
+    // Every program of this crate carries its own resource (version_resource.rs): the reader
     // finds the core's with the core's description, not the launcher's; a program with none still reads as none.
     let core = std::fs::read(env!("CARGO_BIN_EXE_codex-auto-resume")).expect("the built core");
     let found = version_of(&core).expect("the core has a version resource");
@@ -315,7 +315,7 @@ fn the_reader_sees_what_it_is_written_to_see() {
 
 /// RT_MANIFEST (24) of every program this crate ships: it asks for no elevation (Windows' installer detection would,
 /// for a program whose name says setup) and takes a path past 260 characters where Windows allows it, as python.exe's
-/// own manifest did (FLOW-7, PLAT-7, PLAT-8).
+/// own manifest did.
 #[test]
 fn every_program_runs_as_the_user_and_takes_a_long_path() {
     for program in [

@@ -1,4 +1,4 @@
-"""What the S7.2e2 diffs share (time, fleet and the weekly look: `engine/{supervise,powertasks,wake,analytics,
+"""What the diffs share (time, fleet and the weekly look: `engine/{supervise,powertasks,wake,analytics,
 updatecheck,fleet,anchor}.py`): one request of cases, answered by the v0.6.26 final's own advanced edition (this module's
 `REFERENCE`, run by `advref.run` under the tag, every home a scratch folder) and by car-adv's example `advtime`, held
 equal case by case - every answer, every call the code made of its stand-ins (in order), every row of the home's

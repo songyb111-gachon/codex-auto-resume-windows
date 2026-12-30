@@ -1,7 +1,7 @@
-"""S7.2b: `codex/swap.py` over a store of saved accounts - read a saved account on a scratch home, switch, settle what a
+"""`codex/swap.py` over a store of saved accounts - read a saved account on a scratch home, switch, settle what a
 switch left (`recover`), unwind before Delete all, save the account in use, add one by Codex's own sign-in - held equal
 to the v0.6.26 final: every answer, every call a stand-in was asked (the lock, the restart, the account reads, the
-sessions, the process list, the clock) and every file left (the sealed profiles with S7.1a's stand-in seal, the intent,
+sessions, the process list, the clock) and every file left (the sealed profiles with stand-in seal, the intent,
 Codex's sign-in file, the scratch homes).
 
 Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_advaccount_swap`.
@@ -98,7 +98,7 @@ class SwitchDiff(AdvAccountDiff):
         self.same("switch", cases, setup=codex_home(), one_by_one=True)
 
     def test_switch_with_a_read_that_raises(self):
-        """REVIEW-adv2 P1: MSWAP's account read is a session on the real home and can raise (AdapterError); the tag lets
+        """MSWAP's account read is a session on the real home and can raise (AdapterError); the tag lets
         it out of `_switch` unguarded - its `finally` ends the intent, the answer is the error - where Rust read it as
         the unknown account, slept 2 x 10 s, answered `unverified` and left a VERIFY intent. The raise of an OSError
         class is `except OSError`'s (FAILED); one inside the restart's `between` is the restart's to swallow."""

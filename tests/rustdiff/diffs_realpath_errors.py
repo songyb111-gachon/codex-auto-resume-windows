@@ -1,4 +1,4 @@
-"""portfixb b3, AUDIT-v0628 :38: `Path(text).resolve()` where the bundled Python 3.14.10's `ntpath.realpath` raises.
+"""`Path(text).resolve()` where the bundled Python 3.14.10's `ntpath.realpath` raises.
 
 The one realpath (car-machine `winpath::realpath_os`) answers Err with the Windows error number where the reference raises
 an OSError its walk does not pass over; car-platform's `paths::realpath` answered the path made absolute there instead. A

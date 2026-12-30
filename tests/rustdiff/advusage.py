@@ -1,4 +1,4 @@
-"""What seat S7.2d's diffs (diffs_advusage_*.py) share: the usage meter, the wrap-up, the forced stop, the reset credit and
+"""What the usage diffs (diffs_advusage_*.py) share: the usage meter, the wrap-up, the forced stop, the reset credit and
 message, the early reset, the capacity retry and their words, run by the v0.6.26 final's own advanced edition and by
 car-adv's `advusage` probe on the same inputs, held equal.
 
@@ -15,7 +15,7 @@ replaced for the run (`inuse.backend`, `inuse.home`, `usage._switched_at`, `Turn
 `settings.load`, `continuation.resolve_locale`, `credits.uuid`, `l10n.current`). An errand that raises is answered
 `{"raised": "Exception"}` on both sides (the runtime takes any raise the same: the capability trips).
 
-D17: the reference is the v0.6.26 final (`usage.py` is the final's: SKIP_WAIT, `_held`, `inuse.saw`). Not a test module.
+The reference is the v0.6.26 final (`usage.py` is the final's: SKIP_WAIT, `_held`, `inuse.saw`). Not a test module.
 """
 from __future__ import annotations
 
@@ -625,7 +625,7 @@ def tables_of(state) -> dict:
 
 
 class AdvUsageDiff(unittest.TestCase):
-    """A diff of S7.2d's modules: `same(...)` runs one request through both sides on one scratch home and holds every
+    """Usage module comparison: `same(...)` runs one request through both sides on one scratch home and holds every
     answer, the world's log and the advanced state left equal."""
 
     @classmethod
@@ -663,7 +663,7 @@ class AdvUsageDiff(unittest.TestCase):
         self.assertEqual(len(want), len(got), label)
         from rustdiff import intended
         for index, (one, other) in enumerate(zip(want, got)):
-            # v0.6.29 (seat fixadv): through the intended differences' rails, as advaccount's and advcodex's; each case
+            # v0.6.29: through the intended differences' rails, as advaccount's and advcodex's; each case
             # named by its label, its place and its op.
             intended.held_where_named(
                 self, label, [index, ops[index]], one, other, diffs.encode(one) == diffs.encode(other),

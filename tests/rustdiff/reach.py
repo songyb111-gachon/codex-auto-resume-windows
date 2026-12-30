@@ -66,7 +66,7 @@ ROUTES = {
     ("appproxy.py", "_Pipe.request"): ("rust", "app", "call"),
     ("surfaceproxy.py", "Pipe.ask"): ("rust", "surface", "case"),
     ("advproxy/pipe.py", "Pipe.request"): ("rust", "adv", "call"),
-    # seat coreproxy-store: the core proxy's pipe (coreproxy/__init__.py), car-store's Store over `car-harness serve`
+    # The core proxy's pipe (coreproxy/__init__.py), car-store's Store over `car-harness serve`
     ("coreproxy/__init__.py", "Pipe.request"): ("rust", "core", "call"),
     ("planproxy.py", "Probe.ask"): ("host", "plan", "op"),
     ("surfacehost.py", "Serve.ask"): ("host", "host", "name"),

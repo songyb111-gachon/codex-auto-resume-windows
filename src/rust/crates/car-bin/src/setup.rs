@@ -38,7 +38,7 @@ pub const SETUP_STEPS: i64 = 7;
 const FROM_STANDARD: &str = "standard";
 /// `WATCHER_WAIT` (`control.WATCHER_START_TIMEOUT`).
 pub const WATCHER_WAIT: f64 = car_control::lifecycle::WATCHER_START_TIMEOUT;
-/// The watcher host, beside this program (PLAN 1.7).
+/// The watcher host, beside this program.
 pub const HOST: &str = "CodexAutoResume.exe";
 
 /// `words(key)`: English where the caller's log is, else the language this process speaks.
@@ -176,7 +176,7 @@ pub fn start_watcher(machine: &Machine, home: &str) -> Result<String, CliError> 
         return Ok("not-started".to_owned());
     }
     let argv = car_platform::startup::host_argv(home);
-    // The watcher outlives the window and its progress pipe (review install2 S1).
+    // The watcher outlives the window and its progress pipe.
     let mut process = match app.host().launch_without(
         &argv,
         Path::new(home),
@@ -316,7 +316,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     }
     let mut incomplete = run_cli(machine, &home, &prepare, io, true) != cli::EXIT_OK;
     if incomplete && edition_from.as_deref() == Some(FROM_STANDARD) {
-        // Nothing may run settings left armed by the previous edition (REV-INST-3).
+        // Nothing may run settings left armed by the previous edition.
         say(machine, io, "setup_incomplete");
         io.say(&format!("state: {home}"));
         return Ok(EXIT_ERROR);

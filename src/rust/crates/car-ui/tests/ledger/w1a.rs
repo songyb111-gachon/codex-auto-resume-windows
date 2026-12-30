@@ -1,4 +1,4 @@
-//! Ledger W1a behaviour tests: EditMenu states, Windows command order, command
+//! EditMenu states, Windows command order, command
 //! execution through Clipboard, caret placement after the last character, and
 //! Windows edit-word mnemonics.
 

@@ -55,7 +55,7 @@ PLACED = {
     "capabilities::codexstart": ENGINE, "capabilities::sendnow": ENGINE, "capabilities::opencodex": ENGINE,
     # the runtime as the control layer's cards borrow it (control::context)
     "capabilities::live": ENGINE,
-    # seat proxy5h: the test seam a code's own method asks first (a test's patch.object of the reference's class
+    # The test seam a code's own method asks first (a test's patch.object of the reference's class
     # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
     "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
@@ -68,57 +68,57 @@ PLACED = {
     # measure.py's probes, split by the port into files of their own
     "measure_accounts": TOOLING, "measure_held": TOOLING, "measure_history": TOOLING, "measure_looks": TOOLING,
     "measure_scratch": TOOLING, "measure_stage4": TOOLING, "measure_usage": TOOLING,
-    # seat b3int (I15 split): measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
+    # measure_history.rs's line and token readers, a child of it (`#[path] mod tokens`)
     "measure_history_tokens": TOOLING,
     # what a measurement fails with, a child of measure.rs, and its tests
     "measure_fault": TOOLING, "measure_fault_tests": TOOLING,
-    # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
+    # evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
     # beside evidence, on the item the Python placement gives evidence.py
     "evidence_o3": TOOLING,
-    # seat b3int (I15 split): evidence_o3's rows of measure_accounts and measure_held, test-only children of it
+    # evidence_o3's rows of measure_accounts and measure_held, test-only children of it
     # (`#[path] mod`) that bring evidence_o3.rs under its pin - beside it, on its item
     "evidence_o3_accounts": TOOLING, "evidence_o3_held": TOOLING,
-    # seat a1b17: measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
+    # measure.rs's m2b-try tests, moved unchanged to a test-only file of its own (`#[cfg(test)] #[path] mod`) -
     # beside measure, on the item the Python placement gives measure.py
     "measure_try_tests": TOOLING,
-    # seat goalback: m2b-try's release tests (beta.2's L2, finding A), a test-only child of measure_try_tests
+    # m2b-try's release tests, a test-only child of measure_try_tests
     # (`#[cfg(test)]`, `#[path] mod goalback`) that keeps that file under I15's 700 lines - beside it, on its item
     "measure_try_goalback_tests": TOOLING,
-    # seat b3int (I15 split): measure.rs's audit M2b tests (seat fixb's F21/F22), moved unchanged to a test-only file
+    # measure.rs's M2b regression tests, moved unchanged to a test-only file
     # of their own (`#[cfg(test)] #[path] mod audit_m2b_tests`, `#![cfg(test)]`) as the m2b-try tests were
     "measure_audit_m2b_tests": TOOLING,
-    # NU7 now uses the policy proof model directly, without the engine's live evidence store.
+    # Use the policy proof model directly, without the engine's live evidence store.
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": CODEX,
-    # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
+    # Arming regression tests live beside arming.rs in their own file.
     "arming_nur_tests": POLICY, "arming_words_tests": POLICY,
     "registry_beta_tests": POLICY,
-    # seat localproof (9c266e8f0, I15 split): arming.rs's reads of engine::localproof for a surface (Diagnostics'
+    # 9c266e8f0: arming.rs's reads of engine::localproof for a surface (Diagnostics'
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
     "arming_localproof": POLICY, "arming_owed": POLICY,
     # arming.rs's operations for the callers that take an answer alone
     "arming_raising": POLICY,
     "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
-    # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
+    # eec9034c9: the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
     "measure_route": TOOLING,
-    # seat b3int (I15 split): measure_route.rs's R4/R4b refused adds, a child of it (`#[path] mod refusals`)
+    # measure_route.rs's refused adds, a child of it (`#[path] mod refusals`)
     "measure_route_refusals": TOOLING,
-    # seat mqrdisp (2026-12-10): MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
+    # MQR's one send through Engine::dispatch_measurement, a child of it (`#[path] mod send`)
     "measure_route_send": TOOLING,
-    # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
+    # The installed edition's entry points: edition.load, the plug's options and edges, each role's live world
     "product::account_runner": ENGINE, "product::courier_runtime": ENGINE, "product": ENGINE,
     "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
-    # seat smallbeh (b8b766f35): product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
+    # b8b766f35: product's source-tree tests, a test-only file of their own (`#[cfg(test)] #[path] mod
     # source_tree_tests`) that keeps product/mod.rs under its pin - beside product, on its item
     "product::source_tree_tests": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
-    # seat b3int (I15 split): product::measuring's MSWAP hand, a child of it
+    # product::measuring's MSWAP hand, a child of it
     "product::measuring::mswap": TOOLING,
-    # seat page: the test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
+    # The test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
     # sendnow.wake, while car-adv answers the page's bridge; the product installs none) - beside its only two callers
     "asked": CONTROL,
-    # seat advmem: the soak's look at what the runtime and its codes hold (feature `soak-probe`, never in a shipped
+    # The soak's look at what the runtime and its codes hold (feature `soak-probe`, never in a shipped
     # build), asked by the plug - beside the runtime it reads
     "memprobe": ENGINE,
 }

@@ -1,4 +1,4 @@
-//! `watcher.batch`'s checkup and rescan cases (S6.1): the Diagnostics check's words and verdicts, and Rescan's judge
+//! `watcher.batch`'s checkup and rescan cases: the Diagnostics check's words and verdicts, and Rescan's judge
 //! over a scripted engine.
 //!
 //! * `["check_lines", result, now, locale]`, `["check_summary", rows, running, cloud]`, `["check_usage", status, now]`,

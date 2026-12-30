@@ -1,4 +1,4 @@
-"""Seat proxy5h: power_after_tasks' asked world (advserve ops_proxy5h.rs `power_code`, refused.rs ASKED), registered in
+"""power_after_tasks' asked world (advserve ops_proxy5h.rs `power_code`, refused.rs ASKED), registered in
 worlds.SEAMS by one line there. What the reference's `PowerAfterTasks(paths)` (the runtime's code, `make(paths)`) reads is
 what car-adv's code meets:
 

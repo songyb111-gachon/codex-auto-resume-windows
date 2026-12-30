@@ -1,4 +1,4 @@
-"""What the S3.2 diffs (diffs_codex_*.py) share: Codex homes written once, read by the reference and by Rust.
+"""What the diffs (diffs_codex_*.py) share: Codex homes written once, read by the reference and by Rust.
 
 car-codex's readers never write, so one home on disk is read by both, where it is: the same path for both, which is
 why no path needs to be made canonical. A `script` is a list of cases, each a home and a list of calls named as the
@@ -289,7 +289,7 @@ class CodexBase(diffs.Base):
         different = False
         for index, (a, b) in enumerate(zip(want["results"], got["results"])):
             if diffs.encode(a) != diffs.encode(b):
-                # A call that differs fails unless an entry of intended.json names it and both answers (fixa F5).
+                # A call that differs fails unless an entry of intended.json names it and both answers.
                 different = True
                 intended.held(self, "%s case %d, call %d (%s)" % (label, number, index, case["ops"][index]["method"]), a, b,
                               message=json.dumps(case["ops"][index].get("args"), ensure_ascii=False)[:300])

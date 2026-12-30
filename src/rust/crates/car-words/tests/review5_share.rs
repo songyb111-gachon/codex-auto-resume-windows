@@ -1,4 +1,4 @@
-//! Review 5: `share` and `countdown` on the numbers the harness's JSON channel cannot carry (REVIEW-int5.md).
+//! `share` and `countdown` on the numbers the harness's JSON channel cannot carry.
 //!
 //! ui/words.py's `share` is `100 if used >= 100 else int(used // 1)`: a NaN is not >= 100, and `int(nan)` raises
 //! ValueError; `-inf // 1` is a NaN in Python, so that is a ValueError too. `countdown` is `int(seconds)`, which reads a

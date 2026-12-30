@@ -1,4 +1,4 @@
-"""No test can sleep or shut down this PC through the Rust core (review 4, S3).
+"""No test can sleep or shut down this PC through the Rust core.
 
 The reference refuses a power action whenever "unittest" is in sys.modules (win/powerdown.py `act`). A Rust process
 the suite starts has no sys.modules: car-platform's `powerdown::act` refuses where CAR_NO_POWER_ACTION is set

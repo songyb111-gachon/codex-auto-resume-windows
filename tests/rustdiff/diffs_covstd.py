@@ -1,4 +1,4 @@
-"""Seat covstd: the standard crates' code no diff reached (COVERAGE-unreached.md "T6 other"), held to v0.6.26.
+"""The standard crates' code no diff reached, held to v0.6.26.
 
 Group 1, car-watcher - what a person sees and presses on a real install:
 
@@ -540,7 +540,7 @@ class WatcherNoticeDiff(_Both):
                         wanted = dict(wanted, notices=[], runs=grace_toast if case["presence"] == ALLOWED else [],
                                       shown=case["presence"] == ALLOWED)
                 if case["event"] == "power_now":
-                    # J3-22: where a click on the last power notice leads. That address is judged on its own, and all
+                    # Where a click on the last power notice leads. That address is judged on its own, and all
                     # the rest of the notice as ever.
                     said, now = (sorted(set(re.findall(r"codex-auto-resume:open\?page=\w+", json.dumps(each))))
                                  for each in (wanted, mine))

@@ -534,7 +534,7 @@ def seed_compatibility(home: Path, codex: Path, local: Path, now: float) -> str:
         # front the patch would reach nothing, and the pictures would run the real `codex`.
         from codex_auto_resume.codex import transport
         stack.enter_context(patch.object(transport, "S", _CodexProcesses(exe)))
-        # Decision 16 (v0.6.27-beta.5): while the ChatGPT app runs, discovery asks it which engine it runs. The pictures
+        # v0.6.27-beta.5: while the ChatGPT app runs, discovery asks it which engine it runs. The pictures
         # never read this PC's processes, so whether an app happens to be open here changes nothing: the list cannot be
         # read, the app does not answer, and discovery finds the stand-in engine as it did before.
         stack.enter_context(patch.object(windows, "app_engines",
@@ -590,7 +590,7 @@ def panel_probe(page: Path, workspace: str) -> dict:
     width, read the height off the root element, and shoot at that.
 
     Since v0.6.10 the page is asked for its status lights too - every `.halo`, the state's at the top
-    and the Automatic recovery tile's mini one (F15) - each as its centre and radius in CSS px, its
+    and the Automatic recovery tile's mini one - each as its centre and radius in CSS px, its
     state (the class the page gave it) and the ground it dims toward, resolved by the page itself: a
     probe element coloured `var(--halo-ground)` where the light stands. So the lights `--breathe`
     draws are the page's, wherever the page puts them, rather than whichever disc of a colour a search
@@ -776,7 +776,7 @@ def held_lights() -> str:
     The panel starts its lights' cycle where its script says (`--light-delay`, from the page's own
     `performance.now()`), so a capture caught each light wherever the renderer happened to be - the
     four pixels that differed between two runs of this generator. Held at 0, the picture is the
-    lights' first frame, and `--breathe` draws the rest from there (F15), as it does the window's,
+    lights' first frame, and `--breathe` draws the rest from there, as it does the window's,
     which is held at the same moment (CODEX_AR_STILL_LIGHT=0, scripts/build/capture_window.ps1).
     """
     return ("<style>*,*::before,*::after{animation-play-state:paused!important;"
@@ -1135,7 +1135,7 @@ def read_png(path: Path) -> tuple:
 def pinned_face():
     """Inside it, the popup's, the card's and the tip's fonts take Segoe UI as Windows' UI font - an English Windows'
     answer - instead of this machine's, and each language then its own Windows face (ui/popup/fonts.py
-    `windows_ui_face`, v0.6.26 audit4 F1): the panel's picture pins the same face (`panel_html`), the window's its
+    `windows_ui_face`, v0.6.26): the panel's picture pins the same face (`panel_html`), the window's its
     RenderFont. Made on a Korean Windows, an English popup was otherwise set in Malgun Gothic's Latin."""
     from codex_auto_resume.ui.popup import fonts
     return fonts.windows_ui_face(typeface.SEGOE)
@@ -1145,7 +1145,7 @@ def render_popup(target: Path, locale: str, *, theme: str | None = None, design:
                  scale: float = POPUP_SCALE, moving: bool = True) -> dict:
     """The popup in THEME at POPUP_SCALE, in `design`; returns the picture's record (`picture_record`).
 
-    Its light moves as the popup's own moves (F15): the whole popup drawn by its renderer at the first
+    Its light moves as the popup's own moves: the whole popup drawn by its renderer at the first
     moment of the light's breath, and then, frame by frame, only the light, drawn again by the same
     renderer's `draw_halo` - the call the popup makes for a frame of its light - at each moment of one
     cycle (`light_timeline`). A light that does not move is one still picture, as is every picture the
@@ -1712,7 +1712,7 @@ class _SettledCard:
         self.card = None
         try:
             render = surface_session()
-            with pinned_face():                                       # its words in Segoe UI's stack (F1)
+            with pinned_face():                                       # its words in Segoe UI's stack
                 self.card = card = render.card(card_notice(locale), now_ms=0, where=where, drawn=drawn,
                                                hold=_NoStack().hold())
                 frame = card.paint(notice_card.ENTRANCE_MS)["frame"]     # at rest: whole, full depth
@@ -1777,7 +1777,7 @@ def card_pixels(locale: str, theme: str, *, design: str | None = None, scale: fl
 
 def render_card(target: Path, locale: str, theme: str, *, design: str | None = None, moving: bool = True,
                 scale: float = CARD_SCALE, themes: tuple | None = None) -> dict:
-    """The card in `theme` and `design`, its light moving as the card's own does (F15); returns the
+    """The card in `theme` and `design`, its light moving as the card's own does; returns the
     picture's record. Still when its light does not move, or when the audit sheets ask for a still
     picture (`moving=False`)."""
     design = design or brand.DEFAULT_DESIGN
@@ -1884,7 +1884,7 @@ ICON_ROOTS = (("ui.tray", "IconFrames"), ("ui.tray", "icon_frame"), ("ui.tray", 
 
 # --------------------------------------------------------- pictures that breathe
 # A still picture of a light says nothing about a light that moves, so every picture of a surface whose light moves
-# is animated (v0.6.9), and since v0.6.10 every light in it moves as the product moves it (F15). Until then one disc
+# is animated (v0.6.9), and since v0.6.10 every light in it moves as the product moves it. Until then one disc
 # a picture was found by its colour and painted again, on the light theme's `surface` whatever it stood on, in
 # monitoring's rhythm, 132 frames of 33 ms - 4356 ms against the product's 4400: the panel's tile light held still
 # beside the one above it, a light on a tile or in the dark theme would have been painted in a box of the wrong
@@ -3505,7 +3505,7 @@ def still_radius(dpi: int) -> int:
 def still_job(dpi: int) -> dict:
     """The render job's `still` (dashboard_job): the corners' radius and the resolution a capture's
     bitmap has at `dpi`. No title bar: the window's caption is its own (v0.6.24). And, only while the window cuts its own
-    outer corner (brand.WINDOW_SQUIRCLE, plans/v0624-stage1-design.md 5.6), the corner's kind: the card's squircle at
+    outer corner (brand.WINDOW_SQUIRCLE), the corner's kind: the card's squircle at
     `dpi` and its hairline (WindowRender CornerStill), in place of the 8 px circle Windows rounds a window with."""
     job = {"radius": still_radius(dpi), "dpi": dpi}
     if brand.WINDOW_SQUIRCLE:

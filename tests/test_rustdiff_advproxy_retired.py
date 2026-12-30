@@ -1,9 +1,9 @@
-"""The advanced proxy's ledger has no row for a file D8 retired (Integration 14, item l).
+"""The advanced proxy's ledger has no row for a retired file.
 
-S7.3d2 retired the Python version card (D8, the maintainer's Q1 (a)): `src/advanced/gui/AdvancedPythons.cs` and the six
+Removing the Python version card retired these files: `src/advanced/gui/AdvancedPythons.cs` and the six
 `src/advanced/tests/test_advanced_python_*` files left this tree. The reference tag still has them, so
-`tests/rustdiff/advproxy/ledger.py` listed them as waiting (for S6.2a, S7.3b or "retired") - rows for a subject the Rust
-edition does not have and no seat will unlock. `ledger.RETIRED_D8` drops them: the list is exactly the tag's
+`tests/rustdiff/advproxy/ledger.py` listed them as waiting - rows for a subject the Rust
+edition does not have. `ledger.RETIRED_D8` drops them: the list is exactly the tag's
 test_advanced_python_* files, none of them is in this tree, none has a row, and every other file of the tag still has one.
 """
 from __future__ import annotations

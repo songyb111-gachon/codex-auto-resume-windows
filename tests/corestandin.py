@@ -1,4 +1,4 @@
-"""The window's stand-in core (v0.6.27-alpha, P6 S6.2a): what the window tests that run its bridges share.
+"""The window's stand-in core (v0.6.27-alpha): what the window tests that run its bridges share.
 
 Since the Rust core the window starts one program, the installation's `app\\bin\\codex-auto-resume.exe` (src/gui/CoreExe.cs),
 as `bridge <command> [-]` and `bridge serve`. The tests' stand-ins were written for the interpreter's command line,

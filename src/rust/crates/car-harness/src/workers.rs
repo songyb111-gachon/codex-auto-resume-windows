@@ -1,4 +1,4 @@
-//! The P12 workers of the scenario proxy's engine (seat proxy5h2): car-engine's pool sends from threads of its own
+//! The P12 workers of the scenario proxy's engine: car-engine's pool sends from threads of its own
 //! (`engine/launches.py`, car-engine `launches.rs`), and each worker's store and send are the test's Python objects.
 //!
 //! The reference's workers are Python threads: each opens the engine's `open_store()` and calls

@@ -3,7 +3,7 @@
     python -X utf8 tests/rustdiff/gen_vocab.py --write      # write the three generated files
     python -X utf8 tests/rustdiff/gen_vocab.py --check      # fail when a file differs from what the tag's vocabulary gives
 
-`scripts/build/vocab_export.py --ref TAG` reads every closed vocabulary out of a tag (D17: v0.6.26, `reference.STAND_IN`). The modules whose Python is ported by S1.1 land in three crates:
+`scripts/build/vocab_export.py --ref TAG` reads every closed vocabulary out of a tag (v0.6.26, `reference.STAND_IN`). The modules whose Python is ported land in three crates:
 
     car-machine  domain.*, compat.model        src/rust/crates/car-machine/src/vocab_gen.rs
     car-config   config, logbook               src/rust/crates/car-config/src/vocab_gen.rs
@@ -16,8 +16,8 @@ Each generated file holds, per Python module, the enums (members in definition o
 script's --check compares the committed files with a fresh generation: a word that changes in Python
 fails one of the two.
 
-The modules of the other crates (failures, reasons, settings, engine, ...) are not here: their seats hold
-them (S2.x onward). `MINE` is the whole list.
+The modules of the other crates (failures, reasons, settings, engine, ...) are not here: their own tests hold
+them. `MINE` is the whole list.
 """
 from __future__ import annotations
 

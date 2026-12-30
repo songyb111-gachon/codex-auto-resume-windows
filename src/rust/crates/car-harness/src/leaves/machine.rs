@@ -10,9 +10,9 @@ use car_machine::vocab;
 
 use super::Args;
 
-/// The facade (RUSTIFY-DESIGN Q1 (a), seat R1): what the reference answers for a Python value of any kind, decided
+/// The facade: what the reference answers for a Python value of any kind, decided
 /// here, before the typed core in car-machine is asked. car-machine's own `Value` shims answer the same for its untyped
-/// callers until their seats move them; this is where the emulation stays once those shims go (R9).
+/// callers until migration; this is where the emulation stays once those shims go.
 mod facade {
     use car_machine::domain::states::{RecordState, plain_move};
     use car_machine::json::Value;

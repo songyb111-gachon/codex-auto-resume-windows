@@ -1,4 +1,4 @@
-"""Decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting list): while the
+"""while the
 Codex app runs, discovery asks it which engine it runs.
 
 Beta.3's live acceptance found the doctor and the live check naming the

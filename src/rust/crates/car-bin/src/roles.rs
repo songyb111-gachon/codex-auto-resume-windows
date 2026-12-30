@@ -3,15 +3,15 @@
 //! | first word | the reference | here |
 //! |---|---|---|
 //! | a role of the edition's own (the advanced build's, P7) | its entry point | [`Role`] in the table the edition's `main` hands [`dispatch`] |
-//! | `bridge` | `controlcli.main(argv)` (the window's bridges, PLAN 6.9) | [`bridge`] |
-//! | `mcp` | `mcpserver.main(argv)` (the MCP launcher, D18) | [`mcp`] |
+//! | `bridge` | `controlcli.main(argv)` (the window's bridges) | [`bridge`] |
+//! | `mcp` | `mcpserver.main(argv)` (the MCP launcher) | [`mcp`] |
 //! | `engine-trusted`, `setup-answers` | none: an installer's questions | [`engine_trusted`], [`setup_answers`] |
 //! | `prepare-change` | none: settle the outgoing installation | [`crate::edition::prepare`] |
 //! | `enter-edition` | none: an installer's first step of an edition change | [`crate::edition::enter`] |
 //! | a `plugin_setup.py` command | `plugin_setup.main(argv)` | [`crate::setup`] |
 //! | anything else | `cli.main(argv)` (`auto_resume.py`) | [`crate::cli`] |
 //!
-//! The role registry is the seam the other edition fills (P7-DESIGN): that edition's binary passes its own roles,
+//! The role registry is the seam the other edition fills: that edition's binary passes its own roles,
 //! and they are looked at first; the standard build passes none, so no advanced role's name is in its binary.
 
 use std::io::Read;
@@ -83,9 +83,9 @@ pub fn setup_answers(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mu
     dispatch(machine, &[], &["claim-home".to_owned()], io, stdin)
 }
 
-/// `engine-trusted <path>` (S8.2's install.ps1, the Store engine's signature): 0 only where `codex.pairing`'s
-/// `official_engine(path)` trusts it by its signature - `(True, "openai_signature")`, or (v0.6.27 beta.2, seat nufix,
-/// REVIEW-nu NUR-7) `(True, "package_signer")`, the watcher's NU8 trust through the same function - 1 otherwise, 2 for a
+/// `engine-trusted <path>` (install.ps1, the Store engine's signature): 0 only where `codex.pairing`'s
+/// `official_engine(path)` trusts it by its signature - `(True, "openai_signature")`, or (v0.6.27 beta.2)
+/// `(True, "package_signer")`, the watcher's trust through the same function - 1 otherwise, 2 for a
 /// command line without one path.
 pub fn engine_trusted(
     machine: &Machine,
@@ -101,7 +101,7 @@ pub fn engine_trusted(
 }
 
 /// The answers `official_engine` gives by a file's signature: the exact OpenAI name (#58) and, since v0.6.27 beta.2,
-/// the signer of the installed Codex app's own Store package (NU8; car-codex `pairing::PACKAGE_SIGNER`).
+/// the signer of the installed Codex app's own Store package (car-codex `pairing::PACKAGE_SIGNER`).
 pub const SIGNATURE_TRUSTS: [&str; 2] = ["openai_signature", "package_signer"];
 
 /// `engine-trusted`'s exit code for `official_engine`'s answer: 0 for an engine trusted by its signature, 1 for
@@ -206,8 +206,8 @@ pub fn bridge(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn R
     let command = args.get("command").text().unwrap_or_default().to_owned();
     if command == "serve" {
         // `sweep_soon(control)` (v0.6.24): the long-lived bridge sweeps what an update set aside - an update over a
-        // stopped watcher starts none, so the Dashboard's bridge is the only one to take the renamed window (seat
-        // guardfix; car-watcher setaside's own sweep, every gate it has). The one-shot form starts none.
+        // stopped watcher starts none, so the Dashboard's bridge is the only one to take the renamed window
+        // (car-watcher setaside's own sweep, every gate it has). The one-shot form starts none.
         let _ = car_watcher::setaside::sweep_soon(
             paths.clone(),
             car_watcher::setaside::ThisMachine,
@@ -288,7 +288,7 @@ pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
     let project_root = crate::setup::project_root_of(&exe)
         .to_string_lossy()
         .into_owned();
-    // S6.2b4: Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`), with the
+    // Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`), with the
     // edition's plug of the home they are asked for (the same one the CLI's Controls take).
     let plugs = Arc::new(crate::cli::Plugs::new(factory));
     let for_host = Arc::clone(&plugs);
@@ -311,7 +311,7 @@ pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
     }
 }
 
-/// `main()`: this process's arguments and streams; the exit code. Panics end as an uncaught exception does (D15).
+/// `main()`: this process's arguments and streams; the exit code. Panics end as an uncaught exception does.
 pub fn main_with(extra: &[Role]) -> i32 {
     main_for(extra, car_watcher::api::null)
 }
@@ -377,7 +377,7 @@ pub fn under(path: &Path, home: &Path) -> bool {
 mod nufix_tests {
     use super::*;
 
-    /// Seat nufix (REVIEW-nu NUR-7): setup accepts the watcher's package_signer trust; nothing else changes.
+    /// setup accepts the watcher's package_signer trust; nothing else changes.
     #[test]
     fn engine_trusted_accepts_both_signature_trusts_and_nothing_else() {
         let said =

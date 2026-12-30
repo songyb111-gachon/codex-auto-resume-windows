@@ -1,4 +1,4 @@
-"""scripts/build/rust_smoke_archive.py smokes a Rust-shaped archive, and scripts/build/smoke_archive.py hands it one (seat relsmoke).
+"""scripts/build/rust_smoke_archive.py smokes a Rust-shaped archive, and scripts/build/smoke_archive.py hands it one.
 
 The release's verification runs `python scripts/build/smoke_archive.py <zip> <version>` on both published archives. From
 v0.6.27 they are Rust-shaped: no interpreter to drive. smoke_archive.py tells the shape by what the archive holds and
@@ -134,7 +134,7 @@ class EnvironmentTests(unittest.TestCase):
                     run.program([sys.executable], dict(good, USERPROFILE=r"C:\Users\ExampleUser"))
 
     def test_only_the_link_program_runs_without_the_launch_guard_and_without_it_alone(self):
-        """Integration 16: seat guardfix's CAR_NO_REAL_LAUNCH refuses the link handler's start of the core, so the
+        """CAR_NO_REAL_LAUNCH refuses the link handler's start of the core, so the
         smoke runs the link under it (refused, recorded) and once with that one guard lifted - for the link alone."""
         with tempfile.TemporaryDirectory() as workspace:
             good = rsmoke.environment(workspace, self.BASE)

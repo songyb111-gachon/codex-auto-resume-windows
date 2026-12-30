@@ -1,4 +1,4 @@
-"""The watcher host's shell (v0.6.27, seat S6.2b; P6-DESIGN 1.4, 1.6, 1.8, 1.9 and 4.1 row 2).
+"""The watcher host's shell (v0.6.27).
 
 * the Rust tray's entry point, process boundary and companion DLL loader;
 * the built host's GUI subsystem, private manifest and Windows imports;
@@ -261,7 +261,7 @@ class ProcessTests(unittest.TestCase):
         self.assertIn("stop requested; watcher exiting", scratch.log())
 
     def test_the_host_ends_once_its_program_is_moved_aside_or_replaced(self):
-        # The host's contract for P6 (AUDIT-v0628 :136; tests/install_double.py `own_image`): v0.6.26's installer run by
+        # The host's contract (tests/install_double.py `own_image`): v0.6.26's installer run by
         # hand moves app\ aside under a running host; the host ends as on its stop event, letting go of the mutex.
         for how in ("folder moved aside", "program replaced"):
             with self.subTest(how=how):

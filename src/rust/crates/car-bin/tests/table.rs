@@ -1,4 +1,4 @@
-//! car-bin's own table (S5.2): the parsers take what argparse takes, the dispatcher's words, the role registry seam and
+//! car-bin's own table: the parsers take what argparse takes, the dispatcher's words, the role registry seam and
 //! the launcher's arguments. The behaviour against the reference is `tests/rustdiff/diffs_cli.py`'s.
 
 use car_bin::argparse::{Exit, Got, parse_args};
@@ -92,7 +92,7 @@ fn the_launcher_starts_the_installation_s_core_with_its_home() {
 #[test]
 fn without_userprofile_the_launcher_asks_windows_for_the_profile_folder() {
     // gui/McpLauncher.cs (v0.6.26): USERPROFILE unset or empty -> Environment.GetFolderPath(UserProfile), never the
-    // relative `.codex-auto-resume` (AUDIT-v0628 :203).
+    // relative `.codex-auto-resume`.
     let expected = std::env::home_dir()
         .expect("an account has a profile folder")
         .join(".codex-auto-resume");
@@ -107,7 +107,7 @@ fn without_userprofile_the_launcher_asks_windows_for_the_profile_folder() {
     }
 }
 
-/// REVIEW-std N3: a start Windows refuses is printed as gui/McpLauncher.cs printed `error.Message` - for 193 and 216
+/// A start Windows refuses is printed as gui/McpLauncher.cs printed `error.Message` - for 193 and 216
 /// Process.Start's own sentence, for another code Windows' message without its full stop, for a code Windows has no
 /// message for "Unknown error (0x...)"; never Rust's Debug, the code or an `os error N` tail.
 #[test]
@@ -172,7 +172,7 @@ fn a_notice_s_uris_are_read_as_notice_uris_reads_them() {
     assert_eq!(parse("https://example.invalid/"), Activation::Malformed);
 }
 
-/// portfixc (AUDIT-v0628 417): `plugin_setup.runtime_home()` is `os.environ.get("USERPROFILE") or str(Path.home())`, and
+/// `plugin_setup.runtime_home()` is `os.environ.get("USERPROFILE") or str(Path.home())`, and
 /// `Path.home()` raises RuntimeError("Could not determine home directory.") where neither USERPROFILE nor HOMEPATH is
 /// there: every command that needs the home ends with that traceback and code 1, before it has written anything. The
 /// working folder is never the profile.
@@ -258,7 +258,7 @@ fn a_runtime_home_with_no_profile_is_the_reference_s_runtime_error() {
     );
 }
 
-/// O2 (maintainer 2026-11-28): `watcher-running` answers 1 where it can prove nothing runs, 2 only where it cannot tell.
+/// `watcher-running` answers 1 where it can prove nothing runs, 2 only where it cannot tell.
 #[test]
 fn watcher_running_tells_not_running_from_cannot_tell() {
     use car_bin::setup::{EXIT_ERROR, EXIT_OK, EXIT_UNCONFIRMED, watcher_running_code};

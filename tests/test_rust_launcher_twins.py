@@ -1,11 +1,11 @@
-"""The Rust twins of checks v0.6.26's own tests lost to maintainer decisions (seat gate2twin; tests/tag_amendments.json).
+"""The Rust twins of checks v0.6.26's own tests no longer cover (tests/tag_amendments.json).
 
-* VersionResourceTests - D18 made the MCP launcher car-bin's, and tests/test_reproducible.py stopped reading its version
+* VersionResourceTests - The MCP launcher moved to car-bin, and tests/test_reproducible.py stopped reading its version
   resource. car-bin's build.rs writes one from the manifest; this reads it back through Windows' own reader
   (FileVersionInfo, as the tag's READ_VERSION did) from cargo's build of codex-auto-resume-mcp.exe - the release build
   where there is one (make_release.RUST_BUILT), else the debug one; skipped where cargo has built neither
   (src/rust/crates/car-bin/tests/mcp_launcher_image.rs reads the same fields from the image on every cargo test).
-* InterpreterStartTests - S6.2a made the window start no interpreter, and tests/test_remote_debug_off.py stopped
+* InterpreterStartTests - The window starts no interpreter, and tests/test_remote_debug_off.py stopped
   reading its starts; car-legacy starts none (src/rust/crates/car-legacy/tests/no_interpreter.rs). What still starts one in
   Rust is the core's port of the reference's own starts (the plug start route, the watcher's start): each gives
   NO_REMOTE_DEBUG right after the interpreter, as the reference's do, and the sign-in value keeps the form released

@@ -1,4 +1,4 @@
-//! The core proxy's control area (seat watchproxy, TESTS-RUST-DESIGN 8 row 3d's watcher part): the methods of the
+//! The core proxy's control area: the methods of the
 //! Python `Control`'s mixins other than settings - what a person asks for (`ActionsMixin`), the lists (`RecordsMixin`),
 //! the seen failure (`SeenMixin`), the power action's file (`PowerActionMixin`), the continuation's preview
 //! (`PreviewMixin`) and the log search (`ToolsMixin.search_logs`) - answered by car-control's own `Control`, built per
@@ -11,7 +11,7 @@
 //!   `history`) is the session of a `LocalSource` the codex area opened in this process (coreproxy_codex.rs
 //!   `with_source`), or null.
 //!
-//! The mutation switch (TESTS-RUST-DESIGN 6): `CAR_COREPROXY_FAULT=control.<method>` changes that method's answer
+//! The mutation switch: `CAR_COREPROXY_FAULT=control.<method>` changes that method's answer
 //! (coreproxy_settings.rs `fault`: a value into another of its kind, a raise into None). This crate is the dev-only
 //! harness, never shipped.
 

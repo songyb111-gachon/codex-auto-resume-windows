@@ -1,4 +1,4 @@
-//! car-policy's classifier half (S2.1), one case at a time through `leaves.batch`.
+//! car-policy's classifier half, one case at a time through `leaves.batch`.
 //!
 //! Each case is `[name, arg, ...]` as `tests/rustdiff/diffs_classify_*.py` writes it, and the answer is what the
 //! family script's reference side writes for the same case: a set as a sorted list, a tuple as a list, a refusal
@@ -832,7 +832,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                 Value::from(reason),
             ]))
         }
-        // ownvalues and the plug's words (S2.2's, which the classifier reads)
+        // ownvalues and the plug's words (which the classifier reads)
         "own.amount" => Ok(measured(ownvalues::amount(&spec(a.get(0)), a.get(1)))),
         "own.canonical" => {
             let choices: Vec<&str> = match a.get(2) {

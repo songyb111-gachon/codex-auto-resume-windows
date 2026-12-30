@@ -9,10 +9,10 @@ scripts/bootstrap.ps1's Convert-StateForOlder does before an older version is in
 that fails), and puts the advanced settings back from a copy taken before the Rust setup ran.
 
 Every scenario runs the installers whole on a scratch home, as tests/test_rust_install.py and
-tests/test_review9_install.py do - their Scratch, stages and stand-ins - with the review-9 wrapper's `setup-fails-after`
+tests/test_review9_install.py do - their Scratch, stages and stand-ins - with the wrapper's `setup-fails-after`
 (v0.6.26's cmd_setup when its `install` step fails: it registers, starts the watcher, and returns 1). This module's
 wrapper adds what the Rust setup does to the two states before it fails - the state raised by v0.6.26's own store (the
-migration the core keeps, D13), the advanced settings opened on form 9, every advanced feature turned off when the
+migration the core keeps), the advanced settings opened on form 9, every advanced feature turned off when the
 edition is entered - and answers `downgrade-state` with the REAL core (src/rust/target/release/codex-auto-resume.exe), on the
 scratch home only, with no Codex reachable. The put-back Python watcher is an older version's where the test says so
 (install_double's CAR_DOUBLE_WATCHER_SCHEMA: it ends with 4 over a newer state). The states are written and read by the

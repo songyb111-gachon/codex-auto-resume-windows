@@ -4,28 +4,28 @@ Each edition ships its own Dashboard under the one installed name every publishe
 
   payload/CodexAutoResumeSettings.exe, payload/codex-auto-resume.ico   car-window or car-adv-window
   payload/app/bin/codex-auto-resume.exe                                the Rust core's console program (car-bin)
-  payload/app/bin/codex-auto-resume-setup.exe                          its setup program, GUI subsystem (BRIDGE.md)
+  payload/app/bin/codex-auto-resume-setup.exe                          its setup program, GUI subsystem
   payload/app/bin/car_core.dll                                         the core the watcher host loads (car-host)
   payload/app/bin/codex-auto-resume-link.exe                           the link handler's windowless program (car-bin),
                                                                        one file in both editions
   payload/app/bin/CodexAutoResume.exe                                  the watcher host (car-tray), one file in
-                                                                       both editions (P6-DESIGN Q3)
+                                                                       both editions
   payload/app/mcp/codex-auto-resume-mcp.exe, payload/app/.mcp.json     the MCP launcher and its declaration, as today
   payload/app/.codex-plugin, .agents, skills, assets, docs, README...  the plugin tree Codex reads, as today
   payload/app/src/codex_auto_resume/{data,locales,mcp/assets}/...      the data the core reads, at the same paths
   payload/app/scripts/bootstrap.ps1, release.json                      the updater, as today
-  payload/runtime/python.exe, pythonw.exe                              car-legacy, the stand-ins (D9 means 1)
+  payload/runtime/python.exe, pythonw.exe                              car-legacy, the stand-ins
   payload/app/src/codex_auto_resume/mcpserver.py                       content-free stubs every published
-  payload/app/scripts/plugin_setup.py                                    Test-Archive requires (D9 means 1)
+  payload/app/scripts/plugin_setup.py                                    Test-Archive requires
   install/install.ps1, Install.cmd, Uninstall.cmd, README.txt          the installer and its launchers
-  setup-handover.json                                                  v0.6.26's marker (D9 means 2, BRIDGE.md)
+  setup-handover.json                                                  v0.6.26's marker
 
 and in the advanced edition, besides: payload/app/src/codex_auto_resume_advanced/__init__.py (a stub that carries the
 sentinel line, which old Test-Archives and edition readers look for), the package's data files at their paths, and
 payload/app/skills/codex-auto-resume-advanced/.
 
-`install/install.ps1` is src/setup/rust/install.ps1 (seat S8.2): v0.6.26's installer on the Rust core, with the
-migration from a Python installation (PLAN 6.2-6.5). Every route ends in it - an earlier version's updater that accepted
+`install/install.ps1` is src/setup/rust/install.ps1: v0.6.26's installer on the Rust core, with the
+migration from a Python installation. Every route ends in it - an earlier version's updater that accepted
 the archive, the one-file Setup exe's Install.cmd, and v0.6.26's setup handover through codex-auto-resume-setup.exe.
 Both editions take car-tray and the MCP launcher from the standard workspace.
 
@@ -70,36 +70,36 @@ STAGES = ROOT / "build" / "stage"
 EDITIONS = make_release.EDITIONS
 WORKSPACES = {"standard": ROOT / "src" / "rust", "advanced": ROOT / "src" / "advanced" / "rust"}
 
-# The marker v0.6.26's bootstrap reads (BRIDGE.md section 1): at the archive's root, beside Install.cmd.
+# The marker v0.6.26's bootstrap reads: at the archive's root, beside Install.cmd.
 MARKER = "setup-handover.json"
 MARKER_FORMAT = "codex-auto-resume/setup-handover/1"
 SETUP = "payload/app/bin/codex-auto-resume-setup.exe"
 
-# What each edition's Rust workspace builds into the archive's app/bin (PLAN 1.7): built per edition (D2).
+# What each edition's Rust workspace builds into the archive's app/bin: built per edition.
 EDITION_BINARIES = {"codex-auto-resume.exe": "payload/app/bin/codex-auto-resume.exe",
                     "codex-auto-resume-setup.exe": SETUP,
                     "car_core.dll": "payload/app/bin/car_core.dll"}
-# What only the advanced workspace builds, in the advanced archive alone (seat mwhelper, Integration 14): MW's
+# What only the advanced workspace builds, in the advanced archive alone: MW's
 # windowless helper and heartbeat program, car-adv-bin's codex-auto-resume-measure.exe, which the advanced core's MW
 # looks for beside itself (car-adv product::measuring::role_program) and answers "not started" without. The edition
 # audit refuses it in a standard archive (scripts/build/rust_edition_audit.py ADVANCED_ONLY).
 ADVANCED_BINARIES = {"codex-auto-resume-measure.exe": "payload/app/bin/codex-auto-resume-measure.exe"}
-# car-legacy, from the standard workspace in both editions: one stand-in for every installation (D9).
+# car-legacy, from the standard workspace in both editions: one stand-in for every installation.
 LEGACY_BINARIES = {"python.exe": "payload/runtime/python.exe", "pythonw.exe": "payload/runtime/pythonw.exe"}
-# The link handler's windowless program (seat instfix, review install2 note 3; shipped from Integration 15): car-bin's
+# The link handler's windowless program: car-bin's
 # codex-auto-resume-link.exe, from the standard workspace in both editions as car-legacy and the MCP launcher are. Setup
 # names it as the `codex-auto-resume:` handler where it is in app\bin (car-bin cli::protocol_command); without it the
 # handler is the console core, which the shell starts with a console window of its own while `activate` runs.
 LINK_BINARIES = {"codex-auto-resume-link.exe": "payload/app/bin/codex-auto-resume-link.exe"}
 LINK = LINK_BINARIES["codex-auto-resume-link.exe"]
-# The watcher host (P6-DESIGN 1.7, 1.10, Q3) is built once by car-tray, the same bytes in both
+# The watcher host is built once by car-tray, the same bytes in both
 # editions. It is not one of EDITION_BINARIES: those are what each edition's workspace builds for itself (the edition
 # audit's PER_EDITION), and the host is held identical across the two archives instead.
 HOST_EXE = "CodexAutoResume.exe"
 HOST = "payload/app/bin/" + HOST_EXE
 # Every executable of ours among the binaries (the edition audit's (d) reads each).
 BINARIES = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values()) + (LINK, HOST)
-# car-bin's MCP launcher, from the standard workspace in both editions like car-legacy (D18): where the C# one was.
+# car-bin's MCP launcher, from the standard workspace in both editions like car-legacy: where the C# one was.
 MCP_LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 WINDOW = "payload/" + make_release.GUI_EXE
 WINDOW_EXES = {"standard": make_release.GUI_EXE, "advanced": "CodexAutoResumeSettingsAdvanced.exe"}
@@ -114,14 +114,14 @@ GUI_EXECUTABLES = {
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
-# The installer proofs' core whose registry is a scratch hive (seat instfix H1: car-platform feature proof-registry,
+# The installer proofs' core whose registry is a scratch hive (car-platform feature proof-registry,
 # registry::proof::MARK). Built only into src/rust/target/proofreg for test_rust_instfix's ProofCoreTests; a binary that
 # carries the mark stops the build wherever it comes from, so a proof build never reaches a release archive.
 PROOF_REGISTRY = b"car-proof-registry-build"
 # The variables only a build of the soak reads (car-host's soak-probe, car-tray's soak: tests/rustdiff/soak.py).
 SOAK_BUILD = b"CAR_SOAK_"
 
-# The Python trees' files the Rust product still ships: the data the core reads at their paths (PLAN 6.1), and the
+# The Python trees' files the Rust product still ships: the data the core reads at their paths, and the
 # plugin tree Codex reads. Every .py file is left out; the stubs below take the places old updaters require.
 DATA_TREES = ("src/codex_auto_resume",)
 PLUGIN_TREES = ("skills", ".codex-plugin", ".agents")
@@ -129,7 +129,7 @@ SHIPPED_SCRIPTS = ("bootstrap.ps1", "release.json")
 ADVANCED_DATA = ("src/advanced/src/" + make_release.ADVANCED_PACKAGE, "src/" + make_release.ADVANCED_PACKAGE)
 ADVANCED_SKILL = ("src/advanced/skills/" + make_release.ADVANCED_SKILL, "skills/" + make_release.ADVANCED_SKILL)
 
-# The content-free stubs (D9 means 1): every published Test-Archive requires the first two, and an advanced archive is
+# The content-free stubs: every published Test-Archive requires the first two, and an advanced archive is
 # told by the third (Test-Archive -Edition advanced, Get-Edition, src/gui/InstallerFlow.cs EditionOfSource). Nothing runs
 # them; car-legacy reads only the path an updater names. The same bytes in both editions.
 STUB_NOTE = ("# Codex Auto Resume is not Python from v0.6.27. The updater of every earlier version requires this file in "
@@ -144,7 +144,7 @@ STUBS = {
 ADVANCED_STUB = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PACKAGE,
                  "# ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.\n" + STUB_NOTE)
 
-# The installer (seat S8.2): every route into a Rust archive ends in it, and an earlier version's updater runs it after
+# The installer: every route into a Rust archive ends in it, and an earlier version's updater runs it after
 # its Test-Archive accepted the archive. Shipped as the working tree has it (CRLF, as .gitattributes checks *.ps1 out).
 INSTALLER = ROOT / "src" / "setup" / "rust" / "install.ps1"
 LAUNCHERS = ("Install.cmd", "Uninstall.cmd", "README.txt")
@@ -214,7 +214,7 @@ def build(edition: str) -> None:
         raise SystemExit("cargo build in %s failed:\n%s" % (workspace, done.stderr[-3000:]))
 
 
-# The two launchers cargo builds since v0.6.27 (D18: car-bin's MCP launcher, in the standard workspace; P6 Q4: car-adv-bin's
+# The two launchers cargo builds since v0.6.27 (car-bin's MCP launcher, in the standard workspace; car-adv-bin's
 # hook launcher, in the advanced one), each by its workspace. v0.6.26 refused a launcher make_gui.ps1 had built before its
 # sources changed, by the stamp beside it (scripts/build/gui_stamp.py). A cargo build keeps that record itself: the dep-info file
 # beside each binary (`<name>.d`) names every source file the binary was compiled from. So a launcher taken from a
@@ -448,7 +448,7 @@ AT_START, LATE = (1, 20, 12), (13, 32, 4)
 
 def imports(image: bytes, tables: tuple = (AT_START, LATE)) -> list:
     """Every DLL the PE image imports - its import table and its delay-load table - lowercased, in table order; an image
-    with neither table (or no PE image) imports none. Read here so that no tool beyond Python is needed (seat crtfix)."""
+    with neither table (or no PE image) imports none. Read here so that no tool beyond Python is needed."""
     if len(image) < 64 or image[:2] != b"MZ":
         return []
     offset = int.from_bytes(image[60:64], "little")
@@ -478,7 +478,7 @@ def imports(image: bytes, tables: tuple = (AT_START, LATE)) -> list:
     return found
 
 
-# What a shipped program may import (seat crtfix): Windows' own DLLs, which every Windows 10 and 11 carries in System32,
+# What a shipped program may import: Windows' own DLLs, which every Windows 10 and 11 carries in System32,
 # and the API sets the loader resolves there. The Visual C++ runtime is not one of them: vcruntime140.dll, msvcp140.dll
 # and their kin come with the Visual C++ redistributable, which a clean Windows (Windows Sandbox) lacks, and v0.6.26's
 # bundled Python carried its own; the Rust programs link the C runtime statically (target-feature=+crt-static,
@@ -495,7 +495,7 @@ SYSTEM_DLLS = frozenset({
     "api-ms-win-shcore-scaling-l1-1-1.dll",
 })
 # api-ms-win-appmodel-runtime-: the package manager's API set (GetPackagesByPackageFamily, GetPackagePathByFullName),
-# which car-platform's kernel calls to find the Store-installed Codex app's package and its signer (NU8, seat nu-c);
+# which car-platform's kernel calls to find the Store-installed Codex app's package and its signer;
 # Windows 10 and 11 resolve it in System32 (kernel.appcore.dll) as they do the core and C runtime sets.
 SYSTEM_API_SETS = ("api-ms-win-core-", "api-ms-win-crt-", "api-ms-win-appmodel-runtime-")
 # The C runtime a clean Windows lacks, by name, so that the refusal says what it is.
@@ -620,7 +620,7 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
         copy(legacy / name, stage, entry)
     for name, entry in LINK_BINARIES.items():
         copy(legacy / name, stage, entry)
-    # PLAN 6.7 and BRIDGE.md 2.4: what Windows starts with no console is GUI, what a program reads the streams of is
+    # What Windows starts with no console is GUI, what a program reads the streams of is
     # console. A swapped pair would open a console window at sign-in, or be refused by the handover.
     wanted = {SETUP: 2, "payload/runtime/pythonw.exe": 2, "payload/runtime/python.exe": 3,
               "payload/app/bin/codex-auto-resume.exe": 3,
@@ -632,8 +632,8 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
         found = subsystem((stage / entry).read_bytes())
         if found != kind:
             raise SystemExit("%s is of subsystem %s, not %d" % (entry, found, kind))
-    # The installer proofs' test forward (car-bin `test_double`, CODEX_AUTO_RESUME_TEST_CORE) is the stub core's alone
-    # (review 9, note 8): the stub never ships as a release (it answers every command with 3), and the real core (P5)
+    # The installer proofs' test forward (car-bin `test_double`, CODEX_AUTO_RESUME_TEST_CORE) is the stub core's alone:
+    # the stub never ships as a release (it answers every command with 3), and the real core (P5)
     # has no forward. A core that names the forward but is not the stub stops the build, so a test hook can never reach
     # a release archive.
     for name, entry in edition_binaries(edition).items():
@@ -732,7 +732,7 @@ def collect_window(stage: Path, edition: str, window: Path | None, launcher: Pat
                 raise SystemExit("%s: %s" % (entry, exc)) from None
     copy(ROOT / "assets" / "codex-auto-resume.ico", stage, "payload/codex-auto-resume.ico")
     copy(launcher, stage, MCP_LAUNCHER)
-    # Codex starts the MCP launcher and reads its streams: a console program (D18; car-bin's mcp_launcher_image test
+    # Codex starts the MCP launcher and reads its streams: a console program (car-bin's mcp_launcher_image test
     # holds the cargo build, this the file the archive carries, wherever it came from).
     found = subsystem((stage / MCP_LAUNCHER).read_bytes())
     if found != 3:
@@ -754,7 +754,7 @@ def refuse_proof_builds(stage: Path) -> None:
 
 
 def refuse_foreign_imports(stage: Path, edition: str) -> None:
-    """Every executable cargo built for the archive imports Windows' own DLLs alone (SYSTEM_DLLS, seat crtfix): one that
+    """Every executable cargo built for the archive imports Windows' own DLLs alone (SYSTEM_DLLS): one that
     needs the Visual C++ runtime - which a clean Windows lacks - or any other DLL stops the build, and so does a
     networking DLL in any program but the advanced edition's own (car-bin's core, the setup program and car_core.dll
     built with car-adv, and MW's helper). car-legacy, the link program and the MCP launcher are the standard workspace's
@@ -849,7 +849,7 @@ MIB = 1024 * 1024
 
 
 def archive_app_weight(bundle) -> int:
-    """The app's packed bytes in an open archive (review install2 note 6: the archive's, not the tree's): every
+    """The app's packed bytes in an open archive (the archive's, not the tree's): every
     payload/app entry but the binaries cargo built (app/bin and the MCP launcher), deflated as write_archive packs it."""
     built_here = set(RUST_BUILT)
     return sum(deflated(bundle.read(entry)) for entry in sorted(bundle.namelist())

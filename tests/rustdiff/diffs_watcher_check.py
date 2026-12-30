@@ -1,4 +1,4 @@
-"""S6.1, car-watcher: the Diagnostics check's words and verdicts (checkup.py) and Rescan's judge (rescan.py).
+"""car-watcher: the Diagnostics check's words and verdicts (checkup.py) and Rescan's judge (rescan.py).
 
 * CheckDiff - `lines` over generated results in all 22 languages (every summary, conversations brought and not,
   reasons with and without their kind, left out and unchecked counts, records, the watcher stopped, split ids, homes

@@ -1,9 +1,9 @@
-"""Seat watchproxy (TESTS-RUST-DESIGN 8 row 3d's watcher part; plans/v0627-rust/WATCHPROXY.md group 2): the methods of
+"""The methods of
 the control layer's mixins - what a person asks for (`control.actions.ActionsMixin`), the lists
 (`control.records.RecordsMixin`), the seen failure (`control.seen.SeenMixin`), the power action's file and its writers
 (`control.poweraction.PowerActionMixin`), the continuation's preview (`control.preview.PreviewMixin`) and the log search
 (`control.tools.ToolsMixin`) - under CODEX_AR_CORE=rust are car-control's own (car-harness coreproxy_control.rs), as the
-settings methods are since seat coreproxy-settings (settings.py `_control_install`).
+settings methods are forwarded too (settings.py `_control_install`).
 
 As each mixin's module loads, `patch` hands the reference's mixin to `_install`, which returns its subclass whose
 forwarded methods

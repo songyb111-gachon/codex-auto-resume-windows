@@ -1,14 +1,14 @@
-"""The Rust payload's installer (seat S8.2): install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
+"""The Rust payload's installer: install, update from v0.6.26, repair, uninstall, purge, and back to v0.6.26.
 
 Each proof runs the installers whole - src/setup/rust/install.ps1 as rust_release.py ships it, v0.6.26's own
-src/setup/python/install.ps1 from the tag, and the bootstrap's PLAN 6.10 step from scripts/bootstrap.ps1 - on a scratch
+src/setup/python/install.ps1 from the tag, and the bootstrap's downgrade step from scripts/bootstrap.ps1 - on a scratch
 home, in Windows PowerShell 5.1 under Set-StrictMode 2.0 as the bootstrap runs an installer, with the real
 car-legacy, the real stub core and the real setup program from `src/rust/target/release` (and `src/advanced/rust/target/release`
 for the advanced edition). What cannot be real yet, or must never be, is stood in:
 
 * the core's answers: the stub core hands every command to tests/install_double.py (CODEX_AUTO_RESUME_TEST_CORE), which
   answers plugin_setup.py's codes and lines, decides ownership with v0.6.26's own config.Paths and startup.belongs_to,
-  and registers the Rust programs as PLAN 6.4 says; v0.6.26's engine is the same double in its `engine` role, run by a
+  and registers the Rust programs; v0.6.26's engine is the same double in its `engine` role, run by a
   real Python copied into the scratch runtime\\ (PYTHONHOME pointing at this Python's own library);
 * the watchers: the double's `watch` role, as runtime\\pythonw.exe <home>\\watcher-launcher.py run (Python) and as
   app\\bin\\CodexAutoResume.exe (a copy of pythonw.exe in place of P6's host), each holding one test-only mutex name;
@@ -277,7 +277,7 @@ def rust_stage(folder: Path, edition: str, lock: str) -> Path:
                                        legacy=RELEASE["standard"], window=work / "window.exe",
                                        launcher=work / "launcher.exe", host=RELEASE["standard"] / "pythonw.exe")
     copy_python(stage / "payload" / "app" / "bin", host=True)
-    # The stub core in the real core's place (S6.2b): the double answers the installer's commands through it, and the
+    # The stub core in the real core's place: the double answers the installer's commands through it, and the
     # real core's `setup`, which writes the real HKCU, never runs in a proof.
     shutil.copyfile(RELEASE["standard"] / PROOF_CORE, stage / "payload" / "app" / "bin" / "codex-auto-resume.exe")
     installer = stage / "install" / "install.ps1"
@@ -323,7 +323,7 @@ def write_store(path: Path, schema: int, *statements: str) -> None:
 
 def add_state(scratch: Scratch, edition: str) -> None:
     """What a person's installation holds: settings, a schema-5 state with a pending row, logs; advanced: its state
-    (schema 9), a saved account and a chosen Python (D8)."""
+    (schema 9), a saved account and a chosen Python."""
     config = scratch.home / "config"
     (config / "settings.json").write_text(json.dumps({"interface_language": "ko", "max_retries": 7}), encoding="utf-8")
     write_store(config / "state.sqlite", 5, "CREATE TABLE pending (thread TEXT, reason TEXT)",
@@ -476,7 +476,7 @@ class InstallerProofs(unittest.TestCase):
         kept = self.scratch.snapshot()
         rust = rust_stage(self.scratch.folder, edition, self.scratch.lock)
 
-        # The update from v0.6.26 (PLAN 6.2-6.5).
+        # The update from v0.6.26.
         done = self.scratch.install(rust, "-Silent")
         self.assertEqual(done.returncode, 0, self.said(done))
         self.assertIn("edition: " + edition, done.stdout)
@@ -503,7 +503,7 @@ class InstallerProofs(unittest.TestCase):
         self.assert_rust_installed(edition, rust)
         self.assertEqual(self.scratch.snapshot(), kept)
 
-        # Back to v0.6.26 (PLAN 6.10): the bootstrap's step stops the Rust watcher, then v0.6.26's own installer runs.
+        # Back to v0.6.26: the bootstrap's step stops the Rust watcher, then v0.6.26's own installer runs.
         bootstrap = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
         step = self.scratch.powershell(
             "$ErrorActionPreference = 'Stop'\nSet-StrictMode -Version 2.0\n"
@@ -543,7 +543,7 @@ class InstallerProofs(unittest.TestCase):
             "newer": {"adopted": True, "download_left": False}})
 
     def test_both_watchers_name_their_objects_by_their_own_rules_and_the_names_agree(self):
-        """PLAN 6.2's handover (review 9, S5): the Python watcher's mutex and stop event by the tag's win/sync.py, the
+        """Handover: the Python watcher's mutex and stop event by the tag's win/sync.py, the
         Rust one's by car-platform's names, each made test-only by the prefix alone - the same two names, so the two
         watchers exclude each other. Every handover proof below rests on this."""
         names = self.scratch.object_names()
@@ -656,7 +656,7 @@ class InstallerProofs(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "v0.6.26's startup is Windows'")
 class RunValueContractTests(unittest.TestCase):
-    """PLAN 6.4 as the downgrade needs it: v0.6.26's `setup --keep-state` re-registers the start at sign-in only where
+    """Downgrade registrations: v0.6.26's `setup --keep-state` re-registers the start at sign-in only where
     startup.belongs_to knows the value as this installation's, so the Rust Run value carries `--home <home>`. Without
     it, going back to v0.6.26 would leave the start at sign-in on a host that is gone."""
 
@@ -671,7 +671,7 @@ class RunValueContractTests(unittest.TestCase):
 
 
 class InstallerShapeTests(unittest.TestCase):
-    """The Rust installer is v0.6.26's, function by function, but for what S8.2 changed: nothing of v0.6.26's is lost
+    """The installer keeps v0.6.26's functions except for migration changes: nothing of v0.6.26's is lost
     unseen, and nothing Python is left in it."""
 
     @classmethod
@@ -697,7 +697,7 @@ class InstallerShapeTests(unittest.TestCase):
                           "Test-OwedStart",
                           "Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
                           "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies",
-                          # A failed migration's put-back of the state and the advanced settings (seat migundo), with
+                          # A failed migration's put-back of the state and the advanced settings, with
                           # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
                           "Get-VersionParts", "Compare-ProductVersion", "Get-SinceValue", "Convert-StateForPutBack",
                           "Save-AdvancedSettings", "Restore-AdvancedSettings",
@@ -712,7 +712,7 @@ class InstallerShapeTests(unittest.TestCase):
                           # The setup program's answer about the home, believed where this script sees the same
                           # (v0.6.28-beta.2, tests/test_setup_answers.py).
                           "Get-SetupClaim",
-                          # AppData overrides and purge retries (F3, F5, test_setup_hunt.Removal).
+                          # AppData overrides and purge retries (test_setup_hunt.Removal).
                           "Test-InstallationLocation", "Remove-PurgeRemainder",
                           # A missing host or DLL is a broken payload even if the console can still answer setup.
                           "Get-MissingWatcherFile", "Write-MissingWatcherFile",
@@ -730,7 +730,7 @@ class InstallerShapeTests(unittest.TestCase):
                                    "Get-DashboardPage", "Invoke-Codex", "Get-InstalledPluginSource",
                                    # Distinguish failed queries and registry deletion from actual absence.
                                    "Get-MarketplaceRoot", "Remove-OwnUninstallEntry",
-                                   # Only an empty unused file below the absolute lock root (F5).
+                                   # Only an empty unused file below the absolute lock root.
                                    "Remove-HomeLocks"})
 
     def test_the_outside_gate_is_v0626s_byte_for_byte(self):

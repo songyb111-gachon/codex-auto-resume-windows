@@ -1,6 +1,6 @@
 //! The capability URIs a notice's buttons carry, read as `activate` reads them: car-surface's `notice_uris.parse_*` and
-//! `codex_link.parse_chat_uri` (the one port of them, over its `urlsplit` and `parse_qs`). S5.2 read them here with a
-//! copy of its own while car-surface was another seat's; Integration 8 hands every reading to car-surface's.
+//! `codex_link.parse_chat_uri` (the one port of them, over its `urlsplit` and `parse_qs`).
+//! Delegate every read to car-surface so both callers use the same parser.
 
 use car_machine::json::Value;
 use car_surface::{codex_link, notice_uris};

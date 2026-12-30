@@ -3,7 +3,7 @@ continuation after the reset - share 3 of 4: the weekly stop, and pause, observe
 
 test_advanced_matrix_stop_reset holds the matrix (its cases, World, Expectation, MatrixCase and its checks) and share 1;
 this file only sweeps its share of the cases through the same MatrixCase, so a case asserts here exactly what it
-asserted there (seat cifast, CI-SPEED-PLAN #17: the one file took 2,794 s in rust.yml's proxy part).
+asserted there (the one file took 2,794 s in rust.yml's proxy part).
 test_advanced_matrix_stop_reset_4's ShareTests hold that the four shares sweep every case exactly once.
 
     CODEX_AR_EDITION=advanced PYTHONPATH="src;src/advanced/src;src/advanced/tests;tests" python -B -m unittest test_advanced_matrix_stop_reset_3

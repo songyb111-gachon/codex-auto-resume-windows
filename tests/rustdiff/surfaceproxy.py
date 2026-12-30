@@ -1,4 +1,4 @@
-"""CODEX_AR_CORE=rust: the popup's pure half, as car-surface (S6.4, P6-DESIGN 3.4 "pure").
+"""CODEX_AR_CORE=rust: the popup's pure half, as car-surface.
 
 `shim.install()` calls `install(module)` as `codex_auto_resume.ui.popup.words` and `...popup.model` load, so every
 module that reaches the popup's words and its view model by name - the popup package, the window, the icon, a test -
@@ -9,7 +9,7 @@ diffs_surface_popup.py holds equal to the tag), answered in one `car-harness ser
 
 What stays Python's, and why: `PopupModel` and `perform` read and write the objects a test hands in (a control layer, a
 Dashboard, a clock), which car-surface's own scripted case (`popup.model`, `popup.perform`) holds equal but a test cannot
-hand its objects to; they are asked back over the pipe only when a later seat needs them. Tray calls use the car-tray test example.
+hand its objects to; they are asked back over the pipe only when needed. Tray calls use the car-tray test example.
 
 An answer comes back as JSON, so the tuples Python's functions return are made tuples again where the reference has them
 (`urgency`, `busy_key`, a view model's `counts`, an action) - the same values, so a test's `assertEqual` against a tuple
@@ -34,7 +34,7 @@ _POPEN = subprocess.Popen
 
 
 def _lane_popen():
-    """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
+    """The lane's own process start: the shim's, taken before any test ran, so a test that patches
     subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
     taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
     return (taken() if callable(taken) else None) or _POPEN
@@ -97,7 +97,7 @@ class Pipe:
         environment.update({name: self.home for name in HOMES})
         # Never this PC's Codex: an engine discovery under the proxy finds no codex.exe to start.
         environment["CODEX_AUTO_RESUME_CODEX_EXE"] = str(Path(self.home) / "no-codex" / "codex.exe")
-        # car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD (seat coreharness).
+        # car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD.
         environment.update({"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1",
                             "CAR_NO_REAL_NETWORK": "1"})
         self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -386,8 +386,8 @@ def _model(module):
         "_blocked", "task_item", "row_menu", "view_model", "busy_key", "select_action", "newest_reading")}
 
     def newest_reading(status):
-        # Integration 12: the v0.6.26 final's rule (domain/usage.newest), car-surface's `popup::model::newest_reading`.
-        # Seat ui3: where Rust chose the watcher's own reading, the answer is the object the test handed in (the
+        # The v0.6.26 final's rule (domain/usage.newest), car-surface's `popup::model::newest_reading`.
+        # Where Rust chose the watcher's own reading, the answer is the object the test handed in (the
         # reference returns that very reading, and a test holds it with assertIs); the choice and every value are Rust's.
         # CAR_PLAN_MUTATE=readingcopy (the mutation checks only) hands back Rust's copy instead.
         found = case("popup.newest_reading", status)
@@ -658,7 +658,7 @@ def _popup_model(module):
     module.PopupModel = PopupModel
 
 
-# ------------------------------------------------------------------------------ the Dashboard opener (S6.4e)
+# ------------------------------------------------------------------------------ the Dashboard opener
 def _opener(module):
     """`open_dashboard` and `open_chat` (ui/tray/dashboard.py), `PAGES` and `ROW_DIALOGS`: car-watcher's dashboard.rs, as the
     harness compiles it again over a scratch world (src/rust/crates/car-harness/src/opener.rs, held to the tag by
@@ -670,7 +670,7 @@ def _opener(module):
       answer Rust is run again with (an exception it raises is the test's verdict and propagates);
     * the start Rust records (argv, working folder, creation flags) is handed to `subprocess.Popen` at call time, as the
       reference calls it (`cwd=`, `close_fds=True`, `creationflags=`). Where it raises, Rust is run again with its world's
-      start failing, and what Rust answers then decides: dashboard.rs answers the start's OSError (Integration 13), so the
+      start failing, and what Rust answers then decides: dashboard.rs answers the start's OSError, so the
       test's own exception is raised; were the error dropped, the open would answer as Rust does.
 
     A home is sent as `str(Path(home))` (the watcher's paths are resolved on both sides); a page that is not text, or a row

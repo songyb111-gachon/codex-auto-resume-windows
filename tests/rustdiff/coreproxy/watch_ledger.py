@@ -1,5 +1,5 @@
-"""Seat watchproxy's record beside ledger.py (plans/v0627-rust/WATCHPROXY.md): the test ids that pass on the reference
-lane and not on the Rust lane through this seat's forwards (DIFFERS, each with its reason: "limit" of the proxy or
+"""Watcher results beside ledger.py: the test ids that pass on the reference
+lane and not on the Rust lane through the watcher's forwards (DIFFERS, each with its reason: "limit" of the proxy or
 "differ" in the Rust core), and the mutation kills (KILLS, each forwarded method with up to two test ids its fault
 killed: `ledger.py --faults`, CAR_COREPROXY_FAULT=l10n.<function> for group 1, control.<method> for group 2, the control
 mixins: each of their 33 forwarded methods killed). ledger.py merges DIFFERS into its own;

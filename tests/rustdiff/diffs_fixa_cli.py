@@ -1,4 +1,4 @@
-r"""Seat fixa, F13 (AUDIT-v0628): the command line over a home whose `config` is a file ends with an `error:` line, where
+r"""The command line over a home whose `config` is a file ends with an `error:` line, where
 v0.6.26 let FileExistsError out of `Paths.ensure()` as a traceback (both end with code 1)."""
 from __future__ import annotations
 

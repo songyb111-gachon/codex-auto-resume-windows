@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5b (proxy completion part 5, the REST): the courier's card and its keep, car-adv's through
+"""The forwarders: the courier's card and its keep, car-adv's through
 advserve's `p5b` call (examples/advserve/ops_proxy5b.rs), each with the reference's signature.
 
 **The asked Secrets backend.** A Secrets object the test hands (its fake Credential Manager) is car-adv's backend for the
@@ -24,7 +24,7 @@ _PACKAGE = "codex_auto_resume_advanced."
 
 
 def _module(name):
-    # imported where it is not yet (seat proxy5b4): the reference's `pair_start` imports control.courier itself, and a
+    # imported where it is not yet: the reference's `pair_start` imports control.courier itself, and a
     # test that never did saw its pairing code fail (test_advanced_telegram's pairing card)
     import importlib
     return importlib.import_module(_PACKAGE + name)

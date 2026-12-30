@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/powertasks.py` (power_after_tasks, P21) as the v0.6.26 final has it, held equal to car-adv's
+"""`engine/powertasks.py` (power_after_tasks, P21) as the v0.6.26 final has it, held equal to car-adv's
 `engine::powertasks`.
 
 `valid` over the list's shape and its mutants; `read` over files on a scratch home (missing, too large, damaged, a BOM,
@@ -77,7 +77,7 @@ def history(rng: random.Random, thread: str) -> dict:
 
 
 def answer(side: dict):
-    """What a side answered, for the cases intended.json names (ADVE-1)."""
+    """What a side answered, for the cases intended.json names."""
     return side["result"]
 
 

@@ -1,12 +1,12 @@
-//! car-bin: the shared half of the binaries, so the other edition's build can reuse it (seat S5.2).
+//! car-bin: the shared half of the binaries, so the other edition's build can reuse it.
 //!
 //! The core's library: [`roles::main_with`] is `codex-auto-resume.exe`'s dispatcher once it is the core - the bridge
 //! (`bridge`), the MCP server (`mcp`), `plugin_setup.py`'s commands ([`setup`]) and the command line ([`cli`]), every
 //! word parsed as the reference's argparse parses it ([`argparse`] over the tag's own tables, `parsers_gen.rs`). The
-//! advanced edition's binary passes its own [`Role`]s to [`main_with`]: the role registry seam (P7-DESIGN). car-harness's
+//! advanced edition's binary passes its own [`Role`]s to [`main_with`]: the role registry seam. car-harness's
 //! `car-core-stub` (the CODEX_AR_CORE=rust shim) and `car-core-world` (the legacy shapes' diff) run it today.
 //!
-//! `codex-auto-resume.exe` is the real core, [`main_with`]`(&[])` (S6.2b). The **stub core** ([`core_main`]) is a binary
+//! `codex-auto-resume.exe` is the real core, [`main_with`]`(&[])`. The **stub core** ([`core_main`]) is a binary
 //! of its own, `car-core-proof.exe`, for the release's proofs alone: every command is refused with [`NOT_PORTED`], and
 //! where [`TEST_CORE`] names a program the stub hands every command to it (the test double of `tests/install_double.py`)
 //! and ends with its code. The proofs - the installer proofs and `rust_legacy_bootstraps.check_entry` - put the stub at
@@ -15,8 +15,8 @@
 //! 8 kept the stub as the core for that reason). The stub is never shipped (rust_release.py copies only the core, and
 //! refuses a core that carries the test forward and is not the stub).
 //!
-//! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to (BRIDGE.md
-//! section 4, [`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), runs the
+//! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to
+//! ([`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), runs the
 //! archive's `install\install.ps1` - the installer every route ends in - with no window of any kind, waits for it, keeps
 //! what it printed in a log, and ends with its code.
 
@@ -51,7 +51,7 @@ pub use roles::{Role, main_for, main_with};
 /// The code a command that is not ported yet ends with (as `car-core-stub` and the shim lane answer it).
 pub const NOT_PORTED: i32 = 3;
 
-/// The program the stub core hands every command to, where it is set: the installer proofs' test double (S8.2).
+/// The program the stub core hands every command to, where it is set: the installer proofs' test double.
 pub const TEST_CORE: &str = "CODEX_AUTO_RESUME_TEST_CORE";
 /// An argument put before the command's words (the double's script, when [`TEST_CORE`] is an interpreter).
 pub const TEST_CORE_SCRIPT: &str = "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT";
@@ -71,7 +71,7 @@ pub fn core_stub(words: &[String]) -> i32 {
     NOT_PORTED
 }
 
-/// The whole of `codex-auto-resume.exe`'s `main`: a panic is caught (D15) and ends with 1.
+/// The whole of `codex-auto-resume.exe`'s `main`: a panic is caught and ends with 1.
 pub fn core_main() -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     // A thread with the stack for a deeply nested document (car_machine::stack): the panic it ends with is caught here.
@@ -122,17 +122,17 @@ fn test_double(words: &[String]) -> Option<i32> {
 }
 
 /// install.ps1's code for an edition change nobody asked for (`$EDITION_CHANGE_REFUSED`), which the setup program
-/// also ends with when it is handed an edition other than its own (BRIDGE.md section 4).
+/// also ends with when it is handed an edition other than its own.
 pub const EDITION_REFUSED: i32 = 14;
 /// Words the setup program does not take (argparse's code: "no such command" to whoever reads it).
 pub const USAGE: i32 = 2;
 /// Nothing could be run: no installer beside the program, no Windows PowerShell, a start Windows refused.
 pub const FAILED: i32 = 1;
 /// The log the setup program keeps of what the installer printed, in the user's temporary folder: the folder it runs
-/// from is deleted by the bootstrap once it ends (BRIDGE.md section 4).
+/// from is deleted by the bootstrap once it ends.
 pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";
 
-/// What the setup program was handed (BRIDGE.md section 3), in install.ps1's own words.
+/// What the setup program was handed, in install.ps1's own words.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Handover {
     /// `update`, `another` or `install`; `None` where no `-Handover` was given.
@@ -148,7 +148,7 @@ pub struct Handover {
     pub answers: bool,
 }
 
-/// The words as BRIDGE.md section 3 gives them: `-Handover update|another|install -Edition standard|advanced
+/// Handover arguments: `-Handover update|another|install -Edition standard|advanced
 /// [-SkipStartup] [-AllowEditionChange] [-DeleteSavedAccounts]`, and `-Silent`; `-Answers`, which takes no `-Handover`.
 /// Names and values are read without regard to case, as PowerShell reads a script's parameters; anything else is refused.
 pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
@@ -243,7 +243,7 @@ fn install_home() -> Option<PathBuf> {
         .map(|profile| PathBuf::from(profile).join(".codex-auto-resume"))
 }
 
-/// `codex-auto-resume-setup.exe <words>` (BRIDGE.md section 4), for `edition`, the edition this program was built for.
+/// `codex-auto-resume-setup.exe <words>`, for `edition`, the edition this program was built for.
 ///
 /// Handed over (`-Handover`), it takes the person's yes as given and runs the archive's own installer,
 /// `install\install.ps1`, with install.ps1's switches: the installer takes the install lock
@@ -253,7 +253,7 @@ fn install_home() -> Option<PathBuf> {
 /// the folder the bootstrap deletes - and ends with its code; at the end of an install that succeeded it opens the
 /// new Dashboard, as today's setup window does. An `-Edition` other than its own ends with 14 before anything is run.
 /// Without `-Handover` nothing is run (the window that would ask first is P6's). While it installs, the archive's window
-/// program shows how far it is (v0.6.27-beta.4, decision 5: [`progress_argv`], [`run_handed`]); `-Silent` shows none.
+/// program shows how far it is (v0.6.27-beta.4, [`progress_argv`], [`run_handed`]); `-Silent` shows none.
 ///
 /// Before install.ps1 starts, the archive's own core is started once, by this program, for the home's claim
 /// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
@@ -340,7 +340,7 @@ fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> V
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
 /// The page the Dashboard that started the update stood on (src/gui/DashboardMaintenance.cs, PageArgument and
 /// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
-/// acceptance W5 note 12). An update started by v0.6.26 or older names none.
+/// acceptance). An update started by v0.6.26 or older names none.
 pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 
 /// The Dashboard's pages a new window may be opened on - install.ps1's Open-ClosedDashboard words, the advanced
@@ -396,7 +396,7 @@ pub enum DashboardOpen {
 /// to show itself; only where neither is found is one started, on the page the Dashboard that started the update stood
 /// on ([`UPDATING_PAGE`]).
 ///
-/// v0.6.27 final (beta.6's live acceptance, result 2, R5): an update closed a Dashboard (install.ps1's close step) and
+/// v0.6.27 final (beta.6): an update closed a Dashboard (install.ps1's close step) and
 /// install.ps1 opened it again where it was (Open-ClosedDashboard: its page, section and bounds, `--after-update`) just
 /// before it ended; half a second later this program started one more, by its file and a page alone. Neither window was
 /// on screen yet, so neither start found the other to hand over to (a window takes an open request only once it is
@@ -445,8 +445,7 @@ pub fn open_dashboard_in(home: &Path, environment: Vec<(OsString, OsString)>) ->
     let mut argv = vec![exe];
     argv.extend(page);
     let spawn = Spawn::new(argv).with_env(env).with_cwd(home);
-    // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
-    // audit of every start that outlives its caller).
+    // Detached: the window outlives this program and inherits none of its caller's pipes.
     match SystemStarter.start_detached(&spawn, false) {
         Ok(_) => DashboardOpen::Started,
         Err(_) => DashboardOpen::NotStarted,
@@ -508,7 +507,7 @@ pub const LINK_PROGRAM: &str = "codex-auto-resume-link.exe";
 
 /// `codex-auto-resume-link.exe`'s whole run: `codex-auto-resume.exe` beside it, with `words`, its three streams on NUL
 /// and no window (`CREATE_NO_WINDOW`, which every start of ours carries), waited for; its exit code - or 1 where it is
-/// not there or cannot be started, as a missing program ends (car-legacy's rule). A panic ends with 1 (D15).
+/// not there or cannot be started, as a missing program ends (car-legacy's rule). A panic ends with 1.
 pub fn link_main(words: &[String]) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let words = words.to_vec();
@@ -594,7 +593,7 @@ mod tests {
         assert_eq!(installer_switches(&plain), words("-Silent"));
     }
 
-    /// Seat f6one (STANDARDS F6): the setup program's line, pinned as it was before the one builder took it over.
+    /// STANDARDS F6: the setup program's line, pinned as it was before the one builder took it over.
     #[test]
     fn the_installer_line_is_the_one_it_was() {
         let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");

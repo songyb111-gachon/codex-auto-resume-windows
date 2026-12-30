@@ -1,4 +1,4 @@
-//! Seat covhost: the T4 pieces no diff reached, for `tests/rustdiff/diffs_covhost.py`.
+//! The T4 pieces no diff reached, for `tests/rustdiff/diffs_covhost.py`.
 //!
 //! * `covhost.oncewords` `{"path", "ops": [[op, ...args], ...]}`: car-control's `OnceWords` over one scratch file, op by
 //!   op, as the reference's `oncewords.OnceWords(path)` is driven - `held`, `words`, `count`, `put` (with a guard that

@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/supervise.py` (crash_restart, P13) as the v0.6.26 final has it, held equal to car-adv's
+"""`engine/supervise.py` (crash_restart, P13) as the v0.6.26 final has it, held equal to car-adv's
 `engine::supervise`.
 
 A case is one CrashRestart over a scratch home's real advanced state (its `restarts` rows and journal), bound or not,

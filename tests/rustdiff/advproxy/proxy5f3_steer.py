@@ -1,4 +1,4 @@
-"""Seat proxy5f3: steer_send on car-adv (test_advanced_steer_send) - its code's world asked of the test, the code's
+"""steer_send on car-adv (test_advanced_steer_send) - its code's world asked of the test, the code's
 `steer_waiting` a test calls itself, and `engine.steer.outcome` - through advserve's `p5f3` (ops_proxy5f3.rs).
 
     p5f3_steer   one look of the reference's `SteerSend._refusal`, or its one write, as the reference makes it at the
@@ -11,7 +11,7 @@
                  history read, no Restart Manager, no backend, no IPC pipe of this PC (None, not held, no pipe).
     p5f3_guard   core's guard a test hands `code.steer_waiting(view, guard)`: `with guard() as permitted` entered and
                  left by number while car-adv's errand runs.
-    patched      seat page's seam (page_seams.py), with these rules more: car-adv asks the test's patch of
+    patched      the page seam (page_seams.py), with these rules more: car-adv asks the test's patch of
                  `control.steer.latest_status` with no home where it names none (the proxy refuses the lane's default
                  one), and the reference's own `inuse.home(runtime.paths)` is handed to the patch - or its raise said;
                  surfaces' private readers are proxy5f3_rows'; and `state.<method>` is the test's replacement of that
@@ -70,7 +70,7 @@ def _looked(runtime, code, attribute, name):
 
 def _steer_look(runtime, capability, code, name, *args):
     if name == "home":
-        # Integration 15 part 2: car-adv's SteerWorld asks `self._codex_home()` before any look (dba46fb41): its raise
+        # car-adv's SteerWorld asks `self._codex_home()` before any look (dba46fb41): its raise
         # leaves the steer for the next tick
         _home(runtime, code)
         return None
@@ -124,7 +124,7 @@ def _page():
 
 
 def _patched_seam(runtime, capability, code, dotted, args):
-    """Seat page's `patched` seam; the steer's latest_status asked with no home gets the reference's home, and
+    """The page's `patched` seam; the steer's latest_status asked with no home gets the reference's home, and
     surfaces' private readers are proxy5f3_rows'."""
     arguments = list(args or [])
     from . import proxy5f3_rows

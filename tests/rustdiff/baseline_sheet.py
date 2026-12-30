@@ -1,4 +1,4 @@
-"""The baseline sheet (RUSTIFY-DESIGN 5; seat r0base): what `baseline_all.py` takes, turned into numbers a person compares - the
+"""The baseline sheet: what `baseline_all.py` takes, turned into numbers a person compares - the
 spread of each measure over its repetitions, the 24-hour soak's rows from a paired report, and the markdown sheet. No process
 is started here and nothing is measured: every function takes data and returns data or text, so a test holds each rule.
 
@@ -16,7 +16,7 @@ import baseline_common as common
 SCHEMA = "car-baseline/1"
 MIB = common.MIB
 
-# RUSTIFY-DESIGN 5: the goals after stage 3 that a number here can be held to (the others are stage 4's).
+# Targets that can be checked against the baseline.
 GOALS = {
     "host start median (s)": 0.9,
     "bridge status median (ms)": 50.0,

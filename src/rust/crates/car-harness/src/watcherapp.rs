@@ -1,5 +1,5 @@
-//! Seat ui5: car-watcher's own `App` over a test's scratch home (`app.new`, `app.refresh`, `app.engine`, `app.announce`,
-//! `app.inbox`, `app.close`; seat ui6: `app.start_tray`, `app.notice_action`; seat covstd: `app.watcher_notice`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
+//! car-watcher's own `App` over a test's scratch home (`app.new`, `app.refresh`, `app.engine`, `app.announce`,
+//! `app.inbox`, `app.close`; `app.start_tray`, `app.notice_action`; `app.watcher_notice`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
 //! `CODEX_AR_CORE=rust` asks these instead of deciding itself.
 //!
 //! What is the watcher's here is car-watcher's, unchanged: `App::new` (the first read, the clamp, the stamp), the World
@@ -10,13 +10,13 @@
 //! `TickEngine` that records `apply_policy`), so nothing of Codex is asked; the proxy then builds the test's engine as
 //! the reference does. The harness guards native toasts even outside the recorder.
 //!
-//! Seat watchfix: `app.new {homes: N, store: true}` gives App's reloads N other homes (car-watcher's `Homes`, each
+//! `app.new {homes: N, store: true}` gives App's reloads N other homes (car-watcher's `Homes`, each
 //! run's engine a recorder) and opens the state at the home's state folder once (`engine.store`, where Observe only and
 //! the administrator's pause are written), and `app.refresh {engine, store, homes, refuse}` hands a reload that state,
 //! those homes, and which of their
 //! engines refuse (a panic in `apply_policy`, as a reference engine raises); the reply says `refused` and what each
-//! home's engine was handed (`homes_applied`). Without those fields a refresh is ui5's, unchanged: no state, no homes.
-//! Seat core5: `app.refresh {engine, store: true}` on an App made without `store` opens the state for that step alone
+//! home's engine was handed (`homes_applied`). Without those fields a refresh behaves as before: no state, no homes.
+//! `app.refresh {engine, store: true}` on an App made without `store` opens the state for that step alone
 //! (the App proxy's refresh, whose test's engine holds the state at this home: test_managed ManagedWatcherTests).
 
 use std::cell::{Cell, RefCell};
@@ -306,7 +306,7 @@ impl ToastSink for ToastShell {
     }
 }
 
-/// `notify._local_time` as the test has it (seat ui6): for each moment the proxy asked it about, the hour and minute
+/// `notify._local_time` as the test has it: for each moment the proxy asked it about, the hour and minute
 /// it said; every other moment, and every other field, this PC's clock (car-platform's Crt).
 struct TestClock(Vec<(f64, i64, i64)>);
 
@@ -517,7 +517,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             .unwrap_or_else(PoisonError::into_inner) =
             crate::bridge::managed_of(request.get("managed"));
     }
-    // Seat core5: what the test assigned of App's `settings` / `_stored` since the last answer (the App proxy sends
+    // What the test assigned of App's `settings` / `_stored` since the last answer (the App proxy sends
     // only those it changed), taken before the step as the reference's attributes are.
     if let Some(Value::Object(assigned)) = request.get("assigned") {
         let map = |name: &str| match assigned.get(name) {
@@ -545,7 +545,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                     refuse.set(refused.contains(&(index as i64)));
                 }
                 let wants_store = matches!(request.get("store"), Some(Value::Bool(true)));
-                // Seat core5: an App made without `store` (the App proxy's) whose test handed an engine holding the
+                // An App made without `store` (the App proxy's) whose test handed an engine holding the
                 // state at this home's state folder: that state opened for this one step, as the reference writes
                 // Observe only and the administrator's pause through `engine.store` - and closed after it, so a
                 // test's folder is never held past the call. One that cannot be opened writes nothing, as the
@@ -612,7 +612,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                 _ => Map::new(),
             };
             let identity = request.get("identity").cloned().unwrap_or(Value::Null);
-            // Seat ui6: the test's presence and PowerShell in place of this PC's for this one announce.
+            // The test's presence and PowerShell in place of this PC's for this one announce.
             let toasts = stand_in(request);
             let result = catch_unwind(AssertUnwindSafe(|| {
                 announce(&event, &detail, &|| identity.clone())
@@ -628,7 +628,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             }
         }
         "app.start_tray" => {
-            // Seat ui6: World::start_tray as the loop calls it; the host's answer to its `surfaces` event is the
+            // World::start_tray as the loop calls it; the host's answer to its `surfaces` event is the
             // test's (asked back on the pipe from a thread of this step while start_tray waits for `tray_started`).
             let events = Arc::clone(&held.events);
             let stop = Arc::new(AtomicBool::new(false));
@@ -657,7 +657,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             answer.insert("seen".into(), Value::Array(seen));
         }
         "app.notice_action" => {
-            // Seat ui6: car-watcher's card press (surface::activate_with) with this App's events and paths; the log,
+            // car-watcher's card press (surface::activate_with) with this App's events and paths; the log,
             // the Dashboard's and the chat's openers are the test's (its log lines handed back, the openers asked
             // back), and the presence, toast and clock of a notice the press announces are the test's, as at
             // app.announce.
@@ -710,7 +710,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             }
         }
         "app.watcher_notice" => {
-            // Seat covstd: a notice about the watcher itself. `via` "show" is `_show_watcher_notice(event, detail,
+            // A notice about the watcher itself. `via` "show" is `_show_watcher_notice(event, detail,
             // final)` (what the queue runs for each; its bool), "final" is `_watcher_notice(..., final=True)` (raised
             // at once), "queue" is `_watcher_notice(...)` on the watcher's own queue, waited for up to `wait` seconds
             // until a toast ran. The presence, toast and clock are the test's, as at app.announce.
@@ -800,7 +800,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
     Value::Object(map)
 }
 
-/// Seat ui6: the test's presence, PowerShell and clock in place of this PC's (car-watcher notices.rs StandIn) until
+/// The test's presence, PowerShell and clock in place of this PC's (car-watcher notices.rs StandIn) until
 /// `stand_in(None)`; the PowerShell's runs are handed back with the reply.
 fn stand_in(request: &Map) -> Arc<ToastShell> {
     let toasts = Arc::new(ToastShell {
@@ -841,7 +841,7 @@ pub fn answer(call: &str, request: &Map) -> Value {
             let Some(held) = apps.get_mut(&id) else {
                 return raised("no_session");
             };
-            // D15: a panic is caught at the boundary, and said.
+            // A panic is caught at the boundary, and said.
             catch_unwind(AssertUnwindSafe(|| step(call, held, request)))
                 .unwrap_or_else(|_| raised("panic"))
         }),

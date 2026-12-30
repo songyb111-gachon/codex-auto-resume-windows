@@ -1,5 +1,5 @@
 """The float's text, character for character: car-machine's JSON writer, `pytext::float_repr` and car-brand's
-`pyfmt::repr` against the reference interpreter's `json.dumps` and `repr` (REVIEW-int5 S1).
+`pyfmt::repr` against the reference interpreter's `json.dumps` and `repr`.
 
 The other leaves diffs re-read every answer with `json.loads` and write it again before comparing, so a float that
 Rust wrote with a digit too few or too many but that reads back as a nearby float was never seen. Here each float

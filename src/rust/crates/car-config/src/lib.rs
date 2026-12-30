@@ -1,4 +1,4 @@
-//! car-config: paths, the product version, the one official codex.exe, and the log (PLAN 1.2 row 4).
+//! car-config: paths, the product version, the one official codex.exe, and the log.
 //!
 //! Replaces `config.py` (without its three settings loaders, which read `settings` and so are car-policy's, cut C2),
 //! `logbook.py` and the package root's `__version__` (a manifest read, `codex::version`). What only the platform can

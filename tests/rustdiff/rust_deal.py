@@ -1,4 +1,4 @@
-"""How rust.yml deals its Rust-core parts and the advanced proxy's parts, and how that deal is refreshed (seat ciopt).
+"""How rust.yml deals its Rust-core parts and the advanced proxy's parts, and how that deal is refreshed.
 
 rust.yml's `rust-core` job runs tests/ with the Rust core in parts, and `rust-proxy` the advanced proxy's GREEN files in
 parts. A part is as long as its files take ON RUST, which is not what they take on Python: the Rust core starts a process
@@ -11,7 +11,7 @@ tests/data/rust_durations.json, which holds only Rust seconds, in three tables:
   `rust_lanes.py --proxy --seconds` writes them.
 
 Never merged into the Python tables: tests/data/durations.json is the Python core's, and the two do not mean the same thing.
-From v0.6.27-beta.3 (seat gate; the maintainer's answer of 2026-12-07) `python_share` hands durations.yml the one part of a Rust
+From v0.6.27-beta.3 `python_share` hands durations.yml the one part of a Rust
 run that is a Python-core measurement: a file every test of which reached no Rust (tests/rustdiff/reach.py: PYTHON or
 CORE-INDEPENDENT, so the Rust core was never asked and the file ran as the Python lane runs it), and the release lane's rest,
 which runs on the Python core. A file any test of which reached Rust, was skipped, or was not recorded is never handed on. A
@@ -380,7 +380,7 @@ def refresh_seconds(paths, counts: dict, path: Path | None = None) -> tuple:
     return True, lines
 
 
-# --- the Python tables' share of a tests run (seat gate, 2026-12-07) -------------------------------------
+# --- the Python tables' share of a tests run -------------------------------------
 
 REACH_FILE = "reach.json"
 # The reach classes of a test that ran no Rust: its file's seconds on a rust-core job are what it takes on the Python core.

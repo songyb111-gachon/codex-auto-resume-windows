@@ -1,4 +1,4 @@
-"""The bridge's diffs' world (seat S5.1a, car-control): a scratch installation, the answers both sides share for what
+"""The bridge's diffs' world (car-control): a scratch installation, the answers both sides share for what
 the machine would say, and the two askers - the reference tag's `controlcli` and car-control through car-harness.
 
 What a quiet bridge command reads is the state, the settings, the store, Codex's files and the vocabulary; what it

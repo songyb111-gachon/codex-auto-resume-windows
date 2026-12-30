@@ -1,4 +1,4 @@
-//! car-codex's readers (S3.2), two ways in:
+//! car-codex's readers, two ways in:
 //!
 //! * `leaves.batch` cases named `codex.*`, `eligibility.*`, `rollout.*`, `workspace.*` and `paths.*` ([`case`]): the
 //!   pure readers and the file readers, one function at a time, as `tests/rustdiff/diffs_codex_*.py` writes them;
@@ -103,7 +103,7 @@ fn cell_of(value: &Value) -> car_codex::sql::Cell {
     }
 }
 
-/// One case of `leaves.batch`: `Some(answer)` where the name is one of this seat's.
+/// One case of `leaves.batch`: `Some(answer)` where this module handles the name.
 pub fn case(name: &str, args: &Args) -> Option<Py<Value>> {
     let os = PlatformOs;
     let kinds_of = |at: usize| set_of(args.get(at));

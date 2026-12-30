@@ -42,7 +42,7 @@ impl ScriptWorld {
                 Value::Bool(last),
             ],
         );
-        // F15: a scripted notice that raises (the reference's notifier failing once), after the call is recorded.
+        // A scripted notice that raises (the reference's notifier failing once), after the call is recorded.
         let answer = self.script.next("notices", Value::Null);
         match raised(&answer) {
             Some(failed) => Err(failed),

@@ -1,4 +1,4 @@
-"""What the courier's diffs share (seat S7.3b): the reference's fakes and the Rust example `advcourier`.
+"""What the courier's diffs share: the reference's fakes and the Rust example `advcourier`.
 
 A family is a script run under the reference tag's own advanced edition (`advref.run` through `advreport.ReportDiff`):
 it asks the tag's courier the question of each case and records the answer; the same cases go to car-adv's example

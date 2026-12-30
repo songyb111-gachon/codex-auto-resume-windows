@@ -7,7 +7,7 @@ categories Cc, Cf, Cs, Co, Cn, Zl, Zp and Zs, a plain space excepted): Rust's `c
 the interpreter's Unicode version decides it. The table is made by the Python the product ships (scripts/build/make_release.py
 PYTHON_VERSION, 3.14.10: Unicode 16.0.0; productpy.py runs this script under it, the file says which Python and
 `unicodedata` made it, and --check refuses a file made by any other) and `diffs_codex_readers.py` asks both sides about every one of the 1,114,112 code points. car-platform
-reads the same table for `repr()` (addremove.display_name's `str()` of a list or a dict, review 4 note 5): the two
+reads the same table for `repr()` (addremove.display_name's `str()` of a list or a dict): the two
 files are one table, written and checked together.
 """
 from __future__ import annotations

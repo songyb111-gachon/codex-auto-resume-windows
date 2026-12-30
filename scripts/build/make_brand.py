@@ -219,7 +219,7 @@ def sections():
     scale.append(("DaySceneWidth", "double", float(brand.SCENE_WIDTH)))
     scale.append(("DaySceneHeight", "double", float(brand.SCENE_HEIGHT)))
     scale.append(("DayMarkLeast", "int", int(brand.MOTIF_LEAST)))
-    # v0.6.24-beta.3 (W2): the day spread wide - its specks' band, the gap past the words, the fade, the ground's tint.
+    # v0.6.24-beta.3: the day spread wide - its specks' band, the gap past the words, the fade, the ground's tint.
     scale.append(("DaySpeckBand", "double", float(brand.SPECK_BAND)))
     scale.append(("DayWideGap", "int", int(brand.WIDE["gap"])))
     scale.append(("DayWideFade", "int", int(brand.WIDE["fade"])))

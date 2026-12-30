@@ -1,4 +1,4 @@
-//! The core proxy's store (seat coreproxy-store, TESTS-RUST-DESIGN 8 row 3a): the Python `Store` a test builds under
+//! The core proxy's store: the Python `Store` a test builds under
 //! CODEX_AR_CORE=rust is a session of car-store's own `Store`, held here across requests, every forwarded method
 //! answered by car-store (tests/rustdiff/coreproxy/store.py is the Python side).
 //!
@@ -10,20 +10,20 @@
 //!   `store::call` answers it (the value, or `{"raised", "message"}`).
 //! * `coreproxy.store.close` {session}: `close()`; the session stays, closed, so a later call meets "Store is closed".
 //! * `coreproxy.store.drop` {sessions}: the Python objects let go.
-//! * `coreproxy.store.guard_enter` {session, kind, guard, ...} and `coreproxy.store.guard_exit` {guard, raised} (seat
-//!   3a2): `submission_guard`, `errand_guard` and `record_guard`, car-store's own, held across requests as the
+//! * `coreproxy.store.guard_enter` {session, kind, guard, ...} and `coreproxy.store.guard_exit` {guard, raised}:
+//!   `submission_guard`, `errand_guard` and `record_guard`, car-store's own, held across requests as the
 //!   reference's SQLite transaction is held across its `with` body. The enter's reply (`permitted`) is written from
 //!   inside car-store's guard; the requests the body makes are served there ([`serve_until`]) until its exit arrives;
 //!   a body that raised is rolled back (car-store's own unwind guard, `session.rs begin`), any other commits.
 //! * `coreproxy.store.legacy_open` {session, home}, `legacy_call` {session, method, args, kwargs}, `legacy_close`
-//!   {session} (seat 3a2): `LegacyStore`, an older watcher's state, as car-store's `LegacyStore` answers it (store.rs
+//!   {session}: `LegacyStore`, an older watcher's state, as car-store's `LegacyStore` answers it (store.rs
 //!   `operate_legacy`); `coreproxy.store.downgrade` {home, target, now}: `downgrade_state` (car-store `downgrade.rs`).
 //! * A plug's own claim ledger (P11: `reserve`, `reserve_detailed`, `reserve_record`, `record_guard`) is asked back:
 //!   `{"ask": "coreproxy.claim_ledger", "args": [ledger, record, now, carried]}`, and the statements it runs on the
 //!   connection it is handed come back as `coreproxy.store.ledger_execute` {statement, parameters}, run on car-store's
 //!   connection under car-store's authorizer while the ask waits.
 //!
-//! The mutation switch (TESTS-RUST-DESIGN 6, "a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
+//! The mutation switch ("a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
 //! forwarded method (or `open`); that method's answer is changed (`fault`) before it is written, and a method the
 //! reference answers None for (WRITES_ONLY) is not run at all. Read here only: this
 //! crate is the dev-only harness, never shipped.

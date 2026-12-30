@@ -4,7 +4,7 @@
 //!
 //! Lines are written as Python's text streams on Windows write them: `\r\n` at each line's end (no `--json` or line is
 //! ever written without one). Text is UTF-8 (the reference writes the console's code page where nothing reconfigured
-//! it; AUDIT-v0628 records the difference).
+//! it).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -282,7 +282,7 @@ impl App {
         };
         // `self.lock_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / ...`, read at construction: where
         // there is no LOCALAPPDATA and no profile `Path.home()` raises RuntimeError, out of every command that builds
-        // an App (portfixc). The folder itself is the watcher's (car-watcher's App).
+        // an App. The folder itself is the watcher's (car-watcher's App).
         if machine
             .env("LOCALAPPDATA")
             .is_none_or(|found| found.is_empty())
@@ -701,7 +701,7 @@ fn cmd_run(machine: &Machine, global: &Global, once: bool, poll: Option<i128>) -
 fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     car_control::lifecycle::cancel_owed_start(&app.paths);
-    // Asked again while the mutex is held and no signal has landed (car-control `StopAsking`, seat stopfix).
+    // Asked again while the mutex is held and no signal has landed (car-control `StopAsking`).
     let (signalled, running) =
         car_control::lifecycle::stop_and_wait(app.host(), app.state_dir(), 40, 0.25);
     if signalled {
@@ -855,7 +855,7 @@ impl StrValue for Value {
     }
 }
 
-/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server` (NU11, NU11-13-DESIGN 1.8): the engine
+/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server`: the engine
 /// was accepted on the second route, which is capped at COMPATIBLE, so only the compatible word and the checks-only form
 /// say it; every other word is as it was.
 fn engine_words(word: Option<&str>, app_server: bool) -> (&'static str, &'static str) {
@@ -1042,7 +1042,7 @@ fn autostart_line(app: &App) -> (bool, String) {
 /// Which part of a sign-in value's command line is missing, in the words the health check says, or None: its program
 /// and the script (or folder) after the program's options, the first missing one named. A Rust installation's value
 /// names its watcher host and its home (`host_command`), not an interpreter and a launcher, so a person reads which of
-/// those is missing (maintainer 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
+/// those is missing; a Python version's value keeps the reference's words.
 fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&'static str> {
     let script = car_platform::cmdline::script_index(argv);
     let mut parts: Vec<&String> = argv.iter().take(1).collect();
@@ -1246,16 +1246,16 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
 
 // ------------------------------------------------------------------------------------------------ install.py
 /// The command line that starts this installation's watcher at sign-in: the Rust host, every word quoted, with the
-/// home (S8.2's finding: v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
+/// home (v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
 pub fn watcher_command(home: &str) -> String {
-    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too (review install2 S2).
+    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too.
     car_platform::startup::host_command(home)
 }
 
 /// The link handler: `"<home>\app\bin\codex-auto-resume-link.exe" "--home" "<home>" "activate" "%1"`, the windowless
-/// program that starts the core with no console window (review install2 note 3: the shell starts a handler plainly,
+/// program that starts the core with no console window (the shell starts a handler plainly,
 /// so the console core named here would open a window for as long as `activate` runs). Where an installation has no
-/// such program, the core itself, as PLAN 6.4 first wrote it.
+/// such program, the core itself.
 pub fn protocol_command(home: &str) -> String {
     let bin = Path::new(home).join("app").join("bin");
     let windowless = bin.join(crate::LINK_PROGRAM);
@@ -1749,7 +1749,7 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
 mod engine_route_words_tests {
     use super::*;
 
-    /// NU11 (NU11-13-DESIGN 1.8): off the second route every word is the reference's; on it only the compatible word and
+    /// off the second route every word is the reference's; on it only the compatible word and
     /// the checks-only form say so, and the words that cannot come from that route are untouched.
     #[test]
     fn the_route_changes_two_forms_and_nothing_else() {
@@ -1846,7 +1846,7 @@ mod autostart_missing_tests {
     }
 
     /// A Rust installation's sign-in value names its watcher host and its home: the health check says which of those
-    /// is missing, never an interpreter or a launcher the installation does not have (maintainer 2026-12-05, seat pyword).
+    /// is missing, never an interpreter or a launcher the installation does not have.
     #[test]
     fn a_rust_value_names_its_program_and_its_home_folder() {
         let value = words(&["C:/h/app/bin/CodexAutoResume.exe", "--home", "C:/h", "run"]);

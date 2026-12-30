@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy4b (proxy completion part 4, the REST families): module functions of the advanced package
+"""Module functions of the advanced package
 a test calls by name, as car-adv's through advserve's `p4b` call (examples/advserve/ops_proxy4b.rs), each with the
 reference's signature. What the reference reads of core's own modules (`pairing._OWN`, `pairing._app_main`,
 `pairing.engine_row`) car-adv asks back here, answered with the test's core as it stands at the ask - so a test's patch
