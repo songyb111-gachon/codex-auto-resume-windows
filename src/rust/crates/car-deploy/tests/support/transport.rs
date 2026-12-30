@@ -245,8 +245,8 @@ exit 0"#,
     if code.is_none() {
         captured.end()
     }
-    assert_eq!(code,Some(0));
-    let [out,err]=Call::streams(&mut captured).unwrap();
-    assert_eq!(out,br#"{"installed":[]}"#);
-    assert!(err.len()<=16*1024*1024);
+    assert_eq!(code, Some(0));
+    let [out, err] = Call::streams(&mut captured).unwrap();
+    assert_eq!(out, br#"{"installed":[]}"#);
+    assert!(err.len() <= 16 * 1024 * 1024);
 }

@@ -158,12 +158,15 @@ impl Folder {
         self.below(child.parent().ok_or(ErrorKind::InvalidInput)?)
     }
 
-    pub fn visible_file(&self, child:&Path)->io::Result<bool>{
-        use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN,FILE_ATTRIBUTE_SYSTEM};
-        let _guard=self.parent(child)?;
-        let file=self.ordinary(child)?;
-        Ok(file.metadata()?.file_attributes() & (FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM).0 ==0
-            && crate::files::open_identity(&file).is_some())
+    pub fn visible_file(&self, child: &Path) -> io::Result<bool> {
+        use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM};
+        let _guard = self.parent(child)?;
+        let file = self.ordinary(child)?;
+        Ok(
+            file.metadata()?.file_attributes() & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM).0
+                == 0
+                && crate::files::open_identity(&file).is_some(),
+        )
     }
 
     pub fn inspect(&self, child: &Path) -> io::Result<Option<Kind>> {
@@ -314,8 +317,37 @@ impl Folder {
             .create_new(true)
             .share_mode(0)
             .open(&temp)?;
-        let identity=crate::files::open_identity(&file).ok_or(ErrorKind::InvalidData)?;
-        Ok(Temporary { file, cleanup: Unpublished{path:temp,identity:Some(identity)}, parent,dest })
+        let identity = crate::files::open_identity(&file).ok_or(ErrorKind::InvalidData)?;
+        Ok(Temporary {
+            file,
+            cleanup: Unpublished {
+                path: temp,
+                identity: Some(identity),
+            },
+            parent,
+            dest,
+        })
+    }
+
+    /// For an optional, time-bound note only. A partial note cannot pass
+    /// the reader's exact comparison. Never open an existing name for writing.
+    pub fn create_note(&self, child: &Path, bytes: &[u8]) -> io::Result<u64> {
+        if bytes.len() > 32 {
+            return Err(ErrorKind::InvalidInput.into());
+        }
+        let _guard = self.parent(child)?;
+        let mut note = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(self.path.join(child))?;
+        note.write_all(bytes)?;
+        note.sync_all()?;
+        drop(note);
+        match self.record(child, 32)? {
+            Some((actual, stamp)) if actual == bytes => Ok(stamp),
+            _ => Err(ErrorKind::InvalidData.into()),
+        }
     }
 
     pub fn publish(&self, child: &Path, bytes: &[u8], replace: bool) -> io::Result<u64> {
@@ -332,13 +364,13 @@ pub struct Temporary {
     dest: PathBuf,
 }
 struct Unpublished {
-    path:PathBuf,
-    identity:Option<(u32,u64)>,
+    path: PathBuf,
+    identity: Option<(u32, u64)>,
 }
 impl Drop for Unpublished {
-    fn drop(&mut self){
-        if self.identity.is_some(){
-            let _=crate::setup::retire_matching(&self.path,None,self.identity);
+    fn drop(&mut self) {
+        if self.identity.is_some() {
+            let _ = crate::setup::retire_matching(&self.path, None, self.identity);
         }
     }
 }
@@ -366,8 +398,8 @@ impl Flushed<'_> {
             file,
         } = self.staged;
         drop(file);
-        let temp=&cleanup.path;
-        if crate::files::regular_identity(temp)!=cleanup.identity {
+        let temp = &cleanup.path;
+        if crate::files::regular_identity(temp) != cleanup.identity {
             return Err(ErrorKind::InvalidData.into());
         }
         if replace {
@@ -375,7 +407,7 @@ impl Flushed<'_> {
         } else {
             crate::files::rename(temp, &dest)?;
         }
-        cleanup.identity=None;
+        cleanup.identity = None;
         let name = dest.file_name().ok_or(ErrorKind::InvalidData)?;
         let written = parent.ordinary(Path::new(name))?;
         let stamp = written.metadata()?.last_write_time();

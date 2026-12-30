@@ -126,10 +126,13 @@ pub(crate) fn retire_ordinary(
     path: &std::path::Path,
     expected: Option<&str>,
 ) -> std::io::Result<Option<[u8; 32]>> {
-    retire_matching(path,expected,None)
+    retire_matching(path, expected, None)
 }
-pub(crate) fn retire_matching(path:&std::path::Path, expected:Option<&str>, id:Option<(u32,u64)>)
--> std::io::Result<Option<[u8;32]>> {
+pub(crate) fn retire_matching(
+    path: &std::path::Path,
+    expected: Option<&str>,
+    id: Option<(u32, u64)>,
+) -> std::io::Result<Option<[u8; 32]>> {
     use std::{
         io::Read,
         os::windows::{
@@ -154,7 +157,7 @@ pub(crate) fn retire_matching(path:&std::path::Path, expected:Option<&str>, id:O
     if !m.is_file() || m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
         return Ok(None);
     }
-    if id.is_some() && crate::files::open_identity(&file)!=id {
+    if id.is_some() && crate::files::open_identity(&file) != id {
         return Err(std::io::ErrorKind::InvalidData.into());
     }
     let mut bytes = [0; 32];

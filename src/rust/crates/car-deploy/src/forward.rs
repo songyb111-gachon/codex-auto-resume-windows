@@ -22,7 +22,7 @@ use std::path::Path;
 include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
-pub use recover::{Resolution,Registration};
+pub use recover::{Registration, Resolution};
 mod inspect;
 mod install;
 mod replace;
@@ -96,6 +96,8 @@ pub enum Recovery {
     RestorePick,
     UndoCopy,
     UndoMigration,
+    /// Keep both copies and the recorded move plan for another attempt.
+    Partial,
     ResolveChild,
     FinishCommit,
 }

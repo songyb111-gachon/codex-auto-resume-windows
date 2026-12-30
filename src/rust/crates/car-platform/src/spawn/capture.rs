@@ -30,15 +30,15 @@ pub struct Captured {
 }
 impl Captured {
     pub fn streams(&self, limit: u32) -> io::Result<[Vec<u8>; 2]> {
-        self.read_pair(limit,true,true)
+        self.read_pair(limit, true, true)
     }
     /// Both handles already drained into separate files. A diagnostic
     /// prefix is enough, but a listing must never be parsed from a prefix.
-    pub fn output(&self,limit:u32,listing:bool)->io::Result<[Vec<u8>;2]>{
-        self.read_pair(limit,listing,false)
+    pub fn output(&self, limit: u32, listing: bool) -> io::Result<[Vec<u8>; 2]> {
+        self.read_pair(limit, listing, false)
     }
-    fn read_pair(&self,limit:u32,stdout:bool,stderr:bool)->io::Result<[Vec<u8>;2]>{
-        let read = |mut file: &File,required:bool| -> io::Result<Vec<u8>> {
+    fn read_pair(&self, limit: u32, stdout: bool, stderr: bool) -> io::Result<[Vec<u8>; 2]> {
+        let read = |mut file: &File, required: bool| -> io::Result<Vec<u8>> {
             file.rewind()?;
             let mut bytes = Vec::new();
             file.take(u64::from(limit) + 1).read_to_end(&mut bytes)?;
@@ -48,7 +48,7 @@ impl Captured {
             bytes.truncate(limit as usize);
             Ok(bytes)
         };
-        Ok([read(&self.files[0],stdout)?, read(&self.files[1],stderr)?])
+        Ok([read(&self.files[0], stdout)?, read(&self.files[1], stderr)?])
     }
 }
 

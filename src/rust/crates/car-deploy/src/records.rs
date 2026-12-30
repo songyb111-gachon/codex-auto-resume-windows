@@ -314,9 +314,18 @@ impl Records for Folder {
             })
     }
     fn write(&self, name: &str, bytes: &[u8], replace: bool) -> Result<u64> {
-        if !PUBLICATIONS.contains(&name) { return Err(Fault::Damaged); }
+        if !PUBLICATIONS.contains(&name) {
+            return Err(Fault::Damaged);
+        }
         let map = |e| Fault::Unreadable(unreadable(e));
-        let temp = self.temporary(Path::new(name)).map_err(map)?;
+        let temp = match self.temporary(Path::new(name)) {
+            // Save-PendingInstall uses CreateNew for this optional note.
+            // A collision cannot authorize removal of the temporary.
+            Err(e) if name == CHOICE && e.kind() == std::io::ErrorKind::AlreadyExists => {
+                return self.create_note(Path::new(name), bytes).map_err(map);
+            }
+            result => result.map_err(map)?,
+        };
         #[cfg(test)]
         crate::points::at("created", name).map_err(Fault::Unreadable)?;
         let staged = temp.flush(bytes).map_err(map)?;
@@ -329,8 +338,8 @@ impl Records for Folder {
     }
 }
 
-// Only these protocol names own a temporary sibling, both at entry and
-// when retrying a failed publication without releasing the installer lock.
+// Only these protocol names own a temporary sibling at entry. Once
+// the store is open, only the writer can retire its own temporary.
 const PUBLICATIONS: &[&str] = &[
     phase::PHASE,
     crate::home::OWNER,

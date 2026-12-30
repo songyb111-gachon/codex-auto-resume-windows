@@ -30,83 +30,92 @@ fn absolute(path: &str) -> bool {
 
 // ConvertFrom-Json refuses case-colliding properties. Never take the
 // first of two spellings as proof that a source belongs to this home.
-fn field<'a>(
-    keys: impl Iterator<Item = &'a car_machine::json::Str>,
-    wanted: &str,
-) -> Option<usize> {
-    let mut found = keys
-        .enumerate()
-        .filter(|(_, k)| k.as_str().is_some_and(|s| s.eq_ignore_ascii_case(wanted)));
-    let (index, _) = found.next()?;
-    found.next().is_none().then_some(index)
-}
-
-// Validate the whole bounded document, including unrelated entries, before
-// a projection can turn an unreadable answer into permission to remove.
-fn unique(value:&car_machine::json::Value)->Option<()>{
-    use car_machine::json::Value;
-    match value{
-        Value::Object(fields)=>{
-            let mut seen=std::collections::BTreeSet::new();
-            for (name,child) in fields.iter(){
-                if !seen.insert(name.as_str()?.to_lowercase()){return None;}
-                unique(child)?;
-            }
+fn distinct<'a>(keys: impl Iterator<Item = &'a car_machine::json::Str>) -> Option<()> {
+    let mut seen = std::collections::BTreeSet::new();
+    for name in keys {
+        if !seen.insert(name.as_str()?.to_lowercase()) {
+            return None;
         }
-        Value::Array(items)=>{for child in items{unique(child)?;}}
-        _=>{}
     }
     Some(())
 }
 
+fn field<'a>(
+    keys: impl Iterator<Item = &'a car_machine::json::Str>,
+    wanted: &str,
+) -> Option<usize> {
+    keys.enumerate()
+        .find(|(_, k)| k.as_str().is_some_and(|s| s.eq_ignore_ascii_case(wanted)))
+        .map(|(index, _)| index)
+}
+
 fn listed(text: &str, plugin: Option<&str>) -> Option<Source> {
     let parsed = car_machine::json::from_slice_bounded(text.as_bytes(), 100).ok()?;
-    unique(&parsed)?;
     let mut top = parsed.into_object().ok()?;
+    distinct(top.keys())?;
     let list = if plugin.is_some() {
         "installed"
     } else {
         "marketplaces"
     };
     let (_, entries) = top.shift_remove_index(field(top.keys(), list)?)?;
+    let mut remaining: Vec<_> = top.into_values().collect();
     let mut found = Source::Absent;
     for item in entries.into_array().ok()? {
+        if plugin.is_none() && found != Source::Absent {
+            remaining.push(item);
+            continue;
+        }
         let mut entry = item.into_object().ok()?;
+        distinct(entry.keys())?;
         let mut take = |name: &str| {
             let index = field(entry.keys(), name)?;
             entry.shift_remove_index(index).map(|(_, v)| v)
         };
         let name = take("name")?.into_text().ok()?;
         let name = name.as_str()?;
-        let Some(plugin) = plugin else {
-            if name.is_empty() {
+        if let Some(plugin) = plugin {
+            if name.trim().is_empty() {
                 return None;
             }
-            if name.eq_ignore_ascii_case(MARKET) {
-                let root = take("root")?.into_text().ok()?;
-                let path = root.as_str().filter(|s| !s.trim().is_empty())?;
-                return Some(Source::Found(path.to_owned()));
+            if name.eq_ignore_ascii_case(plugin) {
+                let market = take("marketplaceName")?.into_text().ok()?;
+                let market = market.as_str().filter(|s| !s.trim().is_empty())?;
+                if market.eq_ignore_ascii_case(MARKET) {
+                    if found != Source::Absent {
+                        return None;
+                    }
+                    let mut fields = take("source")?.into_object().ok()?;
+                    distinct(fields.keys())?;
+                    let (_, path) = fields.shift_remove_index(field(fields.keys(), "path")?)?;
+                    let path = path.into_text().ok()?;
+                    found = Source::Found(path.as_str().filter(|s| absolute(s))?.to_owned());
+                    remaining.extend(fields.into_values());
+                }
             }
-            continue;
-        };
-        if name.trim().is_empty() {
+        } else if name.is_empty() {
             return None;
+        } else if name.eq_ignore_ascii_case(MARKET) {
+            let root = take("root")?.into_text().ok()?;
+            let path = root.as_str().filter(|s| !s.trim().is_empty())?;
+            found = Source::Found(path.to_owned());
         }
-        if !name.eq_ignore_ascii_case(plugin) {
-            continue;
+        remaining.extend(entry.into_values());
+    }
+    // ConvertFrom-Json also rejects collisions outside the projected fields.
+    // Each remaining node is moved once from the size- and depth-limited reply.
+    while let Some(node) = remaining.pop() {
+        match node.into_object() {
+            Ok(object) => {
+                distinct(object.keys())?;
+                remaining.extend(object.into_values());
+            }
+            Err(other) => {
+                if let Ok(array) = other.into_array() {
+                    remaining.extend(array);
+                }
+            }
         }
-        let market = take("marketplaceName")?.into_text().ok()?;
-        let market = market.as_str().filter(|s| !s.trim().is_empty())?;
-        if !market.eq_ignore_ascii_case(MARKET) {
-            continue;
-        }
-        if found != Source::Absent {
-            return None;
-        }
-        let mut fields = take("source")?.into_object().ok()?;
-        let (_, path) = fields.shift_remove_index(field(fields.keys(), "path")?)?;
-        let path = path.into_text().ok()?;
-        found = Source::Found(path.as_str().filter(|s| absolute(s))?.to_owned());
     }
     Some(found)
 }

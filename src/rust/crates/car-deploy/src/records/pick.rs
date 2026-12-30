@@ -114,6 +114,9 @@ impl Pick {
     pub fn installed(&self) -> &str {
         &self.installed
     }
+    pub(super) fn without_state(&self) -> bool {
+        self.form.is_none() && self.change.is_none()
+    }
     pub fn before(&self) -> &[Backup] {
         &self.before
     }

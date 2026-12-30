@@ -178,28 +178,92 @@ fn equal(a: &mut impl Read, b: &mut File, mut left: u64) -> io::Result<()> {
 
 impl Folder {
     /// Check a possibly interrupted copy without materialising a whole member.
-    pub fn check_copy_prefix(&self,src:&Folder,name:&Path,expected:&Evidence)->io::Result<()>{
-        let from=src.ordinary(name)?;
-        let mut to=self.ordinary(name)?;
-        self.check_entry(name,expected)?;
-        let size=to.metadata()?.len();
-        require(size<=from.metadata()?.len())?;
-        equal(&mut from.take(size),&mut to,size)?;
-        self.check_entry(name,expected)
+    pub fn check_copy_prefix(
+        &self,
+        src: &Folder,
+        name: &Path,
+        expected: &Evidence,
+    ) -> io::Result<()> {
+        let from = src.ordinary(name)?;
+        let mut to = self.ordinary(name)?;
+        self.check_entry(name, expected)?;
+        let size = to.metadata()?.len();
+        require(size <= from.metadata()?.len())?;
+        equal(&mut from.take(size), &mut to, size)?;
+        self.check_entry(name, expected)
     }
 
-    pub fn restore_backup(&self,copy:&Path,dest:&Path,saved:&Evidence,current:Option<&Evidence>)->io::Result<()>{
-        require(!saved.directory() && copy.parent()==dest.parent())?;
-        let _pin=self.parent(dest)?;
-        self.check_entry(copy,saved)?;
-        if let Some(now)=current{
+    pub fn restore_backup(
+        &self,
+        copy: &Path,
+        dest: &Path,
+        saved: &Evidence,
+        current: Option<&Evidence>,
+    ) -> io::Result<()> {
+        require(!saved.directory() && copy.parent() == dest.parent())?;
+        let _pin = self.parent(dest)?;
+        self.check_entry(copy, saved)?;
+        if let Some(now) = current {
             require(!now.directory())?;
-            self.check_entry(dest,now)?;
-            crate::files::replace(&self.path.join(copy),&self.path.join(dest))?;
-        }else{
-            rename(&self.path.join(copy),&self.path.join(dest))?;
+            self.check_entry(dest, now)?;
+            crate::files::replace(&self.path.join(copy), &self.path.join(dest))?;
+        } else {
+            rename(&self.path.join(copy), &self.path.join(dest))?;
         }
-        self.check_entry(dest,saved)?;
+        self.check_entry(dest, saved)?;
         require(self.inspect(copy)?.is_none())
+    }
+}
+
+impl Folder {
+    /// Keep the database closed to writers and the backup closed to writers
+    /// and renames. Recheck the pick and its sidecars under those handles.
+    pub fn restore_history(
+        &self,
+        backup: &Path,
+        state: &Path,
+        original: &Evidence,
+        current: &Evidence,
+        eligible: impl Fn() -> bool,
+    ) -> io::Result<()> {
+        use windows::Win32::Storage::FileSystem::FILE_SHARE_DELETE;
+        let _pin = self.parent(state)?;
+        require(state.parent() == backup.parent())?;
+        let mut source = self.ordinary(backup)?;
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(super::FILE_SHARE_READ.0 | FILE_SHARE_DELETE.0)
+            .custom_flags(OPEN)
+            .open(self.path.join(state))?;
+        require(matches!(kind(&held)?, Kind::File(_)))?;
+        self.check_entry(backup, original)?;
+        self.check_entry(state, current)?;
+        require(eligible())?;
+        let size = source.metadata()?.len();
+        require(size <= 4 * 1024 * 1024 * 1024_u64)?;
+        let mut stage = self.temporary(state)?;
+        let copied = io::copy(&mut Read::by_ref(&mut source).take(size), &mut stage.file)?;
+        require(copied == size)?;
+        stage.file.sync_all()?;
+        drop(stage.file);
+        let leaf = stage
+            .cleanup
+            .path
+            .file_name()
+            .ok_or(ErrorKind::InvalidData)?;
+        let staged = Path::new(leaf);
+        let mut written = stage.parent.ordinary(staged)?;
+        require(crate::files::open_identity(&written) == stage.cleanup.identity)?;
+        source.rewind()?;
+        equal(&mut source, &mut written, size)?;
+        drop(written);
+        self.check_entry(backup, original)?;
+        self.check_entry(state, current)?;
+        require(eligible() && regular_identity(&stage.cleanup.path) == stage.cleanup.identity)?;
+        // Unlike ordinary record moves, the destination must stay open to
+        // exclude writers. std retries with FileRenameInfoEx on Windows.
+        std::fs::rename(&stage.cleanup.path, &stage.dest)?;
+        let id = stage.cleanup.identity.take();
+        require(regular_identity(&stage.dest) == id)
     }
 }

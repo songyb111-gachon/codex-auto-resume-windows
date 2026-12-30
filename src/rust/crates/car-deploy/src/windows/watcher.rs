@@ -74,9 +74,11 @@ impl Installation<'_> {
     pub fn watcher_ended(&self, mut query_core: impl FnMut() -> Option<i32>) -> Answer<bool> {
         let deadline = self.clock.now().saturating_add(Duration::from_secs(60));
         for tick in 0..=120 {
-            let scan=self.scan()?;
+            let scan = self.scan()?;
             if scan.occupants(crate::event::Role::Watcher)?.is_empty()
-                && scan.runtime_candidates()?.is_empty() && query_core()==Some(1){
+                && scan.runtime_candidates()?.is_empty()
+                && query_core() == Some(1)
+            {
                 return Ok(true);
             }
             if tick == 120 || self.clock.now() >= deadline {
@@ -95,16 +97,31 @@ impl<'a> Watch<'a> {
     pub(crate) fn stop_needed(&self) -> bool {
         self.seen.any()
     }
-    pub fn stop(self, engine: &mut dyn Engine, out: &mut dyn Output)
-        -> Result<Handover<'a>, StopFailure<'a>> {
-        let mut hand=Handover{home:self.site.proof, was_running:self.was_running,
-            finishing:false, restart:self.upgrade && self.running};
-        match self.request_stop(engine,out) {
-            Ok(finishing)=>{hand.finishing=finishing;hand.restart &= !finishing;Ok(hand)}
-            Err(error)=>Err(StopFailure{error,hand,site:self.site})
+    pub fn stop(
+        self,
+        engine: &mut dyn Engine,
+        out: &mut dyn Output,
+    ) -> Result<Handover<'a>, StopFailure<'a>> {
+        let mut hand = Handover {
+            home: self.site.proof,
+            was_running: self.was_running,
+            finishing: false,
+            restart: self.upgrade && self.running,
+        };
+        match self.request_stop(engine, out) {
+            Ok(finishing) => {
+                hand.finishing = finishing;
+                hand.restart &= !finishing;
+                Ok(hand)
+            }
+            Err(error) => Err(StopFailure {
+                error,
+                hand,
+                site: self.site,
+            }),
         }
     }
-    fn request_stop(&self, engine:&mut dyn Engine,out:&mut dyn Output)->Answer<bool>{
+    fn request_stop(&self, engine: &mut dyn Engine, out: &mut dyn Output) -> Answer<bool> {
         let site = self.site;
         let mut finishing = false;
         if self.seen.any() {
@@ -140,23 +157,41 @@ impl<'a> Watch<'a> {
     }
 }
 
-pub struct StopFailure<'a>{
-    pub error:Unreadable,
-    hand:Handover<'a>,
-    site:&'a Installation<'a>,
+pub struct StopFailure<'a> {
+    pub error: Unreadable,
+    hand: Handover<'a>,
+    site: &'a Installation<'a>,
 }
-impl std::fmt::Debug for StopFailure<'_>{
-    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{self.error.fmt(f)}
+impl std::fmt::Debug for StopFailure<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.error.fmt(f)
+    }
 }
-impl StopFailure<'_>{
-    pub fn settle(mut self, version:&str,skip:bool,engine:&mut dyn Engine,out:&mut dyn Output)->Unreadable{
-        if self.hand.restart{
-            match self.site.candidates(){
-                Ok(seen) if !seen.any() && engine.run(EngineSource::Installed(self.site.proof),RoleCall::WatcherRunning,out)==Ok(1)=>{
-                    self.hand.on_failure(||version.into(),skip,engine,out);
+impl StopFailure<'_> {
+    pub fn settle(
+        mut self,
+        version: &str,
+        skip: bool,
+        engine: &mut dyn Engine,
+        out: &mut dyn Output,
+    ) -> Unreadable {
+        if self.hand.restart {
+            match self.site.candidates() {
+                Ok(seen)
+                    if !seen.any()
+                        && engine.run(
+                            EngineSource::Installed(self.site.proof),
+                            RoleCall::WatcherRunning,
+                            out,
+                        ) == Ok(1) =>
+                {
+                    self.hand.on_failure(|| version.into(), skip, engine, out);
                 }
-                Ok(seen) if seen.host=>say(out,Message::PreviousRunning),
-                _=>{say(out,Message::RestartFailed); say(out,Message::StartAtSignIn);}
+                Ok(seen) if seen.host => say(out, Message::PreviousRunning),
+                _ => {
+                    say(out, Message::RestartFailed);
+                    say(out, Message::StartAtSignIn);
+                }
             }
         }
         self.error
@@ -170,8 +205,13 @@ pub struct Handover<'a> {
     restart: bool,
 }
 impl<'a> Handover<'a> {
-    pub(crate) fn resumed(home:&'a VerifiedHome<'a>, was_running:bool,finishing:bool)->Self{
-        Self{home,was_running,finishing,restart:false}
+    pub(crate) fn resumed(home: &'a VerifiedHome<'a>, was_running: bool, finishing: bool) -> Self {
+        Self {
+            home,
+            was_running,
+            finishing,
+            restart: false,
+        }
     }
     pub fn was_running(&self) -> bool {
         self.was_running

@@ -26,10 +26,10 @@ fn seed(fresh: bool) -> Scratch {
     prepare(&s, if fresh { "first" } else { "update" });
     if !fresh {
         extras(&s);
-        for name in REQUIRED[2..4].iter().chain(WATCHER.iter()){
-            s.put(&format!(r"home\{name}"),"old");
+        for name in REQUIRED[2..4].iter().chain(WATCHER.iter()) {
+            s.put(&format!(r"home\{name}"), "old");
         }
-        s.put(r"home\app\src\codex_auto_resume\__init__.py","old");
+        s.put(r"home\app\src\codex_auto_resume\__init__.py", "old");
         s.put(r"home\accounts\scratch", b"test");
         s.put(
             &format!(r"home\app\src\{ADVANCED_PACKAGE}\__init__.py"),
@@ -97,8 +97,8 @@ fn worker() {
     let cut: usize = fields.next().unwrap().parse().unwrap();
     let fresh: bool = fields.next().unwrap().parse().unwrap();
     let name = fields.next().unwrap();
-    let again=fields.collect::<Vec<_>>().join(" ");
-    let recovering=!again.is_empty();
+    let again = fields.collect::<Vec<_>>().join(" ");
+    let recovering = !again.is_empty();
     assert!(
         name.strip_prefix("car-deploy-")
             .unwrap()
@@ -115,7 +115,7 @@ fn worker() {
     let _guard = crate::points::observe(move |action, name| {
         let current = next;
         next += 1;
-        if (!recovering && current==cut) || (recovering && format!("{action}:{name}")==again){
+        if (!recovering && current == cut) || (recovering && format!("{action}:{name}") == again) {
             let mut file = fs::File::create_new(&signal).unwrap();
             write!(file, "{action}:{name}").unwrap();
             file.sync_all().unwrap();
@@ -126,7 +126,7 @@ fn worker() {
         Ok(())
     });
     if recovering {
-        recover::recovered(&s,fresh);
+        recover::recovered(&s, fresh);
         panic!("missed recovery cut");
     }
     panic!(
@@ -137,10 +137,12 @@ fn worker() {
 
 fn stop_at(s: &Scratch, fresh: bool, index: usize, expected: &str) {
     let signal = s.path("paused");
-    let second=if signal.exists(){
+    let second = if signal.exists() {
         fs::remove_file(&signal).unwrap();
         expected
-    }else{""};
+    } else {
+        ""
+    };
     let name = s.0.file_name().unwrap().to_str().unwrap();
     let lock = s.lock();
     drop(lock.enter(|_| Ok(())).unwrap());
@@ -235,11 +237,30 @@ fn intact(s: &Scratch, fresh: bool) {
     }
 }
 
-#[path="recover.rs"]
+#[path = "older.rs"]
+mod older;
+#[path = "recover.rs"]
 mod recover;
 fn restart(s: &Scratch, fresh: bool) {
     let before = collect(&s.path("home"));
-    let mut case = Case::default();
+    // Retain the refusal checks for the forward-only entry. Every retry that can
+    // proceed immediately now also enters through the recovery gate.
+    let retry = fs::read(mapped(s, "home", PHASE)).ok().is_none_or(|bytes| {
+        let p = Coordinator::read(&bytes).unwrap().progress;
+        p.phase == Phase::Verified
+            || (p.phase == Phase::Complete && p.checkpoint == Checkpoint::Completed)
+    });
+    let settled = fs::read(mapped(s, "home", PHASE))
+        .ok()
+        .is_some_and(|bytes| {
+            let p = Coordinator::read(&bytes).unwrap().progress;
+            p.phase == Phase::Complete && p.checkpoint == Checkpoint::Completed
+        });
+    let mut case = Case {
+        recover: retry,
+        running: 1,
+        ..Default::default()
+    };
     let answer = case.run_install(s, flags(fresh), false);
     if let Err(stop) = answer {
         assert_eq!(stop.code, 1);
@@ -276,6 +297,16 @@ fn restart(s: &Scratch, fresh: bool) {
         assert!(case.calls.is_empty());
         assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
     } else {
+        recover::consistent(s, fresh, false);
+        if settled {
+            assert!(
+                !case
+                    .calls
+                    .iter()
+                    .any(|role| matches!(role, Role::Setup { .. }))
+            );
+            case.run_install(s, flags(fresh), false).unwrap();
+        }
         assert!(!mapped(s, "home", PHASE).exists());
         assert_eq!(fs::read(mapped(s, "home", MANIFEST)).unwrap(), NEW);
         if !fresh {
@@ -289,9 +320,9 @@ fn restart(s: &Scratch, fresh: bool) {
         }
     }
     intact(s, fresh);
-    if mapped(s,"home",PHASE).exists(){
-        s.put(&format!(r"payload\{MANIFEST}"),NEW);
-        recover::recovered(s,fresh);
+    if mapped(s, "home", PHASE).exists() {
+        s.put(&format!(r"payload\{MANIFEST}"), NEW);
+        recover::recovered(s, fresh);
     }
 }
 
@@ -320,7 +351,7 @@ fn cuts_are_observable() {
 
 #[test]
 fn restart_at_every_publication_and_operation() {
-    for fresh in [false, true] {
+    for fresh in [true, false] {
         let events = trace(fresh);
         for (i, event) in events.iter().enumerate() {
             if i % 20 == 0 {

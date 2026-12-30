@@ -28,7 +28,10 @@ pub(super) fn edition(root: &Folder) -> Answer<Edition> {
     )
 }
 pub(super) fn version(root: &Folder) -> Option<String> {
-    let (bytes, _) = root.read(records::MANIFEST, 1024 * 1024).ok()??;
+    manifest_version(root, records::MANIFEST)
+}
+pub(super) fn manifest_version(root: &Folder, name: &str) -> Option<String> {
+    let (bytes, _) = root.read(name, 1024 * 1024).ok()??;
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
     let mut fields = car_machine::json::from_slice_bounded(bytes, 100)
         .ok()?

@@ -1,116 +1,176 @@
-//! Published reader versions and their installer protocols (install.ps1 2020?2103).
+//! Published reader versions and their installer protocols (install.ps1 2020-2103).
 use super::*;
-type Key=[u32;5];
-fn key(word:&str)->Result<Key>{
-    fn number(s:&str)->Result<u32>{
-        require((1..=6).contains(&s.len()) && s.bytes().all(|b|b.is_ascii_digit()))?;
-        s.parse().map_err(|_|Fault::Damaged.into())
+type Key = [u32; 5];
+fn key(word: &str) -> Result<Key> {
+    fn number(s: &str) -> Result<u32> {
+        require((1..=6).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()))?;
+        s.parse().map_err(|_| Fault::Damaged.into())
     }
-    let (main,stage)=word.split_once('-').map_or((word,None),|(v,s)|(v,Some(s)));
-    let mut fields=main.split('.');
-    let mut next=||number(fields.next().unwrap_or_default());
-    let mut parts=[next()?,next()?,next()?,2,0];
+    let (main, stage) = word
+        .split_once('-')
+        .map_or((word, None), |(v, s)| (v, Some(s)));
+    let mut fields = main.split('.');
+    let mut next = || number(fields.next().unwrap_or_default());
+    let mut parts = [next()?, next()?, next()?, 2, 0];
     require(fields.next().is_none())?;
-    if let Some(stage)=stage{
-        let (name,n)=match stage.split_once('.') {
-            Some((name,digits))=>{
-                let n=number(digits)?;
+    if let Some(stage) = stage {
+        let (channel, n) = match stage.split_once('.') {
+            Some((name, digits)) => {
+                let n = number(digits)?;
                 require((2..=999).contains(&n) && !digits.starts_with('0'))?;
-                (name,n)
+                (name, n)
             }
-            None=>(stage,1)
+            None => (stage, 1),
         };
-        parts[3]=match name{"alpha"=>0,"beta"=>1,_=>return Err(Fault::Damaged.into())};
-        parts[4]=n;
+        parts[3] = match channel {
+            "alpha" => 0,
+            "beta" => 1,
+            _ => return Err(Fault::Damaged.into()),
+        };
+        parts[4] = n;
     }
     Ok(parts)
 }
 
-pub(super) fn schema(version:&str)->Result<u8>{
-    let v=key(version)?;
-    for (since,form) in [("0.6.16-beta",5),("0.6.15",4),("0.6.15-beta",5),("0.6.11-beta",4),("0.6.0",3)]{
-        if v>=key(since)?{return Ok(form)}
+pub(super) fn schema(version: &str) -> Result<u8> {
+    let v = key(version)?;
+    for (since, form) in [
+        ("0.6.16-beta", 5),
+        ("0.6.15", 4),
+        ("0.6.15-beta", 5),
+        ("0.6.11-beta", 4),
+        ("0.6.0", 3),
+    ] {
+        if v >= key(since)? {
+            return Ok(form);
+        }
     }
     Ok(2)
 }
-pub(super) fn reads_settings(version:&str)->Result<bool>{
+pub(super) fn reads_settings(version: &str) -> Result<bool> {
     // All versions with the compatibility mark read form 7 or newer.
-    Ok(key(version)?>=key("0.6.17")?)
+    Ok(key(version)? >= key("0.6.17")?)
 }
 
-pub(super) fn register(site:&Installation<'_>,version:&str,running:bool,skip:bool,worker:&mut dyn Worker,out:&mut dyn Output)->Result<i32>{
-    let role=Role::Setup{keep:windows::keep_state(version),skip_startup:skip,
-        stopped:!running && key(version)?>=key("0.6.16")?,from:None};
-    let code=worker.run(Source::Installed(site.proof),role,out)?;
+pub(super) fn register(
+    site: &Installation<'_>,
+    version: &str,
+    running: bool,
+    skip: bool,
+    worker: &mut dyn Worker,
+    out: &mut dyn Output,
+) -> Result<i32> {
+    let role = Role::Setup {
+        keep: windows::keep_state(version),
+        skip_startup: skip,
+        stopped: !running && key(version)? >= key("0.6.16")?,
+        from: None,
+    };
+    let code = worker.run(Source::Installed(site.proof), role, out)?;
     #[cfg(test)]
-    crate::points::at("old setup","exit")?;
-    if !matches!(code,0|2){
-        say(out,M::RegistrationFailed);
-        if running{say(out,M::OldWatcherStopped);}
-        say(out,M::InstallOldAgain);
-        return Err(Unreadable::Changed.into())
+    crate::points::at("old setup", "exit")?;
+    if !matches!(code, 0 | 2) {
+        say(out, M::RegistrationFailed);
+        if running {
+            say(out, M::OldWatcherStopped);
+        }
+        say(out, M::InstallOldAgain);
+        return Err(Unreadable::Changed.into());
     }
-    say(out,M::RegisteredAgain);
-    if running{
-        if code==0{say(out,M::StartedAgain);}
-        else{say(out,M::RestartUnconfirmed);say(out,M::StartAtSignIn);}
+    say(out, M::RegisteredAgain);
+    if running {
+        if code == 0 {
+            say(out, M::StartedAgain);
+        } else {
+            say(out, M::RestartUnconfirmed);
+            say(out, M::StartAtSignIn);
+        }
     }
     Ok(code)
 }
 
 #[derive(Default)]
-struct Conversion{
-    line:Option<String>,
-    duplicate:bool,
+struct Conversion {
+    line: Option<String>,
+    duplicate: bool,
 }
 impl Output for Conversion {
-    fn emit(&mut self,event:Event)->Answer<()>{
-        if let Event::Line(line)=event && let Some(text)=line.text.trim_start().strip_prefix("downgrade: "){
-            self.duplicate|=self.line.replace(text.chars().take(100).collect()).is_some() || text.len()>100;
+    fn emit(&mut self, event: Event) -> Answer<()> {
+        if let Event::Line(line) = event
+            && let Some(text) = line.text.trim_start().strip_prefix("downgrade: ")
+        {
+            self.duplicate |= self
+                .line
+                .replace(text.chars().take(100).collect())
+                .is_some()
+                || text.len() > 100;
         }
         Ok(())
     }
 }
-impl Conversion{
-    fn success(&self)->bool{
-        if self.duplicate{return false;}
-        match self.line.as_deref(){
-            Some("nothing")=>true,
-            Some(text)=>{
-                let fields:Vec<_>=text.split(' ').collect();
-                fields.len()==6 && fields[0]=="converted" && matches!(fields[5],"0"|"1") &&
-                fields[1..5].iter().all(|n|(1..=9).contains(&n.len()) && n.bytes().all(|b|b.is_ascii_digit()))
+impl Conversion {
+    fn success(&self) -> bool {
+        if self.duplicate {
+            return false;
+        }
+        match self.line.as_deref() {
+            Some("nothing") => true,
+            Some(text) => {
+                let fields: Vec<_> = text.split(' ').collect();
+                fields.len() == 6
+                    && fields[0] == "converted"
+                    && matches!(fields[5], "0" | "1")
+                    && fields[1..5].iter().all(|n| {
+                        (1..=9).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_digit())
+                    })
             }
-            _=>false,
+            _ => false,
         }
     }
 }
 
-impl Run<'_>{
-    pub(super) fn convert(&self,worker:&mut dyn Worker,out:&mut dyn Output)->Result<()>{
-        let name=Path::new(STATE);
-        match self.home.inspect(name)?{
-            None|Some(Kind::File(0))=>return Ok(()),
-            Some(Kind::File(_))=>{}
-            _=>return Err(Fault::Damaged.into())
+impl Run<'_> {
+    pub(super) fn convert(&self, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+        let name = Path::new(STATE);
+        match self.home.inspect(name)? {
+            None | Some(Kind::File(0)) => return Ok(()),
+            Some(Kind::File(_)) => {}
+            _ => return Err(Fault::Damaged.into()),
         }
-        let version=&self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
-        let target=schema(version)?;
-        let form=||->Result<u8>{
-            let (bytes,size)=Records::prefix(self.home,name)?;
-            Ok(records::state::Header::read(&bytes,size,false)?.form)
+        let version = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
+        let target = schema(version)?;
+        let form = || -> Result<u8> {
+            let (bytes, size) = Records::prefix(self.home, name)?;
+            Ok(records::state::Header::read(&bytes, size, false)?.form)
         };
-        if form()?<=target{return Ok(())}
-        let mut capture=Conversion::default();
-        let result=worker.run(Source::Installed(self.site.proof),Role::Convert{schema:target},&mut capture);
-        if result!=Ok(0)||!capture.success()||form()?>target{
-            let held=result==Ok(3)&&capture.line.as_deref()==Some("watcher-running");
-            say(out,if held{M::ConversionHeld}else{M::ConversionFailed});
-            say(out,M::OldReaderRefuses);
-            say(out,M::KeepNewState);
+        if form()? <= target {
+            return Ok(());
+        }
+        require(
+            home::payload(self.home)?
+                && inspect::version(self.home).as_ref() == Some(&self.target.version),
+        )?;
+        let mut capture = Conversion::default();
+        let result = worker.run(
+            Source::Installed(self.site.proof),
+            Role::Convert { schema: target },
+            &mut capture,
+        );
+        if result != Ok(0) || !capture.success() || form()? > target {
+            let held = result == Ok(3) && capture.line.as_deref() == Some("watcher-running");
+            say(
+                out,
+                if held {
+                    M::ConversionHeld
+                } else {
+                    M::ConversionFailed
+                },
+            );
+            say(out, M::OldReaderRefuses);
+            say(out, M::KeepNewState);
             return Err(Unreadable::Changed.into());
         }
-        say(out,M::Converted(crate::output::Version(version)));
+        say(out, M::Converted(crate::output::Version(version)));
         Ok(())
     }
 }

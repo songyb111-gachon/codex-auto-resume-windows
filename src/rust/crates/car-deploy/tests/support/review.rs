@@ -82,7 +82,11 @@ fn publication_retries_after_a_cut_even_with_the_same_store() {
     fs::remove_file(tmp.path(&temp)).unwrap();
     for cut in 0..=expected.len() {
         tmp.put(PENDING, "standard stopped off 1");
-        let failed=folder.temporary(Path::new(PENDING)).unwrap().flush(&expected[..cut]).unwrap();
+        let failed = folder
+            .temporary(Path::new(PENDING))
+            .unwrap()
+            .flush(&expected[..cut])
+            .unwrap();
         assert!(tmp.path(&temp).exists());
         drop(failed);
         store.save(&next, Choice::Set).unwrap();
@@ -299,4 +303,26 @@ fn future_records_can_add_fields_but_cannot_repeat_even_an_escaped_key() {
     ] {
         assert_eq!(Journal::read(bytes, "home"), Err(Fault::Damaged));
     }
+}
+
+#[test]
+fn an_occupied_choice_temporary_does_not_erase_the_provisional_answer() {
+    let tmp = Scratch::new();
+    tmp.put(OWNER, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let store = Store::new(&proof, &folder).unwrap();
+    let foreign = format!("{CHOICE}.writing");
+    tmp.put(&foreign, "unrelated");
+    let first = Pending::new(Origin::First, false, true, "1.2", None);
+    store.save(&first, Choice::Set).unwrap();
+    assert_eq!(fs::read(tmp.path(&foreign)).unwrap(), b"unrelated");
+    assert_eq!(
+        pending(&folder, ""),
+        Ok(State::Interrupted(first, Some(Choice::Set)))
+    );
 }

@@ -93,68 +93,76 @@ impl Run<'_> {
         self.done(RootsReplacing, io.out)?;
         let result = self.setup(io.worker, io.out)?;
 
-        self.commit(result,cli.as_ref(),watcher,closed,io)
+        self.commit(result, cli.as_ref(), watcher, closed, io)
     }
 
-    pub(super) fn commit(&mut self,result:SetupResult,cli:Option<&crate::plugin::Cli>,
-        watcher:&Handover<'_>,closed:&mut Closed<'_>,io:&mut Services<'_,impl Environment,impl Transport>)->Result<Success>{
-        if self.record.progress.phase==SetupAccepted {
-        self.record.progress.deletion_due = matches!(
-            self.intent().operation,
-            Operation::ToStandard {
-                delete_accounts: true
+    pub(super) fn commit(
+        &mut self,
+        result: SetupResult,
+        cli: Option<&crate::plugin::Cli>,
+        watcher: &Handover<'_>,
+        closed: &mut Closed<'_>,
+        io: &mut Services<'_, impl Environment, impl Transport>,
+    ) -> Result<Success> {
+        if self.record.progress.phase == SetupAccepted {
+            self.record.progress.deletion_due = matches!(
+                self.intent().operation,
+                Operation::ToStandard {
+                    delete_accounts: true
+                }
+            );
+            self.record.progress.owed_start = watcher.need_start(self.keep());
+            self.begin(Committing, io.out)?;
+        }
+        if self.record.progress.phase == Committing
+            && self.record.progress.checkpoint == Checkpoint::Intent
+        {
+            if self.record.progress.cleanup_due {
+                self.cleanup(io.out)?;
+                self.record.progress.cleanup_due = false;
+                self.record.progress.migration = Default::default();
+                self.store.checkpoint(&self.record)?;
             }
-        );
-        self.record.progress.owed_start = watcher.need_start(self.keep());
-        self.begin(Committing, io.out)?;
-        }
-        if self.record.progress.phase==Committing && self.record.progress.checkpoint==Checkpoint::Intent {
-        if self.record.progress.cleanup_due{
-        self.cleanup(io.out)?;
-        self.record.progress.cleanup_due = false;
-        self.record.progress.migration = Default::default();
-        self.store.checkpoint(&self.record)?;
-        }
-        if self.record.progress.deletion_due {
-            self.remove_accounts(io.out);
+            if self.record.progress.deletion_due {
+                self.remove_accounts(io.out);
+                #[cfg(test)]
+                crate::points::at("deleted", "accounts")?;
+                self.record.progress.deletion_due = false;
+                self.store.checkpoint(&self.record)?;
+            } else if self.request.warn_accounts() {
+                say(io.out, M::AccountsKept);
+            }
+            let pending = Pending::new(
+                Origin::Existing(self.target.edition),
+                self.record.progress.owed_start,
+                self.intent().skip_startup,
+                &self.target.version,
+                None,
+            );
+            self.store.save(&pending, Choice::Set)?;
+            if self.record.progress.registration_due {
+                self.register(cli, io)?;
+                self.record.progress.registration_due = false;
+            }
+            let _ = Records::retire(self.home, "watcher-launcher.py");
             #[cfg(test)]
-            crate::points::at("deleted", "accounts")?;
-            self.record.progress.deletion_due = false;
-            self.store.checkpoint(&self.record)?;
-        } else if self.request.warn_accounts() {
-            say(io.out, M::AccountsKept);
-        }
-        let pending = Pending::new(
-            Origin::Existing(self.target.edition),
-            self.record.progress.owed_start,
-            self.intent().skip_startup,
-            &self.target.version,
-            None,
-        );
-        self.store.save(&pending, Choice::Set)?;
-        if self.record.progress.registration_due {
-            self.register(cli, io)?;
-            self.record.progress.registration_due = false;
-        }
-        let _ = Records::retire(self.home, "watcher-launcher.py");
-        #[cfg(test)]
-        crate::points::at("settled", "plugin")?;
-        self.store.forget_notes();
-        self.store.retire_pick()?;
-        if !self.first_here {
-            let runtimes = Path::new("runtimes");
-            if let Ok(proof) = self.home.evidence(runtimes) {
-                say(
-                    io.out,
-                    if self.retire_tree(runtimes, &proof).is_ok() {
-                        M::RuntimesRemoved
-                    } else {
-                        M::RuntimeInUse
-                    },
-                );
+            crate::points::at("settled", "plugin")?;
+            self.store.forget_notes();
+            self.store.retire_pick()?;
+            if !self.first_here {
+                let runtimes = Path::new("runtimes");
+                if let Ok(proof) = self.home.evidence(runtimes) {
+                    say(
+                        io.out,
+                        if self.retire_tree(runtimes, &proof).is_ok() {
+                            M::RuntimesRemoved
+                        } else {
+                            M::RuntimeInUse
+                        },
+                    );
+                }
             }
-        }
-        self.done(Committing, io.out)?;
+            self.done(Committing, io.out)?;
         }
         self.check(result, watcher, closed, io)
     }
@@ -176,6 +184,9 @@ impl Run<'_> {
         let child = match worker.start_setup(self.site.proof, role)? {
             Launch::Started(child) => child,
             Launch::Refused(code) => {
+                // Only a definite refusal can disprove the durable launch intent.
+                self.record.progress.conversion_possible = false;
+                self.store.checkpoint(&self.record)?;
                 lines(
                     out,
                     [
@@ -289,10 +300,15 @@ impl Run<'_> {
         closed: &mut Closed<'_>,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
-        let checking=self.record.progress.phase==Committing ||
-            (self.record.progress.phase==Checking && self.record.progress.checkpoint==Checkpoint::Intent);
-        if checking{self.begin(Checking, io.out)?;}
-        if checking {self.shortcut(io.worker, io.out);}
+        let checking = self.record.progress.phase == Committing
+            || (self.record.progress.phase == Checking
+                && self.record.progress.checkpoint == Checkpoint::Intent);
+        if checking {
+            self.begin(Checking, io.out)?;
+        }
+        if checking {
+            self.shortcut(io.worker, io.out);
+        }
         #[cfg(test)]
         crate::points::at("shortcut", "")?;
         say(io.out, M::Check);
@@ -328,7 +344,9 @@ impl Run<'_> {
             return Err(failed(io.out, F::Problems));
         }
         self.record.progress.owed_start = owed;
-        if checking {self.done(Checking, io.out)?;}
+        if checking {
+            self.done(Checking, io.out)?;
+        }
         let revision = if matches!(self.intent().operation, Operation::Repair(_)) {
             Revision::Repair
         } else {
@@ -342,17 +360,20 @@ impl Run<'_> {
                     confirmed: matches!(status, Watcher::Running),
                 }
             };
-        let completed=self.record.progress.phase==Complete && self.record.progress.checkpoint==Checkpoint::Completed;
-        if !completed{self.begin(Complete, io.out)?;}
+        let completed = self.record.progress.phase == Complete
+            && self.record.progress.checkpoint == Checkpoint::Completed;
+        if !completed {
+            self.begin(Complete, io.out)?;
+        }
         let outcome = Outcome::Installed(success, problem.as_deref().map(Detail));
         lines(io.out, outcome.last().into_iter().map(M::line));
         if !completed {
-        if !self.store.complete(owed)? {
-            say(io.out, M::TagLeft);
-        }
-        self.record.progress.pending = owed;
-        self.record.progress.tagged = file(self.home, records::TAG)?;
-        self.done(Complete, io.out)?;
+            if !self.store.complete(owed)? {
+                say(io.out, M::TagLeft);
+            }
+            self.record.progress.pending = owed;
+            self.record.progress.tagged = file(self.home, records::TAG)?;
+            self.done(Complete, io.out)?;
         }
         self.store.finish()?;
         Ok(success)
