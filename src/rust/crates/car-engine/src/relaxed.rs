@@ -529,6 +529,8 @@ fn step_of(steps: &[i64], parent: Option<&Row>) -> Py<i64> {
     let len = steps.len() as i64;
     let index = index.min(len - 1);
     let index = if index < 0 { index + len } else { index };
-    let step = usize::try_from(index).ok().and_then(|at| steps.get(at));
-    step.copied().ok_or(FaultKind::OutOfBounds.class())
+    match usize::try_from(index) {
+        Ok(at) => Ok(steps[at]),
+        Err(_) => Err(FaultKind::OutOfBounds.class()),
+    }
 }

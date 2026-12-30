@@ -30,7 +30,7 @@ standard	car-codex	1246	255	298	39	48	10	15	65	25	8	192	3	0	0
 standard	car-config	27	0	3	1	4	0	0	6	10	7	2	0	0	0
 standard	car-control	1345	207	224	49	10	80	5	49	41	20	122	0	24	0
 standard	car-deploy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-standard	car-engine	674	171	100	59	254	0	15	39	5	165	29	1	36	0
+standard	car-engine	647	158	100	39	254	0	9	32	4	125	29	1	36	0
 standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0
 standard	car-installer	14	0	14	0	0	0	0	0	0	0	2	0	2	0
 standard	car-legacy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
