@@ -458,17 +458,17 @@ fn marked(db: &Connection, id: &str, marker: &str) -> Result<Vec<Map>> {
         query,
         &[Param::Text(id), Param::Text(marker)],
         |row| -> Result<bool> {
-            if let Some((mut one, repeated)) = payload::marker_evidence(&row.dict(), marker)? {
+            let held = payload::EvidenceRow::of_map(&row.dict());
+            if let Some((mut one, repeated)) = held.checked(marker)? {
                 // As the source itself reads it (queue.rs): the answer's number is a place in a list, and says nothing about
                 // whether the turn's first message is there.
                 if let sql::Cell::Real(_) = row.get("rollout_ordinal") {
-                    let unset = row.get("first_unset").truthy();
-                    one.insert("first_unset".into(), Value::Bool(unset));
+                    one.first_unset = held.first_unset;
                 }
                 if repeated && rows.is_empty() {
-                    rows.push(one.clone());
+                    rows.push(one.to_map());
                 }
-                rows.push(one);
+                rows.push(one.to_map());
             }
             Ok(rows.len() < 2)
         },

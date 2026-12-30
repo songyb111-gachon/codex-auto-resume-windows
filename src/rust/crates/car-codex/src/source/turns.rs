@@ -3,6 +3,14 @@
 use super::*;
 use projections::Projection;
 
+/// The number a `count(*)` answered.
+fn count_of(row: Option<&Row>) -> Option<i64> {
+    match row?.at(0) {
+        Cell::Int(count) => Some(*count),
+        _ => None,
+    }
+}
+
 impl LocalSource {
     /// `stalled_turns(since, quiet_seconds, now)`: conversations whose latest turn is still in progress and recorded
     /// nothing new for `quiet_seconds` (v0.6.11, a needs-you notice): lifecycle columns and its newest item's time,
@@ -13,6 +21,16 @@ impl LocalSource {
         quiet_seconds: &Value,
         now: &Value,
     ) -> Result<Vec<Map>> {
+        let found = self.stalled_turns_typed(since, quiet_seconds, now)?;
+        Ok(maps(found, Stalled::to_map))
+    }
+
+    pub fn stalled_turns_typed(
+        &self,
+        since: &Value,
+        quiet_seconds: &Value,
+        now: &Value,
+    ) -> Result<Vec<Stalled>> {
         let quiet_ok = whole(quiet_seconds).is_some_and(|seconds| seconds > 0);
         if !epoch(since)? || !pyval::is_int(quiet_seconds) || !quiet_ok {
             return Err(Error::source("Invalid stall window"));
@@ -75,12 +93,13 @@ impl LocalSource {
                 };
             if let Some(owner) = owner
                 && why.is_none()
+                && let Some(moved) = Number::decode(&moved)
             {
-                found.push(obj(vec![
-                    ("thread_id", Value::from(owner.as_str())),
-                    ("turn_id", Value::from(turn)),
-                    ("moved_at", moved),
-                ]));
+                found.push(Stalled {
+                    thread: owner,
+                    turn: turn.to_owned(),
+                    moved,
+                });
             }
         }
         Ok(found)
@@ -90,6 +109,16 @@ impl LocalSource {
     /// assistant message, command, file change or tool call in *that* turn, never a later one; a user message in it
     /// that is not ours is a person.
     pub fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Result<Map> {
+        let found = self.turn_observation_typed(thread_id, turn_id, marker)?;
+        Ok(Observation::to_map(found.as_ref()))
+    }
+
+    pub fn turn_observation_typed(
+        &self,
+        thread_id: &str,
+        turn_id: &str,
+        marker: &str,
+    ) -> Result<Option<Observation>> {
         let chain = self.following(thread_id, marker)?;
         if !is_uuid(turn_id) {
             return Err(Error::source("Invalid turn identity"));
@@ -109,14 +138,13 @@ impl LocalSource {
                 &parameters,
             )?;
             let Some(turn) = turn else {
-                return Ok(obj(vec![("found", Value::Bool(false))]));
+                return Ok(None);
             };
             let turns = turn.get("thread_id").text().ok_or(Error::Python("ValueError"))?.to_owned();
             let index = chain
                 .iter()
                 .position(|each| *each == turns)
                 .ok_or(Error::Python("ValueError"))?;
-            let turn = rollout::placed(&turn.dict(), &Value::from(thread_id), index);
             let rows = sql::query(
                 connection,
                 "SELECT item_type, count(*) FROM thread_items WHERE thread_id=? AND turn_id=? GROUP BY item_type",
@@ -180,7 +208,7 @@ impl LocalSource {
                 counted.at(1).clone(),
                 counted.at(2).clone(),
             );
-            let ordinal = turn.get("rollout_ordinal").cloned().unwrap_or(Value::Null);
+            let ordinal = rollout::place(&turn.value("rollout_ordinal"), index);
             let (after, values) = if documented && let Value::Float(n) = &ordinal {
                 ("thread_id=? AND rollout_ordinal>?".into(),vec![Param::Text(&turns),Param::Real(*n)])
             } else if pyval::is_int(&ordinal) {
@@ -206,29 +234,20 @@ impl LocalSource {
                 Cell::Int(each) => *each,
                 _ => 0,
             };
-            let completed = turn.get("completed_at").cloned().unwrap_or(Value::Null);
-            Ok(obj(vec![
-                ("found", Value::Bool(true)),
-                ("ordinal", ordinal.clone()),
-                ("status", row_status(turn.get("status").unwrap_or(&car_machine::json::NULL))?.map_or(Value::Null, Value::from)),
-                ("completed_at", if epoch(&completed)? { completed } else { Value::Null }),
-                ("progress", Value::Bool(PROGRESS_ITEM_TYPES.iter().any(|kind| has(kind)))),
-                ("foreign_user_messages", Value::from(foreign_count)),
-                ("branded_user_messages", Value::from(i64::from(branded.truthy()))),
-                (
-                    "progress_before_foreign",
-                    Value::Bool(foreign_count != 0 && worked.truthy()),
-                ),
-                ("later_terminal", Value::Bool(later_terminal)),
-                ("later_started", Value::Bool(later_started)),
-                (
-                    "compaction_only",
-                    Value::Bool(
-                        counts.iter().any(|(each, _)| each == "contextCompaction")
-                            && others.iter().all(|each| matches!(*each, "contextCompaction" | "reasoning")),
-                    ),
-                ),
-            ]))
+            let completed = turn.value("completed_at");
+            Ok(Some(Observation {
+                ordinal: ordinal.clone(),
+                status: Status::stored(&turn.value("status"))?,
+                completed: if epoch(&completed)? { Number::decode(&completed) } else { None },
+                progress: PROGRESS_ITEM_TYPES.iter().any(|kind| has(kind)),
+                foreign_messages: foreign_count,
+                branded_messages: branded.truthy(),
+                progress_before_foreign: foreign_count != 0 && worked.truthy(),
+                later_terminal,
+                later_started,
+                compaction_only: others.contains("contextCompaction")
+                    && others.iter().all(|each| matches!(*each, "contextCompaction" | "reasoning")),
+            }))
         })
     }
 
@@ -255,13 +274,7 @@ impl LocalSource {
                 Ok(row.is_some_and(|each| each.at(0).truthy()))
             })
         })();
-        match outcome {
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                Ok(None)
-            }
-            Err(other) => Err(other),
-            Ok(found) => Ok(Some(found)),
-        }
+        unless_unread(outcome)
     }
 
     /// `turn_item_counts(thread_id, turn_id)`: how many items of each kind one turn left, counts only (B7), or None:
@@ -294,12 +307,8 @@ impl LocalSource {
                 )?)
             })
         })();
-        let rows = match outcome {
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                return Ok(None);
-            }
-            Err(other) => return Err(other),
-            Ok(rows) => rows,
+        let Some(rows) = unless_unread(outcome)? else {
+            return Ok(None);
         };
         for row in &rows {
             let count = match row.at(1) {
@@ -375,6 +384,10 @@ impl LocalSource {
     /// only: checked just before a send, a copy already there means another installation derived the same marker and
     /// got there first.
     pub fn marker_presence(&self, thread_id: &str, marker: &str) -> Result<Map> {
+        Ok(self.marker_presence_typed(thread_id, marker)?.to_map())
+    }
+
+    pub fn marker_presence_typed(&self, thread_id: &str, marker: &str) -> Result<Copies> {
         let history = self.history_marker(thread_id, marker)?;
         let queue = self.with_origin("queue", About::Thread(thread_id), |connection,documented| {
             if documented {crate::documented::require(connection,crate::documented::Need::Marker(marker))?;}
@@ -383,15 +396,12 @@ impl LocalSource {
                 "SELECT count(*) FROM queued_items WHERE thread_id=? AND instr(payload_json,?)>0",
                 &[Param::Text(thread_id), Param::Text(marker)],
             )?;
-            Ok(row.map_or(Cell::Null, |each| each.at(0).clone()))
+            Ok(count_of(row.as_ref()))
         })?;
-        Ok(obj(vec![
-            ("history", history.value()),
-            ("queue", queue.value()),
-        ]))
+        Ok(Copies { history, queue })
     }
 
-    pub(super) fn history_marker(&self, thread_id: &str, marker: &str) -> Result<Cell> {
+    pub(super) fn history_marker(&self, thread_id: &str, marker: &str) -> Result<Option<i64>> {
         let chain = self.following(thread_id, marker)?;
         self.with_origin("history", About::Chain(&chain), |connection, documented| {
             if documented {
@@ -407,7 +417,7 @@ impl LocalSource {
                 ),
                 &parameters,
             )?;
-            Ok(row.map_or(Cell::Null, |each| each.at(0).clone()))
+            Ok(count_of(row.as_ref()))
         })
     }
 
@@ -415,9 +425,12 @@ impl LocalSource {
     /// file's size from one stat call against the byte offset the projection reached - content-free. Behind, nothing
     /// may be decided from the tables; `fresh` is None when it cannot be told.
     pub fn projection(&self, thread_id: &str) -> Result<Map> {
-        let answer = |table: Value, fresh: Value| obj(vec![("table", table), ("fresh", fresh)]);
+        Ok(self.projection_typed(thread_id)?.to_map())
+    }
+
+    pub fn projection_typed(&self, thread_id: &str) -> Result<CaughtUp> {
         if !is_uuid(thread_id) {
-            return Ok(answer(Value::Null, Value::Null));
+            return Ok(CaughtUp::default());
         }
         let outcome = (|| -> Result<Projection> {
             // The current file's projection: a split's newest id.
@@ -449,36 +462,34 @@ impl LocalSource {
         Ok(result)
     }
 
-    pub(super) fn projection_result(outcome: Result<Projection>) -> Result<Map> {
-        let answer = |table: Value, fresh: Value| obj(vec![("table", table), ("fresh", fresh)]);
-        let (row, table, path) = match outcome {
-            Err(Error::Source(_) | Error::Sqlite | Error::Os | Error::Python("ValueError")) => {
-                return Ok(answer(Value::Null, Value::Null));
-            }
-            Err(other) => return Err(other),
-            Ok(Projection::Documented(fresh)) => {
-                // A missing file table is a distinct legacy answer. Unknown lag must hold the gate.
-                return Ok(answer(Value::Null, fresh.map_or(Value::Null, Value::Bool)));
-            }
-            Ok(Projection::File(row, table, path)) => (row, table, path),
+    pub(super) fn projection_result(outcome: Result<Projection>) -> Result<CaughtUp> {
+        let kept = |fresh| CaughtUp {
+            table: Some(true),
+            fresh,
         };
-        if !table {
-            return Ok(answer(Value::Bool(false), Value::Null));
-        }
+        let (row, path) = match unless_unread(outcome)? {
+            None => return Ok(CaughtUp::default()),
+            // A missing file table is a distinct legacy answer. Unknown lag must hold the gate.
+            Some(Projection::Documented(fresh)) => return Ok(CaughtUp { table: None, fresh }),
+            Some(Projection::File(_, false, _)) => {
+                return Ok(CaughtUp {
+                    table: Some(false),
+                    fresh: None,
+                });
+            }
+            Some(Projection::File(row, true, path)) => (row, path),
+        };
         let offset = row.as_ref().and_then(|each| match each.at(0) {
             Cell::Int(value) => Some(*value),
             _ => None,
         });
         let (Some(offset), Some(path)) = (offset, path) else {
-            return Ok(answer(Value::Bool(true), Value::Null));
+            return Ok(kept(None));
         };
         let Ok(facts) = std::fs::metadata(&path) else {
-            return Ok(answer(Value::Bool(true), Value::Null));
+            return Ok(kept(None));
         };
-        Ok(answer(
-            Value::Bool(true),
-            Value::Bool(i128::from(facts.len()) == i128::from(offset)),
-        ))
+        Ok(kept(Some(i128::from(facts.len()) == i128::from(offset))))
     }
 
     /// `activity(threads, now, recent, booted)`: whether anything may still run in this Codex home, for the power
@@ -510,17 +521,22 @@ impl LocalSource {
         booted: &Value,
         stat: &dyn Fn(&str) -> std::io::Result<std::fs::Metadata>,
     ) -> Result<Map> {
-        let result = |history: Value, running: Value, queued: Value| {
-            obj(vec![
-                ("history", history),
-                ("running", running),
-                ("queued", queued),
-            ])
-        };
-        let unknown = || result(Value::Null, Value::Null, Value::Null);
+        Ok(self
+            .activity_typed(threads, now, recent, booted, stat)?
+            .to_map())
+    }
+
+    pub fn activity_typed(
+        &self,
+        threads: &[String],
+        now: &Value,
+        recent: &Value,
+        booted: &Value,
+        stat: &dyn Fn(&str) -> std::io::Result<std::fs::Metadata>,
+    ) -> Result<Activity> {
         let recent_ok = pyval::is_number(recent) && pyval::less_or_equal(&Value::from(0), recent)?;
         if !epoch(now)? || !recent_ok {
-            return Ok(unknown());
+            return Ok(Activity::default());
         }
         let wanted: BTreeSet<&str> = threads
             .iter()
@@ -528,7 +544,7 @@ impl LocalSource {
             .filter(|each| is_uuid(each))
             .collect();
         type Read = (Vec<(Cell, Cell)>, Vec<Row>);
-        let read = (|| -> Result<Read> {
+        let read = (|| -> Result<Option<Read>> {
             let offsets = self.scan("history", |connection| {
                 if !batch::projection_table(connection)? {
                     return Ok(None);
@@ -545,7 +561,7 @@ impl LocalSource {
                 ))
             })?;
             let Some(offsets) = offsets else {
-                return Err(Error::Python("NoTable"));
+                return Ok(None);
             };
             let conversations = self.scan("state", |connection| {
                 Ok(sql::query(
@@ -554,19 +570,10 @@ impl LocalSource {
                     &[],
                 )?)
             })?;
-            Ok((offsets, conversations))
+            Ok(Some((offsets, conversations)))
         })();
-        let (offsets, conversations) = match read {
-            Err(
-                Error::Python("NoTable" | "ValueError")
-                | Error::Source(_)
-                | Error::Sqlite
-                | Error::Os,
-            ) => {
-                return Ok(unknown());
-            }
-            Err(other) => return Err(other),
-            Ok(found) => found,
+        let Some((offsets, conversations)) = unless_unread(read)?.flatten() else {
+            return Ok(Activity::default());
         };
         let (now_f, recent_f) = (
             pyval::minus(now, &Value::from(0))?,
@@ -586,14 +593,14 @@ impl LocalSource {
             let path = match path {
                 Ok(Some(path)) => path,
                 Ok(None) => continue,
-                Err(Error::Os | Error::Python("ValueError")) => return Ok(unknown()),
+                Err(Error::Os | Error::Python("ValueError")) => return Ok(Activity::default()),
                 Err(other) => return Err(other),
             };
             let facts = match stat(&path) {
                 Ok(facts) => facts,
                 // No file: nothing Codex could still be projecting.
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(_) => return Ok(unknown()),
+                Err(_) => return Ok(Activity::default()),
             };
             let id = row.get("id").text().unwrap_or("");
             let modified = facts
@@ -625,14 +632,21 @@ impl LocalSource {
                 .map(|(_, value)| value.clone());
             match offset {
                 Some(Cell::Int(value)) if i128::from(value) == i128::from(facts.len()) => {}
-                _ => return Ok(result(Value::Bool(false), Value::Null, Value::Null)),
+                _ => {
+                    return Ok(Activity {
+                        history: Some(false),
+                        ..Activity::default()
+                    });
+                }
             }
         }
-        let mut found = result(Value::Bool(true), Value::Null, Value::Null);
+        let mut found = Activity {
+            history: Some(true),
+            ..Activity::default()
+        };
         if !epoch(booted)? {
             return Ok(found);
         }
-        let mut running = None;
         if let Ok(rows) = self.scan("history", |connection| {
             Ok(sql::query(
                 connection,
@@ -646,12 +660,8 @@ impl LocalSource {
             for row in &rows {
                 count += i64::from(!states::ended_by_boot(&row.value("started_at"), booted)?);
             }
-            running = Some(count);
+            found.running = Some(count);
         }
-        found.insert(
-            Str::from("running"),
-            running.map_or(Value::Null, Value::from),
-        );
         let queued = self.scan("queue", |connection| {
             let kept = sql::columns(connection, "queued_items")?
                 .iter()
@@ -671,10 +681,10 @@ impl LocalSource {
                 &format!("SELECT count(*) FROM queued_items{since}"),
                 &[],
             )?;
-            Ok(row.map_or(Cell::Null, |each| each.at(0).clone()))
+            Ok(count_of(row.as_ref()))
         });
         if let Ok(count) = queued {
-            found.insert(Str::from("queued"), count.value());
+            found.queued = count;
         }
         Ok(found)
     }

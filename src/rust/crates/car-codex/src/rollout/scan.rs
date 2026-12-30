@@ -109,7 +109,13 @@ fn split_lines(mut data: &[u8]) -> impl Iterator<Item = &[u8]> {
 /// event ends at byte `end` of `path`: the rate-limit snapshots before it, chosen as `choose_reset` chooses - or
 /// UNKNOWN_RESET.
 pub fn reset_scan(path: &str, end: &Value, turn_id: &str, completed_at: &Value) -> pyval::Py<Map> {
-    scan(path, end, turn_id, completed_at, Ended::UsageLimit)
+    by_name(snapshot(
+        path,
+        end,
+        turn_id,
+        completed_at,
+        Ended::UsageLimit,
+    ))
 }
 
 /// v0.6.27 beta (seat nu-a, NU6): `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
@@ -121,7 +127,14 @@ pub fn failure_scan(
     turn_id: &str,
     completed_at: &Value,
 ) -> pyval::Py<Map> {
-    scan(path, end, turn_id, completed_at, Ended::AnyError)
+    by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError))
+}
+
+fn by_name(found: Result<ResetHint>) -> pyval::Py<Map> {
+    match found {
+        Ok(hint) => Ok(hint.to_map()),
+        Err(error) => Err(error.class()),
+    }
 }
 
 /// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads (seat nufix, NUR-N4).
@@ -129,29 +142,29 @@ const CODEX_BUCKET: &str = "codex";
 
 /// How the turn's task_complete must have ended for its snapshot to count.
 #[derive(Clone, Copy)]
-enum Ended {
+pub(crate) enum Ended {
     /// `codex_error_info == "usage_limit_exceeded"` (v0.6.26's reset hint).
     UsageLimit,
     /// any error object (NU6).
     AnyError,
 }
 
-fn scan(
+pub(crate) fn snapshot(
     path: &str,
     end: &Value,
     turn_id: &str,
     completed_at: &Value,
     ended: Ended,
-) -> pyval::Py<Map> {
+) -> Result<ResetHint> {
     let Value::Int(end) = end else {
-        return Ok(unknown_reset());
+        return Ok(ResetHint::unknown());
     };
     let Some(end) = end.as_i64().filter(|each| *each > 0) else {
         // An int past i64 is a positive end no file reaches: the whole of the last MAX_SCAN_BYTES, as Python reads it.
         return if end.to_string().starts_with('-')
             || end.as_u64().is_none() && end.to_string() == "0"
         {
-            Ok(unknown_reset())
+            Ok(ResetHint::unknown())
         } else {
             read_scan(path, u64::MAX, turn_id, completed_at, ended)
         };
@@ -165,7 +178,7 @@ fn read_scan(
     turn_id: &str,
     completed_at: &Value,
     ended: Ended,
-) -> pyval::Py<Map> {
+) -> Result<ResetHint> {
     let data = (|| -> std::io::Result<Option<Vec<u8>>> {
         // The verified end offset is immediately after the failure event. Never include a subsequent turn's
         // unrelated rate-limit snapshot.
@@ -181,7 +194,7 @@ fn read_scan(
         Ok(Some(data))
     })();
     let Ok(Some(data)) = data else {
-        return Ok(unknown_reset());
+        return Ok(ResetHint::unknown());
     };
     let mut buckets = Map::new();
     let mut found = false;
@@ -232,9 +245,9 @@ fn read_scan(
         }
     }
     if found {
-        choose_reset(&Value::Object(buckets), completed_at)
+        blocking_reset(&buckets, completed_at)
     } else {
-        Ok(unknown_reset())
+        Ok(ResetHint::unknown())
     }
 }
 

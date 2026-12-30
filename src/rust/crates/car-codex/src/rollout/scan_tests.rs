@@ -42,7 +42,7 @@ fn hints(path: &str, end: usize, known: bool) {
         .into_object()
         .unwrap()
     } else {
-        unknown_reset()
+        crate::payload::unknown_reset()
     };
     let at = Value::from(end as i64);
     for read in [reset_scan, failure_scan] {
