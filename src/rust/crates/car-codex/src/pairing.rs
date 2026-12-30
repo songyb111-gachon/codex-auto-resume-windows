@@ -17,6 +17,7 @@ use crate::system::{PolicyOs, System, object};
 
 mod desktop;
 pub(crate) mod held;
+mod lock_read;
 mod manifest;
 pub(crate) mod outside;
 mod reported;
@@ -45,7 +46,6 @@ const MAINS_KEPT: usize = 8;
 pub const PASSING: [&str; 2] = ["signature_unreadable", "signature_untrusted"];
 pub const PASSING_SECONDS: f64 = 60.0;
 
-/// `INVENTORY_FAMILIES`.
 pub fn inventory_families() -> Vec<String> {
     vec![codex_app_family()]
 }

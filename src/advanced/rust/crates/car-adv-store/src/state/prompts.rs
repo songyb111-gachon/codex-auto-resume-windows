@@ -723,15 +723,15 @@ impl AdvancedState {
                     )?;
                 }
             } else if movement == "released" || movement == "not_started" {
+                if sql::get(&row, "sent_at") != &car_machine::json::NULL
+                    || !super::returns::release(connection, record_id, now, movement == "released")?
+                {
+                    return Ok(None);
+                }
                 if sql::truthy(sql::get(&row,"withdraw")) {
                     super::prompt_save::stop_released(connection,record_id,now)?;
                     return Ok(Some(super::resets::moved(string(PROMPT_QUEUE), false)));
                 }
-                sql::exec(
-                    connection,
-                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                    &[string(RecordState::Waiting.as_str()), record_id.clone(), string(RecordState::InFlight.as_str())],
-                )?;
                 sql::exec(
                     connection,
                     "UPDATE prompts SET launching_at=NULL WHERE prompt_id=?",
@@ -854,7 +854,7 @@ impl AdvancedState {
             for key in &keys {
                 sql::exec(
                     connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
+                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
                     &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
                 )?;
             }

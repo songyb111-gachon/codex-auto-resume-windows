@@ -75,7 +75,7 @@ pub fn paced_wait(
     if py_eq(gate, &string(PACED.0)) && py_eq(reason, &string(PACED.1)) {
         sql::exec(
             connection,
-            "UPDATE records SET created_at=? WHERE record_id=? AND state=?",
+            "UPDATE records SET created_at=? WHERE record_id=? AND state=? AND finished_at IS NULL",
             &[
                 float(now),
                 record_id.clone(),
@@ -689,15 +689,11 @@ impl AdvancedState {
                     }
                 }
                 "released" | "not_started" => {
-                    sql::exec(
-                        connection,
-                        "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
-                        &[
-                            string(RecordState::Waiting.as_str()),
-                            record_id.clone(),
-                            string(RecordState::InFlight.as_str()),
-                        ],
-                    )?;
+                    if sql::get(&row, "words") == &car_machine::json::NULL
+                        || !super::returns::release(connection, record_id, now, movement == "released")?
+                    {
+                        return Ok(None);
+                    }
                     let why = if movement == "not_started" {
                         string(RuleReason::NotStarted.as_str())
                     } else {
@@ -787,7 +783,7 @@ impl AdvancedState {
             for key in &keys {
                 sql::exec(
                     connection,
-                    "UPDATE records SET state=? WHERE record_id=? AND state=?",
+                    "UPDATE records SET state=?, finished_at=NULL WHERE record_id=? AND state=?",
                     &[string(RecordState::Waiting.as_str()), key[0].clone(), string(RecordState::InFlight.as_str())],
                 )?;
             }

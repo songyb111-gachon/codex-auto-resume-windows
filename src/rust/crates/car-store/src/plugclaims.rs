@@ -136,7 +136,7 @@ impl Store {
         now: f64,
         body: impl FnOnce(bool) -> T,
     ) -> Result<T> {
-        let consent = |connection: &rusqlite::Connection| {
+        let consent = |connection: &rusqlite::Connection, phase: &str| {
             let settings = read_settings(connection)?;
             let on = |name: &str| crate::value::truthy(crate::value::get(&settings, name));
             let mut permitted = !ledger.is_null() && on("enabled") && !on("observe_only");
@@ -153,14 +153,24 @@ impl Store {
                     connection,
                     ledger,
                     self.links.as_ref(),
-                    &phased(record, "launch"),
+                    &phased(record, phase),
                     now,
                     &[Point::Records],
                 )?;
             }
             Ok(permitted)
         };
-        self.launch_guard(consent, |answer| body(answer == Some(true)))
+        // A backend may start the process inside body. Its launch stamp must
+        // survive even if that transaction rolls back. Commit the stamp first,
+        // then recheck consent and the exact stamp under the final write lock.
+        // Opening a channel only checks consent and cannot submit the words.
+        let opening = crate::value::get(record, "opening") == &true.into();
+        if !opening && self.launch_guard(|db| consent(db, "launch"), |answer| answer)? != Some(true)
+        {
+            return Ok(body(false));
+        }
+        let phase = if opening { "launch" } else { "confirm" };
+        self.launch_guard(|db| consent(db, phase), |answer| body(answer == Some(true)))
     }
 }
 

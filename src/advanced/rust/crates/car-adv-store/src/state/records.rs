@@ -185,18 +185,17 @@ impl AdvancedState {
             }
         }
         let own = own_paced(self.registry.as_ref());
-        let mut parameters = vec![string(RecordState::InFlight.as_str()), float(now - DAY)];
+        let mut parameters = vec![
+            string(RecordState::InFlight.as_str()),
+            float(now),
+            float(now - DAY),
+        ];
         parameters.extend(own.iter().map(|id| string(id)));
         parameters.extend(own.iter().map(|id| string(id)));
         parameters.push(thread_id.clone());
         let ours = sql::first(
             connection,
-            &format!(
-                "SELECT coalesce(sum(state=?), 0), \
-                 coalesce(sum(CASE WHEN claimed_at > ? AND {among} THEN max(claims, 1) ELSE 0 END), 0), \
-                 max(CASE WHEN {among} THEN claimed_at END) FROM {ATTACHED}.records WHERE thread_id=?",
-                among = not_among(&own)
-            ),
+            &super::returns::totals(&not_among(&own)),
             &parameters,
         )?
         .unwrap_or_default();

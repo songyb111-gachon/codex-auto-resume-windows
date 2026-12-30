@@ -104,18 +104,17 @@ pub fn held_by_records(
     cap: i64,
 ) -> Result<bool> {
     let (hooks, hooked) = hooks::spent_on(connection, ATTACHED, thread_id, now)?;
-    let mut parameters = vec![string(RecordState::InFlight.as_str()), float(now - DAY)];
+    let mut parameters = vec![
+        string(RecordState::InFlight.as_str()),
+        float(now),
+        float(now - DAY),
+    ];
     parameters.extend(own.iter().map(|id| string(id)));
     parameters.extend(own.iter().map(|id| string(id)));
     parameters.push(thread_id.clone());
     let row = sql::first(
         connection,
-        &format!(
-            "SELECT coalesce(sum(state=?), 0), \
-             coalesce(sum(CASE WHEN claimed_at > ? AND {among} THEN max(claims, 1) ELSE 0 END), 0), \
-             max(CASE WHEN {among} THEN claimed_at END) FROM {ATTACHED}.records WHERE thread_id=?",
-            among = not_among(own)
-        ),
+        &crate::state::returns::totals(&not_among(own)),
         &parameters,
     )?
     .unwrap_or_default();
@@ -299,7 +298,9 @@ impl ClaimLedger<'_> {
         }
         let field = |name: &str| fields.get(name).cloned().unwrap_or(Value::Null);
         let (key, phase) = (field("record_id"), field("phase"));
-        let Some(found) = owned(connection, &key)? else {
+        let confirming = phase == string("confirm");
+        let stamp = car_store::value::float_or_null(confirming.then_some(now));
+        let Some(found) = owned(connection, &key, &stamp)? else {
             return Ok(Answer::Hold);
         };
         if !py_eq(&found.thread, &field("thread_id")) {
@@ -339,7 +340,7 @@ impl ClaimLedger<'_> {
         if !py_eq(&armed[0], &string(ArmingState::Armed.as_str())) {
             return Ok(Answer::Hold);
         }
-        if py::is_word(&phase, &["claim"]) {
+        if phase == string("claim") {
             if !py_eq(&found.state, &string(RecordState::Waiting.as_str())) {
                 return Ok(Answer::Hold);
             }
@@ -359,12 +360,25 @@ impl ClaimLedger<'_> {
             if ceiling_reached(&counts, &definition, &global_hourly, false)?.is_some() {
                 return Ok(Answer::Hold);
             }
+            let delay = crate::state::returns::next_delay(connection, py::thread(&found.thread)?)?;
             if !self
                 .state
                 .claim_record(connection, &key, &float(now), definition.departs("A20"))?
             {
                 return Ok(Answer::Hold);
             }
+            // Only a paid claim carries the provisional deadline. Keep the
+            // previous debit in the waiting-since slot while in flight.
+            sql::exec(
+                connection,
+                &format!(
+                    "UPDATE {ATTACHED}.records SET
+                created_at=coalesce(?1,created_at),
+                claims=CASE WHEN claims=1 AND ?1 IS NOT NULL THEN 2 ELSE claims END,
+                finished_at=?2 WHERE record_id=?3 AND state='in_flight'"
+                ),
+                &[found.previous, float(now + delay), key.clone()],
+            )?;
             self.state.record_spend(
                 connection,
                 ATTACHED,
@@ -375,7 +389,7 @@ impl ClaimLedger<'_> {
             )?;
             return Ok(Answer::Defer);
         }
-        if py::is_word(&phase, &["launch"])
+        if py::is_word(&phase, &["launch", "confirm"])
             && py_eq(&found.state, &string(RecordState::InFlight.as_str()))
         {
             if py::is_word(&found.capability, &["prompt_queue"])
@@ -391,7 +405,7 @@ impl ClaimLedger<'_> {
                 return Ok(Answer::Hold);
             }
             // Opening a channel is only the first consent check. Its still() records the one launch.
-            if field("opening") == Value::Bool(true) {
+            if confirming || field("opening") == Value::Bool(true) {
                 return Ok(Answer::Defer);
             }
             sql::exec(
@@ -510,6 +524,7 @@ fn for_open(
 
 /// What `_owned` finds of a record of this edition's own still to be launched.
 struct Owned {
+    previous: Value,
     state: Value,
     capability: Value,
     thread: Value,
@@ -520,7 +535,7 @@ struct Owned {
 
 /// `_owned(connection, key)`: a message at a reset (its rule due, not launched), one of the edition's continuations
 /// (not finished, not launched), a prompt's occurrence (ready, not launched) or a chat message (waiting, not sent).
-fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
+fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<Owned>> {
     let joined = |table: &str,
                   alias: &str,
                   id: &str,
@@ -530,7 +545,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         sql::first(
             connection,
             &format!(
-                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b} \
+                "SELECT c.state, c.capability, c.thread_id, {alias}.{id}, {alias}.{a}, {alias}.{b}, c.claimed_at \
                  FROM {ATTACHED}.records c JOIN {ATTACHED}.{table} {alias} ON {alias}.record_id = c.record_id \
                  WHERE c.record_id=?"
             ),
@@ -538,6 +553,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         )
     };
     let make = |found: Vec<Value>, launch: &'static str| Owned {
+        previous: found[6].clone(),
         state: found[0].clone(),
         capability: found[1].clone(),
         thread: found[2].clone(),
@@ -545,8 +561,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         launch,
     };
     if let Some(found) = joined("reset_rules", "r", "rule_id", "state", "launching_at")? {
-        if !py_eq(&found[4], &string(RuleState::Ready.as_str())) || !matches!(found[5], Value::Null)
-        {
+        if !py_eq(&found[4], &string(RuleState::Ready.as_str())) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
@@ -561,7 +576,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         "finished_at",
         "launching_at",
     )? {
-        if !matches!(found[4], Value::Null) || !matches!(found[5], Value::Null) {
+        if !matches!(found[4], Value::Null) || found[5] != *stamp {
             return Ok(None);
         }
         return Ok(Some(make(
@@ -570,7 +585,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         )));
     }
     if let Some(found) = joined("prompts", "p", "prompt_id", "state", "launching_at")? {
-        if !py_eq(&found[4], &string("ready")) || !matches!(found[5], Value::Null) {
+        if !py_eq(&found[4], &string("ready")) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
@@ -579,7 +594,7 @@ fn owned(connection: &Connection, key: &Value) -> Result<Option<Owned>> {
         )));
     }
     if let Some(found) = joined("chat_messages", "m", "chat_id", "state", "sent_at")? {
-        if !py_eq(&found[4], &string("waiting")) || !matches!(found[5], Value::Null) {
+        if !py_eq(&found[4], &string("waiting")) || !py_eq(&found[5], stamp) {
             return Ok(None);
         }
         return Ok(Some(make(
