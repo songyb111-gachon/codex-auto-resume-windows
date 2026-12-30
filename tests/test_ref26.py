@@ -194,7 +194,7 @@ class RustFixtureTests(unittest.TestCase):
                 fixture = ROOT / "tests/data/ref26" / name
                 self.assertEqual(fixture.read_text(encoding="utf-8"), original[first:last] + "\n")
                 crate = ("src/rust/crates/car-installer/src/contracts/language.rs" if name == "endonyms.txt"
-                         else "src/advanced/rust/crates/car-adv-control/src/control/codexstart.rs")
+                         else "src/advanced/rust/crates/car-adv/examples/advserve/worlds.rs")
                 text = (ROOT / crate).read_text(encoding="utf-8")
                 self.assertIn("tests/data/ref26/" + name, text)
 
