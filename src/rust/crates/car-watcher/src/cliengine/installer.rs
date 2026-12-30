@@ -48,9 +48,7 @@ mod tests {
 
     #[test]
     fn only_preflight_sees_a_hidden_build() {
-        use car_platform::spawn::CREATE_NO_WINDOW;
-        use std::os::windows::process::CommandExt;
-        use std::process::Command;
+        use car_platform::spawn::{Spawn, Starter, SystemStarter};
 
         let base = std::env::temp_dir().join(format!("car-hidden-build-{}", std::process::id()));
         let dir = base.join(r"OpenAI\Codex\bin\a");
@@ -66,27 +64,23 @@ mod tests {
         std::fs::create_dir(&base).unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("codex.exe"), b"inert").unwrap();
-        let hidden = Command::new("attrib.exe")
-            .arg("+H")
-            .arg(&dir)
-            .creation_flags(CREATE_NO_WINDOW)
-            .status()
-            .unwrap();
-        assert!(hidden.success());
-        let result = Command::new(std::env::current_exe().unwrap())
-            .arg("only_preflight_sees_a_hidden_build")
-            .env("LOCALAPPDATA", &base)
-            .env("CAR_TEST_HIDDEN_BUILD", &dir)
-            .env(realengine::SWITCH, "1")
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .unwrap();
+        let hidden = Spawn::new(["attrib.exe", "+H", dir.to_str().unwrap()]);
+        assert_eq!(SystemStarter.run(&hidden, HELP_LIMIT).unwrap(), 0);
+        let mut env: Vec<_> = std::env::vars_os()
+            .filter(|(key, _)| {
+                !key.eq_ignore_ascii_case("LOCALAPPDATA")
+                    && !key.eq_ignore_ascii_case(realengine::SWITCH)
+            })
+            .collect();
+        env.push(("LOCALAPPDATA".into(), base.as_os_str().into()));
+        env.push(("CAR_TEST_HIDDEN_BUILD".into(), dir.into_os_string()));
+        env.push((realengine::SWITCH.into(), "1".into()));
+        let this = std::env::current_exe().unwrap();
+        let probe = Spawn::new([this.to_str().unwrap(), "only_preflight_sees_a_hidden_build"])
+            .with_env(env);
+        let result = SystemStarter.run(&probe, HELP_LIMIT);
         std::fs::remove_dir_all(base).unwrap();
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stdout)
-        );
+        assert_eq!(result.unwrap(), 0);
     }
 
     fn record(full_name: &str, origin: i32) -> PackageRecord {
