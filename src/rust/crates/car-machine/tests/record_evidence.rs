@@ -338,3 +338,67 @@ fn detection_retains_large_retry_delays_and_lends_the_uninterpreted_shape() {
         }
     }
 }
+
+/// The answers of a cell alone, and of two cells side by side, are those of the values they hold.
+#[test]
+fn set_same_and_unchanged_follow_the_values_themselves() {
+    let null = Value::Null;
+    let texts: [(&str, for<'a> fn(ColumnsRef<'a>) -> Field<'a, &'a json::Str>); 3] = [
+        ("queue_id", |r| r.queue_id()),
+        ("id", |r| r.item_id()),
+        ("status", |r| r.turn_status()),
+    ];
+    let more = ["one", "two"].map(|word| Some(Value::from(word)));
+    let cells: Vec<_> = cases().chain(more).collect();
+    for input in &cells {
+        let value = input.as_ref().unwrap_or(&null);
+        for (key, read) in &texts {
+            let raw = object(key, input.clone());
+            let cell = read(*RecordRef::from_value(&raw).unwrap());
+            assert_eq!(cell.is_set(), pyval::truthy(value), "{input:?}");
+            assert_eq!(&cell.to_cell(), value, "{input:?}");
+        }
+        let raw = object("withdrawn_at", input.clone());
+        let time = RecordRef::from_value(&raw)
+            .unwrap()
+            .timestamp(Timestamp::Withdrawn);
+        let number = matches!(value, Value::Int(_) | Value::Float(_));
+        assert_eq!(time.exact(), time.arithmetic().filter(|_| number));
+        for other in &cells {
+            let with = other.as_ref().unwrap_or(&null);
+            let equal = pyval::eq(value, with);
+            let mut row = json::Map::new();
+            for (key, cell) in [
+                ("queue_id", input),
+                ("id", other),
+                ("ordinal", input),
+                ("withdraw_failures", other),
+                ("submitted_at", input),
+                ("last_claim_at", other),
+            ] {
+                if let Some(cell) = cell {
+                    row.insert(key.into(), cell.clone());
+                }
+            }
+            let row = ColumnsRef::of(&row);
+            assert_eq!(
+                row.queue_id().same(row.item_id()),
+                equal,
+                "{input:?} {other:?}"
+            );
+            assert_eq!(
+                row.ordinal().same(row.withdraw_failures()),
+                equal,
+                "{input:?} {other:?}"
+            );
+            assert_eq!(row.ordinal().is_set(), pyval::truthy(value));
+            assert_eq!(
+                row.timestamp(Timestamp::Submitted)
+                    .unchanged(row.timestamp(Timestamp::LastClaim)),
+                value == with,
+                "{input:?} {other:?}"
+            );
+            assert_eq!(row.queue_id().unchanged(row.item_id()), value == with);
+        }
+    }
+}

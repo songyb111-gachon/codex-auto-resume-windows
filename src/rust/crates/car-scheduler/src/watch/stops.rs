@@ -216,7 +216,8 @@ pub(super) fn returned_checked<H: Host>(
     let Some((failed, _)) = deleting(host, &key_of(row), &mut dispatch, |host| {
         let mut failed = false;
         for item in queued {
-            failed |= !delete(host, row, &thread, ownership::deletion_id(item), strict);
+            let id = ownership::deletion_id(columns(item));
+            failed |= !delete(host, row, &thread, id, strict);
         }
         failed
     })?
@@ -310,9 +311,9 @@ pub(super) fn guard<H: Host>(
     {
         return Ok(()); // the last delete failed; the next one is paced
     }
-    let ids: Vec<Value> = queued
+    let ids: Vec<_> = queued
         .iter()
-        .map(|item| ownership::deletion_id(item).clone())
+        .map(|item| ownership::deletion_id(columns(item)))
         .collect();
     withdraw_checked(host, row, &ids, &reason, false, dispatch)
 }
@@ -320,7 +321,7 @@ pub(super) fn guard<H: Host>(
 pub(super) fn withdraw_checked<H: Host>(
     host: &mut H,
     row: &Row,
-    queue_ids: &[Value],
+    queue_ids: &[Option<&str>],
     reason: &str,
     strict: bool,
     mut dispatch: Dispatch<'_>,
@@ -332,7 +333,7 @@ pub(super) fn withdraw_checked<H: Host>(
     let Some((results, current)) = deleting(host, &key, &mut dispatch, |host| {
         queue_ids
             .iter()
-            .map(|id| delete(host, row, &thread, id, strict))
+            .map(|id| delete(host, row, &thread, *id, strict))
             .collect::<Vec<_>>()
     })?
     else {
@@ -359,7 +360,7 @@ pub(super) fn withdraw_checked<H: Host>(
             ("withdraw_reason", Value::from(reason.as_str())),
             ("withdrawn_at", Value::Float(now)),
             ("withdraw_deleted", Value::Bool(true)),
-            ("queue_id", queue_ids[0].clone()),
+            ("queue_id", queue_ids[0].map_or(Value::Null, Value::from)),
             ("last_error", Value::from(shown.as_str())),
             ("next_retry_at", Value::Float(now + 1.0)),
         ]);

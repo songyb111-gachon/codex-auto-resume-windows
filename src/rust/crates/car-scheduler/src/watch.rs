@@ -9,9 +9,10 @@
 use std::time::Instant;
 
 use car_machine::domain::newtypes::InterruptionId;
+use car_machine::domain::record::{ColumnsRef, Field, NumberRef, Timestamp};
 use car_machine::domain::states::{RecordState, may_be_queued, still_followed};
 use car_machine::json::{Map, Str, Value};
-use car_machine::lax::{Fault, Lax};
+use car_machine::lax::{Fault, FaultKind, Lax};
 use car_machine::pyval::{self, Py, truthy};
 use car_machine::vocab_beta::{stored_withdrawal, undetermined_wait};
 use car_machine::vocab_gen::domain_public::{RELEASABLE_WITHDRAWALS, SUPERSEDE_WITHDRAWALS};
@@ -98,6 +99,19 @@ fn has_value(group: &[&str], value: &Value) -> bool {
     text(value).is_some_and(|word| has(group, word))
 }
 
+fn columns(row: &Row) -> ColumnsRef<'_> {
+    ColumnsRef::of(row)
+}
+
+/// Whether the record's withdrawal has a reason of `group`.
+fn withdrawn_for(row: &Row, group: &[&str]) -> bool {
+    let reason = columns(row).withdraw_reason().as_str();
+    reason.is_some_and(|word| has(group, word))
+}
+
+/// What a kept value of the wrong kind answers. The old watch seams pass on this class alone.
+const WRONG_KIND: &str = FaultKind::WrongKind.class();
+
 fn row_of(pairs: Vec<(&'static str, Value)>) -> Row {
     let mut row = Row::new();
     for (key, value) in pairs {
@@ -121,7 +135,7 @@ fn state_of(row: &Row) -> Option<RecordState> {
 }
 
 fn wrong_kind(_: &Value) -> Fault {
-    Fault::from_class("TypeError")
+    Fault::from_class(WRONG_KIND)
 }
 
 /// The old watch seams keep the class-only answer. The typed fault is made at the original failure point.
@@ -419,6 +433,13 @@ fn submitted_or(row: &Row, now: f64) -> Py<f64> {
     }
 }
 
+/// Codex's turns after the one the record is about. The place in the history goes back to Codex as it came.
+fn turns_after<H: Host>(host: &H, row: &Row, thread: &str, proof: &str) -> Py<Vec<Map>> {
+    let turn = columns(row).turn_id().as_str();
+    host.watch_source()
+        .later_turns(thread, get(row, "ordinal"), turn, proof)
+}
+
 /// `guard_queued(row, queued)`: our item is in Codex's queue. Leave it there only while it is still right.
 pub fn guard_queued<H: Host>(host: &mut H, row: &Row, queued: &[Map]) -> Py<()> {
     stops::guard(host, row, queued, None, None).map_err(|fault| fault.class())
@@ -438,12 +459,7 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
         return take(&reason);
     }
     // v0.6.16-beta.3: a turn a wrap-up of this product's started is not someone else's (persons_turns).
-    let later = host.watch_source().later_turns(
-        &thread,
-        get(row, "ordinal"),
-        text_of(row, "turn_id"),
-        &marker,
-    )?;
+    let later = turns_after(host, row, &thread, &marker)?;
     let turns = host.persons_turns(&thread, later);
     let undetermined = turns
         .iter()
@@ -512,8 +528,8 @@ fn stored_reason(reason: &str) -> String {
 /// `withdraw(row, queue_ids, reason)`: delete our queued item. A successful delete is not proof that it never ran:
 /// Codex can report the delete after the turn has already started. The settle that follows decides.
 pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &str) -> Py<()> {
-    stops::withdraw_checked(host, row, queue_ids, reason, false, None)
-        .map_err(|fault| fault.class())
+    let ids: Vec<_> = queue_ids.iter().map(text).collect();
+    stops::withdraw_checked(host, row, &ids, reason, false, None).map_err(|fault| fault.class())
 }
 
 /// `settle(row)`: decide what a withdrawn item became, once it can be decided.
@@ -559,15 +575,7 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
         );
     }
     if has_value(RELEASABLE_WITHDRAWALS, &reason) {
-        let later = !host
-            .watch_source()
-            .later_turns(
-                &thread,
-                get(row, "ordinal"),
-                text_of(row, "turn_id"),
-                &marker,
-            )?
-            .is_empty();
+        let later = !turns_after(host, row, &thread, &marker)?.is_empty();
         let target = host.waiting_state(row)?;
         let proofs = Withdrawn {
             window: host.option("delivery_timeout_seconds"),

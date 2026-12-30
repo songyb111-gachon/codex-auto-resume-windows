@@ -53,6 +53,13 @@ impl<'a, T> Field<'a, T> {
     }
 }
 
+impl<T: PartialEq> Field<'_, T> {
+    /// The cell as it was: nothing for nothing, and otherwise the like of its kind. 1 is not 1.0.
+    pub fn unchanged(self, before: Self) -> bool {
+        self == before || (self.absent() && before.absent())
+    }
+}
+
 impl<T> Field<'_, T> {
     /// A value of another kind that still says something: not false, not zero, not "", not an empty collection.
     fn odd_and_set(self) -> bool {
@@ -69,6 +76,53 @@ impl<'a> Field<'a, &'a Str> {
     /// Anything that is no such text reads as "".
     pub fn or_empty(self) -> &'a str {
         self.as_str().unwrap_or_default()
+    }
+
+    /// Whether it says something: any text but "", and a value of another kind that is not false, zero or empty.
+    pub fn is_set(self) -> bool {
+        match self {
+            Self::Present(text) => !text.is_empty(),
+            odd => odd.odd_and_set(),
+        }
+    }
+
+    /// Two absent texts are the same one. Unexpected values compare by their contents.
+    pub fn same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Present(one), Self::Present(other)) => one == other,
+            (Self::Odd(one), Self::Odd(other)) => crate::pyval::eq(one, other),
+            (one, other) => one.absent() && other.absent(),
+        }
+    }
+
+    /// The cell to hand on as it came. A missing column hands on null.
+    pub fn to_cell(self) -> json::Value {
+        match self {
+            Self::Present(text) => Text(text.clone()),
+            other => other.required().err().cloned().unwrap_or(Null),
+        }
+    }
+}
+
+impl Field<'_, i64> {
+    /// A count that is not zero, or a value of another kind that is not false, zero or empty.
+    pub fn is_set(self) -> bool {
+        match self {
+            Self::Present(count) => count != 0,
+            odd => odd.odd_and_set(),
+        }
+    }
+
+    /// Two absent counts are the same one. A boolean and a float compare by their number.
+    pub fn same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Present(one), Self::Present(other)) => one == other,
+            (Self::Present(count), Self::Odd(odd)) | (Self::Odd(odd), Self::Present(count)) => {
+                crate::pyval::eq(&count.into(), odd)
+            }
+            (Self::Odd(one), Self::Odd(other)) => crate::pyval::eq(one, other),
+            (one, other) => one.absent() && other.absent(),
+        }
     }
 }
 
@@ -139,6 +193,13 @@ impl Field<'_, NumberRef<'_>> {
             Self::Odd(v) => crate::pyval::Num::of(v).map(|n| n.as_f64()),
             _ => None,
         }
+    }
+
+    /// The number itself: a boolean is none.
+    pub fn exact(self) -> Option<f64> {
+        matches!(self, Self::Present(_))
+            .then(|| self.arithmetic())
+            .flatten()
     }
 
     /// Deadline checks also replace negative zero and nonnumeric cells with positive zero.
@@ -397,6 +458,9 @@ impl<'a> ColumnsRef<'a> {
         reason => "reason",
         gate => "gate",
         agent_host_version => "agent_host_version",
+        item_id => "id",
+        turn_kind => "kind",
+        turn_status => "status",
     );
     fields!(bool, bool::decode,
         cancel_requested => "cancel_requested",
@@ -413,6 +477,11 @@ impl<'a> ColumnsRef<'a> {
         admissible => "admissible",
         opening => "opening",
         turn_idle => "turn_idle",
+        exists => "exists",
+        has_marker => "has_marker",
+        read_only => "read_only",
+        first_unset => "first_unset",
+        starts_turn => "starts_turn",
     );
     fields!(i64, i64::decode,
         recovery_attempts => "recovery_attempts",
