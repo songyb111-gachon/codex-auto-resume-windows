@@ -230,13 +230,14 @@ pub(super) fn prune(db: &Connection, before: f64, limit: i64) -> Result<()> {
     Ok(())
 }
 
+/// Whether nothing stored of the prompt has moved since `row` was read. What a listing worked out of it is no change.
 pub(super) fn current(db: &Connection, row: &sql::Row) -> Result<bool> {
     let stored = sql::one(
         db,
         &format!("{} WHERE p.prompt_id=?", SELECT),
         std::slice::from_ref(sql::get(row, "prompt_id")),
     )?;
-    Ok(stored.is_some_and(|stored| prompt_row(stored) == *row))
+    Ok(stored.is_some_and(|stored| prompt_row(stored) == super::returns::stored(row)))
 }
 
 impl super::AdvancedState {
@@ -462,50 +463,11 @@ pub(super) fn stop_series(db: &Connection) -> Result<()> {
         AND record_id IN (SELECT record_id FROM records WHERE state='in_flight' AND withdraw=1)",
         &[],
     )?;
-    Ok(())
-}
-
-/// Legacy claims have no provisional deadline. Current claims are refunded
-/// exactly once by returns::release, with the previous debit and retry delay.
-pub(super) fn refund_image(db: &Connection, key: &Value) -> Result<()> {
-    let args = std::slice::from_ref(key);
-    let Some(row) = sql::first(
-        db,
-        "SELECT r.thread_id,r.claimed_at FROM records r
-        JOIN prompts p USING(record_id) WHERE r.record_id=? AND r.state='in_flight'
-        AND r.claims>0 AND r.finished_at IS NULL AND p.sent_at IS NULL AND p.state='ready'",
-        args,
-    )?
-    else {
-        return Ok(());
-    };
+    // This is the stronger end: one that left after all is taken back out of the queue too.
     sql::exec(
         db,
-        "DELETE FROM spend WHERE spend_id=(SELECT max(spend_id) FROM spend
-        WHERE capability='prompt_queue' AND interruption_id IS NULL AND thread_id=? AND at=?)",
-        &row,
-    )?;
-    sql::exec(
-        db,
-        "UPDATE records SET claims=claims-1, claimed_at=CASE WHEN claims>1 THEN
-        (SELECT max(at) FROM spend WHERE capability='prompt_queue' AND thread_id=records.thread_id
-         AND at<records.claimed_at) END WHERE record_id=?",
-        args,
-    )?;
-    Ok(())
-}
-
-pub(super) fn stop_released(db: &Connection, key: &Value, now: f64) -> Result<()> {
-    let args = [Value::Float(now), key.clone()];
-    sql::exec(
-        db,
-        "UPDATE records SET state='cancelled', finished_at=?, withdraw=0 WHERE record_id=?",
-        &args,
-    )?;
-    sql::exec(
-        db,
-        "UPDATE prompts SET state='cancelled', words=NULL, reason='by_person', finished_at=? WHERE record_id=?",
-        &args,
+        "UPDATE prompts SET reason=NULL WHERE state='ready' AND reason='conversation_off'",
+        &[],
     )?;
     Ok(())
 }

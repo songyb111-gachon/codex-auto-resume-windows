@@ -2,14 +2,14 @@
 use super::*;
 use car_adv_codex::codex::inuse;
 
-struct On;
+pub(super) struct On;
 impl car_policy::plug::View for On {
     fn thread_enabled(&self, _: &str) -> Result<bool, car_policy::plug::ReadFailed> {
         Ok(true)
     }
 }
 
-fn drive(runtime: &Runtime, name: &str) {
+pub(super) fn drive(runtime: &Runtime, name: &str) {
     let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
     let root = PathBuf::from(&runtime.paths.home);
     let folder = root.join(name);

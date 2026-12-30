@@ -1,3 +1,5 @@
+#[path = "launch_tests.rs"]
+mod launch_tests;
 #[path = "picture_versions.rs"]
 mod picture_versions;
 #[path = "returned_tests.rs"]
@@ -396,20 +398,17 @@ fn launch_checks(name: &str, chat: bool, wait: bool) {
             db,
             "INSERT INTO arming(capability,state,since,actor) VALUES (?,'armed',?,'dashboard')",
             &[string(capability), Value::Float(NOW)],
-        )?;
-        super::sql::exec(
-            db,
-            "UPDATE records SET state='in_flight',claims=1,claimed_at=?",
-            &[Value::Float(NOW)],
         )
     })
     .unwrap();
-    let core = rusqlite::Connection::open_in_memory().unwrap();
+    let mut core = rusqlite::Connection::open_in_memory().unwrap();
+    core.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,attempt_count,submitted_at,last_claim_at)").unwrap();
+    assert!(s.attach(&core).unwrap());
     let ledger = ClaimLedger { state: s };
-    let ask = |opening, idle| {
+    let mut tell = |phase: &str, opening, idle| {
         let mut fields = super::sql::Row::new();
         for (field, value) in [
-            ("phase", string("launch")),
+            ("phase", string(phase)),
             ("record_id", key.clone()),
             ("thread_id", string(THREAD)),
             ("client_id", string("client")),
@@ -418,10 +417,15 @@ fn launch_checks(name: &str, chat: bool, wait: bool) {
         ] {
             fields.insert(field.into(), value);
         }
-        ledger
-            .record_in(&core, &fields, NOW, || Some("local".into()))
-            .unwrap()
+        let claim = core.transaction().unwrap();
+        let answer = ledger
+            .record_in(&claim, &fields, NOW, || Some("local".into()))
+            .unwrap();
+        claim.commit().unwrap();
+        answer
     };
+    assert_eq!(tell("claim", false, true), Answer::Defer);
+    let mut ask = |opening, idle| tell("launch", opening, idle);
     if wait {
         assert_eq!(ask(false, false), Answer::Hold);
     } else {

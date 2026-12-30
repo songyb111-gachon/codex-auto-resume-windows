@@ -392,23 +392,34 @@ fn a_restarted_chat_knows_which_queued_item_to_withdraw() {
     });
 }
 
-/// A message of `THREAD` claimed, and stamped as core stamps it right before it asks Codex.
+/// A message of `THREAD` claimed by core, and stamped as core stamps it right before it asks Codex. Chat is on.
 fn being_sent(case: &Case) -> Value {
+    use car_adv_store::ledger::{Answer, ClaimLedger};
     let key = Value::from("a".repeat(64));
     let state = &case.held.state;
+    let dashboard = Move {
+        actor: Value::from("dashboard"),
+        ..Default::default()
+    };
+    state
+        .move_capability(&"codex_chat".into(), &"armed".into(), &dashboard)
+        .unwrap();
     state
         .add_chat(&THREAD.into(), &"draft".into(), &key, &Value::Null)
         .unwrap();
-    state
-        .writing(|db| {
-            db.execute_batch(
-                "UPDATE records SET state='in_flight',claims=1,claimed_at=1800000000;
-                 UPDATE chat_messages SET sent_at=1800000000;",
-            )
-            .unwrap();
-            Ok(())
-        })
-        .unwrap();
+    let mut core = rusqlite::Connection::open_in_memory().unwrap();
+    core.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,attempt_count,submitted_at,last_claim_at)").unwrap();
+    assert!(state.attach(&core).unwrap());
+    for phase in ["claim", "launch"] {
+        let transaction = core.transaction().unwrap();
+        let mut row = Map::new();
+        row.insert("record_id".into(), key.clone());
+        row.insert("thread_id".into(), THREAD.into());
+        row.insert("phase".into(), phase.into());
+        let answer = ClaimLedger { state }.record_in(&transaction, &row, 1_800_000_000., || None);
+        assert_eq!(answer.unwrap(), Answer::Defer, "{phase}");
+        transaction.commit().unwrap();
+    }
     key
 }
 
@@ -431,9 +442,6 @@ fn a_chat_message_being_sent_is_not_cancelled_under_its_send() {
                 actor: Value::from("dashboard"),
                 ..Default::default()
             };
-            state
-                .move_capability(&chat, &Value::from("armed"), &dashboard)
-                .unwrap();
             let key = being_sent(case);
             match how {
                 "cancel" => {
