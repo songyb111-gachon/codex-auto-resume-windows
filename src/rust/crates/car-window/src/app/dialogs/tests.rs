@@ -26,11 +26,15 @@ const SPEC: crate::pages::PageSpec = PageSpec {
 };
 const WHEEL: u16 = 0;
 mod answers;
+mod held_press;
 struct Asker;
 impl Page for Asker {
     fn build(&mut self, _: &mut crate::page::View<'_>) {}
     fn receive(&mut self, m: Message, _: &Data, out: &mut Vec<Effect>) {
         match m {
+            Message::Press("versions") => {
+                out.push(Effect::Ask("versions", crate::versions::tests::chosen()))
+            }
             Message::Press("low") => out.push(Effect::Ask("low", question(true))),
             Message::Press("looked at") => {
                 let Ask::Dialog(make) = question(true) else {
