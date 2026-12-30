@@ -26,6 +26,7 @@ pub use recover::{Registration, Resolution};
 mod inspect;
 mod install;
 mod replace;
+pub(crate) use replace::retire_named;
 mod setup;
 use inspect::*;
 

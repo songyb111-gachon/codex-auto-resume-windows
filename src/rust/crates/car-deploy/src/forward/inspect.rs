@@ -467,6 +467,9 @@ fn reconcile(home: &Folder, store: &Store, out: &mut dyn Output) -> Result<()> {
             _ => return Err(defer(out, recovery(p))),
         }
     }
+    if store.journal()?.is_none() && home::payload(home)? {
+        replace::leftovers(home);
+    }
     if store.journal()?.is_some() || store.migration()? != Default::default() {
         return Err(defer(out, Recovery::Reconcile));
     }

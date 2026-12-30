@@ -292,17 +292,7 @@ impl Run<'_> {
                 return Err(io::ErrorKind::InvalidData.into());
             }
         }
-        // Use precisely the checked inventory. Never walk the tree again.
-        for (path, proof) in members.into_iter().rev() {
-            tree.retire_member(&path, &proof)?;
-            #[cfg(test)]
-            crate::points::at("retired member", &path.to_string_lossy()).unwrap();
-        }
-        drop(tree);
-        self.home.retire_member(name, expected)?;
-        #[cfg(test)]
-        crate::points::at("retired tree", &name.to_string_lossy()).unwrap();
-        Ok(())
+        retire_members(self.home, tree, members, name, expected)
     }
 
     pub(super) fn cleanup(&self, out: &mut dyn Output) -> Result<()> {
@@ -325,16 +315,90 @@ impl Run<'_> {
                 {
                     continue;
                 }
-                Records::retire(self.home, &file.backup())?;
+                // Only the journal and the pending line decide anything. A copy
+                // that is held now is removed by the next run (leftovers).
+                let _ = Records::retire(self.home, &file.backup());
             }
             if let Some(proof) = &self.originals.settings {
-                self.retire_tree(Path::new(SETTINGS_BACKUP), proof)?;
+                let _ = self.retire_tree(Path::new(SETTINGS_BACKUP), proof);
             }
         }
         if self.legacy {
             say(out, if busy { M::RuntimeBusy } else { M::RuntimeGone });
         }
         Ok(())
+    }
+}
+
+fn retire_members(
+    home: &Folder,
+    tree: Folder,
+    members: Vec<(std::path::PathBuf, Evidence)>,
+    name: &Path,
+    expected: &Evidence,
+) -> io::Result<()> {
+    // Use precisely the checked inventory. Never walk the tree again.
+    for (path, proof) in members.into_iter().rev() {
+        tree.retire_member(&path, &proof)?;
+        #[cfg(test)]
+        crate::points::at("retired member", &path.to_string_lossy()).unwrap();
+    }
+    drop(tree);
+    home.retire_member(name, expected)?;
+    #[cfg(test)]
+    crate::points::at("retired tree", &name.to_string_lossy()).unwrap();
+    Ok(())
+}
+
+/// A folder of ours by its name alone, once no record speaks of it. Never a link.
+pub(crate) fn retire_named(home: &Folder, name: &Path) -> io::Result<()> {
+    let expected = home.evidence(name)?;
+    if !expected.directory() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let tree = home.child_folder(name)?;
+    home.check_entry(name, &expected)?;
+    let members = tree.members()?;
+    retire_members(home, tree, members, name, &expected)
+}
+
+/// The copies a finished update could not remove. The caller has found neither a
+/// record nor the old layout that would still need them.
+pub(super) fn leftovers(home: &Folder) {
+    for file in [RootFile::Dashboard, RootFile::Icon, RootFile::Uninstaller] {
+        let copy = file.backup();
+        let copy = Path::new(&copy);
+        if home.retire(copy).is_err() {
+            let _ = home.preserve(copy);
+        }
+    }
+    let copy = Path::new(SETTINGS_BACKUP);
+    if matches!(home.inspect(copy), Ok(Some(_))) && retire_named(home, copy).is_err() {
+        let _ = home.preserve(copy);
+    }
+}
+
+/// Saved accounts whose removal was approved and begun by an earlier setup.
+pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
+    let mut names = Vec::new();
+    let _ = home.visit(None, |name| {
+        if home::staged_accounts(name) {
+            names.push(name.to_owned());
+        }
+        Ok(names.len() < 64)
+    });
+    for name in names {
+        let path = Path::new(&name);
+        if !matches!(home.inspect(path), Ok(Some(Kind::Directory))) {
+            continue;
+        }
+        if retire_named(home, path).is_ok() {
+            say(out, M::AccountsDeleted);
+        } else {
+            let left = home.path().join(path);
+            say(out, M::AccountsLeft(Location(&left.to_string_lossy())));
+            say(out, M::DeleteFolder);
+        }
     }
 }
 

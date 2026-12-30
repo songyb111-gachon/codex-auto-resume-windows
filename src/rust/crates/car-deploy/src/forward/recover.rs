@@ -121,11 +121,16 @@ impl Locked<'_> {
         let home = input.home;
         let archive = input.payload;
         let mut prior = false;
-        for name in [PHASE, JOURNAL, PICK, SETTINGS_BACKUP] {
+        for name in [PHASE, JOURNAL, PICK] {
             prior |= home.inspect(Path::new(name))?.is_some();
         }
-        for root in ROOTS {
-            prior |= home.inspect(Path::new(&root.backup()))?.is_some();
+        // Beside a whole installation of this layout the copies are what a finished
+        // update could not remove. Anything else may still need them.
+        if !prior && links(home)?.is_empty() && !home::payload(home)? {
+            prior = home.inspect(Path::new(SETTINGS_BACKUP))?.is_some();
+            for root in ROOTS {
+                prior |= home.inspect(Path::new(&root.backup()))?.is_some();
+            }
         }
         if !prior {
             return Ok(None);

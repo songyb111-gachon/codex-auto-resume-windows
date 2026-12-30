@@ -209,6 +209,51 @@ fn an_unreadable_python_elsewhere_does_not_stop_a_recovery() {
 }
 
 #[test]
+fn a_copy_that_cannot_be_removed_never_fails_a_finished_update() {
+    for name in [
+        r"CodexAutoResumeSettings.exe.migrating",
+        r"uninstall\install.ps1.migrating",
+        r"app.old-20260101121314\bin\codex-auto-resume.exe",
+    ] {
+        let (s, mut case) = older(false);
+        let path = s.path(&format!(r"home\{name}"));
+        let files = Rc::new(RefCell::new(None));
+        let kept = Rc::clone(&files);
+        let watched = path.clone();
+        let guard = crate::points::observe(move |action, _| {
+            if action == "exit" {
+                *kept.borrow_mut() = Some(held(&watched));
+            }
+            Ok(())
+        });
+        let answer = case.run_install(&s, ARGS, false);
+        drop(guard);
+        assert!(answer.is_ok(), "{name} {answer:?} {:?}", case.lines);
+        assert!(path.exists(), "{name}");
+        assert!(!mapped(&s, "home", PHASE).exists(), "{name}");
+        consistent(&s, false, false);
+        // Once nothing holds it, the next run takes it and is an ordinary repair.
+        drop(files.borrow_mut().take());
+        for recover in [true, false] {
+            let mut case = Case {
+                recover,
+                running: 1,
+                problem: "later",
+                ..Default::default()
+            };
+            let answer = case.run_install(&s, &["-SkipStartup"], false);
+            assert!(answer.is_ok(), "{name} {answer:?} {:?}", case.lines);
+            assert_eq!(said(&case, M::Repaired), 1, "{:?}", case.lines);
+            assert!(!path.exists(), "{name} {recover}");
+        }
+        assert_eq!(
+            fs::read(s.path(r"home\config\advanced\advanced.sqlite")).unwrap(),
+            b"history"
+        );
+    }
+}
+
+#[test]
 fn a_dashboard_closed_for_an_update_opens_again_once_on_every_way_out() {
     for (after, old) in [("copied", true), ("exit", true), ("deleted", false)] {
         let (s, mut case) = older(true);
