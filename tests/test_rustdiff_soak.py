@@ -697,8 +697,13 @@ class CheckTests(unittest.TestCase):
                                        (False, "exit 1: no output")])
             self.assertEqual(package.call_count, 4)
             self.assertEqual(seen[0], (str(base / "again"), str(base / "again")))
-            plain = soak.World(base / "plain", "rust", CORE, None)
-            self.assertIsNone(plain.src_tag)
+            given = soak.World(base / "given", "rust", CORE, base / "old")
+            self.assertIsNone(given.src_tag, "a folder somebody named is never swapped for a release")
+            self.assertEqual(given.src, base / "old")
+            with mock.patch.dict(sys.modules, stand_ins):
+                plain = soak.World(base / "plain", "rust", CORE, None)
+            self.assertEqual(plain.src_tag, soak.PARITY_REFERENCE)
+            self.assertEqual(plain.src, base / "again")
 
 
 class SamplerTests(unittest.TestCase):
