@@ -3,6 +3,7 @@ whether it runs green on Rust through the proxy - or what it waits for.
 
     python -X utf8 tests/rustdiff/advproxy/ledger.py [--tag v0.6.26] [--markdown] [--seat S7.2b]
     python -X utf8 tests/rustdiff/advproxy/ledger.py --run test_advanced_x.py ... [--debug]
+    python -X utf8 tests/rustdiff/advproxy/ledger.py --pages [--debug]
 
 A file is
 
@@ -17,7 +18,8 @@ A file is
 `--run` runs each file named, one process at a time, on both lanes through scripts/test_parts.py's worker, compares
 the outcomes test by test and prints the counts of calls it made to advserve - what a seat pastes into GREEN. `--run`
 with no file runs every GREEN file and every "ready" one and ends with the count of GREEN. GREEN only grows; a file
-leaves it only with the row of table.py that put it there.
+leaves it only with the row of table.py that put it there. `--pages` runs every GREEN file that opens the
+Advanced page (`page_file`), which `--run` with no file and CI leave out; nothing else may use the desktop meanwhile.
 
 Both lanes run on the reference's Python (Integration 10): the product's bundled embeddable 3.14.10 by default, as every
 diff of tests/rustdiff does (refpython.py; `--reference-python bundled|system|PATH`, or CODEX_AR_REFERENCE_PYTHON). The
@@ -189,7 +191,7 @@ GREEN = {
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
     # seat page: the C# Advanced page through pagecase.py - every reply the window reads made by pagecase.Bridge, whose
     # plug runtime, state, arming and forwarded surfaces are car-adv's (advserve); window modules, run one at a time
-    # under the GUI lock (rediff_page.py)
+    # by `--pages`
     "test_advanced_page_watched.py": "page (the Rust page's own sources: NO_CODE)",
     "test_advanced_chat_light.py": "page (the Rust page's own sources: NO_CODE)",
     "test_advanced_chat_reads.py": "page (the Rust page's own sources: NO_CODE)",
@@ -582,7 +584,7 @@ NO_CODE = {
 
 def page_file(name: str) -> bool:
     """Whether `name` drives the C# Advanced page (it reads pagecase.py, seat page): a window module, run ONE AT A TIME
-    under the GUI lock - tests/rustdiff/rediff_page.py runs them; `run` leaves them out unless named."""
+    by `--pages` (or by its name); `run` leaves it out otherwise."""
     path = ROOT / "src" / "advanced" / "tests" / name
     return path.is_file() and "pagecase" in path.read_text(encoding="utf-8", errors="replace")
 
@@ -733,8 +735,8 @@ LANE_HOMES = ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA", "P
 
 def _scratch_codex_home(base: dict) -> Path | None:
     """`base`'s CODEX_HOME where its caller made it a scratch one - a folder that is not there, inside the run's temp
-    tree and outside `base`'s own `.codex` and `.codex-auto-resume` - else None. rediff_page.py gives the page's lanes such a home (this PC as
-    CI's runner: no Codex home) before this guard ran beside it (Integration 15); a CODEX_HOME inside the lane's profile
+    tree and outside `base`'s own `.codex` and `.codex-auto-resume` - else None. A caller gives the lanes such a home to stand
+    for a machine with no Codex home; a CODEX_HOME inside the lane's profile
     (`<profile>\\.codex`) is `%USERPROFILE%\\.codex` to car-adv's guards, which refuse it as this PC's own."""
     import tempfile
     given = base.get("CODEX_HOME")
@@ -835,7 +837,7 @@ def _outcomes(report) -> dict:
 
 def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) -> int:
     """Each file on both lanes. A page file (page_file: a window module) runs only where `pages` says so - the files a
-    person names on the command line, one at a time under the GUI lock (rediff_page.py) - and is left out otherwise.
+    person names on the command line, or all of them with `--pages` - and is left out otherwise.
     `seconds`, a dict, is filled with what each file took on both lanes together, keyed src/advanced/tests/<file> (seat ciopt:
     what rust.yml deals its proxy parts by, tests/rustdiff/rust_deal.py); every line is flushed as it is printed, so a
     run's log carries each file's time."""
@@ -843,7 +845,7 @@ def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) ->
     print("both lanes on %s" % refpython.describe(), flush=True)
     left = [name for name in files if not pages and page_file(name)]
     if left:
-        print("left out, window modules (tests/rustdiff/rediff_page.py runs them under the GUI lock): %d" % len(left),
+        print("left out, window modules (tests/rustdiff/advproxy/ledger.py --pages runs them): %d" % len(left),
               flush=True)
     files = [name for name in files if name not in left]
     for name in files:
@@ -884,12 +886,17 @@ def main() -> int:
     parser.add_argument("--markdown", action="store_true")
     parser.add_argument("--seat")
     parser.add_argument("--run", nargs="*", help="these files on both lanes; none: every GREEN and ready file")
+    parser.add_argument("--pages", action="store_true",
+                        help="every GREEN file that opens the Advanced page, on both lanes, one at a time")
     parser.add_argument("--debug", action="store_true", help="the debug build of advserve")
     parser.add_argument("--reference-python", metavar="bundled|system|PATH",
                         help="the Python both lanes run on (refpython.py; default bundled)")
     args = parser.parse_args()
     if args.reference_python:
         refpython.select(args.reference_python)
+    if args.pages:
+        os.environ["CAR_NO_REAL_ENGINE"] = "1"
+        return run(sorted(name for name in GREEN if page_file(name)), args.debug, pages=True)
     if args.run is not None:
         files = args.run or sorted(set(GREEN) | {row["file"] for row in rows(args.tag) if row["status"] == "ready"})
         return run(files, args.debug, pages=bool(args.run))

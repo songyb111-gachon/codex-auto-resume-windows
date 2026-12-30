@@ -18,8 +18,7 @@ it: exit code, standard output and error, the registry values left, the shortcut
   account's, its well-known relatives, groups, unknown and malformed ones), compared without being printed.
 
 Never the real install, the real CODEX_HOME, HKCU or HKLM, the real Start menu or Desktop, a real Codex; every Rust
-process has every CAR_NO_REAL_* guard. Run by run.py (`-k diffs_covinst`); `rediff_covinst.py` reruns it with the
-families sharing its files.
+process has every CAR_NO_REAL_* guard. Run by run.py (`-k diffs_covinst`).
 """
 from __future__ import annotations
 

@@ -107,7 +107,7 @@ class LaneEnvironmentTests(unittest.TestCase):
         self.assertFalse(Path(environment["CODEX_HOME"]).exists(), "a default Codex home is a folder that is not there")
 
     def test_a_scratch_codex_home_the_caller_gave_is_kept(self):
-        """Integration 15: rediff_page.py's lanes have CODEX_HOME at a scratch folder that is not there; the guard
+        """A caller may set CODEX_HOME at a scratch folder that is not there; the guard
         keeps it (not `<profile>\\.codex`, which car-adv's guards refuse as %USERPROFILE%\\.codex) - and still replaces
         one that is there, one outside the temp tree, and one inside the caller's own .codex."""
         missing = self.root / "no-codex"

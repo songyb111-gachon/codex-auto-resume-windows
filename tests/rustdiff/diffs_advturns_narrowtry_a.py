@@ -17,7 +17,6 @@ every other advturns scenario (`diffs_advturns_cont`'s keep_going and subagent_p
 reference's calls; here the plain world's and the measured cases are held EQUAL too.
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k narrowtry_a -k Intended
-    python -X utf8 tests/rustdiff/rediff_nta.py --reference v0.6.26
     CAR_NTA_COLLECT=<file> ... : write every difference to <file> instead of judging (the entries are made from it)
 """
 from __future__ import annotations

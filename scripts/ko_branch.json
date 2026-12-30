@@ -42,9 +42,8 @@
   "intentionally_english": {
     "LICENSE": "The authoritative licence text. A translation would be a second licence.",
     "skills/codex-auto-resume/SKILL.md": "Instructions Codex reads to operate the plugin, not prose a person reads. Translating it would make the two branches behave differently, which is exactly what generating ko from main exists to prevent.",
-    "docs/WINGET.md": "A maintainer's note on submitting the winget manifests, read by the one person who submits them, who reads English; the files it describes are English.",
     ".github/GENERATED-BRANCH.md": "Written by the generator, for maintainers, and only exists on ko.",
-    "tests/rustdiff/README.md": "The Rust port's differential harness: its commands and recorded runs, read by the developers who port the core beside the test code it describes; nothing a user reads, and never on main before the port is.",
+    "tests/rustdiff/README.md": "The manual of the differential harness, read by developers beside the test code it describes; nothing a user reads.",
     "tests/measure/README.md": "How the developers time two installed versions side by side, read beside the script it describes; nothing a user reads."
   },
   "_reviewed_comment": [
@@ -61,7 +60,7 @@
     "CI does not translate anything. A person decides what the Korean should say."
   ],
   "reviewed": {
-    "docs/CHANGELOG.md": "ffd68e4dee6ae7d60316ae902b028db2744adf6e1d8a62664a0afc7a682f56d6",
+    "docs/CHANGELOG.md": "f6a815178000ba0b89be5e70036cbd8719cbeb243d3c38a804b53ca399cbea86",
     "docs/CONTRIBUTING.md": "a0e290b4845872d7a21289f281bed8eb996651d4edb4bdda8e2d6ad049f81e18",
     "docs/CONTRIBUTORS.md": "66da95b22e0518aa76b0ed7ce37863b0675143660b82efcd574e8a9b235e4548",
     "docs/PRIVACY.md": "518c745e79dadb14d1410348485ab9e6b293974e4330b757780caddf8a9d812e",
@@ -78,6 +77,6 @@
     "docs/ROADMAP.md": "750e0dd4176a151385ba9ef2ff6dd61c6c78f593a6b113576aabb67ceb9c723f",
     "docs/GUIDE.md": "d19b9f9bc62e7c160458711a887135ee001f20f31d167bcf583809253162729a",
     "docs/STANDARDS.md": "9c8676bb888038e9dfbf897dd33438fa07152c502f8c006086511ee372158b87",
-    "docs/EDITIONS.md": "a8beb48d144577d886a8beea4e4f5f9c2e2963f2b7555c1a7dba12a7906503b0"
+    "docs/EDITIONS.md": "ab470f44a2651ebfab04066fb28c90b3e2e08c71f83592df4039adb8f92c142c"
   }
 }

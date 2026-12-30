@@ -22,7 +22,6 @@ What these scenarios reach is the plug; core's half (P23's withdrawal, the settl
 are car-adv's `tests/goaltry_claim.rs`.
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended
-    python -X utf8 tests/rustdiff/rediff_goal.py --reference v0.6.26
 """
 from __future__ import annotations
 

@@ -528,8 +528,6 @@ class BuildTests(unittest.TestCase):
         """Every car-adv or car-adv-bin example a harness module builds on demand when it is not there."""
         found = set()
         for path in HARNESS.glob("*.py"):
-            if path.stem.startswith("rediff_"):
-                continue  # the seats' proofs, which run.py never loads
             source = path.read_text(encoding="utf-8")
             found.update(re.findall(r'"--example", "(adv\w+|car-core-stub)"', source))
             for constant in re.findall(r'(?m)^EXAMPLES? = (.+)$', source):

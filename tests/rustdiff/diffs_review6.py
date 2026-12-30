@@ -7,8 +7,8 @@ worlds, every step compared - and each is one the corpus and the random walks ne
   in yet - its state holds no conversation, its history database is not there. The final's engine/detect.py catches
   HistoryNotYet and reads it as a detection that read nothing (no `detection_unavailable_no_submission`,
   `detection_failed` False); car-engine, ported from beta.2, said the detection failed until the final-port seat
-  (FINAL-DELTA #11) ported the catch; `r6_fresh_home_then_history` then has Codex make its history. `rediff_engine.py --reference
-  v0.6.26` stays equal without this scenario, because no corpus scenario has a home without a conversation.
+  (FINAL-DELTA #11) ported the catch; `r6_fresh_home_then_history` then has Codex make its history. The other
+  engine traces stay equal without this scenario, because no corpus scenario has a home without a conversation.
 * `r6_watch_budget_huge`: a watch budget of 1e300 seconds. The reference adds it to `time.monotonic()`; car-scheduler's
   `Duration::from_secs_f64` panics, and the tick ends in a panic the reference never meets.
 * `r6_queue_retries_fraction`: `max_queue_retries` 2.5. The reference compares the retry count with 2.5 (it fails at
