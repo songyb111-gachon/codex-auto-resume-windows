@@ -458,3 +458,58 @@ fn history_replacement_survives_an_older_pending_reply() {
     );
     assert_eq!(get(&history.shared.borrow().prompts, "marker"), "new");
 }
+
+/// The reset rules a failed reading would have brought stay as they were, and the bar that is shown asks for them again.
+#[test]
+fn a_failed_reading_of_the_rules_keeps_them_and_either_bar_asks_again() {
+    let mut history = crate::schedule::Bar::new(false);
+    let mut pending = crate::schedule::Bar::new(true);
+    pending.shared = history.shared.clone();
+    history.shared.replace(ready());
+    let mut d = data(
+        r#"{"ok":true,"status":{"advanced":{"messages":1}},"pending":[],"history":[],"week":{}}"#,
+    );
+    let list =
+        r#"{"done":true,"generation":3,"capabilities":[{"id":"prompt_queue","state":"armed"}]}"#;
+    // Every reading is answered at once, the rules' only while they can be read.
+    let look = |bar: &mut crate::schedule::Bar, d: &Data, rules: bool| {
+        let mut asked = calls(send(bar, d, Message::Tick));
+        let mut all = vec![];
+        while let Some((cmd, _)) = asked.pop() {
+            let answer = match cmd.as_str() {
+                "advanced-list" => ok("advanced-list", list),
+                "advanced-resets" if rules => ok(
+                    "advanced-resets",
+                    r#"{"done":true,"rules":[{"rule_id":7,"state":"counting"}]}"#,
+                ),
+                "advanced-resets" => {
+                    Message::Reply("advanced-resets", Err(car_window::bridge::Error::Lost))
+                }
+                "advanced-prompts" => ok("advanced-prompts", r#"{"done":true,"prompts":[]}"#),
+                other => panic!("{other}"),
+            };
+            all.push(cmd);
+            asked.extend(calls(send(bar, d, answer)));
+        }
+        all
+    };
+    let rules = |bar: &crate::schedule::Bar| {
+        let s = bar.shared.borrow();
+        let keys = s.pending.iter().map(|m| get(m, "row_key").to_owned());
+        keys.filter(|k| k.starts_with("rule")).collect::<Vec<_>>()
+    };
+    let resets = |all: &[String]| all.iter().filter(|c| *c == "advanced-resets").count();
+    assert_eq!(resets(&look(&mut history, &d, false)), 1);
+    assert_eq!(rules(&history), ["rule 1"]);
+    for now in [1., 9.] {
+        d.now = now;
+        assert_eq!(resets(&look(&mut pending, &d, true)), 0, "{now}");
+    }
+    d.now = 11.;
+    assert_eq!(resets(&look(&mut pending, &d, true)), 1);
+    assert_eq!(rules(&pending), ["rule 7"]);
+    d.now = 40.;
+    for bar in [&mut history, &mut pending] {
+        assert_eq!(resets(&look(bar, &d, true)), 0, "nothing is owed any more");
+    }
+}

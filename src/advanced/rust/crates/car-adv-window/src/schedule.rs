@@ -38,6 +38,8 @@ impl Catalog {
     }
 }
 const READ_TIMEOUT: f64 = 10.;
+/// How long after a failed reading it is asked for again.
+const ASK_AGAIN: f64 = 10.;
 const BUTTONS: [(Key, Key); 5] = [
     ("schedule.edit", "queue.edit"),
     ("schedule.go", "queue.go_on"),
@@ -62,7 +64,6 @@ pub struct Bar {
     reading: Option<Key>,
     attempt: u64,
     deadline: f64,
-    retry: Vec<(Key, f64)>,
     clear: Option<(Map, bool)>,
 }
 impl Bar {
@@ -117,12 +118,16 @@ impl Bar {
         {
             self.queue(cmd);
         }
-        self.retry.retain(|(_, until)| now < *until);
+        let owed = self.shared.borrow().owed.clone();
+        for &(cmd, _) in owed.iter().filter(|(_, until)| now >= *until) {
+            self.shared.borrow_mut().owe(cmd, None);
+            self.queue(cmd);
+        }
         if self.reading.is_none()
             && let Some(at) = self
                 .reads
                 .iter()
-                .position(|cmd| !self.retry.iter().any(|(key, _)| key == cmd))
+                .position(|cmd| !owed.iter().any(|(key, until)| key == cmd && now < *until))
             && let Some(cmd) = self.reads.remove(at)
         {
             let args = if cmd == "advanced-words" {
@@ -331,10 +336,7 @@ impl Bar {
                 self.next(d.now, out);
                 return;
             }
-            if !done {
-                self.retry.push((k, d.now + READ_TIMEOUT));
-                self.queue(k);
-            }
+            s.owe(k, (!done).then_some(d.now + ASK_AGAIN));
             if k == "advanced-words" {
                 if done && let Some(words) = object(&r, "words") {
                     s.c.words = words.clone()

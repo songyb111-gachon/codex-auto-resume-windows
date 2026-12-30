@@ -18,6 +18,8 @@ pub fn shared(v: &View<'_>) -> Option<Shared> {
 pub struct State {
     pub serial: u64,
     pub latest: Vec<(Key, u64)>,
+    /// The readings that failed, each with the time from which whichever bar is shown asks for it again.
+    pub owed: Vec<(Key, f64)>,
     pub view: crate::frame::order::Bookmark,
     pub c: Catalog,
     pub status: Map,
@@ -192,6 +194,11 @@ impl State {
         self.latest.push((cmd, self.serial));
         self.serial
     }
+    /// A reading that failed is asked for again once `until` has come, one that arrived is not.
+    pub fn owe(&mut self, cmd: Key, until: Option<f64>) {
+        self.owed.retain(|&(key, _)| key != cmd);
+        self.owed.extend(until.map(|at| (cmd, at)));
+    }
     pub fn adopt(&mut self, cmd: Key, r: &Map, d: &Data) {
         // A save or a newer list also supersedes a read on the other tab.
         let replaced = if cmd == "advanced-prompts-clear-done" {
@@ -223,7 +230,9 @@ impl State {
                     self.saying = None
                 }
             }
-            "advanced-resets" => self.resets = result(),
+            // A failed reading says nothing of the rules: the last good list stands until the next one.
+            "advanced-resets" if !yes(r, "done") => return,
+            "advanced-resets" => self.resets = r.clone(),
             "advanced-prompts" | "advanced-prompts-clear-done" => self.prompts = result(),
             _ => return,
         }
