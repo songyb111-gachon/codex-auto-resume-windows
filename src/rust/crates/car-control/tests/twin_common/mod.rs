@@ -17,6 +17,9 @@ use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::open::{AdapterError, Windows};
 
+/// What a test's judge says of the record whose id ends in this digit.
+pub type Verdict = fn(char) -> Result<(Value, Value), Raised>;
+
 pub struct Scratch {
     pub allow_power: std::sync::atomic::AtomicBool,
     power_checked: std::sync::atomic::AtomicBool,
@@ -41,7 +44,7 @@ pub struct Scratch {
     /// Whether a watcher takes a signal; None: the refusal of a host that has no events.
     pub wakes: Mutex<Option<bool>>,
     /// What the rescan's judge says of one record by its last hex digit; None: the refusal of a host with no judge.
-    pub judge: Mutex<Option<fn(char) -> Result<(Value, Value), Raised>>>,
+    pub judge: Mutex<Option<Verdict>>,
     pub boot: Mutex<Boot>,
     pub policy: Mutex<Managed>,
     /// The variables of this process's environment, by name; none unless a test sets one.
@@ -52,7 +55,7 @@ pub struct Scratch {
     pub check: Mutex<Option<Result<Value, Raised>>>,
 }
 
-struct Told(fn(char) -> Result<(Value, Value), Raised>);
+struct Told(Verdict);
 
 impl Judge for Told {
     fn judge(&mut self, row: &Map, _kin: &[Map]) -> Result<(Value, Value), Raised> {

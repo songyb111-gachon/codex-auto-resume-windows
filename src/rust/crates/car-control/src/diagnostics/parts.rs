@@ -279,3 +279,22 @@ fn hunt_project_rules_leave_only_counts_in_each_export() {
     assert_eq!(public[projects::ALWAYS], Value::from(2i64));
     assert_eq!(public[projects::NEVER], Value::from("")); // as v0.6.26 has it
 }
+
+#[test]
+fn a_list_of_no_known_shape_is_not_counted_as_none() {
+    let shown = |homes: Value| {
+        let settings = Map::from([(Str::from(homes::FIELD), homes)]);
+        match &Control::public_settings(settings) {
+            Value::Object(public) => public[homes::FIELD].clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(shown(Value::Array(Vec::new())), Value::from(0i64));
+    for odd in [
+        Value::Null,
+        Value::from("a home"),
+        Value::Object(Map::new()),
+    ] {
+        assert_eq!(shown(odd), Value::Null);
+    }
+}

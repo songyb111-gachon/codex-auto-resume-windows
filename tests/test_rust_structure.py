@@ -788,7 +788,7 @@ PYTHON_FILE = re.compile(r"\bpythonw?(?:\.exe)?$", re.I)
 INTERPRETER_NAMES = {
     "car-bin setup.rs installed": "reads whether both stand-ins are in an installation",
     "car-control diagnostics.rs Control::installation": "lists them in the installation report",
-    "car-control host.rs SystemHost::python_launcher": "looks for the stand-in beside the program, and says so when it is not there",
+    "car-control host/system.rs SystemHost::python_launcher": "looks for the stand-in beside the program, and says so when it is not there",
     "car-legacy lib.rs Program::file_name": "the stand-ins' own names",
     "car-deploy home.rs payload": "two compatibility files checked for presence only, never launched",
     "car-platform startup.rs (item)": "the path a value Windows runs later may still name (BUNDLED_PYTHONW)",

@@ -37,21 +37,21 @@ pub struct Raised {
 const STARTUP_ERROR: &str = "StartupError";
 
 impl Raised {
-    pub fn new(class: &str, message: impl Into<String>) -> Raised {
-        Raised {
+    pub fn new(class: &str, message: impl Into<String>) -> Self {
+        Self {
             class: class.to_owned(),
             message: message.into(),
             refusal: None,
         }
     }
 
-    pub fn of(kind: FaultKind, message: impl Into<String>) -> Raised {
-        Raised::new(kind.class(), message)
+    pub fn of(kind: FaultKind, message: impl Into<String>) -> Self {
+        Self::new(kind.class(), message)
     }
 
     /// Start-up entries that could not be read or written, or a program they need that is not there.
-    pub fn startup(message: impl Into<String>) -> Raised {
-        Raised::new(STARTUP_ERROR, message)
+    pub fn startup(message: impl Into<String>) -> Self {
+        Self::new(STARTUP_ERROR, message)
     }
 
     pub fn is_startup(&self) -> bool {
@@ -59,8 +59,8 @@ impl Raised {
     }
 
     /// What a host that cannot answer fails with, which every caller meets as it meets any other failure of that call.
-    pub fn refused(what: &str) -> Raised {
-        Raised::new(
+    pub fn refused(what: &str) -> Self {
+        Self::new(
             "NotImplementedError",
             format!("{what} is not wired into this host"),
         )
@@ -68,17 +68,17 @@ impl Raised {
 
     /// A refusal a call through the host let out, carried whole - its code and its sentence - so the bridge answers it
     /// as its own.
-    pub fn control(error: &ControlError) -> Raised {
-        Raised {
+    pub fn control(error: &ControlError) -> Self {
+        Self {
             refusal: Some(error.clone()),
-            ..Raised::of(
+            ..Self::of(
                 FaultKind::Control,
                 String::from_utf8_lossy(error.message.as_bytes()),
             )
         }
     }
 
-    /// The refusal [`Raised::control`] carried, or None for any other failure.
+    /// The refusal [`Self::control`] carried, or None for any other failure.
     pub fn as_control(&self) -> Option<ControlError> {
         self.refusal.clone()
     }
@@ -87,6 +87,11 @@ impl Raised {
     pub(crate) fn into_failure(self) -> Failure {
         Failure::Other(self.class)
     }
+}
+
+/// The answer of a call this host does not make.
+fn unwired<T>(what: &str) -> Result<T, Raised> {
+    Err(Raised::refused(what))
 }
 
 /// The three named events the control layer signals: Retry now's look-now, Stop watcher's stop,
@@ -218,8 +223,8 @@ pub trait Host: Windows + Send + Sync {
     /// A named mutex entered: a guard that holds it until dropped, or why it could not be had.
     fn lock(&self, name: &str, timeout: f64) -> Result<Box<dyn std::any::Any>, AdapterError>;
 
-    // What acts, or asks more. Each has a default that refuses (`Raised::refused`) or answers nothing, so a host that answers only the quiet
-    // commands still builds; `SystemHost` answers each for real where the crate graph allows it.
+    // What acts, or asks more. Each has a default that refuses ([`unwired`]) or answers nothing, so a host that answers
+    // only the quiet commands still builds; `SystemHost` answers each for real where the crate graph allows it.
 
     /// Seconds of a clock that never goes back.
     fn monotonic(&self) -> f64 {
@@ -231,7 +236,7 @@ pub trait Host: Windows + Send + Sync {
     /// One of the watcher's events signalled: whether a watcher holds it.
     fn signal(&self, event: Event, state_dir: &Path) -> Result<bool, Raised> {
         let _ = (event, state_dir);
-        Err(Raised::refused("signal"))
+        unwired("signal")
     }
     /// The Run value, None for none, or [`Raised::startup`].
     fn startup_read(&self) -> Result<Option<String>, Raised> {
@@ -240,24 +245,24 @@ pub trait Host: Windows + Send + Sync {
     /// Whether the Run value was written.
     fn startup_install(&self, command: &str) -> Result<bool, Raised> {
         let _ = command;
-        Err(Raised::refused("startup.install"))
+        unwired("startup.install")
     }
     /// Whether a Run value was removed.
     fn startup_uninstall(&self) -> Result<bool, Raised> {
-        Err(Raised::refused("startup.uninstall"))
+        unwired("startup.uninstall")
     }
     /// The toast button's URL protocol command, or None.
     fn protocol_value(&self) -> Result<Option<String>, Raised> {
-        Err(Raised::refused("startup.protocol_value"))
+        unwired("startup.protocol_value")
     }
     /// Whether the notification identity is `home`'s; None where none is registered.
     fn notification_identity_owner(&self, home: &str) -> Result<Option<bool>, Raised> {
         let _ = home;
-        Err(Raised::refused("startup.notification_identity_owner"))
+        unwired("startup.notification_identity_owner")
     }
     /// The windowless interpreter beside the one running, or [`Raised::startup`].
     fn python_launcher(&self) -> Result<PathBuf, Raised> {
-        Err(Raised::refused("startup.python_launcher"))
+        unwired("startup.python_launcher")
     }
     /// A program started with no stream and no handle of this process.
     fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
@@ -283,11 +288,11 @@ pub trait Host: Windows + Send + Sync {
     /// Whether Windows lets this account do it here, and why not.
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
         let _ = action;
-        Err(Raised::refused("powerdown.available"))
+        unwired("powerdown.available")
     }
     /// Whether there is a network; None where Windows would not say.
     fn internet(&self) -> Result<Option<bool>, Raised> {
-        Err(Raised::refused("network.internet"))
+        unwired("network.internet")
     }
     /// Unguessable: `2 * count` lowercase hex digits.
     fn token_hex(&self, count: usize) -> String {
@@ -299,7 +304,7 @@ pub trait Host: Windows + Send + Sync {
     }
     /// What Windows wrapped this process in.
     fn process_context(&self) -> Result<Value, Raised> {
-        Err(Raised::refused("windows.process_context"))
+        unwired("windows.process_context")
     }
     /// This process's id.
     fn pid(&self) -> u32 {
@@ -326,7 +331,7 @@ pub trait Host: Windows + Send + Sync {
         explicit: &Value,
     ) -> Result<Value, Raised> {
         let _ = (state_dir, codex_home, explicit);
-        Err(Raised::refused("compatio.live_view"))
+        unwired("compatio.live_view")
     }
     /// A compatibility document taken from a file: the import's codes.
     fn compat_import(
@@ -336,28 +341,28 @@ pub trait Host: Windows + Send + Sync {
         origin: &Value,
     ) -> Result<Value, Raised> {
         let _ = (state_dir, target, origin);
-        Err(Raised::refused("compatio.import_document"))
+        unwired("compatio.import_document")
     }
     /// The bootstrap's refresh of the compatibility data.
     fn compat_refresh(&self, home: &Path) -> Result<Value, Raised> {
         let _ = home;
-        Err(Raised::refused("compatio.run_refresh"))
+        unwired("compatio.run_refresh")
     }
     /// Diagnostics' check, in the Interface language.
     fn checkup(&self, home: &Path) -> Result<Value, Raised> {
         let _ = home;
-        Err(Raised::refused("checkup.run"))
+        unwired("checkup.run")
     }
     /// The check as the diagnostics bundle runs it, under the bundle's alias
     /// key.
     fn checkup_for_bundle(&self, home: &Path, key: &[u8]) -> Result<Value, Raised> {
         let _ = (home, key);
-        Err(Raised::refused("checkup.for_bundle"))
+        unwired("checkup.for_bundle")
     }
     /// The watcher's own rules for Rescan.
     fn rescan_judge(&self, home: &Path) -> Result<Box<dyn Judge>, Raised> {
         let _ = home;
-        Err(Raised::refused("rescan.judge_for"))
+        unwired("rescan.judge_for")
     }
     /// This writer's turn at codex-start.log - one byte locked past any end the
     /// file can have, within two seconds. A byte-range lock is a Windows call car-platform does not have yet, so the
