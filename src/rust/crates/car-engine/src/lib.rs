@@ -495,8 +495,9 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.store.session()?;
-        if !settings.enabled || self.managed.disable_auto_resume {
+        let settings = self.settings_now()?;
+        // Only what reads as true is on: a missing, null, zero or empty switch is off.
+        if !settings.enabled().coerced() || self.managed.disable_auto_resume {
             if !self.off_told {
                 self.off_told = true;
                 self.log(None, RECOVERY_OFF, Value::Null);
@@ -653,7 +654,7 @@ impl Engine {
     pub fn claimed(&self, thread_id: &str) -> Py<Vec<Row>> {
         let mut matches = Vec::new();
         for row in self.store.claimed_on_thread(thread_id)? {
-            let Some(home) = py::text_of(&row, "home_key") else {
+            let Some(home) = rec::columns(&row).home_key().as_str() else {
                 continue;
             };
             // A change of role changes the key, but the old marker still belongs to this folder.

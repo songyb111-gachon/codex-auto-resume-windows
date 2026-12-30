@@ -38,6 +38,52 @@ impl<'a, T> Field<'a, T> {
             Self::Odd(value) => Err(value),
         }
     }
+
+    /// Only a value of the expected kind.
+    pub fn present(self) -> Option<T> {
+        match self {
+            Self::Present(value) => Some(value),
+            _ => None,
+        }
+    }
+
+    /// No column, or null in it. False, zero and empty text are values.
+    pub fn absent(&self) -> bool {
+        matches!(self, Self::Missing | Self::Null)
+    }
+}
+
+impl<'a> Field<'a, &'a Str> {
+    /// Text without a lone surrogate.
+    pub fn as_str(self) -> Option<&'a str> {
+        self.present()?.as_str()
+    }
+
+    /// Anything that is no such text reads as "".
+    pub fn or_empty(self) -> &'a str {
+        self.as_str().unwrap_or_default()
+    }
+}
+
+impl<'a, T> Field<'a, IdRef<'a, T>> {
+    /// Text without a lone surrogate.
+    pub fn as_str(self) -> Option<&'a str> {
+        self.present()?.as_text().as_str()
+    }
+
+    /// Anything that is no such text reads as "".
+    pub fn or_empty(self) -> &'a str {
+        self.as_str().unwrap_or_default()
+    }
+
+    /// Two absent identifiers are the same one. Unexpected values compare by their contents.
+    pub fn same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Present(one), Self::Present(other)) => one.as_text() == other.as_text(),
+            (Self::Odd(one), Self::Odd(other)) => crate::pyval::eq(one, other),
+            (one, other) => one.absent() && other.absent(),
+        }
+    }
 }
 
 impl Field<'_, bool> {
@@ -91,6 +137,26 @@ impl Field<'_, NumberRef<'_>> {
     /// Deadline checks also replace negative zero and nonnumeric cells with positive zero.
     pub fn or_zero(self) -> f64 {
         self.arithmetic().filter(|n| *n != 0.0).unwrap_or(0.0)
+    }
+
+    /// Whether a time is kept: a missing column, null, false, zero, "" and an empty collection keep none.
+    /// NaN and text do.
+    pub fn is_set(self) -> bool {
+        match self {
+            Self::Missing | Self::Null => false,
+            Self::Present(NumberRef::Int(n)) => n.as_i64() != Some(0),
+            Self::Present(NumberRef::Float(n)) => n != 0.0,
+            Self::Odd(value) => crate::pyval::truthy(value),
+        }
+    }
+
+    /// The time that is kept, or `default` where none is. None is a kept value that is no number.
+    pub fn or(self, default: f64) -> Option<f64> {
+        if self.is_set() {
+            self.arithmetic()
+        } else {
+            Some(default)
+        }
     }
 }
 
@@ -187,10 +253,43 @@ pub enum RecordKind {
 #[derive(Clone, Copy, Debug)]
 pub struct RecordRef<'a> {
     object: Cell<'a>,
-    row: Columns<'a>,
+    columns: ColumnsRef<'a>,
 }
 
 impl<'a> RecordRef<'a> {
+    pub fn from_value(object: Cell<'a>) -> Option<Self> {
+        let Object(row) = object else { return None };
+        let columns = ColumnsRef { row };
+        Some(Self { object, columns })
+    }
+
+    pub fn as_value(self) -> Cell<'a> {
+        self.object
+    }
+
+    pub fn to_row(self) -> Columns<'a> {
+        self.columns.row
+    }
+}
+
+impl<'a> std::ops::Deref for RecordRef<'a> {
+    type Target = ColumnsRef<'a>;
+    fn deref(&self) -> &ColumnsRef<'a> {
+        &self.columns
+    }
+}
+
+/// The same columns where no enclosing object is at hand to lend.
+#[derive(Clone, Copy, Debug)]
+pub struct ColumnsRef<'a> {
+    row: Columns<'a>,
+}
+
+impl<'a> ColumnsRef<'a> {
+    pub fn of(row: Columns<'a>) -> Self {
+        Self { row }
+    }
+
     pub fn kind(self) -> RecordKind {
         if column(self.row, "record_id").is_some() && column(self.row, "interruption_id").is_none()
         {
@@ -211,19 +310,6 @@ impl<'a> RecordRef<'a> {
 
     pub fn phase(self) -> Field<'a, &'a Str> {
         read(self.row, "phase", text)
-    }
-
-    pub fn from_value(object: Cell<'a>) -> Option<Self> {
-        let Object(row) = object else { return None };
-        Some(Self { object, row })
-    }
-
-    pub fn as_value(self) -> Cell<'a> {
-        self.object
-    }
-
-    pub fn to_row(self) -> Columns<'a> {
-        self.row
     }
 
     pub fn id(self) -> Field<'a, IdRef<'a, InterruptionId>> {
@@ -288,6 +374,7 @@ impl<'a> RecordRef<'a> {
 
     fields!(&'a Str, text,
         state_text => "state",
+        category_text => "category",
         holder => "holder",
         loaded => "loaded",
         hold => "hold",

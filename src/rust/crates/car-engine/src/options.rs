@@ -7,14 +7,18 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::hold_for_tier;
+use car_machine::domain::record::Field;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::Decode;
 use car_machine::pyval::Py;
 use car_policy::classify::gates::{Limits, OBSERVE_ONLY};
 use car_policy::classify::{ladder, projects, quiet};
+use car_policy::settings::keys::{self, SettingKey};
 use car_policy::settings::{self as policy, managed};
 
 use crate::py::{self, get, truthy};
-use crate::{Engine, Row, Session};
+use crate::rec::columns;
+use crate::{Engine, Row, Session, SessionSettings};
 
 /// Bounded exponential backoff for proven "queue process never started" failures.
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
@@ -428,7 +432,7 @@ impl Engine {
     /// `errand_held()`: what holds back the one write of P8's errand beyond the store's guard.
     pub fn errand_held(&self) -> Py<bool> {
         Ok(self.managed.disable_auto_resume
-            || truthy(get(self.policy_map(), "observe_only"))
+            || self.observes_only()
             || self.quiet_until(self.now())?.is_some())
     }
 
@@ -446,20 +450,21 @@ impl Engine {
             &self.home_key
         };
         if !folder.is_empty()
-            && (py::text_of(row, "home_key") != Some(self.home_key.as_str())
+            && (columns(row).home_key().as_str() != Some(self.home_key.as_str())
                 || !self
                     .store
-                    .owns_record(&py::s(row, "interruption_id"), folder)
+                    .owns_record(columns(row).id().or_empty(), folder)
                     .map_err(|error| error.class())?)
         {
             return Ok(false);
         }
-        let settings = self.store.session()?;
-        Ok(settings.enabled
-            && self.store.thread_enabled(&py::s(row, "thread_id"))?
-            && !truthy(get(row, "cancel_requested"))
-            && !self.observing_of(&settings)
-            && matches!(get(row, "hold"), Value::Null))
+        let settings = self.settings_now()?;
+        let record = columns(row);
+        Ok(settings.enabled().coerced()
+            && self.store.thread_enabled(record.thread_id().or_empty())?
+            && !record.cancel_requested().coerced()
+            && !self.observing_now(&settings)
+            && record.hold().absent())
     }
 
     /// `observing(settings)`: Observe only - the state's switch, or the setting it is written from.
@@ -471,19 +476,43 @@ impl Engine {
         self.observing_with(settings.observe_only)
     }
 
+    pub(crate) fn observing_now(&self, settings: &SessionSettings) -> bool {
+        self.observing_with(settings.observe_only().coerced())
+    }
+
     fn observing_with(&self, observe_only: bool) -> bool {
-        observe_only || truthy(get(self.policy_map(), "observe_only"))
+        observe_only || self.observes_only()
+    }
+
+    /// The setting of that name: a replaced policy can hold any value, and only what reads as true observes.
+    fn observes_only(&self) -> bool {
+        self.setting(keys::observe_only()).coerced()
+    }
+
+    /// The state's switches as they are now.
+    pub(crate) fn settings_now(&self) -> Py<SessionSettings> {
+        self.store.try_session().map_err(|error| error.class())
+    }
+
+    /// One field of the policy in force, unread values kept as they are.
+    pub(crate) fn setting<T: Decode>(&self, key: SettingKey<T>) -> Field<'_, T> {
+        match key.lookup(self.policy_map()) {
+            None => Field::Missing,
+            Some(Value::Null) => Field::Null,
+            Some(value) => T::decode(value).map_or(Field::Odd(value), Field::Present),
+        }
     }
 
     /// `observes(row, vector)`: a record whose consent was refused only for Observe only.
     pub fn observes(row: &Row, consent: &(String, String)) -> bool {
-        consent.1 == OBSERVE_ONLY && matches!(get(row, "hold"), Value::Null)
+        consent.1 == OBSERVE_ONLY && columns(row).hold().absent()
     }
 
     /// `admission(thread_id, now)`: the hold an interruption of this conversation is detected with (v0.6.11).
     pub fn admission(&mut self, thread_id: &str, now: f64) -> Py<Value> {
         let values = self.policy();
-        if py::text(get(self.policy_map(), "new_conversation_policy")) == Some("notify_only") {
+        let taken_up = keys::new_conversation_policy().lookup(self.policy_map());
+        if taken_up.and_then(py::text) == Some(keys::NewConversation::NotifyOnly.as_str()) {
             self.store
                 .enrol_conversation(thread_id, "notify_only", now)?;
         }

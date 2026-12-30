@@ -20,7 +20,8 @@ use car_policy::classify::power;
 use car_policy::plug::ReadFailed;
 
 use crate::py::{self, field, get, row, s, text, text_of, truthy};
-use crate::{Engine, Rec, Row};
+use crate::rec::columns;
+use crate::{Detection, Engine, Rec, Row};
 
 /// v0.6.19: a person's request to read usage is served at the watcher's next look, or not at all: one older than
 /// this at that look is not read, and the row says so.
@@ -400,7 +401,9 @@ impl Engine {
             return Ok(true);
         }
         let whole = Value::Object(latest);
-        let found = if text_of(row, "category").is_some_and(|c| ADMISSIBLE.contains(&c)) {
+        let record = columns(row);
+        let category = record.category_text().as_str();
+        let found = if category.is_some_and(|c| ADMISSIBLE.contains(&c)) {
             self.source.admissible(&whole).map_err(ReadFailed)?
         } else if failures::is_corroborated(row) {
             // NU6: a usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
@@ -414,13 +417,16 @@ impl Engine {
         } else {
             self.source.detect(&whole).map_err(ReadFailed)?
         };
-        let Some(found) = found else { return Ok(false) };
-        let same = |found: &Map| py::eq(get(found, "interruption_id"), get(row, "interruption_id"));
+        let Some(found) = found.map(Detection::from_row) else {
+            return Ok(false);
+        };
+        // Two records without an id count as the same one, as two nulls do.
+        let same = |found: &Detection| found.as_ref().id().same(record.id());
         // A role change routes the original record to its folder. Its id,
         // proof in Codex and key in the person's words file never change.
         if same(&found)
             && (self.home_key.is_empty()
-                || text_of(row, "home_key") == Some(self.home_key.as_str()))
+                || record.home_key().as_str() == Some(self.home_key.as_str()))
         {
             return Ok(true);
         }

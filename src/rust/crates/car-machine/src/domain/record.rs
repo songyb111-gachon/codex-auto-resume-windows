@@ -5,7 +5,7 @@ mod borrowed;
 mod patch;
 
 pub use borrowed::{
-    Field, IdRef, ListedRef, NumberRef, PendingRef, RecordKind, RecordRef, Timestamp,
+    ColumnsRef, Field, IdRef, ListedRef, NumberRef, PendingRef, RecordKind, RecordRef, Timestamp,
 };
 pub use patch::{
     OutgoingClientId, OutgoingMut, OutgoingPatch, RecordPatch, RecoveryClientId, RecoveryMut,

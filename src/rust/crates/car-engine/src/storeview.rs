@@ -36,6 +36,12 @@ impl Detection {
     pub fn into_row(self) -> Row {
         self.0.into_row()
     }
+    /// The same failure under the id its home gives it. The column keeps its place.
+    pub(crate) fn known_as(self, id: &str) -> Self {
+        let mut row = self.into_row();
+        row.insert("interruption_id".into(), id.into());
+        Self::from_row(row)
+    }
 }
 
 impl From<Session> for SessionSettings {
@@ -159,9 +165,12 @@ impl View for StoreView<'_> {
 
     fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
         let home = self.home_key;
-        Ok(self.store.try_claimed_on_thread(thread_id).map_err(|fault| ReadFailed(fault.class()))?
+        Ok(self
+            .store
+            .try_claimed_on_thread(thread_id)
+            .map_err(|fault| ReadFailed(fault.class()))?
             .into_iter()
-            .filter(|row| matches!(row.field("home_key"), Value::Str(key) if key.as_str() == Some(home)))
+            .filter(|row| row.as_ref().home_key().as_str() == Some(home))
             .map(|row| Value::Object(row.into_row()))
             .collect())
     }
