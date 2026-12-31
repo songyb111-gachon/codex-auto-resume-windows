@@ -149,6 +149,9 @@ impl SurfaceFields {
     pub fn into_map(self) -> Map {
         self.0
     }
+    pub fn field(&self, name: &str) -> Option<&Value> {
+        self.0.get(name)
+    }
 }
 impl From<SurfaceFields> for Value {
     fn from(value: SurfaceFields) -> Self {

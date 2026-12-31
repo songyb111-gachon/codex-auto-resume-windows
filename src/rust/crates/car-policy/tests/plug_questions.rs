@@ -341,12 +341,15 @@ fn each_question_is_asked_once_and_answered_as_recorded() {
     let mut seen = String::new();
     for mode in [Present, Absent, Odd, Failed, Panic] {
         let (new, calls) = plug(mode);
+        let mut known = 0;
         writeln!(seen, "== {mode:?}").unwrap();
         macro_rules! seen {
             ($after:expr) => {{
                 let after = $after;
-                let asked = std::mem::take(&mut *calls.lock().unwrap());
+                let calls = calls.lock().unwrap();
+                let asked = &calls[known..];
                 writeln!(seen, "{asked:?} -> {after:?}, {} failed", new.failures()).unwrap();
+                known = calls.len();
             }};
         }
         seen!(new.edition());
@@ -435,6 +438,7 @@ fn each_question_is_asked_once_and_answered_as_recorded() {
         }
         let failures = new.failures();
         seen!(new.served_elsewhere());
+        assert_eq!(calls.lock().unwrap().len(), known);
         assert_eq!(new.failures(), failures);
         if matches!(mode, Present | Absent | Odd) {
             assert_eq!(failures, 0)

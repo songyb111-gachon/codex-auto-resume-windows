@@ -490,7 +490,7 @@ impl<'a> Server<'a> {
         let facts = object([("request", string("tools"))]);
         Ok(
             match plug.surface_question(SurfaceFacts::new(Surface::Mcp, &facts)) {
-                Answer::Is(added) => plugged_tools(added.into_map().get("tools")),
+                Answer::Is(added) => plugged_tools(added.field("tools")),
                 _ => plugged_tools(None),
             },
         )
@@ -505,16 +505,14 @@ impl<'a> Server<'a> {
         ]);
         let asked = SurfaceFacts::new(Surface::Mcp, &facts);
         if let Answer::Is(answer) = self.control.plug().surface_question(asked) {
-            let answer = Value::from(answer);
-            let refused = field(&answer, "refused");
-            if let Some(Value::Str(refused)) = refused
+            if let Some(Value::Str(refused)) = answer.field("refused")
                 && !chars::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()
             {
                 let points = refused.code_points().take(300);
                 return refuse(Str::from_code_points(points).unwrap_or_default());
             }
             if let (Some(Value::Str(summary)), Some(data @ Value::Object(_))) =
-                (field(&answer, "summary"), field(&answer, "data"))
+                (answer.field("summary"), answer.field("data"))
             {
                 let points = summary.code_points().take(500);
                 return Ok(reply(

@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 use car_machine::json::{Int, Map, Str, Value};
 use car_machine::pyval::Py;
+pub use car_machine::pyval::truthy;
 
 /// One record, or one settings dict: a `dict` in the order its keys were put in.
 pub type Row = Map;
@@ -98,11 +99,6 @@ pub fn or_zero(value: &Value) -> f64 {
     } else {
         0.0
     }
-}
-
-/// Python's truthiness.
-pub fn truthy(value: &Value) -> bool {
-    car_machine::pyval::truthy(value)
 }
 
 /// `value in a_frozenset_of_words`: an unhashable value (a list, a dict) raises TypeError.
