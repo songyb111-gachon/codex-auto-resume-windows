@@ -2645,7 +2645,8 @@
         "line.extend([\"-ExecutionPolicy\", \"Bypass\", \"-File\"].map(str::to_owned));",
         "line.push(path.to_owned());",
         "line.extend(arguments.iter().map(|each| (*each).to_owned()));",
-        "let full = argv(shell, switches, Run::File(file, arguments));"
+        "let full = argv(shell, switches, Run::File(file, arguments));",
+        "let line = argv(\"\", quiet, Run::File(\"\", &[]));"
       ]
     },
     {
