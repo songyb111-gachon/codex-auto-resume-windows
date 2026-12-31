@@ -373,6 +373,17 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(found[:2], (7, self.base))
         self.assertEqual(self.decide([self.run_of(self.words, 8), self.run_of(self.base, 7)])[:2], (8, self.words))
 
+    def test_only_the_nearest_runs_are_asked(self):
+        """A branch with hundreds of green runs from before a run said what it was: asked one after another they took longer
+        than the job may, and no test ran at all."""
+        short = {"total_count": 1, "jobs": [{"name": "documents only", "conclusion": "success"}]}
+        old = [self.run_of(self.base, number) for number in range(100, 300)]
+        asked = []
+        self.assertEqual(self.decide(old, jobs={each["id"]: short for each in old}, asked=asked),
+                         "no commit before this one has a green whole run")
+        self.assertEqual(len([path for path in asked if "/jobs?" in path]), documents.LOOKS)
+        self.assertEqual(self.decide([self.run_of(self.words, 300), *old], jobs={each["id"]: short for each in old})[:2], (300, self.words))
+
     def test_code_that_no_whole_run_passed_is_not_hidden_behind_a_document(self):
         """The commit before this one is the wrong thing to compare with: its own run may have been red, or superseded."""
         write(self.root, "src/code.rs", "fn main() { broken }\n")

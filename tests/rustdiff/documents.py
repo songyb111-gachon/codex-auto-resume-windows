@@ -287,6 +287,11 @@ def changed(root, base: str, head: str) -> list:
     return found
 
 
+# How many green runs are asked whether they were whole ones, nearest first. Each question takes a second or more, and two
+# hundred of them outlasted the job (2026-12-31); past these the push runs everything.
+LOOKS = 12
+
+
 def green_whole_runs(ask, repository: str) -> list:
     """(commit, run id) of every green run of `tests` on dev and main, a pull request's never. Whether each was a whole one
     is asked of the nearest first (`decide`)."""
@@ -324,13 +329,9 @@ def decide(environment, ask=api, root=ROOT) -> tuple:
     if head != environment.get("GITHUB_SHA"):
         raise Whole("the checkout is not the pushed commit")
     try:
-        behind = []
-        for commit, run in green_whole_runs(ask, repository):
-            asked = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, head],
-                                   capture_output=True, creationflags=NO_WINDOW)
-            if asked.returncode == 0:
-                behind.append((int(git(root, "rev-list", "--count", "%s..%s" % (commit, head))), -run, commit))
-        for _, run, commit in sorted(behind):
+        place = {commit: at for at, commit in enumerate(git(root, "rev-list", "--topo-order", head).decode().split())}
+        behind = sorted((place[commit], -run, commit) for commit, run in green_whole_runs(ask, repository) if commit in place)
+        for _, run, commit in behind[:LOOKS]:
             if was_whole(ask, repository, -run):
                 break
         else:

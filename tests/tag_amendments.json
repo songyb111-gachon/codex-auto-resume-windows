@@ -1548,10 +1548,11 @@
       "commits": [
         "5769996f0",
         "29210c8bb",
-        "d0da80e95"
+        "d0da80e95",
+        "0b6e29113"
       ],
       "sha256": "7af0a4e946969a1e818c5b6c334f11a713d9f75783f8bac7160b46bef4968d3c",
-      "keeps": "dev's own later version (5769996f0: M2b's pass carried for a newer engine (#70)), every assertion of it kept; the table test leaves out the records of TRIES (m2b-try, GF5) by their step and holds that no try is a member of the table's Measurement",
+      "keeps": "dev's own later version (5769996f0: M2b's pass carried for a newer engine (#70)), every assertion of it kept; the table test leaves out the records of TRIES (m2b-try, GF5) by their step and holds that no try is a member of the table's Measurement; and (0b6e29113) one comment no longer points at a record that left the repository, no check touched",
       "also": [
         "maintainerword"
       ]
