@@ -26,6 +26,7 @@ use super::session::{Channel, SessionError};
 use crate::vocabulary::RunEnd;
 
 mod allowlist;
+mod handover;
 pub use allowlist::*;
 
 pub const SANDBOXES: [&str; 2] = ["readOnly", "workspaceWrite"];
@@ -252,42 +253,6 @@ impl Follower {
         taken
     }
 
-    /// `start(session, ...)`: follow the session's turn on a thread of its own; the session handed back where a run is
-    /// live already (one at a time).
-    pub fn start(
-        self: &Arc<Self>,
-        session: Box<dyn Channel>,
-        run: Run,
-        wall: &dyn Fn() -> f64,
-    ) -> Result<(), Box<dyn Channel>> {
-        {
-            let mut state = self.held();
-            if state.run.is_some() {
-                return Err(session);
-            }
-            let now = wall();
-            state.run = Some(Live {
-                stop: None,
-                shown: Shown {
-                    key: run.key.clone(),
-                    capability: run.capability.clone(),
-                    thread_id: run.thread_id.clone(),
-                    started_at: now,
-                    ends_by: now + run.seconds,
-                },
-            });
-        }
-        let follower = Arc::clone(self);
-        let worker = car_machine::stack::try_spawn_deep("car-headless", move || {
-            // D15: what escapes the follower (`told`, as the reference calls it unguarded) ends its thread quietly
-            let _ = car_machine::caught::catch(|| follower.follow(session, run));
-        });
-        if worker.is_err() {
-            self.held().run = None;
-        }
-        Ok(())
-    }
-
     fn stopping(&self) -> Option<RunEnd> {
         self.held().run.as_ref().and_then(|run| run.stop)
     }
@@ -318,6 +283,7 @@ impl Follower {
         let deadline = self.now() + run.seconds;
         let mut next_app = self.now();
         loop {
+            let ended = session.ended(); // asked first: what came before the end is still looked at
             let events = session.drain_events();
             if let Some(status) = completed(&events, &run.thread_id, run.turn_id.as_ref()) {
                 return match status {
@@ -325,6 +291,9 @@ impl Follower {
                     "failed" => RunEnd::Failed,
                     _ => RunEnd::Interrupted,
                 };
+            }
+            if ended {
+                return RunEnd::Lost;
             }
             let mut stop = self.stopping();
             if stop.is_none()
@@ -373,7 +342,9 @@ impl Follower {
         let timeout = INTERRUPT_SECONDS;
         let deadline = now + timeout;
         while self.now() < deadline {
-            if completed(&session.drain_events(), &run.thread_id, Some(turn)).is_some() {
+            let ended = session.ended();
+            let events = session.drain_events();
+            if ended || completed(&events, &run.thread_id, Some(turn)).is_some() {
                 return why;
             }
             std::thread::sleep(std::time::Duration::from_secs_f64(self.poll.max(0.0)));
@@ -769,3 +740,6 @@ pub fn live_session(
             .map_err(|_| ())
     })
 }
+
+#[cfg(test)]
+mod tests;

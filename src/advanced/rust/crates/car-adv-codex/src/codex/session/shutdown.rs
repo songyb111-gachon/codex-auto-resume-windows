@@ -43,7 +43,7 @@ fn helper_session(role: &str) -> Session {
         "test",
     );
     let mut session = Session::new(backend, Some(Measurement::M1), None, Vec::new()).unwrap();
-    *session.input.lock().unwrap() = child.stdin.take();
+    session.input.open(child.stdin.take().unwrap()).unwrap();
     session.process = Some(child);
     session
 }
@@ -62,7 +62,7 @@ fn shutdown_after_eof() {
             assert!(elapsed >= Duration::from_millis(250));
         }
         assert!(session.process.is_none());
-        assert!(session.input.lock().unwrap().is_none());
+        assert!(!session.input.is_open());
     }
 }
 
@@ -87,6 +87,41 @@ fn shutdown_with_held_pipe() {
     eprintln!("blocked shutdown {elapsed:?}, wakes {}", WAKES.get());
     assert!(elapsed >= Duration::from_secs(5) && elapsed < Duration::from_secs(9));
     assert!(WAKES.get() <= 3);
+}
+
+/// More than a pipe holds.
+#[cfg(test)]
+fn long() -> Value {
+    let mut words = Map::new();
+    words.insert("words".into(), Value::from("A".repeat(400_000)));
+    Value::Object(words)
+}
+
+/// Codex holds its input open and reads none of it.
+#[test]
+fn a_request_nobody_reads_ends_and_so_does_the_session() {
+    let mut session = helper_session("blocked");
+    session.allowed.insert("a/request");
+    session.patience = Duration::from_secs(1);
+    let start = Instant::now();
+    for _ in 0..3 {
+        let sent = session.submit("a/request", Some(long()));
+        assert_eq!(sent, Err(SessionError::Adapter("protocol_unavailable")));
+    }
+    session.exit();
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_secs(12), "{elapsed:?}");
+}
+
+/// The same, where it is the answer to a request of Codex's own that nobody reads.
+#[test]
+fn an_answer_nobody_reads_does_not_hold_up_the_end() {
+    let mut session = helper_session("blocked");
+    session.input.post(&long()).unwrap();
+    let start = Instant::now();
+    session.exit();
+    let elapsed = start.elapsed();
+    assert!(elapsed < Duration::from_secs(9), "{elapsed:?}");
 }
 
 thread_local! {

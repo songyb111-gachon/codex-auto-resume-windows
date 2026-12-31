@@ -21,7 +21,8 @@ pub const TURN_COLUMNS: &[&str] = &[
     "completed_at",
     "rollout_ordinal",
 ];
-pub const CHILDREN_LIMIT: i64 = 20;
+/// How many subagents of one conversation are read. The one after them says that there are more.
+pub const CHILDREN_LIMIT: usize = 200;
 
 /// One subagent: its id, its latest turn, that turn's status and a failed one's category word.
 #[derive(Clone, Debug, PartialEq)]
@@ -39,7 +40,8 @@ pub struct Lineage {
 }
 
 impl Lineage {
-    /// `children(parent)`: the subagents `parent` spawned, oldest first, at most CHILDREN_LIMIT.
+    /// `children(parent)`: the subagents `parent` spawned, oldest first: at most CHILDREN_LIMIT and one more, which says
+    /// that not all of them were read.
     pub fn children(&self, parent: &Value) -> Read<Vec<Child>> {
         if !ids::is_uuid(parent) {
             return Err(unavailable("not a conversation"));
@@ -54,7 +56,7 @@ impl Lineage {
         let rows = sql::query(
             &connection,
             CHILDREN,
-            &[Param::Text(&parent), Param::Int(CHILDREN_LIMIT)],
+            &[Param::Text(&parent), Param::Int(-1)],
         )
         .map_err(|_| unavailable("the spawn edges cannot be read"))?;
         drop(connection);
@@ -63,6 +65,7 @@ impl Lineage {
             .map(|row| row.at(0).value())
             .filter(|child| ids::is_uuid(child) && thread_id_text(child) != parent)
             .map(|child| thread_id_text(&child))
+            .take(CHILDREN_LIMIT + 1)
             .collect();
         if found.is_empty() {
             return Ok(Vec::new());

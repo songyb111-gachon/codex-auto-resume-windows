@@ -74,7 +74,7 @@ fn a_reader_that_panics_ends_as_a_closed_stream() {
     let (send, answers) = sync_channel(RESPONSES);
     reading(
         Panicking,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         send,
         Arc::default(),
         Arc::default(),
@@ -182,8 +182,8 @@ fn a_session_of_both_kinds_or_none_and_a_closed_pipe_are_bad_values() {
         let made = Session::new(backend(), measurement, capability, Vec::new());
         assert_eq!(made.err(), Some(bad.clone()));
     }
-    let closed: Input = Arc::default();
-    assert_eq!(write_line(&closed, &Value::Null), Err(bad));
+    let closed = Input::default();
+    assert_eq!(closed.write(&Value::Null, Duration::ZERO), Err(bad));
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
     .with_streams(Stream::Piped, Stream::Null, Stream::Null);
     let mut child = SystemStarter.start_listed(&spawn).unwrap();
     let mut session = nowhere();
-    *session.input.lock().unwrap() = child.stdin.take();
+    session.input.open(child.stdin.take().unwrap()).unwrap();
     let (send, receive) = sync_channel(1);
     session.responses = Some(receive);
     let answer = answer(&format!(r#"{{"id":1,"result":{reply}}}"#));
@@ -281,4 +281,28 @@ fn an_answer_that_does_not_come_keeps_its_word() {
     assert_eq!(session.receive_within("m", 1, None, 5.0), Err(by_codex));
     drop(send);
     assert_eq!(session.receive_within("m", 1, None, 5.0), gone);
+}
+
+/// The end of a run comes after more than is kept: it is kept, and what it takes the place of is the oldest news.
+#[test]
+fn the_end_of_a_turn_is_kept_when_the_news_is_too_much() {
+    let mut said = String::new();
+    for number in 0..EVENTS + 5 {
+        said += &format!("{{\"method\":\"item/delta\",\"params\":{number}}}\n");
+    }
+    said += "{\"method\":\"turn/completed\",\"params\":{}}\n";
+    let (send, _answers) = sync_channel(RESPONSES);
+    let events = Events::default();
+    let counts = Arc::default();
+    read(
+        said.as_bytes(),
+        Arc::default(),
+        send,
+        Arc::clone(&events),
+        counts,
+    );
+    let kept = events.lock().unwrap();
+    assert_eq!(kept.len(), EVENTS);
+    assert_eq!(kept[0]["params"], Value::from(1));
+    assert_eq!(kept[EVENTS - 1]["method"], Value::from("turn/completed"));
 }

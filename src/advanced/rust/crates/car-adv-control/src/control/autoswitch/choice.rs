@@ -6,7 +6,6 @@ use car_machine::pyval;
 
 use crate::codex::authfile::Fault;
 use crate::codex::swap;
-use crate::profiles::{self, Profiles};
 
 pub const MANUAL_SWITCHED: &str = "manual_switched";
 pub const MANUAL_NOT_FINISHED: &str = "manual_not_finished";
@@ -55,14 +54,4 @@ pub fn best(candidates: &[(Value, Value, Value)]) -> Result<Option<Value>, Fault
         }
     }
     Ok(picked.map(|(_, id)| id))
-}
-
-/// `seen(store, profile_id, now)`: the saved account found signed in now marked so. Never fatal.
-pub fn seen(store: &Profiles, profile_id: &Value, now: f64) {
-    let _ = swap::locked(store, profiles::KEEP_SECONDS, || {
-        Ok(store.update(
-            profile_id,
-            &[("seen_at".to_owned(), Value::from(now.trunc() as i64))],
-        )?)
-    });
 }

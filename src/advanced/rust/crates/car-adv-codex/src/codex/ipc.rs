@@ -292,7 +292,7 @@ fn get<'a>(map: &'a Map, key: &str) -> &'a Value {
 }
 
 /// `_request(channel, client, method, shape, fields, target, seconds, gate)`: one request and its answer within one
-/// deadline from its writing.
+/// deadline from its writing. `written` says whether it was let through: from then on it may have reached the app.
 #[allow(clippy::too_many_arguments)]
 fn request(
     channel: &mut dyn Wire,
@@ -304,6 +304,7 @@ fn request(
     seconds: Option<f64>,
     gate: Option<&mut dyn Gate>,
     ids: &mut dyn FnMut() -> String,
+    written: &mut bool,
 ) -> Result<Map, Fail> {
     let (version, params) = shape;
     let key = ids();
@@ -319,10 +320,14 @@ fn request(
     }
     let message = Value::Object(message);
     match gate {
-        None => channel.write(&message)?,
+        None => {
+            *written = true;
+            channel.write(&message)?;
+        }
         Some(gate) => {
             let permitted = gate.enter().map_err(|GateRaised| Fail::Raised)?;
             let inner = if matches!(permitted, Value::Bool(true)) {
+                *written = true;
                 channel.write(&message)
             } else {
                 Err(Fail::Word(Stop::Held))
@@ -404,6 +409,7 @@ fn hello_and_owner(
         None,
         None,
         ids,
+        &mut false,
     )?;
     let result = get(&hello, "result");
     let client = if pyval::truthy(result) {
@@ -428,6 +434,7 @@ fn hello_and_owner(
         None,
         None,
         ids,
+        &mut false,
     )?;
     let owner = get(&owner, "handledByClientId").clone();
     if !matches!(&owner, Value::Str(text) if !text.is_empty()) {
@@ -467,7 +474,8 @@ pub fn stop_turn(
 }
 
 /// `stop_turn(thread_id, turn_id, channel=channel, gate)` on a channel already open (the reference's seam): the
-/// channel is closed at the end, as the reference's `finally` closes it.
+/// channel is closed at the end, as the reference's `finally` closes it. An interrupt that was written and not answered is
+/// not known to have done nothing, whatever ended the wait.
 pub fn stop_turn_on(
     channel: &mut dyn Wire,
     thread_id: &Value,
@@ -483,7 +491,8 @@ pub fn stop_turn_on(
         let expecting = pyval::truthy(turn_id);
         let shape =
             request_shape("thread-follower-interrupt-turn", expecting).ok_or(Fail::Raised)?;
-        match request(
+        let mut written = false;
+        let done = request(
             channel,
             &client,
             "thread-follower-interrupt-turn",
@@ -493,9 +502,15 @@ pub fn stop_turn_on(
             Some(tuned().interrupt_seconds),
             gate,
             ids,
-        ) {
+            &mut written,
+        );
+        match done {
             Ok(answer) => Ok(stopped(&answer, turn_id).as_str()),
-            Err(Fail::Word(Stop::NoAnswer)) => Ok(Stop::Unconfirmed.as_str()),
+            // Only an answer of the app's settles an interrupt it may have been given.
+            Err(Fail::Word(word)) if !matches!(word, Stop::NoAnswer | Stop::Broken) => {
+                Ok(word.as_str())
+            }
+            Err(_) if written => Ok(Stop::Unconfirmed.as_str()),
             Err(other) => Err(other),
         }
     })();
@@ -547,6 +562,7 @@ pub fn start_turn_on(
             None,
             gate,
             ids,
+            &mut false,
         ) {
             Ok(_) => Ok(STARTED),
             Err(Fail::Word(Stop::NoAnswer)) => Ok(Stop::Unconfirmed.as_str()),
@@ -608,6 +624,7 @@ pub fn steer_turn_on(
             None,
             gate,
             ids,
+            &mut false,
         ) {
             Ok(_) => Ok(STEERED),
             Err(Fail::Word(Stop::NoAnswer | Stop::Broken) | Fail::Raised) => {
@@ -619,3 +636,6 @@ pub fn steer_turn_on(
     channel.close();
     word_of(done)
 }
+
+#[cfg(test)]
+mod tests;

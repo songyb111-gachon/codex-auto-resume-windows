@@ -92,7 +92,8 @@ pub fn delete(runtime: &dyn Context, argument: &Value) -> Result<Value> {
         if !known {
             return Ok(refusal(Refusal::OptionInvalid));
         }
-        if !store.delete(&profile_id) {
+        // An unfinished switch keeps what it needs of the account; where that cannot be written, the account stays.
+        if crate::codex::swap::carry(&store).is_err() || !store.delete(&profile_id) {
             return Ok(remaining(&store.ids()));
         }
         Ok(object(vec![

@@ -320,3 +320,41 @@ fn a_cancelling_wait_is_not_a_reason_to_switch_accounts() {
         )]
     );
 }
+
+/// Another switch ends right after Codex said who is signed in: the account now in use would be opened a second time as one
+/// of the others. None is, and the next look asks again.
+#[test]
+fn a_switch_while_codex_is_asked_opens_no_account() {
+    let home = std::env::temp_dir().join(format!("car-switch-moved-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let store = || {
+        let host = Arc::new(Seal(Counter(AtomicUsize::new(0)), "moved".into()));
+        Profiles::new(&home, host, Box::new(|| NOW))
+    };
+    let other = store();
+    let (email, plan) = (Value::from("new@x.com"), Value::from("plus"));
+    other.save(&sign_in("new@x.com"), &email, &plan).unwrap();
+    let text = home.to_str().unwrap();
+    let os = car_config::Os::here(false, Arc::new(Links));
+    let code = AutoSwitch::new(Seams {
+        store: store(),
+        home: Box::new(|| unreachable!("the Codex home")),
+        session_for: Box::new(NoSession),
+        read_real: Box::new(move || {
+            other.mark_switched("new@x.com").unwrap();
+            json(r#"{"present":true,"plan_word":"plus","email":"cur@x.com","kind":"chatgpt"}"#)
+        }),
+        world: Box::new(Quiet {
+            tokens: Counter(AtomicUsize::new(0)),
+            system: car_codex::system::Platform::new(),
+        }),
+        hands: Hands {
+            restart: None,
+            idle: Box::new(|| Value::Null),
+            busy: Box::new(|| Ok(true)),
+            paths: car_config::Paths::new(Some(text), text, &|_| None, os).unwrap(),
+        },
+    });
+    assert_eq!(code.choose_now(NOW).unwrap(), None);
+    std::fs::remove_dir_all(home).unwrap();
+}

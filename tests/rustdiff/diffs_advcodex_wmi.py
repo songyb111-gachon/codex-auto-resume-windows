@@ -53,7 +53,10 @@ class WmiDiff(AdvCodexRestDiff):
         cases = [["wm.constants"]]
         cases += [["wm.probe", {"heartbeat": [beat]}, SOURCES[0]] for beat in HEARTBEATS]
         cases += [["wm.probe", script(rng), rng.choice(SOURCES)] for _ in range(1500)]
-        want = self.same("probe", cases)
+        # A case's name leaves out what a path in it says, so each source folder has a label of its own.
+        want = self.same("probe", cases[:1])
+        for place, source in enumerate(SOURCES):
+            want += self.same("probe, source %d" % place, [case for case in cases[1:] if case[2] == source])
         self.assertTrue(any(one["ok"].get("facts", {}).get("survived") for one in want[1:]))
         self.assertTrue(any("raised" in one["ok"] for one in want[1:]))
 
