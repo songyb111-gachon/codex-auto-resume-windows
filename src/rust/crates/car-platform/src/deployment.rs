@@ -22,6 +22,20 @@ const OPEN: u32 = FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0;
 const SHARE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0;
 const DEPTH: usize = 128;
 
+/// A virus scanner or the search index opens what was just written, and until it lets go Windows refuses a move with
+/// "access denied" or "used by another process". The move is asked again, for two seconds at most.
+fn patiently(mut ask: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+    for _ in 0..40 {
+        match ask() {
+            Err(error) if matches!(error.raw_os_error(), Some(5 | 32)) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done => return done,
+        }
+    }
+    ask()
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Kind {
     Directory,
@@ -431,16 +445,18 @@ impl Flushed<'_> {
         } = self.staged;
         drop(file);
         let temp = &cleanup.path;
-        if crate::files::regular_identity(temp) != cleanup.identity
-            || attributes(temp)?.metadata()?.creation_time() != cleanup.born
-        {
-            return Err(ErrorKind::InvalidData.into());
-        }
-        if replace {
-            crate::files::replace(temp, &dest)?;
-        } else {
-            crate::files::rename(temp, &dest)?;
-        }
+        patiently(|| {
+            if crate::files::regular_identity(temp) != cleanup.identity
+                || attributes(temp)?.metadata()?.creation_time() != cleanup.born
+            {
+                return Err(ErrorKind::InvalidData.into());
+            }
+            if replace {
+                crate::files::replace(temp, &dest)
+            } else {
+                crate::files::rename(temp, &dest)
+            }
+        })?;
         cleanup.identity = None;
         let name = dest.file_name().ok_or(ErrorKind::InvalidData)?;
         let written = parent.ordinary(Path::new(name))?;
