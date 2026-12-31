@@ -274,8 +274,14 @@ fn conversation(thread: &Value, lifetime: Value) -> Map {
     blank(pairs)
 }
 
-/// `aggregate(runtime, days, now=)`: the card's numbers, and the homes read.
-pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec<String>)> {
+/// `aggregate(runtime, days, now=)`: the card's numbers with the first `limit` projects, and the homes read. The sums and
+/// `more` count them all.
+pub fn aggregate(
+    runtime: &dyn Context,
+    days: i64,
+    now: f64,
+    limit: usize,
+) -> Result<(Map, Vec<String>)> {
     let measured = verdict(runtime);
     // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
     // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
@@ -438,8 +444,8 @@ pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec
         }
     }
     total.insert(Str::new("lifetime"), lifetime_total);
-    let more = shown.len().saturating_sub(PROJECTS_LIMIT);
-    shown.truncate(PROJECTS_LIMIT);
+    let more = shown.len().saturating_sub(limit);
+    shown.truncate(limit);
     let mut found = blank(vec![
         ("route", text(way)),
         ("measured", measured),
@@ -540,7 +546,7 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
     }
     let now = runtime.now();
     let read = (|| -> Result<_> {
-        let found = aggregate(runtime, days, now)?;
+        let found = aggregate(runtime, days, now, PROJECTS_LIMIT)?;
         let last = state(runtime, "stamped")?
             .stamped(&text(CAPABILITY), &text(OptionKey::LastIngest.as_str()))?;
         Ok((found, last))

@@ -57,7 +57,8 @@ impl<'a> DailyRow<'a> {
 
 fn csv(runtime: &dyn Context, days: i64) -> Result<(String, usize)> {
     let now = runtime.now();
-    let (found, _) = aggregate(runtime, days, now)?;
+    // The card shows some of the projects. The file has every one of them.
+    let (found, _) = aggregate(runtime, days, now, usize::MAX)?;
     let projects: Vec<ProjectRow<'_>> = match at(&found, "projects") {
         Value::Array(items) => items.iter().map(ProjectRow::read).collect(),
         _ => Vec::new(),

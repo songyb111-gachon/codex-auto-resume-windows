@@ -129,3 +129,54 @@ fn lifetime_totals_count_every_conversation_and_say_how_many_are_not_shown() {
         assert!(more > 0);
     });
 }
+
+#[test]
+fn the_file_names_every_project_of_its_rows() {
+    let passed = table(&[(Measurement::Mtok, Verdict::Pass, ENGINE)]);
+    scratch("whole-file", passed, |runtime, codex| {
+        let known = threads(codex);
+        for number in 1..=70 {
+            let id = thread(number);
+            known
+                .execute(
+                    "INSERT INTO threads VALUES (?1,'','vscode','user',0,'paginated',?2,'A task',10)",
+                    params![id, format!("C:\\Work\\project-{number}")],
+                )
+                .unwrap();
+            let day = Map::from_iter([(
+                DAY.into(),
+                Value::Array([number, 0, 1, 0, 1].map(|n| (n as i64).into()).to_vec()),
+            )]);
+            let (key, digest) = (format!("{number:016x}"), format!("{:016x}", number + 1000));
+            let (file, id) = (Value::from(key.as_str()), Value::from(id.as_str()));
+            runtime
+                .state
+                .ingest_file(
+                    &file,
+                    &id,
+                    &1.into(),
+                    &1.into(),
+                    &1.into(),
+                    &Value::Object(day),
+                    &Value::from(digest.as_str()),
+                    &Value::Null,
+                )
+                .unwrap();
+        }
+        let card = view(runtime, &7.into()).unwrap();
+        let more = number(&card, &["more"]).unwrap();
+        assert!(more > 0, "{card:?}");
+        let path = codex.join("usage.csv");
+        let argument = Map::from_iter([
+            ("days".into(), 7.into()),
+            ("path".into(), path.to_str().unwrap().into()),
+        ]);
+        let saved = car_adv_control::control::analytics::save_csv(runtime, &argument).unwrap();
+        assert_eq!(number(&saved, &["rows"]), Some(70), "{saved:?}");
+        let written = std::fs::read_to_string(&path).unwrap();
+        for number in 1..=70 {
+            let row = format!("{DAY},project-{number},{number},0,1,0,1,\r\n");
+            assert!(written.contains(&row), "{row} in {written}");
+        }
+    });
+}
