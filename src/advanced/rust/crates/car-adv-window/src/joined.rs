@@ -211,7 +211,11 @@ impl State {
             when += &format!(" ({})", c.ordinal(n));
         }
         let name = text(m, "thread_id").map_or_else(|| c.name("reset_credit"), |s| self.name(s));
-        let said = format!("{} · {}", c.rule_state(m, w, false), c.rule_what(m, &name));
+        let mut said = format!("{} · {}", c.rule_state(m, w, false), c.rule_what(m, &name));
+        if get(m, "reason_key") == "homes.state.other_home" {
+            said += " · ";
+            said += &w.s("homes.state.other_home");
+        }
         joined(
             "rule",
             format!("rule {}", int(m, "rule_id")),

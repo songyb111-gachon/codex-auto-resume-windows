@@ -82,6 +82,7 @@ pub mod faults {
 }
 mod fleet;
 pub mod freshness;
+pub(crate) mod homes;
 pub mod journal;
 pub mod marks;
 pub mod meter;

@@ -12,10 +12,11 @@ use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
 use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
-use crate::state::resets::UNLAUNCHED_AFTER;
+use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
 use car_machine::lax::FaultKind;
 
+mod homes;
 mod off;
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
@@ -61,9 +62,16 @@ impl Runtime {
             }
         };
         let mut unproven = Vec::new();
+        let mut over = Vec::new();
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
-            for rule in read("messages_in_flight", &|| self.state.messages_in_flight())? {
+            let home = std::cell::OnceCell::new();
+            let current = || {
+                home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
+                    .clone()
+            };
+            let rules = read("messages_in_flight", &|| self.state.messages_in_flight())?;
+            for rule in self.at_home(MESSAGE, "rule_id", rules, current(), &mut over)? {
                 flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
             for row in read("continuations_in_flight", &|| {
@@ -71,11 +79,6 @@ impl Runtime {
             })? {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
             }
-            let home = std::cell::OnceCell::new();
-            let current = || {
-                home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
-                    .clone()
-            };
             let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
             if prompts.iter().any(|row| {
                 let none = |name: &str| matches!(crate::state::sql::get(row, name), Value::Null);
@@ -102,7 +105,8 @@ impl Runtime {
                 }
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
-            for row in read("chats_in_flight", &|| self.state.chats_in_flight())? {
+            let chats = read("chats_in_flight", &|| self.state.chats_in_flight())?;
+            for row in self.at_home(CHAT, "chat_id", chats, current(), &mut over)? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
                     .state
@@ -130,6 +134,9 @@ impl Runtime {
             row.insert("capability".into(), capability);
             row.insert("trip".into(), Value::Bool(true));
             self.follow_move(&row, "unproven")?;
+        }
+        for record in over {
+            self.record_moved(&record, "unproven")?;
         }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core

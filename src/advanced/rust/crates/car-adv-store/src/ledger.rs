@@ -289,7 +289,7 @@ impl ClaimLedger<'_> {
         connection: &Connection,
         fields: &Row,
         now: f64,
-        home: impl FnOnce() -> Option<String>,
+        mut home: impl FnMut() -> Option<String>,
     ) -> Result<Answer> {
         if !self.state.attach(connection)? {
             return Ok(Answer::Hold);
@@ -305,7 +305,7 @@ impl ClaimLedger<'_> {
             return Ok(Answer::Hold);
         }
         if py::is_word(&found.capability, &["prompt_queue"]) {
-            if !found.assigned(connection, home)? {
+            if !found.assigned(connection, &mut home)? {
                 return Ok(Answer::Hold);
             }
             let prompt = py::py_str(&found.row);
@@ -328,6 +328,17 @@ impl ClaimLedger<'_> {
             )? {
                 return Ok(Answer::Hold);
             }
+        }
+        if py::is_word(&found.capability, &["codex_chat", "reset_message"])
+            && !crate::state::homes::here(
+                connection,
+                ATTACHED,
+                &found.capability,
+                &found.row,
+                home(),
+            )?
+        {
+            return Ok(Answer::Hold);
         }
         if found.early(connection, now)? {
             return Ok(Answer::Hold);

@@ -355,8 +355,16 @@ impl Resets {
         capability: Option<&str>,
         pending: &Value,
     ) -> Result<Vec<Row>, Failed> {
-        let capability = capability.map_or(Null, Value::from);
-        self.call(|scoped| scoped.state.reset_rules(&capability, pending))
+        let word = capability.map_or(Null, Value::from);
+        self.call(|scoped| {
+            let rules = scoped.state.reset_rules(&word, pending)?;
+            match capability {
+                Some(crate::state::resets::MESSAGE) => {
+                    super::chat::of_home(scoped, crate::state::resets::MESSAGE, rules)
+                }
+                _ => Ok(rules),
+            }
+        })
     }
 
     pub fn reset_rule(&self, rule_id: &Value) -> Result<Option<Row>, Failed> {

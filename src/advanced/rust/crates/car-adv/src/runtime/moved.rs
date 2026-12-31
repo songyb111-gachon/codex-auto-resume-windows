@@ -284,7 +284,7 @@ impl Runtime {
 
     /// `_record_moved(record, move)`: P14 for a record of the edition's own - its rule and record as core says they
     /// are now, counted in its capability's words, and (unproven a day after it was sent) its capability turned off.
-    fn record_moved(&self, record: &Value, movement: &str) -> HookResult<()> {
+    pub(super) fn record_moved(&self, record: &Value, movement: &str) -> HookResult<()> {
         let at = || Value::Float(self.now());
         let word = Value::Str(movement.into());
         let id = field(record, "record_id");

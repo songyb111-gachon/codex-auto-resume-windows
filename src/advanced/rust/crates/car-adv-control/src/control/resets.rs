@@ -257,9 +257,13 @@ pub fn view(runtime: &dyn Context) -> Value {
         let reading = state(runtime, "reading")?.reading()?;
         let spends = state(runtime, "credit_spends")?.credit_spends(&NULL)?;
         let generation = generation(runtime)?;
-        Ok((rules, windows, reading, spends, generation))
+        let others = match codex_home(runtime) {
+            Ok(home) => state(runtime, "reset_rules")?.elsewhere(MESSAGE, &home)?,
+            Err(_) => Vec::new(),
+        };
+        Ok((rules, windows, reading, spends, generation, others))
     };
-    let Ok((rules, windows, reading, spends, generation)) = read() else {
+    let Ok((rules, windows, reading, spends, generation, others)) = read() else {
         return refusal(Refusal::StateUnavailable);
     };
     let now = runtime.now();
@@ -298,6 +302,10 @@ pub fn view(runtime: &dyn Context) -> Value {
             row.map_or(Value::Null, |row| get(row, "open_reset_at")),
         );
         item.insert(Str::new("words"), get(rule, "words"));
+        if pending && others.contains(&get(rule, "rule_id")) {
+            item.insert(Str::new("gate_reason"), text("other_home"));
+            item.insert(Str::new("reason_key"), text("homes.state.other_home"));
+        }
         item.insert(
             Str::new("being_sent"),
             Value::Bool(
@@ -488,7 +496,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         }
         let record = text(&runtime.state().tokens.hex(32));
         state(runtime, "add_reset_rule").and_then(|store| {
-            store.add_reset_rule(
+            let made = store.add_reset_rule(
                 &text(MESSAGE),
                 bucket,
                 minutes,
@@ -499,7 +507,12 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
                 words,
                 &record,
                 &NULL,
-            )
+            )?;
+            // Where this is refused, the watcher's first look at the message does it.
+            if let Ok(home) = codex_home(runtime) {
+                let _ = store.bind_homes(MESSAGE, &home);
+            }
+            Ok(made)
         })
     };
     let rule = match made {
@@ -659,33 +672,8 @@ pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     ]))
 }
 
-/// `counts(runtime)`: what P10's status shows of the reset actions - counts only; empty where none waits.
-pub fn counts(runtime: &dyn Context) -> Map {
-    let Ok(rules) = state(runtime, "reset_rules")
-        .and_then(|store| store.reset_rules(&NULL, &Value::Bool(true)))
-    else {
-        return Map::new();
-    };
-    if rules.is_empty() {
-        return Map::new();
-    }
-    let count =
-        |test: &dyn Fn(&Row) -> bool| int(rules.iter().filter(|rule| test(rule)).count() as i64);
-    let mut map = Map::new();
-    map.insert(
-        Str::new("messages"),
-        count(&|rule| is(&get(rule, "capability"), MESSAGE)),
-    );
-    map.insert(
-        Str::new("credit_rules"),
-        count(&|rule| is(&get(rule, "capability"), CREDIT)),
-    );
-    map.insert(
-        Str::new("ready"),
-        count(&|rule| is(&get(rule, "state"), RuleState::Ready.as_str())),
-    );
-    map
-}
+mod counts;
+pub use counts::counts;
 
 /// A raise's class as the static name the state's errors carry.
 pub fn class_of(class: &str) -> &'static str {

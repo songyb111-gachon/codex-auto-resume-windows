@@ -73,6 +73,19 @@ impl AdvancedState {
         at: &Value,
         generation: &Value,
     ) -> Result<i64> {
+        self.add_chat_at(thread_id, words, record_id, at, generation, None)
+    }
+    /// The same for the Codex home `home`, whose alone it is from then on. One waiting in the conversation of that id in
+    /// another home does not stand in its way.
+    pub fn add_chat_at(
+        &self,
+        thread_id: &Value,
+        words: &Value,
+        record_id: &Value,
+        at: &Value,
+        generation: &Value,
+        home: Option<&str>,
+    ) -> Result<i64> {
         py::thread(thread_id)?;
         words_of(words)?;
         py::key(record_id, "record id")?;
@@ -84,10 +97,13 @@ impl AdvancedState {
             if sql::exists(connection, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(record_id))? {
                 return Err(Error::state("record id taken"));
             }
-            if sql::exists(connection,
-                "SELECT 1 FROM chat_messages WHERE thread_id=? AND state IN ('waiting','in_flight')",
+            for row in sql::tuples(connection,
+                "SELECT chat_id FROM chat_messages WHERE thread_id=? AND state IN ('waiting','in_flight')",
                 std::slice::from_ref(thread_id))? {
-                return Err(Error::refused("being_sent"));
+                let mine = |home: &str| super::homes::here(connection, "main", &string(CAPABILITY), &row[0], Some(home.into()));
+                if home.map_or(Ok(true), mine)? {
+                    return Err(Error::refused("being_sent"));
+                }
             }
             sql::exec(
                 connection,
@@ -100,7 +116,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
-            sql::insert(
+            let id = sql::insert(
                 connection,
                 "INSERT INTO chat_messages (thread_id, words, state, record_id, created_at) VALUES (?,?,?,?,?)",
                 &[
@@ -110,7 +126,11 @@ impl AdvancedState {
                     record_id.clone(),
                     float(now),
                 ],
-            )
+            )?;
+            if let Some(home) = home {
+                super::homes::save(connection, CAPABILITY, &Value::from(id), home)?;
+            }
+            Ok(id)
         })
     }
 

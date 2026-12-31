@@ -13,7 +13,8 @@ use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
 use super::emptyreply::{enabled, word};
 use super::markerfree::{Open, no_session, send, text_input};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
-use crate::state::sql;
+use crate::state::scoped::Scoped;
+use crate::state::sql::{self, Row};
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
 
 pub const CAPABILITY: &str = crate::control::chat::CAPABILITY;
@@ -148,6 +149,18 @@ pub fn watched(row: &Value, now: f64, stops: &[Value]) -> Result<Option<Value>, 
     Ok(Some(found))
 }
 
+/// The messages of `rows` written for the Codex home that is driven now; none where no home can be named.
+pub(super) fn of_home(
+    scoped: &Scoped<'_>,
+    capability: &str,
+    rows: Vec<Row>,
+) -> crate::state::Result<Vec<Row>> {
+    match crate::codex::home::codex_home(&scoped.state.paths) {
+        Ok(home) => scoped.state.of_home(capability, &home, rows),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
 /// `_ours(record)`: a record of this edition's own - a record id and no interruption id.
 fn ours(record: &Value) -> bool {
     matches!(record, Value::Object(map) if map.contains_key("record_id") && !map.contains_key("interruption_id"))
@@ -203,7 +216,8 @@ impl Code for CodexChat {
         };
         let found = binding.with(|scoped| -> Result<Option<Vec<Value>>, Raised> {
             let handle = scoped.handle();
-            let Ok(rows) = handle.chat_pending() else {
+            let pending = handle.chat_pending();
+            let Ok(rows) = pending.and_then(|rows| of_home(scoped, CAPABILITY, rows)) else {
                 return Ok(None);
             };
             let mut found = Vec::new();
