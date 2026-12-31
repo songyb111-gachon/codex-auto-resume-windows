@@ -19,15 +19,18 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_policy::plug::{
+    Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
+};
 
 use super::continued::{answer_key, handed};
 use super::credits::{Opener, session_fault};
 use super::resetwatch::{Family, Row, num};
 use super::wrapwords::{self, Ask, Words};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
 use crate::control::meter::{
@@ -962,10 +965,10 @@ impl Code for UsageMeter {
 
     /// P8: an errand where a look is due - its spacing passed since the last read or look (or the account changed
     /// since), and never within SKIP_WAIT of a look that did not read.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let inner = self.lock();
         let Some(bound) = inner.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let read = bound.call(|scoped| {
             let options = scoped.options()?;
@@ -973,15 +976,15 @@ impl Code for UsageMeter {
             Ok((options, scoped.now(), rows))
         });
         let Ok((options, now, rows)) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Poll::Minutes(spacing) = Poll::read(&options) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if let Some(skipped) = inner.skipped_at
             && (0.0..SKIP_WAIT).contains(&(now - skipped))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let looked = inner.looked.filter(|looked| *looked != 0.0);
         let mut read: Vec<Value> = rows
@@ -1002,10 +1005,10 @@ impl Code for UsageMeter {
             && now - last < num(&spacing)? * 60.0
             && !inner.changed_since(last)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         drop(inner);
-        Ok(Said::Errand(Box::new(MeterErrand {
+        Ok(Answer::Is(Box::new(MeterErrand {
             inner: self.inner.clone(),
         })))
     }
@@ -1364,33 +1367,33 @@ impl Code for UsageWrapUp {
     }
 
     /// P8: at most once a minute, the wrap-ups due and the continuations after a reset; nothing to run.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(bound) = self.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let now = bound.now();
         if let Some(looked) = self.looked
             && (0.0..LOOK_EVERY).contains(&(now - looked))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         self.looked = Some(now);
         let _ = self.look_due(&bound, view, now);
         let _ = self.after_reset(&bound, view, now);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 
     /// P2: every wrap-up waiting, with its words; past RECORDS_LIMIT, handed from a place that moves on each tick.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         let Some(bound) = self.bound.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Ok(rows) = bound.call(|scoped| {
             scoped
                 .state
                 .continuations(&scoped.capability, &Value::Null, &Value::Bool(true))
         }) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let waiting: Vec<Row> = rows
             .into_iter()
@@ -1427,9 +1430,9 @@ impl Code for UsageWrapUp {
             self.turn += 1;
         }
         if found.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(Answer::Is(RecordCandidates::new(found)))
     }
 }
 
@@ -1575,23 +1578,20 @@ impl PauseCore {
     }
 
     /// P3: HOLD a record of core's while a window holds; nothing for anything else.
-    pub fn gate(&self, record: &Value) -> Said {
-        let Value::Object(map) = record else {
-            return Said::Defer;
-        };
-        if !map.contains_key("interruption_id") {
-            return Said::Defer;
+    pub fn gate(&self, record: RecordRef<'_>) -> Answer<GateDecision> {
+        if !record.to_row().contains_key("interruption_id") {
+            return Answer::Defer;
         }
         match self.holding() {
-            Ok(true) => Said::Word(Alternative::Hold),
-            _ => Said::Defer,
+            Ok(true) => Answer::Is(GateDecision::Hold),
+            _ => Answer::Defer,
         }
     }
 
     /// `holds(record)`: a continuation of the edition's own waiting is held back from core this tick.
-    pub fn holds(&self, record: &Value) -> bool {
-        if !(matches!(record, Value::Object(_))
-            && is_word(field(record, "state"), "waiting")
+    pub fn holds(&self, record: RecordRef<'_>) -> bool {
+        let record = record.as_value();
+        if !(is_word(field(record, "state"), "waiting")
             && is_word(field(record, "purpose"), "continuation"))
         {
             return false;
@@ -1622,17 +1622,17 @@ impl Code for UsagePause {
         self.core.bound = Some(Bound::of(binding));
         Some(Ok(()))
     }
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         if self.core.bound.is_some() {
             self.core.mark();
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        Ok(self.core.gate(record))
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        Ok(self.core.gate(q.record))
     }
-    fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(Value::Bool(self.core.holds(record))))
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(self.core.holds(record)))
     }
 }
 

@@ -5,9 +5,9 @@ use car_policy::plug::{
     Answer, Point, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, held_value,
 };
 
-use super::ask::{StrValue, null_answer};
+use super::ask::StrValue;
+use super::ask::question::Question;
 use super::{HELD_WORDS, HookResult, Kept, Runtime, caught, field};
-use crate::capabilities::Said;
 use crate::registry::CapabilityDef;
 use crate::vocabulary::{ArmingState, OffReason};
 
@@ -38,35 +38,32 @@ impl Runtime {
         &self,
         request: StartRequest<'_>,
     ) -> HookResult<Answer<Box<dyn StartRoute>>> {
-        Ok(match self.start_route(request.fields)? {
-            Said::StartRoute(route) => Answer::Is(route),
-            _ => Answer::Defer,
-        })
+        self.route_started(&request)
     }
 
     pub(crate) fn supervision_question(
         &self,
         facts: SupervisionFacts<'_>,
     ) -> HookResult<Answer<SupervisionDecision>> {
-        Ok(crate::plug::decided(self.supervise(facts.fields)?).decision())
+        self.supervised(&facts)
     }
 
     /// `start_route(request)`: P9, asked where Codex has just started this plugin's MCP server. What every capability
     /// here stands at is read afresh, with a fresh check of Codex for those stored on or watched; where none names a
     /// route, why is kept for core's line (`start_held`).
-    pub fn start_route(&self, request: &Value) -> HookResult<Said> {
+    pub(super) fn route_started<Q: Question>(&self, q: &Q) -> HookResult<Answer<Q::Answer>> {
         let definitions = self.registry.at(Point::StartRoute);
         *self.held.start.borrow_mut() = None;
         if definitions.is_empty() {
-            return Ok(null_answer(Point::StartRoute));
+            return Ok(Answer::Defer);
         }
         let live: Vec<&str> = definitions
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
         self.try_states(true, &live)?;
-        let answer = self.ask(Point::StartRoute, &[request])?;
-        if answer.is_defer() {
+        let answer = self.asked(q)?;
+        if matches!(answer, Answer::Defer) {
             *self.held.start.borrow_mut() = self.held_start(&definitions)?;
         }
         Ok(answer)
@@ -78,19 +75,21 @@ impl Runtime {
     }
 
     /// `supervise(facts)`: P13, asked by the launcher before it runs the watcher and once a watcher it ran has ended.
-    pub fn supervise(&self, facts: &Value) -> HookResult<Said> {
+    pub(super) fn supervised<Q: Question>(&self, q: &Q) -> HookResult<Answer<Q::Answer>> {
         let definitions = self.registry.at(Point::Supervision);
         *self.held.supervise.borrow_mut() = None;
         if definitions.is_empty() {
-            return Ok(null_answer(Point::Supervision));
+            return Ok(Answer::Defer);
         }
         let live: Vec<&str> = definitions
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
         self.try_states(true, &live)?;
-        let answer = self.ask(Point::Supervision, &[facts])?;
-        if answer.is_defer() && field(facts, "phase").as_str_value() == Some("start") {
+        let answer = self.asked(q)?;
+        if matches!(answer, Answer::Defer)
+            && field(q.subject(), "phase").as_str_value() == Some("start")
+        {
             *self.held.supervise.borrow_mut() = self.held_start(&definitions)?;
         }
         Ok(answer)

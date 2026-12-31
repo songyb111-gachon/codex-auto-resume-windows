@@ -1,24 +1,29 @@
 //! `Runtime.ask` and what it calls (`runtime.py`): the answer at one point - an armed capability's, or NULL's.
 
 mod admission;
+#[path = "../../tests/proxy/listed.rs"]
+#[cfg(feature = "proxy-test")]
+mod listed;
+pub(crate) mod question;
 mod questions;
 
-use std::cell::{OnceCell, RefCell};
-use std::rc::Rc;
+use std::cell::OnceCell;
 
 use car_machine::domain::record::{RecordKind, RecordRef};
-use car_machine::json::{NULL, Value};
+use car_machine::json::Value;
 use car_policy::classify::gates::{PASS, gate_schedule};
-use car_policy::plug::{Alternative, Point, alternatives};
+use car_policy::plug::answers::QueuedRoute;
+use car_policy::plug::{Alternative, Answer, Point};
 
 use super::{
     Acted, KNOWN_FAILURE, Py, Raise, Runtime, SUBMISSION_UNKNOWN, caught, field, journal_word,
     key_of, number, object, said_in, sending, vouched_by,
 };
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Carried, Raised};
 use crate::registry::CapabilityDef;
 use crate::state::sql::Row;
 use crate::vocabulary::{ArmingState, ArmingWarning, JournalCode};
+use question::{Answered, Question, TakenParts};
 
 /// `RESTRICTIONS`.
 const RESTRICTIONS: &[&str] = car_policy::plug::vocab_gen::domain_plug::RESTRICTIONS;
@@ -30,57 +35,10 @@ const QUEUED: &[&str] = car_policy::plug::vocab_gen::domain_plug::QUEUED;
 const ADMISSIBLE: &[&str] = car_policy::classify::vocab_gen::failures::ADMISSIBLE;
 
 /// `HELD_AT_CEILING`: TAKE_UP but CAPACITY.
-fn held_at_ceiling(said: &Said) -> bool {
+fn held_at_ceiling(said: &impl Answered) -> bool {
     said.text()
         .is_some_and(|word| word != Alternative::Capacity.as_str() && RELAXING.contains(&word))
 }
-
-/// A test's `_send_again` in car-adv's own one's place: the record and the states, its answer (None: none answers).
-pub type SendAgain = Rc<dyn Fn(&Value, &crate::arming::States) -> Py<Option<Said>>>;
-
-thread_local! {
-    /// A test seam (the advanced proxy, seat proxy5f2; the product installs none): the reference runtime's private
-    /// `_send_again` as a test replaced it (`patch.object(runtime, "_send_again", side_effect=...)`), asked at P7 in
-    /// car-adv's [`Runtime::send_again`]'s place while [`send_again_replaced`] holds it.
-    static SEND_AGAIN: RefCell<Option<SendAgain>> = const { RefCell::new(None) };
-}
-
-/// `body` with `replaced` asked in [`Runtime::send_again`]'s place at P7 (a test seam: nothing in the product calls it).
-pub fn send_again_replaced<R>(replaced: SendAgain, body: impl FnOnce() -> R) -> R {
-    struct Restore(Option<SendAgain>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let before = self.0.take();
-            SEND_AGAIN.with(|held| *held.borrow_mut() = before);
-        }
-    }
-    let _restore = Restore(SEND_AGAIN.with(|held| held.borrow_mut().replace(replaced)));
-    body()
-}
-
-/// The hook of `point`, called with the point's arguments (`getattr(code, HOOKS[point])(*arguments)`).
-pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke {
-    let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
-    match point {
-        Point::Gates => code.gate(arg(0), arg(1), arg(2)),
-        Point::Text => code.text(arg(0), arg(1)),
-        Point::Sender => code.sender(arg(0)),
-        Point::Outcome => code.outcome(arg(0), arg(1)),
-        Point::Schedule => code.schedule(arg(0), arg(1)),
-        Point::Delivery => code.delivery(arg(0)),
-        Point::Unloaded => code.unloaded(arg(0)),
-        Point::Admission => code.admission(arg(0)),
-        Point::StartRoute => code.start_route(arg(0)),
-        Point::Supervision => code.supervise(arg(0)),
-        Point::Notice => code.notice(arg(0)),
-        Point::Power => code.power(arg(0)),
-        // P23 (v0.6.27 beta): a take-back, never a send - `sending(Verify)` is None, so no ceiling and no claim.
-        Point::Verify => code.verify(arg(0)),
-        _ => Err(Raised::missing()),
-    }
-}
-
-pub(crate) use super::values::null_answer;
 
 /// `_own_record(record)`: a record of this edition's own (P2) rather than one of core's.
 pub(crate) fn own_record(record: &Value) -> bool {
@@ -92,38 +50,18 @@ fn route_ask(record: &Value) -> bool {
     matches!(field(record, "route"), Value::Bool(true))
 }
 
-/// `_taken(point, answer)`: whether core would take `answer` at `point`, by the checks core makes itself.
-fn taken(point: Point, said: &Said) -> bool {
-    if let Some(accepted) = alternatives(point) {
-        return said
-            .text()
-            .is_some_and(|word| accepted.iter().any(|each| each.as_str() == word));
-    }
-    match point {
-        Point::Text => said.to_value().is_some_and(|words| {
-            car_policy::classify::continuation::validate_custom(&words).is_ok()
-        }),
-        Point::Sender => matches!(said, Said::Channel(_)),
-        Point::Unloaded => match said.text() {
-            Some(word) => QUEUED.contains(&word),
-            None => matches!(said, Said::Route(_)),
-        },
-        _ => true,
-    }
-}
-
 /// `_restricts(answer)`.
-fn restricts(said: &Said) -> bool {
+fn restricts(said: &impl Answered) -> bool {
     said_in(said, RESTRICTIONS)
 }
 
 /// `_relaxes(answer)`.
-fn relaxes(said: &Said) -> bool {
+fn relaxes(said: &impl Answered) -> bool {
     said_in(said, RELAXING)
 }
 
 /// `_not_ordinary(point, answer)`: any channel at P5 and a client id at P15 keep a send from core's ordinary way.
-fn not_ordinary(point: Point, said: &Said) -> bool {
+fn not_ordinary(point: Point, said: &impl Answered) -> bool {
     point == Point::Sender
         || (point == Point::Delivery && said.text() == Some(Alternative::ClientId.as_str()))
 }
@@ -165,31 +103,32 @@ impl<'a> Admission<'a> {
 }
 
 impl Runtime {
-    /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
-    pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
+    /// The answer to `q`: of the capabilities at its point in the registry's order, a restriction from the first that
+    /// gives one, else the first answer core would take.
+    pub(crate) fn asked<Q: Question>(&self, q: &Q) -> Py<Answer<Q::Answer>> {
+        let point = q.point();
         let definitions = self.registry.at(point);
         if super::own_record_point(point)
-            && let Some(row) = args.first().and_then(|value| RecordRef::from_value(value))
+            && let Some(row) = RecordRef::from_value(q.subject())
             && row.kind() == RecordKind::Outgoing
         {
-            return self.own_record_answer(point, row);
+            return self.own_record_answer(q, row);
         }
         if definitions.is_empty() {
-            return Ok(null_answer(point));
+            return Ok(q.unanswered());
         }
         let states = self.states(false, &[]);
-        let record: Option<&Value> =
-            sending(point).map(|index| args.get(index).copied().unwrap_or(&NULL));
+        let record: Option<&Value> = sending(point).map(|_| q.subject());
         if point == Point::Schedule
             && let Some(record) = record
             && object(record).is_some()
             && field(record, "state").as_str_value() == Some(SUBMISSION_UNKNOWN)
-            && let Some(again) = self.send_again_asked(record, &states)?
+            && let Some(again) = q.again(self, &states)?
         {
             return Ok(again);
         }
         let relaxing = point == Point::Gates
-            && args.first().and_then(|name| name.as_str_value()) == Some(KNOWN_FAILURE)
+            && q.gate() == Some(KNOWN_FAILURE)
             && record.is_some_and(|record| object(record).is_some());
         let admission = if relaxing {
             record.map(Admission::new)
@@ -199,23 +138,21 @@ impl Runtime {
         let key = record.map_or_else(|| "None".to_owned(), key_of);
         let kept = point == Point::Unloaded && record.is_some_and(crate::engine::foropen::watching);
         let earlier = self.earlier(&key, point);
-        let mut chosen: Option<(Said, &CapabilityDef)> = None;
+        let mut chosen: Option<(Q::Answer, &CapabilityDef)> = None;
         for definition in definitions.iter().copied() {
             let state = states.state_of(&definition.id);
             if state == ArmingState::Off || self.is_skipped(&definition.id, &key) {
                 continue;
             }
-            let answer = match self.call(definition, |code| hook(code, point, args)) {
-                Ok(answer) => answer,
+            let answer = match self.call(definition, |code| q.put(code)) {
+                Ok(Answer::Is(answer)) => answer,
+                Ok(Answer::Defer) => continue,
                 Err(raised) => {
                     self.tripped(definition, record, &raised);
                     continue;
                 }
             };
-            if answer.is_defer()
-                || (point == Point::Sender && matches!(answer, Said::Backend))
-                || !self.takes(definition, point, &answer, args, admission.as_ref())?
-            {
+            if !self.takes(definition, q, &answer, admission.as_ref())? {
                 continue;
             }
             if state == ArmingState::Shadow {
@@ -236,7 +173,7 @@ impl Runtime {
                     point,
                     &entry.1,
                     record.unwrap_or(&Value::Null),
-                    why.as_deref(),
+                    why.map(ArmingWarning::as_str),
                 )?;
                 continue;
             }
@@ -248,7 +185,7 @@ impl Runtime {
                     &journal_word(&answer, point),
                     record,
                 )?;
-                return Ok(answer);
+                return Ok(Answer::Is(answer));
             }
             if let Some((earlier_answer, _)) = &chosen
                 && !preferred(point, earlier_answer, &answer, record, self.now())
@@ -272,7 +209,7 @@ impl Runtime {
                         record,
                     )?;
                     if relaxing && held_at_ceiling(&answer) {
-                        return Ok(Said::Word(Alternative::Hold)); // it waits for a unit, and does not end
+                        return Ok(Q::Answer::of(Alternative::Hold)); // it waits for a unit, and does not end
                     }
                     continue;
                 }
@@ -284,35 +221,23 @@ impl Runtime {
                 && let (Some(record), Some(admission)) = (record, admission.as_ref())
                 && self.unsure(record, admission)?
             {
-                return Ok(Said::Word(Alternative::Hold));
+                return Ok(Q::Answer::of(Alternative::Hold));
             }
-            return Ok(null_answer(point));
+            return Ok(q.unanswered());
         };
-        if point == Point::Unloaded
-            && let Some(record) = record
-            && !self.route_allowed(record, &chosen)
-        {
-            return Ok(Said::Defer);
+        if !q.allowed(self, &chosen) {
+            return Ok(Answer::Defer);
         }
         if point == Point::Schedule
             && let Some(record) = record
         {
-            self.not_taken(&definitions, chooser, record, &states);
+            self.not_taken(q, &definitions, chooser, record, &states);
         }
-        if point == Point::Admission
-            && !self.remember(
-                chooser,
-                args.first().copied().unwrap_or(&Value::Null),
-                &chosen,
-            )?
-        {
-            return Ok(null_answer(point));
+        if point == Point::Admission && !self.remember(chooser, q, &chosen)? {
+            return Ok(q.unanswered());
         }
-        if relaxing
-            && relaxes(&chosen)
-            && !self.first(chooser, &chosen, args, admission.as_ref())?
-        {
-            return Ok(null_answer(point));
+        if relaxing && relaxes(&chosen) && !self.first(chooser, q, &chosen, admission.as_ref())? {
+            return Ok(q.unanswered());
         }
         if sending(point).is_some() && !kept {
             let word = journal_word(&chosen, point);
@@ -349,21 +274,21 @@ impl Runtime {
                 }
             });
             match self.call_own(chooser, |code| code.acted_when_told(told)) {
-                Ok(Some(Ok(()))) => return Ok(chosen),
+                Ok(Some(Ok(()))) => return Ok(Answer::Is(chosen)),
                 Ok(Some(Err(raised))) | Err(raised) => return Err(Raise(class_of(&raised))),
                 Ok(None) => {}
             }
         }
         self.once(JournalCode::Acted, chooser, point, &word, record)?;
-        Ok(chosen)
+        Ok(Answer::Is(chosen))
     }
 
     /// `_first(definition, answer, arguments, admission)`: the first time core goes on with a record it took up.
-    fn first(
+    fn first<Q: Question>(
         &self,
         definition: &CapabilityDef,
-        answer: &Said,
-        args: &[&Value],
+        q: &Q,
+        answer: &Q::Answer,
         admission: Option<&Admission<'_>>,
     ) -> Py<bool> {
         let row = match admission {
@@ -376,25 +301,20 @@ impl Runtime {
         if car_machine::pyval::truthy(row.get("sampled").unwrap_or(&Value::Null)) {
             return Ok(true);
         }
-        let word = answer.to_value().unwrap_or(Value::Null);
-        let kept = match self.call_own(definition, |code| code.taken(Point::Gates, &word, args)) {
-            Ok(None) => return Ok(true),
-            Ok(Some(Ok(kept))) => kept,
-            Ok(Some(Err(raised))) | Err(raised) => {
-                self.tripped(definition, args.get(1).copied(), &raised);
-                return Ok(false);
-            }
-        };
-        let kept = if object(&kept).is_some() {
-            kept
-        } else {
-            Value::Object(Default::default())
-        };
+        let TakenParts { code, sample } =
+            match self.call_own(definition, |code| q.taken(code, answer)) {
+                Ok(None) => return Ok(true),
+                Ok(Some(Ok(kept))) => kept,
+                Ok(Some(Err(raised))) | Err(raised) => {
+                    self.tripped(definition, Some(q.subject()), &raised);
+                    return Ok(false);
+                }
+            };
         caught(self.state.taken(
             row.get("interruption_id").unwrap_or(&Value::Null),
             &Value::Str(definition.id.as_str().into()),
-            field(&kept, "code"),
-            field(&kept, "sample"),
+            &code,
+            &sample,
             &Value::Float(self.now()),
         ))?;
         Ok(true)
@@ -429,7 +349,13 @@ impl Runtime {
     }
 
     /// `_verified(definition, point, answer, key)` (v0.6.22, #59).
-    fn verified(&self, definition: &CapabilityDef, point: Point, said: &Said, key: &str) -> bool {
+    fn verified(
+        &self,
+        definition: &CapabilityDef,
+        point: Point,
+        said: &impl Answered,
+        key: &str,
+    ) -> bool {
         if point == Point::Gates {
             return said.is(Alternative::VerifiedReset);
         }
@@ -474,33 +400,23 @@ impl Runtime {
         definition: &CapabilityDef,
         earlier: &[Acted],
         point: Point,
-        said: &Said,
-    ) -> Py<Option<(Acted, Option<String>)>> {
+        said: &impl Answered,
+    ) -> Py<Option<(Acted, Option<ArmingWarning>)>> {
         for entry in earlier {
             if !not_ordinary(point, said) {
                 continue;
             }
-            let word = entry
-                .2
-                .clone()
-                .map_or(Value::Null, |word| Value::Str(word.into()));
-            let why = match self.call_own(definition, |code| code.carries(&word)) {
-                Ok(Some(Ok(why))) => Some(why),
-                Ok(Some(Err(_))) => None,
-                Ok(None) => None,
+            let word = entry.2.as_deref().and_then(Alternative::parse);
+            let Some(route) = word.and_then(|word| QueuedRoute::try_from(word).ok()) else {
+                continue; // `earlier` holds these words alone
+            };
+            let why = match self.call_own(definition, |code| code.carries(route)) {
+                Ok(Some(Ok(Carried::Together))) => continue,
+                Ok(Some(Ok(Carried::Apart(why)))) => why,
+                Ok(Some(Err(_)) | None) => None,
                 Err(raised) => return Err(Raise(class_of(&raised))),
             };
-            if matches!(why, Some(Value::Bool(true))) {
-                continue;
-            }
-            let reason = why
-                .and_then(|why| why.as_str_value().map(str::to_owned))
-                .filter(|why| {
-                    ArmingWarning::ALL
-                        .iter()
-                        .any(|warning| warning.as_str() == why)
-                });
-            return Ok(Some((entry.clone(), reason)));
+            return Ok(Some((entry.clone(), why)));
         }
         Ok(None)
     }
@@ -509,6 +425,7 @@ impl Runtime {
     /// was not the one taken is told so.
     fn not_taken(
         &self,
+        q: &impl Question,
         definitions: &[&CapabilityDef],
         chooser: &CapabilityDef,
         record: &Value,
@@ -520,7 +437,7 @@ impl Runtime {
             {
                 continue;
             }
-            match self.call_own(definition, |code| code.not_taken(record)) {
+            match self.call_own(definition, |code| q.not_taken(code)) {
                 Ok(None) | Ok(Some(Ok(()))) => {}
                 Ok(Some(Err(raised))) | Err(raised) => {
                     self.tripped(definition, Some(record), &raised)
@@ -529,27 +446,17 @@ impl Runtime {
         }
     }
 
-    /// `self._send_again(record, states)` as `ask` calls it: a test's replacement where [`send_again_replaced`] holds
-    /// one, else car-adv's own.
-    fn send_again_asked(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
-        let replaced = SEND_AGAIN.with(|held| held.borrow().clone());
-        match replaced {
-            Some(replaced) => replaced(record, states),
-            None => self.send_again(record, states),
-        }
-    }
-
-    /// `_send_again(record, states)`: Keep on's Send again at P7 for an uncertain submission.
-    pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
+    /// `_send_again(record, states)`: whether Keep on's Send again answers RESEND at P7 for an uncertain submission.
+    pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<bool> {
         let Some((capability, state)) = self.arming().resender(record, states) else {
-            return Ok(None);
+            return Ok(false);
         };
         let Some(definition) = self.registry.get(&capability) else {
-            return Ok(None);
+            return Ok(false);
         };
         let key = key_of(record);
         if self.is_skipped(&definition.id, &key) {
-            return Ok(None);
+            return Ok(false);
         }
         let word = Alternative::Resend.as_str();
         if state == ArmingState::Shadow {
@@ -560,7 +467,7 @@ impl Runtime {
                 word,
                 Some(record),
             )?;
-            return Ok(None);
+            return Ok(false);
         }
         if self.ceiling(definition, record, false)? {
             self.once(
@@ -570,7 +477,7 @@ impl Runtime {
                 word,
                 Some(record),
             )?;
-            return Ok(None);
+            return Ok(false);
         }
         self.acted.borrow_mut().entry(key).or_default().insert((
             Point::Schedule,
@@ -584,12 +491,12 @@ impl Runtime {
             word,
             Some(record),
         )?;
-        Ok(Some(Said::Word(Alternative::Resend)))
+        Ok(true)
     }
 
     /// `_alone(chooser, channel, record)` (v0.6.17, #47 P-7): where P12 answered for `record` this tick and the channel
     /// cannot wait beside others, the capability that answered P12 stood aside.
-    fn alone(&self, chooser: &CapabilityDef, channel: &Said, record: &Value) -> Py<()> {
+    fn alone(&self, chooser: &CapabilityDef, chosen: &impl Answered, record: &Value) -> Py<()> {
         let entries: Vec<Acted> = self
             .acted
             .borrow()
@@ -607,8 +514,8 @@ impl Runtime {
         if pooled.is_empty() || resent {
             return Ok(());
         }
-        let why: Option<Value> = match channel {
-            Said::Channel(channel) => {
+        let why: Option<Value> = match chosen.channel() {
+            Some(channel) => {
                 match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     channel.pools_said()
                 })) {
@@ -617,7 +524,7 @@ impl Runtime {
                     _ => None,
                 }
             }
-            _ => Some(Value::Str(ArmingWarning::Unmeasured.as_str().into())),
+            None => Some(Value::Str(ArmingWarning::Unmeasured.as_str().into())),
         };
         if matches!(why, Some(Value::Bool(true))) {
             return Ok(());
@@ -647,7 +554,13 @@ impl Runtime {
 
 /// `_preferred(point, chosen, answer, record, now)`: at P7, a person's Send now over an early look - where core would
 /// carry the Send now out (its own schedule gate for a forced send passes).
-fn preferred(point: Point, chosen: &Said, answer: &Said, record: Option<&Value>, now: f64) -> bool {
+fn preferred(
+    point: Point,
+    chosen: &impl Answered,
+    answer: &impl Answered,
+    record: Option<&Value>,
+    now: f64,
+) -> bool {
     point == Point::Schedule
         && chosen.is(Alternative::Early)
         && answer.is(Alternative::SendNow)

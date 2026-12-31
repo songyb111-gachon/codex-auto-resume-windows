@@ -1,7 +1,9 @@
 use super::*;
 use crate::runtime::outside_the_gil;
 use car_machine::caught::catch;
-use car_policy::plug::{Answer, Errand, Guards, HookFailed};
+use car_machine::domain::record::RecordRef;
+use car_machine::json::Str;
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, TextQuestion};
 use std::sync::{Barrier, mpsc::channel};
 
 struct Bound(Option<Binding>);
@@ -10,11 +12,10 @@ impl Code for Bound {
         self.0 = Some(binding);
         Some(Ok(()))
     }
-    fn tick(&mut self, _: &dyn View) -> Spoke {
+    fn text(&mut self, _: TextQuestion<'_>) -> Reply<Str> {
         let binding = self.0.as_ref().unwrap();
-        Ok(Said::Value(
-            binding.with(|_| Value::from(binding.capability())).unwrap(),
-        ))
+        let capability = binding.with(|_| binding.capability().into()).unwrap();
+        Ok(Answer::Is(capability))
     }
 }
 
@@ -24,9 +25,13 @@ fn a_hook_asks_its_binding_inside_the_turn() {
     let plug = home.plug(Arc::new(|_, _| Some(Box::new(Bound(None)))));
     plug.runtime().enter(|r| {
         let answer = r
-            .call(r.registry.get(ID).unwrap(), |c| c.tick(&NoView))
+            .call(r.registry.get(ID).unwrap(), |c| {
+                let record = Value::Object(Map::new());
+                let record = RecordRef::from_value(&record).unwrap();
+                c.text(TextQuestion::new(record, &"words".into()))
+            })
             .unwrap();
-        assert_eq!(answer.as_value(), Some(&Value::from(ID)));
+        assert_eq!(answer, Answer::Is(ID.into()));
     });
 }
 
@@ -84,13 +89,13 @@ impl Errand for Job {
 type Order = Arc<Mutex<Vec<std::thread::ThreadId>>>;
 struct Alternate(Order, bool);
 impl Code for Alternate {
-    fn tend(&mut self, _: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         self.0.lock().unwrap().push(std::thread::current().id());
         self.1 = !self.1;
         Some(Ok(if self.1 {
-            Said::Errand(Box::new(Job))
+            Answer::Is(Box::new(Job))
         } else {
-            Said::Defer
+            Answer::Defer
         }))
     }
 }

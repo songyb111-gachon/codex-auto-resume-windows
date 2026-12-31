@@ -4,11 +4,15 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
-use car_machine::json::{Map, Value};
+use car_adv::capabilities::anycode::AnyCode;
+use car_adv::capabilities::{Binding, Raised, Said, Spoke};
+use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
     Alternative, Channel, Errand, Guards, HookFailed, Point, Route, StartRoute, View,
 };
+
+/// What a scripted panic says.
+pub const PANIC: &str = "a scripted hook ends";
 
 /// The hooks asked so far, in order, of every code: `[capability, hook]` (and an errand's `[capability, "errand.run"]`,
 /// `[capability, "errand.permitted", permitted]`).
@@ -30,6 +34,42 @@ fn get<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
         Value::Object(map) => map.get(name),
         _ => None,
     }
+}
+
+/// An answer as a trace shows it: a word apart from the same text, an object by its kind.
+pub fn said(found: &Said) -> Value {
+    let mut map = Map::new();
+    match found {
+        Said::Defer => return text("DEFER"),
+        Said::Backend => return text("BACKEND"),
+        Said::Word(word) => {
+            map.insert("word".into(), text(word.as_str()));
+        }
+        Said::Value(value) => {
+            map.insert("value".into(), value.clone());
+        }
+        Said::Tuple(items) => {
+            map.insert("value".into(), Value::Array(items.clone()));
+        }
+        Said::Set(items) => {
+            let mut items = items.clone();
+            items.sort_by_key(|item| format!("{item:?}"));
+            map.insert("value".into(), Value::Array(items));
+        }
+        Said::Channel(_) => {
+            map.insert("object".into(), text("channel"));
+        }
+        Said::Route(_) => {
+            map.insert("object".into(), text("route"));
+        }
+        Said::Errand(_) => {
+            map.insert("object".into(), text("errand"));
+        }
+        Said::StartRoute(_) => {
+            map.insert("object".into(), text("start"));
+        }
+    }
+    Value::Object(map)
 }
 
 pub struct Scripted {
@@ -213,6 +253,10 @@ impl Scripted {
         if let Some(found) = get(&spec, "value") {
             return Ok(Said::Value(found.clone()));
         }
+        if get(&spec, "half").is_some() {
+            let half = Str::from_surrogatepass(vec![0xED, 0xA0, 0x80]).expect("half a pair");
+            return Ok(Said::Value(Value::Str(half)));
+        }
         if let Some(Value::Array(items)) = get(&spec, "tuple") {
             return Ok(Said::Tuple(items.clone()));
         }
@@ -227,6 +271,9 @@ impl Scripted {
         }
         if let Some(Value::Str(class)) = get(&spec, "raise") {
             return Err(Raised::new(class.as_str().unwrap_or("RuntimeError")));
+        }
+        if get(&spec, "panic").is_some() {
+            std::panic::panic_any(PANIC);
         }
         if get(&spec, "call").is_some() {
             if let Some(told) = told {
@@ -269,7 +316,7 @@ fn plain(spoke: Spoke) -> Result<Value, Raised> {
     })
 }
 
-impl Code for Scripted {
+impl AnyCode for Scripted {
     fn records(&mut self, _view: &dyn View) -> Spoke {
         self.answer("records", &[&Value::Null], None)
     }

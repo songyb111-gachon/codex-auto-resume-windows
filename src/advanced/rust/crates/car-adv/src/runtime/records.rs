@@ -5,17 +5,15 @@ use std::collections::BTreeSet;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Point, RecordCandidates, RecordQuery, View};
+use car_policy::plug::{Answer, Point, RecordCandidates, RecordQuery, View};
 
-use super::ask::{hook, null_answer};
-use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
-use crate::capabilities::Said;
+use super::ask::question::Question;
+use super::{HookResult, Runtime, caught, field, key_value, number};
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
-use car_machine::lax::FaultKind;
 
 mod homes;
 mod off;
@@ -223,9 +221,8 @@ impl Runtime {
                 }
             };
             let found = match answer {
-                Said::Value(value) => value.into_array().ok(),
-                Said::Tuple(found) => Some(found),
-                _ => None,
+                Answer::Is(found) => Some(found.into_values()),
+                Answer::Defer => None,
             };
             if definition.id == CHAT {
                 let ids = found.iter().flatten();
@@ -284,11 +281,14 @@ impl Runtime {
 
     /// Whether one of `holders` holds `record` back this tick (`holds(dict(record)) is True`).
     fn held(&self, holders: &[String], record: &Value) -> bool {
+        let Some(record) = RecordRef::from_value(record) else {
+            return false;
+        };
         holders.iter().any(|id| {
             self.registry.get(id).is_some_and(|definition| {
                 matches!(
                     self.call_own(definition, |code| code.holds(record)),
-                    Ok(Some(Ok(Value::Bool(true))))
+                    Ok(Some(Ok(true)))
                 )
             })
         })
@@ -307,57 +307,34 @@ impl Runtime {
             Ok(Some(Err(_))) => return Ok(()), // a watched one's look costs nothing, and trips nothing
             Ok(Some(Ok(keys))) => keys,
         };
-        // `for key in keys or ()`: a false answer is none; one that is not iterable raises out of P2.
-        let keys: Vec<Value> = if !keys.truthy() {
-            Vec::new()
-        } else {
-            let items = match keys {
-                Said::Tuple(items) | Said::Set(items) => Some(items),
-                Said::Value(value) => match value.into_array() {
-                    Ok(items) => Some(items),
-                    Err(value) => match &value {
-                        Value::Object(map) => {
-                            Some(map.keys().map(|key| Value::Str(key.clone())).collect())
-                        }
-                        Value::Str(text) => Some(
-                            text.as_str()
-                                .unwrap_or_default()
-                                .chars()
-                                .map(|each| Value::Str(each.to_string().into()))
-                                .collect(),
-                        ),
-                        _ => None,
-                    },
-                },
-                _ => None,
-            };
-            items.ok_or(HookFault::of(FaultKind::WrongKind))?
-        };
+        #[cfg(feature = "proxy-test")]
+        if crate::capabilities::anycode::keys_were_no_list() {
+            return Err(super::HookFault::of(car_machine::lax::FaultKind::WrongKind));
+        }
         for key in keys {
-            if let Value::Str(_) = key {
-                let mut record = car_machine::json::Map::new();
-                record.insert("interruption_id".into(), key);
-                let record = Value::Object(record);
-                self.once(
-                    JournalCode::WouldHave,
-                    definition,
-                    Point::Records,
-                    Point::Records.as_str(),
-                    Some(&record),
-                )?;
-            }
+            let mut record = car_machine::json::Map::new();
+            record.insert("interruption_id".into(), Value::Str(key));
+            let record = Value::Object(record);
+            self.once(
+                JournalCode::WouldHave,
+                definition,
+                Point::Records,
+                Point::Records.as_str(),
+                Some(&record),
+            )?;
         }
         Ok(())
     }
 
     /// `_own_record_answer(point, arguments)`: P5 and P15 for a record of this edition's own - the prompt queue's
     /// pictures, the chat's own channel while chat is on, and NULL's answer for everything else.
-    pub(crate) fn own_record_answer(
+    pub(crate) fn own_record_answer<Q: Question>(
         &self,
-        point: Point,
+        q: &Q,
         record: RecordRef<'_>,
-    ) -> HookResult<Said> {
-        if let Some(pictured) = self.pictured_answer(point, record)? {
+    ) -> HookResult<Answer<Q::Answer>> {
+        let point = q.point();
+        if let Some(pictured) = self.pictured_answer(q, record)? {
             return Ok(pictured);
         }
         let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
@@ -370,14 +347,19 @@ impl Runtime {
                 && (self.records.chats.borrow().contains(&key_value(id))
                     || matches!(caught(self.state.chat_by_record(id)), Ok(Some(Some(_)))));
             if let (true, Some(definition)) = (owned, definition) {
-                return Ok(self.call(definition, |code| hook(code, point, &[record.as_value()]))?);
+                return Ok(self.call(definition, |code| q.put(code))?);
             }
         }
-        Ok(null_answer(point))
+        Ok(q.unanswered())
     }
 
     /// `_pictured_answer(point, arguments)`: P5 and P15 for a scheduled message with pictures (v0.6.20).
-    fn pictured_answer(&self, point: Point, record: RecordRef<'_>) -> HookResult<Option<Said>> {
+    fn pictured_answer<Q: Question>(
+        &self,
+        q: &Q,
+        record: RecordRef<'_>,
+    ) -> HookResult<Option<Answer<Q::Answer>>> {
+        let point = q.point();
         if !matches!(point, Point::Sender | Point::Delivery) {
             return Ok(None);
         }
@@ -389,13 +371,11 @@ impl Runtime {
         {
             return Ok(None);
         }
-        // `if not code.images_of(record.as_value())`: inside the reference's try, so a raise - or no code - is None.
-        match self.call_own(definition, |code| code.images_of(record.as_value())) {
-            Ok(Some(Ok(images))) if images.truthy() => {}
+        // A code that raises here, or that could not be made, is one without pictures.
+        match self.call_own(definition, |code| code.pictured(record)) {
+            Ok(Some(Ok(true))) => {}
             _ => return Ok(None),
         }
-        Ok(self
-            .call(definition, |code| hook(code, point, &[record.as_value()]))
-            .ok())
+        Ok(self.call(definition, |code| q.put(code)).ok())
     }
 }

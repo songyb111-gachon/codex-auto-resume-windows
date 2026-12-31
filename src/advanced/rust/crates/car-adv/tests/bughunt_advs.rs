@@ -2175,10 +2175,10 @@ impl Watcher {
         Watcher { code, started }
     }
     fn tick(&mut self) {
-        use car_adv::capabilities::{Code, Said};
+        use car_adv::capabilities::Code;
         struct Nothing;
         impl car_policy::plug::View for Nothing {}
-        if let Ok(Said::Errand(errand)) = self.code.tick(&Nothing) {
+        if let Ok(car_policy::plug::Answer::Is(errand)) = self.code.tick(&Nothing) {
             errand.run(&Nothing, &mut |_| Ok(Value::Null)).unwrap();
         }
     }
@@ -2332,15 +2332,17 @@ fn an_end_that_is_no_news_is_not_told() {
 /// The memory guard's stop is told by the watcher after it, not by the one that is about to end.
 #[test]
 fn the_memory_guards_stop_waits_for_the_next_start() {
-    use car_adv::capabilities::{Code, Said};
+    use car_adv::capabilities::Code;
     use car_adv_machine::vocabulary::CourierEvent::{Restarted, StoppedUnexpectedly};
+    use car_policy::plug::Answer;
     let (home, store) = pushed("guard-notice", &[StoppedUnexpectedly, Restarted]);
     let mut watcher = Watcher::new(&home, &store, false);
     let facts = object([
         ("kind", "memory_stopped".into()),
         ("at", Value::Float(NOW as f64)),
     ]);
-    assert!(matches!(watcher.code.notice(&facts), Ok(Said::Defer)));
+    let answer = watcher.code.notice((&facts).into());
+    assert!(matches!(answer, Ok(Answer::Defer)));
     assert_eq!(told(&home), [""; 0]);
 }
 

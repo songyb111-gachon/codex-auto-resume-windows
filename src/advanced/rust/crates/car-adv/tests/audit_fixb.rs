@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Raised, Said, Spoke};
+use car_adv::capabilities::{Code, Raised, Reply};
 use car_adv::runtime::{self, Options, Shared};
 use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey};
 use car_adv_policy::measured::Table;
@@ -19,7 +19,7 @@ use car_adv_policy::registry::CapabilityDef;
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Point, View};
+use car_policy::plug::{Answer, Errand, Point, View};
 
 const NOW: f64 = 1_800_000_000.0;
 
@@ -138,9 +138,9 @@ static TENDED: AtomicUsize = AtomicUsize::new(0);
 struct Tends;
 
 impl Code for Tends {
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         TENDED.fetch_add(1, Ordering::SeqCst);
-        Some(Ok(Said::Defer))
+        Some(Ok(Answer::Defer))
     }
 }
 

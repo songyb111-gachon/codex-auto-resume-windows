@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::updatecheck::{self, Answered, IdleUpdateCheck};
 use car_machine::json::{Map, Value};
@@ -119,7 +120,7 @@ fn uc(case: &Map) -> Value {
             continue;
         }
         let answer = match text(step.first().unwrap_or(&Value::Null)).as_str() {
-            "tick" => shown_tick(code.tick(&view), &mut errand),
+            "tick" => shown_tick(spoken(code.tick(&view)), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),

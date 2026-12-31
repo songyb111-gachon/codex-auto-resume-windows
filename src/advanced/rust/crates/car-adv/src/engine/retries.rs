@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::View;
+use car_policy::plug::{Answer, Errand, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::Opener;
 use crate::vocabulary::OptionKey;
 
@@ -195,7 +195,7 @@ impl Code for RetrySettings {
     }
 
     /// P8: look again whether the provider fits (at most once a LOOK_SECONDS) and keep the settings in force. DEFER.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let now = (self.clock)();
         if self
             .looked
@@ -224,7 +224,7 @@ impl Code for RetrySettings {
             Vec::new()
         };
         hold(settings, now);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 

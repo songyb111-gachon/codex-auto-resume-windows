@@ -21,12 +21,10 @@ fn add_here(runtime: &Runtime, words: &str) -> Value {
 fn watched(runtime: &Runtime) -> Vec<Value> {
     let code = runtime.code("prompt_queue").unwrap();
     let mut code = code.try_borrow_mut().unwrap();
-    let Some(Ok(car_adv::capabilities::Said::Value(Value::Array(ref keys)))) =
-        code.watched_due(&On)
-    else {
+    let Some(Ok(keys)) = code.watched_due(&On) else {
         panic!("no watched result")
     };
-    keys.clone()
+    keys.into_iter().map(Value::Str).collect()
 }
 
 fn two_homes(name: &str, check: impl FnOnce(&Runtime)) {

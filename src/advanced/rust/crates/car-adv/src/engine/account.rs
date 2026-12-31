@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account;
 use crate::codex::authfile::Fault;
 use crate::state::scoped::Scoped;
@@ -361,21 +361,21 @@ impl Code for AccountWatch {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(now) = binding.with(|scoped| scoped.now()) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let mut inner = lock(&self.inner);
         if let Some(looked) = inner.looked
             && (0.0..LOOK_EVERY).contains(&(now - looked))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         inner.looked = Some(now);
-        Ok(Said::Errand(Box::new(LookErrand {
+        Ok(Answer::Is(Box::new(LookErrand {
             inner: Arc::clone(&self.inner),
             binding: Arc::clone(binding),
             now,

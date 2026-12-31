@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use car_adv::capabilities::{Code, Raised};
+use car_adv::capabilities::Raised;
+use car_adv::capabilities::anycode::Asked;
 use car_adv::engine::supervise::{CrashRestart, Flag};
 use car_machine::json::{Map, Value};
 
@@ -72,7 +73,7 @@ fn sv(case: &Map) -> Value {
             answers.push(Value::Null);
             continue;
         }
-        answers.push(said(code.supervise(step.get(1).unwrap_or(&Value::Null))));
+        answers.push(said(Asked(&mut code).supervise(step.get(1).unwrap_or(&Value::Null))));
     }
     made.close();
     object(vec![

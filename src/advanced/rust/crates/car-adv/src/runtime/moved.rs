@@ -1,8 +1,9 @@
 //! `Runtime.moved` (P14) and its tripwires (`runtime.py`).
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::classify::gates::{PASS, RESEND_RETURNED, decode_gates};
-use car_policy::plug::Point;
+use car_policy::plug::{Movement, Point};
 
 use super::ask::{StrValue, own_record};
 use super::{
@@ -32,7 +33,7 @@ fn move_code(movement: &str) -> Option<&'static str> {
 }
 
 impl Runtime {
-    pub(crate) fn movement(&self, q: car_policy::plug::Movement<'_>) -> HookResult<()> {
+    pub(crate) fn movement(&self, q: Movement<'_>) -> HookResult<()> {
         self.moved(q.record.as_value(), q.state.as_str())
     }
 
@@ -106,7 +107,9 @@ impl Runtime {
             {
                 continue;
             }
-            let _ = self.call_own(definition, |code| code.moved(record, state));
+            let _ = self.call_own(definition, |code| {
+                code.moved(Movement::new(RecordRef::from_value(record)?, state))
+            });
         }
     }
 
@@ -131,7 +134,9 @@ impl Runtime {
             .any(|definition| {
                 self.code.borrow().contains_key(&definition.id)
                     && matches!(
-                        self.call_own(definition, |code| code.taking_back(record).map(Ok)),
+                        self.call_own(definition, |code| {
+                            code.taking_back(RecordRef::from_value(record)?).map(Ok)
+                        }),
                         Ok(Some(Ok(true)))
                     )
             })
@@ -180,7 +185,9 @@ impl Runtime {
                 continue;
             };
             // Nothing kept on a raise: the lines are told again at the next send.
-            let _ = self.call_own(definition, |code| code.words_sent(record));
+            let _ = self.call_own(definition, |code| {
+                code.words_sent(RecordRef::from_value(record)?)
+            });
         }
     }
 

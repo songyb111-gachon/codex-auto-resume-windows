@@ -18,7 +18,6 @@ use car_policy::plug::{
     StartRoute, Surface, Unloaded, View,
 };
 
-use crate::capabilities::Said;
 use crate::runtime::{Options, Raise, Shared};
 
 /// `PLUG_API`: written out rather than read from core - the check is whether this crate was written for the core
@@ -116,14 +115,6 @@ fn failed<T>(result: Result<T, Raise>) -> Result<T, HookFailed> {
     result.map_err(|_| HookFailed)
 }
 
-/// A decision point's answer as core takes it: a word of its closed set, else DEFER (core checks it again).
-pub(crate) fn decided(said: Said) -> Answer<Alternative> {
-    match said.text().and_then(Alternative::parse) {
-        Some(word) => Answer::Is(word),
-        None => Answer::Defer,
-    }
-}
-
 impl AdvancedPlug {
     pub fn new(paths: Paths, options: MakeOptions, os: OsSource) -> AdvancedPlug {
         AdvancedPlug {
@@ -147,10 +138,6 @@ impl AdvancedPlug {
     /// The runtime if one was made (`self._runtime`).
     pub fn made(&self) -> Option<&Arc<Shared>> {
         self.runtime.get()
-    }
-
-    fn ask(&self, point: Point, args: &[&Value]) -> Result<Said, HookFailed> {
-        failed(self.runtime().enter(|runtime| runtime.ask(point, args)))
     }
 }
 

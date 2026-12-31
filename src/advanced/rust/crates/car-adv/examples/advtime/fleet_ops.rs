@@ -3,6 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::Raised;
 use car_adv::engine::fleet::{self, Access, FleetView, Worker, Wrote};
 use car_machine::json::{Map, Value};
@@ -168,7 +169,7 @@ fn fl(case: &Map) -> Value {
             continue;
         }
         let answer = match text(step.first().unwrap_or(&Value::Null)).as_str() {
-            "tick" => shown_tick(code.ticked(), &mut errand),
+            "tick" => shown_tick(spoken(code.ticked()), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),

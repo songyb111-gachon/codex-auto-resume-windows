@@ -8,7 +8,7 @@ const LATE_LOOKS: u8 = 8;
 
 impl WindowAnchor {
     /// `_past_weekly(why, reading, now)`.
-    pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Answer<Option<f64>> {
+    pub(super) fn past_weekly(&self, why: &str, reading: &Value, now: f64) -> Own<Option<f64>> {
         let windows = reading_get(reading, "windows").map_err(Raised::new)?;
         let weekly = select(windows).map_err(Raised::new)?.weekly;
         Ok(
@@ -28,7 +28,7 @@ impl WindowAnchor {
         occurrence: i64,
         reason: &'static str,
         until: Option<f64>,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let until = if reason == "ceiling" && why == RESET {
             Some((occurrence + DAY) as f64)
         } else {
@@ -42,7 +42,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn strftime(&self, at: f64) -> Answer<String> {
+    fn strftime(&self, at: f64) -> Own<String> {
         let moment = self
             .inner
             .local
@@ -111,7 +111,7 @@ impl WindowAnchor {
         occurrence: i64,
         reason: &'static str,
         longer: Option<f64>,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let now = self.now()?;
         let occasion = (why, occurrence);
         let span = if why == SLOT {
@@ -223,7 +223,7 @@ impl WindowAnchor {
     }
 
     /// `_span_ended(occasion, now)`: done, and its one journal line.
-    pub(super) fn span_ended(&self, occasion: (&'static str, i64), now: f64) -> Answer<()> {
+    pub(super) fn span_ended(&self, occasion: (&'static str, i64), now: f64) -> Own<()> {
         let reason = self
             .memory()
             .held_open

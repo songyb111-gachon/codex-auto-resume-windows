@@ -21,6 +21,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::goal::GoalContinuation;
 use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Look, Open};
@@ -124,9 +125,9 @@ fn hook_of(code: &mut dyn Code, line: &Value) -> Result<Value, Fault> {
     let args = list(field(line, "args"));
     let first = args.first().cloned().unwrap_or(Value::Null);
     let found = match hook.as_str() {
-        "unloaded" => code.unloaded(&first),
-        "sender" => code.sender(&first),
-        "delivery" => code.delivery(&first),
+        "unloaded" => Asked(code).unloaded(&first),
+        "sender" => Asked(code).sender(&first),
+        "delivery" => Asked(code).delivery(&first),
         _ => return crate::ops_proxy4a::hook(code, &hook, &args),
     };
     found

@@ -17,11 +17,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use car_config::Paths;
 use car_machine::json::{Map, Options, Str, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 use car_policy::settings::statusfile;
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::control::fleet::peers::{
     EVERY, HELD, INSIDE, INVALID, LATE, LINK, MISSING, NOT_OURS, OK, WAITING_WORDS, alias_valid,
     casefold,
@@ -1144,9 +1144,9 @@ impl FleetView {
     }
 
     /// P8: what the last pass came to taken up; DEFER while a pass is held; an errand where one is due.
-    pub fn ticked(&self) -> Spoke {
+    pub fn ticked(&self) -> Reply<Box<dyn Errand>> {
         let Some(bound) = lock(&self.inner.bound).clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let answer = (|| -> Result<Option<(f64, Value, Value)>, Raised> {
             self.take_up(&bound)?;
@@ -1182,13 +1182,13 @@ impl FleetView {
             }
         })();
         match answer {
-            Ok(Some((now, alias, folder))) => Ok(Said::Errand(Box::new(FleetErrand {
+            Ok(Some((now, alias, folder))) => Ok(Answer::Is(Box::new(FleetErrand {
                 code: self.clone(),
                 now,
                 alias,
                 folder,
             }))),
-            _ => Ok(Said::Defer),
+            _ => Ok(Answer::Defer),
         }
     }
 
@@ -1390,7 +1390,7 @@ impl Code for FleetView {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked()
     }
 }

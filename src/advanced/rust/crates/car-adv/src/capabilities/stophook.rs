@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use car_config::Paths;
-use car_machine::json::Value;
-use car_policy::plug::{Alternative, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, View};
 
-use super::{Binding, Code, Raised, Said, Spoke};
+use super::{Binding, Code, Raised, Reply};
 use crate::engine::hookclaims::blocked_at;
+use crate::runtime::field;
 use crate::state::seam::hooks::HOLD_SECONDS;
 
 /// Where the Codex home this installation looks at is read (`codex/inuse.home(paths)`), as the entry point gives it.
@@ -49,26 +49,23 @@ impl Code for StopHook {
 
     /// P3: HOLD for a core record whose turn the hook blocked within HOLD_SECONDS; DEFER for every other record and
     /// gate.
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        let key = match record {
-            Value::Object(map) => map.get("interruption_id").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let key = field(q.record.as_value(), "interruption_id").clone();
         let Some(at) = blocked_at(&self.paths, &key) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let since = self.now() - at;
         if !(0.0..HOLD_SECONDS).contains(&since) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Hold))
+        Ok(Answer::Is(GateDecision::Hold))
     }
 
     /// P8, asked only while the capability is on: its declaration stands in our plugin copies. Nothing to run.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let home = (self.home_of)(&self.paths);
         crate::control::hookplugin::follow_real(&self.paths, home.as_deref(), true);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 

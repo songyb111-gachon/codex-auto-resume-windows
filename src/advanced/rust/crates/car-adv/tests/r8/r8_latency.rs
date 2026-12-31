@@ -9,6 +9,7 @@ fn nanoseconds_per_plug_call() {
     const CALLS: u128 = 10_000;
     let home = Home::new("latency");
     let plug = home.plain();
+    let gates = Value::Object(Default::default());
     let row = car_machine::json::from_str(r#"{"record_id":"own","phase":"claim"}"#).unwrap();
     type Call<'a> = (&'static str, &'a (dyn Fn() + Sync + 'a));
     let calls: [Call<'_>; 3] = [
@@ -16,7 +17,7 @@ fn nanoseconds_per_plug_call() {
             black_box(plug.wants(Point::Gates).unwrap());
         }),
         ("gate", &|| {
-            black_box(plug.gate("consent", &row, &Value::Null).unwrap());
+            black_box(plug.gate("consent", &row, &gates).unwrap());
         }),
         ("claim_ledger", &|| {
             black_box(

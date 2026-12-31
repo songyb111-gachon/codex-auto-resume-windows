@@ -20,14 +20,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_codex::values::PROGRESS_ITEM_TYPES;
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, View};
 
 use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
     waiting_records, word,
 };
 use super::narrowlook::{Narrowing, Unsettled};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::control::keepgoing::allowed;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
@@ -279,22 +279,22 @@ impl Code for KeepGoing {
     }
 
     /// P8: the look, at most once a minute, while a conversation is kept going.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             let rows = Continuations { scoped }.kept().ok()?;
             Some((rows.iter().any(is_on_row), scoped.now()))
         });
         let Some(Some((any, now))) = found else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let looked = *self.looked.lock().unwrap_or_else(PoisonError::into_inner);
         if !any || !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             looked: self.looked.clone(),
@@ -303,7 +303,7 @@ impl Code for KeepGoing {
     }
 
     /// P2: every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         waiting_records(self.binding.as_ref())
     }
 }

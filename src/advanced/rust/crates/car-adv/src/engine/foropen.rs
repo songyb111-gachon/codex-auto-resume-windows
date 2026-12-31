@@ -13,10 +13,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::Alternative;
+use car_policy::plug::answers::{QueuedRoute, Unloaded};
+use car_policy::plug::{Answer, UnloadedQuestion};
 
 use super::goal::GoalLook;
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::sql;
 use crate::vocabulary::{GoalStatus, Measurement, OptionKey, OverrideKind};
@@ -120,33 +121,33 @@ impl QueueForOpen {
         true
     }
 
-    fn answer(&self, scoped: &Scoped<'_>, record: &Value, key: &Value) -> Said {
+    fn answer(&self, scoped: &Scoped<'_>, record: &Value, key: &Value) -> Answer<Unloaded> {
         let Value::Str(name) = key else {
-            return Said::Defer;
+            return Answer::Defer;
         };
         let name = name.as_str().unwrap_or_default().to_owned();
         let watched = watching(record);
         if !watched && !is(field(record, "holder"), APP_FREE) {
-            return Said::Defer;
+            return Answer::Defer;
         }
         if !watched && !is(field(record, "category"), failures::USAGE_LIMIT) {
-            return Said::Defer;
+            return Answer::Defer;
         }
         if !watched && self.for_goal(scoped, record, &name) {
-            return Said::Defer;
+            return Answer::Defer;
         }
         let Ok(found) = scoped.request(key) else {
-            return Said::Defer;
+            return Answer::Defer;
         };
         if !watched {
             return if found.is_some() {
-                Said::Defer
+                Answer::Defer
             } else {
-                Said::Word(Alternative::QueueForOpen)
+                Answer::Is(Unloaded::Queued(QueuedRoute::QueueForOpen))
             };
         }
         let Ok(options) = scoped.options() else {
-            return Said::Defer;
+            return Answer::Defer;
         };
         let days = options
             .get(OptionKey::Days.as_str())
@@ -154,23 +155,23 @@ impl QueueForOpen {
             .unwrap_or(Value::from(DEFAULT_DAYS));
         let now = scoped.now();
         let Some(found) = found else {
-            return Said::Defer;
+            return Answer::Defer;
         };
         if !is(
             sql::get(&found, "kind"),
             OverrideKind::QueueForOpen.as_str(),
         ) {
-            return Said::Defer;
+            return Answer::Defer;
         }
         let created = match sql::get(&found, "created_at") {
             Value::Int(int) => int.as_i64().unwrap_or(0) as f64,
             Value::Float(number) => *number,
-            _ => return Said::Defer,
+            _ => return Answer::Defer,
         };
         if now - created < days_of(&days) * DAY {
-            Said::Word(Alternative::QueueForOpen)
+            Answer::Is(Unloaded::Queued(QueuedRoute::QueueForOpen))
         } else {
-            Said::Defer
+            Answer::Defer
         }
     }
 }
@@ -183,14 +184,15 @@ impl Code for QueueForOpen {
 
     /// P16: QUEUE_FOR_OPEN to queue a record not queued for opening before, or - in the watch - to keep one queued
     /// while its override is within the Days chosen; DEFER otherwise, and where the state cannot be read.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let key = field(record, "interruption_id").clone();
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         Ok(binding
             .with(|scoped| self.answer(scoped, record, &key))
-            .unwrap_or(Said::Defer))
+            .unwrap_or(Answer::Defer))
     }
 }
 

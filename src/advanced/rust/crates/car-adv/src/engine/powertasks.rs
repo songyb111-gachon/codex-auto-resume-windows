@@ -14,12 +14,14 @@ use std::path::Path;
 
 use car_config::Paths;
 use car_machine::domain::ids;
-use car_machine::json::{Map, Value};
+use car_machine::domain::newtypes::ThreadId;
+use car_machine::json::Value;
 use car_machine::vocab_gen::domain_power_vocabulary::PowerTasks;
 use car_machine::vocab_gen::domain_states::{TERMINAL, WAITING};
+use car_policy::plug::{Answer, PowerAnswer, PowerFacts, answers};
 
 use super::supervise::{field, word};
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Code, Raised, Reply};
 use crate::control::powertasks::list::read;
 use crate::state::sql;
 
@@ -426,42 +428,41 @@ impl PowerAfterTasks {
     }
 
     /// P21: `{"tasks": PowerTasks word, "threads": the list's conversations}`.
-    pub fn answer(&mut self, facts: &Value) -> Spoke {
+    fn answer(&mut self, facts: &Value) -> Result<PowerAnswer, Raised> {
         let nonce = field(facts, "nonce");
-        let unknown = || {
-            let mut said = Map::new();
-            said.insert("tasks".into(), word(PowerTasks::Unknown.as_str()));
-            said.insert("threads".into(), Value::Array(Vec::new()));
-            Ok(Said::Value(Value::Object(said)))
+        let unknown = PowerAnswer {
+            tasks: answers::PowerTasks::Unknown,
+            threads: Vec::new(),
         };
         let Some(document) = read(&self.paths) else {
-            return unknown();
+            return Ok(unknown);
         };
         if !ids::is_power_nonce(nonce) || *field(&document, "nonce") != *nonce {
-            return unknown();
+            return Ok(unknown);
         }
         let ends: Vec<Value> = self.stand(&document)?.into_iter().map(word).collect();
         let flag = |name: &str| matches!(field(&document, name), Value::Bool(true));
-        let mut said = Map::new();
-        said.insert(
-            "tasks".into(),
-            word(judge(&ends, flag("failed"), flag("interrupted"))),
-        );
+        let judged = judge(&ends, flag("failed"), flag("interrupted"));
         let threads = match field(&document, "tasks") {
             Value::Array(tasks) => tasks
                 .iter()
-                .map(|task| field(task, "thread_id").clone())
+                .filter_map(|task| match field(task, "thread_id") {
+                    Value::Str(id) => Some(ThreadId::new(id.clone())),
+                    _ => None, // a list that was read holds conversation ids alone
+                })
                 .collect(),
             _ => Vec::new(),
         };
-        said.insert("threads".into(), Value::Array(threads));
-        Ok(Said::Value(Value::Object(said)))
+        Ok(PowerAnswer {
+            tasks: answers::PowerTasks::parse(judged).unwrap_or(answers::PowerTasks::Unknown),
+            threads,
+        })
     }
 }
 
 impl Code for PowerAfterTasks {
-    fn power(&mut self, facts: &Value) -> Spoke {
-        self.answer(facts)
+    fn power(&mut self, q: PowerFacts<'_>) -> Reply<PowerAnswer> {
+        self.answer(q.fields).map(Answer::Is)
     }
 }
 

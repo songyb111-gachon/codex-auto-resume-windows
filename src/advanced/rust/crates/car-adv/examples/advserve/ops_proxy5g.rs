@@ -28,7 +28,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Raised, Said};
+use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::analytics::{self, ProjectSource, UsageAnalytics};
 use car_adv::engine::supervise::{Bound, CrashRestart, Flag};
 use car_adv::engine::updatecheck::{self, Answered, CheckHands, Checking, IdleUpdateCheck};
@@ -1033,7 +1033,7 @@ fn analytics_call(name: &str, line: &Value) -> Result<Value, Fault> {
             .map(|()| Value::Null)
             .map_err(fault),
         "tick" => match with_analytics(session)?.ticked().map_err(fault)? {
-            Said::Defer => Ok(one("defer", Value::Bool(true))),
+            car_policy::plug::Answer::Defer => Ok(one("defer", Value::Bool(true))),
             _ => Ok(one("errand", Value::Bool(true))),
         },
         _ => Err(Fault::new(

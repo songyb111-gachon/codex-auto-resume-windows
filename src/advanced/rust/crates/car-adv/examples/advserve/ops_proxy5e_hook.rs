@@ -498,7 +498,6 @@ pub fn tick(
     view: &dyn car_policy::plug::View,
 ) -> Result<Value, Fault> {
     match code.tick(view) {
-        Ok(car_adv::capabilities::Said::Defer) => Ok(Value::Null),
         Ok(_) => Ok(Value::Null),
         Err(raised) => Err(Fault::class(&raised.class)),
     }

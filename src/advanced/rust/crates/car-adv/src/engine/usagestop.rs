@@ -14,8 +14,9 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
 
 use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
@@ -24,7 +25,7 @@ use super::usage::{
     AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, continue_after,
     enabled_latest, first_window, is_time, is_word, meter_rows, reset_since, source_of,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::ipc::Gate;
 use crate::control::meter::WRAP_UP;
 use crate::runtime::AsText;
@@ -930,23 +931,22 @@ impl Code for UsageStop {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
-        let due = self.lock().tick_errand(view);
-        let Some((targets, window)) = due else {
-            return Ok(Said::Defer);
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
+        let Some((targets, window)) = self.lock().tick_errand(view) else {
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(StopErrand {
+        Ok(Answer::Is(Box::new(StopErrand {
             inner: self.inner.clone(),
             targets,
             window,
         })))
     }
 
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        Ok(self.lock().core.gate(record))
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        Ok(self.lock().core.gate(q.record))
     }
 
-    fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(Value::Bool(self.lock().core.holds(record))))
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(self.lock().core.holds(record)))
     }
 }

@@ -14,9 +14,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::courier::remote::{
     API, GAVE_UP_WORD, RESTARTS, START_WORD, STARTING, TELEGRAM, setup_time, starts,
 };
@@ -98,22 +98,22 @@ impl Resident {
         }
     }
 
-    fn ask(&mut self) -> Spoke {
+    fn ask(&mut self) -> Reply<Box<dyn Errand>> {
         let Some(binding) = self.binding.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if (self.running)(&self.paths) {
             self.told = false;
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Some(now) = binding.with(|scoped| scoped.now()) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Ok(started) = started_of(&binding, now, setup_time(&self.paths)) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if started.last().is_some_and(|last| now - last < STARTING) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         if started.len() > RESTARTS {
             if !self.told {
@@ -121,9 +121,9 @@ impl Resident {
                     .with(|scoped| scoped.count(&string(GAVE_UP_WORD)).unwrap_or(false))
                     .unwrap_or(false);
             }
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(StartErrand {
+        Ok(Answer::Is(Box::new(StartErrand {
             paths: self.paths.clone(),
             binding,
             running: self.running.clone(),
@@ -139,12 +139,12 @@ impl Code for Resident {
     }
 
     /// P8: the errand that keeps the resident running.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ask()
     }
 
     /// P22, asked only while recovery is paused: the same errand, so the courier stays reachable.
-    fn resident(&mut self, _view: &dyn View) -> Spoke {
+    fn resident(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ask()
     }
 }

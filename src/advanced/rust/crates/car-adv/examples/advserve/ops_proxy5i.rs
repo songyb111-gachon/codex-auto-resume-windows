@@ -17,6 +17,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::{opentarget, retries};
 use car_adv_codex::codex::headless;
@@ -144,7 +145,7 @@ fn retries_call(name: &str, line: &Value) -> Result<Value, Fault> {
                 _ => Ok(Value::Null),
             })
         }
-        "tick" => with_code(session, |code| match code.tick(&NoView) {
+        "tick" => with_code(session, |code| match spoken(code.tick(&NoView)) {
             Ok(Said::Defer) => Ok(one("defer", Value::Bool(true))),
             Ok(other) => Ok(crate::ops_proxy4a::said(other)),
             Err(raised) => Err(Fault::class(&raised.class)),

@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Str, Value};
-use car_policy::plug::StartRoute;
+use car_policy::plug::{Answer, StartRequest, StartRoute};
 
-use super::{Binding, Code, Raised, Said, Spoke};
+use super::{Binding, Code, Raised, Reply};
 use crate::control::codexstart::{Create, Runner};
 
 #[derive(Default)]
@@ -108,8 +108,8 @@ impl StartWithCodex {
 }
 
 impl Code for StartWithCodex {
-    fn start_route(&mut self, _request: &Value) -> Spoke {
-        Ok(Said::StartRoute(Box::new(self.route())))
+    fn start_route(&mut self, _q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
+        Ok(Answer::Is(Box::new(self.route())))
     }
 
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {

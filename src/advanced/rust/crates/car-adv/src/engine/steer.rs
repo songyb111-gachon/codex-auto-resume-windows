@@ -14,11 +14,11 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::emptyreply::{enabled, rebind, word};
 use super::opentarget::ThreadLook;
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::ipc::{STEERED, Stop};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
@@ -268,9 +268,9 @@ impl Code for SteerSend {
     }
 
     /// P8: the errand, while a steer waits.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let waits = binding.with(|scoped| {
             scoped
@@ -279,9 +279,9 @@ impl Code for SteerSend {
                 .is_ok_and(|rows| !rows.is_empty())
         });
         if waits != Some(true) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
         })))

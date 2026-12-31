@@ -3,16 +3,18 @@
 //! The registry (`crate::registry`) says what each capability is; its code is what answers at the plug's points. In
 //! Python a definition carries `make(paths)`, and the runtime calls the code's hooks by name (`getattr(code,
 //! HOOKS[point])`), its optional ones only where the class defines them (`runtime._own`: `bind`, `rule_for`, `taken`,
-//! `carries`, `not_taken`, `holds`, `watched_due`, `words_sent`, `acted_when_told`, `tend`, `images_of`). Here a code is a
+//! `carries`, `not_taken`, `holds`, `watched_due`, `words_sent`, `acted_when_told`, `tend`, `pictured`). Here a code is a
 //! [`Code`]: every hook at a point has a default that is what Python's missing attribute is - a raise, which trips the
 //! capability (`Raised`) - and every optional hook's default is `None`, "the class has none". [`make`] maps a registry id
 //! to the function of the module that owns it (each module file is its seat's, P7-DESIGN 2.2); a function not yet
 //! ported answers `None`, which the runtime takes as a `make` that raised.
 //!
-//! What a hook may answer is Python's anything: [`Said`] - DEFER, a value (a word, a text, a list of records, a
-//! number), core's own backend handed back at P5, or one of the objects core carries out (a channel, a route, an
-//! errand, a start route; car-policy's traits). The runtime checks every answer as core would before it counts it.
+//! A hook is asked in the types of its point and answers DEFER, an answer of the point's own type, or what it raised
+//! ([`Reply`]). The runtime checks every answer as core would before it counts it.
 
+#[path = "../../tests/proxy/anycode.rs"]
+#[cfg(feature = "proxy-test")]
+pub mod anycode;
 pub mod codexstart;
 mod live;
 pub mod opencodex;
@@ -28,11 +30,24 @@ use std::sync::Arc;
 use std::sync::Weak;
 
 use car_config::Paths;
-use car_machine::json::Value;
-use car_policy::plug::{Alternative, Channel, Errand, HookFailed, Point, Route, StartRoute, View};
+use car_machine::domain::record::RecordRef;
+use car_machine::json::{Int, Map, Str, Value};
+use car_policy::plug::answers::{QueuedRoute, Unloaded};
+use car_policy::plug::{
+    AdmissionDecision, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand, FailureFacts,
+    GateDecision, GateQuestion, HookFailed, Movement, NoticeFacts, OutcomeDecision,
+    OutcomeQuestion, PartitionQuestion, PowerAnswer, PowerFacts, RecordCandidates,
+    ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind, StartRequest, StartRoute,
+    SupervisionDecision, SupervisionFacts, TextQuestion, UnloadedQuestion, VerifyDecision,
+    VerifyQuestion, View, Widening, WorkerCount,
+};
+
+#[cfg(feature = "proxy-test")]
+pub use anycode::{Said, Spoke};
 
 use crate::registry::CapabilityDef;
 use crate::state::scoped::Scoped;
+use crate::vocabulary::ArmingWarning;
 
 pub use car_adv_machine::raised::Raised;
 
@@ -54,84 +69,26 @@ pub(crate) fn errand_raised() -> Option<Raised> {
     ERRAND_RAISED.with(|kept| kept.borrow_mut().take())
 }
 
-/// What a hook said.
-pub enum Said {
-    /// DEFER.
-    Defer,
-    /// An answer word (`Alternative.X`): equal to its text, and the only answer the reference's `is` checks take.
-    Word(Alternative),
-    /// A plain value: a text, a number, a list (`Value::Array` is a Python list), an object.
-    Value(Value),
-    /// A tuple: what P2 takes as a list, and P18/P19 as a set of words.
-    Tuple(Vec<Value>),
-    /// A set or a frozenset: what P18/P19 take (P2 does not).
-    Set(Vec<Value>),
-    /// P5: the hook handed `backend` (core's BACKEND) back - core's own send.
-    Backend,
-    /// P5: a channel core sends through.
-    Channel(Box<dyn Channel>),
-    /// P16: a route core resumes the conversation with.
-    Route(Box<dyn Route>),
-    /// P8, P22, a run kind's `tend`: an errand core runs once, last in the tick.
-    Errand(Box<dyn Errand>),
-    /// P9: a route that starts the watcher outside Codex's job.
-    StartRoute(Box<dyn StartRoute>),
+/// What a hook returns: DEFER or its point's answer, or what it raised.
+pub type Reply<T> = Result<Answer<T>, Raised>;
+
+/// What a capability got of its own state, or its failure.
+pub type Own<T> = Result<T, Raised>;
+
+/// What a capability keeps the first time core goes on with a record it took up: one of its own codes, and the shape
+/// of the failure where it samples them.
+#[derive(Debug, Default, PartialEq)]
+pub struct Taken {
+    pub code: Option<Str>,
+    pub sample: Option<Map>,
 }
 
-impl Said {
-    /// A plain value.
-    pub fn value(value: impl Into<Value>) -> Said {
-        Said::Value(value.into())
-    }
-
-    /// `answer == word`: the word a hook said, as a word or a text equal to one.
-    pub fn text(&self) -> Option<&str> {
-        match self {
-            Said::Word(word) => Some(word.as_str()),
-            Said::Value(Value::Str(text)) => text.as_str(),
-            _ => None,
-        }
-    }
-
-    /// `answer is word`.
-    pub fn is(&self, word: Alternative) -> bool {
-        matches!(self, Said::Word(said) if *said == word)
-    }
-
-    /// What core is handed of a plain answer: a word as its text, a value as it is; None for an object.
-    pub fn to_value(&self) -> Option<Value> {
-        match self {
-            Said::Word(word) => Some(Value::Str(word.as_str().into())),
-            Said::Value(value) => Some(value.clone()),
-            _ => None,
-        }
-    }
-
-    /// `bool(answer)` as Python reads it: DEFER and every object true; a value by its own truth.
-    pub fn truthy(&self) -> bool {
-        match self {
-            Said::Value(value) => car_machine::pyval::truthy(value),
-            Said::Tuple(items) | Said::Set(items) => !items.is_empty(),
-            _ => true,
-        }
-    }
-
-    /// `answer is DEFER`.
-    pub fn is_defer(&self) -> bool {
-        matches!(self, Said::Defer)
-    }
-
-    /// The plain value said, if it was one.
-    pub fn as_value(&self) -> Option<&Value> {
-        match self {
-            Said::Value(value) => Some(value),
-            _ => None,
-        }
-    }
+/// Whether two answers for one record can be carried together, and the warning that says why not where one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Carried {
+    Together,
+    Apart(Option<ArmingWarning>),
 }
-
-/// What a hook returns.
-pub type Spoke = Result<Said, Raised>;
 
 /// What a hook that only is told something returns: None where the class has none.
 pub type Told = Option<Result<(), Raised>>;
@@ -210,82 +167,82 @@ impl Binding {
 pub trait Code: std::any::Any + Send {
     // ------------------------------------------------------------------ the points (HOOKS)
     /// P2: records of the edition's own due now (a list), or DEFER.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         Err(Raised::missing())
     }
     /// P3.
-    fn gate(&mut self, _name: &Value, _record: &Value, _facts: &Value) -> Spoke {
+    fn gate(&mut self, _q: GateQuestion<'_>) -> Reply<GateDecision> {
         Err(Raised::missing())
     }
     /// P4: words, or DEFER.
-    fn text(&mut self, _record: &Value, _text: &Value) -> Spoke {
+    fn text(&mut self, _q: TextQuestion<'_>) -> Reply<Str> {
         Err(Raised::missing())
     }
-    /// P5: a channel, [`Said::Backend`], or DEFER.
-    fn sender(&mut self, _record: &Value) -> Spoke {
+    /// P5: a channel, or DEFER: core's own send.
+    fn sender(&mut self, _q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
         Err(Raised::missing())
     }
     /// P6.
-    fn outcome(&mut self, _record: &Value, _outcome: &Value) -> Spoke {
+    fn outcome(&mut self, _q: OutcomeQuestion<'_>) -> Reply<OutcomeDecision> {
         Err(Raised::missing())
     }
     /// P7.
-    fn schedule(&mut self, _record: &Value, _due: &Value) -> Spoke {
+    fn schedule(&mut self, _q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         Err(Raised::missing())
     }
     /// P8: an errand, or DEFER.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         Err(Raised::missing())
     }
     /// P9: a start route, or DEFER.
-    fn start_route(&mut self, _request: &Value) -> Spoke {
+    fn start_route(&mut self, _q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
         Err(Raised::missing())
     }
     /// P12: a number of workers, or DEFER.
-    fn partition(&mut self, _records: &Value) -> Spoke {
+    fn partition(&mut self, _q: PartitionQuestion<'_>) -> Reply<WorkerCount> {
         Err(Raised::missing())
     }
     /// P13.
-    fn supervise(&mut self, _facts: &Value) -> Spoke {
+    fn supervise(&mut self, _q: SupervisionFacts<'_>) -> Reply<SupervisionDecision> {
         Err(Raised::missing())
     }
     /// P15.
-    fn delivery(&mut self, _record: &Value) -> Spoke {
+    fn delivery(&mut self, _q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
         Err(Raised::missing())
     }
     /// P16: a route, QUEUE_FOR_OPEN or TO_SESSION, or DEFER.
-    fn unloaded(&mut self, _record: &Value) -> Spoke {
+    fn unloaded(&mut self, _q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
         Err(Raised::missing())
     }
     /// P17.
-    fn admission(&mut self, _failure: &Value) -> Spoke {
+    fn admission(&mut self, _q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
         Err(Raised::missing())
     }
     /// P18: SessionKind words.
-    fn sessions(&mut self) -> Spoke {
+    fn sessions(&mut self) -> Reply<Vec<SessionKind>> {
         Err(Raised::missing())
     }
     /// P19: Widening words.
-    fn eligibility(&mut self) -> Spoke {
+    fn eligibility(&mut self) -> Reply<Vec<Widening>> {
         Err(Raised::missing())
     }
-    /// P20: a notice core raised; the answer is not read.
-    fn notice(&mut self, _facts: &Value) -> Spoke {
+    /// P20: a notice core raised, taken; the answer goes no further than the journal.
+    fn notice(&mut self, _q: NoticeFacts<'_>) -> Reply<()> {
         Err(Raised::missing())
     }
     /// P21.
-    fn power(&mut self, _facts: &Value) -> Spoke {
+    fn power(&mut self, _q: PowerFacts<'_>) -> Reply<PowerAnswer> {
         Err(Raised::missing())
     }
     /// P22: an errand that sends nothing, or DEFER.
-    fn resident(&mut self, _view: &dyn View) -> Spoke {
+    fn resident(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         Err(Raised::missing())
     }
     /// P23 (v0.6.27 beta, no reference): a continuation its channel queued is still in Codex's queue - NOT_CONFIRMED
-    /// to have core take it back, or DEFER. `record` is core's row with core's clock as `now`. A code with no try of its
+    /// to have core take it back, or DEFER. It is asked of core's row with core's clock. A code with no try of its
     /// own defers: P23 is never a send, and a capability that never queued anything has nothing to say there.
-    fn verify(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Defer)
+    fn verify(&mut self, _q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
+        Ok(Answer::Defer)
     }
 
     // ------------------------------------------------------------------ the optional hooks (`_own`)
@@ -293,48 +250,52 @@ pub trait Code: std::any::Any + Send {
     fn bind(&mut self, _binding: Binding) -> Told {
         None
     }
-    /// `rule_for(facts, answer)`: the rule an admission rests on (an int), at P17.
-    fn rule_for(&mut self, _facts: &Value, _answer: &Value) -> Option<Result<Value, Raised>> {
+    /// `rule_for(facts, answer)`: the rule an admission rests on, if it rests on one, at P17.
+    fn rule_for(
+        &mut self,
+        _q: FailureFacts<'_>,
+        _said: AdmissionDecision,
+    ) -> Option<Result<Option<Int>, Raised>> {
         None
     }
-    /// `taken(point, answer, *arguments)`: told the first time core goes on with a record it took up; what it keeps.
+    /// `taken(point, answer, *arguments)`: told the first time core goes on with a record it took up, with the gate it
+    /// was asked at and its answer there; what it keeps.
     fn taken(
         &mut self,
-        _point: Point,
-        _answer: &Value,
-        _arguments: &[&Value],
-    ) -> Option<Result<Value, Raised>> {
+        _q: GateQuestion<'_>,
+        _said: GateDecision,
+    ) -> Option<Result<Taken, Raised>> {
         None
     }
-    /// `carries(word)`: whether its answer can be carried together with an earlier one (True, or a warning word).
-    fn carries(&mut self, _word: &Value) -> Option<Result<Value, Raised>> {
+    /// `carries(word)`: whether its answer can be carried together with the route answered earlier.
+    fn carries(&mut self, _earlier: QueuedRoute) -> Option<Result<Carried, Raised>> {
         None
     }
     /// `not_taken(record)`: at P7, its answer was not the one taken.
-    fn not_taken(&mut self, _record: &Value) -> Told {
+    fn not_taken(&mut self, _record: RecordRef<'_>) -> Told {
         None
     }
-    /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick (True only).
-    fn holds(&mut self, _record: &Value) -> Option<Result<Value, Raised>> {
+    /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick.
+    fn holds(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         None
     }
     /// `watched_due(view)`: the keys of its rows that would be handed core now, for a watched capability.
-    fn watched_due(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn watched_due(&mut self, _view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
         None
     }
     /// `words_sent(record)`: a claim that carried its words committed.
-    fn words_sent(&mut self, _record: &Value) -> Told {
+    fn words_sent(&mut self, _record: RecordRef<'_>) -> Told {
         None
     }
     /// `moved(record, state)` (v0.6.27 beta, no reference): P14 handed on to a code that answers at P23 - core has moved
     /// `record` to `state` (the Goal try's E5-E8). What it answers is not read and never trips it.
-    fn moved(&mut self, _record: &Value, _state: &str) -> Told {
+    fn moved(&mut self, _q: Movement<'_>) -> Told {
         None
     }
     /// `taking_back(record)` (v0.6.27 beta, no reference): whether this code's P23 answer is what core is taking
     /// `record` back for - read by the runtime's `not_delivered_on_open` tripwires, since the record core tells P14 at the
     /// take-back carries the stored word but not the shown reason.
-    fn taking_back(&mut self, _record: &Value) -> Option<bool> {
+    fn taking_back(&mut self, _record: RecordRef<'_>) -> Option<bool> {
         None
     }
     /// `acted_when_told(later)`: at P9, the journal's `acted` line is written when the route says it acted (`told`).
@@ -342,13 +303,19 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `tend(view)`: a run kind's clean-up while it stands off or watched (`runtime.TENDED`).
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         None
     }
     /// The occurrences on their way at this look, on or off: what is still asked about while a row cannot be read.
     fn recall(&mut self, _rows: &[crate::state::sql::Row]) {}
-    /// `images_of(record)`: the prompt queue's pictures of a scheduled message (empty: none).
-    fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
+    /// `images_of(record)`: whether the prompt queue has pictures for a scheduled message.
+    fn pictured(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        None
+    }
+
+    /// The same code as a script has it: asked with anything, answering anything.
+    #[cfg(feature = "proxy-test")]
+    fn any_code(&mut self) -> Option<&mut dyn anycode::AnyCode> {
         None
     }
 

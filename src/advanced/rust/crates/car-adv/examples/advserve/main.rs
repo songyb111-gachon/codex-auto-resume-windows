@@ -78,6 +78,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::{Asked, Loose};
 use car_adv::capabilities::{Code, Said};
 use car_adv::runtime::{Options, Shared};
 use car_adv_machine::vocabulary::OffReason;
@@ -665,11 +666,11 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         if let Some(made) = ops_proxy5e_flow::code_of(&answer) {
                             return made;
                         }
-                        let code: Box<dyn Code> = Box::new(ProxyCode {
+                        let code: Box<dyn Code> = Box::new(Loose(ProxyCode {
                             session: id,
                             capability: definition.id.clone(),
                             own: words(field(&answer, "own")),
-                        });
+                        }));
                         Some(code)
                     },
                 ),
@@ -989,9 +990,9 @@ fn runtime_call(
                     };
                     let found = with_view(field(line, "view").clone(), || {
                         if point == "tick" {
-                            code.tick(&view)
+                            Asked(&mut **code).tick(&view)
                         } else {
-                            code.resident(&view)
+                            Asked(&mut **code).resident(&view)
                         }
                     });
                     return found
@@ -1008,7 +1009,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return match code.holds(&record) {
+                    return match Asked(&mut **code).holds(&record) {
                         Some(Ok(found)) => Ok(found),
                         Some(Err(raised)) => Err(Fault::class(&raised.class)),
                         None => Err(Fault::new("AttributeError", "no such method of this code")),
@@ -1020,7 +1021,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return code
+                    return Asked(&mut **code)
                         .delivery(&record)
                         .map(ops_proxy4a::said)
                         .map_err(|raised| Fault::class(&raised.class));
@@ -1032,7 +1033,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return code
+                    return Asked(&mut **code)
                         .unloaded(&record)
                         .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));

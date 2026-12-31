@@ -1,7 +1,8 @@
 //! A wrap-up that waited - quiet hours, a conversation that would not take it - and one whose own words cannot be read.
 use super::*;
-use car_adv::capabilities::{Code, Said};
+use car_adv::capabilities::Code;
 use car_adv::engine::usage::UsageWrapUp;
+use car_policy::plug::Answer;
 
 const CAP: &str = "usage_wrap_up";
 const START: f64 = 1_800_000_000.0;
@@ -48,7 +49,8 @@ fn handed(made: &Case, shared: &Arc<Shared>, wrap: &mut UsageWrapUp, at: f64) ->
     let view = ScriptView(shared);
     wrap.tick(&view).unwrap();
     match wrap.records(&view).unwrap() {
-        Said::Value(Value::Array(ref rows)) => rows
+        Answer::Is(rows) => rows
+            .into_values()
             .iter()
             .map(|row| match row {
                 Value::Object(row) => car_machine::pytext::py_str(get(row, "words")),

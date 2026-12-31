@@ -914,10 +914,9 @@ fn errand_after(
     shared: &Arc<Shared>,
     between: impl FnOnce(&Case, &Shared),
 ) {
-    use car_adv::capabilities::Said;
     code.bind(binding(made));
     let view = ScriptView(shared);
-    let Ok(Said::Errand(errand)) = code.tick(&view) else {
+    let Ok(car_policy::plug::Answer::Is(errand)) = code.tick(&view) else {
         panic!("no errand");
     };
     between(made, shared);

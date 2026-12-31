@@ -23,12 +23,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Alternative, Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, ScheduleDecision, ScheduleQuestion, View};
 
 use super::narrowed::Narrowing;
 use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
 use super::usage::{Bound, field, is_word};
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
 use crate::proof::{Because, Outcome, Route, Standing};
@@ -969,27 +969,25 @@ impl Code for ResetCredit {
 
     /// P7: EARLY for a usage-limited record core holds as waiting for its reset, for fifteen minutes after one of
     /// this capability's spends reset a window; DEFER for everything else.
-    fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let inner = self.lock();
         let Some(handle) = inner.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Value::Object(_) = record else {
-            return Ok(Said::Defer);
-        };
+        let (record, due) = (q.record.as_value(), &q.due_value());
         let state = field(record, "state");
         if !is_word(field(record, "category"), "usage_limit")
             || !EARLY_STATES.iter().any(|word| is_word(state, word))
             || !matches!(due, Value::Int(_) | Value::Float(_) | Value::Bool(_))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let now = handle.now();
         if num(due)? <= now {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Ok(recent) = handle.credit_spends(&Value::from(now - EARLY_FOR)) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let mut reset = false;
         for spend in &recent {
@@ -1003,31 +1001,31 @@ impl Code for ResetCredit {
             }
         }
         Ok(if reset {
-            Said::Word(Alternative::Early)
+            Answer::Is(ScheduleDecision::Early)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 
     /// P8: an errand while a rule of this capability waits, or (seat gate1fix) while a second reading is owed and due -
     /// the rule that spent is done by then, and without it the try stays in flight (v0.6.26 had no such reading).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let pending = {
             let inner = self.lock();
             let Some(handle) = inner.resets() else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let now = handle.now();
             let owed = inner.owed.iter().any(|one| now >= one.due);
             match handle.reset_rules(Some(CAPABILITY), &Value::Bool(true)) {
                 Ok(found) => !found.is_empty() || owed,
-                Err(_) => return Ok(Said::Defer),
+                Err(_) => return Ok(Answer::Defer),
             }
         };
         if !pending {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(CreditErrand {
+        Ok(Answer::Is(Box::new(CreditErrand {
             inner: self.inner.clone(),
         })))
     }

@@ -9,7 +9,7 @@ mod r8_latency;
 mod r8_turn;
 
 use super::Options;
-use crate::capabilities::{Binding, Code, Maker, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Maker, Raised, Reply};
 use crate::measured::Table;
 use crate::plug::AdvancedPlug;
 use crate::registry;

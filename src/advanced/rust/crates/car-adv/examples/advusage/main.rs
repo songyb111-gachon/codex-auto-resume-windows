@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::{
     capacity, continued, credits, earlyreset, resetmessage, resetwatch, usage, usagestop, wrapwords,
@@ -547,22 +548,22 @@ fn main() {
                 let arg = |at: usize| args.get(at).cloned().unwrap_or(Value::Null);
                 let mut errand = None;
                 let answer = match hook.as_str().unwrap_or_default() {
-                    "tick" => said(code.code().tick(&view), &mut errand),
-                    "records" => said(code.code().records(&view), &mut errand),
-                    "gate" => said(code.code().gate(&arg(0), &arg(1), &arg(2)), &mut errand),
-                    "schedule" => said(code.code().schedule(&arg(0), &arg(1)), &mut errand),
-                    "admission" => said(code.code().admission(&arg(0)), &mut errand),
-                    "holds" => match code.code().holds(&arg(0)) {
+                    "tick" => said(Asked(code.code()).tick(&view), &mut errand),
+                    "records" => said(Asked(code.code()).records(&view), &mut errand),
+                    "gate" => said(Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)), &mut errand),
+                    "schedule" => said(Asked(code.code()).schedule(&arg(0), &arg(1)), &mut errand),
+                    "admission" => said(Asked(code.code()).admission(&arg(0)), &mut errand),
+                    "holds" => match Asked(code.code()).holds(&arg(0)) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(Ok(value)) => ok(value),
                         Some(Err(raised)) => raised_of(&raised),
                     },
-                    "not_taken" => match code.code().not_taken(&arg(0)) {
+                    "not_taken" => match Asked(code.code()).not_taken(&arg(0)) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(Ok(())) => ok(Value::Null),
                         Some(Err(raised)) => raised_of(&raised),
                     },
-                    "watched_due" => match code.code().watched_due(&view) {
+                    "watched_due" => match Asked(code.code()).watched_due(&view) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(found) => said(found, &mut errand),
                     },

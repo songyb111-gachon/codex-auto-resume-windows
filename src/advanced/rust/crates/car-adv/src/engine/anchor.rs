@@ -10,10 +10,10 @@ use car_machine::json::Value;
 use car_machine::localclock::LocalClock;
 use car_machine::pyval::Py;
 
-use car_policy::plug::{Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Code, Own, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 
@@ -1394,8 +1394,6 @@ pub struct WindowAnchor {
     inner: std::sync::Arc<Inner>,
 }
 
-type Answer<T> = Result<T, Raised>;
-
 fn key(option: OptionKey) -> Value {
     word(option.as_str())
 }
@@ -1461,7 +1459,7 @@ impl WindowAnchor {
         backend: &dyn RequestBackend,
         folder: &std::path::Path,
         plain: bool,
-    ) -> Result<Process, Raised> {
+    ) -> Own<Process> {
         #[cfg(feature = "proxy-test")]
         if let Some(start) = &self.inner.start {
             return start(backend, folder, plain).map(Process::Asked);
@@ -1494,7 +1492,7 @@ impl WindowAnchor {
     /// The state it was bound to; AttributeError (where its caller asked: `Raised::here`) where none is, as the
     /// reference's `self._scoped.<read>` raises on None.
     #[track_caller]
-    fn bound(&self) -> Answer<Bound> {
+    fn bound(&self) -> Own<Bound> {
         let bound = lock(&self.inner.bound).clone();
         match bound {
             Some(bound) => Ok(bound),
@@ -1507,7 +1505,7 @@ impl WindowAnchor {
         *lock(&self.inner.bound) = None;
     }
 
-    fn stamped(&self, option: OptionKey) -> Answer<Value> {
+    fn stamped(&self, option: OptionKey) -> Own<Value> {
         self.bound()?.read(|scoped| scoped.stamped(&key(option)))
     }
 
@@ -1535,7 +1533,7 @@ impl WindowAnchor {
     }
 
     #[cfg(feature = "proxy-test")]
-    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Result<Value, Raised>> {
+    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Own<Value>> {
         let on = |bound: Bound| bound.with(|scoped| scoped.on.is_some_and(|on| on()));
         let on = self.bound().ok().and_then(on);
         crate::capabilities::replaced::asked(CAPABILITY, method, args, on)
@@ -1567,23 +1565,23 @@ impl WindowAnchor {
     }
 
     #[track_caller]
-    fn now(&self) -> Answer<f64> {
+    fn now(&self) -> Own<f64> {
         self.bound()?.now()
     }
 
-    fn options(&self) -> Answer<Schedule> {
+    fn options(&self) -> Own<Schedule> {
         let options = self.bound()?.read(|scoped| scoped.options())?;
         Ok(Schedule::read(&Value::Object(options)))
     }
 
     // ------------------------------------------------------------------ P8
     /// The tick: an errand where there is something to do; reads nothing but its own stamps.
-    pub fn ticked(&self) -> Spoke {
+    pub fn ticked(&self) -> Reply<Box<dyn Errand>> {
         if lock(&self.inner.bound).is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         // `try: ... except Exception: return DEFER` - a panic too (D15).
-        let due = car_machine::caught::catch(|| -> Answer<bool> {
+        let due = car_machine::caught::catch(|| -> Own<bool> {
             let now = self.now()?;
             self.account_changed();
             let (ended, running, pending) = {
@@ -1617,8 +1615,8 @@ impl WindowAnchor {
                 || self.learn_due(now)?)
         });
         match due {
-            Ok(Ok(true)) => Ok(Said::Errand(Box::new(AnchorErrand(self.clone())))),
-            _ => Ok(Said::Defer),
+            Ok(Ok(true)) => Ok(Answer::Is(Box::new(AnchorErrand(self.clone())))),
+            _ => Ok(Answer::Defer),
         }
     }
 
@@ -1652,7 +1650,7 @@ impl WindowAnchor {
     }
 
     /// `_occasion(now)`: a time picked first, then a reset seen; or None.
-    fn occasion(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
+    fn occasion(&self, now: f64) -> Own<Option<(&'static str, i64)>> {
         let options = self.options()?;
         let done = self.stamped(OptionKey::AnchorSlotDone)?;
         if let Some(slot) = options
@@ -1670,7 +1668,7 @@ impl WindowAnchor {
     }
 
     /// `_open(now)`: the occasion due now, unless a passing failure's retry is not due yet.
-    fn open(&self, now: f64) -> Answer<Option<(&'static str, i64)>> {
+    fn open(&self, now: f64) -> Own<Option<(&'static str, i64)>> {
         let occasion = self.occasion(now)?;
         let Some(occasion) = occasion else {
             return Ok(None);
@@ -1687,7 +1685,7 @@ impl WindowAnchor {
     }
 
     /// `_learn_due(now)`.
-    fn learn_due(&self, now: f64) -> Answer<bool> {
+    fn learn_due(&self, now: f64) -> Own<bool> {
         if !self.memory().held_open.is_empty() || !self.options()?.after_reset {
             return Ok(false);
         }
@@ -1702,7 +1700,7 @@ impl WindowAnchor {
 
     // ------------------------------------------------------------------ the errand
     /// `look(view, guard)`.
-    pub fn look(&self, view: &dyn View, guards: &mut Guards<'_>) -> Answer<()> {
+    pub fn look(&self, view: &dyn View, guards: &mut Guards<'_>) -> Own<()> {
         if self.settle(Some(guards))? {
             return Ok(());
         }
@@ -1711,15 +1709,14 @@ impl WindowAnchor {
             return self.second(view, guards, now);
         }
         // `except Exception: return None` - a panic too (D15): its own state unreadable now, the tick looks again.
-        let found =
-            car_machine::caught::catch(|| -> Answer<(Option<(&'static str, i64)>, bool)> {
-                for over in self.span_over(now) {
-                    self.span_ended(over, now)?;
-                }
-                let occasion = self.open(now)?;
-                let learn = occasion.is_none() && self.learn_due(now)?;
-                Ok((occasion, learn))
-            });
+        let found = car_machine::caught::catch(|| -> Own<(Option<(&'static str, i64)>, bool)> {
+            for over in self.span_over(now) {
+                self.span_ended(over, now)?;
+            }
+            let occasion = self.open(now)?;
+            let learn = occasion.is_none() && self.learn_due(now)?;
+            Ok((occasion, learn))
+        });
         let Ok(Ok((occasion, learn))) = found else {
             return Ok(());
         };
@@ -1733,7 +1730,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn first(&self, view: &dyn View, occasion: (&'static str, i64), now: f64) -> Answer<()> {
+    fn first(&self, view: &dyn View, occasion: (&'static str, i64), now: f64) -> Own<()> {
         let (why, occurrence) = occasion;
         if let Some(reason) = self.before(view, now) {
             return self.skip(why, occurrence, reason, None);
@@ -1770,7 +1767,7 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn second(&self, view: &dyn View, guards: &mut Guards<'_>, now: f64) -> Answer<()> {
+    fn second(&self, view: &dyn View, guards: &mut Guards<'_>, now: f64) -> Own<()> {
         let Some(pending) = self.memory().pending.take() else {
             return Ok(());
         };
@@ -1866,7 +1863,7 @@ impl WindowAnchor {
         occurrence: i64,
         guards: &mut Guards<'_>,
         now: f64,
-    ) -> Answer<()> {
+    ) -> Own<()> {
         let folder = folder_of(&self.inner.paths);
         if !ready_folder(&folder) {
             return self.skip(why, occurrence, "folder", None);
@@ -2026,7 +2023,7 @@ impl WindowAnchor {
     }
 
     /// `_settle(guard)`: a request that ended; whether there was one.
-    fn settle(&self, guards: Option<&mut Guards<'_>>) -> Answer<bool> {
+    fn settle(&self, guards: Option<&mut Guards<'_>>) -> Own<bool> {
         let Some((occasion, answered)) = self.memory().ended.take() else {
             return Ok(false);
         };
@@ -2090,7 +2087,7 @@ impl WindowAnchor {
         Ok(true)
     }
 
-    fn verified(&self, found: &str, reading: &Value, pending: &Pending) -> Answer<()> {
+    fn verified(&self, found: &str, reading: &Value, pending: &Pending) -> Own<()> {
         let started = pending.occurrence;
         if found == RUNNING && !matches!(reading, Value::Null) {
             let Selected { five, .. } = select(field(reading, "windows")).map_err(Raised::new)?;
@@ -2122,7 +2119,7 @@ impl WindowAnchor {
 
     // ------------------------------------------------------------------ helpers
     /// `_remember(reading, now)`: a running window's reset ahead, kept as the reset seen.
-    fn remember(&self, reading: &Value, now: f64) -> Answer<()> {
+    fn remember(&self, reading: &Value, now: f64) -> Own<()> {
         let reset = running_reset(reading, now).map_err(Raised::new)?;
         let Some(reset) = reset else {
             return Ok(());
@@ -2150,13 +2147,13 @@ impl WindowAnchor {
         Ok(())
     }
 
-    fn stamp_raising(&self, option: OptionKey, value: i64) -> Answer<bool> {
+    fn stamp_raising(&self, option: OptionKey, value: i64) -> Own<bool> {
         self.bound()?
             .read(|scoped| scoped.stamp(&key(option), &Value::Int(value.into())))
     }
 
     /// `_backend()`: core's Backend for the pair the watcher told - never another.
-    fn backend(&self) -> Answer<Box<dyn RequestBackend>> {
+    fn backend(&self) -> Own<Box<dyn RequestBackend>> {
         if (self.inner.told)().is_none() {
             return Err(Raised::new("LookupError"));
         }
@@ -2166,7 +2163,7 @@ impl WindowAnchor {
     /// `_read(account)`: one usage read through a session of its own, or None.
     fn read(&self, account: bool) -> Value {
         // `except Exception: return None` - a panic too (D15).
-        let found = car_machine::caught::catch(|| -> Answer<(Value, Option<bool>)> {
+        let found = car_machine::caught::catch(|| -> Own<(Value, Option<bool>)> {
             if (self.inner.told)().is_none() {
                 return Err(Raised::new("LookupError"));
             }
@@ -2206,7 +2203,7 @@ impl WindowAnchor {
 }
 
 /// `dictionary[key]` in the capability: a KeyError where it is missing.
-fn item_of<'a>(value: &'a Value, name: &str) -> Answer<&'a Value> {
+fn item_of<'a>(value: &'a Value, name: &str) -> Own<&'a Value> {
     match value {
         Value::Object(map) => map.get(name).ok_or_else(|| Raised::new("KeyError")),
         _ => Err(Raised::new("TypeError")),
@@ -2214,7 +2211,7 @@ fn item_of<'a>(value: &'a Value, name: &str) -> Answer<&'a Value> {
 }
 
 /// A number as Python compares it against one (`bool` is one); anything else a TypeError.
-fn numeric_of(value: &Value) -> Answer<f64> {
+fn numeric_of(value: &Value) -> Own<f64> {
     match value {
         Value::Bool(flag) => Ok(f64::from(u8::from(*flag))),
         Value::Int(number) => Ok(number.as_i64().map_or(f64::INFINITY, |n| n as f64)),
@@ -2235,7 +2232,7 @@ impl Errand for AnchorErrand {
 }
 
 impl Code for WindowAnchor {
-    fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Result<(), Raised>> {
+    fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Own<()>> {
         self.bind_to(Bound::of(binding));
         Some(Ok(()))
     }
@@ -2245,13 +2242,13 @@ impl Code for WindowAnchor {
         Some(self)
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked()
     }
 }
 
 /// The product's begin: a daemon thread.
-pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
+pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Own<()> {
     car_machine::stack::try_spawn_deep("car-anchor", target)
         .map(|_| ())
         .map_err(|_| Raised::new("RuntimeError"))

@@ -335,7 +335,7 @@ SEND_DEFINERS = {
 # Guarded::sender is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and
 # measure.rs's TriedPlug is the one-capability plug a measurement hands Engine::dispatch_measurement.
 SENDER_ASKED = DISPATCH_ENTRIES | {
-    "car-policy plug/mod.rs Guarded::sender", "car-adv runtime/ask.rs hook", "car-adv measure.rs TriedPlug::sender",
+    "car-policy plug/mod.rs Guarded::sender", "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.

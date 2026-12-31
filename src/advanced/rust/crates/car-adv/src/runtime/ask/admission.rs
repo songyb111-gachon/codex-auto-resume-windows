@@ -2,23 +2,23 @@ use super::*;
 
 impl Runtime {
     /// `_takes(definition, point, answer, arguments, admission)`: whether an answer is one to take at all.
-    pub(super) fn takes(
+    pub(super) fn takes<Q: Question>(
         &self,
         definition: &CapabilityDef,
-        point: Point,
-        said: &Said,
-        args: &[&Value],
+        q: &Q,
+        said: &Q::Answer,
         admission: Option<&Admission<'_>>,
     ) -> Py<bool> {
-        if !taken(point, said) {
+        if !q.takes(said) {
             return Ok(false);
         }
-        if point == Point::Delivery && args.first().is_some_and(|record| route_ask(record)) {
+        let point = q.point();
+        if point == Point::Delivery && route_ask(q.subject()) {
             // v0.6.17 (#47 P-6): a route's P15 takes SILENT alone.
             return Ok(said.is(Alternative::Silent));
         }
         if point == Point::Admission {
-            let facts = args.first().copied().unwrap_or(&NULL);
+            let facts = q.subject();
             let offered = match object(facts).and_then(|map| map.get("takes")) {
                 Some(Value::Array(takes)) => said
                     .text()
@@ -74,16 +74,15 @@ impl Runtime {
 
     /// `_remember(definition, facts, answer)`: P17's answer taken - which capability took the failure up, with which
     /// word, and the rule or the shape. A write that fails takes nothing up.
-    pub(super) fn remember(
+    pub(super) fn remember<Q: Question>(
         &self,
         definition: &CapabilityDef,
-        facts: &Value,
-        answer: &Said,
+        q: &Q,
+        answer: &Q::Answer,
     ) -> Py<bool> {
+        let facts = q.subject();
         let mut rule = Value::Null;
-        match self.call_own(definition, |code| {
-            code.rule_for(facts, &answer.to_value().unwrap_or(Value::Null))
-        }) {
+        match self.call_own(definition, |code| q.rule(code, answer)) {
             Ok(Some(Ok(found))) => {
                 if matches!(found, Value::Int(_)) {
                     rule = found;
@@ -111,7 +110,9 @@ impl Runtime {
             self.state.admit(
                 map.get("interruption_id").unwrap_or(&Value::Null),
                 &Value::Str(definition.id.as_str().into()),
-                &answer.to_value().unwrap_or(Value::Null),
+                &answer
+                    .text()
+                    .map_or(Value::Null, |word| Value::Str(word.into())),
                 &rule,
                 &shape,
                 &Value::Float(self.now()),

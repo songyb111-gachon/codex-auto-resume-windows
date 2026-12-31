@@ -5,9 +5,10 @@ use car_config::Paths;
 use car_machine::json::Value;
 
 use super::narrowed::Narrowing;
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::proof::Route;
 use crate::vocabulary::{Measurement, OptionKey};
+use car_policy::plug::{Answer, PartitionQuestion, WorkerCount};
 
 pub const CAPABILITY: &str = "parallel_dispatch";
 pub const WORKERS: [i64; 7] = [2, 3, 4, 5, 6, 7, 8];
@@ -70,15 +71,12 @@ impl Code for ParallelDispatch {
 
     /// P12: the Workers option, held to 2 until MQ passed for the Codex in force; DEFER with fewer than two records
     /// due, or a state that cannot be read.
-    fn partition(&mut self, records: &Value) -> Spoke {
+    fn partition(&mut self, q: PartitionQuestion<'_>) -> Reply<WorkerCount> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Value::Array(items) = records else {
-            return Ok(Said::Defer);
-        };
-        if items.len() < 2 {
-            return Ok(Said::Defer);
+        if q.records.len() < 2 {
+            return Ok(Answer::Defer);
         }
         let read = binding.with(|scoped| {
             let options = scoped.options().map_err(|_| ())?;
@@ -86,14 +84,15 @@ impl Code for ParallelDispatch {
             Ok::<_, ()>((options, measured))
         });
         let Some(Ok((options, measured))) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let chosen = option_in(Ok(options), OptionKey::Workers, &WORKERS, DEFAULT_WORKERS);
-        Ok(Said::Value(if measured || self.workers_at_once() {
+        let workers = if measured || self.workers_at_once() {
             chosen
         } else {
             py_min(chosen, Value::from(UNMEASURED_WORKERS))
-        }))
+        };
+        Ok(WorkerCount::checked(&workers).map_or(Answer::Defer, Answer::Is))
     }
 }
 

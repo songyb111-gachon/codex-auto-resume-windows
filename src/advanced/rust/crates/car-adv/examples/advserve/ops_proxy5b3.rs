@@ -18,6 +18,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::remote::{Launch, Resident, Running};
 use car_config::Paths;
@@ -267,9 +268,9 @@ fn resident_call(method: &str, line: &Value) -> Result<Value, Fault> {
             };
             with_code(session, |code| {
                 let found = if method == "resident.tick" {
-                    code.tick(&view)
+                    spoken(code.tick(&view))
                 } else {
-                    code.resident(&view)
+                    spoken(code.resident(&view))
                 };
                 found
                     .map(|found| said(session, found))

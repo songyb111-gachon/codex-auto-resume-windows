@@ -1,6 +1,6 @@
 use super::*;
 use crate::runtime::outside_the_gil;
-use car_policy::plug::Guarded;
+use car_policy::plug::{Answer, Errand, Guarded};
 use std::sync::mpsc::channel;
 
 #[test]
@@ -67,9 +67,9 @@ fn another_caller_waits_outside_the_turn_and_a_third_code_runs() {
 
 struct Once(bool);
 impl Code for Once {
-    fn tend(&mut self, _: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         assert!(std::mem::replace(&mut self.0, true), "first call");
-        Some(Ok(Said::Defer))
+        Some(Ok(Answer::Defer))
     }
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
