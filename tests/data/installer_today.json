@@ -2666,6 +2666,16 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-setup/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        ".any(|word| word.eq_ignore_ascii_case(\"-Uninstall\"))",
+        "script: given.folder.join(\"install\").join(\"install.ps1\"),"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-window/src/start.rs",
       "versions": [
         "tree"
