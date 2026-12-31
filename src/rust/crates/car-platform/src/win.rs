@@ -295,6 +295,20 @@ pub fn terminate(handle: HANDLE, code: u32) -> windows::core::Result<()> {
     unsafe { TerminateProcess(handle, code) }
 }
 
+/// Windows' own sentence for `error`, as .NET's Win32Exception.Message says it: without Rust's number after it, and
+/// without its final stop.
+pub fn reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    match error.raw_os_error() {
+        Some(code) => text
+            .strip_suffix(&format!(" (os error {code})"))
+            .unwrap_or(&text)
+            .trim_end_matches(|c: char| c <= ' ' || c == '.')
+            .to_owned(),
+        None => text,
+    }
+}
+
 /// `CloseHandle(handle)` of a raw value a caller keeps as a number (the advanced edition's ctypes-shaped seams);
 /// whether Windows took it. Every handle this crate owns itself is a [`Handle`] instead.
 pub fn close_raw(handle: HANDLE) -> bool {
