@@ -101,7 +101,7 @@ fn the_minutes_around_the_closing_count_only_once_a_running_turn_is_known_to_be_
     read(&mut alone, Usage::Closed, B, C);
     read(&mut alone, Usage::Open, D, NOW);
     let mut other = usual();
-    other.0[0].owner = owner("other", "home");
+    other.spans[0].owner = owner("other", "home");
     for history in [alone, other] {
         assert_eq!(ask(&CUT, &history, B - 1), Err(Hold::Outside));
         assert!(ask(&CUT, &history, B).is_ok());
@@ -281,37 +281,37 @@ fn way_15_credits_after_the_closing_end_it() {
     for place in 1..4 {
         let mut history = usual();
         match place {
-            1 => history.0[2].usage = Usage::Paid,
+            1 => history.spans[2].usage = Usage::Paid,
             2 => {
-                history.0[2].until = NOW - 60;
+                history.spans[2].until = NOW - 60;
                 read(&mut history, Usage::Paid, NOW - 30, NOW - 30);
                 read(&mut history, Usage::Open, NOW, NOW);
             }
             _ => {
-                history.0[1].until = C - 600;
+                history.spans[1].until = C - 600;
                 let paid = Span {
                     usage: Usage::Paid,
                     from: C - 540,
                     until: C,
-                    ..history.0[1].clone()
+                    ..history.spans[1].clone()
                 };
-                history.0.insert(2, paid);
+                history.spans.insert(2, paid);
             }
         }
         assert_eq!(ask(&RULE, &history, B + 5), Err(Hold::Credits), "{place}");
     }
     // Credits that were read as gone by the closing are over, with an open reading in between or without.
     let mut history = usual();
-    history.0[0].usage = Usage::Paid;
+    history.spans[0].usage = Usage::Paid;
     assert!(ask(&RULE, &history, B + 5).is_ok());
     let mut history = usual();
     let paid = Span {
         usage: Usage::Paid,
         from: A - 900,
         until: A - 700,
-        ..history.0[0].clone()
+        ..history.spans[0].clone()
     };
-    history.0.insert(0, paid);
+    history.spans.insert(0, paid);
     assert!(ask(&RULE, &history, B + 5).is_ok());
 }
 #[test]
@@ -347,7 +347,7 @@ fn way_17_another_account_or_home_in_between_ends_it() {
     for other in [owner("other", "home"), owner("me", "another")] {
         // Read under it after the closing, even if this one is back since.
         let mut history = usual();
-        history.0[2].until = NOW - 120;
+        history.spans[2].until = NOW - 120;
         history.read(Reading {
             owner: other.clone(),
             usage: Usage::Open,
@@ -357,7 +357,7 @@ fn way_17_another_account_or_home_in_between_ends_it() {
         assert_eq!(ask(&RULE, &history, B + 5), Err(Hold::OtherAccount));
         // Another one's closed time is none of ours.
         let mut history = usual();
-        history.0[1].owner = other.clone();
+        history.spans[1].owner = other.clone();
         assert_eq!(ask(&CUT, &history, B + 5), Err(Hold::NeverClosed));
         // Looked at under it.
         let (mine, theirs) = (look(&me, B + 5, NOW - 300), look(&other, B + 5, NOW));
@@ -505,7 +505,7 @@ fn the_reading_and_the_second_look_are_fresh_and_the_looks_stand_apart() {
     read(&mut long, Usage::Open, NOW + 60, end + 60);
     for (now, fine) in [(end, true), (end + 1, false)] {
         let looks = [NOW, now].map(|at| look(&me, B + 5, at));
-        long.0[2].until = now;
+        long.spans[2].until = now;
         assert_eq!(RULE.due(&long, &looks[0], &looks[1], now).is_ok(), fine);
     }
 }

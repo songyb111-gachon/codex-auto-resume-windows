@@ -224,7 +224,7 @@ impl History {
         // A closed time leaves together with what stood before it. A part of it would carry another name, and what
         // stood before it may forbid it.
         while self
-            .0
+            .spans
             .first()
             .is_some_and(|s| self.spans.len() > SPANS || s.until < at - HORIZON)
         {
