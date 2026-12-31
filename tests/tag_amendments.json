@@ -1474,9 +1474,10 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "b15c7d06b"
       ],
-      "sha256": "25a6afbbe2844e0df7137c98b3bc4af1c51c919065280928eaebe3dcf1639f0d",
+      "sha256": "643a4720e21a40d9edfba0cf20606409a5650823bf0f33d7969feeaf1db63aeb",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
     },
     "advanced/tests/test_advanced_measure_v020.py": {
