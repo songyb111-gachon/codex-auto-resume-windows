@@ -63,13 +63,7 @@ fn a_second_cancel_from_a_notification_says_whether_it_is_over() {
         "{out}"
     );
     assert!(!out.contains("already finished"), "{out}");
-    set(&[
-        ("state", "stopped_by_user".into()),
-        (
-            "recovery_turn_id",
-            "0a1b2c3d-0002-7000-8000-000000000003".into(),
-        ),
-    ]);
+    set(&[("state", "cancelled".into())]);
     let out = press();
     assert!(
         out.contains("had already finished; nothing changed"),
