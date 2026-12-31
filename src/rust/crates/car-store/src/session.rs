@@ -83,7 +83,7 @@ pub trait Links: Send + Sync {
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
     /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point), which the store refuses for
-    /// its state folder, F1, where the reference asked `is_symlink()` alone. A probe that cannot tell a
+    /// its state folder, where the reference asked `is_symlink()` alone. A probe that cannot tell a
     /// junction from a folder answers as `is_symlink` does.
     fn is_name_surrogate(&self, path: &Path) -> bool {
         self.is_symlink(path)

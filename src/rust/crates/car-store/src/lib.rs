@@ -8,14 +8,14 @@
 //! | Python | here |
 //! |---|---|
 //! | `store/session.py` | [`session`]: the connection, its PRAGMAs, `BEGIN IMMEDIATE` / `BEGIN`, the busy timeout |
-//! | `store/schema.py`, `store/columns.py` | [`schema`], [`columns`] (D13: schema 5, readable from 5, the mark) |
+//! | `store/schema.py`, `store/columns.py` | [`schema`], [`columns`] (schema 5, readable from 5, the mark) |
 //! | `store/migrations.py` | [`migrations`] (1 -> 2 -> 3 -> 4 -> 5) |
 //! | `store/validate.py`, `store/errors.py` | [`validate`], [`errors`] |
 //! | `store/journal.py` | [`journal`] |
 //! | `store/policy.py`, `records.py`, `claims.py`, `actions.py`, `schedule.py` | [`policy`], [`records`], [`claims`], [`actions`], [`schedule`] |
 //! | `store/watcher.py`, `notices.py`, `reporting.py` | [`watcher`] |
 //! | `store/legacy.py`, `store/downgrade.py` | [`legacy`], [`downgrade`] |
-//! | `openstate.py` | [`open`] (cut C3: the Windows calls come in as a trait) |
+//! | `openstate.py` | [`open`] (the Windows calls come in as a trait) |
 //!
 //! Not ported here, and why: `store/ledger.py`'s plug ledger (P11) and `store/plugclaims.py` need the
 //! edition's `Plug` trait, which is car-policy's; the claim here is the NULL plug's, the standard
@@ -65,7 +65,7 @@ pub use schema::{READABLE_FROM, SCHEMA_VERSION};
 pub use session::{Options, Store};
 pub use value::Row;
 
-/// The bundled SQLite's version (D4 pins it at or above the bundled Python's).
+/// The bundled SQLite's version (pinned at or above the bundled Python's).
 pub fn sqlite_version() -> &'static str {
     rusqlite::version()
 }

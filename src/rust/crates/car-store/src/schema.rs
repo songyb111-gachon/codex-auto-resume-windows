@@ -1,6 +1,6 @@
 //! The tables, as they are created today, and the readable-from mark (store/schema.py).
 //!
-//! D13 freezes the schema at 5 through v0.6.27: these statements are byte for byte the Python's, so a
+//! The schema is frozen at 5 through v0.6.27: these statements are byte for byte the Python's, so a
 //! state this crate creates is the file `tests/fixtures/schema.json` describes.
 
 use std::collections::BTreeSet;

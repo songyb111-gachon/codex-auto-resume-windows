@@ -1,4 +1,4 @@
-//! The reproducing review of v0.6.29's R3: cases its own comparisons do not hold. The keyed look at one usage request
+//! Cases of v0.6.29's batched reads that their own comparisons do not hold. The keyed look at one usage request
 //! says of itself that it answers as the listing (`usage_checks_asked`) would; a batch says it reads one snapshot.
 
 use std::os::windows::fs::OpenOptionsExt;
