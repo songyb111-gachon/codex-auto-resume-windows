@@ -245,12 +245,13 @@ pub(super) fn complete_untaken<T>(
 
 fn end_mark(status: Option<car_store::Row>, child: Option<(u32, f64)>) -> Option<bool> {
     let row = car_machine::domain::record::Record::from_row(status?);
-    if let Some((pid, before)) = child {
-        if crate::join::int(row.field("pid")) != Some(i64::from(pid))
-            || !matches!(row.field("started_at"), Value::Float(at) if at.is_finite() && *at >= before && *at <= crate::clock::wall())
-        {
-            return None;
-        }
+    let ours = child.is_none_or(|(pid, before)| {
+        let started = matches!(row.field("started_at"), Value::Float(at)
+            if at.is_finite() && *at >= before && *at <= crate::clock::wall());
+        started && crate::join::int(row.field("pid")) == Some(i64::from(pid))
+    });
+    if !ours {
+        return None;
     }
     match crate::join::text(row.field("end_mark")) {
         Some("clean" | "memory_guard") => Some(true),

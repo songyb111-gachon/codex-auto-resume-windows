@@ -133,7 +133,7 @@ impl Events {
     pub fn new() -> Events {
         Events::default()
     }
-    pub(crate) fn for_host() -> Self {
+    pub fn for_host() -> Self {
         Self {
             hosted: true,
             ..Self::default()

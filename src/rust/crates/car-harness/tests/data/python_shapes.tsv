@@ -42,12 +42,12 @@ standard	car-store	409	12	37	31	1	0	0	10	4	18	10	0	2	0
 standard	car-surface	809	117	61	48	123	5	6	77	20	55	38	0	0	0
 standard	car-tray	426	3	24	4	0	3	0	24	0	0	11	0	15	0
 standard	car-ui	38	0	113	0	1	13	0	0	1	0	0	0	9	0
-standard	car-watcher	906	192	123	28	58	82	0	17	31	30	92	0	0	0
+standard	car-watcher	904	192	122	28	58	82	0	17	31	30	91	0	0	0
 standard	car-window	159	165	139	0	0	0	0	0	0	0	42	12	7	0
 standard	car-words	26	1	10	3	0	0	0	0	0	0	0	0	0	0
 advanced	car-adv	3091	176	248	80	30	538	33	126	64	125	108	80	3	0
 advanced	car-adv-bin	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-advanced	car-adv-codex	757	94	123	30	14	81	7	41	3	8	67	8	5	0
+advanced	car-adv-codex	747	94	123	30	14	76	7	41	3	8	65	8	5	0
 advanced	car-adv-control	1154	167	157	42	0	22	8	38	15	25	75	61	0	0
 advanced	car-adv-courier	242	14	51	3	0	44	6	15	4	40	21	0	0	0
 advanced	car-adv-hook	41	15	13	0	0	0	0	2	0	0	5	0	0	0
