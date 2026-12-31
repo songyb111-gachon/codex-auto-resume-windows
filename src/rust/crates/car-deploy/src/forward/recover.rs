@@ -100,6 +100,9 @@ impl Locked<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Resolution> {
         let home = input.home;
+        let _alone = self
+            .alone(home)
+            .ok_or_else(|| end(io.out, Outcome::Refused(crate::request::Refusal::Busy)))?;
         let recovered = self.recover(&mut input, io);
         let owed = input.reopen.take();
         let result = match recovered {

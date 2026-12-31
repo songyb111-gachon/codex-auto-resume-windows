@@ -276,3 +276,39 @@ fn the_entry_of_a_version_that_did_not_stay_goes_with_it() {
         assert_eq!(s.path(r"home\uninstall\install.ps1").exists(), kept);
     }
 }
+
+/// Two sessions of one person have two locks. The folder is one.
+#[test]
+fn another_session_that_works_on_the_same_folder_is_waited_for() {
+    let s = seed(false);
+    let before = collect(&s.path("home"));
+    let there = crate::transaction::Installer::scratch(&format!(
+        r"Local\car-deploy-test-session-{}",
+        s.0.file_name().unwrap().to_str().unwrap()
+    ));
+    let turn = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let locked = there.enter(|_| Ok(())).unwrap();
+            let home = Folder::open(&s.path("home")).unwrap();
+            let alone = locked.alone(&home);
+            turn.wait();
+            turn.wait();
+            assert!(alone.is_some());
+        });
+        turn.wait();
+        let mut case = next(true);
+        let stop = case.run_install(&s, ARGS, false);
+        turn.wait();
+        assert_eq!(stop.unwrap_err().code, 1);
+        assert!(
+            case.lines.contains(&M::Busy.line().text),
+            "{:?}",
+            case.lines
+        );
+        assert!(case.calls.is_empty());
+    });
+    assert_eq!(collect(&s.path("home")), before);
+    next(true).run_install(&s, ARGS, false).unwrap();
+    consistent(&s, false, false);
+}

@@ -313,7 +313,12 @@ fn under_lock(
                 archive,
                 expected: expected.as_ref(),
             };
-            run.transact(locked, &places, &mut outside, refusals, out)
+            // The lock this run came in with is one Windows session's own. The same installation in another one of this
+            // person's has to wait as well, from the first look to the last pass.
+            match locked.alone(&home) {
+                Some(_alone) => run.transact(locked, &places, &mut outside, refusals, out),
+                None => out.end(Outcome::Refused(crate::request::Refusal::Busy)),
+            }
         }
     };
     if !there && code != 0 {
