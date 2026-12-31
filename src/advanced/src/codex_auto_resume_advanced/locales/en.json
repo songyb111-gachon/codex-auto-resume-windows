@@ -907,6 +907,8 @@
   "page.analytics.resets": "It resets at {time}.",
   "page.analytics.no_reading": "The usage meter has not read usage yet.",
   "page.analytics.tokens": "Tokens in the last {n} days",
+  "page.analytics.order": "Order",
+  "page.analytics.by_name": "By name",
   "page.analytics.lifetime_only": "These counts were not measured to work on this Codex, so each conversation's lifetime total is shown instead.",
   "page.analytics.lifetime_checked": "These counts did not hold up in two checks in a row on this PC, so each conversation's lifetime total is shown instead until a check reads them cleanly again.",
   "page.analytics.behind": "Still reading older conversations.",

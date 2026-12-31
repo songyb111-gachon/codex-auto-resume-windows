@@ -455,15 +455,15 @@ impl Control {
         let thread = thread_id(thread)?;
         let now = self.host.now();
         let when = self.postpone_until(now, until, preset, minutes)?;
-        let (accepted, detail, state) = {
-            let store = self.open_current()?;
-            let (accepted, detail) = store
-                .postpone(&key, &thread, &when, now, actor)
-                .map_err(from_store)?;
-            let state =
-                record(&store, &key)?.map_or(Value::Null, |found| found.field("state").clone());
-            (accepted, detail, state)
-        };
+        // Answered from the write itself: a read after it could fail, or tell of what another surface did since.
+        let settled = self
+            .open_current()?
+            .postpone(&key, &thread, &when, now, actor)
+            .map_err(from_store)?;
+        let (accepted, detail) = settled.answer;
+        let state = settled
+            .record
+            .map_or(Value::Null, |found| found.field("state").clone());
         if !accepted {
             return Err(Asked::Postpone.refused(Refused::read(&detail)));
         }
@@ -483,23 +483,16 @@ impl Control {
     pub fn unpostpone(&self, id: &Value, thread: &Value, actor: &str) -> Res<Value> {
         let key = interruption_id(id)?;
         let thread = thread_id(thread)?;
-        let (accepted, detail, found) = {
-            let store = self.open_current()?;
-            let (accepted, detail) = store
-                .unpostpone(&key, &thread, self.host.now(), actor)
-                .map_err(from_store)?;
-            let found = if accepted {
-                record(&store, &key)?
-            } else {
-                None
-            };
-            (accepted, detail, found)
-        };
+        let settled = self
+            .open_current()?
+            .unpostpone(&key, &thread, self.host.now(), actor)
+            .map_err(from_store)?;
+        let (accepted, detail) = settled.answer;
         if !accepted {
             return Err(Asked::Unpostpone.refused(Refused::read(&detail)));
         }
         let woke = self.wake();
-        let (state, eligible) = match &found {
+        let (state, eligible) = match &settled.record {
             Some(found) => (
                 found.field("state").clone(),
                 public::eligible_at(found.as_value())?,

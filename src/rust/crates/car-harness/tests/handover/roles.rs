@@ -19,6 +19,7 @@ fn waiting(name: &str, promoted: bool) -> World {
         w.store
             .postpone(&id, &thread, &deadline, BASE + 2., "gui")
             .unwrap()
+            .answer
             .0
     );
     w.engine.home_key.clear();

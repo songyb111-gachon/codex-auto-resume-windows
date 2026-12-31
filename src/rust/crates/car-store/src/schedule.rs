@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use car_machine::json::{Options, Value, to_string};
 use rusqlite::Connection;
+mod postpone;
 mod requests;
 
 // The schedule's provenance belongs to the same record and transaction. Schema-5
@@ -44,12 +45,11 @@ pub(crate) fn waiting_gates(row: &Row, encoded: &str) -> Value {
 
 pub(crate) use requests::Request;
 
-use crate::actions::{Answer, not_waiting};
+use crate::actions::Answer;
 use crate::errors::Result;
 use crate::journal::{Event, event};
-use crate::machine::policy::postponement_problem;
 use crate::machine::vocab::{TERMINAL, WAITING};
-use crate::machine::{has, ids, own_postponement, raised};
+use crate::machine::{has, ids};
 use crate::session::Store;
 use crate::validate::{now as check_now, timestamp, uuid_text};
 use crate::value::{Row, execute, get, number, or_zero, string, text_of, truthy};
@@ -120,106 +120,6 @@ impl Store {
             None
         };
         Ok((Some(row), problem))
-    }
-
-    /// `postpone(interruption_id, thread_id, until, now, actor="gui")`: only ever later.
-    pub fn postpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        until: &Value,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        uuid_text(thread_id, "thread_id")?;
-        check_now(now)?;
-        self.transaction(|connection| {
-            let (row, problem) = self.bound(connection, interruption_id, thread_id)?;
-            if let Some(problem) = problem {
-                return Ok((false, string(problem)));
-            }
-            let row = row.expect("bound");
-            let state = text_of(&row, "state").unwrap_or_default();
-            if !has(WAITING, state) {
-                return Ok((false, string(not_waiting(state))));
-            }
-            if let Some(problem) =
-                postponement_problem(until, &Value::Float(now), get(&row, "not_before"))
-                    .map_err(raised)?
-            {
-                return Ok((false, string(problem)));
-            }
-            let until = number(until).expect("a time");
-            execute(
-                connection,
-                "UPDATE interruptions SET not_before=? WHERE interruption_id=?",
-                &[Value::Float(until), string(interruption_id)],
-            )?;
-            event(
-                connection,
-                now,
-                "postponed",
-                Event {
-                    record: Some(&row),
-                    from_state: Some(state),
-                    to_state: Some(state),
-                    actor,
-                    value: Some(until),
-                    ..Event::default()
-                },
-            )?;
-            Ok((true, Value::Float(until)))
-        })
-    }
-
-    /// `unpostpone(interruption_id, thread_id, now, actor="gui")`: a person's postponement taken away.
-    pub fn unpostpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        uuid_text(thread_id, "thread_id")?;
-        check_now(now)?;
-        self.transaction(|connection| {
-            let (row, problem) = self.bound(connection, interruption_id, thread_id)?;
-            if let Some(problem) = problem {
-                return Ok((false, string(problem)));
-            }
-            let row = row.expect("bound");
-            let state = text_of(&row, "state").unwrap_or_default();
-            if !has(WAITING, state) {
-                return Ok((false, string(not_waiting(state))));
-            }
-            if own_postponement(&row, Some(now))?.is_none() {
-                return Ok((false, string("not_postponed")));
-            }
-            let window = get(&row, "objection_until");
-            let left = match number(window) {
-                Some(until) if !matches!(window, Value::Null) && until > now => window.clone(),
-                _ => Value::Null,
-            };
-            execute(
-                connection,
-                "UPDATE interruptions SET not_before=? WHERE interruption_id=?",
-                &[left.clone(), string(interruption_id)],
-            )?;
-            event(
-                connection,
-                now,
-                "unpostponed",
-                Event {
-                    record: Some(&row),
-                    from_state: Some(state),
-                    to_state: Some(state),
-                    actor,
-                    value: number(&left),
-                    ..Event::default()
-                },
-            )?;
-            Ok((true, left))
-        })
     }
 
     /// `open_objection_window(interruption_id, until, now)`: whether it was opened.

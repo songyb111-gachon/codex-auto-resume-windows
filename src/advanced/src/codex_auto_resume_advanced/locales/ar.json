@@ -171,6 +171,8 @@
   "page.analytics.save": "حفظ بصيغة CSV...",
   "page.analytics.show": "إظهار المحادثات",
   "page.analytics.tokens": "رموز الأيام الأخيرة ({n})",
+  "page.analytics.order": "الترتيب",
+  "page.analytics.by_name": "حسب الاسم",
   "page.analytics.total": "المجموع",
   "page.analytics.left": "{window}: المتبقي {percent}%",
   "page.anchor.fixed": "ثُبِّتت إعادة التعيين التالية عند {time}.",

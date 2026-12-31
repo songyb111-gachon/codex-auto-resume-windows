@@ -12,6 +12,9 @@ use car_ui::{
     list::Context,
 };
 
+#[path = "unread_explain_tests.rs"]
+mod unread_explain;
+
 #[test]
 fn lifecycle_late_words_wait_for_the_row_and_its_dialog() {
     let mut d = data("pending");

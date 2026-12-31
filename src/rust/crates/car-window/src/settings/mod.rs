@@ -3,7 +3,7 @@
 use crate::{
     bridge::{Answer, Call},
     data::{Data, Read},
-    display::{Words, items, number, object, text, yes},
+    display::{Words, items, number, numeric, object, text, yes},
     page::{Ask, Effect, Key, Label, Message, Page, ResultOf, View, Work},
     prompts,
     reopen::SECTIONS,

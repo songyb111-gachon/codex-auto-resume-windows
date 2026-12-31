@@ -170,6 +170,8 @@
   "page.analytics.save": "ذخیره به‌صورت CSV...",
   "page.analytics.show": "نمایش گفتگوها",
   "page.analytics.tokens": "توکن‌های {n} روز گذشته",
+  "page.analytics.order": "ترتیب",
+  "page.analytics.by_name": "بر اساس نام",
   "page.analytics.total": "مجموع",
   "page.analytics.left": "{window}: {percent}% باقی‌مانده",
   "page.anchor.fixed": "زمان بازنشانی بعدی روی {time} تثبیت شد.",

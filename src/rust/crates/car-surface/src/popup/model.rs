@@ -17,6 +17,7 @@ use car_policy::classify::reasons;
 use car_words::words::{countdown, usage_line};
 use std::borrow::Borrow;
 
+use super::once::OnceWords;
 use super::words::{kept, one_line, say};
 use crate::popup::words::display_value;
 use crate::py::{self, object};
@@ -408,7 +409,9 @@ pub fn task_item(
     put(
         &mut item,
         "once_words",
-        Value::Bool(matches!(pyval::get(row, "once_words")?, Value::Bool(true))),
+        OnceWords::read(pyval::get(row, "once_words")?)
+            .told()
+            .map_or(Value::Null, Value::Bool),
     );
     Ok(item)
 }
@@ -472,7 +475,7 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
         .find(|tier| pyval::is(default_tier, tier))
         .unwrap_or(IMPORTANCE_TIERS[0]);
     let own = pyval::get(task, "tier")?.clone();
-    let worded = matches!(pyval::get(task, "once_words")?, Value::Bool(true));
+    let words = OnceWords::read(pyval::get(task, "once_words")?);
     let mut writing = vec![
         Value::Null,
         entry(
@@ -488,27 +491,19 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
             Value::Null,
         ),
         entry(
-            say(
-                strings,
-                if worded {
-                    "menu.once_words_change"
-                } else {
-                    "menu.once_words_add"
-                },
-                &[],
-            ),
+            words.entry(|key| say(strings, key, &[])),
             tuple(vec![
                 Value::from("dashboard_row"),
                 Value::from("once_words"),
                 key.clone(),
                 thread.clone(),
             ]),
-            waiting,
+            waiting && words != OnceWords::Unread,
             false,
             Value::Null,
         ),
     ];
-    if worded {
+    if words == OnceWords::There {
         writing.push(entry(
             say(strings, "menu.once_words_remove", &[]),
             tuple(vec![Value::from("unsay"), key.clone(), thread.clone()]),

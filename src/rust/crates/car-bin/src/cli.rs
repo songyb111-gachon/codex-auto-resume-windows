@@ -22,6 +22,7 @@ use car_store::open::{OpenState, Opened};
 use crate::argparse::Namespace;
 use crate::seam::{Backend, History, Outside, ShortcutFailure};
 
+mod cancel;
 mod command;
 mod compat;
 mod report;
@@ -764,7 +765,7 @@ fn cmd_activate(machine: &Machine, global: &Global, uri: &str, io: &mut Io) -> D
         }
         crate::uris::Activation::Cancel { id, .. } => {
             let (thread, requested) =
-                match crate::uris::retry(app.host(), || cancel_once(&app, &id, io), |_| true) {
+                match crate::uris::retry(app.host(), || cancel::once(&app, &id, io), |_| true) {
                     Ok(Ok(thread)) => thread,
                     Ok(Err(code)) => return Ok(code),
                     Err(()) => {
@@ -794,48 +795,6 @@ fn cmd_activate(machine: &Machine, global: &Global, uri: &str, io: &mut Io) -> D
             Ok(EXIT_OK)
         }
     }
-}
-
-/// One try of the activation's cancel: the thread, an exit code already decided, or a busy store (retried).
-fn cancel_once(app: &App, id: &str, io: &mut Io) -> Result<Result<(String, bool), i32>, ()> {
-    let now = app.host().now();
-    let opened = app.open_state().map_err(|_| ())?;
-    let found = match &opened {
-        Opened::Legacy(store) => store.cancel_for_notice(id, now).map_err(|_| ())?,
-        Opened::Store(store) => match store.get(id).map_err(|_| ())? {
-            Some(record) => {
-                let result = store
-                    .cancel_interruption(id, now, "toast")
-                    .map_err(|_| ())?;
-                let requested = car_surface::notifier::cancel_requested(
-                    result.as_ref().and_then(|m| m.get("effects")),
-                );
-                let thread = text_of(Some(get(&record, "thread_id")));
-                let kept =
-                    result.is_some_and(|map| map.get("changed") == Some(&Value::Bool(false)));
-                Some((thread, !kept, requested))
-            }
-            None => None,
-        },
-    };
-    drop(opened);
-    let Some((thread, changed, requested)) = found else {
-        app.info(io, "activation ignored: no record for that interruption");
-        return Ok(Err(EXIT_ERROR));
-    };
-    if !changed {
-        app.info(
-            io,
-            &format!(
-                "thread {thread}: the notification's cancel changed nothing; it had already finished"
-            ),
-        );
-        io.say(&format!(
-            "thread {thread} had already finished; nothing changed"
-        ));
-        return Ok(Err(EXIT_OK));
-    }
-    Ok(Ok((thread, requested)))
 }
 
 // ------------------------------------------------------------------------------------------------ status.py

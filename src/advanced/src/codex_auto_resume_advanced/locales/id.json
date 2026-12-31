@@ -171,6 +171,8 @@
   "page.analytics.save": "Simpan sebagai CSV...",
   "page.analytics.show": "Tampilkan percakapan",
   "page.analytics.tokens": "Token dalam {n} hari terakhir",
+  "page.analytics.order": "Urutan",
+  "page.analytics.by_name": "Menurut nama",
   "page.analytics.total": "Total",
   "page.analytics.left": "{window}: sisa {percent}%",
   "page.anchor.fixed": "Reset berikutnya ditetapkan pukul {time}.",

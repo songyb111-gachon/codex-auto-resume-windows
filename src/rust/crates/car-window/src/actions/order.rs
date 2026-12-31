@@ -1,5 +1,6 @@
 use crate::actions::{self, number, table::Record};
 use car_platform::ui::popup::compare;
+use car_ui::list::order::{known, turned};
 use std::cmp::Ordering;
 pub(crate) struct Order {
     pub col: usize,
@@ -19,12 +20,8 @@ fn stamp(r: &Record, field: &str) -> f64 {
     number(r.0.record().to_row(), field)
 }
 fn times(a: f64, b: f64, down: bool) -> Ordering {
-    match (a > 0., b > 0.) {
-        (false, true) => Ordering::Greater,
-        (true, false) => Ordering::Less,
-        _ if down => b.total_cmp(&a),
-        _ => a.total_cmp(&b),
-    }
+    let stamp = |at: f64| (at > 0.).then_some(at);
+    known(stamp(a), stamp(b), down, f64::total_cmp)
 }
 impl Order {
     pub fn click(&mut self, col: usize) {
@@ -63,7 +60,7 @@ impl Order {
                     return times(stamp(a, field), stamp(b, field), self.down);
                 }
             };
-            if self.down { cmp.reverse() } else { cmp }
+            turned(cmp, self.down)
         });
     }
     pub fn sorted(&self, mut rows: Vec<Record>, locale: &str) -> Vec<Record> {

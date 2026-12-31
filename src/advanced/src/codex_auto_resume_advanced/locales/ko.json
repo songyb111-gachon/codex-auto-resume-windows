@@ -156,6 +156,8 @@
   "page.analytics.save": "CSV로 저장...",
   "page.analytics.show": "대화 보기",
   "page.analytics.tokens": "최근 {n}일 동안의 토큰",
+  "page.analytics.order": "정렬 순서",
+  "page.analytics.by_name": "이름순",
   "page.analytics.total": "합계",
   "page.analytics.left": "{window}: {percent}% 남음",
   "page.anchor.fixed": "다음 재설정 시각은 {time}입니다.",

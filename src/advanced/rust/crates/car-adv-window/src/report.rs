@@ -52,7 +52,12 @@ impl Catalog {
             return self.w("refused.unavailable");
         }
         let s = self.w(&format!("report.refused.{}", get(m, "refusal")));
-        if s.is_empty() { self.refusal(m) } else { s }
+        match get(m, "refusal") {
+            // No sentence has it, so the code itself is told, as the other window's report tells one.
+            code @ "log_unreadable" => format!("{} ({code})", self.refusal(m)),
+            _ if s.is_empty() => self.refusal(m),
+            _ => s,
+        }
     }
     fn writes(&self, v: &mut View<'_>, p: NodeId, m: &Map, key: &str) {
         for write in maps(m, key) {
@@ -398,4 +403,17 @@ impl Features {
         }
         out.push(Effect::Rebuild)
     }
+}
+#[test]
+fn a_log_that_cannot_be_read_is_told_by_its_code() {
+    let c = Catalog {
+        words: crate::tests::english(),
+        ..Default::default()
+    };
+    let told = |code: &str| c.report_error(&fields([("refusal", code.into())]));
+    assert_eq!(
+        told("log_unreadable"),
+        "That request was refused. Nothing was changed. (log_unreadable)"
+    );
+    assert_eq!(told("state_unreadable"), "The records cannot be read.");
 }

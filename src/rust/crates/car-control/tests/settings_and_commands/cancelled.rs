@@ -31,4 +31,9 @@ fn a_second_cancel_tells_being_taken_back_from_over() {
 
     let over = done(&made, "cancel", &row(2));
     assert_eq!(word(&over, "message"), "already finished; nothing to stop");
+    let still = |answer: &Map| answer.get("withdrawing").cloned();
+    assert_eq!(
+        [still(&first), still(&again), still(&over)],
+        [None, Some(Value::Bool(true)), None]
+    );
 }

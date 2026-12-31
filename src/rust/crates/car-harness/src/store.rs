@@ -308,19 +308,27 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
             store.hide_history(call.number(0, "now")?, &call.text_or(1, "actor", "gui")?)?,
         ),
         // schedule
-        "postpone" => answer(store.postpone(
-            &k()?,
-            &call.text(1, "thread_id")?,
-            &call.value(2, "until"),
-            call.number(3, "now")?,
-            &call.text_or(4, "actor", "gui")?,
-        )?),
-        "unpostpone" => answer(store.unpostpone(
-            &k()?,
-            &call.text(1, "thread_id")?,
-            call.number(2, "now")?,
-            &call.text_or(3, "actor", "gui")?,
-        )?),
+        "postpone" => answer(
+            store
+                .postpone(
+                    &k()?,
+                    &call.text(1, "thread_id")?,
+                    &call.value(2, "until"),
+                    call.number(3, "now")?,
+                    &call.text_or(4, "actor", "gui")?,
+                )?
+                .answer,
+        ),
+        "unpostpone" => answer(
+            store
+                .unpostpone(
+                    &k()?,
+                    &call.text(1, "thread_id")?,
+                    call.number(2, "now")?,
+                    &call.text_or(3, "actor", "gui")?,
+                )?
+                .answer,
+        ),
         "open_objection_window" => Value::Bool(store.open_objection_window(
             &k()?,
             call.number(1, "until")?,

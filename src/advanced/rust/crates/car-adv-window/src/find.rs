@@ -7,8 +7,12 @@ use crate::{
     work::Choices,
 };
 use car_machine::json::Map;
-use car_platform::ui::window::{Event, Pointer, Press};
+use car_platform::ui::{
+    popup::compare,
+    window::{Event, Pointer, Press},
+};
 use car_ui::{
+    access::Act,
     chrome::Spoken,
     clock::{Clock, Motion},
     controls::{
@@ -18,7 +22,11 @@ use car_ui::{
     dialog::{Answer, Dialog, Prompt, Session, Sizing},
     edit::{Editor, Field, Kind, TextField},
     layout::{Edges, Place, Style},
-    list::{Column, List, Row},
+    list::{
+        Column, Event as Hit, List, Row,
+        order::{Order, press, turned},
+        providers::Part,
+    },
     scroll::Wheel,
     theme::{Role, Token},
     tree::{Change, Label, NodeId},
@@ -26,9 +34,12 @@ use car_ui::{
 use car_window::{
     display::{text, yes},
     hero::word,
-    page::{Ask, Effect, Key},
+    page::{Ask, DialogAction, Effect, Key},
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 #[derive(Default)]
 struct Nodes {
@@ -49,6 +60,8 @@ pub struct Sheet {
     empty: String,
     search: String,
     chosen: Option<String>,
+    locale: String,
+    order: Rc<Cell<Order>>,
     nodes: Rc<RefCell<Nodes>>,
 }
 impl Sheet {
@@ -79,8 +92,16 @@ impl Sheet {
             search: c.w("find.search"),
             empty: c.w("find.none"),
             columns: vec![(c.w("resets.field.conversation"), 480)],
+            locale: c.locale.clone(),
             ..Default::default()
         }
+    }
+    /// In the order this window's list was last put in, wherever it was opened from.
+    pub fn ordered(mut self, shared: Option<&crate::lists::Shared>) -> Self {
+        if let Some(s) = shared {
+            self.order = s.borrow().found.clone();
+        }
+        self
     }
     pub fn picked(self) -> Option<(String, String)> {
         let id = self.chosen?;
@@ -88,17 +109,28 @@ impl Sheet {
     }
     pub fn filtered(&self, s: &str) -> Vec<Row> {
         let query = s.trim().to_lowercase();
-        self.rows
+        let mut rows: Vec<_> = self
+            .rows
             .iter()
             .zip(&self.names)
             .filter(|(_, (_, name))| name.to_lowercase().contains(&query))
-            .map(|(r, _)| r.clone())
-            .collect()
+            .collect();
+        // By the name itself: what tells two of one name apart is no part of it, and those keep the order they came in.
+        if let Some((_, down)) = self.order.get() {
+            rows.sort_by(|(_, (_, a)), (_, (_, b))| turned(compare(&self.locale, a, b), down));
+        }
+        rows.into_iter().map(|(r, _)| r.clone()).collect()
     }
     pub fn ask(&self, c: &Catalog, k: Key) -> Effect {
-        let (title, cols, rows) = (self.title.clone(), self.columns.clone(), self.rows.clone());
+        let (title, cols) = (self.title.clone(), self.columns.clone());
         let nodes = self.nodes.clone();
         let find = !self.search.is_empty();
+        let order = self.order.get();
+        let rows = if find {
+            self.filtered("")
+        } else {
+            self.rows.clone()
+        };
         let note = if find && rows.is_empty() && self.note.is_empty() {
             self.empty.clone()
         } else {
@@ -172,6 +204,8 @@ impl Sheet {
                 )
                 .unchosen();
                 list.locale = locale;
+                list.sortable = find;
+                list.mark(order);
                 list.replace(
                     Where {
                         clock: &clock,
@@ -217,11 +251,43 @@ impl Sheet {
             s.press(id)
         }
     }
+    /// What a screen reader asks of the heading. The rest is the window's to do.
+    pub fn access(&mut self, s: &Session, r: &DialogAction) -> bool {
+        s.with_dialog(|d| self.access_on(d, r)).unwrap_or(false)
+    }
+    fn access_on(&mut self, d: &mut Dialog, r: &DialogAction) -> bool {
+        let list = self.nodes.borrow().list;
+        let Some(list) = list.filter(|id| *id == r.id && !self.search.is_empty()) else {
+            return false;
+        };
+        let Some(Part::Heading(i)) = r.part.as_ref().filter(|_| r.act == Act::Press) else {
+            return false;
+        };
+        self.sort(d, list, *i);
+        true
+    }
+    fn sort(&self, d: &mut Dialog, list: NodeId, i: usize) {
+        let order = press(self.order.get(), i);
+        self.order.set(order);
+        let rows = self.filtered(&self.query);
+        let clock = Clock::new(Motion::Nothing);
+        let pos = Where {
+            clock: &clock,
+            flow: d.room.flow,
+            scale: d.room.scale,
+            rect: d.tree.rect(list),
+        };
+        d.tree.change::<List>(list, |l| {
+            l.reorder(pos, order, rows);
+            Some(Change::Look)
+        });
+    }
     /// The button it came to, for the session.
     fn pass(&mut self, d: &mut Dialog, event: Option<&Event>) -> Option<NodeId> {
         let clock = Clock::new(Motion::Nothing);
         let mut press = None;
         let mut twice = false;
+        let mut heading = None;
         {
             let mut ids = self.nodes.borrow_mut();
             let list = ids.list?;
@@ -264,8 +330,12 @@ impl Sheet {
                                     Wheel::Lines(3),
                                     *across,
                                 );
+                            } else if let Event::Key(k) = e
+                                && let Some((_, hit)) = l.heading_key(pos, *k)
+                            {
+                                heading = hit;
                             } else if let Some(i) = i {
-                                l.handle(pos, i);
+                                heading = l.handle(pos, i).event;
                                 if let Event::Pointer(Pointer::Down {
                                     at,
                                     press: Press::Left,
@@ -293,7 +363,14 @@ impl Sheet {
                     ids.down = None
                 }
             }
+            if d.focus != Some(list) {
+                d.tree
+                    .change::<List>(list, |l| l.heading_focus.take().map(|_| Change::Look));
+            }
             let search = ids.search?;
+            if let Some(Hit::Heading(i)) = heading {
+                self.sort(d, list, i);
+            }
             let query = d.tree.get::<Editor>(search).unwrap().value().to_owned();
             if query != self.query {
                 let rows = self.filtered(&query);

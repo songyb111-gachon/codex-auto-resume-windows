@@ -1,6 +1,7 @@
 //! A replacement is polled from the same loop as the old window. Only
 //! the old window's input and data clock are held, never the message pump.
 use super::*;
+use crate::display::text;
 use crate::reopen::{Check, Decision, Handoff, Look};
 use car_machine::json::{Map, Value};
 use car_platform::{
@@ -9,7 +10,6 @@ use car_platform::{
     ui::{peer, screen::Monitor},
 };
 use car_ui::theme::Theme;
-use preferences::string;
 
 // A language change replaces the process. Consume the view before starting any children.
 const VIEW: &str = "CAR_WINDOW_REPLACEMENT_VIEW";
@@ -96,7 +96,7 @@ impl Follow {
     }
 
     fn remember(&mut self, map: &Map, first: bool, theme: &Theme) {
-        let language = string(map, "interface_language")
+        let language = text(map, "interface_language")
             .unwrap_or("system")
             .to_owned();
         self.check
@@ -104,8 +104,8 @@ impl Follow {
             .language
             .get_or_insert_with(|| language.clone());
         self.target = Some(drawn(theme, Some(language)));
-        self.next.theme = string(map, "theme").map(str::to_owned);
-        self.next.design = string(map, "design").map(str::to_owned);
+        self.next.theme = text(map, "theme").map(str::to_owned);
+        self.next.design = text(map, "design").map(str::to_owned);
         self.reduced = Some(Preferences::reduced(map));
         self.first = first;
         self.pending = true;

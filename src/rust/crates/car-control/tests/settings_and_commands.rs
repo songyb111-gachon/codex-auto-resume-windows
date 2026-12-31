@@ -14,12 +14,16 @@ mod held_project;
 mod home_look;
 #[path = "settings_and_commands/once_words.rs"]
 mod once_words;
+#[path = "settings_and_commands/postponed.rs"]
+mod postponed;
 #[path = "settings_and_commands/replies.rs"]
 mod replies;
 #[path = "settings_and_commands/restored.rs"]
 mod restored;
 #[path = "settings_and_commands/timeline.rs"]
 mod timeline;
+#[path = "settings_and_commands/unread_log.rs"]
+mod unread_log;
 #[path = "settings_and_commands/usage_request.rs"]
 mod usage_request;
 

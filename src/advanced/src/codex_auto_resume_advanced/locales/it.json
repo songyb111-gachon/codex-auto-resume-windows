@@ -171,6 +171,8 @@
   "page.analytics.save": "Salva come CSV...",
   "page.analytics.show": "Mostra conversazioni",
   "page.analytics.tokens": "Token degli ultimi {n} giorni",
+  "page.analytics.order": "Ordine",
+  "page.analytics.by_name": "Per nome",
   "page.analytics.total": "Totale",
   "page.analytics.left": "{window}: {percent}% rimanente",
   "page.anchor.fixed": "Prossimo azzeramento fissato alle {time}.",

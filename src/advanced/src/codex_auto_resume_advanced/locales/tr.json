@@ -171,6 +171,8 @@
   "page.analytics.save": "CSV olarak kaydet...",
   "page.analytics.show": "Sohbetleri göster",
   "page.analytics.tokens": "Son {n} günün token'ları",
+  "page.analytics.order": "Sıralama",
+  "page.analytics.by_name": "Ada göre",
   "page.analytics.total": "Toplam",
   "page.analytics.left": "{window}: %{percent} kaldı",
   "page.anchor.fixed": "Sonraki sıfırlama {time} saatine sabitlendi.",

@@ -11,7 +11,7 @@ pub(crate) fn not_checked(w: &Words<'_>, why: &str) -> String {
     w.s(&format!("retry.not_checked.{why}"))
 }
 pub(crate) fn usage_check(w: &Words<'_>, check: &Map) -> Option<String> {
-    if !matches!(check.get("at"), Some(Value::Float(_) | Value::Int(_))) {
+    if !numeric(check, "at") {
         return None;
     }
     let key = match text(check, "read") {

@@ -26,7 +26,7 @@ use car_policy::settings::os::Os;
 
 use super::evidence::{self, Paid, ProgressCounts, Reach, ReportBody};
 use super::reading::{
-    self, LEDGER_NEWER, LEDGER_UNREADABLE, NO_ENGINE_VERSION, Refused, STATE_BUSY,
+    self, LEDGER_NEWER, LEDGER_UNREADABLE, LOG_UNREADABLE, NO_ENGINE_VERSION, Refused, STATE_BUSY,
     TOO_MANY_RECORDS, VERSION_INVALID, WatcherView,
 };
 use crate::state::journal::{EVENT_LIMIT, EVENT_MAX_AGE};
@@ -451,7 +451,8 @@ pub(super) fn collect(
         ledger_within(paths, now, bounds)?
     };
     let (rows, routed, unknown) = evidence::by_route(rows, &paid, reach.bound());
-    let lines = reading::log_lines(paths, world.clock);
+    let lines = reading::whole_log(paths, world.clock, &|path| std::fs::read(path))
+        .ok_or(Refused::Code(LOG_UNREADABLE))?;
     let seen = view.unwrap_or(world.watcher).view();
     let (current, source, capabilities) = reading::engine_evidence(seen.as_ref(), &lines)?;
     let version = match asked {

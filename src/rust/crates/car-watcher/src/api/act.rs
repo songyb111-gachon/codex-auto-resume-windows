@@ -218,7 +218,10 @@ impl Watcher {
                 (Some(control), Some(paths)) => {
                     let uri = fields.get("uri").cloned().unwrap_or(Value::Null);
                     let word = crate::surface::activate(self, &control, &paths, &uri);
-                    if matches!(word.as_str(), "cancelled" | "already_finished") {
+                    if matches!(
+                        word.as_str(),
+                        "cancelled" | "withdrawing" | "already_finished"
+                    ) {
                         self.refresh_after_action(&control, true);
                     }
                     let mut map = Map::new();

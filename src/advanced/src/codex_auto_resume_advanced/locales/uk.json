@@ -171,6 +171,8 @@
   "page.analytics.save": "Зберегти як CSV...",
   "page.analytics.show": "Показати розмови",
   "page.analytics.tokens": "Токени за останні {n} дн.",
+  "page.analytics.order": "Порядок",
+  "page.analytics.by_name": "За назвою",
   "page.analytics.total": "Разом",
   "page.analytics.left": "{window}: залишилося {percent}%",
   "page.anchor.fixed": "Наступне скидання призначено на {time}.",
