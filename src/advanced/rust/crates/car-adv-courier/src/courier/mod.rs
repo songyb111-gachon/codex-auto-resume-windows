@@ -1,6 +1,5 @@
-//! `courier/`: the notification courier and the remote reach (seat S7.3b, P7-DESIGN 1), the one module family that
-//! talks to a network. `main` is `courier/__main__.py`; `courier/pythonorg.py` is retired (D8). The skeleton (seat S7.2a)
-//! lists every module; no seat edits this file.
+//! `courier/`: the notification courier and the remote reach, the one module family that
+//! talks to a network. `main` is `courier/__main__.py`; `courier/pythonorg.py` is retired.
 
 pub mod address;
 pub mod api;
