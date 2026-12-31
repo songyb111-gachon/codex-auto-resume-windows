@@ -273,6 +273,9 @@ fn token_is_spent_before_testing_either_answer() {
         reply.replace(TOKEN, "bad"),
         reply.replace(TOKEN, &TOKEN.to_uppercase()),
         reply.replace("\n", &format!("\n{}x", tmp.0.display())),
+        reply.replace(&core.display().to_string(), ""),
+        reply.replace(&format!("\n{}\n", tmp.0.display()), "\n\n"),
+        "answers: home, core, token\n\n\n".to_owned(),
     ] {
         tmp.put(".setup-claim", TOKEN);
         assert!(locked.answer(&folder, &folder, &wrong).unwrap().is_none());
@@ -288,6 +291,15 @@ fn token_is_spent_before_testing_either_answer() {
         assert!(!tmp.path(".setup-claim").exists());
         assert!(locked.answer(&folder, &folder, &reply).unwrap().is_none());
     }
+    // What cannot be taken away is no answer, and no reason to stop.
+    tmp.put(".setup-claim", TOKEN);
+    let held = fs::File::open(tmp.path(".setup-claim")).unwrap();
+    assert!(locked.answer(&folder, &folder, &reply).unwrap().is_none());
+    drop(held);
+    fs::remove_file(tmp.path(".setup-claim")).unwrap();
+    fs::create_dir(tmp.path(".setup-claim")).unwrap();
+    assert!(locked.answer(&folder, &folder, &reply).unwrap().is_none());
+    fs::remove_dir(tmp.path(".setup-claim")).unwrap();
     let actual = tmp.script(
         r#"
 $core=Join-Path $PSScriptRoot 'app\bin\codex-auto-resume.exe'

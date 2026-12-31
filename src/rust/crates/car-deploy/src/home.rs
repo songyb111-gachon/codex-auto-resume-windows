@@ -310,7 +310,8 @@ impl Locked<'_> {
         archive: &dyn Home,
         reply: &str,
     ) -> Answer<Option<Consumed<'a>>> {
-        let Some(bytes) = home.consume()? else {
+        // One that is held, or is no plain file, is no answer either, and the core is asked.
+        let Ok(Some(bytes)) = home.consume() else {
             return Ok(None);
         };
         let Ok(token) = std::str::from_utf8(&bytes) else {

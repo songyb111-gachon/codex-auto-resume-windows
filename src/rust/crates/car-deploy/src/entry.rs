@@ -377,12 +377,10 @@ impl Run<'_> {
             .map(|(bytes, _)| bytes)
     }
 
-    fn reply(&self) -> Option<String> {
-        let [home, core, token] = CLAIMED.map(|name| self.given.text(name));
-        Some(format!(
-            "answers: home, core, token\n{}\n{}\n{}",
-            home?, core?, token?
-        ))
+    /// Half an answer and none are said on too: what lies beside the marker is taken away whatever it says.
+    fn reply(&self) -> String {
+        let [home, core, token] = CLAIMED.map(|name| self.given.text(name).unwrap_or_default());
+        format!("answers: home, core, token\n{home}\n{core}\n{token}")
     }
 
     fn transact(
@@ -413,7 +411,7 @@ impl Run<'_> {
             .join(MARKET);
         let cache = cache.is_dir().then_some(cache);
         let kept = self.kept_script();
-        let mut reply = self.reply();
+        let mut reply = Some(self.reply());
         let switches: Vec<&str> = self.call.switches.iter().map(String::as_str).collect();
         let environment = Here::new(|core, engine: &Path| places.trusted(refusals, core, engine));
         let mut cores = Cores::new(places, refusals, outside.reads, outside.registry);
