@@ -67,7 +67,7 @@ codex compatdata_nu7_tests proof vocabulary
 machine contracts
 control control
 control control::account arming assessment codex::account codex::kept codex::restart vocabulary
-control control::analytics codex::finished codex::home codex::tokens pytime state state::freshness state::journal state::py vocabulary
+control control::analytics codex::finished codex::home codex::tokens pytime state state::freshness state::journal vocabulary
 control control::analytics::csv
 control control::analytics::rules codex::home codex::tokens proof
 control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap profiles state state::seam::accounts state::session vocabulary
@@ -91,7 +91,7 @@ control control::powertasks codex::home codex::threads codex::turns state state:
 control control::powertasks::list
 control control::prompts images proof state state::prompts state::py state::sql vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
-control control::resets codex::home state state::calls state::py state::resets state::schema state::sql vocabulary
+control control::resets codex::home state state::calls state::resets state::schema state::sql vocabulary
 control control::resets::counts
 control control::sendnow state::freshness vocabulary
 control control::steer codex::home codex::turns state vocabulary
