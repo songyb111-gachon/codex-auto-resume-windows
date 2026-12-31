@@ -1,0 +1,131 @@
+//! The analytics card and its file count every conversation and project of the time asked for, and what is unread is said.
+
+use super::*;
+use car_adv::runtime::Runtime;
+use car_adv_codex::codex::{inuse, tokens};
+use car_adv_control::control::analytics::view;
+use car_adv_policy::arming::ArmRequest;
+use rusqlite::params;
+
+const DAY: &str = "2026-09-04";
+
+fn thread(number: usize) -> String {
+    format!("0a1b2c3d-0001-7000-8000-{number:012}")
+}
+
+/// A scratch Codex home the watcher is told of, with usage_analytics on; `check` in its runtime.
+fn scratch(name: &str, measured: Table, check: impl FnOnce(&Runtime, &Path)) {
+    let base = home(name);
+    let codex = base.join("codex");
+    std::fs::create_dir_all(codex.join("sessions/2026/09/05")).unwrap();
+    let paths = paths_of(&base);
+    inuse::tell(
+        &paths.home,
+        &codex.join("codex.exe").to_string_lossy(),
+        &codex.to_string_lossy(),
+        &car_config::Os::here(false, Arc::new(NoLinks)),
+    )
+    .unwrap();
+    runtime(&base, &world(Some(ENGINE), None), measured).enter(|runtime| {
+        for capability in ["usage_meter", "usage_analytics"] {
+            let definition = runtime.registry.get(capability).unwrap().clone();
+            let warnings = runtime.arming().warnings(&definition, None);
+            let warnings = warnings.iter().map(|word| Value::from(word.as_str()));
+            let answer = runtime.arming().arm(&ArmRequest {
+                capability: capability.into(),
+                state: "armed".into(),
+                revision: definition.revision.into(),
+                generation: runtime.state.meta().unwrap()["generation"].clone(),
+                acknowledged_version: ENGINE.into(),
+                warnings: Value::Array(warnings.collect()),
+                also: Value::Null,
+                keep_on: Value::Bool(false),
+                actor: "dashboard".into(),
+            });
+            let answer = answer.unwrap();
+            assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
+        }
+        runtime.states(true, &[]);
+        check(runtime, &codex);
+    });
+    inuse::forget(&paths.home);
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+fn database(codex: &Path, name: &str, tables: &str) -> rusqlite::Connection {
+    let made = rusqlite::Connection::open(codex.join(name)).unwrap();
+    made.execute_batch(tables).unwrap();
+    made
+}
+
+fn threads(codex: &Path) -> rusqlite::Connection {
+    database(
+        codex,
+        "state_5.sqlite",
+        "CREATE TABLE threads(id TEXT PRIMARY KEY,rollout_path TEXT,source TEXT,thread_source TEXT,archived INTEGER,\
+         history_mode TEXT,cwd TEXT,title TEXT,tokens_used INTEGER)",
+    )
+}
+
+/// `count` conversations of 10 tokens each, every one with a turn that ended in the last week and an older one.
+fn conversations(codex: &Path, count: usize) {
+    let known = threads(codex);
+    let history = database(
+        codex,
+        "thread_history_1.sqlite",
+        "CREATE TABLE thread_turns(thread_id TEXT,turn_id TEXT,status TEXT,error_json TEXT,started_at INTEGER,\
+         completed_at INTEGER,rollout_ordinal INTEGER,rollout_end_byte_offset INTEGER,first_user_item_id TEXT,\
+         final_agent_item_id TEXT);
+         CREATE TABLE thread_items(thread_id TEXT,turn_id TEXT,item_id TEXT,item_type TEXT,item_json TEXT,\
+         rollout_ordinal INTEGER)",
+    );
+    for number in 1..=count {
+        let id = thread(number);
+        known
+            .execute(
+                "INSERT INTO threads VALUES (?1,'','vscode','user',0,'paginated','C:\\Work\\one','A task',10)",
+                [&id],
+            )
+            .unwrap();
+        for ordinal in 1..=2 {
+            let ended = T0 as i64 - 60 * number as i64 - ordinal;
+            history
+                .execute(
+                    "INSERT INTO thread_turns VALUES (?1,?2,'completed',NULL,?3,?3,?4,NULL,NULL,NULL)",
+                    params![id, format!("{ordinal}-{id}"), ended, ordinal],
+                )
+                .unwrap();
+        }
+    }
+}
+
+fn number(found: &Value, path: &[&str]) -> Option<i64> {
+    let mut found = found;
+    for name in path {
+        found = get(found, name)?;
+    }
+    match found {
+        Value::Int(number) => number.as_i64(),
+        _ => None,
+    }
+}
+
+#[test]
+fn lifetime_totals_count_every_conversation_and_say_how_many_are_not_shown() {
+    let failed = table(&[(Measurement::Mtok, Verdict::Fail, ENGINE)]);
+    scratch("whole-lifetime", failed, |runtime, codex| {
+        conversations(codex, 63);
+        let card = view(runtime, &7.into()).unwrap();
+        assert_eq!(get(&card, "route"), Some(&"lifetime".into()), "{card:?}");
+        assert_eq!(number(&card, &["total", "lifetime"]), Some(630));
+        let Some(Value::Array(projects)) = get(&card, "projects") else {
+            panic!("{card:?}")
+        };
+        let Some(Value::Array(shown)) = get(&projects[0], "conversations") else {
+            panic!("{card:?}")
+        };
+        let more = number(&projects[0], &["more"]).unwrap();
+        assert_eq!((projects.len(), shown.len() as i64 + more), (1, 63));
+        assert!(more > 0);
+    });
+}

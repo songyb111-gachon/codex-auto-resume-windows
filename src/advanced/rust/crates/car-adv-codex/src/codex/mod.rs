@@ -15,6 +15,7 @@ pub mod cloud_usage;
 pub mod conversation;
 pub mod credits;
 pub mod discovery;
+pub mod finished;
 pub mod goals;
 pub mod headless;
 pub mod home;

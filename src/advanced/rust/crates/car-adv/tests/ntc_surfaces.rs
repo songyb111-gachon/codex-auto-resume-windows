@@ -613,3 +613,6 @@ fn every_language_says_the_lifetime_totals_came_from_this_pcs_check() {
         );
     }
 }
+
+#[path = "ntc_surfaces/whole.rs"]
+mod whole;

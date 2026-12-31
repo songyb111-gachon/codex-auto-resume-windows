@@ -3,7 +3,7 @@
 //! path, replace}`). Each the long-lived bridge's, the Dashboard's alone; neither writes anything of the edition's
 //! state. Labels are resolved now by core's own reader of each watched Codex home, never stored (B8).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use car_machine::json::{Int, Map, Str, Value};
 use car_machine::localclock::LocalClock;
@@ -13,9 +13,9 @@ use super::context::Context;
 use super::kit::{field, get, int, object, text};
 use super::meter::WINDOWS;
 use super::resets::{Result, refusal, standing, state};
+use crate::codex::finished::finished;
 use crate::codex::home::codex_os;
 use crate::codex::tokens;
-use crate::codex::turns::Turns;
 use crate::state::Error;
 use crate::vocabulary::{Measurement, OptionKey, Refusal, ReportRefusal};
 
@@ -99,7 +99,7 @@ pub fn first_day(local: &dyn LocalClock, now: f64, days: i64) -> Result<String> 
 struct Labels {
     homes: Vec<String>,
     sources: Vec<(String, Option<car_codex::source::LocalSource>)>,
-    seen: Vec<(String, Map)>,
+    seen: HashMap<String, Map>,
 }
 
 impl Labels {
@@ -107,7 +107,27 @@ impl Labels {
         Labels {
             homes: homes.to_vec(),
             sources: Vec::new(),
-            seen: Vec::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    /// The labels of `threads`, each home's database opened once for all of them.
+    fn learn<'a>(&mut self, threads: impl Iterator<Item = &'a str>) {
+        let mut left: BTreeSet<&str> = threads.collect();
+        for home in self.homes.clone() {
+            let Some(source) = self.source(&home) else {
+                continue;
+            };
+            for (thread, mut seen) in source.identities(left.iter().copied()) {
+                let named = ["name", "project", "cwd_basename"]
+                    .iter()
+                    .any(|name| seen.get(*name).is_some_and(pyval::truthy));
+                if named {
+                    seen.insert(Str::new("home"), text(&home));
+                    left.remove(thread);
+                    self.seen.insert(thread.to_owned(), seen);
+                }
+            }
         }
     }
 
@@ -128,31 +148,18 @@ impl Labels {
     }
 
     fn identity(&mut self, thread: &str) -> Map {
-        if let Some((_, found)) = self.seen.iter().find(|(each, _)| each == thread) {
-            return found.clone();
+        if !self.seen.contains_key(thread) {
+            self.learn(std::iter::once(thread));
         }
-        let mut found = blank(vec![
-            ("name", Value::Null),
-            ("project", Value::Null),
-            ("cwd_basename", Value::Null),
-        ]);
-        for home in self.homes.clone() {
-            let seen = self
-                .source(&home)
-                .and_then(|source| source.identity(thread).ok());
-            if let Some(seen) = seen
-                && !seen.is_empty()
-                && ["name", "project", "cwd_basename"]
-                    .iter()
-                    .any(|name| seen.get(*name).is_some_and(pyval::truthy))
-            {
-                found = seen;
-                found.insert(Str::new("home"), text(&home));
-                break;
-            }
-        }
-        self.seen.push((thread.to_owned(), found.clone()));
-        found
+        let unnamed = || {
+            blank(vec![
+                ("name", Value::Null),
+                ("project", Value::Null),
+                ("cwd_basename", Value::Null),
+            ])
+        };
+        let seen = self.seen.entry(thread.to_owned());
+        seen.or_insert_with(unnamed).clone()
     }
 
     fn project(&mut self, thread: &str) -> Value {
@@ -184,43 +191,17 @@ fn lifetime(
 ) -> Vec<(String, Value, Value)> {
     let mut found = Vec::new();
     let mut seen: BTreeSet<String> = known.iter().cloned().collect();
+    let since = (now - (days * 86400) as f64).trunc() as i64;
     for home in homes {
-        let since = (now - (days * 86400) as f64).trunc() as i64;
-        let threads = Turns::new(home, codex_os())
-            .recent(since)
-            .unwrap_or_default();
-        let has_source = labels.source(home).is_some();
-        for thread in threads {
-            if seen.contains(&thread) || !has_source {
-                continue;
+        let Some(source) = labels.source(home) else {
+            continue;
+        };
+        let read = finished(codex_os().as_ref(), home, source, since).unwrap_or_default();
+        for each in read {
+            if seen.insert(each.thread.clone()) {
+                let key = each.project.as_deref().map_or(Value::Null, text);
+                found.push((each.thread, key, int(each.tokens)));
             }
-            seen.insert(thread.clone());
-            let Some(source) = labels.source(home) else {
-                continue;
-            };
-            let read = (|| {
-                let count = source
-                    .task_facts(&thread, false, true)
-                    .ok()?
-                    .get("tokens")
-                    .cloned()
-                    .unwrap_or(Value::Null);
-                let key = source.project_key(&thread).ok()?;
-                Some((count, key))
-            })();
-            let Some((count, key)) = read else {
-                continue;
-            };
-            if matches!(count, Value::Null) {
-                continue;
-            }
-            let key = match key {
-                Some(key) if key.chars().count() >= 16 => {
-                    text(&key.chars().take(16).collect::<String>())
-                }
-                _ => Value::Null,
-            };
-            found.push((thread, key, count));
         }
     }
     found
@@ -370,6 +351,11 @@ pub fn aggregate(runtime: &dyn Context, days: i64, now: f64) -> Result<(Map, Vec
             None => project.conversations.push((thread, item)),
         }
     }
+    labels.learn(
+        projects
+            .iter()
+            .flat_map(|project| project.conversations.iter().map(|each| each.0.as_str())),
+    );
     let mut shown: Vec<Map> = Vec::new();
     for project in projects {
         let mut items: Vec<Map> = project
