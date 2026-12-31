@@ -3,7 +3,7 @@
 //!
 //! The lock is taken on the thread that calls and nowhere else. A script of an earlier version that holds it already
 //! calls from the same thread, is let in as today's script is, and holds it still when this returns.
-use crate::cores::{Cores, Here, PROGRESS, Places, Refusals};
+use crate::cores::{Asks, Cores, Here, PROGRESS, Places, Refusals};
 use crate::event::{Answer, Event, Output, Unreadable};
 use crate::forward::{Input, Recovery, Services, Stop};
 use crate::home;
@@ -62,6 +62,8 @@ pub fn inside(app: &str) -> Line {
 pub struct Outside<'a, T> {
     pub reads: fn(&Path, u8) -> bool,
     pub codex: T,
+    /// The archive's core answered in this process, where the caller has one to answer with.
+    pub asks: Option<Asks>,
     /// Where Add or remove programs is written down: this user's, or a proof's own.
     pub registry: &'a dyn car_platform::registry::Registry,
 }
@@ -320,6 +322,7 @@ fn under_lock(
                 payload: payload.path().to_owned(),
                 home: home.path().to_owned(),
                 environment: given.for_others(),
+                asks: outside.asks,
             };
             let run = Run {
                 call,

@@ -29,6 +29,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import process_starts  # noqa: E402
 import test_rust_install as proofs  # noqa: E402  (it puts scripts/build on the path)
 import rust_release  # noqa: E402
 
@@ -42,7 +43,7 @@ ASPECTS = ("code", "lines", "files", "registry", "core", "codex", "watchers")
 def builds() -> Path | None:
     """The release build where it is whole, as the package job has it, else a checked one."""
     names = ("car-install.exe", "codex-auto-resume.exe", "codex-auto-resume-setup.exe", "codex-auto-resume-link.exe",
-             "codex-auto-resume-mcp.exe", "car_core.dll", "python.exe", "pythonw.exe", proofs.PROOF_CORE,
+             "codex-auto-resume-mcp.exe", "car_core.dll", "python.exe", "pythonw.exe", proofs.PROOF_CORE, proofs.PROOF_SETUP,
              "examples/probe.exe", "examples/install_apart.dll")
     for kind in ("release", "debug"):
         if all((TARGET / kind / name).is_file() for name in names):
@@ -372,6 +373,103 @@ class NativeInstallation(unittest.TestCase):
             self.assertIn("released", said)
             self.assertTrue(world.running())
             world.stop()
+
+
+@unittest.skipIf(SKIP, SKIP or "")
+class Starts(unittest.TestCase):
+    """What the setup program starts, once an updater or a person has started it out of the temporary folder. A program
+    nobody knows that runs out of there is what a security program stops, and so are a console and a compiler."""
+
+    maxDiff = None
+    NEVER = ("cmd.exe", "powershell.exe", "pwsh.exe", "csc.exe", "cvtres.exe")
+
+    @contextlib.contextmanager
+    def pc(self):
+        with tempfile.TemporaryDirectory(prefix="car-native-starts-", ignore_cleanup_errors=True) as folder, patched():
+            world = World(Path(folder).resolve(), False)
+            try:
+                yield world
+            finally:
+                world.stop()
+
+    def archive(self, world: World, core: bytes | None = None) -> Path:
+        """This version's archive, unpacked below the PC's temporary folder, with the proof build of its setup program."""
+        stage = world.stage("new")
+        bin_ = stage / "payload" / "app" / "bin"
+        shutil.copyfile(BUILDS / proofs.PROOF_SETUP, bin_ / "codex-auto-resume-setup.exe")
+        if core is not None:
+            (bin_ / "codex-auto-resume.exe").write_bytes(core)
+        there = world.folder / "temp" / "unpacked"
+        stage.rename(there)
+        return there
+
+    def handed_over(self, world: World, archive: Path, *words: str) -> tuple:
+        """(code, the setup log's lines, every program that was started, the setup program first)."""
+        setup = archive / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe"
+        code, starts = process_starts.recorded(
+            [str(setup), "-Handover", *words], 900, cwd=str(world.folder), stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=proofs.NO_WINDOW,
+            env=world.env(CAR_PROOF_LOCK=world.lock, CAR_PROOF_ANSWERS="1", CODEX_AUTO_RESUME_OUTSIDE="1"))
+        log = (world.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8-sig").splitlines()
+        self.assertEqual(Path(starts[0]), setup)
+        return code, log, starts
+
+    def out_of_temp(self, world: World, starts: list) -> list:
+        temp = world.folder / "temp"
+        return [str(Path(each).relative_to(temp)) for each in starts[1:] if Path(each).is_relative_to(temp)]
+
+    def quiet(self, world: World, starts: list, said: str) -> None:
+        self.assertEqual(self.out_of_temp(world, starts), [], said)
+        self.assertEqual([each for each in starts if Path(each).name.lower() in self.NEVER], [], said)
+
+    def test_an_update_starts_no_program_out_of_the_temporary_folder(self):
+        with self.pc() as world:
+            self.assertEqual(world.step("old", "-Silent", {})["code"], ["0"])
+            code, log, starts = self.handed_over(world, self.archive(world), "update", "-Silent")
+            said = "\n".join(log + starts)
+            self.assertEqual(code, 0, said)
+            self.quiet(world, starts, said)
+            core = str(world.home / "app" / "bin" / "codex-auto-resume.exe").lower()
+            self.assertIn(core, [each.lower() for each in starts], said)
+            self.assertTrue((world.home / "app" / "new-only.txt").is_file(), said)
+            self.assertTrue(world.running(), said)
+
+    def test_a_first_installation_starts_none_either(self):
+        with self.pc() as world:
+            code, log, starts = self.handed_over(world, self.archive(world), "install", "-Silent")
+            said = "\n".join(log + starts)
+            self.assertEqual(code, 0, said)
+            self.quiet(world, starts, said)
+            self.assertTrue(world.running(), said)
+
+    def test_a_new_core_that_windows_does_not_start_leaves_the_installed_version_running(self):
+        """The file is there and is no program, which Windows refuses as it refuses one a security program holds."""
+        with self.pc() as world:
+            self.assertEqual(world.step("old", "-Silent", {})["code"], ["0"])
+            before = {name: tree(world.home / name, world.lock) for name in ("app", "runtime")}
+            entry = world.registered()
+            code, log, starts = self.handed_over(world, self.archive(world, b"not a program"), "update", "-Silent")
+            said = "\n".join(log + starts)
+            self.assertEqual(code, 1, said)
+            self.quiet(world, starts, said)
+            refused = [index for index, line in enumerate(log) if "codex-auto-resume.exe: Windows could not start it" in line]
+            self.assertEqual(len(refused), 1, said)
+            self.assertIn("Nothing was changed: the version installed here is as it was and goes on.", log[refused[0] + 1])
+            self.assertGreater(refused[0], next(index for index, line in enumerate(log) if "Its watcher was started again" in line))
+            self.assertEqual({name: tree(world.home / name, world.lock) for name in ("app", "runtime")}, before, said)
+            self.assertEqual(world.registered(), entry, said)
+            self.assertTrue(world.running(), said)
+            self.assertEqual(world.running_as(), "rust", said)
+
+    def test_a_first_installation_whose_core_windows_does_not_start_leaves_no_program(self):
+        with self.pc() as world:
+            code, log, starts = self.handed_over(world, self.archive(world, b"not a program"), "install", "-Silent")
+            said = "\n".join(log + starts)
+            self.assertEqual(code, 1, said)
+            self.quiet(world, starts, said)
+            self.assertIn("Nothing was installed or changed.", said)
+            self.assertEqual([name for name in ("app", "runtime") if (world.home / name).exists()], [], said)
+            self.assertFalse(world.running(), said)
 
 
 def compared(names: list):

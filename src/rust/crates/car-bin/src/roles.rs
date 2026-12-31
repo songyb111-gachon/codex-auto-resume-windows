@@ -288,6 +288,19 @@ pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
     let project_root = crate::setup::project_root_of(&exe)
         .to_string_lossy()
         .into_owned();
+    machine_at(
+        project_root,
+        Arc::new(|name: &str| std::env::var(name).ok()),
+        factory,
+    )
+}
+
+/// The core whose program stands in `project_root`, asked with `env`'s variables.
+pub(crate) fn machine_at(
+    project_root: String,
+    env: crate::cli::Environ,
+    factory: car_watcher::api::Factory,
+) -> Machine {
     // Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`), with the
     // edition's plug of the home they are asked for (the same one the CLI's Controls take).
     let plugs = Arc::new(crate::cli::Plugs::new(factory));
@@ -306,7 +319,7 @@ pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
         host,
         outside: Arc::new(crate::seam::SystemOutside),
         project_root,
-        env: Arc::new(|name: &str| std::env::var(name).ok()),
+        env,
         plugs,
     }
 }

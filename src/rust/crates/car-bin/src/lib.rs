@@ -36,6 +36,7 @@ pub mod launcher;
 pub mod left;
 #[rustfmt::skip]
 pub mod parsers_gen;
+pub mod questions;
 pub mod roles;
 pub mod seam;
 pub mod setup;
@@ -235,6 +236,14 @@ fn install_home() -> Option<PathBuf> {
 /// What installs: the archive's `install\install.ps1` as it would be called, and where each line goes; the code.
 pub type Installs = fn(&deploy::Call, &mut dyn FnMut(&str)) -> i32;
 
+/// What the setup program does itself: the installation, and the questions before it.
+#[derive(Clone, Copy)]
+pub struct Own {
+    pub install: Installs,
+    /// Without one the archive's core is started and asked.
+    pub asks: Option<deploy::Asks>,
+}
+
 /// The installation in this process, on this thread, under the installer's lock ([`deploy::contained`]).
 fn installs(call: &deploy::Call, said: &mut dyn FnMut(&str)) -> i32 {
     deploy::contained(&deploy::Installer::default(), call, &mut |line| {
@@ -254,21 +263,26 @@ fn installs(call: &deploy::Call, said: &mut dyn FnMut(&str)) -> i32 {
 /// nothing is done (the window that would ask first is P6's). While it installs, the archive's window program shows how
 /// far it is (v0.6.27-beta.4, [`progress_argv`], [`run_handed`]); `-Silent` shows none.
 ///
-/// Before that, the archive's own core is started once, by this program, for the home's claim
-/// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
-/// `-Answers` that is all it does.
+/// Before that, the home is claimed ([`answers::ask`]). With `-Answers` that is all it does. The archive's own core is
+/// not started for it: whether this PC lets it run is seen at its first start where it stays, once its files are there
+/// and before anything they replace is gone.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
-    setup_by(edition, words, installs)
+    setup_by(
+        edition,
+        words,
+        Own {
+            install: installs,
+            asks: Some(questions::answer),
+        },
+    )
 }
 
-/// [`setup_main`] with another `install` in the installation's place, for the proofs of what stands around it.
-pub fn setup_by(edition: &str, words: &[String], install: Installs) -> i32 {
+/// [`setup_main`] with something else in the installation's place, for the proofs of what stands around it.
+pub fn setup_by(edition: &str, words: &[String], own: Own) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let (edition, words) = (edition.to_owned(), words.to_vec());
-    std::panic::catch_unwind(|| {
-        car_machine::stack::run_deep(move || setup(&edition, &words, install))
-    })
-    .unwrap_or(FAILED)
+    std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, &words, own)))
+        .unwrap_or(FAILED)
 }
 
 /// What a run that left an app's package marks its follower with (install.ps1's Resolve-OutsideRun, the bootstrap's).
@@ -292,7 +306,7 @@ fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> 
         .then(|| found.app.unwrap_or_else(|| "another app".to_owned()))
 }
 
-fn setup(edition: &str, words: &[String], install: Installs) -> i32 {
+fn setup(edition: &str, words: &[String], own: Own) -> i32 {
     let handover = match parse_setup(words) {
         Ok(handover) => handover,
         Err(_) => return USAGE,
@@ -314,7 +328,7 @@ fn setup(edition: &str, words: &[String], install: Installs) -> i32 {
         return FAILED;
     };
     if handover.answers {
-        return answers::say_answers(&root, install_home().as_deref());
+        return answers::say_answers(&root, install_home().as_deref(), own.asks);
     }
     let log = std::env::temp_dir().join(SETUP_LOG);
     let window = progress_argv(&root, &handover);
@@ -324,8 +338,13 @@ fn setup(edition: &str, words: &[String], install: Installs) -> i32 {
                 .mode
                 .as_deref()
                 .filter(|s| matches!(*s, "another" | "update"));
-            let mut answers =
-                answers::ask(&root, install_home().as_deref(), replacement.is_some()).handed()?;
+            let mut answers = answers::ask(
+                &root,
+                install_home().as_deref(),
+                replacement.is_some(),
+                own.asks,
+            )
+            .handed()?;
             if let Some(mode) = replacement {
                 answers.push((handed::UPDATE.into(), mode.into()));
             }
@@ -340,7 +359,7 @@ fn setup(edition: &str, words: &[String], install: Installs) -> i32 {
                 switches: installer_switches(&handover),
                 environment,
             };
-            install(&call, said)
+            (own.install)(&call, said)
         },
         &root,
         &log,
@@ -565,6 +584,11 @@ pub fn arguments() -> Vec<String> {
 mod tests {
     use super::*;
 
+    const OWN: Own = Own {
+        install: installs,
+        asks: None,
+    };
+
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_string).collect()
     }
@@ -631,15 +655,12 @@ mod tests {
             setup(
                 "standard",
                 &words("-Handover update -Edition advanced"),
-                installs
+                OWN
             ),
             EDITION_REFUSED
         );
-        assert_eq!(
-            setup("advanced", &words("-Edition advanced"), installs),
-            USAGE
-        );
-        assert_eq!(setup("standard", &words("-Handover nope"), installs), USAGE);
+        assert_eq!(setup("advanced", &words("-Edition advanced"), OWN), USAGE);
+        assert_eq!(setup("standard", &words("-Handover nope"), OWN), USAGE);
     }
 
     #[test]

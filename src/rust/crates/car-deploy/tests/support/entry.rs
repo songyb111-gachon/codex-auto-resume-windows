@@ -36,6 +36,7 @@ impl Scratch {
     fn run(&self, call: &Call) -> (i32, Vec<String>) {
         let mut said = Vec::new();
         let outside = Outside {
+            asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
             codex: Native(|_, _| panic!("no engine was found")),
@@ -80,6 +81,7 @@ fn the_thread_that_holds_the_lock_is_let_in_and_holds_it_still() {
     let busy = std::thread::spawn(move || {
         let mut said = Vec::new();
         let outside = Outside {
+            asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
             codex: Native(|_, _| panic!()),

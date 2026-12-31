@@ -162,6 +162,7 @@ fn ask(folder: &Path, installed: &Path, env: Environment) -> Answers {
         home: Some(installed),
         update: false,
         env: Some(env),
+        here: None,
     };
     question.ask(&setup::closing)
 }

@@ -46,6 +46,8 @@ pub struct Places {
     pub home: PathBuf,
     /// This run's environment without what was meant for the run alone.
     pub environment: Vec<(OsString, OsString)>,
+    /// Who answers for the archive's core without a start of it, where someone does.
+    pub asks: Option<Asks>,
 }
 
 /// Each start that was refused is said once, however often the program is asked on the way out.
@@ -134,7 +136,41 @@ fn words(role: Role) -> Vec<String> {
     args
 }
 
+/// A question for the archive's core: its words, the variables it would be started with, and its `app` folder.
+pub struct Asked<'a> {
+    pub app: &'a Path,
+    pub words: &'a [String],
+    pub environment: &'a [(OsString, OsString)],
+}
+/// A core's end: its code, and both its streams.
+pub struct Reply {
+    pub code: i32,
+    pub out: String,
+    pub errors: String,
+}
+impl Reply {
+    /// One that ended without a word.
+    pub fn failed() -> Self {
+        Self {
+            code: 1,
+            out: String::new(),
+            errors: String::new(),
+        }
+    }
+}
+/// Who answers for the archive's core in this process. None: these words need the program.
+pub type Asks = fn(&Asked<'_>) -> Option<Reply>;
+
 impl Places {
+    fn asked(&self, words: &[&str], environment: &[(OsString, OsString)]) -> Option<Reply> {
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        self.asks?(&Asked {
+            app: &self.payload.join("app"),
+            words: &words,
+            environment,
+        })
+    }
+
     pub fn core(&self, which: plugin::Core) -> PathBuf {
         let archive = self.payload.join(CORE);
         match which {
@@ -210,6 +246,17 @@ impl Places {
     /// run: this question has no output of its own.
     pub fn trusted(&self, refusals: &Refusals, core: plugin::Core, engine: &Path) -> Answer<i32> {
         let program = self.core(core);
+        if program.starts_with(&self.payload)
+            && let Some(reply) = self.asked(
+                &[
+                    "engine-trusted",
+                    engine.to_str().ok_or(Unreadable::Invalid)?,
+                ],
+                &self.environment,
+            )
+        {
+            return Ok(reply.code);
+        }
         let line = [
             program.to_str().ok_or(Unreadable::Invalid)?,
             "engine-trusted",
@@ -318,6 +365,23 @@ fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
 
 impl Engine for Cores<'_> {
     fn run(&mut self, source: Source<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
+        if matches!(source, Source::Archive) {
+            let words = words(role);
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let given = self.places.environment(role, self.counted, false);
+            if let Some(reply) = self.places.asked(&words, &given) {
+                for line in reply.out.lines() {
+                    let _ = out.emit(Event::Line(M::Engine(Detail(line)).line()));
+                }
+                for line in reply.errors.lines() {
+                    let _ = out.emit(Event::Line(Line {
+                        stream: Said::Error,
+                        text: line.to_owned(),
+                    }));
+                }
+                return Ok(reply.code);
+            }
+        }
         let line = match source {
             // The core of the folder itself, and no other program there, before it has said whose the folder is.
             Source::Verifier(home) => {
@@ -399,6 +463,9 @@ impl Worker for Cores<'_> {
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
         if home::canonical(home.path())? != home::canonical(&self.places.home)? {
             return Err(Unreadable::Changed);
+        }
+        if let Some(reply) = self.places.asked(&["claim-home"], &self.places.environment) {
+            return Ok(claimed(reply.code, &reply.out));
         }
         let core = self.places.core(plugin::Core::Archive);
         let question = Spawn::new([core.to_str().ok_or(Unreadable::Invalid)?, "claim-home"])

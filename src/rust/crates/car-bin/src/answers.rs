@@ -11,12 +11,19 @@ use crate::setup::EXIT_OK;
 pub const ANSWERS_SWITCH: &str = "-Answers";
 pub const ANSWERED: &str = "answers: home, core, token";
 
-pub(crate) fn ask(root: &Path, home: Option<&Path>, update: bool) -> Answers {
+pub(crate) fn ask(
+    root: &Path,
+    home: Option<&Path>,
+    update: bool,
+    asks: Option<crate::deploy::Asks>,
+) -> Answers {
+    let here = asks.map(|asks| move |word: &str| crate::questions::ask(asks, root, word));
     let question = Question {
         root,
         home,
         update,
         env: None,
+        here: here.as_ref().map(|here| here as _),
     };
     question.ask(&|| false)
 }
@@ -24,8 +31,8 @@ pub(crate) fn ask(root: &Path, home: Option<&Path>, update: bool) -> Answers {
 /// `codex-auto-resume-setup.exe -Answers`: the answer, on standard output. Its code: 0, with
 /// four lines where there is an answer and none where there is not; [`crate::FAILED`] with the sentence where the new core
 /// did not run.
-pub fn say_answers(root: &Path, home: Option<&Path>) -> i32 {
-    let (lines, code) = match ask(root, home, false) {
+pub fn say_answers(root: &Path, home: Option<&Path>, asks: Option<crate::deploy::Asks>) -> i32 {
+    let (lines, code) = match ask(root, home, false, asks) {
         Answers::Claimed { home, core, token } => {
             (vec![ANSWERED.to_owned(), home, core, token], EXIT_OK)
         }

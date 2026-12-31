@@ -6,21 +6,30 @@
 //! - otherwise it is the `install\install.ps1` of that archive, a stand-in the test wrote, in Windows PowerShell.
 #![windows_subsystem = "windows"]
 
-use car_bin::deploy::{Call, Installer, contained};
+use car_bin::deploy::{Asks, Call, Installer, contained_by};
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 const LOCK: &str = "CAR_PROOF_LOCK";
 /// The edition it stands for, where it is not the standard one.
 const EDITION: &str = "CAR_PROOF_EDITION";
+/// Set where the archive's core is not to be started for its answers, as in the product.
+const ANSWERS: &str = "CAR_PROOF_ANSWERS";
 
 fn installs(call: &Call, said: &mut dyn FnMut(&str)) -> i32 {
     match std::env::var(LOCK) {
         Ok(lock) if lock.starts_with("Local\\car-double-") => {
-            contained(&Installer::apart(&lock), call, &mut |line| said(&line.text))
+            contained_by(&Installer::apart(&lock), call, asks(), &mut |line| {
+                said(&line.text)
+            })
         }
         _ => stand_in(call, said).unwrap_or(car_bin::FAILED),
     }
+}
+
+/// The setup program's own answers, where the test asks for them; otherwise the stand-in core of the archive is started.
+fn asks() -> Option<Asks> {
+    std::env::var_os(ANSWERS).map(|_| car_bin::questions::answer as Asks)
 }
 
 fn stand_in(call: &Call, said: &mut dyn FnMut(&str)) -> Option<i32> {
@@ -51,5 +60,9 @@ fn stand_in(call: &Call, said: &mut dyn FnMut(&str)) -> Option<i32> {
 
 fn main() {
     let edition = std::env::var(EDITION).unwrap_or_else(|_| "standard".into());
-    std::process::exit(car_bin::setup_by(&edition, &car_bin::arguments(), installs));
+    let own = car_bin::Own {
+        install: installs,
+        asks: asks(),
+    };
+    std::process::exit(car_bin::setup_by(&edition, &car_bin::arguments(), own));
 }
