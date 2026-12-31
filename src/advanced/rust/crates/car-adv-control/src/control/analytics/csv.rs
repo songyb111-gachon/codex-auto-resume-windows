@@ -57,7 +57,8 @@ impl<'a> DailyRow<'a> {
 
 fn csv(runtime: &dyn Context, days: i64) -> Result<(String, usize)> {
     let now = runtime.now();
-    let (found, _) = aggregate(runtime, days, now)?;
+    // The card shows some of the projects. The file has every one of them.
+    let (found, _) = aggregate(runtime, days, now, usize::MAX)?;
     let projects: Vec<ProjectRow<'_>> = match at(&found, "projects") {
         Value::Array(items) => items.iter().map(ProjectRow::read).collect(),
         _ => Vec::new(),
@@ -178,20 +179,29 @@ fn csv_line(fields: &[impl AsRef<str>]) -> String {
     line
 }
 
+/// A new file at `path` with what `write` puts in it, or none: one that cannot be finished is taken away again. One that
+/// is there already is left as it is, and said.
+pub(crate) fn whole_or_none(
+    path: &std::path::Path,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let mut handle = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    let done = write(&mut handle).and_then(|()| handle.sync_all());
+    drop(handle);
+    if done.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    done
+}
+
 /// The file written whole or not at all: a new one that cannot be finished is taken away again, and one that is
 /// replaced keeps what it had until the new text is on the disk beside it.
 pub fn save_whole(path: &std::path::Path, bytes: &[u8], replace: bool) -> std::io::Result<()> {
     let written = |path: &std::path::Path| {
-        let mut handle = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)?;
-        let done = std::io::Write::write_all(&mut handle, bytes).and_then(|()| handle.sync_all());
-        drop(handle);
-        if done.is_err() {
-            let _ = std::fs::remove_file(path);
-        }
-        done
+        whole_or_none(path, |handle| std::io::Write::write_all(handle, bytes))
     };
     if !replace || !path.exists() {
         return written(path);

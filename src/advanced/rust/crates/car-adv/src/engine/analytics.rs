@@ -307,7 +307,6 @@ impl UsageAnalytics {
             // The narrower route (MTOK failed): no rollout is read.
             return stamp_last(&bound);
         }
-        let started = (self.inner.clock)();
         #[cfg(feature = "proxy-test")]
         let mut budget = self
             .inner
@@ -327,6 +326,8 @@ impl UsageAnalytics {
         let homes = (self.inner.homes)()?;
         let found = tokens::rollouts(self.inner.os.as_ref(), &homes, now, tokens::KEEP_DAYS)
             .map_err(Raised::new)?;
+        // From the first file on: a listing longer than the pass would leave every one of them unread for good.
+        let started = (self.inner.clock)();
         for rollout in found {
             let row = match known.get(rollout.key.as_str()) {
                 Some(Value::Object(map)) => Some(map.clone()),

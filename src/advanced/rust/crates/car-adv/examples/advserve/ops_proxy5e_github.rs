@@ -254,7 +254,7 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             };
             match runner.run(&call) {
                 Ok(answer) => Ok(answer_value(answer)),
-                Err(RunError::Refused(code)) => Err(gh_fault(GhError::Refused(code))),
+                Err(RunError::Stopped(why)) => Err(gh_fault(why)),
                 Err(RunError::Timeout) => Err(Fault::class("GhTimeout")),
                 Err(RunError::Failed(class)) => Err(Fault::class(class)),
                 Err(RunError::Raised(class)) => Err(Fault::class(&class)),

@@ -179,7 +179,7 @@ impl Words<'_> {
         for entry in items(reading, "windows") {
             let Value::Object(w) = entry else { continue };
             let reset = number(w, "reset_at");
-            let line = if reset > 0. {
+            let line = if reset > self.data.now && reset > 0. {
                 self.field("usage.window_resets", "time", self.clock_time(reset))
             } else {
                 self.s("usage.window")

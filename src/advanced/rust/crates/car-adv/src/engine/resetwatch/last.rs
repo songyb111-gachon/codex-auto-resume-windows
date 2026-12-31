@@ -3,7 +3,7 @@
 use car_machine::json::Value;
 
 use super::{CREDIT, Failed, Resets, get, is_word};
-use crate::state::resets::PENDING;
+use crate::vocabulary::RuleState;
 
 /// The mark of a spend written down and not asked for yet.
 fn unasked(spend: &Value) -> String {
@@ -18,13 +18,14 @@ impl Resets {
             .unwrap_or(false)
     }
 
-    /// Whether a rule may still spend: the capability not turned off since the tick, the rule neither cancelled nor over.
+    /// Whether a rule may still spend: the capability not turned off since the tick, the rule neither cancelled nor over
+    /// nor still counting.
     pub fn stands(&self, rule_id: &Value) -> Result<bool, Failed> {
         if self.call(|scoped| scoped.handle().turned_off())? {
             return Ok(false);
         }
         Ok(self.reset_rule(rule_id)?.is_some_and(|rule| {
-            PENDING
+            [RuleState::Ready.as_str(), RuleState::Held.as_str()]
                 .iter()
                 .any(|word| is_word(get(&rule, "state"), word))
         }))

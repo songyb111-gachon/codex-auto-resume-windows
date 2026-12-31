@@ -99,6 +99,17 @@ def first_line(rng: random.Random) -> bytes:
     return json.dumps({"timestamp": STAMPS[0], "type": kind, "payload": payload}).encode()
 
 
+def read_apart(data: bytes, known: dict | None, budget: int) -> bool:
+    """Whether v0.6.31 reads this on purpose as v0.6.26 did not (car-adv-codex's own tests hold what it does): a file
+    that got shorter is read on from its new end, not from its start, and a line the rest of a pass is too short for is
+    the next pass's, not passed over."""
+    offset = (known or {}).get("offset", 0)
+    if offset > len(data):
+        return True
+    return any(chunk and len(chunk) >= budget and b"\n" not in chunk
+               for chunk in (data[at:at + max(budget, 0)] for at in (0, offset)))
+
+
 def rollout_bytes(rng: random.Random) -> bytes:
     totals: list = []
     lines = [first_line(rng)] + [line_of(rng, totals) for _ in range(rng.randint(0, 60))]
@@ -140,7 +151,8 @@ class TokensDiff(AdvCodexRestDiff):
                                "size": size, "mtime_ns": changed})
             for known in knowns:
                 budget = rng.choice([0, -3, 1, 40, 200, 1000, 2 * 1024 * 1024, 9 * 1024 * 1024, size])
-                cases.append(["tk.read", rollout, known, budget])
+                if not read_apart(data, known, budget):
+                    cases.append(["tk.read", rollout, known, budget])
                 cases.append(["tk.unchanged", rollout, known])
         # The size the row says, and the one the file has, apart (a file that shrank or grew since its stat).
         cases.append(["tk.read", [str(folder), str(folder / "rollout-000.jsonl"), "k", 10 ** 7, 1], None, 10 ** 7])
@@ -156,8 +168,9 @@ class TokensDiff(AdvCodexRestDiff):
         size = big.stat().st_size
         for offset in (0, 100, 256 * 1024, 256 * 1024 + 1, 300 * 1024, 600 * 1024, size - 1, size):
             for budget in (1000, 64 * 1024, 2 * 1024 * 1024):
-                cases.append(["tk.read", [str(folder), str(big), "kb", size, 5], {"thread_id": THREAD, "offset": offset},
-                              budget])
+                known = {"thread_id": THREAD, "offset": offset}
+                if not read_apart(big.read_bytes(), known, budget):
+                    cases.append(["tk.read", [str(folder), str(big), "kb", size, 5], known, budget])
         for zone in (None, "JST-9", "EST5EDT"):
             if zone is None:
                 os.environ.pop("TZ", None)

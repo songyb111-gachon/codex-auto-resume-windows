@@ -44,6 +44,7 @@ pub struct Actions {
     core: Arc<dyn Core>,
     bell: Waker,
     writes: car_surface::notice_inbox::Pending,
+    pub(crate) missed_card: Arc<std::sync::atomic::AtomicBool>,
 }
 impl Actions {
     #[cfg(test)]
@@ -53,6 +54,7 @@ impl Actions {
             core,
             bell: HostWindow::new().unwrap().waker(),
             writes: Default::default(),
+            missed_card: Default::default(),
         }
     }
     /// The completion runs on this worker too. Queue its data for tick.
@@ -255,6 +257,7 @@ fn drive(
         log: log.clone(),
         bell: host.waker(),
         writes: Default::default(),
+        missed_card: Default::default(),
     };
     let mut ui = make(actions.clone());
     let (tx, rx) = mpsc::channel();

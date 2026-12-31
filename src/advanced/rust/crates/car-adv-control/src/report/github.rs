@@ -185,11 +185,11 @@ pub struct Call {
     pub flags: u32,
 }
 
-/// Why a runner did not answer: gh did not answer in time and was ended (`GhTimeout`), an `OSError`, `ValueError` or
-/// `subprocess.SubprocessError` (all of which are `gh_failed`), or any other exception, which goes on.
+/// Why a runner did not answer: nothing more may be asked, gh was ended at its time (`GhTimeout`), an `OSError`,
+/// `ValueError` or `subprocess.SubprocessError` (all `gh_failed`), or any other exception, which goes on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunError {
-    Refused(ReportRefusal),
+    Stopped(GhError),
     Timeout,
     Failed(&'static str),
     Raised(String),
@@ -446,7 +446,7 @@ impl GhSession<'_> {
         };
         match self.runner.run(&call) {
             Ok(answer) => Ok(answer),
-            Err(RunError::Refused(reason)) => Err(GhError::Refused(reason)),
+            Err(RunError::Stopped(why)) => Err(why),
             Err(RunError::Timeout) => Err(GhError::refused(ReportRefusal::GhTimeout)),
             Err(RunError::Failed(_)) => Err(GhError::refused(ReportRefusal::GhFailed)),
             Err(RunError::Raised(class)) => Err(GhError::Raised(class)),

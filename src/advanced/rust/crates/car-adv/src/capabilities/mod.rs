@@ -345,6 +345,8 @@ pub trait Code: std::any::Any + Send {
     fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
         None
     }
+    /// The occurrences on their way at this look, on or off: what is still asked about while a row cannot be read.
+    fn recall(&mut self, _rows: &[crate::state::sql::Row]) {}
     /// `images_of(record)`: the prompt queue's pictures of a scheduled message (empty: none).
     fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
         None
