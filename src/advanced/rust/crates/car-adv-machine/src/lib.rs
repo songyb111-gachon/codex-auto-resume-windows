@@ -12,7 +12,10 @@ pub mod vocabulary;
 #[rustfmt::skip]
 mod vocabulary_gen;
 
-pub use turn::{Gil, outside_the_gil};
+pub use turn::{
+    RuntimeTurn, RuntimeTurn as Gil, without_runtime_turns,
+    without_runtime_turns as outside_the_gil,
+};
 
 /// The original measurement list for tests comparing the extended vocabulary to the tag.
 pub mod reference {
