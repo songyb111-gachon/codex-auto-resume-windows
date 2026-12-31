@@ -1,4 +1,4 @@
-//! `control/courier.py` (seat S7.3b): the courier's card on the Advanced features page - its bridge commands, the
+//! `control/courier.py`: the courier's card on the Advanced features page - its bridge commands, the
 //! Dashboard's alone.
 //!
 //! * advanced-courier - the card read: each channel's switch, whether its address and secret are saved (never what

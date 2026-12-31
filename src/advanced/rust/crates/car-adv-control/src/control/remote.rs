@@ -1,4 +1,4 @@
-//! `control/remote.py` (seat S7.3b): the Dashboard cards' bridge commands of the loopback API and of Telegram. What the two
+//! `control/remote.py`: the Dashboard cards' bridge commands of the loopback API and of Telegram. What the two
 //! may read and do through core's control layer is `courier::remote`'s, named here as before.
 //!
 //! The cards' functions take the courier's [`Runtime`] and the seams the tag's take (`secrets`, `running`, `watcher`,

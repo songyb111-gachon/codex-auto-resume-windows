@@ -1,4 +1,4 @@
-//! The in-app compatibility report (`report/`, seat S7.3c): this PC's own records, written up as codex-compat-reporter
+//! The in-app compatibility report (`report/`): this PC's own records, written up as codex-compat-reporter
 //! writes them, for the person to read whole and, only if they type send, send to the project.
 //!
 //! | Python | here |
@@ -9,8 +9,9 @@
 //! | `report/github.py` | [`github`]: gh, the GitHub CLI the person installed |
 //! | `report/flow.py` | [`flow`]: the Dashboard's jobs - write, check, send |
 //!
-//! The seams (what the report is handed instead of asking the machine itself): [`reading::WatcherView`] (S3.3's `compatio.reader_view`),
-//! [`document::Facts`] (`config.version()`, `sys.getwindowsversion()`), and for the flow the runtime and the mutex.
+//! The seams (what the report is handed instead of asking the machine itself): [`reading::WatcherView`]
+//! (`compatio.reader_view`), [`document::Facts`] (`config.version()`, `sys.getwindowsversion()`), and for the flow the
+//! runtime and the mutex.
 
 pub mod document;
 pub mod evidence;

@@ -1,4 +1,4 @@
-//! `control/earlycheck.py` (seat S7.3a): early_reset's probe as Pending and the Dashboard see it (v0.6.19, issue #50) -
+//! `control/earlycheck.py`: early_reset's probe as Pending and the Dashboard see it (v0.6.19, issue #50) -
 //! its last reading for Pending's Why it is waiting (`view`, the status's `early_check`), and the probe a person's Retry
 //! now or Rescan asks for (`check`, advanced-early-check).
 

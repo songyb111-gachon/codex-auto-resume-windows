@@ -1,7 +1,7 @@
-//! `control/fleet.py` (seat S7.3a): See your other PCs, on the Dashboard (fleet_view, v0.6.22) - `advanced-fleet` reads
+//! `control/fleet.py`: See your other PCs, on the Dashboard (fleet_view, v0.6.22) - `advanced-fleet` reads
 //! what the watcher's last pass kept (never the synced folder itself), `advanced-fleet-save` keeps the alias and the
 //! folder chosen, each checked, looking at the folder on a thread of its own waited on a few seconds at most
-//! ([`bounded`], `engine/fleet.py`'s, which S7.2e2 left for this card).
+//! ([`bounded`], `engine/fleet.py`'s).
 
 #[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
@@ -43,7 +43,7 @@ pub const BOUND: f64 = 5.0;
 #[cfg(feature = "proxy-test")]
 pub type AccessSpawn = Rc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>>>;
 
-// Seat proxy5k (test seams; the product sets neither): the bound a test patched (`fleet.BOUND`, read where `bounded`
+// Test seams; the product sets neither: the bound a test patched (`fleet.BOUND`, read where `bounded`
 // is called, as the reference reads its module's global) and how an access is started (the advanced proxy's starts
 // the access with the test's file calls asked on a thread of the test's own), for the calls `body` makes on this thread.
 #[cfg(feature = "proxy-test")]

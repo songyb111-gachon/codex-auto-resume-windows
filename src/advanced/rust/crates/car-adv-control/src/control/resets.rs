@@ -1,4 +1,4 @@
-//! `control/resets.py` (seat S7.3a): the Dashboard's reset actions (v0.6.14) - their rules read, one added, one
+//! `control/resets.py`: the Dashboard's reset actions (v0.6.14) - their rules read, one added, one
 //! cancelled, one held over a gap let go on, and a reset credit used now - and the helpers every card of `control/`
 //! shares with it at the tag (`_refused`, `_stale`, `_on`, `_standing`, `switched_off`).
 //!
@@ -559,8 +559,8 @@ pub fn go_on(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    // The audit's F20 (seat fixb): a state that cannot be read refuses as every other card does (state_unavailable);
-    // the reference read the rule outside any try, so the bridge's hook raised and core counted a plug that failed.
+    // A state that cannot be read refuses as every other card does (state_unavailable); the reference read the rule
+    // outside any try, so the bridge's hook raised and core counted a plug that failed.
     let found = match state(runtime, "reset_rule").and_then(|store| store.reset_rule(rule)) {
         Ok(Some(row)) if is(cell(&row, "state"), RuleState::Held.as_str()) => row,
         Ok(_) => return Ok(refused_here(Refusal::UnknownRule, runtime)),

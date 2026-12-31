@@ -1,4 +1,4 @@
-//! `control/chat.py` (seat S7.3a): the Dashboard's chat with a conversation (codex_chat, v0.6.19) - the conversation's
+//! `control/chat.py`: the Dashboard's chat with a conversation (codex_chat, v0.6.19) - the conversation's
 //! last turns and the page's own messages to it read, one message added for core to send at its next look, and the
 //! one still waiting cancelled. The Dashboard's alone; the watcher alone sends.
 
@@ -39,8 +39,8 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
     if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
-    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised.
+    // A Codex home that cannot be named refuses with state_unavailable, as the card's own unreadable turns do; the
+    // reference asked `inuse.home` outside its try and the bridge's hook raised.
     let Ok(home) = codex_home(runtime) else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };

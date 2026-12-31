@@ -1,4 +1,4 @@
-//! `control/steer.py` (seat S7.3a): the Dashboard's steer (v0.6.20, issue #50 item 2 - steer_send) - one line asked to
+//! `control/steer.py`: the Dashboard's steer (v0.6.20, issue #50 item 2 - steer_send) - one line asked to
 //! be added to the turn running in a conversation, and the steers shown in History. `request` sends nothing: it
 //! writes one row `requested` and wakes the watcher, whose errand alone writes it (`engine/steer.rs`).
 
@@ -118,14 +118,14 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::QueueFull, runtime));
     }
-    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
-    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised. A test's
-    // asker below is still asked first with None (seat proxy5f3), as before the merge (seat beta1).
+    // A Codex home that cannot be named refuses with state_unavailable, as the card's own unreadable turns do; the
+    // reference asked `inuse.home` outside its try and the bridge's hook raised. A test's asker below is still asked
+    // first with None, as before the merge.
     let home = codex_home(runtime);
     // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
-    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
-    // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
+    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise;
+    // car-adv reads no home then. Without an asker, no home is state_unavailable (the reference raised).
     #[cfg(feature = "proxy-test")]
     let patched = crate::asked::ask(
         "control.steer.latest_status",

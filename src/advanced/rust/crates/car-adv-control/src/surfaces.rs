@@ -1,4 +1,4 @@
-//! `surfaces.py` (seat S7.3a): P10 - what this edition adds to the status, the tray, the diagnostics bundle, the bridge
+//! `surfaces.py`: P10 - what this edition adds to the status, the tray, the diagnostics bundle, the bridge
 //! and MCP. The module's docstring at the tag is the specification; every function below names the part it ports.
 //!
 //! * The badge (`edition`, `on`) on the status, the tray and the diagnostics bundle, codes only; the status adds the
@@ -8,7 +8,7 @@
 //! * MCP is a model's: three tools that list or only ever turn something off ([`tools`]).
 //!
 //! What the courier's, the remote's and the saved accounts' cards reach of Windows - the Credential Manager, the
-//! courier's launcher, a pairing code - is the entry points' [`World`] ([`install_world`], S7.3d); until one is
+//! courier's launcher, a pairing code - is the entry points' [`World`] ([`install_world`]); until one is
 //! installed every card works over [`World::bare`], which reaches nothing real.
 
 use std::cmp::Ordering;
@@ -194,7 +194,7 @@ pub type StartFn = Arc<dyn Fn(&[&str]) -> bool + Send + Sync>;
 /// A job started on a thread of its own.
 pub type SpawnFn = Arc<dyn Fn(Box<dyn FnOnce() + Send>) -> bool + Send + Sync>;
 
-/// What the courier's, the remote's and the accounts' cards reach of Windows; the entry points' to hand (S7.3d).
+/// What the courier's, the remote's and the accounts' cards reach of Windows; the entry points' to hand.
 #[derive(Clone)]
 pub struct World {
     /// The Credential Manager (`credentials.Secrets`' backend).
@@ -215,7 +215,7 @@ pub struct World {
     pub token: Arc<dyn Fn() -> Result<String> + Send + Sync>,
     /// `codex/account.read(paths)`: the account signed in, as Codex says it (an app-server session of its own).
     pub account_read: PathsFn<Value>,
-    /// Seat v23w2 (V26): what the account card's read comes from, written out - the Codex home and the stamps of its
+    /// What the account card's read comes from, written out - the Codex home and the stamps of its
     /// sign-in file and config - or None where it cannot be told; the card shows a read Codex answered again while this
     /// stays the same (`control::account::card_read`). None in a world that cannot say it: every read asks Codex.
     pub account_stamp: Option<PathsFn<Option<String>>>,
@@ -241,7 +241,7 @@ pub struct World {
     pub accounts_busy: PathsFn<bool>,
     /// `swap.other_engines(swap._inventory(), app_open=True)`: another Codex engine runs that may use this home.
     pub other_engine: Arc<dyn Fn() -> bool + Send + Sync>,
-    /// The runtime's measurement seams for one run (`Runtime(paths)` with no `measure_*=`: the live builders, S7.3d2).
+    /// The runtime's measurement seams for one run (`Runtime(paths)` with no `measure_*=`: the live builders).
     /// None: no entry point handed them, so `live_backend` cannot be reached - the run raises, as the reference's does
     /// where the live builders are refused, and the surface says STATE_UNAVAILABLE.
     pub measuring: Option<MeasuringFn>,
@@ -301,7 +301,7 @@ impl World {
             restart_busy: Arc::new(|_| vec![crate::codex::restart::UNKNOWN]),
             restart_run: Arc::new(|_| (crate::codex::restart::FAILED, None)),
             spawn: Arc::new(|job| {
-                // D15: what escapes the job ends its thread quietly, as an escaped exception ended the reference's
+                // What escapes the job ends its thread quietly, as an escaped exception ended the reference's
                 car_machine::stack::try_spawn_deep("account-switch", move || {
                     let _ = car_machine::caught::catch(job);
                 })
@@ -324,7 +324,7 @@ impl World {
 
 static WORLD: OnceLock<World> = OnceLock::new();
 
-/// The entry points' world, once (S7.3d).
+/// The entry points' world, once.
 pub fn install_world(world: World) -> bool {
     WORLD.set(world).is_ok()
 }
@@ -426,8 +426,8 @@ pub fn status(runtime: &dyn Live) -> Result<Map> {
     {
         shown.extend(found);
     }
-    // v0.6.27 betas: the Goal channel's tries per engine (#70, seat goaldiag) and what this PC proved of each narrowed
-    // capability (seat localproof), the rows Diagnostics' export carries, so the Diagnostics page shows them.
+    // v0.6.27 betas: the Goal channel's tries per engine (#70) and what this PC proved of each narrowed
+    // capability, the rows Diagnostics' export carries, so the Diagnostics page shows them.
     shown.extend(localproof_diag::beta_rows(runtime));
     Ok(shown)
 }
@@ -502,9 +502,9 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
                 .is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
                 let threshold = meter::percent(option_of(capability), capability, minutes);
-                // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
-                // out, as an unreadable state does; the reference asked `usage.reached` outside its try and the
-                // status's and the tray's surface raised.
+                // A damaged meter row (a percentage that is no number) leaves the meter out, as an unreadable state
+                // does; the reference asked `usage.reached` outside its try and the status's and the tray's surface
+                // raised.
                 let Ok(reached) = meter::reached(row, threshold.as_ref(), now) else {
                     return Ok(Map::new());
                 };
@@ -668,9 +668,9 @@ pub fn diagnostics(runtime: &dyn Live) -> Result<Map> {
     {
         shown.insert(Str::new("auto_check"), check);
     }
-    // v0.6.27 betas (#70; seat localproof): the Goal channel's tries and the narrowed capabilities' counts, where seen.
+    // v0.6.27 betas (#70): the Goal channel's tries and the narrowed capabilities' counts, where seen.
     shown.extend(localproof_diag::beta_rows(runtime));
-    // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
+    // v0.6.27 beta.2: the advanced compatibility data kept as old, only where such a document is kept.
     if let Some(old) = runtime.arming().compat_data_view() {
         shown.insert(Str::new("compat_data"), old);
     }
@@ -1250,7 +1250,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
         B::AdvancedAccount => card::account::view(runtime)?,
         B::AdvancedAccountSwitch => card::account::switch(runtime)?,
         B::AdvancedAccountRestart => card::account::restart(runtime, argument)?,
-        // python_choice (D8, Q1 (a)): never offered and no choice ever recorded, so each answers as the tag's does
+        // python_choice: never offered and no choice ever recorded, so each answers as the tag's does
         // for a capability that does not stand: not_on.
         B::AdvancedPython
         | B::AdvancedPythonCheck
@@ -1342,7 +1342,7 @@ fn report(runtime: &dyn Live, command: BridgeCommand, argument: &Value) -> Resul
     })
 }
 
-/// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked, D15).
+/// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked).
 fn summarised(answer: std::thread::Result<std::result::Result<Map, ()>>) -> Value {
     match answer {
         Ok(Ok(mut summary)) => {

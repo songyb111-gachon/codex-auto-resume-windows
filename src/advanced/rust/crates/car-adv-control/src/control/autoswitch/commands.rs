@@ -19,7 +19,7 @@ pub fn add(runtime: &dyn Context) -> Result<Value> {
     let world = crate::surfaces::world();
     let adding = home.clone();
     let job = Box::new(move || {
-        // D15: `try: added = run(...) is not None except Exception: added = False`.
+        // `try: added = run(...) is not None except Exception: added = False`.
         let added = matches!(
             car_machine::caught::catch(|| (world.accounts_add)(&paths, &saved(&paths))),
             Ok(Ok(Some(_)))
@@ -28,7 +28,7 @@ pub fn add(runtime: &dyn Context) -> Result<Value> {
             .adding
             .insert(adding, (if added { ADDED } else { NOT_ADDED }).to_owned());
     });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    // `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().adding.insert(home, NOT_ADDED.to_owned());
         return Ok(refusal(Refusal::StateUnavailable));
@@ -63,7 +63,7 @@ pub fn save(runtime: &dyn Context) -> Result<Value> {
 pub fn delete(runtime: &dyn Context, argument: &Value) -> Result<Value> {
     let store = saved(runtime.paths());
     let all = matches!(field(argument, "all"), Value::Bool(true));
-    // D15 (seat d15f): `try: codex_home = _codex_home(runtime) except Exception: codex_home = None`.
+    // `try: codex_home = _codex_home(runtime) except Exception: codex_home = None`.
     let codex = if all {
         car_machine::caught::catch(|| codex_home(runtime).ok())
             .ok()
@@ -115,7 +115,7 @@ fn journal(runtime: &dyn Context, word: &str) {
         if runtime.registry().get(capability).is_none() {
             continue;
         }
-        // D15: each capability's `try: ... except Exception: pass`.
+        // Each capability's `try: ... except Exception: pass`.
         let counted = car_machine::caught::catch(|| {
             state(runtime, "counted").is_ok_and(|state| {
                 matches!(
@@ -200,7 +200,7 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
     let kept_id = profile_id.clone();
     let job = Box::new(move || {
         let at = wall().trunc() as i64;
-        // D15: `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
+        // `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
         let outcome = car_machine::caught::catch(|| {
             (world.accounts_put_in)(&paths, &codex, &profile_text, at)
         })
@@ -216,7 +216,7 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
         };
         if let Some(shared) = shared.upgrade() {
             shared.enter(&mut |runtime| {
-                // D15: the stamp's `try: ... except Exception: pass`.
+                // The stamp's `try: ... except Exception: pass`.
                 let _ = car_machine::caught::catch(|| {
                     if outcome == crate::codex::swap::SWITCHED
                         && runtime
@@ -238,7 +238,7 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
             .switching
             .insert(switching_home, (outcome.to_owned(), kept_mask, kept_id));
     });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    // `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         hold().switching.remove(&home);
         return Ok(refusal(Refusal::StateUnavailable));

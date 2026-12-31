@@ -1,4 +1,4 @@
-//! `control/sendnow.py` (seat S7.3a): Send now - one waiting recovery a person chose, sent at the watcher's next look
+//! `control/sendnow.py`: Send now - one waiting recovery a person chose, sent at the watcher's next look
 //! (v0.6.14). The request (`request`, the bridge's advanced-send-now) is a FORCE_ONCE override of that record, renewed
 //! by a second click, that lapses after LIFETIME; the hook at P7 (`capabilities::sendnow`) answers SEND_NOW only for a record core holds as
 //! waiting with such a request made since the capability last stood where it stands ([`fresh`], which the claim

@@ -1,4 +1,4 @@
-//! `control/keepgoing.py` (seat S7.3a): the Dashboard's keep going (v0.6.15-beta) - the conversations kept going read,
+//! `control/keepgoing.py`: the Dashboard's keep going (v0.6.15-beta) - the conversations kept going read,
 //! one picked with a count, one stopped. Each the long-lived bridge's, the Dashboard's alone, against the generation
 //! the page read; no MCP tool reaches any of them.
 

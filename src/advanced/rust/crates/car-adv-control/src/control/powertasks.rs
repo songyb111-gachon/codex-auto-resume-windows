@@ -1,4 +1,4 @@
-//! `control/powertasks.py` (seat S7.3a2): the power action after tasks a person picked, on the Dashboard
+//! `control/powertasks.py`: the power action after tasks a person picked, on the Dashboard
 //! (power_after_tasks, v0.6.20, Discussion #57).
 //!
 //! `advanced-power-tasks` reads what the card shows: the person's own conversations whose latest turn runs now, with
