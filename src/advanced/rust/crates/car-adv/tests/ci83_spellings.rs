@@ -1,4 +1,4 @@
-//! Seat ci83: the saved accounts folder's `confined` under a parent written in its 8.3 spelling, as a GitHub runner's
+//! The saved accounts folder's `confined` under a parent written in its 8.3 spelling, as a GitHub runner's
 //! TEMP (C:\Users\RUNNER~1\...) and many people's are. v0.6.26's `authfile.confined` resolves the folder and its parent
 //! with `Path.resolve()` (non-strict `os.path.realpath`): both come back long, a missing tail as written, so a folder
 //! that is not there yet under a short-spelled parent is confined. Rust's std canonicalize failed on the missing folder

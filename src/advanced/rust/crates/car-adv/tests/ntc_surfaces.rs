@@ -1,11 +1,10 @@
-//! Seat nt-c (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.3 "PQ" and 2.6 "UA", DECISIONS.md "The seven narrowed capabilities"
-//! Q-A/Q-B): what a person sees change where this PC keeps local evidence - prompt_queue's After this turn mark (the
-//! card's `after_turn_failed` for a FAIL made only elsewhere, and `after_turn_local`, this PC's results in place of the
-//! mark), usage_analytics' route over MTOK's standing and the last pass's check - and the words that say it, in every
-//! language. A world that keeps no local evidence (every v0.6.26 world) answers v0.6.26's words key for key.
+//! v0.6.27 beta.2: what a person sees change where this PC keeps local evidence - prompt_queue's After this turn mark
+//! (the card's `after_turn_failed` for a FAIL made only elsewhere, and `after_turn_local`, this PC's results in place
+//! of the mark), usage_analytics' route over MTOK's standing and the last pass's check - and the words that say it, in
+//! every language. A world that keeps no local evidence (every v0.6.26 world) answers v0.6.26's words key for key.
 //!
 //! The runtime is car-adv's real one over a scratch home (no Codex, no registry, no network); the world is the test's
-//! `Edges` (the harness of `localproof_statement.rs`, seat nu2).
+//! `Edges` (the harness of `localproof_statement.rs`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -282,7 +281,7 @@ fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
             seen.clone(),
             (T, F, Some(local(3, 1))),
         ),
-        // Q-B: a FAIL made on another Codex is no failure here; the results are shown.
+        // A FAIL made on another Codex is no failure here; the results are shown.
         (
             "fail elsewhere",
             table(&[(Measurement::Mt, Verdict::Fail, OLDER)]),
@@ -474,11 +473,11 @@ fn every_language_says_this_pcs_after_this_turn_line_in_its_own_words() {
     }
 }
 
-/// Seat ntc (v0.6.27 beta.6; NARROW-TRY-DESIGN 2.6 "the narrower route, decided at runtime"): the analytics card's
-/// answer names the route its lifetime totals came from - `route_by` "check" where this PC's own check decided them (two
-/// failed passes in a row on an unmeasured Codex or one MTOK failed on only elsewhere), absent where a measurement did
-/// (a FAIL made here, unreadable evidence, a world that keeps none: v0.6.26's answer) and on the per-day route.
-/// A world of the card test: its name, MTOK's table, the evidence, the route and `route_by` wanted.
+/// v0.6.27 beta.6: the analytics card's answer names the route its lifetime totals came from - `route_by` "check" where
+/// this PC's own check decided them (two failed passes in a row on an unmeasured Codex or one MTOK failed on only
+/// elsewhere), absent where a measurement did (a FAIL made here, unreadable evidence, a world that keeps none:
+/// v0.6.26's answer) and on the per-day route. A world of the card test: its name, MTOK's table, the evidence, the
+/// route and `route_by` wanted.
 type CardCase = (
     &'static str,
     Table,

@@ -1,4 +1,4 @@
-//! Seat bridge43 (v0.6.27-beta.3 live acceptance, V15 note 6): how many codex.exe an account card's read starts.
+//! v0.6.27-beta.3: how many codex.exe an account card's read starts.
 //!
 //! While the Advanced page's account cards were opened, the Dashboard's bridge started 43 short codex.exe in 40 seconds:
 //! every account read found Codex again (`codex --version` and `codex queue --help` while weighing the engine, the two
@@ -311,7 +311,7 @@ impl Checks {
 // ------------------------------------------------------------------------------------------------ the checks
 /// The card opened and read again four times (a reopen, the 2-second polls of a sign-in): the engine is weighed and
 /// checked once - `--version` and `queue --help` twice each, as one read made them before - and each read after starts
-/// only the App Server it asks. Before seat bridge43 each read started five: 25 for these five reads, 9 now.
+/// only the App Server it asks. Before, each read started five: 25 for these five reads, 9 now.
 fn a_card_read_starts_one_codex_after_the_first(c: &mut Checks) {
     let rig = Rig::new("reads");
     let reads: Vec<Value> = (0..5).map(|_| rig.card_read()).collect();
@@ -407,7 +407,7 @@ fn the_kept_codex_runs_out(c: &mut Checks) {
     );
 }
 
-/// Seat usagecache: the usage meter's read (the Dashboard's and the watcher's poll, a credit spend, the anchor's look all
+/// The usage meter's read (the Dashboard's and the watcher's poll, a credit spend, the anchor's look all
 /// take `engine::usage::system_backend`) finds Codex as the account cards do, kept a short while: five reads weigh and
 /// check the engine once and each still starts the App Server it asks. Before, each read started `--version` and
 /// `queue --help` twice: 25 starts for these five reads, 9 now.

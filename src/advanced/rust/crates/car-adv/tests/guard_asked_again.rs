@@ -1,4 +1,4 @@
-//! FLOW-4 on the advanced edition's channels: each opens a session with Codex first, which takes seconds, so core's
+//! The advanced edition's channels: each opens a session with Codex first, which takes seconds, so core's
 //! launch guard is asked again once it is open and right before the first request - and where it refuses then, nothing
 //! was written: no request, the session closed, and core told `not_started` as at a guard that refuses at once. The
 //! session, the goals and the clock are fakes of this file; no Codex, registry or network is reached.

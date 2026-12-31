@@ -1,7 +1,6 @@
-//! Seat ntr (v0.6.27 beta.2, a reproducing review of seats nt-a and nt-b; plans/v0627-rust/REVIEW-nt.md): each test
-//! here is one finding, written to FAIL on the merged seats' code and to pass once the finding is fixed. The world is the
-//! advusage probe's scripted one (seat nt-b's `narrowtry_credit` harness) over scratch homes under %TEMP%; nothing is
-//! started, no real Codex is asked, no credit is spent and the real install is never read.
+//! Each test here is one fault of the narrowed routes, written to fail on the code that had it and to pass once it is
+//! fixed. The world is the advusage probe's scripted one (`narrowtry_credit` harness) over scratch homes under %TEMP%;
+//! nothing is started, no real Codex is asked, no credit is spent and the real install is never read.
 //!
 //! Run: `cargo test --locked -p car-adv --test ntr_review` (in src/advanced/rust).
 
@@ -124,7 +123,7 @@ impl Home {
         .expect(method)
     }
 
-    /// On, armed for nothing, `mu` passed and MR with no verdict (as nt-b's harness).
+    /// On, armed for nothing, `mu` passed and MR with no verdict.
     fn bound(&self) -> usage::Bound {
         let state = Arc::clone(&self.state);
         usage::Bound::new(Arc::new(move |act: &mut dyn FnMut(&Scoped<'_>)| {
@@ -212,7 +211,7 @@ fn look(code: &ResetCredit, shared: &Arc<world::Shared>) -> Value {
 const LOOKS: [f64; 3] = [0.0, 301.0, 901.0];
 
 /// A five-hour rule (ordinal 1) that falls due at the third look and, where it spends, is answered `reset` and read
-/// back as having worked (nt-b's `due_rule`).
+/// back as having worked.
 fn due_rule(home: &Home, narrowed: Narrowing) -> Arc<world::Shared> {
     home.rule(300, 1);
     let shared = world(&[
@@ -241,12 +240,12 @@ fn rc_wide(proof: &LocalProof) -> bool {
         .wide
 }
 
-// ---------------------------------------------------------------------------------------------------- finding NTR-1
+// ---------------------------------------------------------------------------------------------------- one evidence store
 
-/// Brief item (5): nt-a's `product::worlds::local_proof` and nt-b's `engine::narrowed::shared` are two "one per
-/// process" helpers - two statics, keyed one by `advanced_dir`, the other by `home` - so the merged product holds TWO
-/// `LocalProof`s over one `localproof.json` (keep_going/subagent_parent through the first, reset_credit through the
-/// second). Each reads the file once and writes it whole.
+/// `product::worlds::local_proof` and `engine::narrowed::shared` are two "one per process" helpers - two statics, keyed
+/// one by `advanced_dir`, the other by `home` - so the merged product holds TWO `LocalProof`s over one
+/// `localproof.json` (keep_going/subagent_parent through the first, reset_credit through the second). Each reads the
+/// file once and writes it whole.
 #[test]
 fn ntr1_the_merged_product_has_one_evidence_writer_per_home() {
     let paths = scratch_paths("ntr1-one");
@@ -258,23 +257,23 @@ fn ntr1_the_merged_product_has_one_evidence_writer_per_home() {
     );
 }
 
-/// NTR-1's effect on a person (brief item 1, "after a contradicted outcome"): keep_going's store writes its stale copy
-/// over reset_credit's contradiction, so after the next restart (a logon, an update) the contradicted engine reads
-/// "verified" again and a due rule spends a credit on its own.
+/// After a contradicted outcome, for a person: keep_going's store writes its stale copy over reset_credit's
+/// contradiction, so after the next restart (a logon, an update) the contradicted engine reads "verified" again and a
+/// due rule spends a credit on its own.
 #[test]
 fn ntr1_a_contradiction_lost_to_the_other_store_reopens_spending_after_a_restart() {
     let home = home("ntr1-contra");
-    // Before this process: the person's own Use now was seen to work (nt-b's k = 1 opens the route).
+    // Before this process: the person's own Use now was seen to work (k = 1 opens the route).
     LocalProof::real(&home.paths).record_outcome(
         Route::ResetCreditAutoSpend,
         ENGINE,
         Outcome::Verified,
         NOW - 600.0,
     );
-    // This process: keep_going's first look reads the file through nt-a's helper ...
+    // This process: keep_going's first look reads the file through its helper ...
     let looks = car_adv::product::worlds::local_proof(&home.paths);
     assert!(looks.record_outcome(Route::KeepGoingFullCount, ENGINE, Outcome::Verified, NOW));
-    // ... reset_credit's automatic spend is read back CONTRADICTED through nt-b's helper (the route closes here) ...
+    // ... reset_credit's automatic spend is read back CONTRADICTED through its own (the route closes here) ...
     let credits = narrowed::shared(&home.paths);
     assert!(credits.record_outcome(
         Route::ResetCreditAutoSpend,
@@ -303,7 +302,7 @@ fn ntr1_a_contradiction_lost_to_the_other_store_reopens_spending_after_a_restart
     );
 }
 
-/// NTR-1, "after a restart mid-spend": reset_credit begins its attempt (written before the consume, so that a restart
+/// After a restart mid-spend: reset_credit begins its attempt (written before the consume, so that a restart
 /// counts it UNKNOWN), keep_going's store then writes the file without it, and the restart finds nothing to orphan - the
 /// route stays open after a spend whose outcome nobody knows.
 #[test]
@@ -338,12 +337,11 @@ fn ntr1_an_attempt_erased_by_the_other_store_is_not_unknown_after_a_restart() {
     assert!(!rc_wide(&after_restart));
 }
 
-// ---------------------------------------------------------------------------------------------------- finding NTR-2
+// ---------------------------------------------------------------------------------------------------- an unknown spend
 
-/// Brief item (1), "after an unknown outcome": an automatic spend whose consume answer cannot be read stays in flight
-/// for ten minutes (`spend_unknown` settles it), and the route stays OPEN meanwhile - so a second rule, on the weekly
-/// window, spends a second credit on its own in the very same look. NARROW-TRY-DESIGN 2.1: "an unknown outcome ->
-/// UNPROVEN".
+/// An automatic spend whose consume answer cannot be read stays in flight for ten minutes (`spend_unknown` settles it),
+/// and the route stays OPEN meanwhile - so a second rule, on the weekly window, spends a second credit on its own in
+/// the very same look. An unknown outcome proves nothing.
 #[test]
 fn ntr2_an_unknown_spend_does_not_leave_the_route_open_for_another_window() {
     let home = home("ntr2-unknown");
@@ -389,7 +387,7 @@ fn ntr2_an_unknown_spend_does_not_leave_the_route_open_for_another_window() {
     );
 }
 
-// ---------------------------------------------------------------------------------------------------- finding NTR-3
+// ---------------------------------------------------------------------------------------------------- the words
 
 fn english(key: &str) -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -407,7 +405,7 @@ fn english(key: &str) -> String {
 
 /// Brief item (1), "spending ON ITS OWN when it should not": the statement a person agrees to when arming reset_credit
 /// still promises v0.6.26's narrowing - "Until measurement MR has passed on this Codex it never spends on its own" -
-/// while nt-b's code now spends on its own on such a Codex after one verified Use now (this test's own run shows it).
+/// while the code now spends on its own on such a Codex after one verified Use now (this test's own run shows it).
 #[test]
 fn ntr3_reset_credits_statement_does_not_promise_what_the_code_no_longer_keeps() {
     let home = home("ntr3-words");

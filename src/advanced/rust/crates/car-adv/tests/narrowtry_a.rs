@@ -1,10 +1,9 @@
-//! keep_going's and subagent_parent's narrowed routes on a Codex their measurement has no verdict for (v0.6.27 beta.2,
-//! seat nt-a; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG; DECISIONS.md "The seven narrowed capabilities" Q-A, Q-B).
+//! keep_going's and subagent_parent's narrowed routes on a Codex their measurement has no verdict for (v0.6.27 beta.2).
 //!
 //! car-adv's real runtime over a scratch home (no Codex, no registry, no network): the arming, the continuations table,
 //! P8's tick and errand and P2's records as core asks them; the codes made as the product makes them
 //! (`make_narrowed`, the local evidence a `MemoryFile` the case can look into) or as every other world does (`make_with`,
-//! v0.6.26's), over the case's own looks of a Codex home. Each case names the F-case of the design it holds.
+//! v0.6.26's), over the case's own looks of a Codex home. Each case says what it holds.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -754,7 +753,7 @@ fn kf7_restart_keeps_the_record() {
 }
 
 /// A PASS here and a FAIL here answer v0.6.26's, and the file is never read or written; a FAIL made on another Codex is
-/// unsettled (Q-B).
+/// unsettled.
 #[test]
 fn pass_here_fail_here_are_v0626s_and_fail_elsewhere_is_unsettled() {
     let clean = || Some(plan(&["pending"]));
@@ -947,7 +946,7 @@ fn sf5_restart_between_the_looks_starts_again() {
 }
 
 /// MS PASS here: v0.6.26's look (one look is enough, nothing kept); MS FAIL here: no look at all; MS FAIL on another
-/// Codex: the self-checked look (Q-B).
+/// Codex: the self-checked look.
 #[test]
 fn ms_pass_here_fail_here_and_elsewhere() {
     let pass = subagent_case(
@@ -989,7 +988,7 @@ fn no_table_no_wider_route() {
 
 // ------------------------------------------------------------------------------------------------ the words
 
-/// Every advanced language says both routes (seat nt-a): keep_going's `does` names MK, the three and a FAIL on the
+/// Every advanced language says both routes: keep_going's `does` names MK, the three and a FAIL on the
 /// version; subagent_parent's names MS and the two looks; both `risks` say what is kept on this computer and name the
 /// measurement. English holds the exact sentences.
 #[test]

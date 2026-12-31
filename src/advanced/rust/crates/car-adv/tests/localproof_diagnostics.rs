@@ -1,9 +1,9 @@
-//! Diagnostics' `local_proof` rows (v0.6.27 beta.6, seat localproof; NARROW-TRY-DESIGN section 3: "Diagnostics: one
-//! `local_proof` row per capability; the export carries the counts"): the status the Dashboard's Diagnostics page reads
-//! and the export's `diagnostics` carry the same map - one entry per narrowed capability the registry offers, with what
-//! this PC proved of it on the Codex in force - only in a world that keeps local evidence and only where something was
-//! ever seen (or the record cannot be read). Every other status and export - every world of v0.6.26, an installation
-//! that never took one of these routes - is the tag's key for key.
+//! Diagnostics' `local_proof` rows (v0.6.27 beta.6: "Diagnostics: one `local_proof` row per capability; the export
+//! carries the counts"): the status the Dashboard's Diagnostics page reads and the export's `diagnostics` carry the
+//! same map - one entry per narrowed capability the registry offers, with what this PC proved of it on the Codex in
+//! force - only in a world that keeps local evidence and only where something was ever seen (or the record cannot be
+//! read). Every other status and export - every world of v0.6.26, an installation that never took one of these routes -
+//! is the tag's key for key.
 //!
 //! The runtime is car-adv's real one over a scratch home (no Codex, no registry, no network); the world is the test's
 //! `Edges`, which says what the evidence holds (`local_proofs`; the product's reads `localproof.json`).
@@ -311,7 +311,7 @@ fn the_status_and_the_export_carry_the_same_counts_one_entry_a_capability() {
         !names.contains(&Value::from("goal_continuation")),
         "its tries have their own card"
     );
-    // Seat b6fix: nothing records the account switch or parallel workers, so neither the status nor the export names
+    // Nothing records the account switch or parallel workers, so neither the status nor the export names
     // them ("none yet" of them would be false).
     for absent in ["account_switch", "parallel_dispatch"] {
         assert!(!names.contains(&Value::from(absent)), "{absent}: {names:?}");

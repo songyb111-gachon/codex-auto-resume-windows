@@ -1,7 +1,7 @@
-//! Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.1 RC, DECISIONS.md "The seven narrowed capabilities" Q-C): reset_credit
-//! where MR did not pass on the Codex in force. A person's Use now there spends as in v0.6.26 and its effect is read
-//! back once - the count down by exactly one, the window moved, ordinary usage allowed - into the local evidence; after
-//! one such spend a due rule spends on its own (unless Ask me first); anything else keeps v0.6.26's "ask first".
+//! reset_credit where MR did not pass on the Codex in force. A person's Use now there spends as in v0.6.26 and its
+//! effect is read back once - the count down by exactly one, the window moved, ordinary usage allowed - into the local
+//! evidence; after one such spend a due rule spends on its own (unless Ask me first); anything else keeps v0.6.26's
+//! "ask first".
 //!
 //! The world is the advusage probe's scripted one (a session of scripted replies, core's view, core's errand guard) over
 //! a scratch home; nothing is started and no real Codex is asked.
@@ -302,7 +302,7 @@ fn use_now(
     ]);
     let code = code(home, &shared, narrowed);
     look(&code, &shared);
-    // b2fix: the check 30 s on, where a window that lagged at the reading right after is read once more.
+    // The check 30 s on, where a window that lagged at the reading right after is read once more.
     home.at(30.0);
     look(&code, &shared);
     shared
@@ -462,7 +462,7 @@ fn ask_me_first_still_asks_on_a_proven_engine() {
 
 #[test]
 fn rf7_another_engines_evidence_opens_nothing() {
-    // Seat rcnow (Q-C revised 2026-12-04): an engine with nothing recorded is UNTRIED and its due rule tries on its own
+    // An engine with nothing recorded is UNTRIED and its due rule tries on its own
     // (rcnow_credit's rt7), so here the engine in force was NARROWED by a contradicted spend; another engine's verified
     // one does not open it.
     let home = home("rf7");
@@ -685,8 +685,8 @@ impl car_policy::plug::View for Going<'_> {
     }
 }
 
-/// v0.6.29 (the bug hunt's suspected item): the detailed reading before a spend can take long. A credit is not spent when
-/// the last recovery it was for, or the rule itself, went during it; nothing gone, it is spent as before.
+/// v0.6.29: the detailed reading before a spend can take long. A credit is not spent when the last recovery it was for,
+/// or the rule itself, went during it; nothing gone, it is spent as before.
 #[test]
 fn no_credit_is_spent_for_a_recovery_or_a_rule_that_went_during_the_reading() {
     let run = |name: &str, gone_at: usize, cancel: bool| {

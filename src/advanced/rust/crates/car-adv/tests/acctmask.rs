@@ -1,4 +1,4 @@
-//! Seat acctmask (issue #74): saved accounts whose v0.6.26 masks read the same are told apart by the fewest extra
+//! #74: saved accounts whose v0.6.26 masks read the same are told apart by the fewest extra
 //! letters (`accounts::masks`), deterministic and independent of the list's order; a list with no collision shows
 //! exactly what v0.6.26 shows.
 //!

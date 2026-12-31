@@ -1,6 +1,6 @@
-//! v0.6.27 beta.2 (seat nu-a2; NO-UPKEEP-PLAN NU5): the advanced edition's line for a label of Codex's this version does
-//! not know points to the capability that takes such conversations up (`every_conversation`), by the name its own
-//! catalog gives it in the same language - the standard crate holds the sentence, so this holds the two together.
+//! v0.6.27 beta.2: the advanced edition's line for a label of Codex's this version does not know points to the
+//! capability that takes such conversations up (`every_conversation`), by the name its own catalog gives it in the same
+//! language - the standard crate holds the sentence, so this holds the two together.
 
 use std::path::PathBuf;
 

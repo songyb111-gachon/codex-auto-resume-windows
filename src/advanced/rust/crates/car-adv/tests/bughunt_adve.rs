@@ -104,7 +104,7 @@ fn anchor_requests(name: &str, setup: &str, now: &str, between: &str) -> usize {
         .count()
 }
 
-/// ADVE-3's neighbours: nothing changed, the request is made; a picked time taken away, or the whole capability turned
+/// Its neighbours: nothing changed, the request is made; a picked time taken away, or the whole capability turned
 /// off, between the readings, and it is not; a time that stays picked while another goes keeps its own.
 #[test]
 fn the_request_is_made_only_while_what_brought_it_stands() {
@@ -275,7 +275,7 @@ fn usage_wait(ids: &[&str]) -> String {
     format!("[{}]", rows.join(","))
 }
 
-/// ADVE-9: a set another came after is still one that was tried.
+/// A set another came after is still one that was tried.
 #[test]
 fn a_set_tried_before_another_is_not_tried_again() {
     let (one, both) = (usage_wait(&["one"]), usage_wait(&["one", "two"]));
@@ -286,7 +286,7 @@ fn a_set_tried_before_another_is_not_tried_again() {
     assert_eq!(requests, 2);
 }
 
-/// ADVE-9's neighbours: any number of restarts, and the same two waits in another order, are one try; a wait that joined
+/// Its neighbours: any number of restarts, and the same two waits in another order, are one try; a wait that joined
 /// is a new set and gets its own.
 #[test]
 fn each_set_of_waits_is_tried_once_however_often_the_watcher_starts() {
@@ -359,7 +359,7 @@ fn setting_the_clock_back_does_not_reopen_the_ten_switch_allowance() {
     assert_eq!(switch_requests("clock", prior, &[1800000000.0]), 0);
 }
 
-/// ADVE-10's neighbours: the ten ahead of a clock set back age from the correction and are over a day later; a clock two
+/// Its neighbours: the ten ahead of a clock set back age from the correction and are over a day later; a clock two
 /// days ahead for one switch does not forget the ten of today; and nine still leave the tenth.
 #[test]
 fn a_changed_clock_neither_adds_switches_nor_stops_them_for_days() {
@@ -622,7 +622,7 @@ fn restarts(name: &str, answers: &str, looks: &[f64]) -> Vec<usize> {
     starts
 }
 
-/// ADVE-6's neighbours, with two that wait: a start whose answer was not seen is asked again once its wait is over and
+/// Its neighbours, with two that wait: a start whose answer was not seen is asked again once its wait is over and
 /// not before, whatever restarts there are; one the app never took is no start, and one that began is over.
 #[test]
 fn a_start_in_doubt_keeps_its_wait_across_restarts() {
@@ -680,7 +680,7 @@ fn stopped_after(name: &str, between: impl FnOnce(&Case, &Shared)) -> (usize, bo
     (calls(&log, "ipc.stop"), told)
 }
 
-/// ADVE-7's neighbours: one of two switched off leaves the other's stop; whether one is on not being known is no yes,
+/// Its neighbours: one of two switched off leaves the other's stop; whether one is on not being known is no yes,
 /// and is said; the whole capability turned off stops nothing.
 #[test]
 fn each_conversation_is_asked_again_right_before_its_own_stop() {
@@ -740,7 +740,7 @@ fn owed(name: &str, unread: usize, ticks: usize) -> (usize, usize) {
     (calls(&log, "ipc.stop"), notices.len())
 }
 
-/// ADVE-8's neighbours: readable at once, one stop; unreadable a while, one stop and nothing said; unreadable for longer
+/// Its neighbours: readable at once, one stop; unreadable a while, one stop and nothing said; unreadable for longer
 /// than the stop is owed, said once and never stopped late.
 #[test]
 fn a_stop_owed_is_made_once_or_said_once() {
@@ -785,7 +785,7 @@ fn owed_after(name: &str, after: f64, restart: bool) -> (usize, bool) {
     (calls(&log, "ipc.stop"), told)
 }
 
-/// ADVE-8: a stop still owed outlives a restart; one owed for too long - the PC slept - stops no work begun since.
+/// A stop still owed outlives a restart; one owed for too long - the PC slept - stops no work begun since.
 #[test]
 fn a_stop_owed_outlives_a_restart_and_is_never_made_late() {
     assert_eq!(owed_after("owed-soon", 60.0, false), (1, false));
@@ -794,7 +794,7 @@ fn a_stop_owed_outlives_a_restart_and_is_never_made_late() {
     assert_eq!(owed_after("owed-both", 600.0, true), (0, true));
 }
 
-/// ADVE-4: turned off after the tick that brought the errand, the stop's window is no reason either.
+/// Turned off after the tick that brought the errand, the stop's window is no reason either.
 #[test]
 fn a_capability_turned_off_since_the_tick_is_no_reason_to_wake() {
     let due = |name: &str, state: &str| {
@@ -818,7 +818,7 @@ fn a_capability_turned_off_since_the_tick_is_no_reason_to_wake() {
     assert_eq!(due("wake-since-off", "off"), Value::Null);
 }
 
-/// ADVE-4's neighbours: turned on again, the held window is a reason again; and a reset message's own reason stays when
+/// Its neighbours: turned on again, the held window is a reason again; and a reset message's own reason stays when
 /// the stop's goes.
 #[test]
 fn a_held_window_is_a_reason_to_wake_only_while_the_stop_is_on() {
@@ -940,7 +940,7 @@ fn turned_off(made: &Case) {
     }
 }
 
-/// The gap of ADVE-3 and ADVE-7 in steer_send and open_to_send: turned off after the tick found something to do, or (a
+/// The same gap in steer_send and open_to_send: turned off after the tick found something to do, or (a
 /// steer) whether its conversation is on not being known, and nothing is written into Codex or opened.
 #[test]
 fn a_steer_and_an_open_are_asked_again_right_before_they_act() {

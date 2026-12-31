@@ -1,9 +1,8 @@
-//! Seat d15e (D15-PANIC-PLAN 3.2, the "account-switch" job): a fault inside account_switch's switch or restart job, or
-//! inside the saved accounts' Read usage, Add an account or Switch to this account job, settles the card as v0.6.26's
-//! `except Exception` arm did (control/account.py, control/autoswitch.py), where before the job's thread ended and the
-//! card kept "waiting" (or "restarting", "reading", "switching") until the watcher restarted. The harness is
-//! `ntr_account.rs`'s; the cards' world is scripted and each of its slots can be told to panic. Scratch homes under
-//! %TEMP%; no Codex is asked; seals are a stand-in, never DPAPI.
+//! A fault inside account_switch's switch or restart job, or inside the saved accounts' Read usage, Add an account or
+//! Switch to this account job, settles the card as v0.6.26's `except Exception` arm did (control/account.py,
+//! control/autoswitch.py), where before the job's thread ended and the card kept "waiting" (or "restarting", "reading",
+//! "switching") until the watcher restarted. The harness is `ntr_account.rs`'s; the cards' world is scripted and each
+//! of its slots can be told to panic. Scratch homes under %TEMP%; no Codex is asked; seals are a stand-in, never DPAPI.
 //!
 //! Run: `cargo test --locked -p car-adv --test d15_account` (in src/advanced/rust).
 
@@ -512,8 +511,8 @@ fn a_restart_that_panics_is_recorded_failed() {
     );
 }
 
-/// Seat nt-b's read-back (no v0.6.26 twin): a read that panics is one that failed, as the sign-in's read above - the
-/// restart stays `restarted` (NTR-4: nothing showed the old account).
+/// The read-back (no v0.6.26 twin): a read that panics is one that failed, as the sign-in's read above - the
+/// restart stays `restarted` (nothing showed the old account).
 #[test]
 fn a_restart_read_back_that_panics_stays_restarted() {
     let _serial = lock(&SERIAL);
