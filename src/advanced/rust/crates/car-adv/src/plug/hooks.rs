@@ -78,8 +78,7 @@ impl Plug for AdvancedPlug {
             .map_or(Answer::Defer, Answer::Is))
     }
     fn power_question(&self, q: PowerFacts<'_>) -> Hook<PowerAnswer> {
-        let answer = failed(self.runtime().enter(|runtime| runtime.power_answer(q)))?;
-        Ok(answer.checked(|value| PowerAnswer::candidate(&value)))
+        failed(self.runtime().enter(|runtime| runtime.power_answer(q)))
     }
 
     fn start_request(&self, q: StartRequest<'_>) -> Hook<Box<dyn StartRoute>> {
@@ -272,7 +271,10 @@ impl Plug for AdvancedPlug {
     }
 
     fn admission(&self, failure: &Value) -> Hook<Alternative> {
-        Ok(decided(self.ask(Point::Admission, &[failure])?))
+        match RecordRef::from_value(failure) {
+            Some(facts) => Ok(self.admission_question(facts.into())?.map(Into::into)),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn sessions(&self) -> Hook<Vec<Value>> {
@@ -288,10 +290,9 @@ impl Plug for AdvancedPlug {
     }
 
     fn power(&self, facts: &Value) -> Hook<Value> {
-        failed(
-            self.runtime()
-                .enter(|runtime| runtime.power_answer(facts.into())),
-        )
+        Ok(self
+            .power_question(facts.into())?
+            .map(PowerAnswer::into_value))
     }
 
     fn verify(&self, record: &Value) -> Hook<Alternative> {

@@ -555,7 +555,7 @@ fn main() {
                         &mut errand,
                     ),
                     "schedule" => said(Asked(code.code()).schedule(&arg(0), &arg(1)), &mut errand),
-                    "admission" => said(code.code().admission(&arg(0)), &mut errand),
+                    "admission" => said(Asked(code.code()).admission(&arg(0)), &mut errand),
                     "holds" => match Asked(code.code()).holds(&arg(0)) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(Ok(value)) => ok(value),

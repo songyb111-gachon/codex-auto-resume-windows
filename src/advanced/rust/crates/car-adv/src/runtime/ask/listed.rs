@@ -18,18 +18,10 @@ pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke 
     crate::capabilities::anycode::Asked(code).hook(point, args)
 }
 
-/// The hook of `point`, called with the point's arguments.
+/// The hook of `point`, called with the point's arguments: the points that have a loop of their own.
 #[cfg(not(feature = "proxy-test"))]
-pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke {
-    let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
-    match point {
-        Point::Admission => code.admission(arg(0)),
-        Point::StartRoute => code.start_route(arg(0)),
-        Point::Supervision => code.supervise(arg(0)),
-        Point::Notice => code.notice(arg(0)),
-        Point::Power => code.power(arg(0)),
-        _ => Err(Raised::missing()),
-    }
+pub(crate) fn hook(_code: &mut dyn Code, _point: Point, _args: &[&Value]) -> Spoke {
+    Err(Raised::missing())
 }
 
 impl Answered for Said {
@@ -150,7 +142,31 @@ impl Question for Listed<'_> {
         crate::capabilities::anycode::Asked(code).not_taken(self.subject())
     }
 
+    #[cfg(feature = "proxy-test")]
     fn rule(&self, code: &mut dyn Code, said: &Said) -> Option<Result<Value, Raised>> {
-        code.rule_for(self.subject(), &said.to_value().unwrap_or(Value::Null))
+        crate::capabilities::anycode::Asked(code)
+            .rule_for(self.subject(), &said.to_value().unwrap_or(Value::Null))
+    }
+}
+
+impl Runtime {
+    /// `start_route(request)` asked with anything.
+    pub fn start_route(&self, request: &Value) -> HookResult<Said> {
+        let point = Point::StartRoute;
+        let args = &[request];
+        Ok(match self.route_started(&Listed { point, args })? {
+            Answer::Is(said) => said,
+            Answer::Defer => Said::Defer,
+        })
+    }
+
+    /// `supervise(facts)` asked with anything.
+    pub fn supervise(&self, facts: &Value) -> HookResult<Said> {
+        let point = Point::Supervision;
+        let args = &[facts];
+        Ok(match self.supervised(&Listed { point, args })? {
+            Answer::Is(said) => said,
+            Answer::Defer => Said::Defer,
+        })
     }
 }

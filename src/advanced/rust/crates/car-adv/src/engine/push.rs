@@ -17,9 +17,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, Point, View};
+use car_policy::plug::{Answer, Errand, Guards, NoticeFacts, View};
 
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply, Said, Spoke};
 use crate::control::courier::events;
 use crate::courier::outbox;
 use crate::courier::scoped::CourierScoped;
@@ -244,35 +244,36 @@ impl Code for PushNotices {
 
     /// P20: the notice written to the outbox for each channel switched on, while on; NOTICE - what it did or would have
     /// done - or DEFER where it is not one to push.
-    fn notice(&mut self, facts: &Value) -> Spoke {
+    fn notice(&mut self, q: NoticeFacts<'_>) -> Reply<()> {
+        let facts = q.fields;
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(event) = event_of(facts) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if matches!(facts, Value::Object(facts) if facts.get("kind") == Some(&Value::from(MEMORY_STOPPED)))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let paths = self.paths.clone();
         let paused = self.paused.clone();
-        let answer = binding.with(|scoped| -> Result<Said, Raised> {
+        let answer = binding.with(|scoped| -> Result<Answer<()>, Raised> {
             let options = scoped
                 .options()
                 .map_err(|error| Raised::new(error.class()))?;
             let channels = channels_for(&options, event);
             if channels.is_empty() {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             if !scoped.armed(&Value::from(CAPABILITY)) {
-                return Ok(Said::Value(Value::from(Point::Notice.as_str())));
+                return Ok(Answer::Is(()));
             }
             if paused(&paths) != Some(false) {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             let Value::Object(facts) = facts else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let category = match facts.get("category") {
                 Some(Value::Str(text)) => Value::Str(text.clone()),
@@ -298,12 +299,12 @@ impl Code for PushNotices {
                 )
                 .map_err(|error| Raised::new(error.class()))?;
             Ok(if written != 0 {
-                Said::Value(Value::from(Point::Notice.as_str()))
+                Answer::Is(())
             } else {
-                Said::Defer
+                Answer::Defer
             })
         });
-        answer.unwrap_or(Ok(Said::Defer))
+        answer.unwrap_or(Ok(Answer::Defer))
     }
 
     /// P8: the courier started where a row of the outbox waits (at most once a minute); at the first, a row for how the

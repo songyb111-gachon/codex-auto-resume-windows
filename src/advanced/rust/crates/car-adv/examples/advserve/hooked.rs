@@ -456,7 +456,7 @@ impl AnyCode for Hooked {
         self.own("bind", |code| code.bind(binding))
     }
     fn rule_for(&mut self, facts: &Value, answer: &Value) -> Option<Result<Value, Raised>> {
-        self.own("rule_for", |code| code.rule_for(facts, answer))
+        self.own("rule_for", |code| Asked(code).rule_for(facts, answer))
     }
     fn taken(
         &mut self,

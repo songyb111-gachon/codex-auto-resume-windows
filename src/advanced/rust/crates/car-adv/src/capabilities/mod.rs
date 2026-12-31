@@ -32,13 +32,14 @@ use std::sync::Weak;
 
 use car_config::Paths;
 use car_machine::domain::record::RecordRef;
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{Int, Map, Str, Value};
 use car_policy::plug::answers::{QueuedRoute, Unloaded};
 use car_policy::plug::{
-    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand, GateDecision,
-    GateQuestion, HookFailed, Movement, OutcomeDecision, OutcomeQuestion, Route, ScheduleDecision,
-    ScheduleQuestion, SenderQuestion, StartRoute, TextQuestion, UnloadedQuestion, VerifyDecision,
-    VerifyQuestion, View,
+    AdmissionDecision, Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand,
+    FailureFacts, GateDecision, GateQuestion, HookFailed, Movement, NoticeFacts, OutcomeDecision,
+    OutcomeQuestion, PowerAnswer, PowerFacts, Route, ScheduleDecision, ScheduleQuestion,
+    SenderQuestion, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, TextQuestion,
+    UnloadedQuestion, VerifyDecision, VerifyQuestion, View,
 };
 
 use crate::registry::CapabilityDef;
@@ -267,7 +268,7 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P9: a start route, or DEFER.
-    fn start_route(&mut self, _request: &Value) -> Spoke {
+    fn start_route(&mut self, _q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
         Err(Raised::missing())
     }
     /// P12: a number of workers, or DEFER.
@@ -275,7 +276,7 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P13.
-    fn supervise(&mut self, _facts: &Value) -> Spoke {
+    fn supervise(&mut self, _q: SupervisionFacts<'_>) -> Reply<SupervisionDecision> {
         Err(Raised::missing())
     }
     /// P15.
@@ -287,7 +288,7 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P17.
-    fn admission(&mut self, _failure: &Value) -> Spoke {
+    fn admission(&mut self, _q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
         Err(Raised::missing())
     }
     /// P18: SessionKind words.
@@ -298,12 +299,12 @@ pub trait Code: std::any::Any + Send {
     fn eligibility(&mut self) -> Spoke {
         Err(Raised::missing())
     }
-    /// P20: a notice core raised; the answer is not read.
-    fn notice(&mut self, _facts: &Value) -> Spoke {
+    /// P20: a notice core raised, taken; the answer goes no further than the journal.
+    fn notice(&mut self, _q: NoticeFacts<'_>) -> Reply<()> {
         Err(Raised::missing())
     }
     /// P21.
-    fn power(&mut self, _facts: &Value) -> Spoke {
+    fn power(&mut self, _q: PowerFacts<'_>) -> Reply<PowerAnswer> {
         Err(Raised::missing())
     }
     /// P22: an errand that sends nothing, or DEFER.
@@ -322,8 +323,12 @@ pub trait Code: std::any::Any + Send {
     fn bind(&mut self, _binding: Binding) -> Told {
         None
     }
-    /// `rule_for(facts, answer)`: the rule an admission rests on (an int), at P17.
-    fn rule_for(&mut self, _facts: &Value, _answer: &Value) -> Option<Result<Value, Raised>> {
+    /// `rule_for(facts, answer)`: the rule an admission rests on, if it rests on one, at P17.
+    fn rule_for(
+        &mut self,
+        _q: FailureFacts<'_>,
+        _said: AdmissionDecision,
+    ) -> Option<Result<Option<Int>, Raised>> {
         None
     }
     /// `taken(point, answer, *arguments)`: told the first time core goes on with a record it took up, with the gate it

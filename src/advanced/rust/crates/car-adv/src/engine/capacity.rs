@@ -5,10 +5,10 @@
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion};
+use car_policy::plug::{AdmissionDecision, Answer, FailureFacts, GateDecision, GateQuestion};
 
-use super::usage::{Bound, field, get_of, is_time, number, raised};
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use super::usage::{Bound, field, is_time, number, raised};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 
 pub const CAPABILITY: &str = "capacity_retry";
 pub const CODE: &str = "serverOverloaded";
@@ -61,11 +61,11 @@ impl CapacityRetry {
         Ok(self.now() - started < hours * HOUR as f64)
     }
 
-    fn capacity_or_defer(within: bool) -> Said {
+    fn capacity_or_defer(within: bool) -> Answer<AdmissionDecision> {
         if within {
-            Said::Word(Alternative::Capacity)
+            Answer::Is(AdmissionDecision::Capacity)
         } else {
-            Said::Defer
+            Answer::Defer
         }
     }
 }
@@ -78,16 +78,17 @@ impl Code for CapacityRetry {
 
     /// P17: CAPACITY for Codex at capacity, while its task is inside the time chosen - a first failure always is;
     /// DEFER for anything else.
-    fn admission(&mut self, failure: &Value) -> Spoke {
-        let category = get_of(failure, "category")?;
+    fn admission(&mut self, q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
+        let failure = q.record.as_value();
+        let category = field(failure, "category");
         if !super::usage::is_word(category, KIND)
             || !super::usage::is_word(field(failure, "code"), CODE)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let chain = field(failure, "chain");
         if matches!(chain, Value::Null) {
-            return Ok(Said::Word(Alternative::Capacity));
+            return Ok(Answer::Is(AdmissionDecision::Capacity));
         }
         let started = match chain {
             Value::Object(_) => field(chain, "chain_started_at"),
@@ -103,7 +104,7 @@ impl Code for CapacityRetry {
         if q.name != "known_failure" {
             return Ok(Answer::Defer);
         }
-        if !super::usage::is_word(get_of(record, "category")?, KIND) {
+        if !super::usage::is_word(field(record, "category"), KIND) {
             return Ok(Answer::Defer);
         }
         Ok(if self.within(field(record, "chain_started_at"))? {

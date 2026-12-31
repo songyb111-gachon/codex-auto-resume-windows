@@ -12,7 +12,7 @@ use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::answers::Unloaded;
 use car_policy::plug::{
-    AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion, UnloadedQuestion, View,
+    AdmissionDecision, Answer, FailureFacts, GateDecision, GateQuestion, UnloadedQuestion, View,
 };
 
 use super::headless::{
@@ -124,14 +124,6 @@ impl CompactContinue {
     }
 }
 
-/// `failure.get(name)`, raising AttributeError where `failure` is not a dict.
-fn got<'a>(failure: &'a Value, name: &str) -> Result<&'a Value, Raised> {
-    match failure {
-        Value::Object(_) => Ok(field(failure, name)),
-        _ => Err(Raised::new("AttributeError")),
-    }
-}
-
 impl Code for CompactContinue {
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
         self.binding = Some(binding);
@@ -139,11 +131,12 @@ impl Code for CompactContinue {
     }
 
     /// P17: ADMIT for a full context window - Codex's contextWindowExceeded - and nothing else.
-    fn admission(&mut self, failure: &Value) -> Spoke {
-        if !is_text(got(failure, "category")?, KIND) || !is_text(got(failure, "code")?, CODE) {
-            return Ok(Said::Defer);
+    fn admission(&mut self, q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
+        let failure = q.record.as_value();
+        if !is_text(field(failure, "category"), KIND) || !is_text(field(failure, "code"), CODE) {
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Admit))
+        Ok(Answer::Is(AdmissionDecision::Admit))
     }
 
     /// P3: ADMIT again at known_failure while it is worth going on; at thread_available, HOLD until the person's

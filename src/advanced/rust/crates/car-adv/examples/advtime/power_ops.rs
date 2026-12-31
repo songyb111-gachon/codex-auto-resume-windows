@@ -2,7 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use car_adv::capabilities::{Code, Raised};
+use car_adv::capabilities::Raised;
+use car_adv::capabilities::anycode::Asked;
 use car_adv::engine::powertasks::{self, PowerAfterTasks, TurnHistory};
 use car_machine::json::{Map, Value};
 
@@ -82,7 +83,7 @@ pub fn answer(op: &str, case: &Map) -> Option<Result<Value, String>> {
                     Ok(Box::new(History::new(&made, turning.clone())) as Box<dyn TurnHistory>)
                 }),
             );
-            let answer = match code.power(get(case, "facts")) {
+            let answer = match Asked(&mut code).power(get(case, "facts")) {
                 Ok(said) => said.to_value().unwrap_or(Value::Null),
                 Err(raised) => error(&raised),
             };

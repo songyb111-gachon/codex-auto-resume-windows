@@ -210,7 +210,7 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
             .schedule(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "rule_for" => optional(code.rule_for(&nth(args, 0), &nth(args, 1))),
+        "rule_for" => optional(Asked(code).rule_for(&nth(args, 0), &nth(args, 1))),
         "not_taken" => optional(
             Asked(code)
                 .not_taken(&nth(args, 0))

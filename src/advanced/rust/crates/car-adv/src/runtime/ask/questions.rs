@@ -1,28 +1,24 @@
 //! The plug has already identified the point. Retain the old capability
 //! dispatch only here, under the same turn and with one arbitration per call.
-use crate::capabilities::Said;
 use crate::runtime::{HookResult, Runtime};
-use car_machine::json::{Str, Value};
+use car_machine::json::Str;
 use car_policy::plug::*;
 
 impl Runtime {
     pub(crate) fn notice_question(&self, q: NoticeFacts<'_>) -> HookResult<Answer<()>> {
-        self.ask(Point::Notice, &[q.fields])?;
+        self.asked(&q)?;
         Ok(Answer::Defer)
     }
 
-    pub(crate) fn power_answer(&self, q: PowerFacts<'_>) -> HookResult<Answer<Value>> {
-        Ok(match self.ask(Point::Power, &[q.fields])? {
-            Said::Defer => Answer::Defer,
-            said => said.to_value().map_or(Answer::Defer, Answer::Is),
-        })
+    pub(crate) fn power_answer(&self, q: PowerFacts<'_>) -> HookResult<Answer<PowerAnswer>> {
+        self.asked(&q)
     }
 
     pub(crate) fn admission_question(
         &self,
         q: FailureFacts<'_>,
     ) -> HookResult<Answer<AdmissionDecision>> {
-        self.decision(Point::Admission, &[q.record.as_value()])
+        self.asked(&q)
     }
 
     pub(crate) fn unloaded_question(
@@ -73,13 +69,5 @@ impl Runtime {
 
     pub(crate) fn gate_question(&self, q: GateQuestion<'_>) -> HookResult<Answer<GateDecision>> {
         self.asked(&q)
-    }
-
-    fn decision<D: TryFrom<Alternative>>(
-        &self,
-        point: Point,
-        args: &[&Value],
-    ) -> HookResult<Answer<D>> {
-        Ok(crate::plug::decided(self.ask(point, args)?).decision())
     }
 }

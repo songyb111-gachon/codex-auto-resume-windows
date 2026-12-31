@@ -7,13 +7,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use car_machine::domain::record::RecordRef;
-use car_machine::json::{Map, NULL, Str, Value};
+use car_machine::json::{Int, Map, NULL, Str, Value};
 use car_policy::classify::gates::Vector;
 use car_policy::plug::answers::{QueuedRoute, Unloaded};
 use car_policy::plug::{
-    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, GateDecision, GateQuestion,
-    Movement, OutcomeDecision, OutcomeQuestion, Point, ScheduleDecision, ScheduleQuestion,
-    SenderQuestion, TextQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion, View,
+    AdmissionDecision, Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion,
+    FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
+    OutcomeQuestion, Point, PowerAnswer, PowerFacts, ScheduleDecision, ScheduleQuestion,
+    SenderQuestion, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, TextQuestion,
+    UnloadedQuestion, VerifyDecision, VerifyQuestion, View,
 };
 
 use super::{Binding, Carried, Code, Raised, Reply, Said, Spoke, Taken, Told};
@@ -182,14 +184,17 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn tick(&mut self, view: &dyn View) -> Spoke {
         self.0.tick(view)
     }
-    fn start_route(&mut self, request: &Value) -> Spoke {
-        self.0.start_route(request)
+    fn start_route(&mut self, q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
+        Ok(match self.0.start_route(q.fields)? {
+            Said::StartRoute(route) => Answer::Is(route),
+            _ => Answer::Defer,
+        })
     }
     fn partition(&mut self, records: &Value) -> Spoke {
         self.0.partition(records)
     }
-    fn supervise(&mut self, facts: &Value) -> Spoke {
-        self.0.supervise(facts)
+    fn supervise(&mut self, q: SupervisionFacts<'_>) -> Reply<SupervisionDecision> {
+        self.0.supervise(q.fields).map(decision)
     }
     fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
         self.0.delivery(q.record.as_value()).map(decision)
@@ -200,8 +205,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             said => decision(said).map(Unloaded::Queued),
         })
     }
-    fn admission(&mut self, failure: &Value) -> Spoke {
-        self.0.admission(failure)
+    fn admission(&mut self, q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
+        self.0.admission(q.record.as_value()).map(decision)
     }
     fn sessions(&mut self) -> Spoke {
         self.0.sessions()
@@ -209,11 +214,17 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn eligibility(&mut self) -> Spoke {
         self.0.eligibility()
     }
-    fn notice(&mut self, facts: &Value) -> Spoke {
-        self.0.notice(facts)
+    fn notice(&mut self, q: NoticeFacts<'_>) -> Reply<()> {
+        Ok(match self.0.notice(q.fields)? {
+            Said::Defer => Answer::Defer,
+            _ => Answer::Is(()),
+        })
     }
-    fn power(&mut self, facts: &Value) -> Spoke {
-        self.0.power(facts)
+    fn power(&mut self, q: PowerFacts<'_>) -> Reply<PowerAnswer> {
+        let said = self.0.power(q.fields)?.to_value();
+        Ok(said
+            .and_then(|said| PowerAnswer::candidate(&said))
+            .map_or(Answer::Defer, Answer::Is))
     }
     fn resident(&mut self, view: &dyn View) -> Spoke {
         self.0.resident(view)
@@ -225,8 +236,17 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn bind(&mut self, binding: Binding) -> Told {
         self.0.bind(binding)
     }
-    fn rule_for(&mut self, facts: &Value, answer: &Value) -> Option<Result<Value, Raised>> {
-        self.0.rule_for(facts, answer)
+    fn rule_for(
+        &mut self,
+        q: FailureFacts<'_>,
+        said: AdmissionDecision,
+    ) -> Option<Result<Option<Int>, Raised>> {
+        let word = Alternative::from(said).as_str().into();
+        let rule = self.0.rule_for(q.record.as_value(), &word)?;
+        Some(rule.map(|rule| match &rule {
+            Value::Int(rule) => Some(rule.clone()),
+            _ => None,
+        }))
     }
     fn taken(&mut self, q: GateQuestion<'_>, said: GateDecision) -> Option<Result<Taken, Raised>> {
         let word = Alternative::from(said).as_str().into();
@@ -375,13 +395,22 @@ impl Asked<'_> {
         }
     }
     pub fn start_route(&mut self, request: &Value) -> Spoke {
-        self.0.start_route(request)
+        if let Some(code) = self.0.any_code() {
+            return code.start_route(request);
+        }
+        Ok(match self.0.start_route(request.into())? {
+            Answer::Is(route) => Said::StartRoute(route),
+            Answer::Defer => Said::Defer,
+        })
     }
     pub fn partition(&mut self, records: &Value) -> Spoke {
         self.0.partition(records)
     }
     pub fn supervise(&mut self, facts: &Value) -> Spoke {
-        self.0.supervise(facts)
+        match self.0.any_code() {
+            Some(code) => code.supervise(facts),
+            None => said(self.0.supervise(facts.into())),
+        }
     }
     pub fn delivery(&mut self, record: &Value) -> Spoke {
         match self.0.any_code() {
@@ -402,13 +431,28 @@ impl Asked<'_> {
         )
     }
     pub fn admission(&mut self, failure: &Value) -> Spoke {
-        self.0.admission(failure)
+        match self.0.any_code() {
+            Some(code) => code.admission(failure),
+            None => said(on_record(failure, |facts| self.0.admission(facts.into()))),
+        }
     }
     pub fn notice(&mut self, facts: &Value) -> Spoke {
-        self.0.notice(facts)
+        if let Some(code) = self.0.any_code() {
+            return code.notice(facts);
+        }
+        Ok(match self.0.notice(facts.into())? {
+            Answer::Is(()) => Said::Value(Point::Notice.as_str().into()),
+            Answer::Defer => Said::Defer,
+        })
     }
     pub fn power(&mut self, facts: &Value) -> Spoke {
-        self.0.power(facts)
+        if let Some(code) = self.0.any_code() {
+            return code.power(facts);
+        }
+        Ok(match self.0.power(facts.into())? {
+            Answer::Is(answer) => Said::Value(answer.into_value()),
+            Answer::Defer => Said::Defer,
+        })
     }
     /// A record with no clock of its own is asked with this moment.
     pub fn verify(&mut self, record: &Value) -> Spoke {
@@ -428,6 +472,15 @@ impl Asked<'_> {
         }))
     }
 
+    pub fn rule_for(&mut self, facts: &Value, answer: &Value) -> Option<Result<Value, Raised>> {
+        if let Some(code) = self.0.any_code() {
+            return code.rule_for(facts, answer);
+        }
+        let word = text(Some(answer))?;
+        let word = AdmissionDecision::try_from(Alternative::parse(word.as_str()?)?).ok()?;
+        let rule = on_record(facts, |facts| self.0.rule_for(facts.into(), word))?;
+        Some(rule.map(|rule| rule.map_or(Value::Null, Value::Int)))
+    }
     pub fn taken(
         &mut self,
         point: Point,

@@ -5,9 +5,11 @@ use car_machine::json::{Str, Value};
 use car_policy::classify::continuation::validate_custom;
 use car_policy::plug::answers::Unloaded;
 use car_policy::plug::{
-    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, GateDecision, GateQuestion,
-    OutcomeDecision, OutcomeQuestion, Point, ScheduleDecision, ScheduleQuestion, SenderQuestion,
-    TextQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion,
+    AdmissionDecision, Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion,
+    FailureFacts, GateDecision, GateQuestion, NoticeFacts, OutcomeDecision, OutcomeQuestion, Point,
+    PowerAnswer, PowerFacts, ScheduleDecision, ScheduleQuestion, SenderQuestion, StartRequest,
+    StartRoute, SupervisionDecision, SupervisionFacts, TextQuestion, UnloadedQuestion,
+    VerifyDecision, VerifyQuestion,
 };
 
 use super::Runtime;
@@ -56,7 +58,13 @@ words!(
     ScheduleDecision,
     DeliveryDecision,
     VerifyDecision,
+    AdmissionDecision,
+    SupervisionDecision,
 );
+
+impl Answered for Box<dyn StartRoute> {}
+impl Answered for PowerAnswer {}
+impl Answered for () {}
 
 impl Answered for Str {
     fn text(&self) -> Option<&str> {
@@ -290,5 +298,79 @@ impl Question for VerifyQuestion<'_> {
     }
     fn put(&self, code: &mut dyn Code) -> Reply<VerifyDecision> {
         code.verify(*self)
+    }
+}
+
+impl Question for StartRequest<'_> {
+    type Answer = Box<dyn StartRoute>;
+
+    fn point(&self) -> Point {
+        Point::StartRoute
+    }
+    fn subject(&self) -> &Value {
+        self.fields
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<Box<dyn StartRoute>> {
+        code.start_route(*self)
+    }
+}
+
+impl Question for SupervisionFacts<'_> {
+    type Answer = SupervisionDecision;
+
+    fn point(&self) -> Point {
+        Point::Supervision
+    }
+    fn subject(&self) -> &Value {
+        self.fields
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<SupervisionDecision> {
+        code.supervise(*self)
+    }
+}
+
+impl Question for FailureFacts<'_> {
+    type Answer = AdmissionDecision;
+
+    fn point(&self) -> Point {
+        Point::Admission
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<AdmissionDecision> {
+        code.admission(*self)
+    }
+    fn rule(&self, code: &mut dyn Code, said: &AdmissionDecision) -> Option<Result<Value, Raised>> {
+        let rule = code.rule_for(*self, *said)?;
+        Some(rule.map(|rule| rule.map_or(Value::Null, Value::Int)))
+    }
+}
+
+impl Question for NoticeFacts<'_> {
+    type Answer = ();
+
+    fn point(&self) -> Point {
+        Point::Notice
+    }
+    fn subject(&self) -> &Value {
+        self.fields
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<()> {
+        code.notice(*self)
+    }
+}
+
+impl Question for PowerFacts<'_> {
+    type Answer = PowerAnswer;
+
+    fn point(&self) -> Point {
+        Point::Power
+    }
+    fn subject(&self) -> &Value {
+        self.fields
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<PowerAnswer> {
+        code.power(*self)
     }
 }
