@@ -88,6 +88,41 @@ for label, images in (("list", [{"id": [1]}]), ("dict", [{"id": {"a": 1}}]), ("t
     bridge("F20.add.id-" + label, runtime, "advanced-prompt-add",
            {"thread_id": THREAD, "words": "hello", "trigger": "at_time", "at": NOW + 600, "images": images,
             "generation": generation(runtime)})
+# A waiting row must not reach the home lookup. A delivered row must.
+import sqlite3
+from contextlib import closing
+prompt = runtime.state.add_prompt(THREAD, "test", "at_time", at=NOW + 600, now=NOW)
+database = profile / "f20" / "config" / "advanced" / "advanced.sqlite"
+assert database.is_file()
+with mock.patch.object(inuse, "home", no_home):
+    bridge("F20.follow.waiting", runtime, "advanced-prompt-follow", {"prompt": prompt})
+    with closing(sqlite3.connect(database)) as db, db:
+        assert db.execute("UPDATE prompts SET state='done', reason='delivered', words=NULL, sent_count=1, "
+                          "sent_at=?, finished_at=? WHERE prompt_id=?", (NOW - 20, NOW - 10, prompt)).rowcount == 1
+    bridge("F20.follow.no-home", runtime, "advanced-prompt-follow", {"prompt": prompt})
+
+arm("F20.arm.meter", runtime, "usage_meter")
+assert runtime.state.save_meter([{"bucket": "codex", "window_minutes": 300, "used_percent": 91,
+                                  "reset_at": int(NOW) + 3600}], at=NOW) == 1
+
+
+def reading(label):
+    for name, surface in (("status", Surface.STATUS), ("tray", Surface.TRAY)):
+        key = "F20.meter." + name + "." + label
+        try:
+            view = surfaces.answer(runtime, surface, {})
+        except Exception as error:
+            print(key + " RAISED " + type(error).__name__, flush=True)
+        else:
+            assert isinstance(view, dict)
+            say(key, view.get("meter"))
+
+
+reading("valid")
+with closing(sqlite3.connect(database)) as db, db:
+    db.execute("PRAGMA ignore_check_constraints=ON")
+    assert db.execute("UPDATE meter SET used_percent='damaged'").rowcount == 1
+reading("bad")
 print("END done", flush=True)
 '''
 

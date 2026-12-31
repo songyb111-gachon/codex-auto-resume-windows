@@ -33,6 +33,20 @@ struct Queue {
 }
 
 impl Queue {
+    // Leave room for the three startup attempts, closing and the final event.
+    // Once a host falls behind, only its newest view of each kind matters.
+    fn push_view(&mut self, value: Value) {
+        if self.events.len() >= 48 {
+            let kind = |v: &Value| match v {
+                Value::Object(m) => m.get("kind").cloned(),
+                _ => None,
+            };
+            let incoming = kind(&value);
+            self.events.retain(|prior| kind(prior) != incoming);
+        }
+        self.events.push_back(value);
+    }
+
     fn tray_can_start(&self) -> bool {
         !self.ended && !self.closing && (!self.closed || self.attempts == 0) && self.attempts < 3
     }
@@ -45,6 +59,7 @@ impl Queue {
 pub struct Events {
     pub(crate) pending: car_surface::notice_inbox::Pending,
     pub(crate) hosted: bool,
+    pub(crate) supervised_child: bool,
     queue: Mutex<Queue>,
     ready: Condvar,
     inbox: Inbox<Notice>,
@@ -62,7 +77,56 @@ fn event<const N: usize>(kind: &str, fields: [(&str, Value); N]) -> Value {
     Value::Object(map)
 }
 
+pub(crate) struct Stops {
+    pub shared: car_platform::sync::StopEvent,
+    pub console: Option<car_platform::sync::StopEvent>,
+}
+
+impl Stops {
+    pub fn wait(&self, seconds: f64) -> bool {
+        match &self.console {
+            Some(other) => {
+                car_platform::sync::wait_any(&[self.shared.raw(), other.raw()], seconds).is_some()
+            }
+            None => self.shared.wait(seconds),
+        }
+    }
+}
+
 impl Events {
+    pub(crate) fn open_stop(
+        &self,
+        state: &str,
+    ) -> Result<Stops, car_machine::domain::errors::AdapterError> {
+        let mut stop = car_platform::sync::StopEvent::new(state)?;
+        if self.supervised_child {
+            stop.enter_supervised()?;
+        } else {
+            stop.enter()?;
+        }
+        // Replay requests made in this process before the event was ready.
+        if self.stop_asked() {
+            let _ = stop.signal();
+        }
+        // Only a host that won the watcher mutex listens for this invocation's interrupt.
+        let console = if self.hosted
+            && let Ok(run) = std::env::var(crate::cliengine::CONSOLE_RUN)
+            && run.len() == 32
+            && run.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            let target = crate::cliengine::console_target(state, &run);
+            let mut event = car_platform::sync::StopEvent::new(&target)?;
+            event.enter_supervised()?;
+            Some(event)
+        } else {
+            None
+        };
+        Ok(Stops {
+            shared: stop,
+            console,
+        })
+    }
+
     pub fn new() -> Events {
         Events::default()
     }
@@ -82,7 +146,11 @@ impl Events {
         if queue.ended {
             return;
         }
-        queue.events.push_back(value);
+        if matches!(&value, Value::Object(m) if m.get("kind") == Some(&"surfaces".into())) {
+            queue.events.push_back(value);
+        } else {
+            queue.push_view(value);
+        }
         self.ready.notify_all();
     }
 
@@ -140,6 +208,10 @@ impl Events {
         ));
         // Keep the update loop alive even if the host already replied.
         true
+    }
+
+    pub(crate) fn wants_tray(&self, hidden: bool) -> bool {
+        self.hosted && !hidden
     }
 
     pub(crate) fn tray_can_start(&self) -> bool {
@@ -203,9 +275,7 @@ impl Events {
         let mut queue = self.lock();
         if !queue.ended {
             queue.hidden = matches!(settings,Value::Object(m) if m.get("show_tray")==Some(&Value::Bool(false)));
-            queue
-                .events
-                .push_back(event("settings", [("settings", settings.clone())]));
+            queue.push_view(event("settings", [("settings", settings.clone())]));
             self.ready.notify_all();
         }
     }
@@ -273,7 +343,10 @@ impl Events {
         if queue.ended || queue.closing || queue.hidden {
             return false;
         }
-        let Some(batch) = self.inbox.take_if_fits(self.room()) else {
+        let Some(batch) = self
+            .inbox
+            .take_if_fits(self.room().min(48usize.saturating_sub(queue.events.len())))
+        else {
             return false;
         };
         for notice in batch {
@@ -295,6 +368,7 @@ impl Events {
         if queue.ended
             || queue.closing
             || queue.hidden
+            || queue.events.len() >= 48
             || self.room() == 0
             || !self.inbox.attached()
         {
@@ -431,6 +505,33 @@ mod tests {
         assert!(events.detach_cards().is_empty());
         events.end(0);
         assert!(events.posted.lock().unwrap().1.is_empty());
+    }
+
+    #[test]
+    fn foreground_tray_without_a_host_does_not_start() {
+        assert!(Events::for_host().wants_tray(false));
+        assert!(!Events::new().wants_tray(false));
+    }
+
+    #[test]
+    fn slow_host_gets_the_latest_view_and_an_end() {
+        let events = Events::for_host();
+        for i in 0..200 {
+            events.queue_settings(&Value::from(i));
+            events.queue_snapshot(i.into(), Value::Null);
+        }
+        events.end(0);
+        let queue = events.lock();
+        assert!(queue.events.len() <= 65);
+        let last = |key: &str| {
+            queue.events.iter().rev().find_map(|v| match v {
+                Value::Object(m) => m.get(key),
+                _ => None,
+            })
+        };
+        assert_eq!(last("snapshot"), Some(&199.into()));
+        assert_eq!(last("settings"), Some(&199.into()));
+        assert_eq!(last("kind"), Some(&"ended".into()));
     }
 
     #[test]

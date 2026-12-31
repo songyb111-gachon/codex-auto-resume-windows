@@ -19,6 +19,7 @@ class AdvFixbDiff(unittest.TestCase):
         got = [advfixb.split(line) for line in rust]
         self.assertEqual([label for label, _ in want], [label for label, _ in got], "the same lines, in order")
         self.assertEqual(want[-1][0] if want else None, "END", "the scenarios ran to their end")
+        self.assertTrue({"F20.follow.no-home", "F20.meter.status.bad", "F20.meter.tray.bad"} <= dict(want).keys())
         for (label, reference), (_, rust_said) in zip(want, got):
             intended.held(self, label, reference, rust_said)
 

@@ -137,10 +137,15 @@ impl AfterWork {
         if started - now >= 1. && !self.show(armed, shown_map("grace", None, Some(until)))? {
             return Ok(());
         }
+        let Some(elapsed_start) = (self.elapsed)() else {
+            return self.wait(Some(armed), Some(FAILED_LOOK), false, look);
+        };
         self.countdown = Some(Countdown {
             enabled_since,
             nonce: nonce.clone(),
-            started,
+            elapsed_start,
+            elapsed_last: elapsed_start,
+            duration: number(&grace)?,
             last_look: started,
             until,
         });

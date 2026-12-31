@@ -918147,5 +918147,78 @@
    }
   },
   "summary": "B-51. Refuse the edit, keep the display defaults and preserve the original non-object file and home-loss marker on explicit restore."
+ },
+ {
+  "id": "hunt10-12-bounded-once-open",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_watcher_loop",
+  "test": "WatchLoopDiff.test_loop_traces",
+  "cases": {
+   "once cannot open state retries": {
+    "reference": [
+     0,
+     [
+      [
+       "wait",
+       false,
+       1.0
+      ],
+      [
+       "wait",
+       false,
+       2.0
+      ],
+      [
+       "wait",
+       false,
+       4.0
+      ]
+     ]
+    ],
+    "rust": [
+     1,
+     [
+      [
+       "wait",
+       false,
+       1.0
+      ],
+      [
+       "wait",
+       false,
+       2.0
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "Hunt 10 finding 12. A one-shot command fails after three refused opens. The tag keeps waiting until a scripted stop returns success. Resident retries are unchanged."
+ },
+ {
+  "id": "F20-follow-and-meter",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F20 - advanced-reset-go-on over an unreadable state, advanced-chat-read, advanced-conversations, advanced-steer and advanced-prompt-follow where no Codex home can be named, and advanced-prompt-add naming a kept picture by a list or a dict refuse with state_unavailable or invalid_request instead of raising out of the bridge; a meter row that is no number leaves the meter out of the status and the tray (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advfixb",
+  "test": "AdvFixbDiff.test_the_audit_fixes_and_nothing_else",
+  "cases": {
+   "F20.follow.no-home": {
+    "reference": "RAISED RuntimeError",
+    "rust": "{\"done\": false, \"refusal\": \"state_unavailable\", \"generation\": 3}"
+   },
+   "F20.meter.status.bad": {
+    "reference": "RAISED TypeError",
+    "rust": "null"
+   },
+   "F20.meter.tray.bad": {
+    "reference": "RAISED TypeError",
+    "rust": "null"
+   }
+  },
+  "summary": "F20. A delivered prompt cannot be followed without a home. Status and tray omit a damaged meter reading."
  }
 ]

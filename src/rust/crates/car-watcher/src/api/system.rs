@@ -4,6 +4,7 @@ use super::*;
 
 /// The real launcher world: this process, its folder, the edition's plug, car-platform's one starter.
 pub(super) struct SystemLauncher {
+    pub(super) child: Option<(u32, f64)>,
     pub(super) here: PathBuf,
     pub(super) image: PathBuf,
     pub(super) project_root: String,
@@ -116,13 +117,7 @@ impl LauncherWorld for SystemLauncher {
         let mut store = car_store::Store::open_with(state, options).ok()?;
         let status = store.watcher_status().ok().flatten();
         store.close();
-        match status.as_ref().and_then(|row| row.get("end_mark")) {
-            Some(Value::Str(mark)) if matches!(mark.as_str(), Some("clean" | "memory_guard")) => {
-                Some(true)
-            }
-            Some(Value::Str(mark)) if mark.as_str() == Some("running") => Some(false),
-            _ => None,
-        }
+        end_mark(status.as_ref(), self.child.take())
     }
     fn probe_available(&mut self, home: &Path) -> bool {
         home_paths(home, &self.project_root).is_some()
@@ -159,6 +154,18 @@ impl LauncherWorld for SystemLauncher {
         let mut state = crate::watchloop::Loop::new();
         crate::watchloop::run(&mut app, &mut state, false, None)
     }
+    fn prepare_stop(&mut self, home: &Path) -> Option<car_platform::sync::StopEvent> {
+        let paths = home_paths(home, &self.project_root)?;
+        if App::watcher_running(&paths.state_dir) != Some(false) {
+            return None;
+        }
+        let mut stop = car_platform::sync::StopEvent::new(&paths.state_dir).ok()?;
+        stop.enter().ok()?;
+        // Publish before spawning. A concurrent stop either sees this slot or
+        // prevents the spawn at the launcher's following stop check.
+        *self.state.lock().unwrap_or_else(PoisonError::into_inner) = Some(paths.state_dir);
+        Some(stop)
+    }
     fn child_program(&self) -> Option<PathBuf> {
         self.image.is_file().then(|| self.image.clone())
     }
@@ -168,9 +175,13 @@ impl LauncherWorld for SystemLauncher {
             car_platform::spawn::Stream::Null,
             car_platform::spawn::Stream::Null,
         );
+        let before = crate::clock::wall();
         car_platform::spawn::SystemStarter
             .start_detached(&spawn, cfg!(test))
-            .map(|child| Box::new(Process(child)) as Box<dyn Child>)
+            .map(|child| {
+                self.child = Some((child.id(), before));
+                Box::new(Process(child)) as Box<dyn Child>
+            })
             .map_err(|error| python_os_error(&error))
     }
     fn relaunch(&mut self, arguments: &[String]) -> Result<(), String> {
@@ -229,5 +240,37 @@ pub(super) fn complete_untaken<T>(
                 ))
             });
         }
+    }
+}
+
+fn end_mark(status: Option<&car_machine::json::Map>, child: Option<(u32, f64)>) -> Option<bool> {
+    if let Some((pid, before)) = child {
+        let row = status?;
+        if row.get("pid") != Some(&Value::from(i64::from(pid)))
+            || !matches!(row.get("started_at"), Some(Value::Float(at)) if at.is_finite() && *at >= before && *at <= crate::clock::wall())
+        {
+            return None;
+        }
+    }
+    match status.and_then(|row| row.get("end_mark")) {
+        Some(Value::Str(mark)) if matches!(mark.as_str(), Some("clean" | "memory_guard")) => {
+            Some(true)
+        }
+        Some(Value::Str(mark)) if mark.as_str() == Some("running") => Some(false),
+        _ => None,
+    }
+}
+
+#[test]
+fn end_marks_belong_to_one_start() {
+    for mark in ["clean", "memory_guard", "running"] {
+        let mut row = car_machine::json::Map::new();
+        row.insert("pid".into(), 42.into());
+        row.insert("started_at".into(), Value::Float(100.));
+        row.insert("end_mark".into(), mark.into());
+        let judge = |pid, at| end_mark(Some(&row), Some((pid, at)));
+        assert_eq!(judge(42, 99.), Some(mark != "running"));
+        assert_eq!(judge(43, 99.), None);
+        assert_eq!(judge(42, 101.), None);
     }
 }

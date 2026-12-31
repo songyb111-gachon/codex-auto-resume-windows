@@ -602,3 +602,7 @@ fn code_after(event: &Row) -> Res<Value> {
     ]);
     Ok(Value::from(public::public_code(&moved)?))
 }
+
+#[cfg(test)]
+#[path = "receipt_chain.rs"]
+mod receipt_chain;

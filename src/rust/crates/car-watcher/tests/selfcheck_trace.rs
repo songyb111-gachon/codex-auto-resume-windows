@@ -578,6 +578,8 @@ fn observe(case: Case, steps: &'static [f64]) -> String {
     assert_eq!(state.blocked(), case == Blocked);
     trace.calls.borrow().join(" ")
 }
+#[path = "selfcheck_trace/open.rs"]
+mod open;
 #[path = "selfcheck_trace/withdrawal.rs"]
 mod withdrawal;
 const START: &str = "+mutex +stop +wake +lock log(watcher started (pid 42, state scratch)) open baseline sweep \

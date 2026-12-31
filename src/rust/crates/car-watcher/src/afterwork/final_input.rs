@@ -231,6 +231,15 @@ fn a_session_blocks_sleep_before_any_notice() {
 fn a_resume_restarts_grace() {
     check_grace("resume")
 }
+#[test]
+fn clock_forward() {
+    check_grace("forward");
+}
+#[test]
+fn clock_backward() {
+    check_grace("backward");
+}
+
 fn check_grace(case: &str) {
     let path = std::env::temp_dir().join(format!("car-grace-switch-{case}-{}", std::process::id()));
     let store = Store::open(&path, Arc::new(crate::app::Probe)).unwrap();
@@ -265,7 +274,25 @@ fn check_grace(case: &str) {
     };
 
     pc.other.set(Some(0));
-    if case == "list" {
+    if matches!(case, "forward" | "backward") {
+        let elapsed = Rc::new(Cell::new(0.));
+        let sample = elapsed.clone();
+        work.elapsed = Box::new(move || Some(sample.get()));
+        work.go(&armed, &[], 500., None, &mut look).unwrap();
+        assert!(work.counting());
+        for t in [15., 30., 45., 60., 75., 90., 105., 120.] {
+            elapsed.set(t);
+            if case == "backward" {
+                pc.active.set(true);
+                work.go(&armed, &[], 455., None, &mut look).unwrap();
+                assert!(!work.counting());
+                break;
+            }
+            let wall = 500. + t + if t > 30. { 60. } else { 0. };
+            work.go(&armed, &[], wall, None, &mut look).unwrap();
+            assert_eq!(pc.acted.get(), t >= 120., "elapsed {t}");
+        }
+    } else if case == "list" {
         let file = path.join("settings.json");
         std::fs::write(&file, b"{").unwrap();
         work.go(&armed, &[], 500., None, &mut look).unwrap();

@@ -20,15 +20,17 @@ impl Links for NoLinks {
         false
     }
 }
-struct Lock;
+struct Lock(bool);
 impl HeldLock for Lock {
     fn identity(&self) -> Option<String> {
         Some("extra".into())
     }
     fn held(&self) -> bool {
-        true
+        self.0
     }
-    fn exit(&mut self) {}
+    fn exit(&mut self) {
+        self.0 = false;
+    }
 }
 
 #[derive(Clone)]
@@ -133,7 +135,7 @@ impl HomesApp for App {
         String::new()
     }
     fn extra_home_lock(&mut self, _: &str) -> Result<Box<dyn HeldLock>, Adapter> {
-        Ok(Box::new(Lock))
+        Ok(Box::new(Lock(true)))
     }
     fn home_backend(&mut self, _: &str, _: &str) -> Res<Box<dyn HomeBackend>> {
         Ok(Box::new(HomeTransport::new(self.transport.clone(), |_| {
@@ -183,6 +185,7 @@ fn change_image(path: &str) {
 }
 
 pub(super) fn check() {
+    assert!(run("relock"));
     assert!(run("twice"), "the second image change must stop the launch");
     assert!(run("refund"));
     assert!(run("stop"));
@@ -257,6 +260,28 @@ fn run(mode: &'static str) -> bool {
     record.insert("home_key".into(), app.world.home_key.as_str().into());
     let mut homes = Homes::new();
     homes.sync(&mut app, &store).unwrap();
+    if mode == "relock" {
+        let old = homes.runs[0].lock.clone();
+        let state = |homes: &Homes, app: &App| {
+            let Value::Array(rows) = &homes.heartbeat(app) else {
+                panic!()
+            };
+            let Value::Object(row) = &rows[1] else {
+                panic!()
+            };
+            row["state"].clone()
+        };
+        assert_eq!(state(&homes, &app), "watched".into());
+        old.borrow_mut().exit();
+        let lost = state(&homes, &app);
+        app.now.set(NOW + 60.);
+        homes.sync(&mut app, &store).unwrap();
+        assert_eq!(lost, "unavailable".into());
+        assert_eq!(state(&homes, &app), "watched".into());
+        assert!(!Rc::ptr_eq(&old, &homes.runs[0].lock));
+        assert!(!old.borrow().held());
+        return homes.runs[0].lock.borrow().held();
+    }
     if mode == "twice" {
         let original = fs::metadata(&app.exe).unwrap().len();
         app.now.set(NOW + 5.);
