@@ -24,7 +24,7 @@ fn purge_remainder_checks_the_marker_type_size_and_whole_name() {
         r"config\state.v7-backup-20240229T121314Z.sqlite",
         r"config\settings.unreadable-20241231T250000Z.json",
         r"config\failure-seen.abcdefg.tmp",
-        r"config\state.sqlite.displaced-0123456789ABCDEF0123456789ABCDEF",
+        r"config\state.sqlite.displaced-0123456789abcdef0123456789abcde",
         r"config\compatibility.json.unavailable",
         r"config\.state-4294967296-1.tmp",
         r"config\usage-checks\early.notes",

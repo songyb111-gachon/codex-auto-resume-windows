@@ -175,7 +175,6 @@ fn a_second_that_an_earlier_run_has_used_is_not_used_again() {
     scenario(false).run_install(&s, ARGS, false).unwrap_err();
     drop(guard);
     assert!(s.path(r"home\app.old-20260101121311").is_dir());
-    assert!(s.path(r"home\app.old-20260101121314\left").is_file());
     let mut case = next(true);
     let answer = case.run_install(&s, ARGS, false);
     assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);

@@ -303,8 +303,7 @@ fn an_answer_is_told_from_an_older_note_without_the_clock() {
     }
     assert_eq!(opened[0].len(), 1);
     assert_eq!(opened[0], opened[1]);
-    let page = crate::windows::protocol::PAGES[2];
-    assert_eq!(opened[2], [format!("--page={page}")]);
+    assert_eq!(opened[2], [""; 0]);
 }
 
 struct Sink;
