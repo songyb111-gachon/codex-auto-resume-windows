@@ -466,8 +466,29 @@ pub fn stop_turn(
     stop_turn_on(&mut channel, thread_id, turn_id, gate, ids)
 }
 
+/// A gate that remembers whether it let the request through: from then on it may have reached the app.
+struct Passed<'a, 'b> {
+    gate: Option<&'a mut (dyn Gate + 'b)>,
+    through: bool,
+}
+
+impl Gate for Passed<'_, '_> {
+    fn enter(&mut self) -> Result<Value, GateRaised> {
+        let permitted = match &mut self.gate {
+            Some(gate) => gate.enter()?,
+            None => Value::Bool(true),
+        };
+        self.through = matches!(permitted, Value::Bool(true));
+        Ok(permitted)
+    }
+    fn exit(&mut self) -> Result<(), GateRaised> {
+        self.gate.as_mut().map_or(Ok(()), |gate| gate.exit())
+    }
+}
+
 /// `stop_turn(thread_id, turn_id, channel=channel, gate)` on a channel already open (the reference's seam): the
-/// channel is closed at the end, as the reference's `finally` closes it.
+/// channel is closed at the end, as the reference's `finally` closes it. An interrupt that was written and not answered is
+/// not known to have done nothing, whatever ended the wait.
 pub fn stop_turn_on(
     channel: &mut dyn Wire,
     thread_id: &Value,
@@ -483,7 +504,11 @@ pub fn stop_turn_on(
         let expecting = pyval::truthy(turn_id);
         let shape =
             request_shape("thread-follower-interrupt-turn", expecting).ok_or(Fail::Raised)?;
-        match request(
+        let mut gate = Passed {
+            gate,
+            through: false,
+        };
+        let done = request(
             channel,
             &client,
             "thread-follower-interrupt-turn",
@@ -491,11 +516,15 @@ pub fn stop_turn_on(
             &[("thread", thread_id.clone()), ("turn", turn_id.clone())],
             Some(&owner),
             Some(tuned().interrupt_seconds),
-            gate,
+            Some(&mut gate),
             ids,
-        ) {
+        );
+        match done {
             Ok(answer) => Ok(stopped(&answer, turn_id).as_str()),
             Err(Fail::Word(Stop::NoAnswer)) => Ok(Stop::Unconfirmed.as_str()),
+            Err(Fail::Word(Stop::Broken) | Fail::Raised) if gate.through => {
+                Ok(Stop::Unconfirmed.as_str())
+            }
             Err(other) => Err(other),
         }
     })();
@@ -619,3 +648,6 @@ pub fn steer_turn_on(
     channel.close();
     word_of(done)
 }
+
+#[cfg(test)]
+mod tests;
