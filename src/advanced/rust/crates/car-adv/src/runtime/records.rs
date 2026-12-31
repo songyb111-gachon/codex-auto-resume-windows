@@ -211,6 +211,13 @@ impl Runtime {
             }
             due.extend(found);
         }
+        // More than core takes: each answer from one place on every look, so none waits behind others that cannot go.
+        if flying.len() + due.iter().map(Vec::len).sum::<usize>() > RECORDS_LIMIT {
+            for answer in due.iter_mut().filter(|answer| !answer.is_empty()) {
+                let start = self.records_turn.get() % answer.len();
+                answer.rotate_left(start);
+            }
+        }
         let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
         let rest = due.iter().flat_map(|answer| answer.iter().skip(1)).cloned();
         let held = self.holders(&states)?;

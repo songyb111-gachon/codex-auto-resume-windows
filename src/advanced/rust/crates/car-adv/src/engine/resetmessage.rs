@@ -133,12 +133,11 @@ fn failed(error: Failed) -> Raised {
     error.raised()
 }
 
-/// What the code keeps: its turn of the waiting messages.
+/// What the code keeps.
 pub struct Inner {
     pub paths: Paths,
     bound: Option<Bound>,
     open: Opener,
-    pub turn: usize,
 }
 
 /// `ResetMessage(paths, session=None)`.
@@ -164,7 +163,6 @@ impl ResetMessage {
                 paths,
                 bound: None,
                 open,
-                turn: 0,
             })),
         }
     }
@@ -408,7 +406,7 @@ impl Inner {
         }
     }
 
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&self, view: &dyn View) -> Spoke {
         let Some(handle) = self.resets() else {
             return Ok(Said::Defer);
         };
@@ -483,11 +481,6 @@ impl Inner {
             if let Some(record) = handed(&rule).map_err(Raised::new)? {
                 waiting.push(record);
             }
-        }
-        if !waiting.is_empty() {
-            let start = (self.turn * car_policy::plug::hands::RECORDS_LIMIT) % waiting.len();
-            waiting.rotate_left(start);
-            self.turn += 1;
         }
         found.extend(waiting);
         if found.is_empty() {
