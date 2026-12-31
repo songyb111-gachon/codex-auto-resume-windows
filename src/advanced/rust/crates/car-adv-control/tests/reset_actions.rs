@@ -1,11 +1,12 @@
 //! Reset actions must use the store directly. Other cards still share the adapter above view.
 const SOURCE: &str = include_str!("../src/control/resets.rs");
+const COUNTS: &str = include_str!("../src/control/resets/counts.rs");
 
 #[test]
 fn reads_and_scheduled_adds_use_store_methods() {
     let (_, actions) = SOURCE.split_once("pub fn view(").unwrap();
-    let (first, rest) = actions.split_once("pub fn cancel(").unwrap();
-    let (_, counts) = rest.split_once("pub fn counts(").unwrap();
+    let (first, _) = actions.split_once("pub fn cancel(").unwrap();
+    let (_, counts) = COUNTS.split_once("pub fn counts(").unwrap();
     for section in [first, counts] {
         assert!(
             !section.contains("call("),
@@ -17,7 +18,7 @@ fn reads_and_scheduled_adds_use_store_methods() {
 #[test]
 fn cancellations_and_changes_use_store_methods() {
     let (_, actions) = SOURCE.split_once("pub fn cancel(").unwrap();
-    let (changes, _) = actions.split_once("pub fn counts(").unwrap();
+    let (changes, _) = actions.split_once("mod counts;").unwrap();
     assert!(
         !changes.contains("call("),
         "named dispatch in a reset action"

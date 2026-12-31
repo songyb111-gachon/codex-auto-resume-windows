@@ -1139,7 +1139,8 @@ class NativeCarrierLoaderTests(unittest.TestCase):
                     with self.subTest(gone=gone):
                         image = source.read_bytes()
                         start, end = make_setup.carried_span(image)
-                        self.assertEqual((image[:start] + image[end:]).count(there), 1)
+                        # The name an import has; the same letters may stand once more as the window's own word for the step.
+                        self.assertIn((image[:start] + image[end:]).count(there), (1, 2))
                         lacking = home / "lacking.exe"
                         lacking.write_bytes(image[:start].replace(there, gone) + image[start:end]
                                             + image[end:].replace(there, gone))

@@ -253,6 +253,7 @@
     "rust-thread: src/advanced/rust/crates/car-adv-courier/src/courier/resident.rs | follow | try_spawn_deep": "excluded: one at a time: the one before is told to stop and waited for, and one held in a read ends with that read",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/anchor.rs | finish_request | thread::spawn": "excluded: only for a program that stays alive after it was killed; it ends when Windows ends that program",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/anchor.rs | thread_begin | try_spawn_deep": "thread-check-begun",
+    "rust-thread: src/advanced/rust/crates/car-adv/src/engine/cloud.rs | started | try_spawn_deep": "not yet: nothing starts it while no Codex version is measured for cloud conversations; its own tests drive both of its bodies",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/fleet.rs | thread_spawn | try_spawn_deep": "thread-check-begun",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs | communicate | thread::spawn": "thread-child-output",
     "rust-thread: src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs | start | thread::spawn": "thread-child-output",
