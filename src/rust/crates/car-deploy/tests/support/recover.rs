@@ -184,12 +184,12 @@ fn one_run_puts_back_what_a_cut_left_and_installs() {
 fn a_refusal_after_the_put_back_leaves_the_installed_watcher_running() {
     for event in ["moved", "replaced"] {
         let s = interrupt(false, event);
-        fs::remove_file(s.path(r"payload\app\bin\CodexAutoResume.exe")).unwrap();
+        // Windows shows another account's python by its name alone, so it may be this installation's.
         let mut case = Case {
             recover: true,
             goes_on: true,
             running: 1,
-            problem: "later",
+            problem: "python",
             ..Default::default()
         };
         let answer = case.run_install(&s, flags(false), false);
