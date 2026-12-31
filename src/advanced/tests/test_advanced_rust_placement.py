@@ -161,8 +161,6 @@ PLACED = {
     # local_proof rows), a child of it (`#[path] mod localproof_view`) - beside arming, on the item the Python
     # placement gives arming.py
     "arming_localproof": POLICY, "arming_owed": POLICY,
-    # arming.rs's operations for the callers that take an answer alone
-    "arming_raising": POLICY,
     # the keys of arming's answers, which the registry's own words lend
     "arming_keys": POLICY, "arming_keys_tests": POLICY,
     "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,

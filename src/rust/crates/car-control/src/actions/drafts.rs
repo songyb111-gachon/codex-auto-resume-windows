@@ -1,5 +1,6 @@
 //! A save confirms these words for the selected home only.
 use super::*;
+use crate::error::ControlError;
 use crate::oncewords::{OnceWords, Put};
 
 /// Why the words were not written: the words' own refusal, the caller's, or a file that cannot be read.
