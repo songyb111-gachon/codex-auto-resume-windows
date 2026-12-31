@@ -13,6 +13,7 @@ use car_policy::classify::gates::{PASS, PLUGGED, Vector, gate};
 use car_policy::plug::{Alternative, Answer, DeliveryDecision, Point, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
+use crate::launches::{Held, SubmissionGuard};
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, get, row, text_of, truthy, with};
 use crate::rec::{columns, state_of};
@@ -240,7 +241,7 @@ impl Engine {
         };
         unlock();
         let response = {
-            let guard = crate::launches::SubmissionGuard::new(self, key.to_owned(), &claim, None);
+            let guard = SubmissionGuard::new(self, key.to_owned(), &claim, Held::Routed);
             let authorized = || -> Py<bool> {
                 Ok(guard.prepared()
                     && (self.home_lock)()?
@@ -256,6 +257,8 @@ impl Engine {
                     Ok(py::eq(&self.backend.app_for_thread(thread_id)?, app)
                         && pyval::is(&self.backend.loaded(thread_id, app)?, "notLoaded"))
                 };
+                let first = !matches!(guard.held.get(), Held::Opened | Held::Acted);
+                guard.held.set(if first { Held::Opened } else { Held::Acted });
                 look() == Ok(true) && authorized() == Ok(true)
             };
             let handed = message.as_ref().map(|message| {

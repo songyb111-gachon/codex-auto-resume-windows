@@ -49,13 +49,28 @@ done
     marker_presence(thread,[marker])
     home_lock
     unchanged(KEY,null)
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    projection(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
     app_identity()
     loaded(thread,"app")
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
@@ -90,7 +105,7 @@ claim.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 #1
 @0 1
 <done> raised SourceError
-@14 52
+@14 67
 
 #2
 @14 2
@@ -98,7 +113,7 @@ claim.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 plug.unloaded(holder=<"app_free" app=true> "none" app=false
 @29 1
 <loaded(thread,"app"> holder(thread
-@54 1
+@62 1
 <loaded(thread,"app"> holder(thread
 
 #3
@@ -107,7 +122,7 @@ plug.unloaded(holder=<"app_free" app=true> "none" app=false
 plug.unloaded(holder=<"app_free" app=true> "none" app=false
 @29 1
 loaded(thread,<"app"> <it>
-@54 1
+@62 1
 loaded(thread,<"app"> <it>
 
 #4
@@ -115,7 +130,7 @@ loaded(thread,<"app"> <it>
 loaded(thread,<"app"> <it>
 @29 1
 loaded(thread,<"app"> <it>
-@54 1
+@62 1
 loaded(thread,<"app"> <it>
 
 #5
@@ -123,7 +138,7 @@ loaded(thread,<"app"> <it>
 loaded(thread,<"app"> <it>
 @29 1
 @31 1
-@33 33
+@33 48
 UPDATE(KEY,{"state": "waiting_for_loaded_thread", "last_error": "loaded_recheck_failed", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
 plug.moved(waiting_for_loaded_thread)
 LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
@@ -131,14 +146,14 @@ LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
 #6
 @0 1
 <done> raised SourceError
-@15 51
+@15 66
 
 #7
-@15 43
+@15 58
 session_holder()
-@59 2
+@74 2
 GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/UNKNOWN/loaded_state_unknown)
-@63 3
+@78 3
 UPDATE(KEY,{"state": <"waiting_retry", "last_error": "notLoaded", "submitted_at": null> "waiting_for_loaded_thread", "last_error": "loaded_state_unknown"
 plug.moved(<waiting_retry> waiting_for_loaded_thread
 LOG Some("thread") <waiting_retry "notLoaded"> waiting_for_loaded_thread "loaded_state_unknown"
@@ -188,27 +203,29 @@ latest(<thread> odd
 loaded(<thread> odd
 
 #10
-@7 1
-others_in_flight(thread,<KEY> 
-@10 0
+@7 42
+others_in_flight(thread,)
+@51 5
 gone(thread)
-@12 14
-@28 33
+@57 3
+@61 2
+@65 11
 progress(thread,4,Some("turn"))
-@63 3
+@78 3
 UPDATE(<KEY,{"state": "waiting_retry", "last_error": "notLoaded", "submitted_at": null, "next_retry_at": 1790000060.0> ,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0
 plug.moved(<waiting_retry> superseded
 LOG Some("thread") <waiting_retry "notLoaded"> superseded "latest_turn_changed"
 
 #11
-@7 1
-others_in_flight(thread,<KEY> odd
-@10 0
+@7 42
+others_in_flight(thread,odd)
+@51 5
 gone(thread)
-@12 14
-@28 33
+@57 3
+@61 2
+@65 11
 progress(thread,4,Some("turn"))
-@63 3
+@78 3
 UPDATE(<KEY,{"state": "waiting_retry", "last_error": "notLoaded", "submitted_at": null, "next_retry_at": 1790000060.0> odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0
 plug.moved(<waiting_retry> superseded
 LOG Some("thread") <waiting_retry "notLoaded"> superseded "latest_turn_changed"
@@ -222,7 +239,7 @@ foreign_queued(thread,<[marker]>
 foreign_queued(thread,<[marker]> odd
 
 #14
-@63 3
+@78 3
 entered_before(KEY,submission_unknown)
 clock
 UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
@@ -231,31 +248,31 @@ LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
 
 #15
-@39 25
+@39 40
 REFUND("KEY",1790000000.0,waiting_retry,released_before_send,1790000060)
-@65 1
+@80 1
 "thread") waiting_retry <"notLoaded"> "released_before_send"
 
 #16
-@43 0
+@43 13
 gone(thread)
-@45 16
-latest(thread)
-detect()
+@57 3
+@61 2
+@65 11
 progress(thread,4,Some("turn"))
-@63 3
+@78 3
 <UPDATE(KEY,{"state": "waiting_retry", "last_error": "notLoaded", "submitted_at": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
 plug.moved(<waiting_retry> superseded
 LOG Some("thread") <waiting_retry "notLoaded"> superseded "latest_turn_changed"
 
 #17
-@43 0
+@43 13
 gone(thread)
-@45 16
-latest(thread)
-detect()
+@57 3
+@61 2
+@65 11
 progress(thread,4,Some("turn"))
-@63 3
+@78 3
 <UPDATE(KEY,{"state": "waiting_retry", "last_error": "notLoaded", "submitted_at": null, "next_retry_at": 1790000060.0},Some(1790000000.0),None> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
 plug.moved(<waiting_retry> superseded
 LOG Some("thread") <waiting_retry "notLoaded"> superseded "latest_turn_changed"
@@ -269,11 +286,27 @@ projection(<thread>
 @45 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@54 1
+@49 1
+latest(<thread> 
+@51 2
+projection(<thread> 
+marker_presence(<thread> 
+@54 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@62 2
 loaded(<thread> 
-@59 1
+latest(<thread> 
+@65 2
+projection(<thread> 
+marker_presence(<thread> 
+@68 2
+foreign_queued(<thread> 
+latest(<thread> 
+@74 1
 RESUME(<thread> 
-@65 1
+@80 1
 LOG <Some("thread")> None
 
 #19
@@ -285,11 +318,27 @@ projection(<thread>
 @45 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@54 1
+@49 1
+latest(<thread> 
+@51 2
+projection(<thread> 
+marker_presence(<thread> 
+@54 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@62 2
 loaded(<thread> 
-@59 1
+latest(<thread> 
+@65 2
+projection(<thread> 
+marker_presence(<thread> 
+@68 2
+foreign_queued(<thread> 
+latest(<thread> 
+@74 1
 RESUME(<thread> 
-@65 1
+@80 1
 LOG Some(<"thread"> <it>
 
 #20
@@ -301,37 +350,77 @@ projection(<thread> odd
 @45 2
 foreign_queued(<thread> odd
 marker_presence(<thread> odd
-@54 1
+@49 1
+latest(<thread> odd
+@51 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@54 3
+foreign_queued(<thread> odd
+latest(<thread> odd
+projection(<thread> odd
+@62 2
 loaded(<thread> odd
-@59 1
+latest(<thread> odd
+@65 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@68 2
+foreign_queued(<thread> odd
+latest(<thread> odd
+@74 1
 RESUME(<thread> odd
-@65 1
+@80 1
 LOG Some(<"thread"> <it>
 
 #21
 @45 2
 foreign_queued(thread,<[marker]> 
 marker_presence(thread,<[marker]> 
-@59 1
+@52 1
+marker_presence(thread,<[marker]> 
+@54 1
+foreign_queued(thread,<[marker]> 
+@66 1
+marker_presence(thread,<[marker]> 
+@68 1
+foreign_queued(thread,<[marker]> 
+@74 1
 (thread,Some(true) Some(<"[marker]"> ""
 
 #22
 @45 2
 foreign_queued(thread,<[marker]> 
 marker_presence(thread,<[marker]> 
-@59 1
+@52 1
+marker_presence(thread,<[marker]> 
+@54 1
+foreign_queued(thread,<[marker]> 
+@66 1
+marker_presence(thread,<[marker]> 
+@68 1
+foreign_queued(thread,<[marker]> 
+@74 1
 (thread,Some(true) Some(<"[marker]"> <it>
 
 #23
 @45 2
 foreign_queued(thread,<[marker]> odd
 marker_presence(thread,<[marker]> odd
-@59 1
+@52 1
+marker_presence(thread,<[marker]> odd
+@54 1
+foreign_queued(thread,<[marker]> odd
+@66 1
+marker_presence(thread,<[marker]> odd
+@68 1
+foreign_queued(thread,<[marker]> odd
+@74 1
 (thread,Some(true) Some(<"[marker]"> <it>
 
 #24
 @39 5
-@45 21
+@45 36
 RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
 plug.moved(cancelled)
 LOG Some("thread") cancelled "user_cancelled"
@@ -387,13 +476,28 @@ done
     marker_presence(thread,[marker])
     home_lock
     unchanged(KEY,null)
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    projection(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
     app_identity()
     loaded(thread,"app")
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
@@ -430,7 +534,7 @@ claim.category: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 later nan inf 
 #1
 @0 1
 <done> raised SourceError
-@14 55
+@14 70
 
 #2
 @14 2
@@ -438,7 +542,7 @@ claim.category: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 later nan inf 
 plug.unloaded(holder=<"app_free" app=true> "none" app=false
 @29 1
 <loaded(thread,"app"> holder(thread
-@55 1
+@63 1
 <loaded(thread,"app"> holder(thread
 
 #3
@@ -447,7 +551,7 @@ plug.unloaded(holder=<"app_free" app=true> "none" app=false
 plug.unloaded(holder=<"app_free" app=true> "none" app=false
 @29 1
 loaded(thread,<"app"> <it>
-@55 1
+@63 1
 loaded(thread,<"app"> <it>
 
 #4
@@ -455,7 +559,7 @@ loaded(thread,<"app"> <it>
 loaded(thread,<"app"> <it>
 @29 1
 loaded(thread,<"app"> <it>
-@55 1
+@63 1
 loaded(thread,<"app"> <it>
 
 #5
@@ -463,7 +567,7 @@ loaded(thread,<"app"> <it>
 loaded(thread,<"app"> <it>
 @29 1
 @31 1
-@33 36
+@33 51
 UPDATE(KEY,{"state": "waiting_for_loaded_thread", "last_error": "loaded_recheck_failed", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
 plug.moved(waiting_for_loaded_thread)
 LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
@@ -471,14 +575,14 @@ LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
 #6
 @0 1
 <done> raised SourceError
-@15 54
+@15 69
 
 #7
-@15 44
+@15 59
 session_holder()
-@60 2
+@75 2
 GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/UNKNOWN/loaded_state_unknown)
-@64 5
+@79 5
 UPDATE(KEY,{"state": "waiting_for_loaded_thread", "last_error": "loaded_state_unknown", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
 plug.moved(waiting_for_loaded_thread)
 LOG Some("thread") waiting_for_loaded_thread "loaded_state_unknown"
@@ -504,7 +608,7 @@ thread_enabled(<thread>
 latest(<thread> 
 @29 1
 loaded(<thread> 
-@67 1
+@82 1
 LOG Some(<"thread"> ""
 
 #9
@@ -528,7 +632,7 @@ thread_enabled(<thread>
 latest(<thread> 
 @29 1
 loaded(<thread> 
-@67 1
+@82 1
 LOG Some(<"thread"> <it>
 
 #10
@@ -552,31 +656,33 @@ thread_enabled(<thread> odd
 latest(<thread> odd
 @29 1
 loaded(<thread> odd
-@67 1
+@82 1
 LOG Some(<"thread"> <it>
 
 #11
-@7 1
-others_in_flight(thread,<KEY> 
-@10 0
+@7 43
+others_in_flight(thread,)
+@52 5
 gone(thread)
-@12 14
-@28 34
+@58 3
+@62 2
+@66 11
 progress(thread,4,Some("turn"))
-@64 5
+@79 5
 UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
 plug.moved(superseded)
 LOG Some("thread") superseded "latest_turn_changed"
 
 #12
-@7 1
-others_in_flight(thread,<KEY> odd
-@10 0
+@7 43
+others_in_flight(thread,odd)
+@52 5
 gone(thread)
-@12 14
-@28 34
+@58 3
+@62 2
+@66 11
 progress(thread,4,Some("turn"))
-@64 5
+@79 5
 UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None)
 plug.moved(superseded)
 LOG Some("thread") superseded "latest_turn_changed"
@@ -590,7 +696,7 @@ foreign_queued(thread,<[marker]>
 foreign_queued(thread,<[marker]> odd
 
 #15
-@64 5
+@79 5
 entered_before(KEY,submission_unknown)
 clock
 UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
@@ -599,31 +705,31 @@ LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
 
 #16
-@40 29
+@40 44
 REFUND("KEY",1790000000.0,waiting_retry,released_before_send,1790000060)
 plug.moved(waiting_retry)
 LOG Some("thread") waiting_retry "released_before_send"
 
 #17
-@44 0
+@44 13
 gone(thread)
-@46 16
-latest(thread)
-detect()
+@58 3
+@62 2
+@66 11
 progress(thread,4,Some("turn"))
-@64 5
+@79 5
 RELEASE(,superseded,latest_turn_changed,Some(1790000000.0))
 plug.moved(superseded)
 LOG Some("thread") superseded "latest_turn_changed"
 
 #18
-@44 0
+@44 13
 gone(thread)
-@46 16
-latest(thread)
-detect()
+@58 3
+@62 2
+@66 11
 progress(thread,4,Some("turn"))
-@64 5
+@79 5
 RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0))
 plug.moved(superseded)
 LOG Some("thread") superseded "latest_turn_changed"
@@ -637,13 +743,29 @@ projection(<thread>
 @46 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@55 1
+@50 1
+latest(<thread> 
+@52 2
+projection(<thread> 
+marker_presence(<thread> 
+@55 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@63 2
 loaded(<thread> 
-@60 1
+latest(<thread> 
+@66 2
+projection(<thread> 
+marker_presence(<thread> 
+@69 2
+foreign_queued(<thread> 
+latest(<thread> 
+@75 1
 RESUME(<thread> 
-@66 1
+@81 1
 LOG <Some("thread")> None
-@68 1
+@83 1
 (starting,{"thread_id": <"thread"> null
 
 #20
@@ -655,13 +777,29 @@ projection(<thread>
 @46 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@55 1
+@50 1
+latest(<thread> 
+@52 2
+projection(<thread> 
+marker_presence(<thread> 
+@55 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@63 2
 loaded(<thread> 
-@60 1
+latest(<thread> 
+@66 2
+projection(<thread> 
+marker_presence(<thread> 
+@69 2
+foreign_queued(<thread> 
+latest(<thread> 
+@75 1
 RESUME(<thread> 
-@66 1
+@81 1
 LOG <Some("thread")> None
-@68 1
+@83 1
 (starting,{"thread_id": <"thread"> <it>
 
 #21
@@ -673,13 +811,29 @@ projection(<thread>
 @46 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@55 1
+@50 1
+latest(<thread> 
+@52 2
+projection(<thread> 
+marker_presence(<thread> 
+@55 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@63 2
 loaded(<thread> 
-@60 1
+latest(<thread> 
+@66 2
+projection(<thread> 
+marker_presence(<thread> 
+@69 2
+foreign_queued(<thread> 
+latest(<thread> 
+@75 1
 RESUME(<thread> 
-@66 1
+@81 1
 LOG Some(<"thread"> <it>
-@68 1
+@83 1
 (starting,{"thread_id": <"thread"> <it>
 
 #22
@@ -691,38 +845,70 @@ projection(<thread> odd
 @46 2
 foreign_queued(<thread> odd
 marker_presence(<thread> odd
-@55 1
+@50 1
+latest(<thread> odd
+@52 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@55 3
+foreign_queued(<thread> odd
+latest(<thread> odd
+projection(<thread> odd
+@63 2
 loaded(<thread> odd
-@60 1
+latest(<thread> odd
+@66 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@69 2
+foreign_queued(<thread> odd
+latest(<thread> odd
+@75 1
 RESUME(<thread> odd
-@66 1
+@81 1
 LOG Some(<"thread"> <it>
-@68 1
+@83 1
 (starting,{"thread_id": <"thread"> <it>
 
 #23
 @46 2
 foreign_queued(thread,<[marker]> 
-marker_presence(thread,<[marker]>
+marker_presence(thread,<[marker]> 
+@53 1
+marker_presence(thread,<[marker]> 
+@55 1
+foreign_queued(thread,<[marker]> 
+@67 1
+marker_presence(thread,<[marker]> 
+@69 1
+foreign_queued(thread,<[marker]>
 
 #24
 @46 2
 foreign_queued(thread,<[marker]> odd
 marker_presence(thread,<[marker]> odd
+@53 1
+marker_presence(thread,<[marker]> odd
+@55 1
+foreign_queued(thread,<[marker]> odd
+@67 1
+marker_presence(thread,<[marker]> odd
+@69 1
+foreign_queued(thread,<[marker]> odd
 
 #25
 @40 5
-@46 23
+@46 38
 RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
 plug.moved(cancelled)
 LOG Some("thread") cancelled "user_cancelled"
 
 #26
-@68 1
+@83 1
 id": "KEY", "category": <"server_5xx"> null
 
 #27
-@68 1
+@83 1
 id": "KEY", "category": <"server_5xx"> <it>
 
 == a plugged route not started
@@ -775,13 +961,28 @@ done
     marker_presence(thread,[marker])
     home_lock
     unchanged(KEY,null)
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    projection(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
     app_identity()
     holder(thread)
+    latest(thread)
+    detect()
+    projection(thread)
+    marker_presence(thread,[marker])
     clock
+    foreign_queued(thread,[marker])
+    latest(thread)
+    home_lock
     home_lock
     guard(KEY)
     clock
@@ -815,12 +1016,12 @@ claim.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 #1
 @0 1
 <done> raised SourceError
-@14 51
+@14 66
 
 #2
 @29 1
 <holder(thread> loaded(thread,false
-@54 1
+@62 1
 <holder(thread> loaded(thread,false
 
 #3
@@ -829,19 +1030,19 @@ claim.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,true
-@54 1
+@62 1
 <holder(thread> loaded(thread,true
 
 #4
 @29 1
 <holder(thread> loaded(thread,0
-@54 1
+@62 1
 <holder(thread> loaded(thread,0
 
 #5
 @29 1
 <holder(thread> loaded(thread,-0.0
-@54 1
+@62 1
 <holder(thread> loaded(thread,-0.0
 
 #6
@@ -850,7 +1051,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,7
-@54 1
+@62 1
 <holder(thread> loaded(thread,7
 
 #7
@@ -859,7 +1060,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,-2
-@54 1
+@62 1
 <holder(thread> loaded(thread,-2
 
 #8
@@ -868,7 +1069,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,1.5
-@54 1
+@62 1
 <holder(thread> loaded(thread,1.5
 
 #9
@@ -877,7 +1078,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,1790000500.0
-@54 1
+@62 1
 <holder(thread> loaded(thread,1790000500.0
 
 #10
@@ -886,7 +1087,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 @31 1
-@33 32
+@33 47
 UPDATE(KEY,{"state": "waiting_for_loaded_thread", "last_error": "loaded_recheck_failed", "next_retry_at": 1790000060.0},Some(1790000000.0),None)
 plug.moved(waiting_for_loaded_thread)
 LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
@@ -897,7 +1098,7 @@ LOG Some("thread") waiting_for_loaded_thread "loaded_recheck_failed"
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,"inf"
-@54 1
+@62 1
 <holder(thread> loaded(thread,"inf"
 
 #12
@@ -906,13 +1107,13 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-@54 1
+@62 1
 <holder(thread> loaded(thread,10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 
 #13
 @29 1
 <holder(thread> loaded(thread,""
-@54 1
+@62 1
 <holder(thread> loaded(thread,""
 
 #14
@@ -921,7 +1122,7 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,"odd"
-@54 1
+@62 1
 <holder(thread> loaded(thread,"odd"
 
 #15
@@ -930,13 +1131,13 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,"\ud800"
-@54 1
+@62 1
 <holder(thread> loaded(thread,"\ud800"
 
 #16
 @29 1
 <holder(thread> loaded(thread,[]
-@54 1
+@62 1
 <holder(thread> loaded(thread,[]
 
 #17
@@ -945,26 +1146,26 @@ plug.unloaded(holder=<"none" app=false> "app_free" app=true
 plug.unloaded(holder=<"none" app=false> "app_free" app=true
 @29 1
 <holder(thread> loaded(thread,[1]
-@54 1
+@62 1
 <holder(thread> loaded(thread,[1]
 
 #18
 @29 1
 <holder(thread> loaded(thread,{}
-@54 1
+@62 1
 <holder(thread> loaded(thread,{}
 
 #19
 @0 1
 <done> raised SourceError
-@15 50
+@15 65
 
 #20
-@15 43
+@15 58
 app_look()
-@59 1
+@74 1
 <RESUME(thread,Some(true) Some("[marker]") Some("c48e3ce9-a372-5224-baba-4243cbf33351")> GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/WAIT/desktop_app_unavailable
-@62 3
+@77 3
 <REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> UPDATE(KEY,{"state": "waiting_for_app", "last_error": "desktop_app_unavailable", "next_retry_at": 1790000060.0},Some(1790000000.0),None
 plug.moved(<waiting_backoff> waiting_for_app
 LOG Some("thread") <waiting_backoff "released_before_send"> waiting_for_app "desktop_app_unavailable"
@@ -990,7 +1191,7 @@ thread_enabled(<thread>
 latest(<thread> 
 @29 1
 holder(<thread> 
-@64 1
+@79 1
 LOG Some(<"thread"> ""
 
 #22
@@ -1014,7 +1215,7 @@ thread_enabled(<thread>
 latest(<thread> 
 @29 1
 holder(<thread> 
-@64 1
+@79 1
 LOG Some(<"thread"> <it>
 
 #23
@@ -1038,31 +1239,33 @@ thread_enabled(<thread> odd
 latest(<thread> odd
 @29 1
 holder(<thread> odd
-@64 1
+@79 1
 LOG Some(<"thread"> <it>
 
 #24
-@7 1
-others_in_flight(thread,<KEY> 
-@10 0
+@7 42
+others_in_flight(thread,)
+@51 5
 gone(thread)
-@12 14
-@28 32
+@57 3
+@61 2
+@65 10
 progress(thread,4,Some("turn"))
-@62 3
+@77 3
 <REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> UPDATE(,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None
 plug.moved(<waiting_backoff> superseded
 LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
 
 #25
-@7 1
-others_in_flight(thread,<KEY> odd
-@10 0
+@7 42
+others_in_flight(thread,odd)
+@51 5
 gone(thread)
-@12 14
-@28 32
+@57 3
+@61 2
+@65 10
 progress(thread,4,Some("turn"))
-@62 3
+@77 3
 <REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> UPDATE(odd,{"state": "superseded", "last_error": "latest_turn_changed", "outcome_at": 1790000000.0},Some(1790000000.0),None
 plug.moved(<waiting_backoff> superseded
 LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
@@ -1076,9 +1279,9 @@ foreign_queued(thread,<[marker]>
 foreign_queued(thread,<[marker]> odd
 
 #28
-@60 0
+@75 0
 get(KEY)
-@62 3
+@77 3
 entered_before(KEY,submission_unknown)
 clock
 UPDATE(KEY,{"state": "submission_unknown", "last_error": "queue_result_unknown_do_not_resend", "next_retry_at": 1790000001.0, "outcome_at": 1790000000.0},Some(1790000000.0),None)
@@ -1087,38 +1290,38 @@ LOG Some("thread") submission_unknown "queue_result_unknown_do_not_resend"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_result_unknown_do_not_resend"})
 
 #29
-@60 0
+@75 0
 get(KEY)
-@62 1
+@77 1
 clock
 RELEASE(KEY,waiting_backoff,released_before_send,Some(1790000060.0))
 
 #30
-@39 26
+@39 41
 REFUND("KEY",1790000000.0,waiting_retry,released_before_send,1790000060)
 plug.moved(waiting_retry)
 LOG Some("thread") waiting_retry "released_before_send"
 
 #31
-@43 0
+@43 13
 gone(thread)
-@45 15
-latest(thread)
-detect()
+@57 3
+@61 2
+@65 10
 progress(thread,4,Some("turn"))
-@62 3
+@77 3
 <REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> RELEASE(,superseded,latest_turn_changed,Some(1790000000.0)
 plug.moved(<waiting_backoff> superseded
 LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
 
 #32
-@43 0
+@43 13
 gone(thread)
-@45 15
-latest(thread)
-detect()
+@57 3
+@61 2
+@65 10
 progress(thread,4,Some("turn"))
-@62 3
+@77 3
 <REFUND("KEY",1790000000.0,waiting_backoff,released_before_send,1790000060> RELEASE(odd,superseded,latest_turn_changed,Some(1790000000.0)
 plug.moved(<waiting_backoff> superseded
 LOG Some("thread") <waiting_backoff "released_before_send"> superseded "latest_turn_changed"
@@ -1132,9 +1335,25 @@ projection(<thread>
 @45 2
 foreign_queued(<thread> 
 marker_presence(<thread> 
-@54 1
+@49 1
+latest(<thread> 
+@51 2
+projection(<thread> 
+marker_presence(<thread> 
+@54 3
+foreign_queued(<thread> 
+latest(<thread> 
+projection(<thread> 
+@62 2
 holder(<thread> 
-@59 1
+latest(<thread> 
+@65 2
+projection(<thread> 
+marker_presence(<thread> 
+@68 2
+foreign_queued(<thread> 
+latest(<thread> 
+@74 1
 RESUME(<thread>
 
 #34
@@ -1146,45 +1365,85 @@ projection(<thread> odd
 @45 2
 foreign_queued(<thread> odd
 marker_presence(<thread> odd
-@54 1
+@49 1
+latest(<thread> odd
+@51 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@54 3
+foreign_queued(<thread> odd
+latest(<thread> odd
+projection(<thread> odd
+@62 2
 holder(<thread> odd
-@59 1
+latest(<thread> odd
+@65 2
+projection(<thread> odd
+marker_presence(<thread> odd
+@68 2
+foreign_queued(<thread> odd
+latest(<thread> odd
+@74 1
 RESUME(<thread> odd
 
 #35
 @45 2
 foreign_queued(thread,<[marker]> 
 marker_presence(thread,<[marker]> 
-@59 1
+@52 1
+marker_presence(thread,<[marker]> 
+@54 1
+foreign_queued(thread,<[marker]> 
+@66 1
+marker_presence(thread,<[marker]> 
+@68 1
+foreign_queued(thread,<[marker]> 
+@74 1
 (thread,Some(true) Some(<"[marker]"> ""
 
 #36
 @45 2
 foreign_queued(thread,<[marker]> 
 marker_presence(thread,<[marker]> 
-@59 1
+@52 1
+marker_presence(thread,<[marker]> 
+@54 1
+foreign_queued(thread,<[marker]> 
+@66 1
+marker_presence(thread,<[marker]> 
+@68 1
+foreign_queued(thread,<[marker]> 
+@74 1
 (thread,Some(true) Some(<"[marker]"> <it>
 
 #37
 @45 2
 foreign_queued(thread,<[marker]> odd
 marker_presence(thread,<[marker]> odd
-@59 1
+@52 1
+marker_presence(thread,<[marker]> odd
+@54 1
+foreign_queued(thread,<[marker]> odd
+@66 1
+marker_presence(thread,<[marker]> odd
+@68 1
+foreign_queued(thread,<[marker]> odd
+@74 1
 (thread,Some(true) Some(<"[marker]"> <it>
 
 #38
 @39 5
-@45 20
+@45 35
 RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
 plug.moved(cancelled)
 LOG Some("thread") cancelled "user_cancelled"
 
 #39
-@62 1
+@77 1
 REFUND("KEY",<1790000000.0> null
 
 #40
-@62 1
+@77 1
 REFUND("KEY",<1790000000.0> <it>
 
 == queued for when it is opened

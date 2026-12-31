@@ -17,7 +17,7 @@ use car_policy::classify::gates::{
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
 use crate::lags::available;
-use crate::launches::SubmissionGuard;
+use crate::launches::{Held, SubmissionGuard};
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, WRONG_KIND, field, get, truthy};
 use crate::rec::columns;
@@ -640,8 +640,8 @@ impl Engine {
         }
         drop(held);
         let response = {
-            let app = route.is_none().then_some(app);
-            let guard = SubmissionGuard::new(self, key, &claim, app);
+            let held = route.map_or(Held::Loaded(app), |_| Held::Routed);
+            let guard = SubmissionGuard::new(self, key, &claim, held);
             let words = Str::from(words.as_str());
             let sent = car_scheduler::caught(|| match &sender {
                 Sender::Backend => self.backend.send(&claimed_thread, &words, &guard),

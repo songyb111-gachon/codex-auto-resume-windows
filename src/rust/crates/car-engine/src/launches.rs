@@ -52,6 +52,20 @@ pub type TryOpener = Opener<Fault>;
 pub type Call<E = &'static str> = Box<dyn FnOnce(&dyn LaunchGuard) -> Result<Value, E> + Send>;
 pub type TryCall = Call<Fault>;
 
+/// Where the conversation stands when a send looks at it for the last time.
+#[derive(Clone, Copy)]
+pub(crate) enum Held<'a> {
+    /// This app holds it.
+    Loaded(&'a Value),
+    /// The app does not hold it. A route asks for the holder itself, and the conversation gets the same look.
+    Routed,
+    /// The route has opened it, and what it wrote by that may not be in the history yet: the newest turn, the proofs and
+    /// the queue still tell of a person.
+    Opened,
+    /// The route has acted and asks once more: what it did itself is in the history by then.
+    Acted,
+}
+
 /// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
 /// quiet hours inside it (`Engine::launch_now`).
 pub struct SubmissionGuard<'a> {
@@ -60,7 +74,7 @@ pub struct SubmissionGuard<'a> {
     usage: LaunchUsage,
     local_refusal: std::cell::Cell<bool>,
     claim: &'a Map,
-    app: Option<&'a Value>,
+    pub(crate) held: std::cell::Cell<Held<'a>>,
 }
 
 impl<'a> SubmissionGuard<'a> {
@@ -68,13 +82,13 @@ impl<'a> SubmissionGuard<'a> {
         engine: &'a Engine,
         key: String,
         claim: &'a Map,
-        app: Option<&'a Value>,
+        held: Held<'a>,
     ) -> Self {
         Self {
             engine,
             key,
             claim,
-            app,
+            held: held.into(),
             usage: Default::default(),
             local_refusal: Default::default(),
         }
@@ -151,7 +165,7 @@ impl Engine {
     pub(crate) fn launch_current(
         &self,
         claim: &Map,
-        app: Option<&Value>,
+        held: Held<'_>,
         proof: &str,
         mut valid: impl FnMut(&Map) -> bool,
         refresh: impl FnOnce() -> bool,
@@ -159,9 +173,7 @@ impl Engine {
         use crate::py::eq;
         let claim = columns(claim);
         let (thread, marker) = (claim.thread_id().or_empty(), claim.marker().or_empty());
-        // An unloaded route has its own holder predicate. Its conversation
-        // still needs the same independent check after opening.
-        if let Some(app) = app
+        if let Held::Loaded(app) = held
             && (!self
                 .backend
                 .try_app_for_thread(thread)
@@ -185,9 +197,10 @@ impl Engine {
             }
             return clear && (self.home_lock)() == Ok(true);
         }
-        if app.is_none() {
+        if matches!(held, Held::Acted) {
             return refresh();
         }
+        let opened = matches!(held, Held::Opened);
         self.source.discard_snapshot(thread);
         let Ok(Some(latest)) = self.source.try_latest(thread) else {
             return false;
@@ -204,13 +217,13 @@ impl Engine {
                 .is_ok_and(|seen| !self.stands(seen.as_ref().to_row()))
         };
         let absent = || clear(proof) && (marker == proof || clear(marker));
-        if !projection.fresh_for_launch() || !absent() || !refresh() {
+        if !(opened || projection.fresh_for_launch()) || !absent() || !refresh() {
             return false;
         }
         self.source.try_foreign_queued(thread, proof) == Ok(0)
             // A queued message can become the latest turn while we inspect the queue.
             && self.source.try_latest(thread) == Ok(Some(latest))
-            && self.source.try_projection(thread) == Ok(projection)
+            && (opened || self.source.try_projection(thread) == Ok(projection))
             // A switch during file reads needs the witnessed path next time.
             && !self.documented_reads()
             && (self.home_lock)() == Ok(true)
@@ -221,7 +234,7 @@ impl LaunchGuard for SubmissionGuard<'_> {
     fn prepared(&self) -> bool {
         let ready = self.engine.launch_current(
             self.claim,
-            self.app,
+            self.held.get(),
             &self.engine.proof(self.claim),
             |latest| self.engine.valid_latest(self.claim, latest.clone()) == Ok(true),
             || self.usage.refresh(self.engine),

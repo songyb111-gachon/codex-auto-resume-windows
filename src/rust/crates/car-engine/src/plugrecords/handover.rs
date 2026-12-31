@@ -44,7 +44,7 @@ impl LaunchGuard for RecordGuard<'_> {
         self.idle.set(None);
         self.engine.launch_current(
             self.record,
-            Some(self.app),
+            crate::launches::Held::Loaded(self.app),
             &proof,
             |latest| {
                 if self.check_age.get() {
