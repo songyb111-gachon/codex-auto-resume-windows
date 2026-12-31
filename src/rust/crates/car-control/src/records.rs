@@ -30,6 +30,11 @@ const REASON_UNCHANGED: &[&str] = &[
     "rescan_rechecked",
     "rescan_unresolved",
     "rescan_changed",
+    "postponed",
+    "unpostponed",
+    "held",
+    "hold_released",
+    "usage_checked",
 ];
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
