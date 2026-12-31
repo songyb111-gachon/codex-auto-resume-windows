@@ -341,7 +341,6 @@ pub(super) fn withdraw_checked<H: Host>(
     mut dispatch: Dispatch<'_>,
 ) -> Result<(), Fault> {
     let (shown, reason) = (reason.to_owned(), stored_reason(reason)); // v0.6.16-beta.4 (tosession.py)
-    let now = host.clock();
     let (thread, marker) = (thread_of(row), host.proof(row));
     let key = key_of(row);
     let Some((results, current)) = deleting(host, &key, &mut dispatch, |host| {
@@ -373,6 +372,8 @@ pub(super) fn withdraw_checked<H: Host>(
         let Target::Row(queue_id) = targets[0] else {
             return Ok(()); // only a named row can have been deleted
         };
+        // The whole observation time runs from here: the delete itself may have taken a good part of it.
+        let now = host.clock();
         let changes = row_of(vec![
             ("state", Value::from("withdrawn_unconfirmed")),
             ("withdraw_reason", Value::from(reason.as_str())),
@@ -438,6 +439,7 @@ pub(super) fn withdraw_checked<H: Host>(
         return remaining.map(|_| ()).map_err(Fault::from_class);
     }
     // Gone, but not by our hand: dispatched, or removed in Codex.
+    let now = host.clock();
     let changes = row_of(vec![
         ("state", Value::from("withdrawn_unconfirmed")),
         ("withdraw_reason", Value::from(reason.as_str())),

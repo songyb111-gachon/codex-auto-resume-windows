@@ -65,10 +65,10 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@22 1
 get()
 DELETE_QUEUE(thread,queue)
 get()
+@22 1
 UPDATE(,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "superseded"
 
@@ -83,10 +83,10 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@22 1
 get(odd)
 DELETE_QUEUE(thread,queue)
 get(odd)
+@22 1
 UPDATE(odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "superseded"
 
@@ -165,11 +165,11 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #15
-@19 1
-@21 2
+@19 2
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "expired"
 
@@ -178,29 +178,29 @@ LOG Some("thread") withdrawn_unconfirmed "expired"
 LOG Some("thread") reconciliation_unavailable null
 
 #17
-@10 6
-@17 6
+@10 11
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
 #18
-@12 4
-@17 6
+@12 9
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "paused"
 
 #19
-@12 4
-@17 6
+@12 9
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "observe_only"
 
@@ -220,11 +220,11 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 LOG Some("thread") reconciliation_unavailable null
 
 #24
-@14 2
-@17 6
+@14 7
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
 
@@ -297,12 +297,12 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@24 2
 get()
 DELETE_QUEUE(thread,queue)
 get()
-UPDATE(,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "superseded"
+@24 2
+UPDATE(<KEY,{"state": "queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> ,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "superseded"
 
 #2
 @3 1
@@ -315,12 +315,12 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@24 2
 get(odd)
 DELETE_QUEUE(thread,queue)
 get(odd)
-UPDATE(odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "superseded"
+@24 2
+UPDATE(<KEY,{"state": "queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "superseded"
 
 #3
 @5 2
@@ -418,11 +418,11 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #16
-@19 1
-@21 5
-<clock> get(KEY)
-<clock> DELETE_QUEUE(thread,queue)
-<clock> get(KEY)
+@19 4
+get(KEY)
+DELETE_QUEUE(thread,queue)
+get(KEY)
+@24 2
 UPDATE(KEY,{"state": <"queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
 LOG Some("thread") <queued null> withdrawn_unconfirmed "expired"
 
@@ -447,31 +447,31 @@ UPDATE(KEY,{"state": "queued", "last_error": null, "recovery_client_id": "client
 UPDATE(KEY,{"state": "queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000500.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
 
 #22
-@10 6
-@17 9
+@10 13
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "cancel"
+@24 2
+UPDATE(KEY,{"state": <"queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "cancel"
 
 #23
-@12 4
-@17 9
+@12 11
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "paused"
+@24 2
+UPDATE(KEY,{"state": <"queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "paused"
 
 #24
-@12 4
-@17 9
+@12 11
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "observe_only"
+@24 2
+UPDATE(KEY,{"state": <"queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "observe_only"
 
 #25
 @8 2
@@ -489,13 +489,13 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 LOG Some("thread") reconciliation_unavailable null
 
 #29
-@14 2
-@17 9
+@14 9
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
+@24 2
+UPDATE(KEY,{"state": <"queued", "last_error": null, "recovery_client_id": "client", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted")> "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+LOG Some("thread") <queued null> withdrawn_unconfirmed "user_queued_input"
 
 == while a turn is unknown
 done
@@ -636,30 +636,30 @@ LOG Some("thread") reconciliation_unavailable null
 
 #16
 @10 4
-@15 2
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "cancel"
+@15 2
+<app_identity(> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+<loaded(thread,"app")> LOG Some("thread") withdrawn_unconfirmed "cancel"
 
 #17
 @12 2
-@15 2
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "paused"
+@15 2
+<app_identity(> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+<loaded(thread,"app")> LOG Some("thread") withdrawn_unconfirmed "paused"
 
 #18
 @12 2
-@15 2
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "observe_only"
+@15 2
+<app_identity(> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+<loaded(thread,"app")> LOG Some("thread") withdrawn_unconfirmed "observe_only"
 
 #19
 @8 2
@@ -670,10 +670,10 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 
 #21
 @17 0
-clock
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "expired"
 
@@ -682,12 +682,13 @@ LOG Some("thread") withdrawn_unconfirmed "expired"
 LOG Some("thread") reconciliation_unavailable null
 
 #23
-@15 2
+@14 0
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
+@15 2
+<app_identity(> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4
+<loaded(thread,"app")> LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
 
 == behind a person's turn
 done
@@ -703,10 +704,10 @@ done
     thread_enabled(thread)
     settings()
     later_turns(thread,4,Some("turn"),[marker])
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded_by_user", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded_by_user", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "superseded_by_user"
 
@@ -745,10 +746,11 @@ deleted: #42 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@14 1
+@13 1
 get(<KEY> 
-@16 2
+@15 1
 get(<KEY> 
+@17 1
 UPDATE(<KEY>
 
 #2
@@ -756,10 +758,11 @@ UPDATE(<KEY>
 get(<KEY> odd
 @8 1
 UPDATE(<KEY> odd
-@14 1
+@13 1
 get(<KEY> odd
-@16 2
+@15 1
 get(<KEY> odd
+@17 1
 UPDATE(<KEY> odd
 
 #3
@@ -770,7 +773,7 @@ queued_rows(<thread>
 thread_enabled(<thread> 
 @12 1
 later_turns(<thread> 
-@15 1
+@14 1
 DELETE_QUEUE(<thread> 
 @18 1
 LOG Some(<"thread"> ""
@@ -783,9 +786,9 @@ queued_rows(<thread>
 thread_enabled(<thread> 
 @12 1
 later_turns(<thread> 
-@15 1
+@14 1
 DELETE_QUEUE(<thread> 
-@17 2
+@16 3
 
 #5
 @5 2
@@ -795,7 +798,7 @@ queued_rows(<thread>
 thread_enabled(<thread> 
 @12 1
 later_turns(<thread> 
-@15 1
+@14 1
 DELETE_QUEUE(<thread> 
 @18 1
 LOG Some(<"thread"> <it>
@@ -808,7 +811,7 @@ queued_rows(<thread> odd
 thread_enabled(<thread> odd
 @12 1
 later_turns(<thread> odd
-@15 1
+@14 1
 DELETE_QUEUE(<thread> odd
 @18 1
 LOG Some(<"thread"> <it>
@@ -845,7 +848,7 @@ marker_rows(thread,<[marker]>
 queued_rows(thread,<[marker]> 
 @12 1
 s(thread,4,Some("turn"),<[marker]> 
-@17 2
+@16 3
 
 #14
 @5 2
@@ -863,7 +866,7 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #17
-@17 2
+@16 3
 
 #18
 @10 3
@@ -872,7 +875,7 @@ ed", "withdraw_reason": <"superseded_by_user", "withdrawn_at": 1790000000.0, "wi
 ) withdrawn_unconfirmed <"superseded_by_user"> "cancel"
 
 #19
-@14 0
+@13 0
 clock
 
 #20
@@ -889,19 +892,19 @@ ed", "withdraw_reason": <"superseded_by_user", "withdrawn_at": 1790000000.0, "wi
 
 #22
 @8 2
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #23
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -909,10 +912,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #24
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -920,10 +923,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -931,10 +934,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -942,10 +945,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -953,10 +956,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #28
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -964,10 +967,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #29
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -975,10 +978,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -986,10 +989,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -997,10 +1000,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1008,10 +1011,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1019,7 +1022,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #34
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
+@14 1
 DELETE_QUEUE(thread,<queue> 
 @17 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1027,7 +1030,7 @@ ted": true, "queue_id": <"queue"> <it>
 #35
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
+@14 1
 DELETE_QUEUE(thread,<queue> odd
 @17 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1035,10 +1038,10 @@ ted": true, "queue_id": <"queue"> <it>
 #36
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1046,10 +1049,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #37
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1057,10 +1060,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #38
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1068,27 +1071,27 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #39
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #40
-@15 1
-@17 2
+@14 1
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #41
-@13 0
+@13 3
 foreign_queued(thread,[marker])
-@14 5
+@17 2
 app_identity()
 loaded(thread,"app")
 projection(thread)
@@ -1097,9 +1100,9 @@ clock
 UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #42
-@17 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1124,10 +1127,10 @@ done
     clock
     app_identity()
     loaded(thread,"app")
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "expired"
 
@@ -1169,14 +1172,14 @@ UPDATE(<KEY>
 @16 0
 gone(thread)
 projection(thread)
-@17 2
+@17 3
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@20 1
+get()
+@21 1
 get(<KEY> 
-@22 3
-get(<KEY> 
+@23 2
 UPDATE(<KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> ,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded"
 ) withdrawn_unconfirmed <"expired"> "superseded"
 
@@ -1188,14 +1191,14 @@ UPDATE(<KEY> odd
 @16 0
 gone(thread)
 projection(thread)
-@17 2
+@17 3
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@20 1
+get(odd)
+@21 1
 get(<KEY> odd
-@22 3
-get(<KEY> odd
+@23 2
 UPDATE(<KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded"
 ) withdrawn_unconfirmed <"expired"> "superseded"
 
@@ -1211,7 +1214,7 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
 @24 1
 LOG Some(<"thread"> ""
@@ -1228,9 +1231,9 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
-@23 2
+@22 3
 
 #5
 @5 2
@@ -1244,7 +1247,7 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
 @24 1
 LOG Some(<"thread"> <it>
@@ -1261,7 +1264,7 @@ foreign_queued(<thread> odd
 latest(<thread> odd
 @18 1
 loaded(<thread> odd
-@21 1
+@20 1
 DELETE_QUEUE(<thread> odd
 @24 1
 LOG Some(<"thread"> <it>
@@ -1300,7 +1303,7 @@ queued_rows(thread,<[marker]>
 @12 2
 s(thread,4,Some("turn"),<[marker]> 
 foreign_queued(thread,<[marker]> 
-@23 2
+@22 3
 
 #14
 @5 2
@@ -1319,59 +1322,56 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #17
-@19 0
+@19 3
 projection(thread)
-@20 5
-clock
-UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
+@23 2
+<UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)> clock
+<LOG Some("thread") withdrawn_unconfirmed "expired"> UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #18
 @19 6
 LOG Some("thread") reconciliation_unavailable null
 
 #19
-@10 6
-@17 3
+@10 9
 @23 2
 ed", "withdraw_reason": <"expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel"
 ) withdrawn_unconfirmed <"expired"> "cancel"
 
 #20
-@23 2
+@22 3
 
 #21
-@20 0
+@19 0
 clock
 
 #22
-@12 4
-@17 3
+@12 7
 @23 2
 ed", "withdraw_reason": <"expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused"
 ) withdrawn_unconfirmed <"expired"> "paused"
 
 #23
-@12 4
-@17 3
+@12 7
 @23 2
 ed", "withdraw_reason": <"expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only"
 ) withdrawn_unconfirmed <"expired"> "observe_only"
 
 #24
 @8 2
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1379,10 +1379,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1390,10 +1390,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1401,10 +1401,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #28
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1412,10 +1412,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #29
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1423,10 +1423,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1434,10 +1434,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1445,10 +1445,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1456,10 +1456,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1467,10 +1467,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #34
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1478,10 +1478,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #35
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1489,7 +1489,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #36
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
+@20 1
 DELETE_QUEUE(thread,<queue> 
 @23 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1497,7 +1497,7 @@ ted": true, "queue_id": <"queue"> <it>
 #37
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
+@20 1
 DELETE_QUEUE(thread,<queue> odd
 @23 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1505,10 +1505,10 @@ ted": true, "queue_id": <"queue"> <it>
 #38
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1516,10 +1516,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #39
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1527,10 +1527,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #40
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1538,19 +1538,19 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #41
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #42
-@21 1
-@23 2
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1560,16 +1560,15 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 LOG Some("thread") reconciliation_unavailable null
 
 #44
-@14 2
-@17 3
+@14 5
 @23 2
 ed", "withdraw_reason": <"expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"> "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input"
 ) withdrawn_unconfirmed <"expired"> "user_queued_input"
 
 #45
-@23 2
+@22 0
 queued_rows(thread,[marker])
-clock
+@23 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1586,10 +1585,10 @@ done
     clock
     thread_enabled(thread)
     settings()
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "paused"
 
@@ -1626,19 +1625,21 @@ deleted: #38 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 #1
 @3 1
 get(<KEY> 
-@12 1
+@11 1
 get(<KEY> 
-@14 2
+@13 1
 get(<KEY> 
+@15 1
 UPDATE(<KEY>
 
 #2
 @3 1
 get(<KEY> odd
-@12 1
+@11 1
 get(<KEY> odd
-@14 2
+@13 1
 get(<KEY> odd
+@15 1
 UPDATE(<KEY> odd
 
 #3
@@ -1648,7 +1649,7 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
 @16 1
 LOG Some(<"thread"> ""
@@ -1660,9 +1661,9 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 2
+@14 3
 
 #5
 @5 3
@@ -1671,7 +1672,7 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
 @16 1
 LOG Some(<"thread"> <it>
@@ -1683,7 +1684,7 @@ queue_row(<thread> odd
 queued_rows(<thread> odd
 @9 1
 thread_enabled(<thread> odd
-@13 1
+@12 1
 DELETE_QUEUE(<thread> odd
 @16 1
 LOG Some(<"thread"> <it>
@@ -1702,7 +1703,7 @@ queued_rows(thread,<[marker]>
 marker_rows(thread,<[marker]> 
 queue_row(thread,queue,<[marker]> 
 queued_rows(thread,<[marker]> 
-@15 2
+@14 3
 
 #10
 @5 3
@@ -1728,7 +1729,7 @@ UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 
 #14
-@15 2
+@14 3
 
 #15
 @9 2
@@ -1737,16 +1738,16 @@ ed", "withdraw_reason": <"paused", "withdrawn_at": 1790000000.0, "withdraw_delet
 ) withdrawn_unconfirmed <"paused"> "cancel"
 
 #16
-@12 0
+@11 0
 clock
 
 #17
-@11 0
+@11 3
 later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
 latest(thread)
 detect()
-@12 5
+@15 2
 app_identity()
 loaded(thread,"app")
 projection(thread)
@@ -1763,10 +1764,10 @@ ed", "withdraw_reason": <"paused", "withdrawn_at": 1790000000.0, "withdraw_delet
 @9 0
 UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1775,10 +1776,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1787,10 +1788,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1799,10 +1800,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1811,10 +1812,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1823,10 +1824,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1835,10 +1836,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1847,10 +1848,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1859,10 +1860,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1871,10 +1872,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1883,10 +1884,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1895,10 +1896,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1907,7 +1908,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": ""},Some(1790000000.0),None)
 clock
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> 
 @15 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1916,7 +1917,7 @@ ted": true, "queue_id": <"queue"> <it>
 @9 0
 UPDATE(KEY,{"queue_id": "odd"},Some(1790000000.0),None)
 clock
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> odd
 @15 1
 ted": true, "queue_id": <"queue"> <it>
@@ -1925,10 +1926,10 @@ ted": true, "queue_id": <"queue"> <it>
 @9 0
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1937,10 +1938,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1949,10 +1950,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -1961,25 +1962,25 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #37
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #38
-@15 2
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 == resent, while observing
@@ -1995,11 +1996,11 @@ done
     clock
     thread_enabled(thread)
     settings()
-    clock
     get(KEY)
     queued_rows(thread,[marker])
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "observe_only_unknown"
 
@@ -2038,10 +2039,11 @@ deleted: #41 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@13 1
+@12 1
 get(<KEY> 
-@16 2
+@15 1
 get(<KEY> 
+@17 1
 UPDATE(<KEY>
 
 #2
@@ -2049,10 +2051,11 @@ UPDATE(<KEY>
 get(<KEY> odd
 @8 1
 UPDATE(<KEY> odd
-@13 1
+@12 1
 get(<KEY> odd
-@16 2
+@15 1
 get(<KEY> odd
+@17 1
 UPDATE(<KEY> odd
 
 #3
@@ -2061,7 +2064,7 @@ marker_rows(<thread>
 queued_rows(<thread> 
 @10 1
 thread_enabled(<thread> 
-@14 2
+@13 2
 queued_rows(<thread> 
 DELETE_QUEUE(<thread> 
 @18 1
@@ -2073,10 +2076,10 @@ marker_rows(<thread>
 queued_rows(<thread> 
 @10 1
 thread_enabled(<thread> 
-@14 2
+@13 2
 queued_rows(<thread> 
 DELETE_QUEUE(<thread> 
-@17 2
+@16 3
 
 #5
 @5 2
@@ -2084,7 +2087,7 @@ marker_rows(<thread>
 queued_rows(<thread> 
 @10 1
 thread_enabled(<thread> 
-@14 2
+@13 2
 queued_rows(<thread> 
 DELETE_QUEUE(<thread> 
 @18 1
@@ -2096,7 +2099,7 @@ marker_rows(<thread> odd
 queued_rows(<thread> odd
 @10 1
 thread_enabled(<thread> odd
-@14 2
+@13 2
 queued_rows(<thread> odd
 DELETE_QUEUE(<thread> odd
 @18 1
@@ -2109,22 +2112,22 @@ LOG Some(<"thread"> <it>
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 1
+@13 1
 queued_rows(thread,<[marker]>
 
 #9
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 1
+@13 1
 queued_rows(thread,<[marker]> 
-@17 2
+@16 3
 
 #10
 @5 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
-@14 1
+@13 1
 queued_rows(thread,<[marker]> odd
 
 #11
@@ -2136,16 +2139,16 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #13
-@17 2
+@16 3
 
 #14
-@14 1
+@13 1
 @17 2
 ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown"> "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only"
 ) withdrawn_unconfirmed <"observe_only_unknown"> "observe_only"
 
 #15
-@14 1
+@13 1
 thread_enabled(thread)
 settings()
 @17 2
@@ -2159,7 +2162,7 @@ ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "
 ) withdrawn_unconfirmed <"observe_only_unknown"> "cancel"
 
 #17
-@13 0
+@12 0
 clock
 
 #18
@@ -2168,34 +2171,34 @@ ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "
 ) withdrawn_unconfirmed <"observe_only_unknown"> "paused_unknown"
 
 #19
-@12 0
-later_turns(thread,4,Some("turn"),[marker])
-foreign_queued(thread,[marker])
-latest(thread)
-detect()
-@13 6
-<get(KEY> app_identity(
-<queued_rows(thread,[marker]> loaded(thread,"app"
-<DELETE_QUEUE(thread,queue> projection(thread
-<get(KEY)> clock
-<UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)> clock
-<LOG Some("thread") withdrawn_unconfirmed "observe_only_unknown"> UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
+@12 4
+<get(KEY> later_turns(thread,4,Some("turn"),[marker]
+<queued_rows(thread> foreign_queued(thread
+<DELETE_QUEUE(thread,queue> latest(thread
+<get(KEY> detect(
+@17 2
+app_identity()
+loaded(thread,"app")
+projection(thread)
+clock
+clock
+UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #20
 @8 2
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #21
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2203,10 +2206,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #22
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2214,10 +2217,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #23
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2225,10 +2228,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #24
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2236,10 +2239,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2247,10 +2250,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2258,10 +2261,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2269,10 +2272,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #28
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2280,10 +2283,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #29
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2291,10 +2294,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2302,10 +2305,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2313,7 +2316,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
+@14 1
 DELETE_QUEUE(thread,<queue> 
 @17 1
 ted": true, "queue_id": <"queue"> <it>
@@ -2321,7 +2324,7 @@ ted": true, "queue_id": <"queue"> <it>
 #33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@15 1
+@14 1
 DELETE_QUEUE(thread,<queue> odd
 @17 1
 ted": true, "queue_id": <"queue"> <it>
@@ -2329,10 +2332,10 @@ ted": true, "queue_id": <"queue"> <it>
 #34
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2340,10 +2343,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #35
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2351,10 +2354,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #36
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2362,16 +2365,16 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #37
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #38
-@15 0
+@14 0
 thread_enabled(thread)
 settings()
 
@@ -2382,18 +2385,18 @@ UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome
 LOG Some("thread") handed_over "queued_item_edited"
 
 #40
-@14 2
-@17 2
+@13 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #41
-@17 2
+@16 0
 queued_rows(thread,[marker])
-clock
+@17 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2410,10 +2413,10 @@ done
     clock
     thread_enabled(thread)
     settings()
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "paused_unknown"
 
@@ -2450,19 +2453,21 @@ deleted: #39 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 #1
 @3 1
 get(<KEY> 
-@12 1
+@11 1
 get(<KEY> 
-@14 2
+@13 1
 get(<KEY> 
+@15 1
 UPDATE(<KEY>
 
 #2
 @3 1
 get(<KEY> odd
-@12 1
+@11 1
 get(<KEY> odd
-@14 2
+@13 1
 get(<KEY> odd
+@15 1
 UPDATE(<KEY> odd
 
 #3
@@ -2472,7 +2477,7 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
 @16 1
 LOG Some(<"thread"> ""
@@ -2484,9 +2489,9 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 2
+@14 3
 
 #5
 @5 3
@@ -2495,7 +2500,7 @@ queue_row(<thread>
 queued_rows(<thread> 
 @9 1
 thread_enabled(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
 @16 1
 LOG Some(<"thread"> <it>
@@ -2507,7 +2512,7 @@ queue_row(<thread> odd
 queued_rows(<thread> odd
 @9 1
 thread_enabled(<thread> odd
-@13 1
+@12 1
 DELETE_QUEUE(<thread> odd
 @16 1
 LOG Some(<"thread"> <it>
@@ -2526,7 +2531,7 @@ queued_rows(thread,<[marker]>
 marker_rows(thread,<[marker]> 
 queue_row(thread,queue,<[marker]> 
 queued_rows(thread,<[marker]> 
-@15 2
+@14 3
 
 #10
 @5 3
@@ -2560,7 +2565,7 @@ UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 
 #15
-@15 2
+@14 3
 
 #16
 @9 2
@@ -2569,7 +2574,7 @@ ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdr
 ) withdrawn_unconfirmed <"paused_unknown"> "cancel"
 
 #17
-@12 0
+@11 0
 clock
 
 #18
@@ -2578,10 +2583,9 @@ later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
 latest(thread)
 detect()
-@12 0
+clock
 app_identity()
 loaded(thread,"app")
-clock
 @15 2
 ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"> "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired"
 ) withdrawn_unconfirmed <"paused_unknown"> "expired"
@@ -2595,10 +2599,10 @@ ed", "withdraw_reason": <"paused_unknown", "withdrawn_at": 1790000000.0, "withdr
 @9 0
 UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2607,10 +2611,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2619,10 +2623,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2631,10 +2635,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2643,10 +2647,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2655,10 +2659,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2667,10 +2671,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2679,10 +2683,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2691,10 +2695,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2703,10 +2707,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2715,10 +2719,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2727,10 +2731,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2739,7 +2743,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": ""},Some(1790000000.0),None)
 clock
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> 
 @15 1
 ted": true, "queue_id": <"queue"> <it>
@@ -2748,7 +2752,7 @@ ted": true, "queue_id": <"queue"> <it>
 @9 0
 UPDATE(KEY,{"queue_id": "odd"},Some(1790000000.0),None)
 clock
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> odd
 @15 1
 ted": true, "queue_id": <"queue"> <it>
@@ -2757,10 +2761,10 @@ ted": true, "queue_id": <"queue"> <it>
 @9 0
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2769,10 +2773,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2781,10 +2785,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -2793,25 +2797,25 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #38
-@13 1
-@15 2
+@12 1
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #39
-@15 2
+@14 0
 queued_rows(thread,[marker])
-clock
+@15 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 == edited by a person
@@ -2995,10 +2999,10 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@22 1
 get()
 DELETE_QUEUE(thread,queue)
 get()
+@22 1
 UPDATE(,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "superseded"
@@ -3014,10 +3018,10 @@ gone(thread)
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@22 1
 get(odd)
 DELETE_QUEUE(thread,queue)
 get(odd)
+@22 1
 UPDATE(odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "superseded"
@@ -3097,44 +3101,44 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #15
-@19 1
-@21 2
+@19 2
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "expired", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "expired", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "expired"
 
 #16
-@10 6
-@17 6
-<app_identity(> get(KEY
-<loaded(thread,"app"> DELETE_QUEUE(thread,queue
-<projection(thread> get(KEY
-<clock> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-<clock> plug.moved(withdrawn_unconfirmed)
-<UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)> LOG Some("thread") withdrawn_unconfirmed "cancel"
+@10 11
+get(KEY)
+DELETE_QUEUE(thread,queue)
+get(KEY)
+@22 1
+UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+plug.moved(withdrawn_unconfirmed)
+LOG Some("thread") withdrawn_unconfirmed "cancel"
 
 #17
-@12 4
-@17 6
-<app_identity(> get(KEY
-<loaded(thread,"app"> DELETE_QUEUE(thread,queue
-<projection(thread> get(KEY
-<clock> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-<clock> plug.moved(withdrawn_unconfirmed)
-<UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)> LOG Some("thread") withdrawn_unconfirmed "paused"
+@12 9
+get(KEY)
+DELETE_QUEUE(thread,queue)
+get(KEY)
+@22 1
+UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+plug.moved(withdrawn_unconfirmed)
+LOG Some("thread") withdrawn_unconfirmed "paused"
 
 #18
-@12 4
-@17 6
-<app_identity(> get(KEY
-<loaded(thread,"app"> DELETE_QUEUE(thread,queue
-<projection(thread> get(KEY
-<clock> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-<clock> plug.moved(withdrawn_unconfirmed)
-<UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)> LOG Some("thread") withdrawn_unconfirmed "observe_only"
+@12 9
+get(KEY)
+DELETE_QUEUE(thread,queue)
+get(KEY)
+@22 1
+UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+plug.moved(withdrawn_unconfirmed)
+LOG Some("thread") withdrawn_unconfirmed "observe_only"
 
 #19
 @8 2
@@ -3154,10 +3158,10 @@ LOG Some("thread") reconciliation_unavailable null
 #23
 @19 2
 plug.unloaded(loaded=null queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3165,10 +3169,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #24
 @19 2
 plug.unloaded(loaded=false queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3176,10 +3180,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #25
 @19 2
 plug.unloaded(loaded=true queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3187,10 +3191,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #26
 @19 2
 plug.unloaded(loaded=0 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3198,10 +3202,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #27
 @19 2
 plug.unloaded(loaded=-0.0 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3209,10 +3213,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #28
 @19 2
 plug.unloaded(loaded=7 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3220,10 +3224,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #29
 @19 2
 plug.unloaded(loaded=-2 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3231,10 +3235,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #30
 @19 2
 plug.unloaded(loaded=1.5 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3242,10 +3246,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #31
 @19 2
 plug.unloaded(loaded=1790000500.0 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3253,10 +3257,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #32
 @19 2
 plug.unloaded(loaded="NaN" queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3264,10 +3268,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #33
 @19 2
 plug.unloaded(loaded="inf" queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3275,10 +3279,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #34
 @19 2
 plug.unloaded(loaded=10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3286,10 +3290,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #35
 @19 2
 plug.unloaded(loaded="" queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3297,10 +3301,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #36
 @19 2
 plug.unloaded(loaded="odd" queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3308,10 +3312,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #37
 @19 2
 plug.unloaded(loaded="\ud800" queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3319,10 +3323,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #38
 @19 2
 plug.unloaded(loaded=[] queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3330,10 +3334,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #39
 @19 2
 plug.unloaded(loaded=[1] queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3341,10 +3345,10 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 #40
 @19 2
 plug.unloaded(loaded={} queued_since=1789999500.0)
-@22 1
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@22 1
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "window_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 plug.moved(withdrawn_unconfirmed)
 LOG Some("thread") withdrawn_unconfirmed "window_ended"
@@ -3354,14 +3358,14 @@ LOG Some("thread") withdrawn_unconfirmed "window_ended"
 LOG Some("thread") reconciliation_unavailable null
 
 #42
-@14 2
-@17 6
-<app_identity(> get(KEY
-<loaded(thread,"app"> DELETE_QUEUE(thread,queue
-<projection(thread> get(KEY
-<clock> UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
-<clock> plug.moved(withdrawn_unconfirmed)
-<UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)> LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
+@14 7
+get(KEY)
+DELETE_QUEUE(thread,queue)
+get(KEY)
+@22 1
+UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+plug.moved(withdrawn_unconfirmed)
+LOG Some("thread") withdrawn_unconfirmed "user_queued_input"
 
 == sent to a session
 done
@@ -3383,10 +3387,10 @@ done
     clock
     app_identity()
     loaded(thread,"app")
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     plug.moved(withdrawn_unconfirmed)
     LOG Some("thread") withdrawn_unconfirmed "session_ended"
@@ -3429,14 +3433,14 @@ UPDATE(<KEY>
 @16 0
 gone(thread)
 projection(thread)
-@17 2
+@17 3
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@20 1
+get()
+@21 1
 get(<KEY> 
-@22 2
-get(<KEY> 
+@23 1
 UPDATE(<KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> ,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded"
 @25 1
 ) withdrawn_unconfirmed <"session_ended"> "superseded"
@@ -3449,14 +3453,14 @@ UPDATE(<KEY> odd
 @16 0
 gone(thread)
 projection(thread)
-@17 2
+@17 3
 latest(thread)
 detect()
 progress(thread,4,Some("turn"))
-@20 1
+get(odd)
+@21 1
 get(<KEY> odd
-@22 2
-get(<KEY> odd
+@23 1
 UPDATE(<KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> odd,{"state": "withdrawn_unconfirmed", "withdraw_reason": "superseded", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "superseded"
 @25 1
 ) withdrawn_unconfirmed <"session_ended"> "superseded"
@@ -3473,7 +3477,7 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
 @25 1
 LOG Some(<"thread"> ""
@@ -3490,9 +3494,9 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
-@23 3
+@22 4
 
 #5
 @5 2
@@ -3506,7 +3510,7 @@ foreign_queued(<thread>
 latest(<thread> 
 @18 1
 loaded(<thread> 
-@21 1
+@20 1
 DELETE_QUEUE(<thread> 
 @25 1
 LOG Some(<"thread"> <it>
@@ -3523,7 +3527,7 @@ foreign_queued(<thread> odd
 latest(<thread> odd
 @18 1
 loaded(<thread> odd
-@21 1
+@20 1
 DELETE_QUEUE(<thread> odd
 @25 1
 LOG Some(<"thread"> <it>
@@ -3562,7 +3566,7 @@ queued_rows(thread,<[marker]>
 @12 2
 s(thread,4,Some("turn"),<[marker]> 
 foreign_queued(thread,<[marker]> 
-@23 3
+@22 4
 
 #14
 @5 2
@@ -3581,7 +3585,7 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #17
-@23 3
+@22 4
 
 #18
 @23 1
@@ -3590,28 +3594,25 @@ ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw
 ) withdrawn_unconfirmed <"session_ended"> "expired"
 
 #19
-@10 6
-@17 3
+@10 9
 @23 1
 ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel"
 @25 1
 ) withdrawn_unconfirmed <"session_ended"> "cancel"
 
 #20
-@20 0
+@19 0
 clock
 
 #21
-@12 4
-@17 3
+@12 7
 @23 1
 ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> "paused", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused"
 @25 1
 ) withdrawn_unconfirmed <"session_ended"> "paused"
 
 #22
-@12 4
-@17 3
+@12 7
 @23 1
 ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only"
 @25 1
@@ -3619,137 +3620,137 @@ ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw
 
 #23
 @8 2
-@21 1
+@20 1
+@22 0
+queued_rows(thread,[marker])
 @23 3
-<UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> queued_rows(thread,[marker]
-<plug.moved(withdrawn_unconfirmed)> clock
-<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #24
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": false},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": true},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": 0},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": -0.0},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #28
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": 7},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #29
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": -2},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": 1.5},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": 1790000500.0},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": "NaN"},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": "inf"},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #34
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #35
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
+@20 1
 DELETE_QUEUE(thread,<queue> 
 @23 1
 ted": true, "queue_id": <"queue"> <it>
@@ -3757,7 +3758,7 @@ ted": true, "queue_id": <"queue"> <it>
 #36
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
+@20 1
 DELETE_QUEUE(thread,<queue> odd
 @23 1
 ted": true, "queue_id": <"queue"> <it>
@@ -3765,55 +3766,55 @@ ted": true, "queue_id": <"queue"> <it>
 #37
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": "\ud800"},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #38
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": []},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #39
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": [1]},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #40
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": {}},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #41
-@21 1
-@23 3
+@20 1
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": "queue"},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #42
 @19 7
@@ -3832,20 +3833,19 @@ ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw
 LOG Some("thread") reconciliation_unavailable null
 
 #45
-@14 2
-@17 3
+@14 5
 @23 1
 ed", "withdraw_reason": <"window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended"> "user_queued_input", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "user_queued_input"
 @25 1
 ) withdrawn_unconfirmed <"session_ended"> "user_queued_input"
 
 #46
-@23 3
+@22 0
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@23 3
+UPDATE(KEY,{<"state": "withdrawn_unconfirmed", "withdraw_reason": "window_ended", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "session_ended", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4> "queue_id": "queue"},Some(1790000000.0),None
+<plug.moved(withdrawn_unconfirmed)> clock
+<LOG Some("thread") withdrawn_unconfirmed "session_ended"> UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 == beside a second one
 done
@@ -3857,11 +3857,11 @@ done
     queued_rows(thread,[marker])
     clock
     UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     DELETE_QUEUE(thread,second)
     get(KEY)
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "duplicate_owner", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "duplicate_owner", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
     LOG Some("thread") withdrawn_unconfirmed "duplicate_owner"
 
@@ -3898,30 +3898,30 @@ deleted: #35 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 #1
 @3 1
 get(<KEY> 
-@8 1
+@8 2
 UPDATE(<KEY> 
-@10 1
 get(<KEY> 
-@13 2
+@12 1
 get(<KEY> 
+@14 1
 UPDATE(<KEY>
 
 #2
 @3 1
 get(<KEY> odd
-@8 1
+@8 2
 UPDATE(<KEY> odd
-@10 1
 get(<KEY> odd
-@13 2
+@12 1
 get(<KEY> odd
+@14 1
 UPDATE(<KEY> odd
 
 #3
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@11 2
+@10 2
 DELETE_QUEUE(<thread> 
 DELETE_QUEUE(<thread> 
 @15 1
@@ -3931,16 +3931,16 @@ LOG Some(<"thread"> ""
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@11 2
+@10 2
 DELETE_QUEUE(<thread> 
 DELETE_QUEUE(<thread> 
-@14 2
+@13 3
 
 #5
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@11 2
+@10 2
 DELETE_QUEUE(<thread> 
 DELETE_QUEUE(<thread> 
 @15 1
@@ -3950,7 +3950,7 @@ LOG Some(<"thread"> <it>
 @5 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@11 2
+@10 2
 DELETE_QUEUE(<thread> odd
 DELETE_QUEUE(<thread> odd
 @15 1
@@ -3968,7 +3968,7 @@ queued_rows(thread,<[marker]>
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 2
+@13 3
 
 #10
 @5 2
@@ -3984,31 +3984,31 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #13
-@14 2
+@13 3
 
 #14
 @14 1
 ed", "withdraw_reason": <"duplicate_owner"> "cancel"
 
 #15
-@10 0
+@9 0
 clock
 
 #16
-@8 2
-@11 1
-@14 2
+@7 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #17
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4016,10 +4016,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #18
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4027,10 +4027,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #19
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4038,10 +4038,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #20
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4049,10 +4049,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #21
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4060,10 +4060,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #22
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4071,10 +4071,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #23
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4082,10 +4082,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #24
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4093,10 +4093,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4104,10 +4104,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4115,10 +4115,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4126,7 +4126,7 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #28
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
+@10 1
 DELETE_QUEUE(thread,<queue> 
 @14 1
 ted": true, "queue_id": <"queue"> <it>
@@ -4134,7 +4134,7 @@ ted": true, "queue_id": <"queue"> <it>
 #29
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
+@10 1
 DELETE_QUEUE(thread,<queue> odd
 @14 1
 ted": true, "queue_id": <"queue"> <it>
@@ -4142,10 +4142,10 @@ ted": true, "queue_id": <"queue"> <it>
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4153,10 +4153,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4164,10 +4164,10 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4175,27 +4175,27 @@ UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(17900000
 #33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #34
-@11 1
-@14 2
+@10 1
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #35
-@14 2
+@13 0
 queued_rows(thread,[marker])
-clock
+@14 2
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
@@ -4210,7 +4210,6 @@ done
     queued_rows(thread,[marker])
     clock
     UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
-    clock
     clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
@@ -4256,13 +4255,13 @@ deleted: = missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surr
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@11 1
+@10 1
 get(<KEY> 
-@13 1
+@12 1
 get(<KEY> 
-@16 1
+@15 1
 UPDATE(<KEY> 
-@18 1
+@17 1
 UPDATE(<KEY>
 
 #2
@@ -4270,66 +4269,66 @@ UPDATE(<KEY>
 get(<KEY> odd
 @8 1
 UPDATE(<KEY> odd
-@11 1
+@10 1
 get(<KEY> odd
-@13 1
+@12 1
 get(<KEY> odd
-@16 1
+@15 1
 UPDATE(<KEY> odd
-@18 1
+@17 1
 UPDATE(<KEY> odd
 
 #3
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@12 1
+@11 1
 DELETE_QUEUE(<thread> 
-@14 1
+@13 1
 queued_rows(<thread>
 
 #4
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@12 1
+@11 1
 DELETE_QUEUE(<thread> 
-@14 5
+@13 5
 
 #5
 @5 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@12 1
+@11 1
 DELETE_QUEUE(<thread> odd
-@14 1
+@13 1
 queued_rows(<thread> odd
 
 #6
-@4 15
+@4 14
 
 #7
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 1
+@13 1
 queued_rows(thread,<[marker]>
 
 #8
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 5
+@13 5
 
 #9
 @5 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
-@14 1
+@13 1
 queued_rows(thread,<[marker]> odd
 
 #10
-@6 13
+@6 12
 LOG Some("thread") reconciliation_unavailable null
 
 #11
@@ -4337,42 +4336,42 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #12
-@14 5
+@13 5
 
 #13
-@10 0
+@10 4
 thread_enabled(thread)
 settings()
 later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
 latest(thread)
 detect()
-@11 4
+@15 1
 app_identity()
 loaded(thread,"app")
 projection(thread)
-@16 1
-@18 1
-UPDATE(KEY,{<"withdraw_failures": 1, "next_retry_at": 1790000010.0> "recovery_client_id": "client"
+@17 1
+clock
+UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #14
-@18 1
+@17 1
 <UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)> LOG Some("thread") reconciliation_unavailable null
 
 #15
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 Y,{"withdraw_failures": <1> 2
 
 #16
-@18 1
+@17 1
 Y,{"withdraw_failures": <1> 1.0
 
 #17
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 clock
 clock
 entered_before(KEY,submission_unknown)
@@ -4382,21 +4381,21 @@ LOG Some("thread") submission_unknown "queue_cleanup_unconfirmed"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_cleanup_unconfirmed"})
 
 #18
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 Y,{"withdraw_failures": <1> -1
 
 #19
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 Y,{"withdraw_failures": <1> 2.5
 
 #20
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 clock
 clock
 entered_before(KEY,submission_unknown)
@@ -4406,15 +4405,15 @@ LOG Some("thread") submission_unknown "queue_cleanup_unconfirmed"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_cleanup_unconfirmed"})
 
 #21
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 Y,{"withdraw_failures": <1> <it>
 
 #22
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 clock
 clock
 entered_before(KEY,submission_unknown)
@@ -4424,45 +4423,45 @@ LOG Some("thread") submission_unknown "queue_cleanup_unconfirmed"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "submission_unknown", "reason": "queue_cleanup_unconfirmed"})
 
 #23
-@11 0
+@10 0
 clock
-@18 1
+@17 1
 <UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)> LOG Some("thread") reconciliation_unavailable null
 
 #24
-@8 1
-@10 1
-@12 1
-@16 2
+@8 2
+@11 1
+@15 2
 
 #25
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
-@16 1
+@11 1
+@15 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 
 #26
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
+@11 1
 DELETE_QUEUE(thread,<queue> 
-@16 1
+@15 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 
 #27
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
+@11 1
 DELETE_QUEUE(thread,<queue> odd
-@16 1
+@15 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 
 #28
-@12 1
+@11 1
 
 #29
-@14 5
+@13 1
+@15 3
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -4476,7 +4475,6 @@ done
     queued_rows(thread,[marker])
     clock
     UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
-    clock
     clock
     clock
     get(KEY)
@@ -4529,17 +4527,17 @@ deleted: = missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surr
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@12 1
+@11 1
 get(<KEY> 
-@14 1
+@13 1
 get(<KEY> 
-@17 1
+@16 1
 UPDATE(<KEY> 
-@21 1
+@20 1
 entered_before(<KEY> 
-@23 1
+@22 1
 UPDATE(<KEY> 
-@25 1
+@24 1
 ad", "interruption_id": <"KEY"> null
 
 #2
@@ -4547,17 +4545,17 @@ ad", "interruption_id": <"KEY"> null
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@12 1
+@11 1
 get(<KEY> 
-@14 1
+@13 1
 get(<KEY> 
-@17 1
+@16 1
 UPDATE(<KEY> 
-@21 1
+@20 1
 entered_before(<KEY> 
-@23 1
+@22 1
 UPDATE(<KEY> 
-@25 1
+@24 1
 ad", "interruption_id": <"KEY"> <it>
 
 #3
@@ -4565,28 +4563,28 @@ ad", "interruption_id": <"KEY"> <it>
 get(<KEY> odd
 @8 1
 UPDATE(<KEY> odd
-@12 1
+@11 1
 get(<KEY> odd
-@14 1
+@13 1
 get(<KEY> odd
-@17 1
+@16 1
 UPDATE(<KEY> odd
-@21 1
+@20 1
 entered_before(<KEY> odd
-@23 1
+@22 1
 UPDATE(<KEY> odd
-@25 1
+@24 1
 ad", "interruption_id": <"KEY"> <it>
 
 #4
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 1
+@14 1
 queued_rows(<thread> 
-@24 2
+@23 2
 LOG <Some("thread")> None
 fy(result,{"thread_id": <"thread"> null
 
@@ -4594,11 +4592,11 @@ fy(result,{"thread_id": <"thread"> null
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 1
+@14 1
 queued_rows(<thread> 
-@24 2
+@23 2
 LOG <Some("thread")> None
 fy(result,{"thread_id": <"thread"> <it>
 
@@ -4606,19 +4604,19 @@ fy(result,{"thread_id": <"thread"> <it>
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 11
+@14 11
 
 #7
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@13 1
+@12 1
 DELETE_QUEUE(<thread> 
-@15 1
+@14 1
 queued_rows(<thread> 
-@24 2
+@23 2
 LOG Some(<"thread"> <it>
 fy(result,{"thread_id": <"thread"> <it>
 
@@ -4626,39 +4624,39 @@ fy(result,{"thread_id": <"thread"> <it>
 @5 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@13 1
+@12 1
 DELETE_QUEUE(<thread> odd
-@15 1
+@14 1
 queued_rows(<thread> odd
-@24 2
+@23 2
 LOG Some(<"thread"> <it>
 fy(result,{"thread_id": <"thread"> <it>
 
 #9
-@4 22
+@4 21
 
 #10
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@15 1
+@14 1
 queued_rows(thread,<[marker]>
 
 #11
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@15 11
+@14 11
 
 #12
 @5 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
-@15 1
+@14 1
 queued_rows(thread,<[marker]> odd
 
 #13
-@6 20
+@6 19
 LOG Some("thread") reconciliation_unavailable null
 
 #14
@@ -4666,123 +4664,124 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #15
-@15 11
+@14 11
 
 #16
-@10 9
+@10 8
 thread_enabled(thread)
 settings()
 later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
 latest(thread)
 detect()
-@20 0
+@19 0
 app_identity()
 loaded(thread,"app")
 projection(thread)
-@21 1
-@23 3
+@20 1
+@22 3
 UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #17
-@11 1
-@19 7
+@10 1
+@18 7
 LOG Some("thread") reconciliation_unavailable null
 
 #18
-@11 1
-@19 7
+@10 1
+@18 7
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #19
-@19 7
+@18 7
 UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #20
-@11 1
-@19 7
+@10 1
+@18 7
 UPDATE(KEY,{"withdraw_failures": 1.0, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #21
-@23 1
+@22 1
 ", "withdraw_failures": <5> 8
 
 #22
-@19 7
+@18 7
 UPDATE(KEY,{"withdraw_failures": -1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #23
-@19 7
+@18 7
 UPDATE(KEY,{"withdraw_failures": 2.5, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #24
-@23 1
+@22 1
 ", "withdraw_failures": <5> 1790000501.0
 
 #25
-@19 7
+@18 7
 UPDATE(KEY,{"withdraw_failures": "NaN", "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #26
-@23 1
+@22 1
 ", "withdraw_failures": <5> <it>
 
 #27
-@19 7
+@18 7
 LOG Some("thread") reconciliation_unavailable null
 
 #28
 @8 1
-@11 1
-@13 1
-@17 1
-@20 1
-@23 1
+@10 1
+@12 1
+@16 1
+@19 1
+@22 1
 ilures": 5, "queue_id": <"queue"> null
 
 #29
 @8 1
-@11 1
-@13 1
-@17 1
-@20 1
-@23 1
+@10 1
+@12 1
+@16 1
+@19 1
+@22 1
 ilures": 5, "queue_id": <"queue"> <it>
 
 #30
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@13 1
-@17 1
+@12 1
+@16 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@23 1
+@22 1
 ilures": 5, "queue_id": <"queue"> <it>
 
 #31
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> 
-@17 1
+@16 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@23 1
+@22 1
 ilures": 5, "queue_id": <"queue"> <it>
 
 #32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@13 1
+@12 1
 DELETE_QUEUE(thread,<queue> odd
-@17 1
+@16 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@23 1
+@22 1
 ilures": 5, "queue_id": <"queue"> <it>
 
 #33
-@13 1
+@12 1
 
 #34
-@15 11
+@14 1
+@16 9
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -4869,10 +4868,10 @@ queued_rows(thread,<[marker]> odd
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -4887,19 +4886,19 @@ queue_row(thread,<queue> odd
 UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
 #11
 @10 0
-clock
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -4920,10 +4919,11 @@ clock
 UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #13
-@10 0
+@9 0
 get(KEY)
 DELETE_QUEUE(thread,queue)
 get(KEY)
+@10 0
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -4931,7 +4931,6 @@ LOG Some("thread") withdrawn_unconfirmed "cancel"
 @9 0
 UPDATE(KEY,{"queue_id": null},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -4946,7 +4945,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -4959,7 +4957,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -4974,7 +4971,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -4987,7 +4983,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5002,7 +4997,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5015,7 +5009,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5030,7 +5023,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5043,7 +5035,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5058,7 +5049,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5071,7 +5061,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5086,7 +5075,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5100,10 +5088,10 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": ""},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 DELETE_QUEUE(thread,)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -5112,10 +5100,10 @@ LOG Some("thread") withdrawn_unconfirmed "cancel"
 UPDATE(KEY,{"queue_id": "odd"},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 DELETE_QUEUE(thread,odd)
 get(KEY)
+clock
 UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "odd", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
 LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -5123,7 +5111,6 @@ LOG Some("thread") withdrawn_unconfirmed "cancel"
 @9 0
 UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5138,7 +5125,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5152,7 +5138,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 @10 0
 clock
-clock
 get(KEY)
 get(KEY)
 queued_rows(thread,[marker])
@@ -5165,7 +5150,6 @@ UPDATE(KEY,{"withdraw_failures": 2, "next_retry_at": 1790000010.0},Some(17900000
 @9 0
 UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 @10 0
-clock
 clock
 get(KEY)
 get(KEY)
@@ -5186,11 +5170,11 @@ done
     clock
     UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
     clock
-    clock
     get(KEY)
     DELETE_QUEUE(thread,queue)
     get(KEY)
     queued_rows(thread,[marker])
+    clock
     UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": false, "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw"))
     LOG Some("thread") withdrawn_unconfirmed "cancel"
 
@@ -5229,9 +5213,9 @@ deleted: = missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surr
 get(<KEY> 
 @8 1
 UPDATE(<KEY> 
-@11 1
+@10 1
 get(<KEY> 
-@13 1
+@12 1
 get(<KEY> 
 @15 1
 UPDATE(<KEY>
@@ -5241,9 +5225,9 @@ UPDATE(<KEY>
 get(<KEY> odd
 @8 1
 UPDATE(<KEY> odd
-@11 1
+@10 1
 get(<KEY> odd
-@13 1
+@12 1
 get(<KEY> odd
 @15 1
 UPDATE(<KEY> odd
@@ -5252,9 +5236,9 @@ UPDATE(<KEY> odd
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@12 1
+@11 1
 DELETE_QUEUE(<thread> 
-@14 1
+@13 1
 queued_rows(<thread> 
 @16 1
 LOG Some(<"thread"> ""
@@ -5263,17 +5247,17 @@ LOG Some(<"thread"> ""
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@12 1
+@11 1
 DELETE_QUEUE(<thread> 
-@14 3
+@13 4
 
 #5
 @5 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@12 1
+@11 1
 DELETE_QUEUE(<thread> 
-@14 1
+@13 1
 queued_rows(<thread> 
 @16 1
 LOG Some(<"thread"> <it>
@@ -5282,9 +5266,9 @@ LOG Some(<"thread"> <it>
 @5 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@12 1
+@11 1
 DELETE_QUEUE(<thread> odd
-@14 1
+@13 1
 queued_rows(<thread> odd
 @16 1
 LOG Some(<"thread"> <it>
@@ -5296,20 +5280,20 @@ LOG Some(<"thread"> <it>
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 1
+@13 1
 queued_rows(thread,<[marker]>
 
 #9
 @5 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@14 3
+@13 4
 
 #10
 @5 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
-@14 1
+@13 1
 queued_rows(thread,<[marker]> odd
 
 #11
@@ -5321,53 +5305,53 @@ LOG Some("thread") reconciliation_unavailable null
 queue_row(thread,odd,[marker])
 
 #13
-@14 3
+@13 4
 
 #14
-@10 0
+@10 4
 thread_enabled(thread)
 settings()
 later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
 latest(thread)
 detect()
-@11 6
-<get(KEY> app_identity(
-<DELETE_QUEUE(thread,queue> loaded(thread,"app"
-<get(KEY> projection(thread
-<queued_rows(thread,[marker])> clock
-<UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": false, "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw"))> clock
-<LOG Some("thread") withdrawn_unconfirmed "cancel"> UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
+@15 2
+app_identity()
+loaded(thread,"app")
+projection(thread)
+clock
+clock
+UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
 #15
-@11 0
+@10 0
 clock
 
 #16
-@8 1
-@10 1
-@12 1
+@8 2
+@11 1
 
 #17
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
+@11 1
 
 #18
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
+@11 1
 DELETE_QUEUE(thread,<queue>
 
 #19
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
-@12 1
+@11 1
 DELETE_QUEUE(thread,<queue> odd
 
 #20
-@12 1
+@11 1
 
 #21
-@14 2
-UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)
+@13 1
+@15 1
+.0, "withdraw_deleted": <false, "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw")> true, "queue_id": "queue", "last_error": "cancel", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4

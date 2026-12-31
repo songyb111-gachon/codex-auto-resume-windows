@@ -40,6 +40,8 @@ fn merge(row: &mut Row, changes: &Row) {
 mod questions;
 use questions::stub;
 
+#[path = "channel/clock.rs"]
+mod clock;
 #[path = "channel/edited.rs"]
 mod edited;
 #[path = "channel/interleaved.rs"]
