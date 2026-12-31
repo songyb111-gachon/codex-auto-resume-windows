@@ -204,10 +204,11 @@ impl Plug for AdvancedPlug {
 
     fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
         // `surfaces.answer(self.runtime, name, facts)` (seat S7.3a); what it lets out is a hook that raised.
-        match self
-            .runtime()
-            .enter(|runtime| crate::surfaces::answer(runtime, name, facts))
-        {
+        match self.runtime().enter(|runtime| {
+            // Shown as over, and over before the next choice of the person's: a state still busy is asked again.
+            let _ = runtime.end_owed();
+            crate::surfaces::answer(runtime, name, facts)
+        }) {
             Ok(Some(found)) => Ok(Answer::Is(found)),
             Ok(None) => Ok(Answer::Defer),
             Err(_) => Err(HookFailed),

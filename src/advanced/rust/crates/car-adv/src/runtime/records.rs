@@ -13,8 +13,10 @@ use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::state::resets::UNLAUNCHED_AFTER;
-use crate::vocabulary::{ArmingState, ContinuationReason, JournalCode, KeepReason, PromptReason};
+use crate::vocabulary::{ArmingState, JournalCode};
 use car_machine::lax::FaultKind;
+
+mod off;
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
 /// `records`, as the reference's `except StateError` lets it.
@@ -34,6 +36,8 @@ impl Runtime {
         let view = q.view;
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
+        // What an off could not end is over before anything is offered.
+        let owing = caught(self.end_owed())?.is_none();
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
         // next P2 where the state refuses.
         if !view.watch_only() {
@@ -146,7 +150,7 @@ impl Runtime {
             flying.rotate_left(start);
         }
         self.records_turn.set(self.records_turn.get() + 1);
-        if view.watch_only() {
+        if view.watch_only() || owing {
             flying.truncate(RECORDS_LIMIT);
             return Ok(RecordCandidates::new(flying));
         }
@@ -168,11 +172,12 @@ impl Runtime {
                     continue;
                 }
             };
-            match answer {
-                Said::Value(value) => due.extend(value.into_array().ok()),
-                Said::Tuple(found) => due.push(found),
-                _ => {}
-            }
+            let found = match answer {
+                Said::Value(value) => value.into_array().ok(),
+                Said::Tuple(found) => Some(found),
+                _ => None,
+            };
+            due.extend(found);
         }
         let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
         let rest = due.iter().flat_map(|answer| answer.iter().skip(1)).cloned();
@@ -280,36 +285,6 @@ impl Runtime {
                 )?;
             }
         }
-        Ok(())
-    }
-
-    /// `conversation_off(thread_id)`: every message, continuation, keep going, prompt and chat message
-    /// waiting there ends at once; one being sent is withdrawn, and ends when it comes back unsent.
-    pub fn conversation_off(&self, thread_id: &Value) -> HookResult<()> {
-        let ended = (|| -> Result<(), crate::state::Error> {
-            self.state
-                .end_messages_in(thread_id, &Value::Float(self.now()))?;
-            self.state.end_continuations(
-                &Value::Str(ContinuationReason::ConversationOff.as_str().into()),
-                &Value::Null,
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state.stop_keep_going(
-                &Value::Str(KeepReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state.end_prompts(
-                &Value::Str(PromptReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state
-                .chat_off_in(thread_id, &Value::Float(self.now()))?;
-            Ok(())
-        })();
-        caught(ended)?;
         Ok(())
     }
 
