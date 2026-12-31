@@ -62,6 +62,14 @@ pub struct Input<'a> {
 pub(crate) struct Followed {
     /// The core that owns this home, as it answered.
     core: Option<String>,
+    /// The version that was put back, where its watcher ran before the cut: this installation starts one again, and has
+    /// to start that one where it stops before it has begun.
+    owed: Option<Owed>,
+}
+#[derive(Clone)]
+struct Owed {
+    root: String,
+    skip_startup: bool,
 }
 
 pub enum ClaimReply {
