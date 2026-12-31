@@ -50,12 +50,11 @@ decisions hold in all three (see [Three designs](#three-designs)).
 
 ## Where a colour comes from
 
-`src/codex_auto_resume/brand/` and nowhere else — and since v0.6.3, every size, radius and
+`src/rust/crates/car-brand` and nowhere else — and since v0.6.3, every size, radius and
 duration as well.
 
-From v0.6.27 the shipped programs take these numbers from `src/rust/crates/car-brand`, the Rust crate that
-replaces that package and `scripts/build/make_brand.py` and is held to them value for value
-(`tests/rustdiff/diffs_leaves_brand.py`); the panel's CSS comes from it, and since v0.6.29-beta.4 so do
+The crate replaced the Python package `src/codex_auto_resume/brand/` in v0.6.27 and is held to that package
+as tag `v0.6.26` has it, value for value (`tests/rustdiff/diffs_leaves_brand.py`). The panel's CSS comes from it, and since v0.6.29-beta.4 so do
 the Dashboard and the setup window, and the popup, its menu, the icon's frames and the notification card, which the watcher's host
 draws. The Rust programs draw with `car-ui`. The Python package and tagged window sources provide the reference for comparisons.
 
