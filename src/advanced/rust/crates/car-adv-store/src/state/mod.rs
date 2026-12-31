@@ -112,6 +112,7 @@ pub mod sql;
 #[cfg(feature = "proxy-test")]
 pub mod standin;
 mod unlaunched;
+mod usenow;
 
 pub use errors::{Error, Result};
 pub use journal::{EVENT_LIMIT, EVENT_MAX_AGE, WATCH_LIMIT};

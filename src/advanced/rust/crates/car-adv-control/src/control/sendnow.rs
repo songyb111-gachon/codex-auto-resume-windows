@@ -70,23 +70,15 @@ pub fn request(runtime: &dyn Context, interruption_id: &Value) -> super::resets:
         return refusal(Refusal::NotOn);
     }
     let now = runtime.now();
-    let at = Value::Float(now);
-    let wrote = super::resets::state(runtime, "renew_override")
-        .and_then(|state| {
-            state.renew_override(
-                interruption_id,
-                &text(CAPABILITY),
-                &text(OverrideKind::ForceOnce.as_str()),
-                &at,
-            )
-        })
-        .and_then(|_| {
-            super::resets::state(runtime, "counted")?.counted(
-                &text(CAPABILITY),
-                &text(REQUESTED),
-                &at,
-            )
-        });
+    let wrote = super::resets::state(runtime, "renew_override").and_then(|state| {
+        state.renew_override(
+            interruption_id,
+            &text(CAPABILITY),
+            &text(OverrideKind::ForceOnce.as_str()),
+            &Value::Float(now),
+            Some(REQUESTED),
+        )
+    });
     match wrote {
         Ok(_) => {}
         Err(error) if error.is_state() => return refusal(Refusal::StateUnavailable),

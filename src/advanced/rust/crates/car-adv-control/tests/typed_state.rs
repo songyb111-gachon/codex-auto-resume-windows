@@ -157,19 +157,13 @@ fn write_then_count_before_wake() {
     f.fail = "renew_override";
     assert_eq!(sendnow::request(&f, &id).unwrap(), refused);
     assert_eq!(f.trace.take(), ["renew_override"]);
-    f.fail = "counted";
-    assert_eq!(sendnow::request(&f, &id).unwrap(), refused);
-    assert_eq!(f.trace.take(), ["renew_override", "read", "counted"]);
     f.fail = "";
 
     assert_eq!(
         sendnow::request(&f, &id).unwrap(),
         from_str(r#"{"done":true,"refusal":null,"expires_at":1900.5}"#).unwrap()
     );
-    assert_eq!(
-        f.trace.take(),
-        ["renew_override", "read", "counted", "read"]
-    );
+    assert_eq!(f.trace.take(), ["renew_override", "read"]);
 }
 
 const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
@@ -306,4 +300,32 @@ fn failed_wake_removes_both_requests() {
             .unwrap(),
         Value::Null
     );
+}
+
+/// A person told that nothing was changed finds the schedule as it was: the order goes only with the line that counts it.
+#[test]
+fn a_refused_send_now_leaves_the_schedule_as_it_was() {
+    let f = Fixture::new("one-write");
+    let id = text(&"a".repeat(64));
+    let send_now = text(sendnow::CAPABILITY);
+    f.store.writing(|_| Ok(())).unwrap();
+    let other = rusqlite::Connection::open(&f.store.path).unwrap();
+    other
+        .execute_batch(
+            "CREATE TRIGGER no_line BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT,'refused'); END",
+        )
+        .unwrap();
+    assert_eq!(
+        sendnow::request(&f, &id).unwrap(),
+        from_str(r#"{"done":false,"refusal":"state_unavailable"}"#).unwrap()
+    );
+    assert_eq!(f.store.override_of(&id, &send_now).unwrap(), None);
+    other.execute_batch("DROP TRIGGER no_line").unwrap();
+    let asked = sendnow::request(&f, &id).unwrap().into_object().unwrap();
+    assert_eq!(asked["done"], Value::Bool(true));
+    assert!(f.store.override_of(&id, &send_now).unwrap().is_some());
+    let lines: i64 = other
+        .query_row("SELECT count(*) FROM journal", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(lines, 1);
 }

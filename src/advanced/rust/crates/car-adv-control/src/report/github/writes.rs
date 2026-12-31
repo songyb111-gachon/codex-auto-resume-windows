@@ -86,6 +86,11 @@ pub fn publish_told(
     );
     if !ready.has_fork {
         before(&ready.written)?;
+        // GitHub makes the fork in whatever account gh is signed in to by now.
+        let user = github.api("GET", "user", &["--jq", ".login"], None)?;
+        if GhSession::must(&user)? != login {
+            return Err(GhError::refused(ReportRefusal::Changed));
+        }
         let forked = github.api(
             "POST",
             &format!("repos/{REPOSITORY}/forks"),
@@ -94,6 +99,12 @@ pub fn publish_told(
         )?;
         let made = GhSession::must(&forked)?;
         if made != fork {
+            // It is there all the same, and the person is told under which name.
+            let mut other = ready.clone();
+            if !made.is_empty() {
+                other.fork = made.to_owned();
+            }
+            ready.written.extend(other.writes().into_iter().take(1));
             return Err(GhError::refused(ReportRefusal::ForkNamedOtherwise));
         }
         ready.written.push(writes[0].clone());

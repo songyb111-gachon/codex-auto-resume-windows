@@ -200,3 +200,88 @@ fn a_grandchild_holding_stderr_does_not_extend_the_deadline() {
     assert_eq!(answer, Err(super::RunError::Timeout));
     assert!((1.0..4.0).contains(&start.elapsed().as_secs_f64()));
 }
+
+/// gh as a script: the login it is signed in as, what the fork it makes is called, and every call it was asked.
+struct SignedIn {
+    login: &'static str,
+    made: &'static str,
+    calls: std::sync::Mutex<Vec<String>>,
+}
+
+impl super::Runner for SignedIn {
+    fn run(&self, call: &super::Call) -> Result<super::Answer, super::RunError> {
+        let words = call.argv[1..].join(" ");
+        self.calls.lock().unwrap().push(words.clone());
+        Ok(if words.contains("/forks") {
+            (0, self.made.to_owned(), String::new())
+        } else if words.contains(" user ") {
+            (0, self.login.to_owned(), String::new())
+        } else {
+            (1, String::new(), "gh: (HTTP 502)".to_owned())
+        })
+    }
+}
+
+/// What a send comes to where gh is signed in as `login` by now and names the fork `made`: the end, what was written
+/// and whether a fork was asked for.
+fn sent_as(login: &'static str, made: &'static str) -> (super::GhError, Vec<super::Value>, bool) {
+    let gh = SignedIn {
+        login,
+        made,
+        calls: std::sync::Mutex::default(),
+    };
+    let mut ready = super::Ready {
+        exe: "gh.exe".into(),
+        who: "Checked".into(),
+        login: "Checked".into(),
+        fork: format!("Checked/{}", super::name()),
+        branch: "report".into(),
+        target: "report.json".into(),
+        base: "0".repeat(40),
+        has_fork: false,
+        has_branch: false,
+        cwd: ".".into(),
+        written: Vec::new(),
+    };
+    let mut before = || Ok(());
+    let ended = super::publish(
+        &mut ready,
+        b"{}",
+        &super::Value::Null,
+        &mut before,
+        &gh,
+        &|_| (),
+    );
+    let forked = gh
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|call| call.contains("/forks"));
+    (ended.unwrap_err(), ready.written, forked)
+}
+
+#[test]
+fn a_fork_is_made_only_under_the_login_that_was_checked() {
+    let (ended, written, forked) = sent_as("Another", "Another/codex-auto-resume-windows");
+    assert!(!forked, "a public repository in an account nobody chose");
+    assert_eq!(
+        ended,
+        super::GhError::Refused(super::ReportRefusal::Changed)
+    );
+    assert_eq!(written, []);
+}
+
+#[test]
+fn a_fork_made_under_another_name_is_told_with_its_name() {
+    let (ended, written, forked) = sent_as("Checked", "Checked/codex-auto-resume-windows-1");
+    assert!(forked);
+    assert_eq!(
+        ended,
+        super::GhError::Refused(super::ReportRefusal::ForkNamedOtherwise)
+    );
+    let told = car_machine::compat::loads(
+        r#"[{"kind":"fork_new","name":"Checked/codex-auto-resume-windows-1"}]"#,
+    );
+    assert_eq!(Ok(super::Value::Array(written)), told);
+}

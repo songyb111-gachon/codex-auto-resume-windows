@@ -449,6 +449,11 @@ RUN_INTENDED = {
     # other tests, with a view, are equal.
     "test_advanced_autoswitch_security.AStoppedSwitchSaysSo.test_engine_alive_from_a_switch_asks_for_the_notice":
         "ADVE-9",
+    # v0.6.31's usage_analytics: a rollout that got shorter is read on from its new end. v0.6.26 read it again from its
+    # start and added what it had counted once more. The test stops at its first half's numbers. Its second half (a file
+    # of another conversation is read from its start) and the new rule are held by car-adv-codex's codex::tokens tests.
+    "test_advanced_tokens_reader.ResumeTests.test_a_shrunk_file_or_one_of_another_conversation_is_read_again_from_its_"
+    "start": "rollout-got-shorter",
 }
 
 # What imports cannot tell us (`--run`): the group or the reason a file still waits for, each with

@@ -565,7 +565,9 @@ fn the_analytics_card_says_which_route_its_lifetime_totals_came_from() {
         .expect("told");
         let shared = runtime(&base, &world(Some(ENGINE), seen), measured);
         let found = shared
-            .enter(|runtime| car_adv_control::control::analytics::aggregate(runtime, 7, T0))
+            .enter(|runtime| {
+                car_adv_control::control::analytics::aggregate(runtime, 7, T0, usize::MAX)
+            })
             .map(|(found, _)| found)
             .unwrap_or_else(|error| panic!("{name}: {error:?}"));
         assert_eq!(
@@ -613,3 +615,6 @@ fn every_language_says_the_lifetime_totals_came_from_this_pcs_check() {
         );
     }
 }
+
+#[path = "ntc_surfaces/whole.rs"]
+mod whole;

@@ -24,7 +24,7 @@ RUST = {
         "powershell", "where it is switched on, once a week and with nobody clicking: the line of bootstrap.ps1 -CheckOnly, which asks GitHub"),
     "car-adv engine/updatecheck.rs SystemHands::start": ("", "runs the line of run_check_with and waits for it"),
     "car-adv engine/anchor.rs start_request": ("", "Codex answers one short request, which starts the five-hour window early"),
-    "car-adv-codex autocheck.rs run_child": ("", "Codex checks a new version of itself, once for each version"),
+    "car-adv-codex autocheck/engine_run.rs run_child": ("", "Codex checks a new version of itself, once for each version"),
     "car-adv-codex codex/session.rs Session::start": ("", "Codex's own app server, for as long as a session needs it"),
     "car-adv-codex codex/cloud_list.rs open": ("", "Codex lists the Cloud tasks, in a console nobody sees"),
     "car-adv-codex codex/cloud_exec.rs send": ("", "Codex sends one message to a Cloud task"),

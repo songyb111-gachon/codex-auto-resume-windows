@@ -71,16 +71,57 @@ fn a_reset_seen_in_time_sends_its_message() {
     });
 }
 
-/// The PC was off for longer than the window: how often it reset is not known, so a person says go on first.
+/// The same with a watcher started now.
+fn after_a_restart(runtime: &Runtime) -> usize {
+    let root = car_adv::product::project_root();
+    let paths = car_adv::product::hook::paths_of(&runtime.paths.home, &root).unwrap();
+    let mut options = car_adv::product::options(&paths, &root);
+    options.clock = Arc::new(|| AT.get().unwrap());
+    Shared::new(paths, options).enter(|runtime| {
+        runtime.states(true, &[]);
+        offered(runtime)
+    })
+}
+
+/// The first reset after a look has its time: nothing looked for longer than the window lasts, and it is known all the
+/// same that it came. Its message goes, as late as any message may.
+#[test]
+fn a_reset_whose_time_was_known_sends_its_message_within_a_day() {
+    scratch("counted-known", &["reset_message"], |runtime| {
+        let id = counting(runtime, 1);
+        AT.set(Some(SEEN + 24.0 * HOUR));
+        assert_eq!(after_a_restart(runtime), 1);
+        assert_eq!(offered(runtime), 1);
+        assert_eq!(rule(runtime, &id)["state"], text("ready"));
+        inuse::forget(&runtime.paths.home);
+    });
+}
+
+/// One that fell due while usage was out waits for it, over a restart too.
+#[test]
+fn one_held_since_its_reset_goes_when_what_held_it_ends() {
+    scratch("counted-waits", &["reset_message"], |runtime| {
+        counting(runtime, 1);
+        for hours in [1.0, 9.0, 23.0] {
+            AT.set(Some(RESET + hours * HOUR));
+            assert_eq!(after_a_restart(runtime), 1, "{hours}");
+            assert_eq!(offered(runtime), 1, "{hours}");
+        }
+        inuse::forget(&runtime.paths.home);
+    });
+}
+
+/// The PC was off for longer than the window: how often it reset is not known, or the one reset there was is a day old,
+/// so a person says go on first.
 #[test]
 fn a_reset_nobody_saw_for_longer_than_its_window_waits_for_the_person() {
-    for ordinal in [1, 2] {
+    for (ordinal, back) in [(1, RESET + 25.0 * HOUR), (2, SEEN + 6.0 * HOUR)] {
         scratch(
             &format!("counted-gap-{ordinal}"),
             &["reset_message"],
             |runtime| {
                 let id = counting(runtime, ordinal);
-                AT.set(Some(SEEN + 6.0 * HOUR));
+                AT.set(Some(back));
                 assert_eq!(offered(runtime), 0);
                 let held = rule(runtime, &id);
                 assert_eq!(
@@ -88,7 +129,7 @@ fn a_reset_nobody_saw_for_longer_than_its_window_waits_for_the_person() {
                     (&text("held"), &text("count_gap"), &Value::from(1))
                 );
                 assert_eq!(held["words"], text("after the reset"));
-                assert_eq!(offered(runtime), 0, "and it stays so");
+                assert_eq!(after_a_restart(runtime), 0, "and it stays so");
                 inuse::forget(&runtime.paths.home);
             },
         );
