@@ -12,7 +12,6 @@
       "car-control": {"TypeError": 2, "Raised": 61, "Py<": 10, "unsafe": 0},
       "car-deploy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-engine": {"TypeError": 0, "Raised": 0, "Py<": 126, "unsafe": 0},
-      "car-entry": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 6},
       "car-host": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 53},
       "car-installer": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-legacy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},

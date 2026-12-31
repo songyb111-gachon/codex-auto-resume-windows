@@ -84,13 +84,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "car-entry"
-version = "0.0.0"
-dependencies = [
- "car-bin",
-]
-
-[[package]]
 name = "car-harness"
 version = "0.0.0"
 dependencies = [

@@ -44,7 +44,7 @@ def builds() -> Path | None:
     """The release build where it is whole, as the package job has it, else a checked one."""
     names = ("car-install.exe", "codex-auto-resume.exe", "codex-auto-resume-setup.exe", "codex-auto-resume-link.exe",
              "codex-auto-resume-mcp.exe", "car_core.dll", "python.exe", "pythonw.exe", proofs.PROOF_CORE, proofs.PROOF_SETUP,
-             "examples/probe.exe", "examples/install_apart.dll")
+             "examples/probe.exe")
     for kind in ("release", "debug"):
         if all((TARGET / kind / name).is_file() for name in names):
             return TARGET / kind
@@ -99,28 +99,6 @@ for moment in ("before", "after"):
 for command, moment in (("stop", "after"), ("setup", "before"), ("setup", "after"), ("doctor", "before")):
     SCENARIOS["an update cut %s %s, the old installer used, then the new one" % (moment, command)] = (UPDATE, (
         ("new", "-Silent", {"cut": command + ":" + moment}), ("old", "-Silent", {"by": "script"}), ("new", "-Silent", {})))
-
-
-PICK = r"""
-$ErrorActionPreference = 'Stop'
-$lock = New-Object Threading.Mutex($false, '<lock>')
-if (-not $lock.WaitOne(0)) { exit 90 }
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public delegate void Said(int stream, IntPtr text);
-public static class Native {
-    [DllImport(@"<library>", ExactSpelling = true)]
-    public static extern int car_install_apart(byte[] request, UIntPtr length, Said said);
-}
-'@
-$said = [Said]{ param($stream, $text) Write-Host ([Runtime.InteropServices.Marshal]::PtrToStringUni($text)) }
-$request = [Text.Encoding]::UTF8.GetBytes((@(<words>) -join "`n"))
-$code = [Native]::car_install_apart($request, [UIntPtr][uint32]$request.Length, $said)
-$lock.ReleaseMutex()
-Write-Host 'released'
-exit $code
-"""
 
 
 class World(proofs.Scratch):
@@ -361,27 +339,7 @@ class NativeInstallation(unittest.TestCase):
                 self.assertEqual(found, known[name]["differences"])
                 self.assertEqual(bool(known[name]["why"]), bool(found), "a difference has its reason")
 
-    def test_a_script_that_holds_the_lock_calls_it_on_its_own_thread(self):
-        """What an older version's Install another version meets: its script holds the installer's lock, and goes on
-        holding it when the call returns. ReleaseMutex refuses a thread that does not."""
-        with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder, patched():
-            world = World(Path(folder), True)
-            self.addCleanup(world.stop)
-            words = [world.lock, str(world.stage("new") / "install" / "install.ps1"), "-Silent"]
-            text = PICK.replace("<library>", str(BUILDS / "examples" / "install_apart.dll")).replace("<lock>", world.lock)
-            text = text.replace("<words>", ", ".join("'%s'" % word.replace("'", "''") for word in words))
-            script = world.folder / "pick.ps1"
-            script.write_text(text, encoding="utf-8-sig")
-            code, said = world.run([str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                                    "Bypass", "-File", str(script)], {})
-            self.assertEqual(code, 0, said)
-            self.assertIn("Installed and running.", said)
-            self.assertIn("released", said)
-            self.assertTrue(world.running())
-            world.stop()
 
-
-@unittest.skipIf(SKIP, SKIP or "")
 class Starts(unittest.TestCase):
     """What the setup program starts, once an updater or a person has started it out of the temporary folder. A program
     nobody knows that runs out of there is what a security program stops, and so are a console and a compiler."""

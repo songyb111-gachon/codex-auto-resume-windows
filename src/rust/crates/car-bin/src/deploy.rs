@@ -1,7 +1,7 @@
 //! The installation from beginning to end, with what stands above car-deploy handed to it: the store's read-only look at
-//! a database, and the start of an engine that holds its image. Three come here in place of `install\install.ps1`: the
-//! archive's setup program in its own process ([`crate::setup_main`]), a program that is asked in a process of its own,
-//! and a library asked on the thread of a script that holds the lock.
+//! a database, and the start of an engine that holds its image. The archive's setup program comes here in its own process,
+//! handed over ([`crate::setup_main`]) or started by `install\install.ps1` ([`crate::script`]), and so does the one-file
+//! Setup.
 
 pub use car_deploy::cores::Asks;
 pub use car_deploy::entry::{Call, inside, print};

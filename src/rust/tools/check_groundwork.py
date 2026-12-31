@@ -85,7 +85,6 @@ STANDARD = {
     # S5.2: car-core-stub (the CODEX_AR_CORE=rust shim's program) runs car-bin's roles and command line.
     # S6.1: it runs car-watcher's loop over a scripted world and its pieces (src/watcher.rs: `watcher.loop`, `watcher.batch`).
     # Seat R0: `bench host` calls car-host's six exports in-process, as car-host's own tests do (src/bench/host.rs).
-    "car-entry": {"car-bin"},
     # The one-file Setup: car-installer's window and silent run over the installation car-bin binds.
     "car-setup": {"car-bin", "car-installer", "car-machine", "car-platform"},
     "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
@@ -94,7 +93,7 @@ STANDARD = {
 }
 # Exact direct edges. Only the composition crate takes the full set of standard libraries.
 # Only the edition window needs car-ui and Direct2D.
-LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-bin", "car-host", "car-legacy", "car-entry", "car-setup", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
+LIBS = {name for name, deps in STANDARD.items()} - {"car-deploy", "car-bin", "car-host", "car-legacy", "car-setup", "car-harness", "car-ui", "car-installer", "car-window", "car-tray"}
 ADVANCED_RANK = {
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,
@@ -332,9 +331,8 @@ WINDOWS_CALLERS = {"car-platform"}
 # P6 step 0: car-host defines the six `extern "C" fn` exports of car_core.dll (abi.rs `export_core!`) and its tests name
 # their types (`unsafe extern "C" fn(...)`). A definition is the DLL's own export, called by the C# host, and a fn type
 # calls nothing; neither is a call into Windows. An `extern "C" { ... }` block (an import) stays car-platform's there as
-# everywhere. The export table itself is held by car-host's tests/abi_exports.rs. car-entry is the installation as a library
-# for a caller that is no Rust program: its one export, the line callback that caller gives, and the same for a proof.
-EXPORTERS = {"car-host", "car-entry"}
+# everywhere. The export table itself is held by car-host's tests/abi_exports.rs.
+EXPORTERS = {"car-host"}
 EXTERN_DEFINITION = re.compile(r'extern\s+"C"\s+fn\b')
 # S7.2a2: car-store defines the one callback SQLite calls back into while the plug's ledger is asked (P11,
 # store/ledger.py `_ledger_authorizer`, set with `sqlite3_set_authorizer` on the claim's own connection): a definition
