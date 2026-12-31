@@ -496,6 +496,7 @@ LOG Some("thread") <reset_expected "1790000100"> reset_unknown_conservative_poll
 
 #34
 @13 7
+LOG Some("thread") detection_unavailable_no_submission null
 
 #35
 @14 1

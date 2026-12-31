@@ -306,8 +306,14 @@ impl Engine {
         } else if state == Some(RecordState::TurnStarted) {
             self.transition(row, "turn_completed", None, None, None, with_status(status))?;
         } else {
+            // A start nobody kept is not now: the wait would begin again with every look.
+            let since = if record.timestamp(Timestamp::TurnStarted).is_set() {
+                started
+            } else {
+                anchor
+            };
             let completed = seen.as_ref().timestamp(Timestamp::Completed);
-            let Some(completed) = completed.or(started) else {
+            let Some(completed) = completed.or(since) else {
                 return unreadable(self);
             };
             if now < completed + self.options.settle_seconds {

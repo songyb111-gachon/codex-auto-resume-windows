@@ -4,31 +4,27 @@
 //! twice is the same record - and a record whose turn is no longer the thread's latest is superseded rather than
 //! recovered. v0.6.14: the edition's plug is asked at P17 about a failure core never recovers alone (engine/relaxed.rs).
 
-use std::collections::BTreeSet;
-
 use crate::RecordState;
 use car_machine::domain::record::{RecordRef, Timestamp};
 use car_machine::domain::{skips, states};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
 use car_machine::pyval::{self, Py};
-use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF, NOT_RECOVERED};
-use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN, USAGE_LIMIT};
+use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF};
+use car_policy::classify::failures::{self, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
 use car_policy::plug::{Alternative, Answer, Point, paced_as};
 use car_scheduler::TurnRow;
 
-use crate::compaction::COMPACTED;
 use crate::lags::available;
 use crate::options::limits_of;
-use crate::py::{self, WRONG_KIND, field, get, row, text};
+use crate::py::{self, WRONG_KIND, field, get, row};
 use crate::rec::{columns, state_of};
 use crate::relaxed::UNADMITTED_SECONDS;
 use crate::seam::{Register, ResetHint};
 use crate::{Detection, Engine, Rec, Row};
 
 mod passed;
-use passed::turn_key;
+use passed::{UNJUDGED, turn_key};
 pub use passed::{PASSED_OVER_SECONDS, SKIPS_AT_ONCE, SKIPS_KEPT};
 
 /// `(reason, kind word)` of domain/skips.py.
@@ -211,6 +207,7 @@ impl Engine {
             let detected = self.source.try_detect(turn).map_err(|e| e.class())?;
             // A failed read still stops detection. A key that cannot be made belongs to this turn alone.
             let Ok(mut record) = self.known_here(detected) else {
+                self.unjudged_turn(turn.as_ref());
                 continue;
             };
             let mut hint = None;
@@ -227,7 +224,11 @@ impl Engine {
             let admissible = record.is_none() && admissible;
             if admissible {
                 let offered = self.source.try_admissible(turn).map_err(|e| e.class())?;
-                record = self.known_here(offered).ok().flatten();
+                let Ok(offered) = self.known_here(offered) else {
+                    self.unjudged_turn(turn.as_ref());
+                    continue;
+                };
+                record = offered;
             }
             let Some(record) = record else { continue };
             // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
@@ -279,6 +280,7 @@ impl Engine {
         let mut record = failure.to_row().clone();
         record.insert(Str::from("category"), Value::from(USAGE_LIMIT));
         let Ok(Some(record)) = self.known_here(Some(Detection::from_row(record))) else {
+            self.unjudged_turn(failure);
             return Ok(None);
         };
         let known = record.as_ref();
@@ -292,6 +294,7 @@ impl Engine {
             return Ok(None);
         }
         let Some(completed) = known.timestamp(Timestamp::Completed).arithmetic() else {
+            self.unjudged_turn(failure);
             return Ok(None);
         };
         let snapshot = self
@@ -389,6 +392,7 @@ impl Engine {
         let now = self.now();
         if admissible {
             let Some(completed) = found.timestamp(Timestamp::Completed).arithmetic() else {
+                self.unjudged(thread, turn_id, UNJUDGED);
                 return Ok(());
             };
             let asked = self.unadmitted.get(&key).copied().unwrap_or(-1e18);
@@ -471,7 +475,8 @@ impl Engine {
         let (state, when) = if usage {
             if reset.is_set() {
                 let Some(reset_at) = reset.arithmetic() else {
-                    return Ok(()); // A damaged hint cannot justify scheduling this turn.
+                    self.unjudged(thread, turn_id, UNJUDGED); // A damaged hint cannot justify a schedule.
+                    return Ok(());
                 };
                 (
                     RecordState::WaitingReset,

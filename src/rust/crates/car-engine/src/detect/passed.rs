@@ -20,6 +20,9 @@ pub const PASSED_OVER_SECONDS: f64 = 7.0 * 86400.0;
 pub const SKIPS_KEPT: usize = 20000;
 pub const SKIPS_AT_ONCE: usize = 20;
 
+/// Said once for a failed turn that was seen and cannot be judged: nothing is registered or sent for it.
+pub(super) const UNJUDGED: &str = "detection_unavailable_no_submission";
+
 /// A turn id as a key of what was said.
 pub(super) fn turn_key(value: &Value) -> String {
     text(value).map_or_else(|| py_str(value), str::to_owned)
@@ -38,13 +41,19 @@ impl Engine {
     }
 
     /// A failed turn that cannot be judged as it reads now: the event is said once for it, and a later look may do more.
-    pub(super) fn unjudged(&mut self, thread_id: &str, turn_id: &Value, event: &str) {
+    pub(crate) fn unjudged(&mut self, thread_id: &str, turn_id: &Value, event: &str) {
         if self
             .skips_told
             .keep_pair(&turn_key(turn_id), event, SKIPS_KEPT)
         {
             self.log(Some(thread_id), event, Value::Null);
         }
+    }
+
+    /// The same for a turn as the history lists it.
+    pub(super) fn unjudged_turn(&mut self, turn: RecordRef<'_>) {
+        let row = turn.to_row();
+        self.unjudged(turn.thread_id().or_empty(), get(row, "turn_id"), UNJUDGED);
     }
 
     /// `_say_passed_over(since, asking)`: why each failed turn the history did not bring was passed over, once per

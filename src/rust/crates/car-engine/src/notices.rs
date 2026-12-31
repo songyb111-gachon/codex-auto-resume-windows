@@ -33,15 +33,20 @@ impl Engine {
         let kinds = needsyou::kinds(&self.policy());
         for failure in failures {
             let turn = failure.as_ref();
+            let category = turn.category_text().or_empty();
+            let thread = turn.thread_id().or_empty();
             let Some(done) = turn
                 .timestamp(Timestamp::Completed)
                 .arithmetic()
                 .filter(|at| at.is_finite())
             else {
+                // Without its time nobody can say whether it is still news: the missing notice is said instead.
+                if kinds.contains(&category) && self.store.thread_enabled(thread)? {
+                    let id = get(turn.to_row(), "turn_id");
+                    self.unjudged(thread, id, "needs_you_unavailable");
+                }
                 continue;
             };
-            let category = turn.category_text().or_empty();
-            let thread = turn.thread_id().or_empty();
             if kinds.contains(&category)
                 && now - done <= needsyou::WINDOW_SECONDS as f64
                 && self.store.thread_enabled(thread)?

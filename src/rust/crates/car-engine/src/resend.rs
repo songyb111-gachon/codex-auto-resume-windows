@@ -313,7 +313,23 @@ impl Engine {
         };
         let home = Some(self.home_key.as_str());
         for row in self.store.records_where(&states, home, &mut wanted)? {
-            if !was_resent(&row) || now - py::or_zero(get(&row, "last_claim_at")) > window {
+            if !was_resent(&row) {
+                continue;
+            }
+            // A claim time that cannot be read hides no duplicate: the submission's own time says as much.
+            let sent = ["last_claim_at", "submitted_at"]
+                .into_iter()
+                .find_map(|name| py::arithmetic(get(&row, name)).filter(|at| at.is_finite()));
+            let Some(sent) = sent else {
+                let id = s(&row, "interruption_id");
+                self.unjudged(
+                    &s(&row, "thread_id"),
+                    &Value::from(id),
+                    "reconciliation_unavailable",
+                );
+                continue;
+            };
+            if now - sent > window {
                 continue;
             }
             let looked = (|| -> Py<()> {

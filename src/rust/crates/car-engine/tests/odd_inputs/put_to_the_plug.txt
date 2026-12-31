@@ -378,10 +378,10 @@ origin.parent_interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later n
 found.interruption_id: #49 missing | #50 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #51 empty | #52 word
 found.thread_id: #53 missing | #54 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #55 empty | #56 word
 found.turn_id: #57 missing | #58 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #59 word
-found.completed_at: #60 missing null false true 0 -0.0 7 -2 1.5 empty word surrogate list listed map | #61 later nan inf huge
-found.started_at: = missing null | #62 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-found.ordinal: #63 missing | #64 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-found.category: #65 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.completed_at: #60 missing null empty word surrogate list listed map | #61 false true 0 -0.0 7 -2 1.5 | #62 later nan inf huge
+found.started_at: = missing null | #63 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.ordinal: #64 missing | #65 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+found.category: #66 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 found.retry_after: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -746,32 +746,36 @@ chain_parent(thread,<turn> odd
 
 #60
 @15 13
+LOG Some("thread") detection_unavailable_no_submission null
 
 #61
+@15 13
+
+#62
 @22 1
 : null, "completed_at": <1789999960.0> <it>
 @24 1
 "turn", "completed_at": <1789999960.0> <it>
 
-#62
+#63
 @22 1
 unknown", "started_at": <null> <it>
 @24 1
 999960.0, "started_at": <null> <it>
 
-#63
+#64
 @22 1
 789999960.0, "ordinal": <4> null
 @24 1
 d_at": null, "ordinal": <4> null
 
-#64
+#65
 @22 1
 789999960.0, "ordinal": <4> <it>
 @24 1
 d_at": null, "ordinal": <4> <it>
 
-#65
+#66
 @19 9
 
 == not taken up

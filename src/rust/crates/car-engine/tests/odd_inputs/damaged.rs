@@ -75,11 +75,23 @@ fn unreadable_outcomes_expire_without_another_attempt() {
     assert!(missed.is_empty(), "{missed:?}");
 }
 
+#[test]
+fn a_turn_that_kept_no_times_still_settles() {
+    let log = follow(Null, Float(NOW - 60.0), Some(0.into()), Null);
+    assert!(log.contains("recovered \"progress_observed\""), "{log}");
+    let log = follow(Null, Float(NOW - 5.0), Some(0.into()), Null);
+    assert!(!log.contains("UPDATE"), "{log}");
+}
+
 fn assert_deferred(script: Script) {
-    let result = script.engine().collect();
+    let mut engine = script.engine();
+    let result = engine.collect().and_then(|()| engine.collect());
     let log = script.said.lock().unwrap().join("\n");
     assert!(!log.contains("REGISTER("), "{log}");
     assert!(log.contains("passed_over("), "{result:?} {log}");
+    // Said for the turn once, not at every look.
+    let said = log.matches("detection_unavailable_no_submission").count();
+    assert_eq!(said, 1, "{log}");
     result.unwrap();
 }
 
@@ -188,6 +200,8 @@ fn check_snapshots(home: &str) {
     assert!(!log.contains("failure_snapshot(first,"), "{log}");
     assert!(log.contains("failure_snapshot(second,"), "{result:?} {log}");
     assert_eq!(log.matches("REGISTER(").count(), 1, "{log}");
+    let said = log.matches("detection_unavailable_no_submission").count();
+    assert_eq!(said, 1, "{log}");
     result.unwrap();
 }
 
@@ -283,11 +297,11 @@ fn a_legacy_count_at_the_limit_still_reaches_registration() {
 }
 
 #[test]
-fn one_bad_claim_time_does_not_end_the_duplicate_check() {
-    let check = |at: Value| {
+fn a_bad_claim_time_does_not_hide_a_duplicate() {
+    let check = |claimed: Value, submitted: Value| {
         let script = Script::default();
         *script.plug.lock().unwrap() = Some(Default::default());
-        let sent = |id: &str, at| {
+        let sent = |id: &str, claimed, submitted| {
             Value::Object(changed(
                 whole("turn_started", "server_5xx"),
                 vec![
@@ -297,34 +311,43 @@ fn one_bad_claim_time_does_not_end_the_duplicate_check() {
                         "gate_eval",
                         r#"{"submission_safe":["PASS","resend"]}"#.into(),
                     ),
-                    ("last_claim_at", at),
+                    ("last_claim_at", claimed),
+                    ("submitted_at", submitted),
                 ],
             ))
         };
+        let recent = Float(NOW - 30.0);
         script.set(
             "records",
             Ok(Value::Array(vec![
-                sent("first", at),
-                sent("second", Float(NOW - 30.0)),
+                sent("first", claimed, submitted),
+                sent("second", recent.clone(), recent),
             ])),
         );
         script.set(
             "marker_rows",
             Ok(Value::Array(vec![Value::Object(Default::default()); 2])),
         );
-        let result = script.engine().watch_resent();
-        (result, script.said.lock().unwrap().join("\n"))
+        script.engine().watch_resent().unwrap();
+        let log = script.said.lock().unwrap().join("\n");
+        assert!(log.contains("UPDATE(second,"), "{log}");
+        (
+            log.contains("UPDATE(first,"),
+            log.contains("reconciliation_unavailable"),
+        )
     };
-    let ordinary = check(Null);
-    assert_eq!(ordinary.0, Ok(()));
-    assert_eq!(
-        ordinary.1.matches("marker_rows(").count(),
-        1,
-        "{ordinary:?}"
-    );
-    assert!(ordinary.1.contains("UPDATE(second,"), "{ordinary:?}");
-    assert!(ordinary.1.contains("duplicate_marker"), "{ordinary:?}");
-    assert_eq!(check("bad".into()), ordinary);
+    let day = 86_400.0;
+    for (claimed, submitted, found, said) in [
+        (Float(NOW - 30.0), Null, true, false),
+        (Float(NOW - 2.0 * day), Null, false, false),
+        ("bad".into(), Float(NOW - 30.0), true, false),
+        (Null, Float(NOW - 30.0), true, false),
+        ("bad".into(), Float(NOW - 2.0 * day), false, false),
+        ("bad".into(), "bad".into(), false, true),
+    ] {
+        let seen = check(claimed.clone(), submitted.clone());
+        assert_eq!(seen, (found, said), "{claimed:?} {submitted:?}");
+    }
 }
 
 #[test]
@@ -367,6 +390,7 @@ fn a_bad_completion_time_costs_only_its_own_notice() {
     );
     assert!(ordinary.contains("stalled_turns()"), "{ordinary}");
     assert_eq!(ordinary.matches("NOTICE(").count(), 2);
+    assert_eq!(ordinary.matches("needs_you_unavailable").count(), 1);
     assert_eq!(notices("bad".into(), ""), ordinary);
     let huge = car_machine::json::from_str(&"9".repeat(400)).unwrap();
     assert_eq!(notices(huge, "folder"), notices(Null, "folder"));
