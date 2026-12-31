@@ -226,14 +226,9 @@
     "tests/sitecustomize.py": {
       "class": "H",
       "decision": "published-python",
-      "commits": [
-        "8736f4798",
-        "2be11d6b3",
-        "9322fee62",
-        "4c4d8baf9"
-      ],
-      "sha256": "243658dda509ed094ebd6d2789fbc1063812cf85989a57fdae583ceda1837d77",
-      "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust Direct test runs resolve the package lazily, after the guards. Isolated interpreters keep their own paths."
+      "commits": ["8736f4798", "2be11d6b3", "9322fee62", "4c4d8baf9", "5f5ba01b2"],
+      "sha256": "eb10845c33713bc10ef93396cd0f86950480f78e7ce26254bad62907c940c3ac",
+      "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust Direct test runs resolve the package lazily, after the guards. Isolated interpreters keep their own paths. Disable bytecode before a child can import the verified package. All runtime guards remain in place."
     },
     "tests/test_add_remove.py": {
       "class": "W-d",
@@ -305,15 +300,10 @@
     },
     "tests/test_cli.py": {
       "class": "W-d",
-      "decision": "rust twins",
-      "commits": [
-        "ca63cfbe0",
-        "b39946787",
-        "d0da80e95",
-        "f0fe7b165"
-      ],
-      "sha256": "e1f4284de094a3212aec1ff99338389b672b91ae99cdc6da40a2187d6b1dc0ee",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type, the watcher loop's patched source_checks recorder, the conversation-off row whose edition plug is patched (the whole test) and the edition-left note's subTest for the edition that does not run (edition.name patched; the running edition's subTest stays) are skipped; DiscoveryTests stays unedited (it passes where CODEX_AUTO_RESUME_CODEX_EXE is unset, as the lanes run it); from v0.6.29 (asked1227) an uninstall these tests make to delete the data says --purge to the Rust core, whose bare uninstall keeps it (tests/uninstall_keeps.rs), every assertion the tag's",
+      "decision": "published-python",
+      "commits": ["ca63cfbe0", "b39946787", "d0da80e95", "f0fe7b165", "5f5ba01b2"],
+      "sha256": "23eb48e90ca4fcb3c7d7755c306ea6c0a718d95e92147a873a74075aa0918c7b",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type, the watcher loop's patched source_checks recorder, the conversation-off row whose edition plug is patched (the whole test) and the edition-left note's subTest for the edition that does not run (edition.name patched; the running edition's subTest stays) are skipped; DiscoveryTests stays unedited (it passes where CODEX_AUTO_RESUME_CODEX_EXE is unset, as the lanes run it); from v0.6.29 (asked1227) an uninstall these tests make to delete the data says --purge to the Rust core, whose bare uninstall keeps it (tests/uninstall_keeps.rs), every assertion the tag's Run the shipped entry point beside the published package, from an unrelated directory without PYTHONPATH. Keep the process status and output checks.",
       "twin": "rust/crates/car-bin/tests/twin_cli.rs (car-bin's command line in process on tests/twin_machine's host and outside over a private registry): install --startup registers the Run value once and pins the effective home; an uninstall over an unknown or running watcher (a knob, and a thread holding the real mutex) aborts and removes no registration; the notification identity and Start Menu entry go only when the identity is this home's; the command line's log rolls over at 1,000,000 bytes into five backups; run --once's evaluator reads the Codex home it is given; a power stop's refused URIs change nothing and raise nothing, the batch's writes stop_at, raises one toast whose title is toast_power_stopped and cancels nothing. rust/crates/car-bin/tests/twin_cancel_told_off.rs: switching a conversation off tells the edition's plug once and switching it on does not. rust/crates/car-bin/src/cli.rs (edition_note_tests) and rust/crates/car-control/tests/edition_name.rs: the edition-left note is the running edition's word, which is the advanced package's presence beside src",
       "also": [
         "maintainerword"
@@ -336,13 +326,10 @@
     },
     "tests/test_compat_surfaces.py": {
       "class": "W-i",
-      "decision": "PATCH/LEDGER",
-      "commits": [
-        "57d56ab20",
-        "623ef607c"
-      ],
-      "sha256": "ac7292c82b62844c72c53c055ddbd0532836d5df01215cf2a5d8dd491764e4fa",
-      "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness); and, under decision 'no-upkeep Q3' (623ef607c): every assertion is the tag's; the fixture document expires in 2099 instead of 2027-06-01",
+      "decision": "published-python",
+      "commits": ["57d56ab20", "623ef607c", "5f5ba01b2"],
+      "sha256": "8a41f5ecae433ab5999650afeab179b9ed5dcddfe21bfba4128281163469f99c",
+      "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness); and, under decision 'no-upkeep Q3' (623ef607c): every assertion is the tag's; the fixture document expires in 2099 instead of 2027-06-01 Compare the published module's logical bundled path to the current URL, including every path component.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_consumer_fields.py": {
@@ -485,18 +472,10 @@
     },
     "tests/test_edition_window.py": {
       "class": "W-d",
-      "decision": "csharp1228",
-      "commits": [
-        "604c87c20",
-        "cec10a859",
-        "91ae9dd0d",
-        "cf5972eec",
-        "b90739265",
-        "d0da80e95",
-        "1afc4b62b"
-      ],
-      "sha256": "7329f90f9a953666661e3614c7fc8bbf6385233f36b65db6e9bc6c300bbad83d",
-      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged csharp1228: Verify native extension points, paired binary audits, reproducible build inputs and both linked window resources in the program tests.",
+      "decision": "published-python",
+      "commits": ["604c87c20", "cec10a859", "91ae9dd0d", "cf5972eec", "b90739265", "d0da80e95", "1afc4b62b", "5f5ba01b2"],
+      "sha256": "e7a297182a38201dc35b5f586b5e30f9878f1c2c09a1ca999683b200acf0c560",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged csharp1228: Verify native extension points, paired binary audits, reproducible build inputs and both linked window resources in the program tests. Match the current Rust implementation boundary. Keep the edition separation and the window interface assertions.",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
       "also": [
         "maintainerword"
@@ -577,12 +556,10 @@
     },
     "tests/test_gui_startup_switch.py": {
       "class": "W-i",
-      "decision": "csharp1228",
-      "commits": [
-        "0e8c5e5c9"
-      ],
-      "sha256": "3cf17b102412cf427891eabe6ef05582e38c36031d472862af56d34d6849bc04",
-      "keeps": "csharp1228: Startup writes follow actual edits and the first readable registration, and every catalog explains an unreadable status."
+      "decision": "published-python",
+      "commits": ["0e8c5e5c9", "5f5ba01b2"],
+      "sha256": "8ef6803521b92b0abc2cbdc146f79578e8c3276026730c7f92f8252e0fe1366e",
+      "keeps": "csharp1228: Startup writes follow actual edits and the first readable registration, and every catalog explains an unreadable status. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
     },
     "tests/test_gui_v0611_access.py": {
       "class": "W-i",
@@ -641,16 +618,10 @@
     },
     "tests/test_installer_window.py": {
       "class": "W-i",
-      "decision": "rustwindows",
-      "commits": [
-        "9975cbd2a",
-        "b3797d0ca",
-        "d0da80e95",
-        "8eadd9640",
-        "8b2d023a8"
-      ],
-      "sha256": "31eadf4d7ba13be525aa8606cc431d866fae1e82eb06cfacab7ad2dbb0e3e8b4",
-      "keeps": "Before v0.6.29 (S6.2a): the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens; and, under decision 'rustwindows', every window, flow and audit check is the tag's on the same C# window, built by tests/csharp_setup.py since make_setup.py builds the Rust program; the shipped setup program is still held to the Windows subsystem, now in its Rust source; rustwindows (v0.6.29): native PE with a scratch archive, shared window crate, all milestones and catalog checks (LED8)",
+      "decision": "published-python",
+      "commits": ["9975cbd2a", "b3797d0ca", "d0da80e95", "8eadd9640", "8b2d023a8", "5f5ba01b2"],
+      "sha256": "dfb11d46641172848c91ba692e5d83562b0559afd7234b4cc233c762d8fd9ee2",
+      "keeps": "Before v0.6.29 (S6.2a): the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens; and, under decision 'rustwindows', every window, flow and audit check is the tag's on the same C# window, built by tests/csharp_setup.py since make_setup.py builds the Rust program; the shipped setup program is still held to the Windows subsystem, now in its Rust source; rustwindows (v0.6.29): native PE with a scratch archive, shared window crate, all milestones and catalog checks (LED8) The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs.",
       "also": [
         "maintainerword"
       ],
@@ -752,18 +723,9 @@
     "tests/test_privacy_bare_hosts.py": {
       "class": "S",
       "decision": "published-python",
-      "commits": [
-        "b7edb2d51",
-        "d0da80e95",
-        "300d4ca36",
-        "ba00d3f32",
-        "97c4a90e2",
-        "e5782a806",
-        "686a34de3",
-        "4c4d8baf9"
-      ],
-      "sha256": "e27dd860add79ca5a48119948c75580c1ab8f408b516ab46bca50ab97c67af73",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page). The same host scan reads both verified trees and the current files. Rust pending.work is a field access in edition.rs (c4a09159f). RUST_NAMES carries pending.work, a field the edition page reads; every host rule unchanged.",
+      "commits": ["b7edb2d51", "d0da80e95", "300d4ca36", "ba00d3f32", "97c4a90e2", "e5782a806", "686a34de3", "4c4d8baf9", "5f5ba01b2"],
+      "sha256": "0bfb428e6f7e5f4add7dbef8eeff6a8cf392dc287c0c51b4f6e1e5af2a7e36a9",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page). The same host scan reads both verified trees and the current files. Rust pending.work is a field access in edition.rs (c4a09159f). RUST_NAMES carries pending.work, a field the edition page reads; every host rule unchanged. Include the published packages and distinguish the Rust expressions small.work and chat.click from addresses. Every other unknown host still fails.",
       "also": [
         "maintainerword"
       ],
@@ -772,34 +734,9 @@
     "tests/test_privacy_claims.py": {
       "class": "A",
       "decision": "published-python",
-      "commits": [
-        "1a2c262ac",
-        "e524793c2",
-        "c96670d9a",
-        "fe34802b4",
-        "12a0bed14",
-        "25ee706fd",
-        "72d71a8f8",
-        "a69a491bf",
-        "7be4ebd50",
-        "731046ea4",
-        "6376882ba",
-        "1949fd67d",
-        "5995547d7",
-        "1978a218f",
-        "0307ef4e4",
-        "b6cba3ee9",
-        "2e54ae3cc",
-        "2bc363f31",
-        "52d3ab696",
-        "2acbb7cd1",
-        "ba00d3f32",
-        "a017df7ef",
-        "5742b1d18",
-        "4c4d8baf9"
-      ],
-      "sha256": "d3d43a6650f04fa767cffa88313d1b373389f38e7d6b7766ce78fa2cd6d2aabc",
-      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact v0.6.29-beta.2, v0.6.29-beta.3, v0.6.29-beta.4, v0.6.29 and v0.6.30-beta join the shipped tags too. csharp1228: Privacy rules cover native sources, pin exact scene URLs and keep the CI probe outside shipped code. Check the exact two CI URLs and single networking import separately from the payload. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout.",
+      "commits": ["1a2c262ac", "e524793c2", "c96670d9a", "fe34802b4", "12a0bed14", "25ee706fd", "72d71a8f8", "a69a491bf", "7be4ebd50", "731046ea4", "6376882ba", "1949fd67d", "5995547d7", "1978a218f", "0307ef4e4", "b6cba3ee9", "2e54ae3cc", "2bc363f31", "52d3ab696", "2acbb7cd1", "ba00d3f32", "a017df7ef", "5742b1d18", "4c4d8baf9", "5f5ba01b2"],
+      "sha256": "ca2583409dc69f4bfb30a4ed9739f8f1c61c45d954993d52c451925479244bc0",
+      "keeps": "the tag's checks, and v0.6.26, the v0.6.27 pre-releases through beta.9, v0.6.27, v0.6.28-beta, v0.6.28-beta.2, v0.6.28 and v0.6.29-beta join the shipped tags whose changelog entries must exist (stricter); the manifest namespaces also take Windows' SMI/2020/WindowsSettings, which the watcher host's manifest (gui/host.manifest, seat memfix2) names for its heapType - a name compared, never fetched, as the tag's 2005 and 2016 ones; every other address check stays exact v0.6.29-beta.2, v0.6.29-beta.3, v0.6.29-beta.4, v0.6.29 and v0.6.30-beta join the shipped tags too. csharp1228: Privacy rules cover native sources, pin exact scene URLs and keep the CI probe outside shipped code. Check the exact two CI URLs and single networking import separately from the payload. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. Scan published Python alongside current assets, scripts and Rust sources with the original exclusions.",
       "moved": "Checks the same runtime and shipped inputs for networking, listeners, and external hosts. Keeps the same source inventory and prevents the standard roots from granting an exception to the advanced package. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_remote_debug_off.py": {
@@ -927,21 +864,10 @@
     },
     "tests/test_workflow_privilege.py": {
       "class": "S",
-      "decision": "tests-rust-centred",
-      "commits": [
-        "1f54de0b6",
-        "86f21535f",
-        "2cf52fda9",
-        "68f499ad4",
-        "3deb42a69",
-        "e37289382",
-        "54b1c845e",
-        "194ad08c0",
-        "c72b8f91f",
-        "9be289db6"
-      ],
-      "sha256": "f92fcdeb8a4f8461907d0abe8e2e3ec90e868715c0fbd236ce5d634b3db0269c",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains codex-early.yml (the daily check of new Codex engines, the maintainer's yes of 2026-12-28; held by every privilege rule), rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run); and (maintainer, 2026-12-31) long-days.yml is known, read-only with no secret and held by every privilege rule, and release.yml's long-days job is in its job list; and (maintainer, 2026-12-31) test.yml's short run of a push that changed only documents: the whole run's jobs carry its one condition, the one job that reads the list of runs holds the one other permissions block, contents and actions read, and nothing else changed for a fork; and (maintainer, 2026-12-31) the standard workspace's cargo test is two jobs beside each other, and the second restores the first one's cache and saves none",
+      "decision": "published-python",
+      "commits": ["1f54de0b6", "86f21535f", "2cf52fda9", "68f499ad4", "3deb42a69", "e37289382", "54b1c845e", "194ad08c0", "c72b8f91f", "9be289db6", "5f5ba01b2"],
+      "sha256": "e6c3a5f8a7ec313a10b279805df6b0a223b37139ad6ccc94184b036d0c834ca0",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains codex-early.yml (the daily check of new Codex engines, the maintainer's yes of 2026-12-28; held by every privilege rule), rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run); and (maintainer, 2026-12-31) long-days.yml is known, read-only with no secret and held by every privilege rule, and release.yml's long-days job is in its job list; and (maintainer, 2026-12-31) test.yml's short run of a push that changed only documents: the whole run's jobs carry its one condition, the one job that reads the list of runs holds the one other permissions block, contents and actions read, and nothing else changed for a fork; and (maintainer, 2026-12-31) the standard workspace's cargo test is two jobs beside each other, and the second restores the first one's cache and saves none Discover both shard layouts with the verified source first. The exact test IDs, unique membership and workflow checks stand.",
       "also": [
         "maintainerword"
       ],
@@ -968,14 +894,10 @@
     },
     "tests/test_compat_bootstrap.py": {
       "class": "W-i",
-      "decision": "setup-final",
-      "commits": [
-        "623ef607c",
-        "fd2a5bb63",
-        "fcbccdd05"
-      ],
-      "sha256": "ca5c2b6791d5cb2b9abc4a778f496e63ff333a7d14d84926e13db5ca0f45099a",
-      "keeps": "Keeps the Q3 expiry in 2099, one GET, host checks, size, deadlines, validation, cleanup and the update answer. Only the response is simulated and the installed fixture carries its manifest."
+      "decision": "published-python",
+      "commits": ["623ef607c", "fd2a5bb63", "fcbccdd05", "5f5ba01b2"],
+      "sha256": "29a2540ed9abaaf1a2f708179bd35ee3bb30297845f8dea82b64189a89c7c176",
+      "keeps": "Keeps the Q3 expiry in 2099, one GET, host checks, size, deadlines, validation, cleanup and the update answer. Only the response is simulated and the installed fixture carries its manifest. Run the validator from the published source against the current registry. The URL, limits, exit codes and refused documents remain exact."
     },
     "tests/test_compat_bootstrap_advanced.py": {
       "class": "W-i",
@@ -1048,16 +970,10 @@
     },
     "tests/test_released_calls.py": {
       "class": "W-i",
-      "decision": "#73",
-      "commits": [
-        "6afc06e97",
-        "501250d7f",
-        "d0da80e95",
-        "1d46be2d9",
-        "1afc4b62b"
-      ],
-      "sha256": "c85b8a9508c07128510d745f2299890c1ffe3f67e4f4c7e2d2431deb7fe56cae",
-      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module; AMENDED gains test_recovery's one count (asked1227), whose calls stay v0.6.10's",
+      "decision": "published-python",
+      "commits": ["6afc06e97", "501250d7f", "d0da80e95", "1d46be2d9", "1afc4b62b", "5f5ba01b2"],
+      "sha256": "9fcbbda65ec06d4e6a978e2083e90ed8aac859e0b69496bae2ecf588fcc3c2b6",
+      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module; AMENDED gains test_recovery's one count (asked1227), whose calls stay v0.6.10's The current scenarios must load the verified reference under the shim. Keep v0.6.10's isolation, exact calls, module hashes and scenario counts.",
       "also": [
         "maintainerword"
       ],
@@ -1200,14 +1116,10 @@
     },
     "tests/test_locale.py": {
       "class": "W-i",
-      "decision": "nopy",
-      "commits": [
-        "24b16e7a6",
-        "1486dc0b1",
-        "d0da80e95"
-      ],
-      "sha256": "04cbf362013d7761549923deff77e49fb7509052dfd1fc2395dfd251ca738083",
-      "keeps": "every tag check of test_locale; only ReachTests.test_one_language_reaches_all_four's window_strings comparison reads the reference's catalog through served_by_the_core, which on the Rust core swaps msg.not_installed_hint for the entry's sentence where the reference still holds the tag's and leaves every other key as the reference has it (the Python core: the catalog as it is); and, under decision 'beta-features' (1486dc0b1): test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged",
+      "decision": "published-python",
+      "commits": ["24b16e7a6", "1486dc0b1", "d0da80e95", "5f5ba01b2"],
+      "sha256": "ec1fb3d9134838b5e2927b023b41e78f60c12c17647fddbc6cbc57c25087a4cd",
+      "keeps": "every tag check of test_locale; only ReachTests.test_one_language_reaches_all_four's window_strings comparison reads the reference's catalog through served_by_the_core, which on the Rust core swaps msg.not_installed_hint for the entry's sentence where the reference still holds the tag's and leaves every other key as the reference has it (the Python core: the catalog as it is); and, under decision 'beta-features' (1486dc0b1): test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs.",
       "also": [
         "maintainerword"
       ]
@@ -2156,14 +2068,10 @@
     },
     "tests/test_checkup.py": {
       "class": "W-i",
-      "decision": "maintainerword",
-      "commits": [
-        "d0da80e95",
-        "6fdd5812e",
-        "4ad65437f"
-      ],
-      "sha256": "522d2f3cb912b63294cbdba59406076281447e08e0c5c1fa7e1cb0c77575f4ab",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'words0629' (6fdd5812e): the two counts read \"Older conversations not shown: 50 (only the newest ... are).\" and \"Conversations not checked in time: 30.\"; nothing asserted is dropped"
+      "decision": "published-python",
+      "commits": ["d0da80e95", "6fdd5812e", "4ad65437f", "5f5ba01b2"],
+      "sha256": "8559bcc9ffc96de903e6ad88bce3e66b21108a4bc0bf1862fd5a138171e98db8",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'words0629' (6fdd5812e): the two counts read \"Older conversations not shown: 50 (only the newest ... are).\" and \"Conversations not checked in time: 30.\"; nothing asserted is dropped Use the shipped messages of 6fdd5812e. Keep both exact limit lines and the counts of visible, omitted and unchecked conversations."
     },
     "tests/test_chosen_start_wait.py": {
       "class": "W-i",
@@ -2507,12 +2415,10 @@
     },
     "tests/test_gui_power_action.py": {
       "class": "W-i",
-      "decision": "csharp1228",
-      "commits": [
-        "d0da80e95"
-      ],
-      "sha256": "2d5dc264fb1ca97e6c8971853bb163efcfe60004848640797db8dc671ed75872",
-      "keeps": "csharp1228: The mounted power switch keeps confirmation, busy and refusal behavior, exact payload, read scope and catalog parity."
+      "decision": "published-python",
+      "commits": ["d0da80e95", "5f5ba01b2"],
+      "sha256": "17709ed3737f7550da585c354b611bd42dbeb83115581cbe7ee7eda978ae9bd4",
+      "keeps": "csharp1228: The mounted power switch keeps confirmation, busy and refusal behavior, exact payload, read scope and catalog parity. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
     },
     "tests/test_gui_pressed_before_ready.py": {
       "class": "W-i",
@@ -2841,14 +2747,10 @@
     },
     "tests/test_installer_page_fill.py": {
       "class": "W-i",
-      "decision": "rustwindows",
-      "commits": [
-        "d0da80e95",
-        "f7ea0a2e8",
-        "09f1707bb"
-      ],
-      "sha256": "e71dc26e1bc214866e146d7b2b5f08f2c5f821ef2966ea4f52aa1c13597b41a7",
-      "keeps": "Before v0.6.29 (welcomedisc): every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword); under decision 'codex-wait' (seat setupsmall): the uninstall runs list codex_wait after unregister and the uninstall's lines carry install.ps1's 'Asking Codex which plugins it has' line, every assertion kept; rustwindows (v0.6.29): the same set of listed steps and states must exist in every locale, using the Rust contract table (LED8)",
+      "decision": "published-python",
+      "commits": ["d0da80e95", "f7ea0a2e8", "09f1707bb", "5f5ba01b2"],
+      "sha256": "2f4e1b0c6562d482f03dbceb53be40ffa860d8fa8bf04e4b9a899518388ee767",
+      "keeps": "Before v0.6.29 (welcomedisc): every test and assertion is the tag's; the Welcome points' discs are held beside the whole point (title top to its line's bottom) rather than the title alone (welcomedisc); comments, docstrings and messages name the maintainer where they named the owner (maintainerword); under decision 'codex-wait' (seat setupsmall): the uninstall runs list codex_wait after unregister and the uninstall's lines carry install.ps1's 'Asking Codex which plugins it has' line, every assertion kept; rustwindows (v0.6.29): the same set of listed steps and states must exist in every locale, using the Rust contract table (LED8) The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs.",
       "also": [
         "maintainerword"
       ]
@@ -3318,14 +3220,10 @@
     },
     "tests/test_release_size.py": {
       "class": "W-d",
-      "decision": "nosizelimit",
-      "commits": [
-        "d0da80e95",
-        "5865c1521",
-        "ba00d3f32"
-      ],
-      "sha256": "09ceff0d3f9762431418ffa2342b003487423a4ffe4ced7f057e638a3aa980b4",
-      "keeps": "every test and assertion but BudgetTests' two (the app's packed bytes inside tests/data/release_budget.json) is the tag's; besides, only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Installer archive and installed notes readers select their own version.",
+      "decision": "published-python",
+      "commits": ["d0da80e95", "5865c1521", "ba00d3f32", "5f5ba01b2"],
+      "sha256": "c1d6e0ab55507d30d5155d70bc9f34e1771bc376511a1b0fe9c3c347f72da509",
+      "keeps": "every test and assertion but BudgetTests' two (the app's packed bytes inside tests/data/release_budget.json) is the tag's; besides, only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Installer archive and installed notes readers select their own version. Each shipped script must still be named by its own reader, including the published startup module.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Keeps the runtime-pin and smoke-check fixtures under the tools' current directory.",
       "also": [
         "maintainerword"
@@ -3879,13 +3777,9 @@
     "tests/test_edition_audit.py": {
       "class": "W-i",
       "decision": "published-python",
-      "commits": [
-        "b6cba3ee9",
-        "ba00d3f32",
-        "4c4d8baf9"
-      ],
-      "sha256": "5bcde655846f8f90955886cb2a680cdbaa8c6a26a4d05f776d7c689155fd3462",
-      "keeps": "csharp1228: Verify both newline digests for every native edition window source and every remaining managed source alongside package and skill files. csharp1228: The reconstruction fixture requires both Rust build switches and no legacy compiler. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
+      "commits": ["b6cba3ee9", "ba00d3f32", "4c4d8baf9", "5f5ba01b2"],
+      "sha256": "bae341295b992b0345d9b3b0d710897fa2e6d42dd5ba97085e85f325b80fc275",
+      "keeps": "csharp1228: Verify both newline digests for every native edition window source and every remaining managed source alongside package and skill files. csharp1228: The reconstruction fixture requires both Rust build switches and no legacy compiler. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. Match the complete set of shipped package assets and their bytes. All allowances still have to be used and the former edition.py allowance must be absent."
     },
     "advanced/tests/test_advanced_window_findings.py": {
       "class": "W-i",
@@ -4089,11 +3983,9 @@
     "tests/test_feature_matrix.py": {
       "class": "H",
       "decision": "published-python",
-      "commits": [
-        "4c4d8baf9"
-      ],
-      "sha256": "fcc623402abbdb1ab3780a86f9788bf1cc16ddf63c8f12612be9123b553b9a9f",
-      "keeps": "csharp1228: Every check on both pages stays. A citation of a Rust test is held too: its file must be there and have that function. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
+      "commits": ["4c4d8baf9", "5f5ba01b2"],
+      "sha256": "71b4c61a5533460de85bc183ba5e5761c4212278c7f00c3fe10c8a841dff6e46",
+      "keeps": "csharp1228: Every check on both pages stays. A citation of a Rust test is held too: its file must be there and have that function. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
     },
     "tests/test_installer_chosen_python_line.py": {
       "class": "H",
@@ -4292,6 +4184,69 @@
       ],
       "sha256": "b2245b4288c908731f0c32721a5b3b90e90c5292bc76e474bc3c997db04f31ce",
       "keeps": "paths The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
+    },
+    "tests/test_gui_compat.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "d258362fbe4eab3ed76424c0e88e84efd68fd957771702fb85a274cacffb6de8",
+      "keeps": "csharp1228: Retain the hermetic bridge and catalog checks and exercise native report changes, visible notices, live expiry, button dispatch and update parsing. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
+    },
+    "tests/test_gui_rescan.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "e6d2c854ad8ae42b1d0600d1f056e6d56189b09f0d9fec6c2aaa251d6682dab2",
+      "keeps": "csharp1228: Rescan shares the bulk action eligibility and reports all four counts only after confirmation. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
+    },
+    "tests/test_gui_v0617_diagnostics.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "0e5bb5175e45a8e97a4dab14a098cfa4eaee559da927be6186dce53e43361ded",
+      "keeps": "csharp1228: Retain the order and single host read alongside native state, advice and two-app layout checks. Follow the Rust event variant and data module to their new sites. All required diagnostic values and routes remain checked."
+    },
+    "tests/test_near_limit_window_name.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "1395fb5ad1f45fcf01d35b62439aac2b6434aef1c21559cf16b10a562ab42cde",
+      "keeps": "The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
+    },
+    "tests/test_panel_assets.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "090550f4860087f7bc74a293826dade4d792ba60fb5c15a1f80d5d353087670b",
+      "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Require exact equality with the published script and today's script after the five attribution changes of d0da80e95."
+    },
+    "tests/test_release_unread_modules.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "82a7752c0476cb1e5ab51f352c0c16c80e4c979adf192dda049b81ede3ff52d8",
+      "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Exercise the release filter on both the live payload and the published Python input. Removing the exclusion must still put wire.py back."
+    },
+    "tests/test_render_machine_pins.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "1f3515b26d4680ac9558c83e2d04b47efb8449a7e40fd5cbe23c5ae615b8af3f",
+      "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. After c6a0b2f5f met 490840307, both jobs follow Role::style into theme/dashboard.rs and still require nine regular points with no default increment and the same text factor. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
+    },
+    "tests/test_unread_keys_removed.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "82502b52dceea83d62df161836a13a837a1fb8b0e717336672a0391eefdd0bb9",
+      "keeps": "Checks the same core and GUI sources for the removed keys. Keeps the test cases and their assertions on the same source inputs in the new layout. csharp1228: Both native windows are scanned for retired keys. The same assertions use the current checkout's inputs with the published Python implementation. Reference-only comparisons retain the tag's inputs."
+    },
+    "tests/wiregolden.py": {
+      "class": "H",
+      "decision": "published-python",
+      "commits": ["5f5ba01b2"],
+      "sha256": "4442a185b6be5e84a9369384eb55d4699bb9345dc4579829642438f59879f271",
+      "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Names the relocated picture helper. Golden generation and notice registration are unchanged. Use the current manifest, entry script, bootstrap and catalog, and the four exact wording changes from 838bbae96. No request, field, case or golden file changes."
     }
   },
   "restored": {},
@@ -5440,10 +5395,6 @@
         "sha256": "af7ba629aa6c693c890ba00932bec3a5ce8437546522f5f087cb99f0b1bc497a",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
-      "tests/test_panel_assets.py": {
-        "sha256": "ba9eb99da185218c67f85b2382afa90a70f9f73afe4cdd385b64f94175c8e8cd",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
-      },
       "tests/test_pick_saved_accounts.py": {
         "sha256": "319f34c7be3dfb130b9e0268ebe89222645696552fb78bd5b0b128a31360498d",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout.; rustwindows (v0.6.29): bootstrap threshold, pick confirmation, switch and catalog names follow the shared Rust rule"
@@ -5486,14 +5437,6 @@
         "sha256": "eaf845bd4e034bbd0e767448f6c2413131a8057a815aee2c98f2836f6eb5b785",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
       },
-      "tests/test_release_unread_modules.py": {
-        "sha256": "43b31cef9f77ab728646fe790dc3578281d77791430889ca1fb2b31543b27dfd",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
-      },
-      "tests/test_render_machine_pins.py": {
-        "sha256": "6c431623bb895c8b5bd8fb76869840f879a956dbacf578b3ce1b3d53fc93dfa2",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. After c6a0b2f5f met 490840307, both jobs follow Role::style into theme/dashboard.rs and still require nine regular points with no default increment and the same text factor."
-      },
       "tests/test_reported_counts.py": {
         "sha256": "1214757bed53fc9da58e450a6f79f4cb56f4afb350fc5f7ffcecf9a3e28820b3",
         "keeps": "Reads the same shipped paths to check that returned counts are not used as an address."
@@ -5532,11 +5475,6 @@
         "sha256": "4334164205340990bc10918381bf2a132fe8daed99f66d1efb53d935c6590b00",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window."
       },
-      "tests/test_unread_keys_removed.py": {
-        "decision": "csharp1228",
-        "sha256": "496da1125c935c396131cac5364053c2a76de9cc3b3cefd7abcfe002111bc5dd",
-        "keeps": "Checks the same core and GUI sources for the removed keys. Keeps the test cases and their assertions on the same source inputs in the new layout. csharp1228: Both native windows are scanned for retired keys."
-      },
       "tests/test_update_event_squat.py": {
         "decision": "csharp1228",
         "sha256": "ed09c39e42cefc2bdba34c0bf2d6b58e3994f04ffcf345ffce5967cb1ea07295",
@@ -5555,10 +5493,6 @@
         "decision": "csharp1228",
         "sha256": "6838e4738fc880d6e264f699e21e49b2dd8b91007f565b7b3cde5b9fb6d2d581",
         "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. csharp1228: Native slow-script and spoken-state tests hold the waits, cleanup and announcement, and faults.rs tests the five-per-minute rule behind the checked startup and pump."
-      },
-      "tests/wiregolden.py": {
-        "sha256": "353f7e182ba4bfe0024ef4982e085235b2e5265b6ecdfd537d26c2c67483c5ef",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Names the relocated picture helper. Golden generation and notice registration are unchanged."
       },
       "tests/test_gui_v0611_tools.py": {
         "decision": "csharp1228",
@@ -5590,20 +5524,10 @@
         "sha256": "6bcf7d73f8d2bfcee32c090471a0c7e3c7802e8b9a616806024b636448d4ec85",
         "keeps": "csharp1228: Preserve panel and ladder comparisons while testing native preset, custom, missing schema, warning and attempt cases."
       },
-      "tests/test_gui_v0617_diagnostics.py": {
-        "decision": "csharp1228",
-        "sha256": "73d2ff1628cd84657ef84ce176a8cb1eb245bb2ace0b8caf64c18af3b1c5a538",
-        "keeps": "csharp1228: Retain the order and single host read alongside native state, advice and two-app layout checks."
-      },
       "tests/test_gui_update.py": {
         "decision": "csharp1228",
         "sha256": "ed3ae0acfcca508b9e0a5a637607614bd36fcf17ada8deee594eeb18a17e53c3",
         "keeps": "csharp1228: Keep all reply and version vectors, exact notices, consent and repair entry cases against the native bootstrap."
-      },
-      "tests/test_gui_rescan.py": {
-        "decision": "csharp1228",
-        "sha256": "31830265a941485212e18d885c713825afb5cef01383a6a65058611ab6a744b7",
-        "keeps": "csharp1228: Rescan shares the bulk action eligibility and reports all four counts only after confirmation."
       },
       "tests/test_gui_pick_close.py": {
         "decision": "csharp1228",
@@ -5619,11 +5543,6 @@
         "decision": "csharp1228",
         "sha256": "326bc79e3e22e20c1f6ff8a484c810c5f48aceaa56f940d26597f1648bb5b0f3",
         "keeps": "csharp1228: History and Pending draw one uninterrupted separator across each row in both reading directions."
-      },
-      "tests/test_gui_compat.py": {
-        "decision": "csharp1228",
-        "sha256": "29926b6fba7c7ec4b4fa67b2033bccc0d2524b93bf6a6bcb8752be8d87b03c09",
-        "keeps": "csharp1228: Retain the hermetic bridge and catalog checks and exercise native report changes, visible notices, live expiry, button dispatch and update parsing."
       },
       "tests/test_gui_dpi_round_trip.py": {
         "decision": "csharp1228",

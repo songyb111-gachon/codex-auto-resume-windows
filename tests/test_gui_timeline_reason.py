@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import unittest
 
+import current_words
+
 ROOT = Path(__file__).resolve().parents[1]
 for _path in (str(ROOT / "src"), str(ROOT / "tests")):
     if _path not in sys.path:
@@ -46,7 +48,7 @@ class TimelineReasonTests(unittest.TestCase):
         catalog's `reason.channel_not_taken` (car-words embeds the same, test_catalog_copies)."""
         for locale in l10n.LOCALES:
             with self.subTest(locale=locale):
-                self.assertEqual(advanced_catalog(locale)[KEY], l10n.catalog(locale)["reason.channel_not_taken"])
+                self.assertEqual(advanced_catalog(locale)[KEY], current_words.read(locale)["reason.channel_not_taken"])
 
 
 if __name__ == "__main__":

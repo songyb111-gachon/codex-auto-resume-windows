@@ -2,7 +2,7 @@
 
 Every scenario that drives the engine (tests/neutral.py, MODULES) and is word for word the one
 v0.6.10 was tested with runs twice, in worker processes of its own: once against the tagged
-v0.6.10 package, taken out of git by tests/released.py, and once against this checkout. Each run
+v0.6.10 package, taken out of git by tests/released.py, and once against the verified v0.6.26 source. Each run
 writes down every call an engine made of its Codex backend - `send`, `usage`, `loaded`,
 `delete_queue`, `app_identity` - in order, with its arguments (tests/callrecord.py). The two lists
 must be the same, scenario by scenario, and every scenario must pass both times.
@@ -43,6 +43,8 @@ import sys
 import tempfile
 import threading
 import unittest
+
+from scripts.build import ref26
 
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
@@ -112,8 +114,8 @@ AMENDED = {
 # module (no test of it is in AMENDED), so v0.6.10's package and this one still run one scenario and are compared call
 # for call.
 AMENDED_MODULES = {
-    "srcscan": ("2026-12-29", "the folder move and removal of the C# window sources (maintainer)",
-                "ad2b26470f107c9aada53b70849ec8f913aed53864c410a2ad4ac487752e51bd"),
+    "srcscan": ("2026-12-31", "scan the verified Python package and the current entry script (maintainer)",
+                "be8a9663953d71164691f5d70e6093de5d0159aee1064005fe9361b12a9b2a63"),
     # 2026-12-02, the no-upkeep plan's Q3 (DECISIONS.md "The no-upkeep plan's questions", the main session's routine
     # pick; the maintainer's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
     # documents expire in 2099, not 2027-06-01, and one is published in 2098 (test_dated_fixtures holds it).
@@ -177,6 +179,14 @@ def amended_only(name: str) -> bool:
     if then is None or not any(test_id.split(".")[0] == name for test_id in AMENDED):
         return False
     now = (HERE / (name + ".py")).read_bytes().decode("utf-8").replace("\r\n", "\n")
+    if name == "test_engine":
+        # 4c4d8baf9 changed the source root and removed two blank lines. Apply
+        # only those edits to the old fixture before comparing every other byte.
+        then = then.replace("from contextlib import contextmanager",
+                            "from scripts.build import ref26\nfrom contextlib import contextmanager", 1)
+        then = then.replace('SRC = str(Path(__file__).resolve().parents[1] / "src")', 'SRC = str(ref26.roots()[0])', 1)
+        then = then.replace("\n\n\n# ------", "\n\n# ------", 1)
+        then = then.replace("\n\n\ndef dispatch_and_fail", "\n\ndef dispatch_and_fail", 1)
     kept = without_amended(name, now)
     return now != then and kept is not None and kept == without_amended(name, then)
 
@@ -203,13 +213,13 @@ def run_all(ids, source: Path, *, count=None, stall=neutral.STALL, modules=None)
     results, packages, lock = {}, set(), threading.Lock()
 
     def work(home):
-        environment = dict(os.environ, PYTHONPATH=os.pathsep.join([str(source)] + ([str(modules)] if modules else []) + [str(HERE)]),
+        environment = dict(os.environ, PYTHONPATH=os.pathsep.join([str(source)] + ([str(modules)] if modules else []) + [str(HERE), str(ROOT)]),
                            PYTHONIOENCODING="utf-8",
                            **{name: home for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA",
                                                        "CODEX_HOME", "CODEX_AUTO_RESUME_HOME")})
         environment.pop(neutral.LEG, None)
         with open(Path(home) / "worker.log", "w", encoding="utf-8") as log, subprocess.Popen(
-                [sys.executable, "-c", "import callrecord; callrecord.serve()"], stdin=subprocess.PIPE,
+                [sys.executable, "-B", "-c", "import callrecord; callrecord.serve()"], stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8", cwd=home, env=environment,
                 creationflags=NO_WINDOW) as process:
             first = process.stdout.readline()
@@ -270,10 +280,10 @@ def check_share(case: unittest.TestCase, share: int) -> None:
         packages, results = run_all(amended, source, modules=folder)
     then_packages |= packages
     then.update(results)
-    now_packages, now = run_all(ids, ROOT / "src")
+    now_packages, now = run_all(ids, ref26.roots()[0])
     case.assertEqual([Path(path).resolve().parent.parent for path in then_packages], [source.resolve()],
                      "the v0.6.10 run imported the tag's package and nothing else")
-    case.assertEqual([Path(path).resolve().parent.parent for path in now_packages], [(ROOT / "src").resolve()])
+    case.assertEqual([Path(path).resolve().parent.parent for path in now_packages], [ref26.roots()[0].resolve()])
     for results in (then, now):
         case.assertEqual(sorted(set(ids) - set(results)), [], "scenarios that never ran")
         case.assertEqual({key: result["error"] for key, result in results.items() if "error" in result}, {})

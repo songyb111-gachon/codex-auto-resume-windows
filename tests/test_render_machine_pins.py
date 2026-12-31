@@ -64,7 +64,7 @@ class WindowRenderTests(unittest.TestCase):
 
     def test_the_render_font_is_at_windows_default_size_and_style(self):
         check_font(self, WINDOW)
-        page = (CRATES / "car-window/src/page.rs").read_text(encoding="utf-8")
+        page = (CRATES / "car-window/src/page/view.rs").read_text(encoding="utf-8")
         check_font(self, braces(page, page.index("pub fn measure(")))
 
 

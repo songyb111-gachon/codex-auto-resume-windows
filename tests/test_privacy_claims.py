@@ -168,8 +168,10 @@ def tracked(pattern: str):
         return [srcscan.source(name) for name in srcscan.tracked() if srcscan.source(name).is_file()]
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", pattern],
                              capture_output=True, text=True, encoding="utf-8").stdout
-    if pattern == "src/advanced/src/*":
-        return [srcscan.source(n) for n in srcscan.with_python(listing.split(), advanced=True)]
+    if pattern in ("src/advanced/src/*", "src/codex_auto_resume/*"):
+        names = srcscan.with_python(listing.splitlines(), standard=pattern == "src/codex_auto_resume/*",
+                                    advanced=pattern == "src/advanced/src/*")
+        return [srcscan.source(n) for n in names]
     return [ROOT / name for name in listing.split()
             if (pattern not in ("scripts/*", "scripts/*.py") or not name.startswith("scripts/build/"))
             and (ROOT / name).is_file()]

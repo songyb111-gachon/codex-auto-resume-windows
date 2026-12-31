@@ -363,8 +363,7 @@ def rust_core() -> bool:
 
 
 def document_watch(suite: str):
-    """The check that a push of documents alone would run every module that reads one (tests/rustdiff/documents.py): an
-    audit hook over this worker's opens. None in a tree without it - the release archive, an old tag."""
+    """Audit document reads when the checkout includes the hook."""
     import importlib.util
     path = ROOT / "tests" / "rustdiff" / "documents.py"
     if not path.is_file():
@@ -375,17 +374,20 @@ def document_watch(suite: str):
     return documents.watch(suite)
 
 
+def suite_path():
+    sys.path[0] = os.getcwd()
+    if (ROOT / "src").is_dir():  # Standalone worker fixtures have no product tree.
+        sys.path.insert(0, str(ROOT / "scripts/build"))
+        import ref26
+        sys.path.pop(0)
+        ref26.reference_path()
+
+
 def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
-    """What `python -m unittest discover -s <suite>` does - all of it when `names` is empty, else for
-    `names` only - and the record of it."""
     no_real_toast()
     rust_core()
     watch = document_watch(suite)
-    sys.path[0] = str(ROOT / "scripts" / "build")
-    import ref26
-    # `python -m` puts the working directory first on the path, where running this file put scripts/.
-    sys.path[0] = os.getcwd()
-    ref26.reference_path()
+    suite_path()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
     if not names:
         result = unittest.main(module=None, argv=list(sys.argv), testRunner=Runner, exit=False).result
@@ -626,10 +628,7 @@ def check_suite(suite: str, counts: list[int]) -> dict:
     them, and every lane's parts for every count in both shapes, compared test id by test id - the whole lane's
     parts with the whole suite, the parts without the window modules with the suite less those modules' tests,
     and those tests and the rest with the whole suite."""
-    sys.path[0] = str(ROOT / "scripts" / "build")
-    import ref26
-    sys.path[0] = os.getcwd()
-    ref26.reference_path()
+    suite_path()
     whole = test_ids(unittest.TestLoader().discover(suite, pattern=PATTERN))
     loader = unittest.TestLoader()
     by_file = {name: test_ids(loader.discover(suite, pattern=name)) for name in suite_files(suite)}

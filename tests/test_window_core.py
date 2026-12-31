@@ -8,6 +8,8 @@ import re
 import subprocess
 import unittest
 
+import current_words
+
 ROOT = Path(__file__).resolve().parents[1]
 CRATES = ROOT / "src/rust/crates"
 NO_WINDOW = 0x08000000
@@ -65,7 +67,7 @@ class SourceTests(unittest.TestCase):
         from codex_auto_resume import l10n
         for locale in l10n.available():
             with self.subTest(locale):
-                words = l10n._read(locale)
+                words = current_words.read(locale)
                 setup = words["installer.done.unsaved"]
                 if locale == "en":
                     self.assertIn("on the {page} page", setup)
@@ -170,15 +172,22 @@ class SourceTests(unittest.TestCase):
             b'          "compat.read.queue": "queue",\n'
         )
         expected = expected.replace(route, route + added)
-        # From c717f7282 (v0.6.31, tests/tag_amendments.json, decision schedule-ask): the question before a message's typed
-        # text is closed, and why a due message waits and when it is tried again.
+        # e9d397c75 added the history budget and log order, and changed the installer advice.
         for before, line in (
-            (b'"confirm.clear"', b'"confirm.close_message": "Close without saving your changes to the message?",'),
-            (b'"pending.unavailable"',
-             b'"pending.retry_message": "Could not finish the last check before sending. Next try at {time}.",'),
+            (b'"why.home_lock_unavailable"', '"why.history_page_budget": "This conversation’s history is too long to read in one pass.",'.encode("utf-8")),
+            (b'"logs.none"', b'"logs.newest_first": "{shown} of {matched} matching lines, newest first",'),
         ):
-            self.assertEqual(expected.count(b"          " + before), 1)
-            expected = expected.replace(b"          " + before, b"          " + line + b"\n          " + before, 1)
+            anchor = b"          " + before
+            self.assertEqual(expected.count(anchor), 1)
+            expected = expected.replace(anchor, b"          " + line + b"\n" + anchor, 1)
+        old = (b'"installer.done.plugin_left": "Codex did not answer within {minutes} minutes, so its plugin '
+               b'may still be registered there and point at the removed folder. When Codex answers again, '
+               b'remove the plugin in Codex, or run the two commands in the log below.",')
+        new = (b'"installer.done.plugin_left": "Codex did not answer within {minutes} minutes. When it '
+               b'responds, check the plugin path. Only if it points to the removed folder should you remove '
+               b'the plugin in Codex or run the two commands in the log below.",')
+        self.assertEqual(expected.count(old), 1)
+        expected = expected.replace(old, new, 1)
         self.assertEqual((ROOT / strings).read_bytes().replace(b"\r\n", b"\n"), expected)
 
         done = subprocess.run(["git", "diff", "--quiet", "65c2b0e5f", "--", "tests/golden/bridge",

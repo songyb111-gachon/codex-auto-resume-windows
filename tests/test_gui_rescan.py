@@ -1,6 +1,8 @@
 """Rescan shares the bulk action eligibility and reports all four counts only after confirmation."""
 
 import unittest
+
+import current_words
 from pathlib import Path
 
 
@@ -21,4 +23,4 @@ class NativeTests(unittest.TestCase):
         for locale in l10n.LOCALES:
             shipped = json.loads((ROOT / "car-words/locales" / (locale + ".json")).read_text(encoding="utf-8"))
             for key in ("confirm.rescan", "action.rescan", "result.rescan"):
-                self.assertEqual(shipped[key], l10n.catalog(locale)[key])
+                self.assertEqual(shipped[key], current_words.read(locale)[key])

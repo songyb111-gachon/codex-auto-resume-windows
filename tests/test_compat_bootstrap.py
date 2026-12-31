@@ -22,6 +22,8 @@ import sys
 import tempfile
 import unittest
 
+from scripts.build import ref26
+
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 POWERSHELL = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
@@ -123,7 +125,7 @@ class RefreshFunctionTests(unittest.TestCase):
         self.body.write_bytes(body)
         environment = dict(os.environ, CAR_BOOTSTRAP=str(BOOTSTRAP), CAR_HOME=str(self.home),
                            CAR_PYTHON=str(python or sys.executable),
-                           CAR_SOURCE=str(source or ROOT / "src"), CAR_BODY=str(self.body),
+                           CAR_SOURCE=str(source or ref26.roots()[0]), CAR_BODY=str(self.body),
                            CAR_FINAL=final, CAR_MODE=mode, CAR_REQUESTS=str(self.root / "requests.txt"))
         environment.pop("PYTHONPATH", None)
         environment.pop("CAR_TIMEOUT", None)
@@ -190,7 +192,7 @@ class RefreshFunctionTests(unittest.TestCase):
 
     def test_an_oversized_download_is_refused_before_python_starts(self):
         result = self.run_probe(b" " * 262145, python=self.root / "no-python.exe",
-                                source=ROOT / "src")
+                                source=ref26.roots()[0])
         # With no interpreter there is nothing to validate with, so nothing is fetched.
         self.assertEqual(result["answer"], "unavailable")
         self.assertEqual(result["requests"], [] if isinstance(result["requests"], list) else None)

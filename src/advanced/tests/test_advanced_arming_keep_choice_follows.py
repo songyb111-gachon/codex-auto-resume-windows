@@ -9,7 +9,6 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from codex_auto_resume import l10n  # noqa: E402
-from codex_auto_resume_advanced import statement  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 KEY = "page.confirm.keep_choice_off"
@@ -40,7 +39,8 @@ class NativeWindowTests(unittest.TestCase):
 
 class CatalogTests(unittest.TestCase):
     def tables(self) -> dict:
-        return {locale: l10n.read_catalog(statement.DIRECTORY / ("%s.json" % locale)) for locale in l10n.LOCALES}
+        directory = ROOT / "src/advanced/src/codex_auto_resume_advanced/locales"
+        return {locale: l10n.read_catalog(directory / ("%s.json" % locale)) for locale in l10n.LOCALES}
 
     def test_every_language_has_the_unticked_sentence_and_it_is_its_own(self):
         tables = self.tables()

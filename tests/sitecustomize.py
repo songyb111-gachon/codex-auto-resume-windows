@@ -11,6 +11,9 @@ Not a test module (no `test_` prefix), so discovery does not collect it."""
 import os as _os
 import sys as _sys
 
+_sys.dont_write_bytecode = True
+_os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
+
 # The Rust core's power-action guard (car-platform powerdown): the reference refuses a power action whenever
 # "unittest" is in sys.modules, and a Rust child of a test has no sys.modules, so every interpreter of the suite says
 # it in the one way the Rust side reads, before anything can start a child. No test can sleep or shut this PC down.

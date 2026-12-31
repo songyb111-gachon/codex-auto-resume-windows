@@ -3,7 +3,7 @@
 src/codex_auto_resume/control/wire.py writes the replies' shapes down as types for tests/test_wire_types.py and a port;
 no program of an installation imports it. scripts/build/make_release.py names it in NOT_SHIPPED. These hold that list:
 
-  (a) neither edition's payload carries a file of NOT_SHIPPED, and each is still in the repository for the tests;
+  (a) neither edition's payload carries a file of NOT_SHIPPED, and each is still in the tag for the tests;
   (b) no module the payload does carry imports one of them, by an import statement or by a name in importlib;
   (c) the exclusion is what keeps the file out (the build with an empty list brings it back), so (a) can fail.
 
@@ -23,7 +23,20 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from test_release_size import builder, staged_app  # noqa: E402
+from test_release_size import builder, staged_app as current_app  # noqa: E402
+from scripts.build import ref26
+
+
+def staged_app(make, advanced):
+    """Check the current files and exercise the same exclusion on both historical packages."""
+    from unittest.mock import patch
+
+    current = current_app(make, advanced)
+    source, placed = make.ADVANCED_TREES[0]
+    with patch.multiple(make, ROOT=ref26.published(), APP_TREES=("src/codex_auto_resume",),
+                        APP_FILES=(), ADVANCED_TREES=((source.removeprefix("src/"), placed),)):
+        published = current_app(make, advanced)
+    return {**published, **current}
 
 
 def module_of(relative: str) -> str:
@@ -64,7 +77,7 @@ class UnreadModulesTests(unittest.TestCase):
         self.assertIn("src/codex_auto_resume/control/wire.py", self.make.NOT_SHIPPED)
         for name in self.make.NOT_SHIPPED:
             with self.subTest(name):
-                self.assertTrue((ROOT / name).is_file(), "the tests read it from the tree")
+                self.assertTrue(ref26.source(name).is_file(), "the tests read it from the published package")
 
     def test_neither_payload_carries_a_file_that_is_not_shipped(self):
         for label, app in (("standard", self.standard), ("advanced", self.advanced)):

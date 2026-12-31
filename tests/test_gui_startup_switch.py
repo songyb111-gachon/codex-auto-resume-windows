@@ -1,6 +1,8 @@
 """Startup writes follow actual edits and the first readable registration, and every catalog explains an unreadable status."""
 
 import unittest
+
+import current_words
 from pathlib import Path
 
 
@@ -20,7 +22,7 @@ class NativeTests(unittest.TestCase):
         for locale in l10n.LOCALES:
             with self.subTest(locale=locale):
                 key = "settings.startup_unchecked"
-                said = l10n._read(locale)[key]
+                said = current_words.read(locale)[key]
                 self.assertTrue(said)
                 import json
                 shipped = ROOT / "car-words/locales" / (locale + ".json")

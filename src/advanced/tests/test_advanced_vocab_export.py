@@ -15,6 +15,8 @@ import sys
 import tempfile
 import unittest
 
+from scripts.build import ref26
+
 ROOT = Path(__file__).resolve().parents[3]
 TOOL = ROOT / "scripts" / "build" / "vocab_export.py"
 _BUILD = str(ROOT / "scripts" / "build")
@@ -28,7 +30,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _export(out: Path) -> None:
-    done = subprocess.run([sys.executable, str(TOOL), "--ref", "HEAD", "--advanced", "--out", str(out)],
+    done = subprocess.run([sys.executable, str(TOOL), "--ref", ref26.TAG, "--advanced", "--out", str(out)],
                           capture_output=True, timeout=900, creationflags=NO_WINDOW)
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
 

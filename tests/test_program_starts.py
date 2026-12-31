@@ -53,6 +53,11 @@ RUST = {
     "car-window app/replacement.rs Follow::start": ("itself", "the Dashboard is replaced by a fresh one of itself after a theme or scale change"),
     "car-window maintenance/worker.rs setup": ("", "Repair runs the installed core's setup, at a click"),
     "car-window maintenance/worker.rs shown": ("", "a folder is shown in Windows' Explorer, at a click"),
+    "car-deploy cores.rs Cores::claim": ("", "the archive core checks ownership once before changing the home"),
+    "car-deploy cores.rs Cores::start": (
+        "", "the archive or installed core, or an older installation's Python setup, once per requested installation step"),
+    "car-deploy cores.rs Places::trusted": (
+        "", "the selected archive or installed core checks the signature of each candidate engine"),
     "car-deploy windows/dashboard.rs Reopen::open": ("", "the native installer opens the Dashboards it closed again, from the installation"),
     # PowerShell.
     "car-window bootstrap.rs plan": (

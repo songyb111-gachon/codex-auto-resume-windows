@@ -14,6 +14,24 @@ sys.path.insert(0, str(BUILD))
 
 
 class PublishedTests(unittest.TestCase):
+    def test_bytecode_folders_are_not_archive_members(self):
+        import ref26
+        with tempfile.TemporaryDirectory() as temp:
+            folder = ref26.materialize(Path(temp))
+            cache = folder / "src/codex_auto_resume/__pycache__"
+            cache.mkdir()
+            (cache / "config.cpython-313.pyc").write_bytes(b"disposable")
+            self.assertEqual(ref26.materialize(Path(temp)), folder)
+            self.assertEqual(len(ref26.file_names(folder)), ref26.MEMBERS)
+
+    def test_an_unexpected_member_is_named(self):
+        import ref26
+        with tempfile.TemporaryDirectory() as temp:
+            folder = ref26.materialize(Path(temp))
+            (folder / "src/extra.pyc").write_bytes(b"outside the cache")
+            with self.assertRaisesRegex(RuntimeError, "src/extra[.]pyc"):
+                ref26.materialize(Path(temp))
+
     def test_the_two_editions_share_one_reviewed_copy(self):
         from rustdiff import advref, reference
         self.assertEqual(advref.trees(), (reference.package(), reference.package().parent / "advanced/src"))

@@ -188,14 +188,11 @@ class EditionStubTests(unittest.TestCase):
         if missing:
             self.skipTest("not built: %s" % ", ".join(missing))
         shim = _by_path("rust_proxy_harness_shim_run", "shim.py")
-        import shutil
-        installed = shim.overlay_root({})        # the repository, and the advanced package beside the core's in src
-        try:
-            shim._place(ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced",
-                        installed / "src" / "codex_auto_resume_advanced")
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="car-installed-") as folder:
+            installed = Path(folder)
+            shim.advanced_package(installed / "src")
             self._editions(shim, installed)
-        finally:
-            shutil.rmtree(str(installed), ignore_errors=True)
 
     def _editions(self, shim, installed):
         import json
@@ -208,6 +205,8 @@ class EditionStubTests(unittest.TestCase):
                 (self.ADVANCED, "standard", "installation", None), (self.ADVANCED, "standard", "null", None),
                 (self.ADVANCED, "advanced", "advanced", None), (self.ADVANCED, "advanced", "installation", installed))
         with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as home:
+            source = Path(home) / "project"
+            shim.advanced_package(source / "src/advanced/src")
             for stub, edition, told, root in runs:
                 with self.subTest(stub=stub.parent.name, told=told, installed=root is not None):
                     environment = shim.stub_environment(["--home", home, "status"], {
@@ -217,8 +216,7 @@ class EditionStubTests(unittest.TestCase):
                         Path(home) / "no-codex" / "codex.exe"))
                     if told:
                         environment[shim.STUB_PLUG] = told
-                    if root is not None:
-                        environment["CODEX_AR_PROJECT_ROOT"] = str(root)
+                    environment["CODEX_AR_PROJECT_ROOT"] = str(root or source)
                     done = subprocess.run([str(stub), "bridge", "--home", home, "status"], capture_output=True,
                                           env=environment, stdin=subprocess.DEVNULL, timeout=120,
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -260,6 +258,9 @@ class EditionStubTests(unittest.TestCase):
                 name: value for name, value in __import__("os").environ.items()
                 if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE") and not name.startswith("CAR_NO_REAL_")})
             environment.update(CAR_NO_REAL_ENGINE="1", CODEX_AUTO_RESUME_CODEX_EXE=str(Path(home) / "no-codex" / "codex.exe"))
+            source = Path(home) / "project"
+            shim.advanced_package(source / "src/advanced/src")
+            environment["CODEX_AR_PROJECT_ROOT"] = str(source)
             record = Path(environment["CAR_NO_REAL_SECRETS"])
             before = record.read_text(encoding="utf-8").splitlines() if record.is_file() else []
             requests = "".join(json.dumps({"id": index, "command": command}) + "\n"

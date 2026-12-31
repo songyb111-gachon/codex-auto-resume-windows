@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import unittest
 
+import current_words
+
 from codex_auto_resume import l10n
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,23 +52,23 @@ class LogWordsTests(unittest.TestCase):
 
 class WordsTests(unittest.TestCase):
     def test_every_catalog_has_the_button_in_its_own_words(self):
-        english = l10n._read(l10n.DEFAULT)
+        english = current_words.read(l10n.DEFAULT)
         self.assertEqual(english[KEY], ENGLISH)
         keys = list(english)
         self.assertEqual(keys.index(KEY), keys.index("logs.note") + 1, "right after the Log dialog's note")
         for locale in l10n.LOCALES:
             with self.subTest(locale):
-                said = l10n._read(locale)[KEY]
+                said = current_words.read(locale)[KEY]
                 self.assertTrue(said.endswith("..."), "it opens a dialog")
                 if locale != l10n.DEFAULT:
                     self.assertNotEqual(said, ENGLISH, "English left in another language")
-                    self.assertNotEqual(said, l10n._read(locale)["logs.title"])
+                    self.assertNotEqual(said, current_words.read(locale)["logs.title"])
 
     def test_the_rust_core_says_the_same_words_in_every_language(self):
         for locale in l10n.LOCALES:
             with self.subTest(locale):
                 catalog = json.loads((RUST_LOCALES / (locale + ".json")).read_text(encoding="utf-8"))
-                self.assertEqual(catalog[KEY], l10n._read(locale)[KEY])
+                self.assertEqual(catalog[KEY], current_words.read(locale)[KEY])
                 self.assertEqual(list(catalog).index(KEY), list(catalog).index("logs.note") + 1)
 
 

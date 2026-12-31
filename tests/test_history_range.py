@@ -1,10 +1,10 @@
-"""The native custom period uses the same translated words as the reference catalogs."""
+"""The native custom period uses the same translated words as the shipped catalogs."""
 import json
 from pathlib import Path
 import unittest
 
+import current_words
 import srcscan
-from codex_auto_resume import l10n
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOW = ROOT / "src" / "rust" / "crates" / "car-window" / "src"
@@ -14,7 +14,7 @@ KEYS = tuple("history.filter." + key for key in (
 
 class SourceTests(unittest.TestCase):
     def test_every_word_is_in_every_catalog_and_both_copies_translated_and_read_by_the_window(self):
-        english = l10n.catalog("en")
+        english = current_words.read("en")
         history = (WINDOW / "history.rs").read_text(encoding="utf-8")
         period = (WINDOW / "history" / "period.rs").read_text(encoding="utf-8").split("pub(super) fn ask(", 1)[1]
         model = (WINDOW / "history" / "model.rs").read_text(encoding="utf-8")

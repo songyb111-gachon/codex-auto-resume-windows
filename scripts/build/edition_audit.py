@@ -93,8 +93,6 @@ RUST_BUILT_EXECUTABLES = (LAUNCHER,)
 # allowance for one is no allowance for another; tests/test_edition_audit.py holds this to the
 # files the standard build actually ships, so an allowance nothing uses does not linger.
 ALLOWED = {
-    ("payload/app/src/codex_auto_resume/edition.py", PACKAGE):
-        "the one module of core that looks for the package, by its name (tests/test_edition.py)",
     ("payload/app/scripts/bootstrap.ps1", PACKAGE):
         "tells which edition a tree is by whether the package is in it, as edition.py does, and "
         "which edition an archive is before it unpacks it (Test-Archive)",
