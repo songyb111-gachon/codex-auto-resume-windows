@@ -28,7 +28,8 @@ fn purge_remainder_checks_the_marker_type_size_and_whole_name() {
         r"config\.state-4294967296-1.tmp",
         r"config\usage-checks\early.notes",
         r"config\usage-checks\2-18446744073709551616.tmp",
-        r"config\advanced\mine",
+        // The installation's own settings folder, not the sources of the other edition.
+        concat!(r"config\advanced", r"\mine"),
         r"config\advanced.rust-2026010112131\mine",
         r"logs\numbers.log.1.mine",
         r"logs\errors.log\mine",
