@@ -512,6 +512,37 @@ fn hunt_partial_cancel_names_the_failure() {
 }
 
 #[test]
+fn what_is_still_taken_back_and_what_was_not_asked_are_counted_apart() {
+    let d = data("pending");
+    let w = Words {
+        locale: "en",
+        data: &d,
+    };
+    let all = |reply| {
+        let mut a = Actions::default();
+        a.note_reply(All, &Map::new(), &map(reply), &w);
+        a.note(&w, None, &[])
+    };
+    let said =
+        all(r#"{"requested":2,"cancelled":1,"already_finished":0,"failed":0,"withdrawing":1}"#);
+    assert!(
+        said.contains("Cancelled: 1") && said.contains("being taken back: 1"),
+        "{said}"
+    );
+    let mut a = Actions::default();
+    a.note_reply(
+        Rescan,
+        &Map::new(),
+        &map(r#"{"usage_check":"asked","usage_asked":2,"usage_not_written":1}"#),
+        &w,
+    );
+    let said = a.note(&w, None, &[]);
+    assert!(said.contains("(2)") && said.contains("Failed: 1"), "{said}");
+    let said = not_checked(&w, "not_written");
+    assert_eq!(said, w.s("why.usage_unknown"));
+}
+
+#[test]
 fn hunt_another_rescan_waits_for_another_read() {
     let mut d = data("pending");
     d.now = 1800000000.;

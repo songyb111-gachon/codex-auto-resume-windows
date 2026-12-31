@@ -14,6 +14,8 @@ mod once_words;
 mod replies;
 #[path = "settings_and_commands/restored.rs"]
 mod restored;
+#[path = "settings_and_commands/usage_request.rs"]
+mod usage_request;
 
 use car_machine::json::{Map, Value, from_str};
 use twin_common::Made;

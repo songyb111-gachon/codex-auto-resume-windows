@@ -90,7 +90,7 @@ impl NotChecked {
 /// What became of the usage reading a click may ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UsageCheck {
-    /// No recovery here reads usage on a click, or the store did not take the question.
+    /// No recovery here reads usage on a click.
     NotWanted,
     Not(NotChecked),
     /// Every question already stands.
@@ -98,6 +98,8 @@ enum UsageCheck {
     Asked,
     /// Asked, but no watcher runs to answer.
     NotRunning,
+    /// The question could not be written down for the watcher.
+    NotWritten,
 }
 
 impl UsageCheck {
@@ -108,6 +110,7 @@ impl UsageCheck {
             UsageCheck::Held => "held",
             UsageCheck::Asked => "asked",
             UsageCheck::NotRunning => "not_running",
+            UsageCheck::NotWritten => "not_written",
         })
     }
 }
@@ -281,7 +284,7 @@ impl Control {
             {
                 UsageCheck::Asked
             } else {
-                UsageCheck::NotWanted
+                UsageCheck::NotWritten
             };
             if !accepted {
                 return Err(Asked::Retry.refused(Refused::read(&detail)));
@@ -310,6 +313,11 @@ impl Control {
             }
             (UsageCheck::NotRunning, _) => {
                 "the watcher is not running, so usage was not checked; it waits for the reset Codex gave; every safety check still applies"
+                    .to_owned()
+            }
+            (UsageCheck::NotWritten, _) => {
+                "usage was not checked: the request for it could not be written; it waits for the reset Codex gave; \
+                 every safety check still applies"
                     .to_owned()
             }
             (UsageCheck::NotWanted | UsageCheck::Held, Some(at)) if reset >= at => {
