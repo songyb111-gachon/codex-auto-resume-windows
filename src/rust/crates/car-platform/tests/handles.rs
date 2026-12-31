@@ -1,4 +1,4 @@
-//! Seat R2's properties of the owned Windows resources (RUSTIFY-DESIGN 3.3, "car-platform (R2)"): the process's
+//! Properties of the owned Windows resources: the process's
 //! handle count is the same after 10,000 calls of each wrapper as before them, on the success and the error paths.
 //!
 //! Every call here is read-only or on objects of this test's own (an unnamed or test-named event and mutex, the test's

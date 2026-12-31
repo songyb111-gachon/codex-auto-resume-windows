@@ -1,9 +1,9 @@
 //! The window's outer edge: its own corner with a hairline and a shadow where nothing stands against one, Windows' round
-//! corner otherwise (SoftWindowShape.cs `WindowCorner`; WINDOW-DESIGN.md 3.6; seat W0a).
+//! corner otherwise (SoftWindowShape.cs `WindowCorner`).
 //!
 //! The corner is cut in one of two ways ([`Route`]), chosen as the window is made; [`rim`] works out the pixels both
 //! have in common, [`cut`] has the two, [`layer`] the memory of the companion's picture. What is seen is today's window
-//! either way (the maintainer, 2026-12-23): the companion's picture is the C# window's to the byte, which `rim`'s
+//! either way (2026-12-23): the companion's picture is the C# window's to the byte, which `rim`'s
 //! tests hold.
 //!
 //! A window and its companion move in one message ([`Edge::sync`] is called inside the one that moved the window), and

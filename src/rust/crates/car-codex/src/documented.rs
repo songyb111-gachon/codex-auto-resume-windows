@@ -1,4 +1,4 @@
-//! NU12b: Codex's own documented reads, asked only while one of its databases cannot be read (standards B4, B5, B7).
+//! Codex's own documented reads, asked only while one of its databases cannot be read (standards B4, B5, B7).
 //!
 //! A read keeps its one SQL. Where the database behind it is missing or of another form, that SQL runs over a small
 //! database in memory that holds what the documented reads answered for the conversations it is about.

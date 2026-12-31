@@ -1,4 +1,4 @@
-//! v0.6.27 beta.2 (seat nu-a2; NO-UPKEEP-PLAN NU5): the status reply's self-check says a label of Codex's this version
+//! v0.6.27 beta.2: the status reply's self-check says a label of Codex's this version
 //! does not know as a sentence in the interface language, in its `text`; a self-check with none is left as it is.
 
 use car_control::status::worded_in;

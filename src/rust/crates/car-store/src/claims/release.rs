@@ -14,14 +14,13 @@ pub struct Withdrawn {
     pub next_retry_at: Option<f64>,
 }
 
-/// Whether releasing `row` also clears its `recovery_client_id` (v0.6.27 beta, seat GF2; DECISIONS.md "GF2's F2
-/// question", pick (a); no reference): only a row the Goal try's P23 took back - its shown reason
-/// `channel_not_taken`, its stored word `not_delivered_on_open` (car-machine's beta table), a row v0.6.26 and the
-/// standard edition never write. The try's channel queued under a client id of its own, which the watch kept as the row's
-/// proof; left on the row, the ordinary continuation that follows the release is correlated against it and, where Codex
-/// gives that item a client id too, ends `ambiguous_receipt` instead of recovered. Every other release (a Pause, Observe
-/// only, queue_for_open's and other_sessions' `not_delivered_on_open`) keeps it, exactly as v0.6.26's
-/// `store/claims.py` does.
+/// Whether releasing `row` also clears its `recovery_client_id` (v0.6.27 beta; no reference): only a row the Goal try's
+/// P23 took back - its shown reason `channel_not_taken`, its stored word `not_delivered_on_open` (car-machine's beta
+/// table), a row v0.6.26 and the standard edition never write. The try's channel queued under a client id of its own,
+/// which the watch kept as the row's proof; left on the row, the ordinary continuation that follows the release is
+/// correlated against it and, where Codex gives that item a client id too, ends `ambiguous_receipt` instead of
+/// recovered. Every other release (a Pause, Observe only, queue_for_open's and other_sessions' `not_delivered_on_open`)
+/// keeps it, exactly as v0.6.26's `store/claims.py` does.
 pub fn release_clears_client_id(row: &Row) -> bool {
     use car_machine::vocab_beta::{CHANNEL_NOT_TAKEN, stored_withdrawal};
     text_of(row, "last_error") == Some(CHANNEL_NOT_TAKEN)

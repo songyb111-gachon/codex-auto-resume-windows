@@ -21,7 +21,7 @@ use car_machine::pyval::text;
 use car_platform::job::{self, CREATE_SUSPENDED};
 use car_platform::spawn::{Child, Spawn, Stream};
 
-use super::cloud_list::{Confirmed, canonical};
+use super::cloud_list::{Confirmed, canonical, clock};
 use super::cloud_start::prepare;
 use super::credits::get;
 
@@ -48,16 +48,22 @@ static TAKEN: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 pub struct Claim {
     record: String,
     thread: String,
+    at: i64,
+}
+
+fn young(claimed_at: i64, now: i64) -> bool {
+    let age = now.checked_sub(claimed_at);
+    age.is_some_and(|age| (0..=CLAIM_SECONDS).contains(&age))
 }
 
 impl Claim {
     /// `row` as the store reads it back after its claim was committed, `confirmed` the same id from the picker's own
     /// search, `now` in seconds. None spends nothing here: the row stays what the store says it is.
     pub fn of(row: Recovery, confirmed: &Confirmed, now: i64) -> Option<Claim> {
-        let age = now.checked_sub(row.claimed_at?)?;
+        let at = row.claimed_at?;
         if row.state != Stage::Claimed
             || row.ended_at.is_some()
-            || !(0..=CLAIM_SECONDS).contains(&age)
+            || !young(at, now)
             || !canonical(&row.thread)
             || row.thread != confirmed.id()
             || ids::read_interruption_id(&row.id).as_ref() != Some(&row.id)
@@ -71,6 +77,7 @@ impl Claim {
             .then_some(Claim {
                 record: row.id,
                 thread: row.thread,
+                at,
             })
     }
 
@@ -79,11 +86,15 @@ impl Claim {
     }
 }
 
-/// Codex, the home it is bound to, and how long to wait for it.
+/// Codex, the home it is bound to, what is asked once more before the message leaves, and how long to wait.
 pub struct Engine<'a> {
     pub system: &'a dyn System,
     pub program: &'a str,
     pub home: &'a Path,
+    /// Whether the switch still stands as it stood for the claim (`AdvancedState::cloud_armed`).
+    pub armed: &'a dyn Fn() -> bool,
+    /// The wall clock, in seconds: a PC that slept since the claim must notice.
+    pub clock: &'a dyn Fn() -> i64,
     /// From the message to `turn.started` (2 to 11 seconds measured).
     pub admission: Duration,
     /// From the message to the end of the turn.
@@ -91,11 +102,18 @@ pub struct Engine<'a> {
 }
 
 impl<'a> Engine<'a> {
-    pub fn new(system: &'a dyn System, program: &'a str, home: &'a Path) -> Self {
+    pub fn new(
+        system: &'a dyn System,
+        program: &'a str,
+        home: &'a Path,
+        armed: &'a dyn Fn() -> bool,
+    ) -> Self {
         Engine {
             system,
             program,
             home,
+            armed,
+            clock: &clock,
             admission: Duration::from_secs(120),
             follow: Duration::from_secs(30 * 60),
         }
@@ -108,6 +126,10 @@ pub enum Refusal {
     NotStarted,
     /// The caller's last guard said no, or it was stopped. The program never got the message.
     NotPermitted,
+    /// The program was up only when the claim was too old. It never got the message.
+    TooLate,
+    /// The switch was turned off since the claim. The program never got the message.
+    TurnedOff,
     /// Codex ended by itself with its code for a refusal and had opened no conversation.
     ByCodex,
 }
@@ -352,22 +374,30 @@ pub fn send(
     };
     let message = claim.message();
     let mut input = running.child.stdin.take();
-    let mut handed = false;
+    let mut held = Some(Refusal::NotPermitted);
     // An error of the guard on its way out comes after the message: what was handed over stays handed over.
     let _ = guard(&mut |permitted| {
-        if permitted
-            && !stopped()
+        if !permitted || stopped() || input.is_none() {
+            return;
+        }
+        held = if !young(claim.at, (engine.clock)()) {
+            Some(Refusal::TooLate)
+        } else if !(engine.armed)() {
+            Some(Refusal::TurnedOff)
+        } else {
+            None
+        };
+        if held.is_none()
             && let Some(mut pipe) = input.take()
         {
-            handed = true;
             // A program that is gone already says why by its output and its code.
             let _ = pipe.write_all(message.as_bytes());
         }
     });
-    if !handed {
+    if let Some(refusal) = held {
         drop(running);
         drop(input);
-        return Answer::Refused(Refusal::NotPermitted);
+        return Answer::Refused(refusal);
     }
     follow(engine, &mut running, &output, &claim.thread, stopped, seen)
 }

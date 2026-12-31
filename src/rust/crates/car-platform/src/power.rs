@@ -11,7 +11,7 @@
 //!
 //! Nothing here reads a setting or decides anything, and nothing here fails: an answer that cannot be had is None,
 //! and a request Windows did not take is false. The wake callback runs on a thread of Windows' own, so a panic in
-//! it is caught there (D15): nothing may escape to Windows.
+//! it is caught there: nothing may escape to Windows.
 
 use std::ffi::c_void;
 use std::panic::{AssertUnwindSafe, catch_unwind};

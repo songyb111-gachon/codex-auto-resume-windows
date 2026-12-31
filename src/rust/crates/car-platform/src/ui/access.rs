@@ -1,4 +1,4 @@
-//! What a screen reader is told of a window drawn by us: UI Automation providers (WINDOW-DESIGN.md 3.8, step W0e).
+//! What a screen reader is told of a window drawn by us: UI Automation providers.
 //!
 //! The window says what it holds as plain data ([`Node`], [`Said`]) in the order it is read; the providers answer from
 //! the copy kept here and never touch the window's own tree, so a call that comes in the middle of anything finds

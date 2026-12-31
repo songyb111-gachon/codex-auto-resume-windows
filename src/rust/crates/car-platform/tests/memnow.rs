@@ -1,4 +1,4 @@
-//! Seat memnow: the private bytes the running watcher holds now, read from its process by the id and the start its
+//! The private bytes the running watcher holds now, read from its process by the id and the start its
 //! heartbeat recorded (`kernel::private_bytes_of`, behind `watcher_private_bytes`'s lane guard).
 //!
 //! The child is this test binary again, holding a known number of megabytes (`CAR_MEMNOW_CHILD_MIB`): the one test that

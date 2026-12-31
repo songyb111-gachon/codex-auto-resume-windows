@@ -1,4 +1,4 @@
-//! `Path.is_symlink()` as the bundled Python reads it on Windows: the one link probe of the core (D3).
+//! `Path.is_symlink()` as the bundled Python reads it on Windows: the one link probe of the core.
 //!
 //! A link is a reparse point whose tag is `IO_REPARSE_TAG_SYMLINK`, and nothing else. A junction
 //! (`IO_REPARSE_TAG_MOUNT_POINT`) - a moved profile, a folder linked elsewhere - is a folder to Python 3.12 and later,
@@ -12,7 +12,7 @@
 //! What the reference's `config.is_link` asks - any reparse point at all - is a different question and is car-config's
 //! own (`paths::is_link`, attributes only); it needs no tag.
 //!
-//! car-store and car-config do not depend on this crate (PLAN 1.3): each defines the trait it takes (`Links`), and the
+//! car-store and car-config do not depend on this crate: each defines the trait it takes (`Links`), and the
 //! harness and the entry points implement both over [`is_symlink`].
 
 use std::path::Path;
@@ -44,7 +44,7 @@ pub const NAME_SURROGATE_BIT: u32 = 0x2000_0000;
 
 /// Whether `path` is a symbolic link or a junction - any reparse point that is a name surrogate - and not another
 /// kind of reparse point (a cloud placeholder is a file of its own). What a state or log folder must not be, where
-/// `is_symlink` alone lets a junction through (F1, AUDIT-v0628).
+/// `is_symlink` alone lets a junction through.
 pub fn is_name_surrogate(path: &Path) -> bool {
     reparse_tag(path).is_some_and(|tag| tag & NAME_SURROGATE_BIT != 0)
 }

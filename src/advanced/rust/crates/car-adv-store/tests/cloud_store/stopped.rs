@@ -253,14 +253,17 @@ fn another_closed_time_is_another_permission_but_not_for_the_same_activity() {
     // Usage was used up again, and the conversation with it.
     let mut again = history.clone();
     let owner = owner(&scope());
+    let late = LAST + car_adv_policy::cloud_time::BLINK + 1;
     again.read(Reading {
-        owner,
+        owner: owner.clone(),
         usage: Usage::Closed,
-        at: NOW,
+        at: late,
     });
-    let next = stopped(&again, NOW);
+    let mut look = looks(&owner, late)[1].clone();
+    (look.at, look.updated.age) = (late, None);
+    let next = RULE.stopped(&again, &look).unwrap();
     assert_eq!(
-        state.observe_stopped(&next, NOW).unwrap(),
+        state.observe_stopped(&next, late).unwrap(),
         Admission::Added(stopped_id(&next))
     );
 }
@@ -365,5 +368,95 @@ fn a_damaged_usage_table_is_not_read_as_an_empty_one() {
             at: NOW + 60,
         };
         assert!(state.note_cloud_usage(reading).is_err());
+    }
+}
+
+#[test]
+fn rows_that_wait_for_nothing_any_more_make_room() {
+    let home = Home::new("room");
+    let (state, history) = ready(&home);
+    let owner = owner(&scope());
+    let threads: Vec<_> = (0..257)
+        .map(|n| format!("11111111-1111-4111-8111-{n:012x}"))
+        .collect();
+    let observe = |history: &History, thread: &str, updated, at| {
+        let mut look = looks(&owner, updated)[1].clone();
+        (look.thread, look.at) = (thread, at);
+        look.updated.age = None;
+        let stopped = RULE.stopped(history, &look).unwrap();
+        state.observe_stopped(&stopped, at).unwrap()
+    };
+    for thread in &threads[..256] {
+        let added = observe(&history, thread, CLOSED + 5, NOW);
+        assert!(matches!(added, Admission::Added(_)));
+    }
+    let more = observe(&history, &threads[256], CLOSED + 5, NOW);
+    assert_eq!(more, Admission::CoverageLimited);
+    let waiting = || {
+        let rows = state.cloud_rows(&scope()).unwrap();
+        rows.iter().filter(|row| row.ended_at.is_none()).count()
+    };
+    let day = OPENED + 86400;
+    note(&state, Usage::Open, day, day);
+    assert_eq!(waiting(), 256);
+    note(&state, Usage::Closed, day + 60, day + 60);
+    assert_eq!(waiting(), 0);
+    let history = note(&state, Usage::Closed, day + 120, day + 120);
+    let added = observe(&history, &threads[256], day + 90, day + 120);
+    assert!(matches!(added, Admission::Added(_)));
+    // Readings that were lost hold nothing.
+    note(&state, Usage::Open, day - 600, day - 600);
+    assert_eq!(waiting(), 1);
+    note(&state, Usage::Open, day + 180, day + 180);
+    assert_eq!(waiting(), 0);
+}
+
+#[test]
+fn a_row_goes_back_to_waiting_for_an_opening_that_was_a_short_one() {
+    let home = Home::new("blink");
+    let (state, history) = ready(&home);
+    let observe = |history: &History| {
+        let stopped = stopped(history, CLOSED + 5);
+        state.observe_stopped(&stopped, NOW).unwrap();
+        (only(&state).state, only(&state).reset_at)
+    };
+    assert_eq!(observe(&history), (Stage::ResetKnown, Some(OPENED)));
+    let closed = note(&state, Usage::Closed, NOW, NOW);
+    assert_eq!(observe(&closed), (Stage::LimitSeen, None));
+    let mut opened = closed;
+    let owner = owner(&scope());
+    opened.read(Reading {
+        owner,
+        usage: Usage::Open,
+        at: NOW + 60,
+    });
+    let stopped = stopped(&opened, CLOSED + 5);
+    state.observe_stopped(&stopped, NOW + 60).unwrap();
+    assert_eq!(only(&state).reset_at, Some(NOW + 60));
+}
+
+#[test]
+fn what_our_own_message_left_behind_earns_no_other_one() {
+    let home = Home::new("own");
+    let (state, history) = ready(&home);
+    let due = due(&history, CLOSED + 5);
+    state.observe_stopped(due.stopped(), NOW).unwrap();
+    let armed = state.cloud_armed().unwrap().unwrap();
+    assert!(claim(&state, &due, &armed, NOW));
+    // The closing was read late, so it has a name of its own.
+    let closed = NOW + 700;
+    let owner = owner(&scope());
+    for (updated, answer) in [(NOW + 180, false), (NOW + 181, true)] {
+        let mut again = History::default();
+        for at in [updated, closed] {
+            let owner = owner.clone();
+            let usage = Usage::Closed;
+            again.read(Reading { owner, usage, at });
+        }
+        let mut look = looks(&owner, updated)[1].clone();
+        (look.at, look.updated.age) = (closed, None);
+        let stopped = RULE.stopped(&again, &look).unwrap();
+        let added = state.observe_stopped(&stopped, closed).unwrap();
+        assert_eq!(matches!(added, Admission::Added(_)), answer);
     }
 }

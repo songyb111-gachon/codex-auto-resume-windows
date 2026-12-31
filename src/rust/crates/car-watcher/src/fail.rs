@@ -195,7 +195,7 @@ impl From<Fault> for car_control::host::Raised {
 /// A result of the watcher's own.
 pub type Res<T> = Result<T, Fault>;
 
-/// `try: body() except Exception`: the body's own error, or a panic read as the exception it stands for (D15).
+/// `try: body() except Exception`: the body's own error, or a panic read as the exception it stands for.
 pub fn guarded<T>(body: impl FnOnce() -> Res<T>) -> Res<T> {
     match catch(body) {
         Ok(result) => result,
@@ -203,7 +203,7 @@ pub fn guarded<T>(body: impl FnOnce() -> Res<T>) -> Res<T> {
     }
 }
 
-/// The body, any panic in it caught and dropped: a thread's or a callback's last word (D15).
+/// The body, any panic in it caught and dropped: a thread's or a callback's last word.
 pub fn quietly(body: impl FnOnce()) {
     let _ = catch(body);
 }

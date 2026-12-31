@@ -5,7 +5,7 @@ use crate::pyval::{self, Num, Py, compare, get, is, minus, truthy};
 use crate::vocab_gen::domain_vocabulary::FailureCategory;
 
 /// The 27 states a record may be stored in, typed (the generated `domain_vocabulary::RecordState`: `as_str`, `parse`,
-/// `ALL`). Seat R1 adds the groups and the moves as `const fn` matches the compiler checks for every state; their
+/// `ALL`). The groups and the moves are `const fn` matches the compiler checks for every state; their
 /// words cannot drift from the tag's, because `tests` holds each one to the generated `domain_states` tables.
 pub use crate::vocab_gen::domain_vocabulary::RecordState;
 

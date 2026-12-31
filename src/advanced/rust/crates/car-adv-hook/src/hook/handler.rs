@@ -14,10 +14,10 @@
 //! or less - never a usage limit); the shared claim grants it. Then, and only then, it prints the block, whose reason is the
 //! standard continuation in the person's language with the record's marker after it.
 //!
-//! SEAT S7.3c. The tag's `Hands.live` (the capability's state read through `Arming`, Codex's history through `LocalSource`,
+//! The tag's `Hands.live` (the capability's state read through `Arming`, Codex's history through `LocalSource`,
 //! the settings through `config`, the claim through `engine/hookclaims.claim`) is [`Hands`] here, a trait: the live one is
-//! S7.3d's, over S7.2a's runtime; the diffs hand it the data of a case. `main`'s budget, its worker thread and what it writes
-//! are the tag's.
+//! car-adv's, over its runtime; the diffs hand it the data of a case. `main`'s budget, its worker thread and what it
+//! writes are the tag's.
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,7 +63,7 @@ pub fn pick(document: &Value) -> Option<Map> {
 }
 
 /// `pick` over a document asked key by key: `get(key)` is `document[key] if key in document`, asked only for the
-/// allowed keys (`Err` with the class it raised). TEST SEAM (seat proxy5e): the product's `pick` asks its own map; the
+/// allowed keys (`Err` with the class it raised). TEST SEAM: the product's `pick` asks its own map; the
 /// advanced proxy asks the test's document, which fails a read of any other key.
 pub fn pick_from(get: &dyn Fn(&str) -> Result<Option<Value>, String>) -> Result<Map, String> {
     let mut kept = Map::new();
@@ -75,8 +75,8 @@ pub fn pick_from(get: &dyn Fn(&str) -> Result<Option<Value>, String>) -> Result<
     Ok(kept)
 }
 
-/// The handler's time limits (`BUDGET_SECONDS`, `CLAIM_MARGIN_SECONDS`, `COMMIT_GRACE_SECONDS`). TEST SEAM (seat
-/// proxy5e): the product uses [`Budget::HOOK`]; the advanced proxy hands the values a test has patched on the
+/// The handler's time limits (`BUDGET_SECONDS`, `CLAIM_MARGIN_SECONDS`, `COMMIT_GRACE_SECONDS`). TEST SEAM:
+/// the product uses [`Budget::HOOK`]; the advanced proxy hands the values a test has patched on the
 /// reference's module (read there at each call).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Budget {
@@ -218,7 +218,7 @@ pub fn reason_for(failure: &Map, values: &Value, hands: &dyn Hands) -> Result<St
 /// `decide(picked, hands, started=, claiming=)`: the block's reason, or None to pass. `started` is when the handler began
 /// (the budget runs from it), and `claiming` is set the moment a claim begins - past it, the answer is let finish.
 ///
-/// `claiming` is one door with two sides (seat auditbugs, REVRACE inherited 1): the worker sets it to begin its claim, and
+/// `claiming` is one door with two sides: the worker sets it to begin its claim, and
 /// `main` sets it when its budget is over with no claim begun - whichever comes first. A worker that finds it set by
 /// `main` begins no claim: the handler has passed and its process is ending, so a claim then could commit with no answer
 /// written (v0.6.26's `claiming.set()` came after the budget check with nothing between them and `main`'s look).
@@ -340,7 +340,7 @@ pub type HandsFor = fn(&str) -> Option<Arc<dyn Hands>>;
 
 /// `main(argv, stdin=, stdout=, hands=)`: the handler, as the launcher runs it: `--home <installation home>`. Always 0; the
 /// block on standard output only where `decide` granted one. Past the budget with no claim begun it passes at once, whatever
-/// is still being read. `hands_for` makes the live hands of a `--home` (S7.3d's); a test hands `hands` instead.
+/// is still being read. `hands_for` makes the live hands of a `--home`; a test hands `hands` instead.
 pub fn main(
     argv: &[String],
     stdin: Box<dyn Read + Send>,
@@ -425,7 +425,7 @@ pub fn main_within(
         *held
     };
     // Past the budget, the door is closed unless the worker began its claim first: a worker past its own check that has
-    // not yet begun finds it closed and claims nothing (REVRACE inherited 1).
+    // not yet begun finds it closed and claims nothing.
     if !wait(limits.budget) {
         let closed = claiming
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)

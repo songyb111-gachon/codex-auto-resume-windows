@@ -119,7 +119,7 @@ impl Drop for Mutex {
 /// failure None), made on a thread of its own. A Windows mutex is recursive on the thread that owns it, so the same
 /// probe made on the watcher's own thread - the Rust core reads the popup's status in the watch loop, where the
 /// reference read it on the popup's worker thread - took the watcher's mutex again and answered "not running" while
-/// it ran (seat popfix, 2026-12-04: the installed alpha's popup said "needs your attention" with a grey light).
+/// it ran (2026-12-04: the installed alpha's popup said "needs your attention" with a grey light).
 pub fn held_elsewhere(name: &str) -> Option<bool> {
     let name = name.to_owned();
     let asked = std::thread::Builder::new()
@@ -429,7 +429,7 @@ impl KeptMutex {
     }
 
     /// The kept handle, opened on first use. A squatted object is closed (the reference then closes its value a
-    /// second time, which can only fail or close an unrelated handle: seat R2 closes it once); one whose label could
+    /// second time, which can only fail or close an unrelated handle: here it is closed once); one whose label could
     /// not be read is closed, as the reference closes it.
     fn handle(&self) -> Result<HANDLE, Busy> {
         let mut held = self

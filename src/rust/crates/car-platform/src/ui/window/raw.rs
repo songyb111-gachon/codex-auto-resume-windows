@@ -2,7 +2,7 @@
 //!
 //! [`Own`] is the handle: made by [`Own::new`], destroyed when it is dropped, on the thread that made it. What answers
 //! its messages is a [`Procedure`], held by the window itself from its first message to its last, so nothing a message
-//! needs can be gone while Windows still sends one. No panic leaves the procedure (D15).
+//! needs can be gone while Windows still sends one. No panic leaves the procedure.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;

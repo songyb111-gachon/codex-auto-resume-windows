@@ -1,5 +1,6 @@
-use car_adv_codex::codex::cloud_usage::{Hold, Reading};
+use car_adv_codex::codex::cloud_usage::{Hold, Reading, observe};
 use car_adv_policy::cloud::Scope;
+use car_adv_policy::cloud_time::{Owner, Usage};
 use car_machine::json::{Value, from_slice_bounded};
 const AT: i64 = 1_800_000_000;
 fn reply(permission: &str, used: u32, spend: bool) -> Value {
@@ -87,4 +88,128 @@ fn permission_lag_and_code_without_cloud_return_evidence() {
         assert_eq!(switched.returned(&blocked, AT + 115), Err(Hold::Identity));
         assert_eq!(returned.returned(&blocked, AT + 115), Err(Hold::Unmeasured));
     }
+}
+
+#[test]
+fn one_reply_is_open_closed_or_paid_without_any_announced_reset() {
+    use Usage::{Closed, Open, Paid};
+    let a = Scope::new("viewer", "workspace").unwrap();
+    let owner = Owner::new(&a, "home").unwrap();
+    let parse = |text: &str| {
+        let reply = from_slice_bounded(text.as_bytes(), 16).unwrap();
+        observe(&owner, Some(&a), Some(&a), &reply, AT)
+    };
+    let bucket = |used: &str, more: &str| {
+        format!(
+            r#"{{"spendControlReached":false,"rateLimitReachedType":null,"credits":{{"hasCredits":false}},"primary":{{"usedPercent":{used}}},"secondary":null{more}}}"#
+        )
+    };
+    let one = |allowed: &str, bucket: &str| {
+        format!(r#"{{"ordinaryUsageAllowed":{allowed},"rateLimits":{bucket}}}"#)
+    };
+    let many = |codex: &str, other: &str, older: &str| {
+        format!(
+            r#"{{"ordinaryUsageAllowed":true,"rateLimitsByLimitId":{{"codex":{codex},"model":{other}}},"rateLimits":{older}}}"#
+        )
+    };
+    let second =
+        bucket("3", "").replace(r#""secondary":null"#, r#""secondary":{"usedPercent":96.5}"#);
+    let with = |from: &str, to: &str| bucket("20", "").replace(from, to);
+    for (reply, usage, percent) in [
+        (one("true", &bucket("20", "")), Open, Some(20.0)),
+        (one("true", &second), Open, Some(96.5)),
+        // The permission came late: 100 was seen beside a yes.
+        (one("true", &bucket("100", "")), Closed, Some(100.0)),
+        (one("null", &bucket("100", "")), Closed, Some(100.0)),
+        (one("false", &bucket("20", "")), Closed, Some(20.0)),
+        (
+            one("false", &with(r#"{"usedPercent":20}"#, "null")),
+            Closed,
+            None,
+        ),
+        // Another bucket neither closes nor counts.
+        (
+            many(&bucket("20", ""), &bucket("100", ""), "null"),
+            Open,
+            Some(20.0),
+        ),
+        (
+            many(&bucket("20", ""), &bucket("1", ""), &bucket("100", "")),
+            Closed,
+            Some(100.0),
+        ),
+        // Credits or a spending limit do, in any.
+        (one("true", &with("false}", "true}")), Paid, Some(20.0)),
+        (
+            one("true", &with("false}", r#"false,"unlimited":true}"#)),
+            Paid,
+            Some(20.0),
+        ),
+        (
+            many(&bucket("100", ""), &with("false}", "true}"), "null"),
+            Paid,
+            Some(100.0),
+        ),
+        (
+            one("false", &with("Reached\":false", "Reached\":true")),
+            Paid,
+            Some(20.0),
+        ),
+        (
+            one(
+                "true",
+                &with(
+                    "Type\":null",
+                    "Type\":\"workspace_member_usage_limit_reached\"",
+                ),
+            ),
+            Paid,
+            Some(20.0),
+        ),
+    ] {
+        let seen = parse(&reply).unwrap();
+        assert_eq!(
+            (seen.reading.usage, seen.percent),
+            (usage, percent),
+            "{reply}"
+        );
+        assert_eq!((seen.reading.at, &seen.reading.owner), (AT, &owner));
+    }
+    let reached = with("Type\":null", "Type\":\"rate_limit_reached\"");
+    for (reply, hold) in [
+        ("{}".to_owned(), Hold::Credits),
+        (
+            one("true", &with(r#"{"hasCredits":false}"#, "null")),
+            Hold::Credits,
+        ),
+        (one("null", &bucket("20", "")), Hold::Permission),
+        (one("true", &reached), Hold::Permission),
+        (one("1", &bucket("20", "")), Hold::Malformed),
+        (one("true", &bucket("-1", "")), Hold::Malformed),
+        (one("true", &bucket("\"20\"", "")), Hold::Malformed),
+        (
+            one("true", &with("Type\":null", "Type\":\"new\"")),
+            Hold::Malformed,
+        ),
+        (one("true", "{}"), Hold::Malformed),
+    ] {
+        assert_eq!(parse(&reply), Err(hold), "{reply}");
+    }
+    assert_eq!(
+        parse(&many(&reached, &bucket("1", ""), "null")),
+        Err(Hold::Permission)
+    );
+    assert!(parse(&many(&bucket("20", ""), &reached, "null")).is_ok());
+    let b = Scope::new("viewer", "another").unwrap();
+    let clear = reply("true", 20, false);
+    for (account, usage) in [(None, Some(&a)), (Some(&a), None), (Some(&b), Some(&b))] {
+        assert_eq!(
+            observe(&owner, account, usage, &clear, AT),
+            Err(Hold::Identity)
+        );
+    }
+    assert_eq!(
+        observe(&owner, Some(&a), Some(&a), &clear, 0),
+        Err(Hold::Stale)
+    );
 }

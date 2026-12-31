@@ -122,8 +122,8 @@ impl Raised {
     }
 
     /// An exception of `class` raised at the caller's own place: `at` is Rust's location (`file name:line`) where
-    /// the reference's line names its Python frames (`anchor.py:N look`) - the port has none (maintainer 2026-11-30,
-    /// DECISIONS.md: test_advanced_window_anchor_state's SaidTests on the amendment list). Never a folder.
+    /// the reference's line names its Python frames (`anchor.py:N look`) - the port has none
+    /// (tests/tag_amendments.json: test_advanced_window_anchor_state's SaidTests). Never a folder.
     #[track_caller]
     pub fn here(class: &str) -> Self {
         Self {

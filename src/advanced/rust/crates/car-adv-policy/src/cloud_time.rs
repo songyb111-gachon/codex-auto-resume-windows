@@ -16,6 +16,10 @@ use crate::vocabulary::Verdict;
 const DAY: i64 = 86400;
 /// Two readings that agree and are further apart than this say nothing about the time between them.
 pub const WATCHED: i64 = 600;
+/// A closed time that opened for no longer than this goes on under its name.
+pub const BLINK: i64 = 600;
+/// A reading this much older than the last one is dropped. An older one means that the clock went back.
+pub const LATE: i64 = 120;
 /// The widest gap between the last open and the first closed reading that may stand for the moment of closing.
 pub const CLOSING: i64 = 120;
 /// How old the open reading and the second look may be when the conversation is claimed.
@@ -75,10 +79,18 @@ pub enum Usage {
 }
 
 impl Usage {
-    /// Of the ordinary allowance alone, never of another bucket: its fullest window, Codex's own word whether it may be
-    /// used, and whether there are credits. The word comes late (100 % was seen with a yes, and the message sent then
+    /// Of the ordinary allowance alone, never of another bucket: its fullest window and Codex's own word whether it may be
+    /// used. Of every bucket: whether any has credits, and whether any is at a spending limit. The word comes late (100 % was seen with a yes, and the message sent then
     /// failed), so either one closes. None is a reading that says nothing and is not kept.
-    pub fn of(percent: Option<f64>, allowed: Option<bool>, credits: Option<bool>) -> Option<Self> {
+    pub fn of(
+        percent: Option<f64>,
+        allowed: Option<bool>,
+        credits: Option<bool>,
+        spending: bool,
+    ) -> Option<Self> {
+        if spending {
+            return Some(Self::Paid);
+        }
         let percent = percent.filter(|p| p.is_finite() && *p >= 0.0);
         match (credits?, allowed, percent) {
             (true, ..) => Some(Self::Paid),
@@ -106,6 +118,37 @@ pub struct Span {
     pub until: i64,
 }
 
+/// Where the closed time that begins at `first` ends: one owner's closed readings, and between two of them open ones for
+/// no longer than [`BLINK`]. What is refused in so short an opening was not back.
+fn closed_until(spans: &[Span], first: usize) -> usize {
+    let mut end = first + 1;
+    for (n, span) in spans.iter().enumerate().skip(end) {
+        if span.owner != spans[first].owner {
+            break;
+        }
+        match span.usage {
+            Usage::Open => {}
+            Usage::Closed if n == end || span.from - spans[end - 1].until <= BLINK => end = n + 1,
+            _ => break,
+        }
+    }
+    end
+}
+
+/// The closed times of an owner, each from its first span up to but not including the second.
+fn closed_times<'a>(
+    spans: &'a [Span],
+    owner: &'a Owner,
+) -> impl Iterator<Item = (usize, usize)> + 'a {
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        let closed = |s: &Span| s.usage == Usage::Closed && s.owner == *owner;
+        let first = start + spans[start..].iter().position(closed)?;
+        start = closed_until(spans, first);
+        Some((first, start))
+    })
+}
+
 /// What usage was, as far as it was read. The closed time a conversation belongs to is named by its first closed
 /// reading, so this has to outlive a restart of the watcher.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -121,13 +164,37 @@ impl History {
         &self.0
     }
 
+    /// What usage was at the last reading, if it was this owner's.
+    pub fn last(&self, owner: &Owner) -> Option<Usage> {
+        let last = self.0.last().filter(|s| s.owner == *owner)?;
+        Some(last.usage)
+    }
+    /// The name of the closed time that still lasts.
+    pub fn closing(&self, owner: &Owner) -> Option<i64> {
+        closed_times(&self.0, owner)
+            .find(|(_, end)| *end == self.0.len())
+            .map(|(first, _)| self.0[first].from)
+    }
+    /// The first open reading after the last closed time that ended.
+    pub fn opening(&self, owner: &Owner) -> Option<i64> {
+        self.0.windows(2).rev().find_map(|pair| {
+            let same = pair.iter().all(|s| s.owner == *owner);
+            let usage = (pair[0].usage, pair[1].usage);
+            (same && usage == (Usage::Closed, Usage::Open)).then_some(pair[1].from)
+        })
+    }
+
     pub fn read(&mut self, reading: Reading) {
         let Reading { owner, usage, at } = reading;
         if at <= 0 {
             return;
         }
-        // The clock went back: no time kept so far can be compared with the ones to come.
-        if self.0.last().is_some_and(|last| at < last.until) {
+        if let Some(last) = self.0.last().filter(|last| at < last.until) {
+            // Two readings that ended in the other order, or a clock that was set by a little.
+            if last.until - at <= LATE {
+                return;
+            }
+            // The clock went back: no time kept so far can be compared with the ones to come.
             self.0.clear();
         }
         match self.0.last_mut() {
@@ -150,11 +217,12 @@ impl History {
             .first()
             .is_some_and(|s| self.0.len() > SPANS || s.until < at - HORIZON)
         {
-            let rest = self.0[1..]
-                .iter()
-                .take_while(|s| s.usage == Usage::Closed)
-                .count();
-            self.0.drain(..=rest);
+            let gone = match self.0.as_slice() {
+                [first, ..] if first.usage == Usage::Closed => closed_until(&self.0, 0),
+                [_, second, ..] if second.usage == Usage::Closed => closed_until(&self.0, 1),
+                _ => 1,
+            };
+            self.0.drain(..gone);
         }
     }
 }
@@ -168,8 +236,9 @@ pub struct Shown {
 }
 
 impl Shown {
-    /// Whether the printed time is UTC and our clock agrees. An age in days cannot tell an hour from the next, so it
-    /// proves nothing.
+    /// Whether the printed time is UTC. The age is most likely taken from this same PC's clock and moves with it, so a
+    /// clock that is wrong is not seen here, and no usage reply has the server's time to hold it against. An age in days
+    /// cannot tell an hour from the next, so it proves nothing.
     fn meets(&self, at: i64) -> Option<bool> {
         let (printed, (least, most)) = (self.printed?, self.age?);
         let gone = at - printed;
@@ -289,21 +358,23 @@ pub struct Rule {
 }
 
 impl Rule {
+    /// Whether it finds what the switch promises: a turn that the closing itself cut off. Most of them stopped before the
+    /// first closed reading, so without that measurement the capability is not offered.
+    pub(crate) const fn finds_cuts(&self) -> bool {
+        matches!(self.cut, Some(Verdict::Pass))
+    }
+
     /// The closed time `updated` lies in: its first reading, and the first open one after it.
-    fn closed(
+    pub(crate) fn closed(
         &self,
         history: &History,
         owner: &Owner,
         updated: i64,
     ) -> Result<(i64, Option<i64>), Hold> {
         let spans = history.spans();
-        let closed = |s: &Span| s.usage == Usage::Closed && s.owner == *owner;
         let mut hold = Hold::NeverClosed;
-        let mut start = 0;
-        while let Some(found) = spans[start..].iter().position(closed) {
+        for (first, end) in closed_times(spans, owner) {
             hold = Hold::Outside;
-            let first = start + found;
-            start = first + spans[first..].iter().take_while(|s| closed(s)).count();
             let since = spans[first].from;
             let before = spans[..first].last().filter(|s| s.owner == *owner);
             let at_the_closing = self.cut == Some(Verdict::Pass)
@@ -314,22 +385,19 @@ impl Rule {
                         && updated < since
                 });
             if !at_the_closing
-                && !spans[first..start]
+                && !spans[first..end]
                     .iter()
-                    .any(|s| (s.from..=s.until).contains(&updated))
+                    .any(|s| s.usage == Usage::Closed && (s.from..=s.until).contains(&updated))
             {
                 continue;
             }
-            let after = &spans[start..];
+            let after = &spans[end..];
             if after.iter().any(|s| s.owner != *owner) {
                 return Err(Hold::OtherAccount);
             }
-            if before
-                .iter()
-                .copied()
-                .chain(after)
-                .any(|s| s.usage == Usage::Paid)
-            {
+            // Credits from before it were read as gone by its first reading. Later ones may have carried work on, and pay
+            // for the message.
+            if after.iter().any(|s| s.usage == Usage::Paid) {
                 return Err(Hold::Credits);
             }
             return Ok((since, after.first().map(|s| s.from)));

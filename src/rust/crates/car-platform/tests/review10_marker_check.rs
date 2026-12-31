@@ -1,10 +1,10 @@
-//! Seat review10: whether the marker command tests/realworld_guard.rs (seat coreport2) uses to prove "the program ran
+//! Whether the marker command tests/realworld_guard.rs uses to prove "the program ran
 //! under the guard" can leave its marker at all. Here NO launch guard is set: a command that cannot leave its file even
 //! unguarded makes `assert!(!marker.exists())` true whatever the guard does.
 //!
 //! It FAILED while realworld_guard.rs built `cmd.exe /c "type nul > \"<marker>\""` (list2cmdline escapes the inner
-//! quotes as `\"`, which cmd.exe does not read, so the command never leaves its file). Seat guardfix (REVIEW-gate2 FIX 2)
-//! builds it as plain words; this holds realworld_guard.rs's construction to leaving its file when nothing refuses it,
+//! quotes as `\"`, which cmd.exe does not read, so the command never leaves its file). Now it is built
+//! as plain words; this holds realworld_guard.rs's construction to leaving its file when nothing refuses it,
 //! and keeps the quoted form beside it as the counter-example it was.
 
 use car_platform::spawn::{Spawn, SystemStarter};
@@ -25,7 +25,7 @@ fn the_guard_test_s_marker_command_leaves_its_file_when_nothing_refuses_it() {
     let comspec =
         std::env::var("ComSpec").unwrap_or_else(|_| r"C:\Windows\System32\cmd.exe".into());
 
-    // realworld_guard.rs's own construction (seat guardfix): plain words.
+    // realworld_guard.rs's own construction: plain words.
     let plain = folder.join("started.txt");
     let argv = vec![
         comspec.clone(),

@@ -12,7 +12,7 @@ use car_policy::settings::os::Os;
 use crate::errors::{Error, Result};
 
 /// One of `DB_KINDS`: the file name `<prefix><generation>.sqlite`, the tables with the columns each must have, and
-/// (v0.6.27 beta, NU12a) the columns only a hint reads.
+/// (v0.6.27 beta) the columns only a hint reads.
 pub struct Kind {
     pub name: &'static str,
     pub prefix: &'static str,
@@ -20,7 +20,7 @@ pub struct Kind {
     pub tables: &'static [(&'static str, &'static [&'static str])],
     /// Columns this product reads only for a hint, a label or a diagnostic, and only where the table lists them
     /// (`PRAGMA table_info`): a database without one is as supported as one with it, and what depended on it says
-    /// "no hint" (NU12a). A column that decides anything - eligibility, the marker turn, a settle - is never here: it is
+    /// "no hint". A column that decides anything - eligibility, the marker turn, a settle - is never here: it is
     /// in `tables`, and its absence refuses the database.
     pub optional: &'static [(&'static str, &'static [&'static str])],
 }
@@ -28,7 +28,7 @@ pub struct Kind {
 /// Codex names its databases with a schema generation suffix (state_5, queue_1, ...). An app update can bump that
 /// number, so the file is discovered by pattern and then validated by the columns this tool actually reads. Extra
 /// columns are fine (Codex adds them over time); a MISSING required column means the schema moved and we refuse.
-/// A column in `optional` is the one exception: only a hint reads it (NU12a), so its absence refuses nothing.
+/// A column in `optional` is the one exception: only a hint reads it, so its absence refuses nothing.
 pub const DB_KINDS: [Kind; 3] = [
     Kind {
         name: "state",

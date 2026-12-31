@@ -1,4 +1,4 @@
-//! The calls that draw, the same over every Direct2D target (WINDOW-DESIGN.md 3.4): the swap chain of [`super::device`]
+//! The calls that draw, the same over every Direct2D target: the swap chain of [`super::device`]
 //! and [`Bitmap`], a picture in memory.
 //!
 //! A [`Painter`] exists only between a frame's beginning and its end ([`Bitmap::draw`], `Canvas::draw`), and what it

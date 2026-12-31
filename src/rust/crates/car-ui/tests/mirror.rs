@@ -1,4 +1,4 @@
-//! Gate: a page read from the right is the exact mirror image of the same page read from the left.
+//! A page read from the right is the exact mirror image of the same page read from the left.
 
 mod common;
 

@@ -1,4 +1,4 @@
-//! The panic test's trip wire (P6-DESIGN 1.3, D15), built only with the feature `panic-test`.
+//! The panic test's trip wire, built only with the feature `panic-test`.
 //!
 //! A core built with the feature panics on purpose, once per place, where `CAR_CORE_PANIC` names that place: `tick`
 //! (inside the span one tick's `try` covers), `worker` (inside the toasts worker's one notice) or an export's name

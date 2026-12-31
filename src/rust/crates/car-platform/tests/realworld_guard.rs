@@ -1,9 +1,9 @@
-//! The Rust lane's power and launch guards (seat coreport2): where `CAR_NO_REAL_POWER` / `CAR_NO_REAL_LAUNCH` name a
+//! The Rust lane's power and launch guards: where `CAR_NO_REAL_POWER` / `CAR_NO_REAL_LAUNCH` name a
 //! file, `powerdown::act`, `handover::hand_over` and `SystemStarter::start_inheriting_nothing` do nothing and append
 //! one line each to it. One test in a file of its own: the variables are this process's.
 //!
 //! The program the launch half asks for is cmd.exe told, in plain words, to leave an empty file: unguarded it leaves
-//! one (seat guardfix, REVIEW-gate2 FIX 2 - the quoted `"type nul > \"...\""` it used before never left its file,
+//! one (the quoted `"type nul > \"...\""` it used before never left its file,
 //! guard or no guard, so "the program ran under the guard" could not fail), and the file is looked for before anything
 //! else is asserted, so a dropped guard fails on it first.
 //!

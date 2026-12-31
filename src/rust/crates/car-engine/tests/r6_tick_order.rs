@@ -121,7 +121,7 @@ fn usage_cleanup_also_runs_on_error_and_before_resuming_a_panic() {
         if panic_in_listing {
             assert!(result.is_err());
         } else {
-            assert_eq!(result.unwrap(), Err("StoreError"));
+            assert_eq!(result.unwrap(), Err("StoreError".into()));
         }
         assert!(
             world

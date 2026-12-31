@@ -353,7 +353,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let manifest = Path::new(&machine.project_root)
         .join(".codex-plugin")
         .join("plugin.json");
-    // The registry writer needs text. Replace lone surrogates in the display name (fix4).
+    // The registry writer needs text. Replace lone surrogates in the display name.
     let name = car_platform::addremove::display_name(&manifest).map_err(recursion)?;
     let name = name
         .as_str()

@@ -1,5 +1,5 @@
 //! `int(text)`, `int(text, 16)` and `float(text)` at their edges, against what the bundled Python 3.14.10 says of the same
-//! texts. U+001C to U+001F are white space to `str.isspace` and to neither reader (bug hunt CTL-06, CORE-7).
+//! texts. U+001C to U+001F are white space to `str.isspace` and to neither reader.
 
 use car_machine::scalar::{Parsed, float_hex, number_from_text, parse_int};
 

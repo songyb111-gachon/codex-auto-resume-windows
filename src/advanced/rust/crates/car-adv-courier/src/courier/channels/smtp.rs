@@ -443,7 +443,7 @@ pub fn open(
         return Err(Error::Response(code));
     }
     // smtplib's `__init__` names this PC (`socket.getfqdn()`) after `connect` read the 220, never before it: a banner
-    // that never ends, or one that refuses, asks no name (seat proxy5b3)
+    // that never ends, or one that refuses, asks no name
     session.local_hostname = wire.local_hostname();
     Ok(session)
 }
@@ -569,9 +569,9 @@ pub fn stand_in() -> Option<std::rc::Rc<dyn Factory>> {
 /// loopback server, every connection made to `loopback` whatever the host, and no TLS (`plain`).
 ///
 /// The time in all is the stream's own deadline ([`Timed`]): each read and write waits at most what is left of it. Not
-/// a timer that shuts the socket from another thread: on Windows that shutdown waits for the read in progress (seat
-/// proxy5b, measured: a timer that woke at 1.0 s returned from `shutdown` at 21 s), so a server that trickled a reply
-/// held the session for as long as it went on - where the reference closes the handle (A7) and the read returns at once.
+/// a timer that shuts the socket from another thread: on Windows that shutdown waits for the read in progress
+/// (measured: a timer that woke at 1.0 s returned from `shutdown` at 21 s), so a server that trickled a reply held the
+/// session for as long as it went on - where the reference closes the handle and the read returns at once.
 pub struct TcpWire {
     pub local_hostname: String,
     /// A test's own server: every connection goes to 127.0.0.1 at this port, and nothing is encrypted.
@@ -647,7 +647,7 @@ fn resolved(
 ) -> std::io::Result<Vec<std::net::SocketAddr>> {
     let (told, answer) = std::sync::mpsc::channel();
     std::thread::Builder::new().spawn(move || {
-        // D15: a panic ends this thread alone; nothing told is read as no answer
+        // A panic ends this thread alone; nothing told is read as no answer
         let _ = car_machine::caught::catch(|| told.send(ask()));
     })?;
     answer

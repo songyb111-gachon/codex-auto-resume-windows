@@ -1,4 +1,4 @@
-//! Seat saidcap: the log the watcher's App hands to `api::set_log` also hears the App Server reader's lines (an
+//! The log the watcher's App hands to `api::set_log` also hears the App Server reader's lines (an
 //! oversize message dropped), as v0.6.26's `codex_auto_resume.codex.appserver` logger writes to the watcher's log.
 //! No watcher is started; the sink is the test's own.
 

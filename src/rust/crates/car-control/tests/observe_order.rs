@@ -1,5 +1,5 @@
 //! Observe only is one switch kept in two places, the settings file and the state every send asks. Another save is let in
-//! only once both say what this one said (PLAT-5): otherwise a save that stops between the two could write the state last,
+//! only once both say what this one said: otherwise a save that stops between the two could write the state last,
 //! and Observe only would stand in the file while the state let sends through.
 
 mod twin_common;

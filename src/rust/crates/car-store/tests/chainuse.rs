@@ -1,4 +1,4 @@
-//! Issue #73 (maintainer, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of
+//! Issue #73 (2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of
 //! its chain (`validate::progress_link`, the claim's `priced`). The store's half, as tests/test_chain_usage_progress.py
 //! holds it on the Python store: what a claim of a chain's child costs, that a claim given back returns exactly that,
 //! and a chain of twelve such links that never reaches the default cap of 6 - while a usage limit after no progress, a
@@ -311,7 +311,7 @@ fn a_child_whose_budget_was_given_back_spends_a_link_again() {
     assert_eq!(chain.number(1, "chain_continuations"), 1);
 }
 
-/// STANDARDS A21, "recoveries in a row with no progress" (the maintainer, 2026-12-27): a turn that made progress starts the
+/// STANDARDS A21, "recoveries in a row with no progress" (2026-12-27): a turn that made progress starts the
 /// count over, so two turns with nothing, one that worked and two more with nothing are not four in a row; three are.
 #[test]
 fn progress_starts_the_no_progress_count_over() {

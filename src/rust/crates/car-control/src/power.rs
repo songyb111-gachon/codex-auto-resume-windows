@@ -34,7 +34,7 @@ pub const UNAVAILABLE: &str = "that power action is not available on this PC";
 pub const NO_TASKS: &str = "nothing here answers for tasks a person picked";
 pub const MANAGED: &str = "your administrator has set this";
 /// `poweraction.UNAVAILABLE`: the reasons Windows gives for an action it will not do.
-/// The tag's three, and (O4, an intended difference) `no_power_action`: CAR_NO_POWER_ACTION is set for the core.
+/// The tag's three, and (an intended difference) `no_power_action`: CAR_NO_POWER_ACTION is set for the core.
 pub const REASONS: &[&str] = &[
     "no_privilege",
     "no_sleep_state",

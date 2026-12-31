@@ -59,7 +59,7 @@ pub const TRIPPING: [(ArmingWarning, OffReason); 5] = [
     (ArmingWarning::AutoCheckFailed, OffReason::AutoCheckFailed),
 ];
 
-/// What [`Arming::local_standing`] answers (v0.6.27 beta.2, seat nt-c).
+/// What [`Arming::local_standing`] answers (v0.6.27 beta.2).
 #[derive(Clone, Debug, PartialEq)]
 pub struct LocalStanding {
     pub engine: Option<String>,
@@ -142,7 +142,7 @@ pub fn rests_on(definition: &CapabilityDef, parts: bool) -> Vec<Measurement> {
     rests_on_beta(definition, parts, false)
 }
 
-/// `rests_on`, where `beta` says the world can try the Goal channel (v0.6.27 beta, seat GF3): the parts a beta added
+/// `rests_on`, where `beta` says the world can try the Goal channel (v0.6.27 beta): the parts a beta added
 /// (`registry::BETA_NARROWED_BY`: M2b for goal_continuation's try) are parts too. `beta` false is v0.6.26's exactly.
 pub fn rests_on_beta(definition: &CapabilityDef, parts: bool, beta: bool) -> Vec<Measurement> {
     let mut found = definition.measurements.clone();
@@ -224,7 +224,7 @@ fn standing_of(state: ArmingState) -> Standing {
     }
 }
 
-/// v0.6.27 beta.2 (seat nu-b, NO-UPKEEP-PLAN NU9; DECISIONS.md "The no-upkeep plan's questions" Q7, an intended difference
+/// v0.6.27 beta.2 (an intended difference
 /// from v0.6.26): what a capability on and NOT kept on does when the Codex version changes from the one the person
 /// acknowledged - as the automatic check (`autocheck`) has come to on the version in force ([`reacknowledgement`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -239,7 +239,7 @@ pub enum Reacknowledge {
     /// this point: a changed statement, a failed measurement, a FAIL here, incompatible data, a failed local or automatic
     /// check), it stays on and notes ENGINE_CHANGED as a kept-on capability does (`page.kept.engine_changed`).
     Checked,
-    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N3; DECISIONS.md "REVIEW-nu's findings"): the check ran on this version
+    /// v0.6.27 beta.2: the check ran on this version
     /// and its record holds no word the product reads (graded nothing, or only names and words it does not know): it
     /// could not tell. As a check that could not tell for what a capability rests on, it stays on with the ENGINE_CHANGED
     /// notice unless a warning that trips holds - with every measurement counted unchecked (UNMEASURED where the data
@@ -247,12 +247,12 @@ pub enum Reacknowledge {
     CouldNotTell,
 }
 
-/// v0.6.27 beta.2 (NU9): how the automatic check's `record` (`autocheck.json`, as `autocheck::read_record` reads it -
+/// v0.6.27 beta.2: how the automatic check's `record` (`autocheck.json`, as `autocheck::read_record` reads it -
 /// shaped, or none) stands for the Codex `engine` in force at `now`. Pure.
 ///
 /// * none, another revision, or a record of another version: the check for this one is still to come -> Pending;
 /// * a record of exactly this version with a result the product reads (a known measurement, a known word) -> Checked;
-///   with none (the schema graded nothing, or nothing readable) -> CouldNotTell (seat nufix, NUR-N3: it was Off);
+///   with none (the schema graded nothing, or nothing readable) -> CouldNotTell;
 /// * an attempt not finished (no version written): Pending while it is younger than `autocheck::AT_MOST_EVERY` (a run
 ///   takes at most two children of `CHILD_SECONDS`), else Off - the failed attempt may be an earlier version's, so a
 ///   capability is never held on an attempt nobody is making.
@@ -319,7 +319,7 @@ pub fn standing(
     )
 }
 
-/// [`standing`], where a capability on and not kept on meets a new Codex version as `reack` says (v0.6.27 beta.2 NU9):
+/// [`standing`], where a capability on and not kept on meets a new Codex version as `reack` says (v0.6.27 beta.2):
 /// [`Reacknowledge::Off`] is v0.6.26's `standing` exactly.
 pub fn standing_beta(
     definition: &CapabilityDef,
@@ -384,7 +384,7 @@ pub fn standing_beta(
                 };
             }
             if !kept {
-                // v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-1; DECISIONS.md "REVIEW-nu's findings"): a warning the person
+                // v0.6.27 beta.2: a warning the person
                 // confirmed was confirmed for the version they acknowledged, never for this one. Where the new version
                 // trips what it rests on (a FAIL here, incompatible data, a failed measurement or local or automatic
                 // check), it turns off exactly as it would with nothing confirmed; only v0.6.26's own answer (`Off`)
@@ -656,7 +656,7 @@ fn refusal_value(refusal: Refusal) -> Value {
     text(refusal.as_str())
 }
 
-/// O1's words (v0.6.27 betas, the maintainer's audit answer of 2026-11-28; seat auditleft): where every FAIL behind a
+/// The expired-data words (v0.6.27 betas): where every FAIL behind a
 /// statement's "measurement failed" warning stands only because expired compatibility data keeps it (`lapsed`: no newer
 /// data has replaced it, `compatdata::table_and_lapsed`), the warning's text is `said` ([`EXPIRED_FAIL_KEY`]'s words);
 /// its id stays `measurement_failed`, so what a person confirmed and what trips it are unchanged. Pure; whether it spoke.
@@ -835,7 +835,7 @@ impl<'a> Arming<'a> {
         }
     }
 
-    /// `self.catalogs`: the catalogs the statements are read from (the bridge's advanced-words, S7.3a's surfaces).
+    /// `self.catalogs`: the catalogs the statements are read from (the bridge's advanced-words, the surfaces).
     pub fn catalogs(&self) -> &'a Catalogs {
         self.catalogs
     }
@@ -935,7 +935,7 @@ impl<'a> Arming<'a> {
         )
     }
 
-    /// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities" Q-B): how `measurement` stands for the
+    /// v0.6.27 beta.2: how `measurement` stands for the
     /// Codex in force (`localproof::standing` over the view and the table [`Arming::verdict`] reads), that Codex, and what
     /// this PC has seen (`Edges::local_proofs`: None inside where the file is there but cannot be read). None in a world
     /// that keeps no local evidence - every v0.6.26 world - where a caller answers `verdict`'s words, as v0.6.26.
@@ -1095,7 +1095,7 @@ impl<'a> Arming<'a> {
         };
         let measured = self.table(view);
         let checked = self.checked(Some(view));
-        // v0.6.27 beta.2 (NU9): the automatic check's word on a new Codex version, asked only where a capability on and
+        // v0.6.27 beta.2: the automatic check's word on a new Codex version, asked only where a capability on and
         // not kept on was acknowledged for another version (nothing more is read otherwise).
         let version = engine_version(view);
         let reack = if version.is_some()
@@ -1207,13 +1207,13 @@ impl<'a> Arming<'a> {
         let armed = |rows: &[(String, ArmRow)], id| {
             row_of(rows, id).is_some_and(|row| row.state == ArmingState::Armed)
         };
-        if self.registry.get(POWER_TASKS_CAPABILITY).is_some()
+        if self.registry.holds(POWER_TASKS_CAPABILITY)
             && let Some(rows) = StateFault::read(self.state.arming())?
         {
             self.edges
                 .power_tasks_follow(armed(&rows, POWER_TASKS_CAPABILITY));
         }
-        if self.registry.get(HOOK_CAPABILITY).is_none() {
+        if !self.registry.holds(HOOK_CAPABILITY) {
             if let Some(true) = StateFault::read(self.state.ever_moved(HOOK_CAPABILITY))? {
                 self.edges.hook_follow(false);
             }
@@ -1378,8 +1378,7 @@ impl<'a> Arming<'a> {
                 self.state
                     .end_prompts(PromptReason::TurnedOff, self.now())?;
             }
-            if self.registry.get(STEER_SEND).is_some()
-                && states.state_of(STEER_SEND) != ArmingState::Armed
+            if self.registry.holds(STEER_SEND) && states.state_of(STEER_SEND) != ArmingState::Armed
             {
                 self.state
                     .end_requested_steers(SteerReason::TurnedOff, self.now())?;
@@ -1406,7 +1405,7 @@ impl<'a> Arming<'a> {
 
     fn end_account(&self, states: &States) {
         if states.state_of(ACCOUNT_CAPABILITY) == ArmingState::Off
-            && self.registry.get(ACCOUNT_CAPABILITY).is_some()
+            && self.registry.holds(ACCOUNT_CAPABILITY)
         {
             self.edges.account_forget();
         }
@@ -1548,7 +1547,7 @@ impl<'a> Arming<'a> {
     /// `capability` to watched (SHADOW) or on (ARMED), for a person in the Dashboard.
     ///
     /// A statement catalog that is not UTF-8 ends the call with `UnicodeDecodeError`, where the tag's `complete_in` raises it:
-    /// nothing is written and nothing more is asked of the state or the edges (kept: AUDIT-v0628.md).
+    /// nothing is written and nothing more is asked of the state or the edges (kept as v0.6.26 has it).
     pub fn try_arm(&self, request: &ArmRequest) -> RuntimeResult<Result<Value, Undecodable>> {
         let mut shown: Vec<ArmingWarning> = Vec::new();
         let refuse = |why: Refusal, shown: &[ArmingWarning]| {
@@ -2075,7 +2074,7 @@ impl<'a> Arming<'a> {
             let values = StateFault::read((|| {
                 let mut values: BTreeMap<String, BTreeMap<OptionKey, i64>> = BTreeMap::new();
                 for other in [METER, WRAP_UP, PAUSE] {
-                    if self.registry.get(other).is_some() {
+                    if self.registry.holds(other) {
                         values.insert(other.to_owned(), self.state.options(other)?);
                     }
                 }
@@ -2356,7 +2355,7 @@ impl<'a> Arming<'a> {
         let Ok(mut statement) = statement.into_object() else {
             return Ok(Value::Null);
         };
-        // O1's words (v0.6.27 betas): a fail only expired compatibility data keeps is said to be so.
+        // v0.6.27 betas: a fail only expired compatibility data keeps is said to be so.
         if warnings.contains(&ArmingWarning::MeasurementFailed) {
             let lapsed = self.edges.lapsed_fails(engine_version(&view).as_deref());
             if !lapsed.is_empty()
@@ -2385,7 +2384,7 @@ impl<'a> Arming<'a> {
                 statement.insert("tried".into(), tried);
             }
         }
-        // v0.6.27 beta (seat nu2): what this PC has seen of the capability's narrowed routes on the Codex in force,
+        // v0.6.27 beta: what this PC has seen of the capability's narrowed routes on the Codex in force,
         // beside the check line - only in a world that keeps local evidence, and only where it holds a record of one of
         // them (or cannot be read), so every other statement is the tag's key for key and nothing more is read.
         if let Some(seen) = self.edges.local_proofs() {
@@ -2405,18 +2404,18 @@ impl<'a> Arming<'a> {
         Ok(Value::Object(statement))
     }
 
-    /// Diagnostics' `goal_tries` (v0.6.27 beta, #70; GOAL-FALLBACK-DESIGN 4, seat GF3): what the Goal channel's tries
+    /// Diagnostics' `goal_tries` (v0.6.27 beta, #70): what the Goal channel's tries
     /// came to on each engine M2b was not made on, as `goaltries.json` keeps them - `{"window_seconds", "engines": [{"engine",
     /// "worked", "did_not", "unknown", "last", "last_at"}]}`, oldest engine first. `None` in a world that cannot try and
     /// where no try was ever made, so the export says nothing it did not before. Where the file is there but refused
-    /// (unreadable or damaged: no try is made while it stands, GFR-3n), `"unreadable": true` is added (seat beta1).
+    /// (unreadable or damaged: no try is made while it stands), `"unreadable": true` is added.
     /// Content-free: no conversation, goal or queue id, no word, no path.
     pub fn goal_tries_view(&self) -> Option<Value> {
         if !self.edges.goal_try() {
             return None;
         }
         let results = self.edges.goal_tries();
-        // Seat beta1: a tries file that is there but refused (GFR-3n) stops every try; Diagnostics says so, with no
+        // A tries file that is there but refused stops every try; Diagnostics says so, with no
         // engines (none can be read), even where no try was ever made.
         let refused = self.edges.goal_tries_refused();
         if results.is_empty() && !refused {
@@ -2448,7 +2447,7 @@ impl<'a> Arming<'a> {
         Some(record(shown))
     }
 
-    /// Diagnostics' `compat_data` (v0.6.27 beta.2, seat nu-b, NU7): the old advanced compatibility document this
+    /// Diagnostics' `compat_data` (v0.6.27 beta.2): the old advanced compatibility document this
     /// installation keeps, labelled `old` ([`Edges::compat_data_old`]); `None` where none is kept and in every world but the
     /// product's, so the export says nothing it did not before.
     pub fn compat_data_view(&self) -> Option<Value> {
@@ -2465,7 +2464,7 @@ impl<'a> Arming<'a> {
     }
 
     /// The `tried` block of a capability whose part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel
-    /// try; GOAL-FALLBACK-DESIGN 2.4 and 4, seat GF3), as the statement and the listing show it beside `check`: `None`
+    /// try), as the statement and the listing show it beside `check`: `None`
     /// (no key at all) for every other capability and in a world that cannot try (v0.6.26's: [`Edges::goal_try`]);
     /// `null` where M2b is settled for the Codex in force (a PASS made on it, or a FAIL anywhere: no try is made) or that
     /// Codex cannot be told; otherwise the engine M2b was not made on, what its tries came to (`worked`, `did_not`,

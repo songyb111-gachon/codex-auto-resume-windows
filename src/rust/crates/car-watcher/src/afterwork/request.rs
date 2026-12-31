@@ -106,7 +106,7 @@ pub(super) fn homes_known(look: &Look) -> bool {
         && car_control::aside::unresolved_homes(&look.store.state_dir).is_some_and(|s| s.is_empty())
 }
 impl AfterWork {
-    /// `_start`: step 15 - a countdown, shown, said once, and logged.
+    /// `_start`: a countdown, shown, said once, and logged.
     pub(super) fn start(&mut self, armed: &Value, now: f64, look: &Look) -> Res<()> {
         let grace = key(armed, "grace_seconds")?;
         let enabled_since = look.store.settings_facts()?.armed_at;
@@ -151,7 +151,7 @@ impl AfterWork {
         Ok(())
     }
 
-    /// `_finish`: step 16 - the end written first, under the lock; then the keep-awake request let go, the line, the
+    /// `_finish`: the end written first, under the lock; then the keep-awake request let go, the line, the
     /// last notice, and Windows asked, once.
     pub(super) fn finish(
         &mut self,

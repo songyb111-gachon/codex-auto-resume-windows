@@ -1,12 +1,10 @@
-//! Seat nur (a reproducing review of nu-a, nu-b and nu-c before beta.2): what NU9 (seat nu-b, `standing_beta` with
-//! `Reacknowledge::Checked`) does with a capability on and NOT kept on when Codex is updated and the automatic check of
-//! the new version did NOT come back clean for what that capability rests on.
+//! What `standing_beta` with `Reacknowledge::Checked` does with a capability on and NOT kept on when Codex is updated and
+//! the automatic check of the new version did NOT come back clean for what that capability rests on.
 //!
-//! The maintainer's Q7 (DECISIONS.md "The no-upkeep plan's questions"): it stays on "when the automatic check finds nothing
-//! tripping"; the main session's picks (DECISIONS.md "REVIEW-nu's findings", 2026-12-03): a check that FAILS on the new
-//! version turns it off exactly as without the old confirmation (NUR-1, fixed); a check that cannot tell keeps it on with
-//! the ENGINE_CHANGED notice and its UNMEASURED warning, and the words say so (NUR-4); a record with no readable word
-//! could not tell (NUR-N3). Seat nufix turned nur's reproductions into these regression tests.
+//! It stays on "when the automatic check finds nothing tripping": a check that FAILS on the new
+//! version turns it off exactly as without the old confirmation; a check that cannot tell keeps it on with
+//! the ENGINE_CHANGED notice and its UNMEASURED warning, and the words say so; a record with no readable word
+//! could not tell.
 
 use super::*;
 use crate::vocabulary::{AutoResult, Measurement};
@@ -210,7 +208,7 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
     );
 }
 
-/// NUR-4 (decided: the rule stays, the words change): `reacknowledgement` answers `Checked` for the whole installation
+/// `reacknowledgement` answers `Checked` for the whole installation
 /// once the record of the new version holds a readable result, and a capability whose own measurements the check could
 /// not grade (`AutoResult::Unknown`) or did not grade at all STAYS ON, with the ENGINE_CHANGED notice and its UNMEASURED
 /// warning - and `page.confirm.version` says so in every language (`nub_upkeep`'s words test).
@@ -253,7 +251,7 @@ fn a_check_that_could_not_tell_for_what_it_rests_on_keeps_it_on_with_the_notice_
     }
 }
 
-/// NUR-N3 (decided): a record of the new version whose results hold no word the product reads (a damaged or a newer
+/// A record of the new version whose results hold no word the product reads (a damaged or a newer
 /// file, or none at all) could not tell - never `Checked`; it keeps a capability on as a check that could not tell does,
 /// with every measurement counted unchecked (UNMEASURED), never as a pass.
 #[test]

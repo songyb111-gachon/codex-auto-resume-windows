@@ -71,7 +71,7 @@ pub(crate) fn publication_lock(path: &Path) -> std::io::Result<std::fs::File> {
     files::sole(path)
 }
 
-/// The one question the store asks of Windows about a path (cut C3, as [`crate::open::Windows`]): whether it is a
+/// The one question the store asks of Windows about a path (as [`crate::open::Windows`]): whether it is a
 /// symbolic link as Python's `Path.is_symlink()` says. A junction is not one, so a junction redirecting the state
 /// folder is not refused, as the reference does not refuse it. car-platform has the one probe
 /// (`car_platform::links::is_symlink`); the harness and the entry points wire it in.
@@ -83,7 +83,7 @@ pub trait Links: Send + Sync {
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
     /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point), which the store refuses for
-    /// its state folder, F1 (AUDIT-v0628), where the reference asked `is_symlink()` alone. A probe that cannot tell a
+    /// its state folder, where the reference asked `is_symlink()` alone. A probe that cannot tell a
     /// junction from a folder answers as `is_symlink` does.
     fn is_name_surrogate(&self, path: &Path) -> bool {
         self.is_symlink(path)
@@ -334,7 +334,7 @@ impl Store {
         begin(self.open_connection()?, Begin::Immediate, body)
     }
 
-    /// `_transaction()` for core's errand guard alone (seat fix72, issue #72): a write transaction on this connection
+    /// `_transaction()` for core's errand guard alone (issue #72): a write transaction on this connection
     /// with nothing ATTACHed to it. A plug's ledger attaches its own file here inside core's claim (P11,
     /// `ledger_holds`) and leaves it attached for the rest of the process; every `BEGIN IMMEDIATE` then reserves that
     /// file too. An errand's body writes that file on a connection of its own (window_anchor stamps its start,

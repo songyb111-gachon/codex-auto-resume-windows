@@ -1,4 +1,4 @@
-//! `courier/telegram.py` (seat S7.3b): remote control over Telegram (telegram_remote, telegram_continue) - the resident
+//! `courier/telegram.py`: remote control over Telegram (telegram_remote, telegram_continue) - the resident
 //! courier's long poll of the bot push_notices keeps, obeying the one chat its pairing kept.
 //!
 //! [`Poller::once`] asks Telegram for the bot's new messages (getUpdates, held open up to [`POLL`] seconds, the offset
@@ -687,7 +687,7 @@ pub fn run(mut poller: Poller, stop: &Stop) {
 }
 
 /// `run`'s loop over its three parts: one read (`poller.once(stop)`, `Err` its raise), whether `stop` is set and
-/// `stop.wait(seconds)`. **Test seam** (seat proxy5b4): a harness hands the parts of a test's own poller and stop
+/// `stop.wait(seconds)`. **Test seam**: a harness hands the parts of a test's own poller and stop
 /// (`patch.object(telegram, "Poller", ...)`, a `threading.Event`); `run` is this over car-adv's own.
 pub fn run_with(
     once: &mut dyn FnMut() -> Result<f64, ()>,

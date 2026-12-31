@@ -1,4 +1,4 @@
-//! Seat f6one (STANDARDS F6): the PowerShell lines car-platform builds, pinned as they were before the one builder
+//! STANDARDS F6: the PowerShell lines car-platform builds, pinned as they were before the one builder
 //! (`pwsh::argv`) and the one lookup (`pwsh::under`) took them over. Nothing is started and nothing is written.
 
 use std::path::Path;

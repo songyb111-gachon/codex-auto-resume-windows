@@ -21,7 +21,7 @@ use crate::events::Events;
 use crate::fail::{Fault, Res};
 use crate::toasts::Toasts;
 
-/// A test's stand-ins for this PC's presence probes and its toast sink (seat ui6: car-harness's `app.announce`
+/// A test's stand-ins for this PC's presence probes and its toast sink (car-harness's `app.announce`
 /// only). The product never installs one: with none, `presence` and every toast are this PC's own.
 #[doc(hidden)]
 #[derive(Clone)]
@@ -107,7 +107,7 @@ pub fn complete(notice: &Notice, shown: &Value) -> bool {
     car_surface::notifier::complete(notice, shown, &show).unwrap_or(false)
 }
 
-/// v0.6.27 beta.2 (NU5): the switch a watcher notice is told under: its own, but for the notice of a label of Codex's this
+/// v0.6.27 beta.2: the switch a watcher notice is told under: its own, but for the notice of a label of Codex's this
 /// version does not know, which goes under the needs-you switch as a conversation that needs a person does - it is one
 /// nothing here will recover.
 pub fn governing(event: &str) -> &str {
@@ -173,7 +173,7 @@ impl Route {
         let power = car_surface::notifier::POWER_STATUS
             .iter()
             .any(|(name, _)| *name == event);
-        // v0.6.27 beta.2 (NU5): the notice of a label this version does not know is told under the needs-you switch,
+        // v0.6.27 beta.2: the notice of a label this version does not know is told under the needs-you switch,
         // as a conversation that needs a person is: it is one that nothing here will recover.
         if !power
             && !car_policy::settings::notification_enabled(&values, governing(event))
