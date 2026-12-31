@@ -260,10 +260,10 @@ impl Sheet {
         let Some(list) = list.filter(|id| *id == r.id && !self.search.is_empty()) else {
             return false;
         };
-        let Some(Part::Heading(i)) = r.part.filter(|_| r.act == Act::Press) else {
+        let Some(Part::Heading(i)) = r.part.as_ref().filter(|_| r.act == Act::Press) else {
             return false;
         };
-        self.sort(d, list, i);
+        self.sort(d, list, *i);
         true
     }
     fn sort(&self, d: &mut Dialog, list: NodeId, i: usize) {

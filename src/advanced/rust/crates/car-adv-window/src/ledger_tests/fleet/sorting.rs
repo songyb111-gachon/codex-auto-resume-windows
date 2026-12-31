@@ -235,7 +235,8 @@ fn the_pointer_presses_a_heading_and_no_row() {
 #[test]
 fn no_heading_is_cut_off_in_any_language() {
     use car_window::plug::WindowPlug;
-    let drawing = Drawing::new().unwrap();
+    // A view's measure outlives the view.
+    let drawing: &Drawing = Box::leak(Box::new(Drawing::new().unwrap()));
     for &locale in car_words::l10n::LOCALES {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
             "../../../src/codex_auto_resume_advanced/locales/{locale}.json"
@@ -248,7 +249,7 @@ fn no_heading_is_cut_off_in_any_language() {
             Flow::RightToLeft => Reading::RightToLeft,
             Flow::LeftToRight => Reading::LeftToRight,
         };
-        let setter = Typesetter::new(&drawing, locale, reading);
+        let setter: &Typesetter = Box::leak(Box::new(Typesetter::new(drawing, locale, reading)));
         let d = at(ON, 1.8e9, 1);
         for scale in [1., 1.5, 2., 3.] {
             setter.set_scale(scale);
@@ -263,7 +264,7 @@ fn no_heading_is_cut_off_in_any_language() {
                     scale,
                     flow,
                 };
-                v.measure = measure(&setter, v.room);
+                v.measure = measure(setter, v.room);
                 laid(p.as_mut(), v);
                 press(p.as_mut(), v, 0);
                 let id = v.nodes.id(LIST).unwrap();

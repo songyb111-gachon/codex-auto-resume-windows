@@ -139,12 +139,12 @@ fn the_line_that_is_read_stays_where_it_is() {
     pick(&mut f, "name");
     assert_eq!(show(&mut f, None, "P20"), at);
     // Another project came before it.
-    let Some(Value::Array(mut rows)) = many(40).remove("projects") else {
+    let Some(Value::Array(mut rows)) = many(40).swap_remove("projects") else {
         panic!()
     };
     rows.push(map(r#"{"key":"new","label":"A new one","input":1}"#).into());
     let mut card = many(40);
-    card.insert("projects", Value::Array(rows));
+    card.insert("projects".into(), Value::Array(rows));
     f.c.cards.insert("advanced-analytics", card);
     assert_eq!(show(&mut f, None, "P20"), at);
     pick(&mut f, "");
