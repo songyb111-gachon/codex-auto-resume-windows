@@ -49,7 +49,9 @@ python -m unittest discover -s tests
 이것은 `src/`의 Python 기준 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
 Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`src/rust/`와 `src/advanced/rust/`에서 `. tools/rustflags.sh release &&
 cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane standard --part 1/7 -v`가 `CODEX_AR_CORE=rust`로
-한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
+한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 거기서는 프로그램이
+빌드되어 있지 않아 건너뛴 테스트가 있으면 실행이 실패하고 그 프로그램의 이름을 알려 줍니다. 설치 프로그램의 테스트에는
+`.github/workflows/rust.yml`의 `builds` 작업이 만드는 테스트용 프로그램도 필요합니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
 `. tools/rustflags.sh`를 불러온 뒤 CI처럼 `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`, `cargo deny --locked check`를 실행하세요.
 
@@ -65,7 +67,7 @@ CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `mai
 견주는 `rustdiff.yml`은 돌지 않습니다. 그러니 풀 리퀘스트가 초록불이어도 이 둘에 대해서는 아무것도 말해 주지 않습니다.
 `rust.yml`은 Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
-무엇이 무엇을 기다리는지는 이렇습니다. 빌드 작업 셋이 나란히 돌고, 그 결과를 하나로 합친 Rust 빌드를 테스트의 모든 부분이
+무엇이 무엇을 기다리는지는 이렇습니다. 빌드 작업들이 나란히 돌고, 그 결과를 하나로 합친 Rust 빌드를 테스트의 모든 부분이
 받아 씁니다. 혼자서 한 시간이 넘는 고급판의 모의 24일은 `.github/workflows/long-days.yml`이 `dev`와 `main`에 푸시할 때마다 따로
 돌립니다. 릴리스는 태그한 커밋에서 이 실행이 초록불이었는지 묻고, 없으면 직접 24일을 돌립니다.
 
