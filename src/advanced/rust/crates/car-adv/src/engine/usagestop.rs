@@ -28,9 +28,11 @@ use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::ipc::Gate;
 use crate::control::meter::WRAP_UP;
 
+mod counts;
 mod notices;
 mod owed;
 mod start;
+pub use counts::counts_here;
 pub use notices::Notice;
 pub use owed::OWED_FOR;
 use start::{Given, Launch, guarded};
@@ -152,46 +154,6 @@ fn codex_window(row: &Row) -> Row {
     window.insert("reset_at".into(), Value::Null);
     window.insert("bucket".into(), Value::from("codex"));
     window
-}
-
-/// `_counts_here(rule, window, row, rows, now)`: whether a counting message falls due at the very reset continuation
-/// `row` waits for, by reset_message's own guard - or its occasion counted already since the stop.
-pub fn counts_here(
-    rule: &Row,
-    window: Option<&Row>,
-    row: &Row,
-    rows: &[(Family, Row)],
-    now: f64,
-) -> Result<bool, Raised> {
-    if let Some(window) = window
-        && resetwatch::due(rule, Some(window))?
-        && is_time(cell(window, "last_closed_at"))
-        && num(cell(window, "last_closed_at"))? >= num(cell(row, "created_at"))?
-    {
-        return Ok(true);
-    }
-    let reset = first_window(rows, cell(row, "chain"))
-        .map_or(&car_machine::json::NULL, |meter| cell(meter, "reset_at"));
-    if !is_time(reset) {
-        return Ok(false);
-    }
-    let length = num(cell(row, "chain"))? * 60.0;
-    let mut reset_at = num(reset)?;
-    if reset_at - length > num(cell(row, "created_at"))? {
-        reset_at -= length;
-    }
-    let reset_value = if reset_at.fract() == 0.0
-        && matches!(reset, Value::Int(_))
-        && matches!(cell(row, "chain"), Value::Int(_))
-    {
-        Value::from(reset_at as i64)
-    } else {
-        Value::from(reset_at)
-    };
-    let mut record = Map::new();
-    record.insert("category".into(), Value::from("usage_limit"));
-    record.insert("reset_at".into(), reset_value);
-    super::resetmessage::same_reset(rule, window, &Value::Object(record), now)
 }
 
 impl UsageStop {
@@ -661,7 +623,7 @@ impl StopInner {
             }
             if found == CARRY {
                 if let Some(rule) = rule {
-                    self.carry(&row, &rule, guards, now, failures)?;
+                    self.carry((&row, &home), &rule, guards, now, failures)?;
                 }
                 continue;
             }
@@ -672,20 +634,24 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
-            let mark = |at: Option<f64>| {
+            let mark = |at: Option<f64>, seen: &Value| {
                 bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
                     scoped.state.launch_continuation(
                         cell(&row, "answer_id"),
                         &scoped.capability,
                         at,
+                        seen,
                     )
                 })
             };
-            let write = || matches!(mark(Some(now)), Ok(true));
+            let ours = Value::Float(now);
+            let write = || matches!(mark(Some(now), &doubted), Ok(true));
+            let still = || self.still_ended(&home, &row);
             let word = match guarded(guards, |permitted| {
                 let mut gate = Launch {
                     permitted,
+                    still: &still,
                     write: &write,
                     launched: false,
                 };
@@ -699,11 +665,11 @@ impl StopInner {
                 continue;
             }
             if REFUSED_STARTS.contains(&word.as_str()) {
-                let _ = mark(None);
+                let _ = mark(None, &ours);
             }
             if word == UNCONFIRMED {
                 let again = self.backoff_after(&record, failures, now);
-                let _ = mark(Some(again - BACKOFF_SECONDS)); // the same wait for a watcher started anew
+                let _ = mark(Some(again - BACKOFF_SECONDS), &ours); // the same wait for a watcher started anew
                 continue;
             }
             if word == STARTED {
@@ -717,6 +683,14 @@ impl StopInner {
             }
         }
         Ok(())
+    }
+
+    /// Whether the turn continuation `row` follows is still the conversation's last and has ended: asked right before
+    /// the one request, for the app is found and answers in its own time. A read that fails is no yes.
+    fn still_ended(&self, home: &str, row: &Row) -> bool {
+        let thread = car_machine::pytext::py_str(cell(row, "thread_id"));
+        matches!(self.world().codex.latest(home, &thread), Ok(Some(latest))
+            if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str()))
     }
 
     /// `_newer_ends(row, view, source, turns)`: ended superseded where its conversation has newer work than the turn it
@@ -771,7 +745,7 @@ impl StopInner {
     /// message instead - its launch written inside core's guard just before the one request.
     fn carry(
         &mut self,
-        row: &Row,
+        (row, home): (&Row, &str),
         rule: &Row,
         guards: &mut Guards<'_>,
         now: f64,
@@ -795,10 +769,12 @@ impl StopInner {
         ));
         let ipc = self.world().ipc.clone();
         let mut launched = false;
+        let still = || self.still_ended(home, row);
         let write = || matches!(resets.carry_message(cell(rule, "rule_id")), Ok(true));
         let asked = guarded(guards, |permitted| {
             let mut gate = Launch {
                 permitted,
+                still: &still,
                 write: &write,
                 launched: false,
             };

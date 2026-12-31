@@ -1146,3 +1146,6 @@ fn a_message_one_reset_away_is_reason_enough_to_wake() {
     );
     assert_eq!(list(get(&result, "answers"))[2], Value::Float(1800003480.0));
 }
+
+#[path = "bughunt_adve/last_moment.rs"]
+mod last_moment;

@@ -105,12 +105,14 @@ impl AdvancedState {
 
     /// The app is about to be asked for this continuation's turn: `launching_at` is `at`, its words kept, so a watcher
     /// started before the answer is known does not ask again at once (bug hunt ADVE-6); None: the app said it did not
-    /// start that turn. v0.6.26 reads the same mark as a start in doubt and never sends it again.
+    /// start that turn. v0.6.26 reads the same mark as a start in doubt and never sends it again. Only over the mark
+    /// the caller read, `seen`: a launch another watcher wrote since then stands, and this one is not made.
     pub fn launch_continuation(
         &self,
         answer_id: &Value,
         capability: &Value,
         at: Option<f64>,
+        seen: &Value,
     ) -> Result<bool> {
         py::key(answer_id, "answer id")?;
         self.transaction(false, |connection| match connection {
@@ -118,11 +120,12 @@ impl AdvancedState {
             Some(connection) => Ok(sql::exec(
                 connection,
                 "UPDATE continuations SET launching_at=? WHERE answer_id=? AND capability=? AND words IS NOT NULL \
-                 AND finished_at IS NULL",
+                 AND finished_at IS NULL AND launching_at IS ?",
                 &[
                     at.map_or(Value::Null, Value::Float),
                     answer_id.clone(),
                     capability_of(capability)?,
+                    seen.clone(),
                 ],
             )? == 1),
         })
