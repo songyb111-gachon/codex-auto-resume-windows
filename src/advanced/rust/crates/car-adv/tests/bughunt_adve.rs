@@ -1149,3 +1149,6 @@ fn a_message_one_reset_away_is_reason_enough_to_wake() {
 
 #[path = "bughunt_adve/last_moment.rs"]
 mod last_moment;
+
+#[path = "bughunt_adve/wrap_waits.rs"]
+mod wrap_waits;
