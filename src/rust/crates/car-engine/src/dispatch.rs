@@ -618,9 +618,8 @@ impl Engine {
             let call: crate::launches::TryCall = match sender {
                 Sender::Backend => {
                     let send = self.backend.worker_send().ok_or("AttributeError")?;
-                    Box::new(move |guard| {
-                        send(&claimed_thread, &Str::from(words.as_str()), guard).map_err(Into::into)
-                    })
+                    let words = Str::from(words.as_str());
+                    Box::new(move |guard| Ok(send(&claimed_thread, &words, guard)?))
                 }
                 Sender::Channel { channel, .. } => {
                     let client = client.clone();
@@ -646,10 +645,7 @@ impl Engine {
             let guard = SubmissionGuard::new(self, key, &claim, app);
             let words = Str::from(words.as_str());
             let sent = crate::caught::guarded(|| match &sender {
-                Sender::Backend => self
-                    .backend
-                    .send(&claimed_thread, &words, &guard)
-                    .map_err(Into::into),
+                Sender::Backend => Ok(self.backend.send(&claimed_thread, &words, &guard)?),
                 // `plughands.Channel.send`: the launch guard entered first, the channel called only where it held.
                 Sender::Channel { channel, .. } => crate::plugrecords::guarded_send(
                     channel.as_ref(),

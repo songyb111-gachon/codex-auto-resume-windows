@@ -287,9 +287,7 @@ impl Engine {
                 let why = self
                     .not_served(&row, now, quiet, None, &Value::Null)?
                     .unwrap_or_else(|| "held".into());
-                self.store
-                    .usage_left(key, token, now, Some(&why))
-                    .map_err(|err| err.class())?;
+                self.store.usage_left(key, token, now, Some(&why))?;
             }
             Ok(())
         })();
