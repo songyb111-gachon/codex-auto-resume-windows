@@ -54,7 +54,6 @@ NAMED_BY: dict = {
                              "which edition an archive is before it unpacks it",
 }
 
-
 def arguments(point) -> list:
     """One distinct object for each argument the point's hook takes."""
     hook = getattr(Plug, plug.HOOKS[point])
@@ -527,7 +526,7 @@ class LoaderTests(unittest.TestCase):
     def test_present_anywhere_else_is_not_this_installation(self):
         """Importable, and still the standard edition: a copy on the path is not a copy
         beside core, and it is not even looked at."""
-        found = self.probe(ROOT / "src", editions.ADVANCED_SRC)
+        found = self.probe(srcscan.PYTHON, editions.ADVANCED_SRC)
         self.assertTrue(found["importable"])
         self.assertEqual((found["name"], found["type"], found["said"]), ("standard", "Plug", []))
 
@@ -679,7 +678,7 @@ class EditionLaneTests(unittest.TestCase):
         self.assertIn("--lane $env:%s" % editions.LEG, self.step)
 
     def test_only_the_advanced_lane_has_the_package_on_its_path_and_it_runs_its_tests(self):
-        advanced_src = editions.ADVANCED_SRC.relative_to(ROOT).as_posix()
+        advanced_src = srcscan.logical(editions.ADVANCED_SRC).relative_to(ROOT).as_posix()
         advanced_tests = (editions.ADVANCED / "tests").relative_to(ROOT).as_posix()
         self.assertTrue((ROOT / advanced_tests).is_dir())
         lanes = self.runner.LANES
@@ -714,7 +713,7 @@ class EditionLaneTests(unittest.TestCase):
         suites = dict(self.runner.LANES["release"])
         advanced = suites[(editions.ADVANCED / "tests").relative_to(ROOT).as_posix()]
         self.assertEqual(advanced["PYTHONPATH"].split(os.pathsep),
-                         ["src", editions.ADVANCED_SRC.relative_to(ROOT).as_posix()])
+                         ["src", srcscan.logical(editions.ADVANCED_SRC).relative_to(ROOT).as_posix()])
         self.assertEqual(advanced[editions.LEG], Edition.ADVANCED)
         self.assertEqual(suites["tests"][editions.LEG], Edition.STANDARD)
         self.assertLess(start, release.index("\n  build:"))
@@ -750,12 +749,12 @@ class SpellingTests(unittest.TestCase):
         self.assertNotIn("advanced", make_release.APP_TREES, "the standard build only ever adds")
         names = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "--", *make_release.APP_TREES],
                                         encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
-        listing = [name for name in names.splitlines() if not name.startswith("scripts/build/")]
+        listing = srcscan.with_python((n for n in names.splitlines() if not n.startswith("scripts/build/")), standard=True)
         self.assertGreater(len(listing), 100, "the listing itself looks wrong")
         naming, marked = set(), set()
         for name in listing:
             try:
-                text = (ROOT / name).read_text(encoding="utf-8")
+                text = srcscan.source(name).read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue                               # a binary: an icon, a picture
             if editions.PACKAGE in text:

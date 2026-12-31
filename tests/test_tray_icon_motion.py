@@ -16,6 +16,7 @@ the gap, so the head is always somewhere the ring is drawn.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import hashlib
 import json
 import math
@@ -49,11 +50,9 @@ SWEEPS = {"watching": (13200.0, 3520.0, 220.0, 3520.0, 1540.0),
           "recovering": (0.0, 1760.0, 110.0, 1760.0, 330.0),
           "failed": (0.0, 880.0, 55.0, 880.0, 165.0)}
 
-
 def cycle_ms(state):
     """How long one whole cycle of a state's sweep is: watching's loop, recovering's 3.96 s or a failure's 1.98."""
     return sum(SWEEPS[state][1:]) + SWEEPS[state][0]
-
 
 def stepped_positions(state):
     """Every head position the icon's own timer stands the head at over one cycle, stepping from the clock's zero by
@@ -1092,7 +1091,7 @@ class StoredDesignTests(StoredReduceMotionTests):
     def test_nothing_that_draws_or_moves_the_icon_reads_the_design(self):
         """The mark is not a theme token: the icon's frames are the brand's in every design, and whether they
         move is the stoppers' alone."""
-        root = Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume"
+        root = ref26.source("src/codex_auto_resume")
         for path in (root / "ui" / "tray" / "motion.py", root / "brand" / "mark.py",
                      root / "ui" / "tray" / "animation.py"):
             with self.subTest(path.name):

@@ -60,7 +60,7 @@ class CheckModeTests(unittest.TestCase):
     def test_the_real_command_starts_with_the_environment_ignored(self):
         with patch("codex_auto_resume.startup.python_launcher", console_python):
             command = launch.argv(config.Paths(self.home), "--check")
-        command.insert(1, "-I")                   # as the embeddable runtime's ._pth: no PYTHONPATH, no cwd on the path
+        command[1:1] = ["-I", "-B"]               # as the embeddable runtime's ._pth: no PYTHONPATH, no cwd on the path
         environment = {name: value for name, value in os.environ.items() if name.upper() != "PYTHONPATH"}
         done = subprocess.run(command, cwd=str(self.scratch), env=environment, stdin=subprocess.DEVNULL,
                               capture_output=True, encoding="utf-8", errors="replace", timeout=120, creationflags=NO_WINDOW)

@@ -34,6 +34,7 @@ numbers that are no address, each named with its file (NOT_ADDRESSES).
 """
 from __future__ import annotations
 
+import srcscan
 import json
 from pathlib import Path
 import re
@@ -102,7 +103,7 @@ NO_HOST_ADDRESSES = frozenset(("127.0.0.1", "0.0.0.0"))
 RUST_NAMES = frozenset("""
 a.help a.name api.host b.show back.page cards.name clear.global confirm.chat d.page data.page dayart.at display.work
 doc.parts e.name end.code end.page f.facts.home full.email k.code looks.live m.work monitor.work n.id n.said.name
-new.parts node.id node.said.name old.parts p.io p.name placed.page q.style r.name s.name s.routing.live
+new.parts node.id node.said.name old.parts p.io p.name pending.work placed.page q.style r.name s.name s.routing.live
 s.window.page s.work said.name screen.work seen.id self.courier.code self.io self.remote.code setting.fit setting.style
 small.page softdays.fit spec.name tab.name table.id v.data version.page window.flow.facts.home x.at
 """.split())
@@ -209,7 +210,7 @@ def bare_hosts():
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        name = str(path.relative_to(ROOT)).replace("\\", "/")
+        name = str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/")
         for host in hosts_in(text, keys):
             if name == "scripts/codex_early.py" and host == "registry.npmjs.org":
                 continue
@@ -256,7 +257,7 @@ class BareHostTests(unittest.TestCase):
         self.assertIsNotNone(ALLOWED.match("raw.githubusercontent.com"))
 
     def test_every_tree_that_ships_is_read(self):
-        read = {str(path.relative_to(ROOT)).replace("\\", "/") for path in shipped_files()}
+        read = {str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/") for path in shipped_files()}
         self.assertIn("scripts/codex_early.py", read)
         for wanted in ("src/rust/crates/car-window/src/app.rs", "src/advanced/rust/crates/car-adv-window/src/lib.rs",
                        ".codex-plugin/plugin.json", ".agents/plugins/marketplace.json", "scripts/build/plugin-mcp.json",

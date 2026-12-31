@@ -25,6 +25,7 @@ for entry in (ROOT / "tests", ROOT / "src" / "advanced" / "src", ROOT / "src"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+import srcscan
 import editions  # noqa: E402
 from codex_auto_resume import config  # noqa: E402
 from codex_auto_resume.domain import plug as core  # noqa: E402
@@ -138,12 +139,12 @@ class ShippedFileTests(unittest.TestCase):
     def test_every_shipped_file_carries_the_sentinel_at_the_top(self):
         for name in editions.tracked(*editions.SHIPPED):
             with self.subTest(name):
-                head = (ROOT / name).read_text(encoding="utf-8").splitlines()[:8]
+                head = srcscan.source(name).read_text(encoding="utf-8").splitlines()[:8]
                 self.assertTrue(any(editions.SENTINEL in line for line in head))
 
     def test_every_module_on_disk_is_tracked(self):
         tracked = set(editions.tracked("src"))
-        on_disk = {path.relative_to(ROOT).as_posix() for path in PACKAGE_DIR.rglob("*.py")
+        on_disk = {srcscan.logical(path).relative_to(ROOT).as_posix() for path in PACKAGE_DIR.rglob("*.py")
                    if "__pycache__" not in path.parts}
         self.assertEqual(on_disk - tracked, set(), "untracked, so the audit's listing misses it")
         self.assertIn("src/advanced/src/%s/plug.py" % editions.PACKAGE, tracked)

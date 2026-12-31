@@ -165,9 +165,11 @@ HISTORICAL = ("docs/CHANGELOG.md", "docs/DEVELOPMENT.md")
 def tracked(pattern: str):
     if pattern == "src/*":
         # Core includes the entry script. Native and advanced trees have their own patterns.
-        return [ROOT / name for name in srcscan.tracked() if (ROOT / name).is_file()]
+        return [srcscan.source(name) for name in srcscan.tracked() if srcscan.source(name).is_file()]
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files", pattern],
                              capture_output=True, text=True, encoding="utf-8").stdout
+    if pattern == "src/advanced/src/*":
+        return [srcscan.source(n) for n in srcscan.with_python(listing.split(), advanced=True)]
     return [ROOT / name for name in listing.split()
             if (pattern not in ("scripts/*", "scripts/*.py") or not name.startswith("scripts/build/"))
             and (ROOT / name).is_file()]
@@ -186,10 +188,10 @@ class CodePropertyTests(unittest.TestCase):
             if path == ROOT / "scripts/codex_early.py":
                 self.assertEqual(NETWORKING.findall(path.read_text(encoding="utf-8")), ["urllib.request"])
                 continue
-            if path.suffix != ".py" or network_allowed(str(path.relative_to(ROOT)).replace("\\", "/")):
+            if path.suffix != ".py" or network_allowed(str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/")):
                 continue
             for match in NETWORKING.finditer(path.read_text(encoding="utf-8")):
-                offenders.append("%s: %s" % (path.relative_to(ROOT), match.group().strip()))
+                offenders.append("%s: %s" % (srcscan.logical(path).relative_to(ROOT), match.group().strip()))
         self.assertEqual(offenders, [], "the watcher would now be able to open a connection")
 
     def test_exactly_one_shipped_file_reaches_the_network(self):
@@ -207,7 +209,7 @@ class CodePropertyTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
-            relative = str(path.relative_to(ROOT)).replace("\\", "/")
+            relative = str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/")
             if network_allowed(relative):
                 if path.suffix == ".py" and (NETWORKING.search(text) or COURIER_IMPORT.search(text)):
                     reaching.add(relative)
@@ -230,7 +232,7 @@ class CodePropertyTests(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
             if LISTENING.search(text):
-                listening.add(str(path.relative_to(ROOT)).replace("\\", "/"))
+                listening.add(str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/"))
         self.assertEqual(listening, set(LISTENS), "the set of shipped files that can listen has changed")
 
     def test_only_the_report_starts_gh_and_only_for_github_com(self):
@@ -250,7 +252,7 @@ class CodePropertyTests(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
             if re.search(r"\bgh\.exe\b", text):
-                naming.add(str(path.relative_to(ROOT)).replace("\\", "/"))
+                naming.add(str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/"))
             constants = dict(re.findall(r'(?m)^([A-Z_]+) = "([^"]*)"', text))
             for named in re.findall(r"""--hostname["']?(?:,\s*|\s+)["']?([A-Za-z0-9_.-]+)""", text):
                 hosts.add(constants.get(named, named))
@@ -286,7 +288,7 @@ class CodePropertyTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
-            name = str(path.relative_to(ROOT)).replace("\\", "/")
+            name = str(srcscan.logical(path).relative_to(ROOT)).replace("\\", "/")
             courier = name.startswith(COURIER)
             urls = re.findall(r"https?://[^\s\"'`)\]]+", text)
             if name == "scripts/codex_early.py":
@@ -297,7 +299,7 @@ class CodePropertyTests(unittest.TestCase):
                         and not MANIFEST_NAMESPACE.match(url)
                         and url not in TEST_URLS.get(name.removeprefix("src/advanced/rust/crates/car-adv-window/src/"), ())
                         and not (name == EXAMPLE_ADDRESSES_IN and EXAMPLE_ADDRESSES.match(url))):
-                    offenders.append("%s: %s" % (path.relative_to(ROOT), url))
+                    offenders.append("%s: %s" % (srcscan.logical(path).relative_to(ROOT), url))
                 if url.startswith("https://api.github.com"):
                     api.add(url)
         self.assertEqual(offenders, [], "a shipped file names a host we do not expect")
@@ -470,7 +472,7 @@ class WordingTests(unittest.TestCase):
         will accept from the redirect it reads, and nothing else.
         """
         from codex_auto_resume import config
-        current = "v" + config.version()
+        current = "v" + config.read_version(ROOT / config.PLUGIN_MANIFEST)
         tags = [tag for tag in
                 subprocess.run(["git", "-C", str(ROOT), "tag", "--list", "v*"],
                                capture_output=True, text=True, encoding="utf-8").stdout.split()

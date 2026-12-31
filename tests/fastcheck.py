@@ -60,7 +60,9 @@ class Step:
 
 def modules(part: str, edition: str, name: str, *names: str) -> Step:
     folder = ROOT / "src" / "advanced" / "tests" if edition == "advanced" else ROOT / "tests"
-    paths = [ROOT / "tests", ROOT / "src"] + ([ROOT / "src" / "advanced" / "src", ROOT / "src" / "advanced" / "tests"] if edition == "advanced" else [])
+    sys.path.insert(0, str(ROOT / "scripts/build"))
+    import ref26
+    paths = [ROOT / "tests", *ref26.roots(edition == "advanced")] + ([ROOT / "src/advanced/tests"] if edition == "advanced" else [])
     return Step(part, edition, name, [sys.executable, "-X", "utf8", "-m", "unittest", "-v", *names], folder,
                 {"PYTHONPATH": os.pathsep.join(map(str, paths))})
 

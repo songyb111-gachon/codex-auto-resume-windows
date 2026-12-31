@@ -8,6 +8,7 @@ the schema is data/autocheck_schema.json: codex-cli 0.166.0-alpha.5.1's own docu
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import copy
 import json
 import os
@@ -474,7 +475,7 @@ class WatcherOnlyTests(ac.AdvancedCase):
 
     def test_core_never_names_it(self):
         """Off in the standard edition by having nothing there: plug points only."""
-        core = ac.ROOT / "src" / "codex_auto_resume"
+        core = ref26.source("src/codex_auto_resume")
         for path in core.rglob("*.py"):
             self.assertNotIn("autocheck", path.read_text(encoding="utf-8"), path.name)
 

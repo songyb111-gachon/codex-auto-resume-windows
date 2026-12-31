@@ -98,7 +98,6 @@ GREEN = {
     "test_advanced_statement_programs.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     "test_advanced_usage_word_split.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     "test_advanced_words_late.py": "proxy2 part 2 (no advanced code: NO_CODE)",
-    "test_advanced_notice_kinds.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     "test_advanced_statement_stopped_route.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     # P11 over the proxy - core's claim asks car-adv's ledger on a connection of advserve's own to the claim's
     # file (examples/advserve/claim.rs); and the asked worlds of two codes (worlds.rs)
@@ -530,7 +529,6 @@ NO_CODE = {
     "test_advanced_usage_word_split.py": "every catalog's file, read as data",
     "test_advanced_words_late.py": "the catalogs' files, read as data",
     "test_advanced_statement_programs.py": "statement.DIRECTORY's files, read as data",
-    "test_advanced_notice_kinds.py": "core's notice kinds and notifier; the plug is made, no runtime is asked",
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
     "test_advanced_second_round_words.py": "the C# page's source and every catalog's words, read as data (proxy4b)",
     "test_advanced_rule_copies.py": "engine.anchor's two constants against the C# window's copy, read as text",
@@ -680,10 +678,10 @@ def blocking(imports: set) -> dict:
 # tests/test_rustdiff_advproxy_retired.py holds the list to the files the tree no longer has.
 RETIRED_D8 = ("test_advanced_python_card_reads.py", "test_advanced_python_choice.py", "test_advanced_python_deadlines.py",
               "test_advanced_python_retire.py", "test_advanced_python_sweep_later.py", "test_advanced_python_trickle.py")
-
+RETIRED = RETIRED_D8 + ("test_advanced_notice_kinds.py",)
 
 def rows(tag: str) -> list:
-    ledger = {row["file"]: row for row in advledger.ledger(tag) if row["file"] not in RETIRED_D8}
+    ledger = {row["file"]: row for row in advledger.ledger(tag) if row["file"] not in RETIRED}
     tests = advledger.files(tag)
     known = set(table.MODULES)
     out = []
@@ -773,8 +771,10 @@ def lane_environment(base: dict, profile: Path) -> dict:
 def _lane(files, proxied: bool, scratch: Path, debug: bool):
     report = scratch / ("rust.json" if proxied else "python.json")
     counts = scratch / "counts.txt"
+    from rustdiff.reference import ref26
+    paths = ref26.roots(True)
     environment = lane_environment(dict(os.environ, CODEX_AR_EDITION="advanced",
-                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("src", "advanced", "src")))),
+                                        PYTHONPATH=os.pathsep.join(map(str, paths))),
                                    scratch / ("profile-rust" if proxied else "profile-python"))
     environment.pop("CODEX_AR_CORE", None)
     if proxied:
@@ -782,15 +782,12 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
         if debug:
             environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "src" / "advanced" / "rust" / "target" / "debug" / "examples"
                                                        / "advserve.exe")
-    # Core's tests folder last: the advanced suite runs in one process on CI, where an earlier file's
-    # advancedcase has put it on the path by the time a file that imports core's test modules without it loads
-    # (test_advanced_running_since_boot); one file alone needs it too. Both lanes get the same path.
-    folders = [ROOT, ROOT / "src", ROOT / "src" / "advanced" / "src", ROOT / "tests"]
+    # Both lanes need core's test helpers even when running just one file.
+    folders = [ROOT, *paths, ROOT / "tests"]
     # a test lane, not a reference: src/advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (INSTALLED)
-    which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
-                         [ROOT / "src", ROOT / "src" / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
+    which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"), paths) if any(each in INSTALLED for each in files) else None
     done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "src/advanced/tests",
                                                    "--report", str(report), *files, paths=folders, guard=False,
                                                    which=which),

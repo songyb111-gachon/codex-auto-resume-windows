@@ -6,6 +6,7 @@ MTOK failed, the 90-day bound - and that nothing core decides or any gate of thi
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -28,7 +29,7 @@ from codex_auto_resume_advanced.state import StateError  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import (Actor, ArmingState, Measurement, OptionKey,  # noqa: E402
                                                    Verdict)
 
-ADVANCED = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+ADVANCED = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 T1 = "0a1b2c3d-0003-7000-8000-0000000000a1"
 T2 = "0a1b2c3d-0003-7000-8000-0000000000a2"
 T3 = "0a1b2c3d-0003-7000-8000-0000000000a3"
@@ -313,7 +314,7 @@ class StructureTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertIsNone(self.TABLES.search(text), "names an analytics table")
                 self.assertIsNone(self.READERS.search(text), "imports the analytics")
-        core = ac.ROOT / "src" / "codex_auto_resume"
+        core = ref26.source("src/codex_auto_resume")
         for path in sorted(core.rglob("*.py")):
             with self.subTest(path.relative_to(core).as_posix()):
                 self.assertIsNone(self.TABLES.search(path.read_text(encoding="utf-8")))

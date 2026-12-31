@@ -7,6 +7,7 @@ Every home and every folder is a temporary one, and every synced file is one mad
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import json
 import os
@@ -31,20 +32,18 @@ from codex_auto_resume_advanced.engine import fleet  # noqa: E402
 from codex_auto_resume_advanced.registry import FLEET_VIEW  # noqa: E402
 from codex_auto_resume_advanced.vocabulary import BridgeCommand, OptionKey, Refusal, WordingKey  # noqa: E402
 
-PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 LOCALES = sorted(path.stem for path in (PACKAGE / "locales").glob("*.json"))
 THREAD = "11111111-1111-7111-8111-111111111111"
 SECRET_ROW = {"interruption_id": "22222222-2222-7222-8222-222222222222", "thread_id": THREAD, "state": "waiting_reset",
               "category": "usage_limit", "reset_at": ac.NOW + 900, "label": "a title nobody may see",
               "cwd": "C:\\Users\\ExampleUser\\secret-project"}
 
-
 def status(now=ac.NOW, **changes) -> dict:
     made = statusfile.content(now=now, version="0.6.22", running=True, enabled=True, observe_only=False, engine="verified",
                               rows=(), reading=None)
     made.update(changes)
     return made
-
 
 def peer(alias="desk", now=ac.NOW, **changes) -> dict:
     made = fleet.document(status(now), alias)

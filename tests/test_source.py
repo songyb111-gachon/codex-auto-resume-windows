@@ -19,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import codexsim  # noqa: E402  (a real Codex home; lives next to this file)
 import srcscan  # noqa: E402  (the package's own source, every tracked file)
 
-
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "usage-limit.json").read_text(encoding="utf-8"))
 TID = FIXTURE["database_failure"]["thread_id"]
@@ -1029,11 +1028,11 @@ class StaticQueryTests(unittest.TestCase):
     def test_T01_latest_turn_id_is_gone(self):
         """T01/D1: the name of the old "latest turn" id is gone from every source file."""
         found = []
-        for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*")]:
+        for path in [ROOT / "src/auto_resume.py", *srcscan.python_files(), *(ROOT / "src/codex_auto_resume").rglob("*")]:
             if not path.is_file() or "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
                 continue
             if b"latest_turn_id" in path.read_bytes():
-                found.append(str(path.relative_to(ROOT)))
+                found.append(str(srcscan.logical(path).relative_to(ROOT)))
         self.assertEqual(found, [])
 
 

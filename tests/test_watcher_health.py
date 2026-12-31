@@ -18,6 +18,7 @@ off; and Diagnostics reads which edition Codex's copy of the plugin is, and does
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import contextlib
 import importlib.util
@@ -49,7 +50,7 @@ from test_cli import _reset_logging  # noqa: E402
 from test_control import ControlTestCase  # noqa: E402
 
 ROOT = Path(_HERE).parent
-SRC = ROOT / "src" / "codex_auto_resume"
+SRC = ref26.source("src/codex_auto_resume")
 MIB = 1024 * 1024
 NOW = 1_790_000_000.0
 THREAD = "0a1b2c3d-0001-7000-8000-00000000c0de"

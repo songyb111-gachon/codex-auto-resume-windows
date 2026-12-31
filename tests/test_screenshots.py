@@ -38,6 +38,7 @@ version of this paragraph claimed, exactly when the picture stopped being true.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from contextlib import ExitStack
 import hashlib
@@ -114,7 +115,6 @@ READMES = {"README.md": "en", "README.ko.md": "ko"}
 REGENERATE = ("the screenshots no longer match the source they were rendered from; "
               "run `python scripts/build/make_screenshots.py`")
 
-
 def real_modules(*names) -> dict:
     """The named modules of the package as {path: text}, with the popup's own files listed
     rather than named, and any other package among `names` listed the same way.
@@ -124,7 +124,7 @@ def real_modules(*names) -> dict:
     without one of them being edited. Naming a file would mean a new module silently left out
     of what a picture is hashed from, which is the one mistake these tests cannot make.
     """
-    package = ROOT / "src" / "codex_auto_resume"
+    package = ref26.source("src/codex_auto_resume")
 
     def listed(where: Path) -> dict:
         return {path.relative_to(package).as_posix(): path.read_text(encoding="utf-8")
@@ -135,7 +135,6 @@ def real_modules(*names) -> dict:
         files.update(listed(package / name) if (package / name).is_dir()
                      else {name: (package / name).read_text(encoding="utf-8")})
     return files
-
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -149,7 +148,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_the_recorded_version_is_the_current_version(self):
         from codex_auto_resume import config
-        self.assertEqual(self.manifest["version"], config.version(), REGENERATE)
+        self.assertEqual(self.manifest["version"], config.read_version(ROOT / config.PLUGIN_MANIFEST), REGENERATE)
 
     def test_the_envelope_is_the_standard_editions_whatever_this_process_registered(self):
         """An edition's kinds of notice stay registered for the life of a process (notice_kinds), so an advanced test
@@ -183,7 +182,7 @@ class ManifestTests(unittest.TestCase):
         final's dev CI, advanced lane part 4)."""
         import subprocess
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_EDITION"}
-        environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
+        environment["PYTHONPATH"] = os.pathsep.join((str(ref26.roots()[0]), str(ROOT / "tests")))
         code = ("import json, sys; sys.path.insert(0, %r); import make_screenshots as m; "
                 "inputs = m.render_inputs(); print(); print(json.dumps(inputs))" % str(ROOT / "scripts" / "build"))
         done = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, cwd=str(ROOT),
@@ -1302,7 +1301,7 @@ class ContentTests(unittest.TestCase):
             import make_screenshots
             from codex_auto_resume import config
             self.assertEqual(make_screenshots.sample_panel_data()["status"]["version"],
-                             config.version())
+                             config.read_version(ROOT / config.PLUGIN_MANIFEST))
         finally:
             sys.path.pop(0)
             sys.path.pop(0)
@@ -1610,7 +1609,7 @@ class PopupDrawingTests(unittest.TestCase):
                                    "ui/brand/tokens.py", "ui/popup/layout.py", "ui/popup/win/rect.py"])
 
     def test_today_the_patterns_find_every_tracked_popup_and_palette_module(self):
-        package = ROOT / "src" / "codex_auto_resume"
+        package = ref26.source("src/codex_auto_resume")
         found = [path.relative_to(package).as_posix()
                  for path in self.generator.popup_code_files(package)]
         tracked = sorted(srcscan.relative(path).split("/", 1)[1] for path in srcscan.package_files()
@@ -1785,7 +1784,7 @@ class PopupDrawingTests(unittest.TestCase):
         The move itself left the key where it was; that was rehearsed here before it happened,
         and the rehearsal is gone because the arrangement it described is the one on disk.
         """
-        package = ROOT / "src" / "codex_auto_resume"
+        package = ref26.source("src/codex_auto_resume")
         imported = [entry.split(" | ")[0] for entry in self.generator.imported_definitions(
             package, self.generator.popup_code_files(package))]
         for name in ("countdown", "GUID", "WNDCLASSW"):
@@ -1952,7 +1951,7 @@ class CardPictureTests(unittest.TestCase):
         self.assertEqual(covered, ["brand.py", "notice_card.py", "notice_window.py", "tray_popup.py",
                                    "tray_popup/window.py", "ui/brand/tokens.py", "ui/card/view.py",
                                    "ui/card/win/layer.py", "ui/popup/layout.py"])
-        today = [path.relative_to(ROOT / "src" / "codex_auto_resume").as_posix()
+        today = [path.relative_to(ref26.source("src/codex_auto_resume")).as_posix()
                  for path in self.generator.card_code_files()]
         for name in ("notice_card.py", "notice_window.py", "ui/popup/renderer.py",
                      "brand/tokens.py"):
@@ -2370,7 +2369,7 @@ class AuditSheetTests(unittest.TestCase):
             for first, (w1, h1, x1, y1) in enumerate(boxes):
                 for w2, h2, x2, y2 in boxes[first + 1:]:
                     self.assertTrue(x1 + w1 <= x2 or x2 + w2 <= x1 or y1 + h1 <= y2 or y2 + h2 <= y1)
-            self.assertIn(g.config.version(), page)
+            self.assertIn(g.config.read_version(ROOT / g.config.PLUGIN_MANIFEST), page)
             # The heading puts POPUP_NOW over the three surfaces drawn at it, not over the window,
             # which is seeded at its own capture's moment.
             from html import escape

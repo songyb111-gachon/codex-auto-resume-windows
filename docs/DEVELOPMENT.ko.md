@@ -150,7 +150,7 @@ v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 �
    `zipfile/_path/_functools.pyc`가 더해졌고, 읽어야 할 import는 `importlib.metadata`의 `_context`와 `_typing`,
    `sqlite3.__main__`의 `_completer`, `xml`의 `xml.utils`, `zipimport`의 `_zstd`입니다.
 3. **CI.** 할 일 없음: 3.15 레인은 이미 병합을 막습니다(`test.yml`의 `experimental: false`).
-4. **지연 import.** `src/codex_auto_resume/__init__.py`의 `LAZY_IMPORTS`이며 이날까지 꺼져 있습니다. 제품이 띄우는 인터프리터는
+4. **지연 import.** `v0.6.26` 태그의 `src/codex_auto_resume/__init__.py`의 `LAZY_IMPORTS`이며 이날까지 꺼져 있습니다. 제품이 띄우는 인터프리터는
    세 언어, 여덟 곳의 명령줄 어디서 시작하든 이 패키지를 가장 먼저 가져오므로 이 한 곳에 둡니다. 켜면 번들 런타임의 모든 import가
    이름을 처음 쓸 때까지 미뤄집니다. 소스 실행은 그대로이고, 없는 모듈이 가져온 것처럼 통과하지 않도록 `scripts/build/runtime_check.py`는
    이를 거부합니다. 콜드 스타트, 일하는 중인 노트북에서 부하가 걸린 채로 20회 중앙값:

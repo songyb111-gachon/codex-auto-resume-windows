@@ -23,6 +23,7 @@ _TESTS = str(Path(__file__).resolve().parent)
 if _TESTS not in sys.path:
     sys.path.insert(0, _TESTS)
 import languages  # noqa: E402
+import srcscan  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs" / "FEATURE_MATRIX.md"
@@ -156,11 +157,12 @@ class CitationTests(unittest.TestCase):
         # (`src/gui/*.cs`) names a set rather than a file.
         cited = {path for path in PATH.findall(self.text)
                  if ":" not in path and "*" not in path and "?" not in path}
-        missing = sorted(path for path in cited if not (ROOT / path).exists())
+        missing = sorted(path for path in cited if not srcscan.source(path).exists())
         self.assertEqual(missing, [], "the matrix points at files that are not here")
         tracked = self.tracked()
         if tracked is None:
             self.skipTest("git is not available to say what the repository carries")
+        tracked = set(srcscan.with_python(tracked, standard=True, advanced=True))
         untracked = []
         for path in sorted(cited):
             if (ROOT / path).is_dir():

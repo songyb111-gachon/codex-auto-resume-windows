@@ -13,6 +13,7 @@ reaches it. Every home is a temporary folder.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from pathlib import Path
 import sys
 import tempfile
@@ -100,7 +101,7 @@ class RunValueTests(unittest.TestCase):
             startup.watcher_python(bare)
 
     def test_the_command_line_install_names_the_bundled_runtime_too(self):
-        source = (ROOT / "src" / "codex_auto_resume" / "commands" / "install.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "commands" / "install.py").read_text(encoding="utf-8")
         self.assertEqual(source.count("launcher=startup.watcher_python(app.paths.home)"), 2, "the Run value and the button")
 
 

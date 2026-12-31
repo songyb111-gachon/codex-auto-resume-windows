@@ -9,6 +9,7 @@ rows; nothing is fetched and nothing installed.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 import os
 from pathlib import Path
@@ -77,7 +78,7 @@ class ReadableFromTests(unittest.TestCase):
 
     def test_the_constants_are_the_advanced_states(self):
         c = self.answer["constants"]
-        text =(ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "state" / "schema.py").read_text(
+        text =(ref26.source("src/advanced/src/codex_auto_resume_advanced") / "state" / "schema.py").read_text(
             encoding="utf-8")
         readable = int(re.search(r"^READABLE_FROM = (\d+)$", text, re.M).group(1))
         self.assertEqual(c["AdvancedReadableFrom"], readable)

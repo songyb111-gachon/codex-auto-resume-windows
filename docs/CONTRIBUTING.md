@@ -50,10 +50,9 @@ Nothing here needs administrator rights, though installing the MSVC build tools 
 python -m unittest discover -s tests
 ```
 
-Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
-
-That runs the suite against the Python sources in `src/`. From v0.6.27 the same suite, unedited,
-also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
+Set `PYTHONPATH=src;tests` first. Keep the `v0.6.26` tag available locally. The worker and the test
+startup hook load the verified packages from that tag through `scripts/build/ref26.py`.
+To run the same tests with the Rust core, build both workspaces (`. tools/rustflags.sh release && cargo build
 --release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
 the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
@@ -484,7 +483,7 @@ the attestation records which event started the run.
 Colours, the icon and the generated files that carry them are covered in
 [`docs/BRAND.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/BRAND.md).
 Use `car-brand` for colours and scale, and `car-ui` for shared controls. The Python reference is in
-`src/codex_auto_resume/brand/`. `tests/test_brand.py` compares the generated palette with the tagged source.
+`src/codex_auto_resume/brand/` at tag `v0.6.26`. `tests/test_brand.py` compares the palette with that source.
 Keep colour literals out of the controls and the panel stylesheet.
 
 ## The MCP declaration is added at build time
@@ -896,8 +895,7 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
-From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`. The Python
-package in `src/` is what older tests still read, and the rules under *The Python package* hold it.
+The product lives in `src/rust/` and `src/advanced/rust/`. Older tests read the last published Python packages from tag `v0.6.26`.
 
 ### The Rust crates
 
@@ -920,8 +918,7 @@ of the layers and the rules about who may send. A crate that needs a new edge ch
 
 ### The Python package
 
-The Python package is built in layers, and its imports point one way: down or sideways,
-never up.
+In v0.6.26 the Python packages used the following layers.
 
 - **Domain** — the rules with no side effects, gathered in `domain/`: the stored states and
   the legal moves between them (`domain/states.py`), the gates a record passes before
@@ -941,42 +938,20 @@ never up.
 - **Front ends** — the command line, the bridge the settings window talks to, the MCP server
   and its panel, the watcher's runtime, the notification-area icon, its popup and the card.
 
-`tests/test_layers.py` places every module in one of these, and fails an import that points
-up, a module with no layer, and an import cycle. Where the code does not match the map yet,
-the test lists the real exceptions, and each one fails the test once it is gone, so those
-lists only shrink. A rule about a module holds for everything inside it once it is a package,
-and for the packages the split creates (`codex/`, `win/`, `ui/`, `mcp/`) before they exist, so
-moving code under a new name does not take it out of a rule. The same file lists every import
-made inside a function, with its reason; a new one needs a line there. `tests/test_sizes.py`
-gives every module a budget of 700 lines, and holds each module already over it to exactly the
-length it has now: a commit that shrinks one lowers its ceiling, so it cannot grow back.
-
-`tests/test_stack.py` asks the other question: not which way a call points, but which binary
-the code ends up inside. `docs/ROADMAP.md` names the eight parts the Rust core is built from,
-and that file places every module on exactly one of them — or on one of the parts
-the Windows interface keeps, or on the few that are neither. It then holds the placement four
-ways, each of which only shrinks: items with no package of their own, packages whose modules
-are not all one item, single modules doing two items' work, and the graph of which item calls
-which. A module can sit in the right layer and still belong to two items, so a new one needs a
-line there as well as in `test_layers.py`.
+The two packages are fixed at the tag. To inspect them, call `scripts.build.ref26.roots(True)`
+from the repository root. The first path holds the standard package and the second holds the
+advanced package. Catalogs, compatibility data and panel assets for releases remain in this checkout.
 
 Register a new window module in the Rust module tree. `tests/test_guiscan.py` checks that the
 Dashboard, tray, installer and shared UI crates reach every source file under their `src/` directories.
 
-A test that asserts something about the source itself — that only the watcher sends, that the
-popup reaches nothing that can submit, that no module builds its own PowerShell command —
-reads it through `tests/srcscan.py`: every tracked `.py` file under `src/`, at any depth, and
-for each import also the package `__init__.py` files Python runs to reach its target. Do
-not read one module by name, or glob one directory, to assert that something is absent: when
-the code moves, a test like that keeps passing and stops checking. `tests/test_srcscan.py`
-refuses both shapes, and fails when a `.py` file under `src/` is not tracked, because an
-untracked module is invisible to every scan while the suite still runs it.
+Use `tests/srcscan.py` for source checks. The scanner and test imports share the same verified
+package. The scanner includes all 249 standard Python modules and the checkout's `src/auto_resume.py`.
+It reads current scripts and shipped assets from the checkout. `tests/test_srcscan.py` checks that
+the listing agrees with the imported package, including modules below subdirectories.
 
-Some paths are contracts with programs outside the package and do not move:
-`src/auto_resume.py` (it is in users' sign-in entries) and `src/codex_auto_resume/cli.py` (an
-older launcher, already installed in a user's home, looks for both), and the module names
-the settings window, the MCP launcher, the bootstrap and the release check call.
-`tests/test_structural_invariants.py` pins them.
+Older launchers look for both `src/auto_resume.py` and the tag's `src/codex_auto_resume/cli.py`.
+`tests/test_structural_invariants.py` checks these paths against the callers.
 
 What the bridge and the MCP server answer is a contract too: the settings window and the
 panel in Codex read those answers by field name, and nothing else connects them to the Python.

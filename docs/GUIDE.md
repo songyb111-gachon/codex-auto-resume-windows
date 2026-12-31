@@ -1023,11 +1023,10 @@ That writes the archive and its setup program under `build/dist/rust/`; install 
 its `Install.cmd` or the setup program. To check a published release against its tagged source, see
 [docs/VERIFY.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md).
 
-`src/` still holds the Python engine of v0.6.26, the last Python release: the reference the Rust core was
-ported from and is compared with, and what the test suite runs on beside the Rust core (see
-[Testing](#testing)). It still runs on its own, with **Python 3.13 or newer** on your PATH and no settings
-window, no panel and no bundled runtime, and the rest of this section and [Quick start](#quick-start) are its
-command line. It is not this release's core, though: what changed since v0.6.26 changed in the Rust core
+The reference engine lives at tag `v0.6.26`, the last Python release. Run the Python commands here
+and in [Quick start](#quick-start) from a checkout of that tag with **Python 3.13 or newer** on PATH.
+The test suite reads that tag through `scripts/build/ref26.py` (see [Testing](#testing)).
+Changes since v0.6.26 are in the Rust core
 alone. An installation's own command line is `app\bin\codex-auto-resume.exe` in the installation folder; it
 takes the same commands, except that `status`, `pending`, `enable`, `disable`, `cancel`, `stop`, `doctor`,
 `logs`, `uninstall` and `downgrade-state` are the skill's commands there, as the installed
@@ -1823,7 +1822,7 @@ keeps settings, pending recoveries, history and logs, as `Uninstall.cmd` does; `
 too. Written with the folder, `--home FOLDER uninstall`, it also takes `--keep-logs`, which keeps the logs beside
 `--purge`, and `--keep-state`, which says the default and is refused beside `--purge`.
 
-From a source checkout, the Python engine of v0.6.26 still deletes this tool's own state and logs unless it is told not to
+In a checkout of tag `v0.6.26`, the Python engine deletes this tool's own state and logs unless it is told otherwise
 (`--keep-logs` keeps the logs; `--keep-state` keeps settings and pending recoveries):
 
 ```bash
@@ -1948,7 +1947,7 @@ update check or automatic compatibility refresh, and no server of this project's
 them. The tool itself transmits none of your prompts, the assistant's replies, tool input or
 output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime, the Rust core,
 makes no network request in the standard edition: its only one is the advanced edition's courier's. In the
-Python engine it was ported from (`src/`, `scripts/*.py`), a test fails if an import line in a tracked
+Python reference (the packages at tag `v0.6.26` and the checkout's scripts), a test fails if an import line in a tracked
 Python file names one of the common networking modules (`socket`, `ssl`, `http`, `urllib.request` and
 others).
 
@@ -2039,22 +2038,16 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
 
 ## Testing
 
-The tests are written in Python, and the same suite runs on two subjects: the Python engine in `src/`,
-and the Rust core, where a shim sends the product's entry points and its engine to the Rust builds. Run it
-on the Python engine:
+The tests use the verified Python packages from the local `v0.6.26` tag. On the Rust lanes a shim
+routes the entry points and engine to Rust. To run the reference tests from this checkout
 
 ```powershell
-$env:PYTHONPATH = 'src'
+$env:PYTHONPATH = 'src;tests'
 python -m unittest discover -s tests
 ```
 
-These tests use fakes and temporary directories. They never contact the ChatGPT app and never send a
-message to any conversation, so they are safe to run anywhere and are what CI runs. CI runs every one
-of them on the Python engine on Python 3.13, 3.14 and 3.15, each of which has to pass, and each job takes
-the newest release of its line there is, so the source is always tested on the newest Python. A second
-workflow builds the Rust core and runs the same suite on it (`tests/rustdiff/rust_lanes.py`), the advanced
-edition's own tests file by file against the Python engine, beside the Rust workspaces' own checks - `cargo fmt --check`,
-`cargo clippy`, `cargo test` and `cargo deny` - and the installer's proofs on scratch folders. The Rust
+These tests use fakes and temporary directories. CI runs the suites through
+`tests/rustdiff/rust_lanes.py` and compares the advanced tests with the reference file by file. The Rust
 workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/advanced/rust/`.
 
 There is also an opt-in live check against your real environment. It verifies binary discovery,

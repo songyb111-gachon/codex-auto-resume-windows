@@ -200,6 +200,19 @@ class RustFixtureTests(unittest.TestCase):
 
 
 class LaneTests(unittest.TestCase):
+    def test_scans_use_the_published_packages_and_the_live_entry_point(self):
+        import ref26
+        import srcscan
+        import codex_auto_resume
+        root = ref26.published()
+        package = root / "src/codex_auto_resume"
+        self.assertEqual(Path(codex_auto_resume.__file__), package / "__init__.py")
+        self.assertEqual(set(srcscan.package_files()), set(package.rglob("*.py")) | {ROOT / "src/auto_resume.py"})
+        self.assertEqual(len(srcscan.package_files()), 250)
+        self.assertEqual(set(srcscan.python_files(advanced=True)), set((root / "advanced/src").rglob("*.py")))
+        self.assertEqual(len(srcscan.python_files(advanced=True)), 149)
+
+
     def test_reach_knows_the_tag_before_a_tool_temporarily_loads_it(self):
         from rustdiff import reach
         import ref26

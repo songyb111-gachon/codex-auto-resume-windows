@@ -910,11 +910,9 @@ python scripts/build/rust_release.py --edition standard --version X.Y.Z --setup
 `Install.cmd`나 설치 마법사로 설치하세요. 공개된 릴리스를 그 태그의 소스와 맞춰 보는 방법은
 [docs/VERIFY.ko.md](VERIFY.ko.md)에 있습니다.
 
-`src/`에는 마지막 Python 릴리스인 v0.6.26의 Python 엔진이 아직 있습니다. Rust 코어가 옮겨 온 원본이자
-비교 기준이고, 테스트가 Rust 코어와 나란히 돌리는 대상입니다([테스트](#테스트) 참고). 그 엔진은 지금도 따로
-실행되며, PATH에 **Python 3.13 이상**이 있어야 하고 설정 창도, 패널도, 함께 들어 있는 런타임도 없습니다. 이
-절의 나머지와 [빠른 시작](#빠른-시작)은 그 엔진의 명령줄입니다. 다만 그것은 이번 릴리스의 코어가 아닙니다.
-v0.6.26 뒤에 바뀐 것은 Rust 코어에서만 바뀌었습니다. 설치본 자체의 명령줄은 설치 폴더의
+기준 엔진은 마지막 Python 릴리스인 `v0.6.26` 태그에 있습니다. 이 절과 [빠른 시작](#빠른-시작)의 Python 명령은
+이 태그를 체크아웃한 폴더에서 PATH에 **Python 3.13 이상**을 두고 실행하세요. 테스트는 `scripts/build/ref26.py`를
+거쳐 이 태그를 읽습니다([테스트](#테스트) 참고). 그 뒤의 변경은 Rust 코어에만 적용됩니다. 설치본의 명령줄은 설치 폴더의
 `app\bin\codex-auto-resume.exe`입니다. 같은 명령을 받지만, `status`, `pending`, `enable`, `disable`, `cancel`,
 `stop`, `doctor`, `logs`, `uninstall`, `downgrade-state`는 거기서 스킬의 명령이며, 예전에 설치본의
 `plugin_setup.py`가 답하던 대로 답합니다([스킬의 목록](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/skills/codex-auto-resume/SKILL.md#running-commands) 참고).
@@ -1628,7 +1626,7 @@ Windows 등록과 플러그인을 제거하며, 함께 지워 달라고 하지 �
 `--keep-logs`와 `--keep-state`도 받습니다. `--keep-logs`는 `--purge`와 함께 쓸 때 로그를 남기고, `--keep-state`는 기본
 동작과 같은 뜻이며 `--purge`와 함께 쓰면 거부합니다.
 
-소스 체크아웃의 Python 엔진은 v0.6.26의 것이라, 따로 말하지 않으면 이 도구의 상태와 로그까지 지웁니다(`--keep-logs`를
+`v0.6.26` 태그를 체크아웃한 폴더에서 실행하는 Python 엔진은 따로 말하지 않으면 이 도구의 상태와 로그까지 지웁니다(`--keep-logs`를
 붙이면 로그가, `--keep-state`를 붙이면 설정과 대기 중인 복구가 남습니다).
 
 ```bash
@@ -1685,7 +1683,7 @@ python src/auto_resume.py uninstall --keep-logs
 
 - **네트워크 코드 없음.** 복구 런타임은 스스로 연결을 열지 않습니다. Rust 코어의 유일한 네트워크
   요청은 car-platform의 WinHTTP 호출이며, 그것을 부르는 것은 고급판의 courier뿐입니다. 그리고 Rust 코어가
-  옮겨 온 Python 엔진에서는 `src/`나 `scripts/` 아래에서 git이 추적하는 Python 파일에 `socket`, `ssl`,
+  기준 엔진의 패키지(`v0.6.26` 태그)와 현재 스크립트에서 `socket`, `ssl`,
   `http`, `urllib.request` 같은 흔한 네트워킹 모듈을 import하는 줄이 생기면 테스트가 실패합니다.
   무엇이 무엇을 거쳐 네트워크에 닿는지는 [개인정보](#개인정보)에 있습니다.
 - **Codex 파일을 쓰기 모드로 열지 않음.** Codex 데이터베이스는 `mode=ro`와 `query_only`로 열며,
@@ -1738,7 +1736,7 @@ python src/auto_resume.py uninstall --keep-logs
 데이터 새로 받기가 없으며, 그것을 받을 이 프로젝트의 서버도 없습니다. 이 도구 자체는 프롬프트, 어시스턴트 응답, 도구 입출력,
 파일 내용, 계정 식별자, 자격 증명, 오류 본문 중 어느 것도 어디로도 전송하지 않습니다. 복구
 런타임인 Rust 코어는 표준판에서 네트워크 요청을 하지 않으며, 그 유일한 요청은 고급판 courier의 것입니다. 그
-코어가 옮겨 온 Python 엔진(`src/`, `scripts/*.py`)에서는 git이 추적하는 Python 파일에 `socket`, `ssl`,
+기준 엔진의 패키지(`v0.6.26` 태그)와 현재 스크립트에서 `socket`, `ssl`,
 `http`, `urllib.request` 같은 흔한 네트워킹 모듈을 import하는 줄이 생기면 테스트가 실패합니다.
 
 지금까지 확인한 통신 대상은 OpenAI와 GitHub입니다. 설치 뒤에도 Git 마켓플레이스 등록이 남으면 그 호스트에도 연결할 수 있습니다.
@@ -1820,21 +1818,16 @@ Codex에 등록된 이 플러그인과 마켓플레이스를 남기며, 이 중 
 
 ## 테스트
 
-테스트는 Python으로 쓰여 있고, 같은 테스트 묶음을 두 대상에 돌립니다. `src/`의 Python 엔진과, 심(shim)이
-제품의 진입점과 엔진을 Rust 빌드로 보내는 Rust 코어입니다. Python 엔진에 돌리기:
+테스트는 로컬의 `v0.6.26` 태그에서 검증한 Python 패키지를 읽습니다. Rust 레인에서는 심이 진입점과 엔진 호출을
+Rust 빌드로 보냅니다. 현재 작업 트리에서 기준 엔진의 테스트를 실행하는 방법입니다.
 
 ```powershell
-$env:PYTHONPATH = 'src'
+$env:PYTHONPATH = 'src;tests'
 python -m unittest discover -s tests
 ```
 
-이 테스트들은 가짜 객체와 임시 디렉터리를 씁니다. ChatGPT 앱에 접속하지 않고 어떤 대화에도 메시지를
-보내지 않으므로 어디서든 안전하게 실행할 수 있으며, CI가 돌리는 것도 이 테스트입니다. CI는 이 테스트를
-모두 Python 엔진에 대해 Python 3.13, 3.14, 3.15에서 반드시 통과해야 하는 작업으로 돌리며, 작업마다 그 계열의
-가장 최신 릴리스를 받아 소스를 늘 가장 새 Python으로 시험합니다. 두 번째 워크플로는 Rust 코어를 빌드해 같은
-묶음을 거기에 돌리고(`tests/rustdiff/rust_lanes.py`), 고급판 자신의 테스트는 파일마다 Python 엔진과 맞춰
-보며, 그 곁에서 Rust 작업 공간 자체의 점검(`cargo fmt --check`, `cargo clippy`, `cargo test`, `cargo deny`)과
-임시 폴더에서 하는 설치 프로그램 증명을 돌립니다. Rust 작업 공간 자체의 테스트는 `src/rust/`와 `src/advanced/rust/`에서
+테스트는 대역과 임시 디렉터리를 사용합니다. CI는 `tests/rustdiff/rust_lanes.py`로 테스트를 실행하고
+고급판의 테스트를 파일별로 기준 엔진과 대조합니다. Rust 작업 공간의 테스트는 `src/rust/`와 `src/advanced/rust/`에서
 `cargo test --locked`로 돌립니다.
 
 실제 환경을 상대로 하는 점검도 있으며, 직접 켜야만 실행됩니다. 바이너리 탐색, 앱 페어링, 로드 상태

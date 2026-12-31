@@ -9,6 +9,7 @@ golden/report/ are what the reporter's own `build` wrote of the same homes
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import importlib.util
 import inspect
@@ -35,9 +36,9 @@ from codex_auto_resume_advanced.report.records import ReadRefusal  # noqa: E402
 from codex_auto_resume_advanced.state import journal, schema as ledger_schema  # noqa: E402
 
 GOLDEN = HERE / "golden" / "report"
-PACKAGE = fixtures.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "report"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced") / "report"
 # v0.6.19: what every report of this PC's records reads and counts the same way is core's (the Dashboard's own report).
-CORE = fixtures.ROOT / "src" / "codex_auto_resume" / "ownreport"
+CORE = ref26.source("src/codex_auto_resume") / "ownreport"
 DEFAULT = object()
 ISO = re.compile(r"\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\Z")
 

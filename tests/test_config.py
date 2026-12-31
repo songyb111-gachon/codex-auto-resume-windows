@@ -21,7 +21,9 @@ from unittest.mock import patch
 
 from codex_auto_resume import config
 
-ROOT = Path(__file__).resolve().parents[1]
+from scripts.build import ref26
+
+ROOT = ref26.published()
 LOGGER = "codex_auto_resume.config"
 
 

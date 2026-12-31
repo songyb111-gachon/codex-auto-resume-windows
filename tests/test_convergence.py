@@ -22,6 +22,7 @@ wrong silently when someone edits the script later.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -42,13 +43,11 @@ import watcher_launcher                # noqa: E402
 BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 RELEASE = ROOT / "scripts" / "release.json"
 
-
 def block(text, start, end):
     """One region of a script, lifted verbatim between two markers rather than by line
     number, so reordering a file cannot quietly point a test at something else."""
     first = text.index(start)
     return text[first:text.index(end, first)]
-
 
 CHANGELOG_TEXT = (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
 INSTALLER = ROOT / "src" / "setup" / "python" / "install.ps1"
@@ -294,7 +293,7 @@ class ReleaseManifestTests(unittest.TestCase):
         import os
         import subprocess
         from codex_auto_resume import config
-        current = config.version()
+        current = config.read_version(ROOT / config.PLUGIN_MANIFEST)
         if os.environ.get("GITHUB_REF") == "refs/tags/v" + current:
             self.skipTest("this is the release run for the current version")
         if current in self.release.get("prerelease", []):
@@ -321,7 +320,7 @@ class ReleaseManifestTests(unittest.TestCase):
         from codex_auto_resume import config
         listed = self.release.get("prerelease", [])
         self.assertIsInstance(listed, list)
-        self.assertEqual([version for version in listed if version != config.version()], [],
+        self.assertEqual([version for version in listed if version != config.read_version(ROOT / config.PLUGIN_MANIFEST)], [],
                          "a pre-release entry outlived the version it was written for")
         for version in listed:
             self.assertIsNone(self.release["sha256"].get(version),
@@ -398,7 +397,7 @@ class ReleaseManifestTests(unittest.TestCase):
         such as `v0.6.6-beta` has an entry too, and is not a version anything pins.
         """
         from codex_auto_resume import config
-        current = config.version()
+        current = config.read_version(ROOT / config.PLUGIN_MANIFEST)
         shipped = [found.group(1) for found in
                    re.finditer(r"^##\s+v(\d+\.\d+\.\d+)(?![\w.-])", CHANGELOG_TEXT, re.M)]
         self.assertTrue(shipped, "no released versions found in the changelog")
@@ -756,7 +755,7 @@ class ArgumentQuotingTests(unittest.TestCase):
         text = INSTALLER.read_text(encoding="utf-8")
         self.assertIn("$slashes * 2 + 1", text)
         self.assertIn("$slashes * 2", text)
-        source = (ROOT / "src" / "codex_auto_resume" / "startup.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "startup.py").read_text(encoding="utf-8")
         self.assertIn("slashes * 2 + 1", source, "the two sides must agree")
 
 
