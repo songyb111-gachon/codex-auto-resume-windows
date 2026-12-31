@@ -241,6 +241,49 @@ fn confirmation_and_expected_home() {
     }
 }
 
+/// An updater that names no version found nothing it could read. Only one that says what it saw instead is believed.
+#[test]
+fn an_update_of_a_home_without_a_version_needs_to_say_what_was_there() {
+    let line = "standard stopped on 0.6.28";
+    let now = ObservedHome {
+        edition: Some(Edition::Standard),
+        pending: Some(line),
+        ..Default::default()
+    };
+    let saw = |manifest, pending| {
+        Some(ExpectedHome {
+            edition: Some(Edition::Standard),
+            version: "",
+            manifest,
+            pending,
+        })
+    };
+    for (expected, ok) in [
+        (None, false),
+        (saw(None, None), false),
+        (saw(Some(""), None), false),
+        (saw(None, Some(line)), true),
+        (saw(Some(""), Some(line)), true),
+    ] {
+        let said = format!("{expected:?}");
+        let result = Request::parse(
+            Origin::Script {
+                updating: true,
+                expected,
+                confirmation: None,
+            },
+            &["-Silent"],
+            Archive {
+                version: "2",
+                edition: Edition::Standard,
+            },
+            &now,
+            Answers::default(),
+        );
+        assert_eq!(result.is_ok(), ok, "{said}");
+    }
+}
+
 #[test]
 fn answers_are_consumed_once() {
     let t = "0123456789abcdef0123456789abcdef";
@@ -603,6 +646,26 @@ fn qualified_results_and_notices() {
             notices.started_again,
             matches!(watch, Watcher::StartedAgain)
         );
+    }
+    for (revision, kept, action) in [
+        (Revision::Update, "Updated", "update"),
+        (Revision::Repair, "Repaired", "repair"),
+    ] {
+        let end = Outcome::Installed(Success::Existing(revision, Watcher::StartedAgain), None);
+        let said: Vec<_> = end
+            .last()
+            .iter()
+            .map(|m| m.line().text.trim().to_owned())
+            .collect();
+        let said = said.join("\n");
+        assert!(
+            said.contains(&format!(
+                "{kept}. Your settings and pending recoveries were kept."
+            )),
+            "{said}"
+        );
+        assert!(said.contains(&format!("The watcher had ended unexpectedly before this {action} (in this sign-in, not by a stop or a restart), so it was started again and is running.")), "{said}");
+        assert!(!said.contains("The watcher was not running") && !said.contains("left stopped"));
     }
     for result in [
         Rollback::Restored,

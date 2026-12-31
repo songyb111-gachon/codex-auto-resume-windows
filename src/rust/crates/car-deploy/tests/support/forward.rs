@@ -566,6 +566,43 @@ foreach ($row in @({})) {{
 }
 
 #[test]
+fn a_home_without_a_program_keeps_its_advanced_choices_only_where_that_edition_left_them() {
+    let word = Edition::Advanced.to_string();
+    for (left, kept) in [
+        (Some(format!("{word}\r\n")), true),
+        (
+            Some(format!("{}{}\r\n", word[..1].to_uppercase(), &word[1..])),
+            false,
+        ),
+        (Some("standard\r\n".to_owned()), false),
+        (None, false),
+    ] {
+        let s = Scratch::new();
+        prepare(&s, "first");
+        s.put(
+            &format!(r"payload\app\src\{ADVANCED_PACKAGE}\__init__.py"),
+            b"module",
+        );
+        s.put(
+            &format!(r"home\{}\advanced.sqlite", records::backup::SETTINGS),
+            [],
+        );
+        if let Some(left) = &left {
+            s.put(r"home\config\edition-left.txt", left);
+        }
+        let mut case = Case::default();
+        case.run_install(&s, &[], false).unwrap();
+        assert_eq!(
+            case.calls.contains(&Role::Enter(Edition::Standard)),
+            !kept,
+            "{left:?} {:?}",
+            case.calls
+        );
+        assert!(!s.path(r"home\config\edition-left.txt").exists());
+    }
+}
+
+#[test]
 fn edition_consent_and_missing_manifest() {
     let s = Scratch::new();
     prepare(&s, "change");

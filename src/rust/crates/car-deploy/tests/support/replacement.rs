@@ -336,6 +336,58 @@ fn retained_disabled_start_survives_a_removal_note() {
     assert!(!mapped(&s, "home", REMOVING).exists());
 }
 
+/// A removal that stopped half way left its note. Data that is still there goes on as it was, unless the answer about the
+/// start at sign-in stands for it; without data it is a new installation.
+#[test]
+fn a_home_left_by_a_half_done_removal_is_set_up_by_what_is_still_there() {
+    const KEPT: &[u8] = b"An uninstall of Codex Auto Resume is under way here.\r\n";
+    for (note, data, sign_in, kept) in [
+        (&b"purge\r\n"[..], true, None, true),
+        (b"purge\r\n", false, None, false),
+        (KEPT, true, Some("on"), false),
+        (KEPT, true, None, true),
+        (KEPT, false, None, false),
+    ] {
+        let s = Scratch::new();
+        prepare(&s, "first");
+        s.put(&format!(r"home\{REMOVING}"), note);
+        if data {
+            s.put(r"home\config\state.sqlite", b"state");
+        }
+        if let Some(on) = sign_in {
+            s.put(r"home\config\sign-in-left.txt", on);
+        }
+        let mut case = Case::default();
+        case.run_install(&s, &[], false).unwrap();
+        assert!(
+            matches!(case.calls[0], Role::Setup { keep, skip_startup: false, .. } if keep == kept),
+            "{data} {sign_in:?} {:?}",
+            case.calls
+        );
+        assert!(!mapped(&s, "home", REMOVING).exists());
+    }
+}
+
+/// The copy is not whole without the programs that start the core and the ones older versions start.
+#[test]
+fn a_copy_that_lacks_a_program_of_the_payload_is_never_set_up() {
+    for name in &REQUIRED[..3] {
+        let s = Scratch::new();
+        prepare(&s, "update");
+        let lost = mapped(&s, "home", name);
+        let _hook = crate::points::observe(move |what, _| {
+            if what == "copied" {
+                fs::remove_file(&lost).unwrap();
+            }
+            Ok(())
+        });
+        let mut case = Case::default();
+        let stopped = case.run_install(&s, &[], false).unwrap_err();
+        assert_eq!(stopped.recovery, Some(Recovery::UndoCopy), "{name}");
+        assert!(case.calls.is_empty(), "{name} {:?}", case.calls);
+    }
+}
+
 #[test]
 fn sweep_leaves_lookalikes_and_keeps_the_only_whole_tree() {
     for complete in [false, true] {

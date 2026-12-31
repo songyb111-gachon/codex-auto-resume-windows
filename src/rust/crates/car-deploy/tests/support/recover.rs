@@ -108,6 +108,26 @@ fn recover_boundaries() {
     recovered(&interrupt(true, "copied"), true);
 }
 
+/// An older version's watcher starts through this file. This one reads it nowhere, and a version put back needs it.
+#[test]
+fn the_launcher_a_python_version_left_goes_with_it_and_stays_where_it_is_put_back() {
+    const LAUNCHER: &str = r"home\watcher-launcher.py";
+    for setup in [0, 1] {
+        let s = seed(false);
+        s.put(LAUNCHER, b"launcher");
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            setup,
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, ARGS, false);
+        assert_eq!(answer.is_ok(), setup == 0, "{answer:?} {:?}", case.lines);
+        assert_eq!(s.path(LAUNCHER).exists(), setup == 1, "{:?}", case.lines);
+        assert!(!case.lines.iter().any(|line| line.contains("launcher")));
+    }
+}
+
 /// What no installation needs any more, whoever left it.
 pub(super) fn leftovers(s: &Scratch) -> Vec<String> {
     let mut found = Vec::new();

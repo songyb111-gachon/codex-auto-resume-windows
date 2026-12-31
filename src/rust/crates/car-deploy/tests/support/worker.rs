@@ -47,6 +47,7 @@ impl Engine for Case {
                 self.register(skip_startup, stopped);
                 Ok(self.setup)
             }
+            Role::PrepareChange => Ok(i32::from(self.problem == "unprepared")),
             Role::Stop if self.recover || self.interactive => {
                 let _ = fs::remove_file(self.root.join(WATCHING));
                 if self.problem != "held" {
@@ -54,11 +55,7 @@ impl Engine for Case {
                 }
                 Ok(0)
             }
-            Role::Setup { .. }
-            | Role::Stop
-            | Role::Enter(_)
-            | Role::PrepareChange
-            | Role::Shortcut { .. } => Ok(0),
+            Role::Setup { .. } | Role::Stop | Role::Enter(_) | Role::Shortcut { .. } => Ok(0),
             _ => panic!("{role:?}"),
         }
     }

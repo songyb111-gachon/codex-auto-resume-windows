@@ -210,7 +210,9 @@ fn the_catalogue_says_what_the_script_says_today() {
         }
         joined
     }
-    let script = plain(include_str!("../../../../setup/rust/install.ps1"));
+    let script = plain(include_str!(
+        "../../../../../tests/data/last_script_installer.ps1"
+    ));
     let bootstrap = plain(include_str!("../../../../../scripts/bootstrap.ps1"));
     // Windows PowerShell's own refusals of a parameter.
     let binder = "BindingId ExtraId AmbiguousId DuplicateId MissingId Binding Extra Ambiguous Duplicate MissingValue";

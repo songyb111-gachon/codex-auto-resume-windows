@@ -199,3 +199,42 @@ fn a_moment_is_written_as_get_date_writes_it() {
     assert_eq!(theirs[19..], written[19..], "the same distance from UTC");
     assert!(theirs[..16] >= written[..16]);
 }
+
+/// What a bootstrap writes beside the program it starts (tests/test_setup_again.py runs it), against the same home a moment
+/// later: an interrupted installation is that home as long as its line stands.
+#[test]
+fn the_expectations_a_bootstrap_writes_hold_the_home_to_what_it_saw() {
+    use crate::request::ObservedHome;
+    let seen = |pending| ObservedHome {
+        edition: Some(Edition::Standard),
+        pending,
+        ..Default::default()
+    };
+    for (written, ours) in [
+        // Without a program and a manifest, as an older installer sees it, and without the manifest alone.
+        (
+            r#"{"version":null,"edition":"standard","pending":"standard stopped on 0.6.28","manifest":null}"#,
+            true,
+        ),
+        (
+            r#"{"version":"","edition":"standard","pending":"standard stopped on 0.6.28"}"#,
+            true,
+        ),
+        (
+            r#"{"version":"","edition":"standard","pending":"standard running on 0.6.28"}"#,
+            false,
+        ),
+        (r#"{"version":"0.6.28","edition":"standard"}"#, false),
+        (r#"{"version":"","edition":"advanced"}"#, false),
+    ] {
+        let expected = Expected::read(written.as_bytes()).unwrap();
+        let home = expected.home().unwrap();
+        assert_eq!(
+            home.matches(&seen(Some("standard stopped on 0.6.28"))),
+            ours,
+            "{written}"
+        );
+        // The line has gone: the installation was finished, or taken away, by somebody else.
+        assert!(!home.matches(&seen(None)), "{written}");
+    }
+}

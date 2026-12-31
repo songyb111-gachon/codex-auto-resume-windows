@@ -312,3 +312,79 @@ impl crate::event::Output for Sink {
         Ok(())
     }
 }
+
+/// The names one of the Rust window's lists holds (car-window/src/reopen.rs).
+fn names(list: &str) -> Vec<&'static str> {
+    let words = include_str!("../../../car-window/src/reopen.rs");
+    let from = words.find(&format!("pub const {list}:")).unwrap();
+    let body = &words[from..from + words[from..].find("];").unwrap()];
+    body.split('"').skip(1).step_by(2).collect()
+}
+
+#[test]
+fn a_record_opens_only_with_the_words_the_windows_own_parse_takes() {
+    let (pages, sections) = (names("PAGES"), names("SECTIONS"));
+    assert!(pages.contains(&"history") && sections.contains(&"appearance"));
+    let mut accepted: Vec<String> = vec![];
+    for page in &pages {
+        accepted.push(format!("--page={page}"));
+        accepted.push(format!("--focus=page.{page}"));
+    }
+    for section in &sections {
+        accepted.push(format!("--section={section}"));
+        accepted.push(format!("--focus=section.{section}"));
+    }
+    accepted.extend(
+        [
+            "--theme=system",
+            "--theme=light",
+            "--theme=dark",
+            "--design=classic",
+            "--design=plain",
+            "--design=soft",
+            "--settings",
+            "--maximized",
+            "--reopened=1",
+            "--reopened=9",
+            "--bounds=-120,0,1024,768",
+            "--bounds=100,-32768,800,600",
+            "--frame=7,0,7,7",
+            "--focus=save",
+            "--focus=start",
+            "--focus=setting.notify_on_failure",
+            "--page=history --section=general --bounds=10,20,800,600 --maximized --frame=8,0,8,8 --theme=dark --design=classic --reopened=2 --focus=page.history",
+        ]
+        .map(str::to_owned),
+    );
+    let refused = [
+        "--uninstall",
+        r"--uninstall C:\Users\ExampleUser",
+        "--page=nowhere",
+        "--page=History",
+        "--settings=1",
+        "--theme=blue",
+        "--design=Soft",
+        "--reopened=0",
+        "--reopened=10",
+        "--bounds=1,2,3",
+        "--bounds=1,2,-3,4",
+        "--frame=100,0,0,0",
+        "--focus=setting.Name",
+        "--focus=nowhere",
+        "--reopened=\u{661}",
+        "--page=history  --maximized",
+        "--page=history --hook",
+        "--page=history\n--uninstall",
+        "-page=history",
+        "--page=history;calc",
+    ];
+    let fresh =
+        |line: &str| crate::windows::grammar::fresh("reopen-after-update-100.txt", line.as_bytes());
+    for line in accepted {
+        let words = fresh(&line).unwrap_or_else(|| panic!("{line}"));
+        assert_eq!(words.join(" "), format!("{line} --after-update"));
+    }
+    for line in refused {
+        assert!(fresh(line).is_none(), "{line}");
+    }
+}

@@ -26,7 +26,10 @@ use car_platform::deployment::Folder;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{fs, os::windows::process::CommandExt, path::PathBuf, process::Command};
 
-const SCRIPT: &str = include_str!("../../../../../setup/rust/install.ps1");
+/// The last script that installed by itself: what this installation is held to.
+const SCRIPT: &str = include_str!("../../../../../../tests/data/last_script_installer.ps1");
+/// The one an archive and an installation carry now.
+const SHIPPED: &str = include_str!("../../../../../setup/rust/install.ps1");
 const TOKEN: &str = "0123456789abcdef0123456789abcdef";
 
 struct Scratch(PathBuf);
@@ -240,8 +243,10 @@ fn claimed_is_not_permission_to_move_an_unclaimed_tree() {
         "<#\n    Installer for codex-auto-resume-windows.\n",
     );
     assert!(free_to_replace(&home).unwrap());
-    tmp.put(r"uninstall\install.ps1", SCRIPT);
-    assert!(free_to_replace(&home).unwrap());
+    for script in [SCRIPT, SHIPPED] {
+        tmp.put(r"uninstall\install.ps1", script);
+        assert!(free_to_replace(&home).unwrap());
+    }
     tmp.put(
         r"uninstall\install.ps1",
         "<#\n    Installer for someone else.\n",

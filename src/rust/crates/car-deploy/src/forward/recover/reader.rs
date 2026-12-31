@@ -196,3 +196,7 @@ impl Run<'_> {
         Ok(true)
     }
 }
+
+#[cfg(test)]
+#[path = "../../../tests/support/reader.rs"]
+mod tests;

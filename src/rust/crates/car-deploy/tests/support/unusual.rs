@@ -314,3 +314,34 @@ fn another_session_that_works_on_the_same_folder_is_waited_for() {
     next(true).run_install(&s, ARGS, false).unwrap();
     consistent(&s, false, false);
 }
+
+/// What a conversation still has under way is settled before the edition changes, so a refusal finds every file where it
+/// was. The installed core is asked where its version knows the question, the archive's otherwise.
+#[test]
+fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
+    for refused in [true, false] {
+        let s = Scratch::new();
+        prepare(&s, "update");
+        s.put(&format!(r"home\app\src\{ADVANCED_PACKAGE}\__init__.py"), []);
+        s.put(
+            &format!(r"home\{}\advanced.sqlite", records::backup::SETTINGS),
+            [],
+        );
+        let mut case = Case {
+            problem: if refused { "unprepared" } else { "" },
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, &["-AllowEditionChange"], false);
+        assert_eq!(answer.is_err(), refused, "{:?}", case.lines);
+        assert!(case.calls.contains(&Role::PrepareChange));
+        assert_eq!(
+            fs::read(mapped(&s, "home", MANIFEST)).unwrap(),
+            if refused { OLD } else { NEW }
+        );
+        if refused {
+            assert_eq!(case.calls, [Role::PrepareChange]);
+            assert!(!case.lines.contains(&M::CopyFiles.line().text));
+            assert!(!s.path(r"home\app.old-20260101121314").exists());
+        }
+    }
+}
