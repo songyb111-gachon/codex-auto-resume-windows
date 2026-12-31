@@ -269,7 +269,7 @@ impl LocalSource {
             // Transient (AV scanner, sharing violation) vs a genuinely ineligible thread.
             Err(Error::Os) if strict => Err(Error::unavailable()),
             Err(Error::Os) => Ok(not(skips_other_kind(), Some("file".to_owned()))),
-            // F5: a first line whose `originator` is a list or a dict (the `TypeError` of looking it up in a
+            // A first line whose `originator` is a list or a dict (the `TypeError` of looking it up in a
             // set) skips that one rollout as an unreadable file is skipped - v0.6.26 let it out of the call, so one
             // damaged line stopped the read of every conversation in that tick.
             Err(Error::Python("ValueError" | "UnicodeError" | "TypeError")) => {

@@ -1,5 +1,5 @@
-//! The second send route, T1-T4, T5-T7 at the backend, T8, T10 and a part of
-//! T9, against a stand-in engine.
+//! The second send route (the cases T1 to T10)
+//! against a stand-in engine.
 //!
 //! Its own harness (`harness = false`), as fix7_engine_checks is: run with no arguments it is the test; started as
 //! `codex.exe` (a copy in a scratch bin folder under the temporary folder) it is the engine, scripted by `nu11.json`
@@ -559,7 +559,7 @@ fn t2_routes(c: &mut Checks) {
             && !world.backend(false).second_route
             && !car_codex::transport::second_route(),
     );
-    // The default itself, on a Backend no helper touched - the route off and MQR's
+    // The default itself, on a Backend no helper touched - the route off and the probe's
     // force off - and what it answers on a flags-gone engine whose schema offers the add: v0.6.26's refusal, no child.
     car_codex::transport::forget_schemas();
     let world = World::new("nufix2-default", &plan("gone", "pass", "accept"));
@@ -995,11 +995,10 @@ fn t10_structure(c: &mut Checks) {
     );
 }
 
-/// Design 1.2 caps the schema request at 60 s and asks the form
-/// without `--experimental` again only "if that form is refused"; 1.11: "A tick blocked by the schema child: at most
-/// 60 s". `schema::ask_schema` gives each form its own CHILD_SECONDS and takes a timed-out first form as a refusal, so
-/// an engine whose schema command hangs holds the check (and the tick that asked) for two caps. Fails on 6e0f51082
-/// (about 120 s); holds in about 60 s once the cap covers the whole request.
+/// The schema request is capped at 60 s and asks the form
+/// without `--experimental` again only "if that form is refused". A cap for each form,
+/// with a timed-out first form taken as a refusal, let an engine whose schema command hangs hold the check (and the
+/// tick that asked) for about 120 s; the cap covers the whole request.
 fn nu11r_3_schema_cap(c: &mut Checks) {
     car_codex::transport::forget_schemas();
     let world = World::new("nu11r-3-slow", &plan("gone", "slow", "accept"));

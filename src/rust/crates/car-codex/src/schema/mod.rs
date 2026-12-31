@@ -475,7 +475,7 @@ mod tests {
         Value::Object(whole)
     }
 
-    /// T1: listed with its params -> PASS; the add, a param or the delete missing -> FAIL; a
+    /// Listed with its params -> PASS; the add, a param or the delete missing -> FAIL; a
     /// document that is not Codex's whole schema -> UNAVAILABLE.
     #[test]
     fn the_queue_add_check_judges_a_schema() {
@@ -520,7 +520,7 @@ mod tests {
         }
     }
 
-    /// W1: TEMP names a folder that is not there and TMP one that is: Python's `gettempdir` skips
+    /// TEMP names a folder that is not there and TMP one that is: Python's `gettempdir` skips
     /// the first (its probe cannot write there) and answers TMP's; the folder is left as it was.
     #[test]
     fn a_missing_temp_gives_way_to_a_writable_tmp() {

@@ -408,7 +408,7 @@ impl LocalSource {
 }
 
 /// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
-/// not (the class Python raises). F5: a turn with no ordinal (a NULL) comes last, in the order it was read -
+/// not (the class Python raises). A turn with no ordinal (a NULL) comes last, in the order it was read -
 /// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
 fn sort_by_ordinal<T: Clone>(placed: &mut [T], ordinal: impl Fn(&T) -> &Value) -> Result<()> {
     let mut failure: Option<&'static str> = None;
@@ -474,7 +474,7 @@ mod fixa_tests {
         sort_by_ordinal(rows, |row| &row.1)
     }
 
-    /// F5: a turn with no ordinal among two or more comes last, in the order read.
+    /// A turn with no ordinal among two or more comes last, in the order read.
     #[test]
     fn a_turn_with_no_ordinal_comes_last() {
         let mut rows = vec![

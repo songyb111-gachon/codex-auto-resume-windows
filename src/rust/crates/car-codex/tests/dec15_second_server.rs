@@ -1,4 +1,4 @@
-//! Decision 15 item 1: "why a second Codex server starts", re-checked on the Rust port.
+//! Why a second Codex server starts, checked on the Rust port.
 //!
 //! The cause, measured on 2026-10-04 (Codex app 26.930): the app runs a second process of the same engine file beside
 //! its `app-server`, an `exec-server --remote ...` for cloud environments, and from 26.1117 (#67) the app-server itself

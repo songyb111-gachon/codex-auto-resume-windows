@@ -1,11 +1,10 @@
-//! NU8 (`pairing::official_engine`'s
-//! `package_signer`) - which codex.exe outside the official folder, NOT signed "OpenAI OpCo, LLC", is trusted.
+//! `pairing::official_engine`'s
+//! `package_signer`: which codex.exe outside the official folder, NOT signed "OpenAI OpCo, LLC", is trusted.
 //!
-//! The stand-in is seat nu-c's own (`tests/nu8_package_signer.rs`, copied): every file a scratch file of this test, every
+//! The stand-in is `tests/nu8_package_signer.rs`'s, copied: every file a scratch file of this test, every
 //! signer, package folder and environment value the stand-in's - nothing of this PC's packages or signatures is read.
-//! The first test holds what must not change (v0.6.26's exact name first); the others failed where NU8 trusted more
-//! than "the same publisher as the Codex app this person installed from the Store" - fixed by seat nufix,
-//! they run by default.
+//! The first test holds what must not change (v0.6.26's exact name first); the others failed where the rule trusted
+//! more than "the same publisher as the Codex app this person installed from the Store" and now hold.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -200,7 +199,7 @@ fn the_package_signer_follows_the_declared_application() {
     assert!(!pairing::app_signed_by(&stand, "subject:Other"));
 }
 
-/// Holds (no finding): the exact OpenAI name is the first answer and asks nothing of any package; a resembling name on
+/// The exact OpenAI name is the first answer and asks nothing of any package; a resembling name on
 /// the engine alone is the wrong signer.
 #[test]
 fn the_exact_openai_rule_is_first_and_unchanged() {

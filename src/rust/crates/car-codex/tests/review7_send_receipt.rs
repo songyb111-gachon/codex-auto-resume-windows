@@ -1,4 +1,4 @@
-//! Review 7 (finding S2): a send whose `codex queue` exits while a process it started keeps its
+//! A send whose `codex queue` exits while a process it started keeps its
 //! output pipe open.
 //!
 //! The reference (`codex/transport.py` `send`) reads the receipt with `process.communicate(timeout=45)`: the 45 s
@@ -13,7 +13,7 @@
 //!
 //! This file is its own harness (`harness = false`): run with no arguments it is the test; started as `codex.exe`
 //! (a copy in a scratch bin folder) it answers `--version`, `queue --help` and a send, the send starting one copy of
-//! itself (`--review7-linger`, CREATE_NO_WINDOW) that sleeps LINGER seconds and holds the pipe. Fails today.
+//! itself (`--review7-linger`, CREATE_NO_WINDOW) that sleeps LINGER seconds and holds the pipe. It failed when written.
 //! Run: `cargo test --locked -p car-codex --test review7_send_receipt` (in src/rust/; about 75 s).
 
 use std::os::windows::process::CommandExt;

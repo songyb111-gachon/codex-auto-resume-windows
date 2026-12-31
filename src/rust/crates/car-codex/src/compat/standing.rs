@@ -95,7 +95,7 @@ pub const ACCEPTED_CHECKS: [(&str, &str); 4] = [
 
 /// The beta check `protocol_queue_add_method` - the engine's own generated schema offers
 /// `thread/queue/add` (threadId, input) and `thread/queue/delete` - beside the generated vocabulary (vocab_gen's CHECKS
-/// stay the tag's), as GF1 kept its words. Made only where `codex queue --help` ran and no longer offers the flags.
+/// stay the tag's). Made only where `codex queue --help` ran and no longer offers the flags.
 pub const QUEUE_ADD_CHECK: &str = "protocol_queue_add_method";
 /// A database check and the read that can stand in for that one check.
 pub const READ_CHECKS: [(&str, &str); 2] = [
@@ -427,7 +427,7 @@ pub fn accepted_word(version: &Value, sources: &[Source<'_>]) -> &'static str {
 }
 
 /// [`accepted_word`] for an engine accepted by the route it takes: `second` where it was accepted by A2's second way
-/// (NU11: `queue_flags` FAIL, `protocol_queue_add_method` PASS - at most COMPATIBLE).
+/// (`queue_flags` FAIL, `protocol_queue_add_method` PASS - at most COMPATIBLE).
 pub fn accepted_word_on(version: &Value, sources: &[Source<'_>], second: bool) -> &'static str {
     let mut checks = Checks::default();
     for (name, result) in ACCEPTED_CHECKS {

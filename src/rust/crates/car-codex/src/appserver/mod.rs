@@ -454,7 +454,7 @@ impl<'a> Protocol<'a> {
                 .max(Duration::from_millis(10));
             let response = match answers.recv_timeout(left) {
                 Ok(response) => response,
-                // F6: a reader that has ended (the helper exited, or sent a line nested too deep) can
+                // A reader that has ended (the helper exited, or sent a line nested too deep) can
                 // answer nothing more, so the call says so at once - v0.6.26's `queue.get(timeout=...)` waited its
                 // whole 25 s, and so did every later call of that helper.
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
@@ -551,7 +551,7 @@ mod tests {
         assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
-    /// F6: a call whose reader has ended - the helper exited, or sent a line nested too deep - answers
+    /// A call whose reader has ended - the helper exited, or sent a line nested too deep - answers
     /// `protocol_unavailable` at once. v0.6.26 (and this port until now) waited the whole 25 s for an answer that could
     /// not come, and so did every later call. The helper here is a program that reads its input and says nothing; the
     /// reader's end is its sender dropped.

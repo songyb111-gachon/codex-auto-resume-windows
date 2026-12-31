@@ -472,7 +472,7 @@ fn a_thread(folder: &Path, first_line: &str) {
     );
 }
 
-/// F5: a first line whose `originator` is a list or a dict is that one rollout skipped as a file that
+/// A first line whose `originator` is a list or a dict is that one rollout skipped as a file that
 /// cannot be read is - strict or not - where v0.6.26's TypeError left the call and stopped the tick's whole read.
 #[test]
 fn a_rollout_whose_originator_is_a_list_is_skipped_not_raised() {
@@ -501,7 +501,7 @@ fn a_rollout_whose_originator_is_a_list_is_skipped_not_raised() {
     }
 }
 
-/// F5: a usage-limit failure whose rate-limit snapshot holds a 400-digit `used_percent` has no reset hint - the hint
+/// A usage-limit failure whose rate-limit snapshot holds a 400-digit `used_percent` has no reset hint - the hint
 /// is UNKNOWN_RESET - where v0.6.26's OverflowError left `reset_hint`.
 #[test]
 fn a_reset_scan_over_a_huge_number_answers_the_unknown_hint() {

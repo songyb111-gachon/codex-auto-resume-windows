@@ -286,13 +286,13 @@ impl Backend {
         let Ok(flags) = self.queue_interface_ok() else {
             return self.keep(checks);
         };
-        // The MQR probe's forced route (`force_app_server`, second route on): the flags are not looked at - the schema
-        // decides, and `queue_flags` reads FAIL as it does on the route.
+        // The measuring probe's forced route (`force_app_server`, second route on): the flags are not looked at - the
+        // schema decides, and `queue_flags` reads FAIL as it does on the route.
         let forced = self.second_route && self.force_app_server;
         if !flags || forced {
             checks.queue_flags = FAIL;
             if self.second_route {
-                // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
+                // The help ran and no longer offers the flags - the engine's own schema decides.
                 let verdict = self.schema_verdict(signature);
                 self.queue_add_check = Some(verdict);
                 if verdict == PASS {

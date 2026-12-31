@@ -3,7 +3,7 @@
 //! The reference reads the process list (`win/kernel.processes_named`), who holds a file open
 //! (`win/inventory.resource_users`), a live process's identity (`win/kernel.process_identity`), a file's Authenticode
 //! signer (`win/authenticode.signer`), its own environment, its own pid and the monotonic clock. [`Platform`] answers
-//! them from car-platform (D3: every Windows call is made there); a test or the differential harness answers them
+//! them from car-platform (every Windows call is made there); a test or the differential harness answers them
 //! from a stand-in, so a diff never reads this machine's processes or signatures.
 //!
 //! Rows, holders and identities are the dicts the reference passes around (`{"pid", "parent", "path", "created",
@@ -60,7 +60,7 @@ pub trait System: Send + Sync {
     /// folders of its own world, never this PC's (`tests/no_real_codex.py` `_guard_packages`).
     fn package_roots(&self, family: &str) -> Result<Vec<String>>;
     /// v0.6.27 beta.2: [`System::package_roots`] with each package's identity name and
-    /// whether the Store installed it (not a developer-mode registration, not sideloaded) - what NU8's trust in the
+    /// whether the Store installed it (not a developer-mode registration, not sideloaded) - what the trust in the
     /// app's signer rests on. Distinguish an older inventory without package data
     /// from an explicit empty list. Neither can establish a new path or signer.
     fn package_records(&self, _family: &str) -> Result<Vec<PackageRecord>> {
@@ -280,7 +280,7 @@ impl System for Platform {
     }
 }
 
-/// car-policy's `Os` over car-platform, for the readers this half shares with S3.2 (`paths::newest_generation`).
+/// car-policy's `Os` over car-platform, for the readers both halves share (`paths::newest_generation`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PolicyOs;
 

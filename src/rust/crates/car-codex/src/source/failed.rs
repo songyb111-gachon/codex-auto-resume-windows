@@ -114,7 +114,7 @@ impl LocalSource {
         )
     }
 
-    /// `passed_over(since, before, known=known)` for a look that comes back every minute (NU5's
+    /// `passed_over(since, before, known=known)` for a look that comes back every minute (the
     /// unknown labels): each failed turn's owner is looked up once and remembered ([`Owners`]), so a second look over
     /// the same day reads the turns again but scans the threads table only for the turns it has not seen.
     pub fn passed_over_remembered(
@@ -437,13 +437,13 @@ impl LocalSource {
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(ResetHint::unknown());
         };
-        // F5: a rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
+        // A rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
         // - v0.6.26 let its OverflowError out of the call, so the one conversation's hint ended the tick's read.
-        // NU6's snapshot DECIDES whether an unknown failure is taken up (car-engine
+        // The snapshot DECIDES whether an unknown failure is taken up (car-engine
         // detect.rs `corroborated`), so where the history has no byte-bound column at all it is read up to the end of the
         // line holding the turn's own task_complete, found in the file (`rollout::turn_end`) - the bytes the column would
-        // name - and NU6 decides from what it would decide from with the column. The usage-limit reset hint keeps design
-        // 2.3's "None without the column" (the policy then reads the usage or polls).
+        // name - and it is decided from what it would decide from with the column. The usage-limit reset hint stays
+        // None without the column (the policy then reads the usage or polls).
         let end = if unknown_tag && !bounded {
             rollout::turn_end(&held, turn_id).map_or(Value::Null, |end| {
                 i64::try_from(end).map_or(Value::Null, Value::from)

@@ -1,4 +1,4 @@
-//! NU11's second route: `Route`, `SECOND_ROUTE`, the schema verdicts, the start inside the guard and the add's receipt.
+//! The second send route: `Route`, `SECOND_ROUTE`, the schema verdicts, the start inside the guard and the receipt.
 
 use super::*;
 
@@ -38,8 +38,8 @@ fn compatibility_refusals_after_reservation_are_refundable() {
 
 /// Whether the second send route is built in - an engine whose `codex queue --help` runs and
 /// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
-/// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
-/// questions", 2026-12-04: on only after MQR passes and the maintainer's yes); while off the schema is never asked and every
+/// continuations then one `thread/queue/add` through core's own helper. OFF since v0.6.27-beta.3
+/// (2026-12-04: on only after it is measured against a real Codex); while off the schema is never asked and every
 /// answer is v0.6.26's. Tests and the harness turn it on through [`set_second_route`] or a Backend's `second_route`.
 pub const SECOND_ROUTE: bool = false;
 /// How long a schema that could not be read or produced is believed before it is asked again (autocheck's

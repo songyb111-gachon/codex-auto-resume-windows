@@ -1,10 +1,10 @@
-//! What NU6 takes as "the usage at
+//! What an unknown failure takes as "the usage at
 //! the failure's time" - the rate-limit snapshot `rollout::failure_scan` finds before a failed turn whose error tag this
 //! version does not know, and the live reading `failures::reading_spent` reads.
 //!
 //! `failure_scan` keeps the newest snapshot of each bucket anywhere in the last MAX_SCAN_BYTES before the failure,
 //! whatever turn wrote it (`rollout.rs` `read_scan`); for v0.6.26's usage limit that only chose a reset - the tag itself
-//! said it was a limit. For NU6 the snapshot IS the evidence. Each test is a scratch file of this process's own.
+//! said it was a limit. For an unknown failure the snapshot IS the evidence. Each test has its scratch file.
 
 use std::path::PathBuf;
 

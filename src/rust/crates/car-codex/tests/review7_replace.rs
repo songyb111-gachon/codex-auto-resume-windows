@@ -1,5 +1,5 @@
-//! Review 7 (finding S3): the compatibility report's atomic write replaces a file another handle
-//! holds open with share-delete; the reference's `os.replace` refuses (in S3.3's writers).
+//! The compatibility report's atomic write replaces a file another handle
+//! holds open with share-delete; the reference's `os.replace` refuses.
 //!
 //! `compat/files.py` `write_json_atomic` ends in `os.replace` (MoveFileExW alone): with the report open by a handle
 //! that shares delete - any Rust reader, since std opens every file so - it raises PermissionError (winerror 5), the
@@ -7,7 +7,7 @@
 //! ends in `std::fs::rename`, which retries with POSIX semantics and replaces the file under the open handle.
 //! Measured on the reference (2026-11-26, the same steps): `PermissionError 5`, the old text kept.
 //! The layout watch's `_write` (`layout.rs:327`) and the advanced edition's `images.rs:256` and `state/seam/accounts.rs:133` take the
-//! same `std::fs::rename`. Fails today. Run: `cargo test --locked -p car-codex --test review7_replace` (in src/rust/).
+//! same `std::fs::rename`. Run: `cargo test --locked -p car-codex --test review7_replace` (in src/rust/).
 
 use car_machine::json::Value;
 

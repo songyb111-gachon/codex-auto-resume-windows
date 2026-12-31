@@ -71,8 +71,8 @@ pub fn ask_schema(backend: &Backend) -> Asked {
 }
 
 /// [`ask_schema`], and what `read` makes of the document where one was read before the scratch folder is removed (the
-/// MQR probe's finer look at the same document: which of the add's names are listed). `read` sees the document and
-/// nothing else; the verdict is the same one `ask_schema` gives.
+/// measuring probe's finer look at the same document: which of the add's names are listed). `read` sees the document
+/// and nothing else; the verdict is the same one `ask_schema` gives.
 pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> (Asked, Option<T>) {
     let mut asked = Asked {
         verdict: UNAVAILABLE,

@@ -1,8 +1,7 @@
-//! v0.6.27 beta.3, seat nu11r (the reproducing reviewer of NU11-13): car-codex's
-//! reproductions. Each test names its finding and FAILS on the tree it was written against (6e0f51082); it passes once
-//! the finding is fixed (or the design is amended and the test with it).
+//! v0.6.27 beta.3: an unknown failure is judged the same
+//! with and without the history's byte-bound column. Each test failed when it was written.
 //!
-//! NU11R-2 - NU11-13-DESIGN 2.3 moves `thread_turns.rollout_end_byte_offset` to optional because "only a hint reads it":
+//! `thread_turns.rollout_end_byte_offset` is optional because "only a hint reads it":
 //! "Without it the hint is None and the usage-limit policy reads the usage or polls", and nothing else changes. The same
 //! `LocalSource::hint` also answers `failure_snapshot`, which car-engine `detect.rs` `corroborated` reads to DECIDE
 //! whether a failure with an error tag this version does not know is taken up as a usage limit at all. Without the
@@ -20,7 +19,7 @@ use car_policy::settings::os::Os;
 const A: &str = "0a1b2c3d-0001-7000-8000-00000000000a";
 const T: &str = "0a1b2c3d-0001-7000-8000-0000000000c1";
 const DONE: i64 = 1_788_628_000;
-/// An error tag this version does not know (NU6's case).
+/// An error tag this version does not know.
 const NEW_TAG: &str = "{\"codexErrorInfo\":\"weeklyLimitReached\"}";
 
 /// The questions about a path the reader asks of Windows, answered by the standard library.
@@ -152,14 +151,14 @@ fn unknown_tag_failure(
     (folder, source)
 }
 
-/// What NU6 decides from (`failures::snapshot_spent` / `snapshot_high` of `failure_snapshot`) is the same
-/// whether or not the history has the byte-bound column - as design 2.3 says of the only column it makes optional.
+/// What an unknown failure is decided from (`failures::snapshot_spent` / `snapshot_high` of `failure_snapshot`) is the
+/// same whether or not the history has the byte-bound column - the only optional one.
 #[test]
 fn nu11r_2_the_hint_column_s_absence_changes_no_decision_input_of_nu6() {
     let (with_folder, with_column) = unknown_tag_spent("nu6-with", true);
     let with = with_column.failure_snapshot(A, T).expect("a hint");
     let _ = std::fs::remove_dir_all(&with_folder);
-    // The reproduction is meaningful: with the column, NU6 corroborates this failure as a spent codex window.
+    // The reproduction is meaningful: with the column, this failure is corroborated as a spent codex window.
     assert!(
         failures::snapshot_spent(&with),
         "with the column the snapshot is spent: {with:?}"
@@ -197,7 +196,7 @@ fn nufix2_a_snapshot_after_the_turn_s_own_end_never_speaks_for_it_with_or_withou
     }
 }
 
-/// The usage-limit reset hint keeps design 2.3's degradation - without the column it is
+/// The usage-limit reset hint degrades - without the column it is
 /// the unknown hint, whatever the file holds.
 #[test]
 fn nufix2_the_reset_hint_without_the_column_is_still_none() {

@@ -251,8 +251,8 @@ fn judged(system: &dyn System, identity: &str) -> Answer {
     }
 }
 
-/// whether
-/// the Codex app's own package - a package of the app's family whose identity name is the app's ([`CODEX_APP_NAME`])
+/// Whether the Codex app's
+/// own package - a package of the app's family whose identity name is the app's ([`CODEX_APP_NAME`])
 /// and that the Store installed (not a developer-mode registration, not sideloaded: `System::package_records`, the
 /// installer's own filter) - has its main, the Store application (the folder as the package manager names
 /// it, never an environment variable; the main as resolved still inside it, a file), carrying a valid, trusted

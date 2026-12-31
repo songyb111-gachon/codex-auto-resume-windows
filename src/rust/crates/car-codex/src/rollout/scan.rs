@@ -132,7 +132,7 @@ pub fn failure_scan(
     by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError)).map(|hint| hint.to_map())
 }
 
-/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads.
+/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one an unknown failure is judged by.
 const CODEX_BUCKET: &str = "codex";
 
 /// How the turn's task_complete must have ended for its snapshot to count.
@@ -232,7 +232,7 @@ fn read_scan(
             && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
-            // For NU6 only the codex window speaks for the failure - another model's
+            // For an unknown failure only the codex window speaks for the failure - another model's
             // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
             && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
         {
@@ -250,8 +250,8 @@ fn read_scan(
 /// task_complete event - what the history's byte-bound column records - found in the file's last RESCAN_BYTES
 /// (where the latest turns are, as `turn_trigger` reads), the first such line there. None when it is not there, the
 /// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all,
-/// so that NU6's snapshot is read from the same bytes it would be read from with the column; never past that line, so
-/// never a later turn's snapshot.
+/// so that an unknown failure's snapshot is read from the same bytes it would be read from with the column; never past
+/// that line, so never a later turn's snapshot.
 pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
     let find = || -> std::io::Result<Option<u64>> {
         let size = std::fs::metadata(path)?.len();

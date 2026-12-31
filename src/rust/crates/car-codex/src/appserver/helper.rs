@@ -1,4 +1,4 @@
-//! NU11's helper: `open_helper`, `Helper`, `PendingAdd` and `AddAnswer`, the one add written and answered.
+//! The second send route's helper: `open_helper`, `Helper`, `PendingAdd` and `AddAnswer`, for the one add.
 
 use super::*;
 

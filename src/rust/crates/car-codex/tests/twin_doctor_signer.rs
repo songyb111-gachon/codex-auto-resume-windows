@@ -1,4 +1,4 @@
-//! Rust twin of what seat amend dropped from tests/test_doctor_engine_elsewhere.py on the Rust core
+//! Rust twin of what was dropped from tests/test_doctor_engine_elsewhere.py on the Rust core
 //! (tests/tag_amendments.json class W-d, 2026-12-01). Its cases stand in for Windows'
 //! signature answer (`authenticode.signer`), the process list and the identities the pairing confirms: Python patches no
 //! program of the Rust core can reach. car-codex asks each of a [`System`]; here a System of the twin's own answers.

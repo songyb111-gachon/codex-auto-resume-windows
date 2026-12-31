@@ -92,8 +92,8 @@ impl System for Stand {
     }
 }
 
-/// The columns of each table the reader requires, written out here on purpose: the list is the contract this seat
-/// changes by exactly one name.
+/// The columns of each table the reader requires, written out here on purpose: the list is the contract, and
+/// exactly one name left it.
 const THREADS: [&str; 6] = [
     "id",
     "rollout_path",

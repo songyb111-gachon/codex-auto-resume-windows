@@ -1,4 +1,4 @@
-//! Seat nu-c (v0.6.27 beta): an engine signed by
+//! v0.6.27 beta: an engine signed by
 //! the same signer as the installed Codex app package's main is official, beside the exact "OpenAI OpCo, LLC" (#58).
 //!
 //! Every file is a scratch file of this test (`%TEMP%\car-v0627-nu-c-nu8-<pid>`): the "WindowsApps" folder is the
