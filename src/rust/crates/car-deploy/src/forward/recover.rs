@@ -236,6 +236,8 @@ impl Locked<'_> {
                 && let Some(ours) =
                     Journal::rebased(&bytes, home.path().to_str().ok_or(Fault::Damaged)?)?
             {
+                // A cut in this very write has left its part, and no other publication has been cleared yet.
+                home.discard(JOURNAL)?;
                 home.write(JOURNAL, &ours, true)?;
             }
             store.journal()?;

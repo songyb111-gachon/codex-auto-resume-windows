@@ -184,3 +184,32 @@ fn a_second_that_an_earlier_run_has_used_is_not_used_again() {
     let theirs = s.path(r"home\config\advanced.rust-20260101121312\left");
     assert_eq!(fs::read(theirs).unwrap(), b"earlier");
 }
+
+/// The journal of a folder that has since been given another name is written again for this one. A cut in that write
+/// leaves a part of it, and the next run writes it once more.
+#[test]
+fn a_cut_while_a_journal_is_written_for_its_new_place_blocks_nothing() {
+    for event in ["created", "flushed", "published"] {
+        let s = interrupt(false, "copied");
+        fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+        let path = s.path("home").join(JOURNAL);
+        let journal = fs::read_to_string(&path).unwrap();
+        let here = s.path("home").to_str().unwrap().replace('\\', "\\\\");
+        assert!(journal.contains(&here));
+        fs::write(&path, journal.replace(&here, r"C:\\elsewhere")).unwrap();
+        let guard = crate::points::observe(move |action, name| {
+            if action == event && name == JOURNAL {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        next(true).run_install(&s, ARGS, false).unwrap_err();
+        drop(guard);
+        let mut case = next(true);
+        case.problem = "later";
+        let answer = case.run_install(&s, ARGS, false);
+        assert!(answer.is_ok(), "{event} {answer:?} {:?}", case.lines);
+        consistent(&s, false, false);
+        assert_eq!(leftovers(&s), [""; 0], "{event}");
+    }
+}
