@@ -2858,9 +2858,10 @@
       ],
       "commits": [
         "d0da80e95",
-        "1afc4b62b"
+        "1afc4b62b",
+        "76011ee99"
       ],
-      "sha256": "08890e511ff8b1ad6b1eb5d4b559cd3a6427b415c7109c78825006cc7f3ba91e",
+      "sha256": "1b585dbec21449c1daa0ee218bcad01323a9dac65588e262c4423439c0edc1c4",
       "keeps": "Before v0.6.29 (maintainerword): every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; rustwindows (v0.6.29): progress counts, opt-in and log filtering stay pinned across PowerShell, Python and native launch routes (LED8)",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
