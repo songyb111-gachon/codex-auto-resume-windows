@@ -1,4 +1,4 @@
-//! Seat guardfix (after seat coreharness round 3): where `CAR_NO_REAL_PROCESSES` is set, car-platform's process
+//! Where `CAR_NO_REAL_PROCESSES` is set, car-platform's process
 //! lookups that discovery, the pairing and the doctor use answer from the stand-in list it names and never from this
 //! PC's processes. One test in a file of its own: the variable is this process's.
 //!

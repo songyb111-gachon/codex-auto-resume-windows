@@ -1,4 +1,4 @@
-//! car-watcher: the watcher runtime (P6-DESIGN 2.1, seat S6.1) - `runtime/` of the v0.6.26 final, with `checkup.py`,
+//! car-watcher: the watcher runtime - `runtime/` of the v0.6.26 final, with `checkup.py`,
 //! `rescan.py`, `setaside.py` and the logic of `scripts/watcher_launcher.py`.
 //!
 //! Every Windows call is car-platform's; everything the watcher asks of the machine goes through a trait here (a

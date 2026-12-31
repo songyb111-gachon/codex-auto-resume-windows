@@ -58,7 +58,7 @@ mod queue;
 mod turns;
 mod written;
 
-/// The one history column only a hint reads (NU12a; `paths::DB_KINDS`'s `optional`): the byte where a failed turn's event
+/// The one history column only a hint reads (`paths::DB_KINDS`'s `optional`): the byte where a failed turn's event
 /// ends, the reset hint's bound.
 const END_OFFSET: &str = "rollout_end_byte_offset";
 
@@ -148,7 +148,7 @@ fn number_param(value: &Value) -> Param<'static> {
     }
 }
 
-/// b2fix (beta.2 review): how many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
+/// How many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
 /// (seconds) one stands before it is looked up again.
 pub const OWNERS_HELD: usize = 1024;
 pub const OWNER_HELD_FOR: f64 = 600.0;
@@ -157,7 +157,7 @@ pub const OWNER_HELD_FOR: f64 = 600.0;
 type Owned = (Option<String>, Option<Why>, usize);
 type Observed = (Owned, HistoryChange);
 
-/// b2fix (beta.2 review): the owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
+/// The owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
 /// (`instr(rollout_path, ?)`) and a chain each - keyed by the turn's conversation id and turn id, for this reader's life
 /// (the watcher's run): at most [`OWNERS_HELD`], each for at most [`OWNER_HELD_FOR`] seconds, and only under the plug
 /// sets (`widened`, `session_kinds`) they were looked up with.
@@ -217,7 +217,7 @@ pub struct LocalSource {
     pub home: String,
     os: Arc<dyn Os + Send + Sync>,
     chains: Arc<Mutex<ChainMemory>>,
-    /// b2fix: what `passed_over_remembered` already looked up, this reader's own.
+    /// What `passed_over_remembered` already looked up, this reader's own.
     owners: Arc<Mutex<Owners>>,
     /// P19 (v0.6.16-beta.3): which conversations besides a person's own `eligibility` takes up - the engine sets it
     /// from its plug each tick; empty, the standard edition's always, it is A15 as ever.
@@ -225,7 +225,7 @@ pub struct LocalSource {
     /// P18 (v0.6.16-beta.4): the kinds of conversation besides the app's `eligibility` takes up, set by the engine
     /// from its plug each tick; empty, the standard edition's always.
     pub session_kinds: BTreeSet<String>,
-    /// NU12b: who answers where a database cannot be read. None for everybody but the watcher.
+    /// Who answers where a database cannot be read. None for everybody but the watcher.
     documented: Option<Arc<dyn crate::documented::Tables>>,
     fallback: Option<Arc<fallback::Memory>>,
     quiet: Arc<Mutex<projections::Quiet>>,
@@ -408,7 +408,7 @@ impl LocalSource {
 }
 
 /// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
-/// not (the class Python raises). F5 (AUDIT-v0628): a turn with no ordinal (a NULL) comes last, in the order it was read -
+/// not (the class Python raises). A turn with no ordinal (a NULL) comes last, in the order it was read -
 /// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
 fn sort_by_ordinal<T: Clone>(placed: &mut [T], ordinal: impl Fn(&T) -> &Value) -> Result<()> {
     let mut failure: Option<&'static str> = None;
@@ -474,7 +474,7 @@ mod fixa_tests {
         sort_by_ordinal(rows, |row| &row.1)
     }
 
-    /// F5 (AUDIT-v0628): a turn with no ordinal among two or more comes last, in the order read.
+    /// A turn with no ordinal among two or more comes last, in the order read.
     #[test]
     fn a_turn_with_no_ordinal_comes_last() {
         let mut rows = vec![

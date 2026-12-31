@@ -1,4 +1,4 @@
-//! What tests/test_upgrade_handover.py's DashboardAfterUpdateTests held (ledger LED4), over src/setup/rust/install.ps1:
+//! What tests/test_upgrade_handover.py's DashboardAfterUpdateTests held, over src/setup/rust/install.ps1:
 //! an update asks this installation's Dashboard windows to close themselves, ends none, says what happened to each and
 //! opens them again where they were, on every way out.
 //!

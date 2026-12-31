@@ -1,4 +1,4 @@
-//! `courier/outbox.py` (seat S7.3b): the pushed notices waiting to go (state `outbox`) - written, tried and dropped
+//! `courier/outbox.py`: the pushed notices waiting to go (state `outbox`) - written, tried and dropped
 //! through the advanced state's own file and transaction; no network.
 //!
 //! One row a notice a channel: a closed event, core's category word or none, the record's place in Pending as `task N`

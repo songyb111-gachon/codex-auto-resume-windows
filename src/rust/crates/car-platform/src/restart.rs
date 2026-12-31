@@ -1,4 +1,4 @@
-//! Windows hands for restarting one application (seat S7.2b): the Restart Manager's request to close one process, the
+//! Windows hands for restarting one application: the Restart Manager's request to close one process, the
 //! end of one process by its id and creation time, and a folder's access list made the current user's alone.
 //!
 //! Nothing here decides anything: the caller makes its own checks and calls these in its own order, through the

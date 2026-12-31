@@ -1,15 +1,15 @@
-//! The beta vocabulary of `domain/public.py` (v0.6.27 betas, GOAL-FALLBACK-DESIGN 2.4 and section 3) and of
-//! `domain/vocabulary.py` (NU11-13-DESIGN 1.3): hand-written.
+//! The beta vocabulary of `domain/public.py` (v0.6.27 betas) and of `domain/vocabulary.py`: hand-written.
 //!
 //! `vocab_gen.rs` stays what the v0.6.26 tag generates (`gen_tables.py --check`, `diffs_leaves_machine`); the words a
 //! beta adds join it here, and the functions below read both. Every word here is an intended difference from v0.6.26.
 //! The reasons are never written with the NULL plug (the standard edition): only P23's NOT_CONFIRMED makes one. The
-//! send's error word is core's second send route's, compiled off (`SECOND_ROUTE`) until MQR passes and the maintainer says yes.
+//! send's error word is core's second send route's, compiled off (`SECOND_ROUTE`) until it is measured against a real
+//! Codex.
 //!
 //! The take-back of #70's Goal channel follows the `SESSION_WITHDRAWALS` precedent (v0.6.16-beta.4): its shown reason
 //! `channel_not_taken` is new, and what is stored as the withdrawal's own word is `not_delivered_on_open` - a word every
 //! schema-5 reader knows, releasable and an undetermined wait - so a v0.6.26 reader after a downgrade settles the row
-//! the same way and never meets a word it refuses (D13: the schemas stay frozen).
+//! the same way and never meets a word it refuses (the schemas stay frozen).
 
 use crate::vocab::Node;
 use crate::vocab_gen::domain_public as tag;
@@ -30,7 +30,7 @@ pub mod domain_public {
     pub const UNDETERMINED_WAITS: &[&str] = &[CHANNEL_NOT_TAKEN];
 }
 
-/// The send's error word for an App Server add Codex refused before acting (-32600/-32601/-32602; NU11-13-DESIGN 1.3):
+/// The send's error word for an App Server add Codex refused before acting (-32600/-32601/-32602):
 /// `not_started`, written only by the second send route.
 pub const QUEUE_ADD_REFUSED: &str = "queue_add_refused";
 

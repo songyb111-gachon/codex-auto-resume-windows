@@ -1,4 +1,4 @@
-//! A stand-in for P6's host (`app\bin\CodexAutoResume.exe`) in the instfix proofs (tests/test_rust_instfix.py): a
+//! A stand-in for the host (`app\bin\CodexAutoResume.exe`) in the install proofs (tests/test_rust_instfix.py): a
 //! dev-only example, never shipped (rust_release.py names every shipped program), a Windows program (no console, no
 //! window). Started as the core starts the watcher - `--home <home> run` - it:
 //!

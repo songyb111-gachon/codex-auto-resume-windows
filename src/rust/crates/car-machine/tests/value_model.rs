@@ -1,4 +1,4 @@
-//! Seat R1's properties of the value model (RUSTIFY-DESIGN 3.3, car-machine row):
+//! Properties of the value model:
 //!
 //! * `Clone` and `==`, now walked with a list instead of the stack, answer what the derived ones answered: held to a
 //!   recursive copy of the derived rules over the generated corpus, its objects reversed, and the edges (NaN, -0.0,
@@ -17,7 +17,7 @@ use std::hash::{Hash, Hasher};
 
 use car_machine::json::{Int, Map, NULL, Options, Str, Value, to_string};
 
-/// The derived `PartialEq` the value model had before seat R1, written out: recursive, an object compared by
+/// The derived `PartialEq` the value model once had, written out: recursive, an object compared by
 /// IndexMap's rule (the same length, each key's value equal under the other's key), a float as an f64.
 fn derived_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {

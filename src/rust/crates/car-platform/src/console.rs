@@ -1,5 +1,5 @@
 //! The bytes .NET Framework's `Console.Error.WriteLine(text)` writes (gui/McpLauncher.cs, v0.6.26), for car-bin's MCP
-//! launcher (REVIEW-std N3): the text in `Console.OutputEncoding` - `Encoding.GetEncoding(GetConsoleOutputCP())`, the
+//! launcher: the text in `Console.OutputEncoding` - `Encoding.GetEncoding(GetConsoleOutputCP())`, the
 //! ANSI code page (`GetACP`) where the process has no console (code page 0 is `Encoding.Default`), UTF-8 without a byte
 //! order mark for 65001 - then the line end "\r\n". A character the code page lacks is what `WideCharToMultiByte`'s
 //! default (best-fit, else `?`) makes of it, as .NET's code-page encoder does.
@@ -49,7 +49,7 @@ pub fn error_line(text: &str) -> Vec<u8> {
 /// The state folder whose watcher an interrupt of this console stops ([`interrupts_stop`]).
 static INTERRUPTED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-/// An interrupt came (REVRACE F1's console note): kept, so [`interrupt_again`] signals it once more where the watcher's
+/// An interrupt came: kept, so [`interrupt_again`] signals it once more where the watcher's
 /// stop event did not exist yet when it came, or was reset as the watcher made it.
 static INTERRUPT_KEPT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -68,7 +68,7 @@ extern "system" fn interrupted(_kind: u32) -> windows::core::BOOL {
     })
 }
 
-/// A console control handler's answer around its `body` (D15): a panic in it is caught, as v0.6.26's callbacks did
+/// A console control handler's answer around its `body`: a panic in it is caught, as v0.6.26's callbacks did
 /// `except Exception: pass`, rather than reaching the `extern "system"` frame (an abort with no line). Always
 /// handled: this process goes on, and ends once the watcher it waits for has ended.
 fn handled(body: impl FnOnce()) -> windows::core::BOOL {
@@ -85,7 +85,7 @@ pub fn interrupt_again() {
 }
 
 /// Ctrl+C, Ctrl+Break or this console closing, while this process waits for the watcher of `state_dir` running in
-/// another (car-watcher cliengine's `run` handed to the host, seat guardfix): that watcher's stop event is signalled -
+/// another (car-watcher cliengine's `run` handed to the host): that watcher's stop event is signalled -
 /// it ends as on `stop`, as v0.6.26's console `run` ended on KeyboardInterrupt - and this process goes on until it has
 /// ended. Once per process; false where the handler could not be set.
 pub fn interrupts_stop(state_dir: &str) -> bool {
@@ -100,7 +100,7 @@ pub fn interrupts_stop(state_dir: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// REVRACE F1's console note: Ctrl+C before the watcher made its stop event (or before its reset) is signalled
+    /// Ctrl+C before the watcher made its stop event (or before its reset) is signalled
     /// again at the waiting console's next look. The state folder is this test's own name; no watcher runs.
     #[test]
     fn an_interrupt_before_the_watchers_stop_event_is_not_lost() {
@@ -115,7 +115,7 @@ mod tests {
         assert!(stop.wait(0.0), "the interrupt was lost");
     }
 
-    /// D15: a panic in the console control handler's body is caught and the interrupt is still told handled, rather
+    /// A panic in the console control handler's body is caught and the interrupt is still told handled, rather
     /// than aborting the waiting console at the `extern "system"` frame.
     #[test]
     fn a_panic_in_the_interrupt_handler_is_caught_and_told_handled() {

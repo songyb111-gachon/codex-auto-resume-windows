@@ -1,5 +1,5 @@
 //! A detached start inherits nothing but its three NUL streams, as `subprocess.Popen(..., close_fds=True,
-//! stdin/stdout/stderr=DEVNULL)` starts the watcher (seat instfix, review install2 B1).
+//! stdin/stdout/stderr=DEVNULL)` starts the watcher.
 //!
 //! A test binary of its own, and one test in it: the proof holds an inheritable pipe end, and a std `Command` start
 //! on another thread at that moment would inherit it too. The child is this binary again, in its `helper` role
@@ -164,7 +164,7 @@ fn a_detached_start_hands_down_only_its_three_nul_streams() {
             .unwrap()
             .id()
     }));
-    // The listed start (seat spawnfix), the same request: nothing but its three streams either.
+    // The listed start, the same request: nothing but its three streams either.
     assert!(!writer_left_with(|report| {
         SystemStarter
             .start_listed(

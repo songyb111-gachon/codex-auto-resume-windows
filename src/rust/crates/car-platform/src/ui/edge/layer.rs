@@ -1,5 +1,5 @@
 //! A picture Windows lays over the desktop by its alpha: the memory it is in, and handing it to a layered window
-//! (SoftWindowShape.cs `Reshape`, SurfaceLayers.cs; WINDOW-DESIGN.md 3.4).
+//! (SoftWindowShape.cs `Reshape`, SurfaceLayers.cs).
 
 use windows::Win32::Foundation::{COLORREF, HWND, POINT, SIZE};
 use windows::Win32::Graphics::Gdi::{

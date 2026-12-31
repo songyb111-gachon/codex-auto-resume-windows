@@ -1,4 +1,4 @@
-//! `courier/channels.py` (seat S7.3b): the four channels a notice is pushed on, what a push says, and Telegram's
+//! `courier/channels.py`: the four channels a notice is pushed on, what a push says, and Telegram's
 //! one-time pairing.
 //!
 //! What a push says ([`lines`]), in the person's language, at most three short lines: the event in words, then

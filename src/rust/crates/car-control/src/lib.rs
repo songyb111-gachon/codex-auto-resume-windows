@@ -1,4 +1,4 @@
-//! car-control: the layer every surface asks, and the bridge over it (PLAN 1.2 row 11; seat S5.1a).
+//! car-control: the layer every surface asks, and the bridge over it.
 //!
 //! The quiet half: the commands whose answer is read from the state, the settings, the store, Codex's files and
 //! the vocabulary, without the engine acting, the watcher running or a process starting.

@@ -1,4 +1,4 @@
-//! The Compatibility Registry's two views as `arming.py` asks for them (`_view_of`, `_live_view_of`), over S3.3's registry.
+//! The Compatibility Registry's two views as `arming.py` asks for them (`_view_of`, `_live_view_of`), over car-codex.
 //!
 //! `seam::Edges::default_view` and `default_live_view` are these two functions of the tag's `arming.py`:
 //!
@@ -7,7 +7,7 @@
 //! * `_live_view_of(paths)`: `compatio.live_view(paths, config.codex_home(), explicit=...)` - a fresh check of the Codex here,
 //!   written nowhere, the explicit engine being `settings["codex_exe"]` or else `CODEX_EXE` or none.
 //!
-//! [`CompatViews`] is those two over car-codex's `compat::views` (S3.3). A host that implements `Edges` delegates to it; any
+//! [`CompatViews`] is those two over car-codex's `compat::views`. A host that implements `Edges` delegates to it; any
 //! failure is `Unavailable`, as the tag's `except Exception` around each is (nothing more is said of why).
 
 use std::path::PathBuf;

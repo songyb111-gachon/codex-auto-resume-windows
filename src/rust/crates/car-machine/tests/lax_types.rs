@@ -1,11 +1,11 @@
-//! Seat R1's properties of `Lax`, `Fault` and the id newtypes (RUSTIFY-DESIGN 3.3, car-machine row):
+//! Properties of `Lax`, `Fault` and the id newtypes:
 //!
 //! * `Lax::<T>::decode(v).to_value()` is `v`, bit for bit and kind for kind, for every value of the float corpus and of
 //!   the generated value corpus, for every kind a field can be decoded as;
 //! * `Typed` exactly when the value is that kind (a `bool` is not an `int`, an `int` not a `float`, a lone surrogate
 //!   not a `String`, a near-miss word not a state);
 //! * a `Fault` keeps the class it was given, shows Python's last traceback line, and goes through `Raised` and the
-//!   D15 catcher (`caught::class_of`) with its class.
+//!   panic catcher (`caught::class_of`) with its class.
 
 #[path = "support/float_corpus.rs"]
 mod float_corpus;
@@ -213,7 +213,7 @@ fn a_fault_keeps_its_class_through_raised_and_the_catcher() {
         assert_eq!(Fault::from_class(class).class(), class);
         assert_eq!(Fault::from_class(class).to_string(), class);
         assert_eq!(fault.to_string(), format!("{class}: the text"));
-        // What a port panics with until its seat carries the fault in a Result: the catcher reads the same class.
+        // What a port panics with where it does not carry the fault in a Result: the catcher reads the same class.
         let raised = Raised {
             class: fault.class(),
             message: fault.message().to_owned(),

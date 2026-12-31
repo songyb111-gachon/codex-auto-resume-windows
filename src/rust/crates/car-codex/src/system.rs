@@ -3,7 +3,7 @@
 //! The reference reads the process list (`win/kernel.processes_named`), who holds a file open
 //! (`win/inventory.resource_users`), a live process's identity (`win/kernel.process_identity`), a file's Authenticode
 //! signer (`win/authenticode.signer`), its own environment, its own pid and the monotonic clock. [`Platform`] answers
-//! them from car-platform (D3: every Windows call is made there); a test or the differential harness answers them
+//! them from car-platform (every Windows call is made there); a test or the differential harness answers them
 //! from a stand-in, so a diff never reads this machine's processes or signatures.
 //!
 //! Rows, holders and identities are the dicts the reference passes around (`{"pid", "parent", "path", "created",
@@ -59,8 +59,8 @@ pub trait System: Send + Sync {
     /// for this account; an `AdapterError` or `OSError` where the package manager cannot answer. A stand-in names the
     /// folders of its own world, never this PC's (`tests/no_real_codex.py` `_guard_packages`).
     fn package_roots(&self, family: &str) -> Result<Vec<String>>;
-    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N1): [`System::package_roots`] with each package's identity name and
-    /// whether the Store installed it (not a developer-mode registration, not sideloaded) - what NU8's trust in the
+    /// v0.6.27 beta.2: [`System::package_roots`] with each package's identity name and
+    /// whether the Store installed it (not a developer-mode registration, not sideloaded) - what the trust in the
     /// app's signer rests on. Distinguish an older inventory without package data
     /// from an explicit empty list. Neither can establish a new path or signer.
     fn package_records(&self, _family: &str) -> Result<Vec<PackageRecord>> {
@@ -70,7 +70,7 @@ pub trait System: Send + Sync {
     fn open_manifest(&self, file: &str) -> std::io::Result<std::fs::File> {
         std::fs::File::open(file)
     }
-    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N2): who signed the file at `path` as a whole - the signing
+    /// v0.6.27 beta.2: who signed the file at `path` as a whole - the signing
     /// certificate's entire subject and the subjects of its chain to a root this PC trusts (car-platform
     /// `authenticode::signer_identity`) - with [`System::signer`]'s refusals. The default can read none (fail closed).
     fn signer_identity(&self, _path: &str) -> std::result::Result<String, Option<&'static str>> {
@@ -78,7 +78,7 @@ pub trait System: Send + Sync {
     }
 }
 
-/// v0.6.27 beta.2 (seat nufix, NUR-N1): one package of a family as the package manager knows it.
+/// v0.6.27 beta.2: one package of a family as the package manager knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageRecord {
     /// The package identity's name (`OpenAI.Codex` for the app).
@@ -280,7 +280,7 @@ impl System for Platform {
     }
 }
 
-/// car-policy's `Os` over car-platform, for the readers this half shares with S3.2 (`paths::newest_generation`).
+/// car-policy's `Os` over car-platform, for the readers both halves share (`paths::newest_generation`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PolicyOs;
 

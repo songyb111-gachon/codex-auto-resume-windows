@@ -1,4 +1,4 @@
-//! `courier/feed.py` (seat S7.3b): OpenAI's status page, read once and reduced to two words and a count (status_feed).
+//! `courier/feed.py`: OpenAI's status page, read once and reduced to two words and a count (status_feed).
 //!
 //! One GET of [`SUMMARY_URL`], read as Statuspage's v2 summary: `status.indicator` (none -> operational, minor ->
 //! degraded, major or critical -> outage), the first component whose name starts with "Codex", and how many incidents

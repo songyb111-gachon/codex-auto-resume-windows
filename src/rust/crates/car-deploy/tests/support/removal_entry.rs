@@ -1,5 +1,5 @@
 use super::*;
-use car_platform::registry::{FakeRegistry, Root, TYPE_SZ};
+use car_platform::registry::{FakeRegistry, Root, TYPE_SZ, Value};
 
 #[test]
 fn historical_and_current_commands_require_this_location_and_this_script() {
@@ -45,8 +45,8 @@ fn historical_and_current_commands_require_this_location_and_this_script() {
                 ("QuietUninstallString", Value::Str(silent.clone()), TYPE_SZ),
             ],
         );
-        let values = addremove::read(&registry, "standard").unwrap().unwrap();
-        if ours(&values, &scratch) != expected {
+        let entry = written(&registry, &key).unwrap().unwrap();
+        if entry.ours(&scratch) != expected {
             wrong.push((command, silent.clone(), expected));
         }
     }

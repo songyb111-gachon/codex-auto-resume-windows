@@ -1,4 +1,4 @@
-//! v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6): the rate-limit snapshot before a failed turn whose error tag this
+//! v0.6.27 beta: the rate-limit snapshot before a failed turn whose error tag this
 //! version does not know (`LocalSource::failure_snapshot`, `rollout::failure_scan`), read the way v0.6.26 reads a
 //! usage limit's reset hint - and that hint itself unchanged. A home is a scratch folder of this process's own, removed
 //! at the end; nothing else of the machine is read.

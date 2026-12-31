@@ -1,4 +1,4 @@
-//! car-store's `Store` as car-engine and car-scheduler hold it (moved here from car-harness by S6.2b2: the product's
+//! car-store's `Store` as car-engine and car-scheduler hold it (moved here from car-harness: the product's
 //! engine is built over it now, and the harness re-exports it).
 
 use std::rc::Rc;

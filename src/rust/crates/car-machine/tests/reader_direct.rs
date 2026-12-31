@@ -1,4 +1,4 @@
-//! Seat R1's reader reads straight into `Value`; the reader before it parsed into serde_json's `Value` and converted
+//! The reader reads straight into `Value`; the reader before it parsed into serde_json's `Value` and converted
 //! that. This holds the two to the same answer - the value (kinds, float bits, key order), or the same error with the
 //! same words - over the generated corpus written every way the product writes, and over the edges: a key given twice,
 //! an integer past the digit limit where a later key replaces it, serde_json's private number key written by hand,
@@ -13,7 +13,7 @@ use car_machine::json::{
     Int, MAX_INT_DIGITS, Map, Options, ReadError, Str, Value, from_slice, from_str, to_string,
 };
 
-/// The reader as it was before seat R1 (json/read.rs at c1344341e), word for word.
+/// The reader as it was before (json/read.rs at c1344341e), word for word.
 fn old_from_str(text: &str) -> Result<Value, ReadError> {
     let parsed: serde_json::Value = serde_json::from_str(text).map_err(ReadError::Syntax)?;
     old_convert(parsed)

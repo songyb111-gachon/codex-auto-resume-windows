@@ -9,8 +9,8 @@ use std::thread::ThreadId;
 /// As CPython's, it is let go while its thread waits for something outside the runtime that another thread of the
 /// runtime may be what it waits for: SQLite's busy wait on the advanced state and the state's own lock
 /// ([`outside_the_gil`]; `sqlite3` lets the GIL go around every statement, and a `threading.RLock` acquire waits
-/// without it). REVIEW-adv F1: held there, a claim of core's waited SQLite's whole busy time behind another thread's
-/// state write, which then failed. Seat advgil (AUDIT-LEFT W2): also while car-adv's own I/O helpers wait on Codex, a
+/// without it). Held there, a claim of core's waited SQLite's whole busy time behind another thread's
+/// state write, which then failed. Also while car-adv's own I/O helpers wait on Codex, a
 /// pipe, a child or the network (the app-server session's reads and writes, a courier request, `communicate`, the
 /// local API's close), as CPython's socket and pipe reads and `subprocess` waits let it go - a second capability's
 /// hook no longer waits out the first one's request.
