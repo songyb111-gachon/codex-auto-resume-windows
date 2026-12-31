@@ -5,13 +5,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// `sql` written again and again by another program while `body` runs.
 fn beside(made: &Made, sql: &str, body: impl FnOnce()) {
     let over = AtomicBool::new(false);
+    let other = crate::answers::open(made);
     std::thread::scope(|scope| {
-        scope.spawn(|| {
-            let other = crate::answers::open(made);
+        let stop = &over;
+        scope.spawn(move || {
             other
                 .busy_timeout(std::time::Duration::from_secs(5))
                 .unwrap();
-            while !over.load(Ordering::Relaxed) {
+            while !stop.load(Ordering::Relaxed) {
                 let _ = other.execute_batch(sql);
             }
         });

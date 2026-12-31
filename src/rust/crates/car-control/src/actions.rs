@@ -93,8 +93,6 @@ enum UsageCheck {
     /// No recovery here reads usage on a click.
     NotWanted,
     Not(NotChecked),
-    /// Every question already stands.
-    Held,
     Asked,
     /// Asked, but no watcher runs to answer.
     NotRunning,
@@ -107,7 +105,6 @@ impl UsageCheck {
         Value::from(match self {
             UsageCheck::NotWanted => return Value::Null,
             UsageCheck::Not(why) => why.word(),
-            UsageCheck::Held => "held",
             UsageCheck::Asked => "asked",
             UsageCheck::NotRunning => "not_running",
             UsageCheck::NotWritten => "not_written",
@@ -320,19 +317,19 @@ impl Control {
                  every safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, Some(at)) if reset >= at => {
+            (UsageCheck::NotWanted, Some(at)) if reset >= at => {
                 "the usage reset is at a later time; the watcher checks then, and every safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, Some(_)) => {
+            (UsageCheck::NotWanted, Some(_)) => {
                 "it is postponed to a later time, which this does not shorten; the watcher checks then, and every \
                  safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, None) if woke => {
+            (UsageCheck::NotWanted, None) if woke => {
                 "checking now; every safety check still applies".to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, None) => {
+            (UsageCheck::NotWanted, None) => {
                 "the watcher checks at its next poll; every safety check still applies".to_owned()
             }
         };
