@@ -296,10 +296,10 @@ fn opened(
     if body.is_some_and(|body| body.len() > MAX_BODY) {
         return Err(FaultKind::InvalidValue.into());
     }
-    // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go:
+    // The request and its reply are waited for with the runtime's turn let go:
     // a capability's push never holds another capability's hook behind the network.
     let request = made(url, body, headers, method, timeout);
-    match car_adv_machine::outside_the_gil(|| opener.open(&request, most)) {
+    match car_adv_machine::without_runtime_turns(|| opener.open(&request, most)) {
         Ok(answer) => Ok(answer),
         Err(Fault::Status(code)) => {
             let status = code.unwrap_or(0);

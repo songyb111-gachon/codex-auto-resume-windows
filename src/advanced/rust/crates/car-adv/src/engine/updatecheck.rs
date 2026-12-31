@@ -286,9 +286,9 @@ pub(crate) struct ReadBack {
 impl Late {
     /// `communicate(timeout=seconds)` again (or the first time): both pipes read with the time left - stdout, then
     /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
-    /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
+    /// for with the runtime's turn let go.
     pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
-        car_adv_machine::outside_the_gil(move || self.waited(seconds))
+        car_adv_machine::without_runtime_turns(move || self.waited(seconds))
     }
 
     fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {

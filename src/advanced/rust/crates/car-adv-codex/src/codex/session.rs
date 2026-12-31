@@ -426,7 +426,7 @@ impl Session {
         let mut initialized = Map::new();
         initialized.insert("method".into(), "initialized".into());
         let initialized = Value::Object(initialized);
-        car_adv_machine::outside_the_gil(|| self.input.write(&initialized, self.patience))
+        car_adv_machine::without_runtime_turns(|| self.input.write(&initialized, self.patience))
     }
 
     /// `declined_count()`: how many requests were answered with their refusal so far.
@@ -459,20 +459,20 @@ impl Session {
             return Err(unavailable);
         };
         let wanted = Value::from(sequence);
-        // Each answer waited for outside the runtime's Gil, as `queue.get(timeout=...)` waits with the GIL let go (seat
-        // advgil); what is done with it after is the runtime's again.
+        // Each answer is waited for with the runtime's turn let go; what is done with it after is the runtime's again.
         while Instant::now() < deadline {
             let left = deadline
                 .saturating_duration_since(Instant::now())
                 .max(Duration::from_millis(10));
-            let response = match car_adv_machine::outside_the_gil(|| answers.recv_timeout(left)) {
-                Ok(response) => response,
-                Err(RecvTimeoutError::Timeout) => return Err(unavailable),
-                // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
-                // line nested too deep) answers protocol_unavailable at once - the reference's queue.get waited its whole
-                // time for nothing, on this call and every later one. A real timeout still waits.
-                Err(RecvTimeoutError::Disconnected) => return Err(unavailable),
-            };
+            let response =
+                match car_adv_machine::without_runtime_turns(|| answers.recv_timeout(left)) {
+                    Ok(response) => response,
+                    Err(RecvTimeoutError::Timeout) => return Err(unavailable),
+                    // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
+                    // line nested too deep) answers protocol_unavailable at once - the reference's queue.get waited its whole
+                    // time for nothing, on this call and every later one. A real timeout still waits.
+                    Err(RecvTimeoutError::Disconnected) => return Err(unavailable),
+                };
             if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &wanted) {
                 continue;
             }
@@ -517,7 +517,7 @@ impl Session {
         self.input.close();
         let stuck = self.input.stuck();
         let reader = self.reader.take();
-        car_adv_machine::outside_the_gil(move || {
+        car_adv_machine::without_runtime_turns(move || {
             if stuck {
                 let _ = process.kill(); // it cannot be told that nothing more comes, nor read what waits
             }
@@ -535,9 +535,9 @@ impl Session {
 impl Channel for Session {
     /// `__enter__`: the engine checked, the server started, `initialize` answered for this home, `initialized` said.
     fn enter(&mut self) -> Result<(), SessionError> {
-        // Codex's version asked and its server started outside the runtime's Gil, as `subprocess` runs them (seat advgil).
-        car_adv_machine::outside_the_gil(|| self.backend.compatible())?;
-        car_adv_machine::outside_the_gil(|| self.start())?;
+        // Codex's version asked and its server started with the runtime's turn let go.
+        car_adv_machine::without_runtime_turns(|| self.backend.compatible())?;
+        car_adv_machine::without_runtime_turns(|| self.start())?;
         match self.hello() {
             Ok(()) => Ok(()),
             Err(error) => {
@@ -574,7 +574,7 @@ impl Channel for Session {
         request.insert(Str::from("method"), Value::from(method));
         request.insert(Str::from("params"), params);
         let request = Value::Object(request);
-        car_adv_machine::outside_the_gil(|| self.input.write(&request, self.patience))
+        car_adv_machine::without_runtime_turns(|| self.input.write(&request, self.patience))
             .map_err(|_| SessionError::Adapter("protocol_unavailable"))?;
         Ok(sequence)
     }
