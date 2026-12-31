@@ -8,7 +8,8 @@
 use car_machine::domain::ids;
 use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::lax::Fault;
+use car_machine::pyval;
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, gate};
 use car_policy::plug::{Alternative, Answer, DeliveryDecision, Point, answers::UnloadedAnswer};
 
@@ -17,7 +18,7 @@ use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, get, row, text_of, truthy, with};
 use crate::rec::{columns, state_of};
 use crate::seam::{Claim, Correlate, LaunchGuard};
-use crate::{Engine, RecordState, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// Where P16 is asked: a conversation the running app does not hold, and one nothing holds while the app is not
 /// running (Backend.holder's word for it). OURS: an app server this process started and holds.
@@ -43,7 +44,7 @@ impl Engine {
         row: &Row,
         thread: &str,
         vector: &mut Vector,
-    ) -> Py<(Value, Option<Route>, Value)> {
+    ) -> Res<(Value, Option<Route>, Value)> {
         let (app, proven) = self.backend.app_with_writer(thread)?;
         if !truthy(&app) {
             return Ok((app, self.unheld(row, vector)?, Value::from("notLoaded")));
@@ -67,7 +68,7 @@ impl Engine {
         thread_id: &str,
         app: &Value,
         route: Option<&Route>,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         if matches!(app, Value::Null) {
             return Ok(self.unheld_now(thread_id, false));
         }
@@ -121,7 +122,7 @@ impl Engine {
     }
 
     /// `_unheld(row, vector)`: P16 with the Codex app closed - asked only where the plug wants P16 at all.
-    fn unheld(&mut self, row: &Row, vector: &mut Vector) -> Py<Option<Route>> {
+    fn unheld(&mut self, row: &Row, vector: &mut Vector) -> Res<Option<Route>> {
         if !self.home_key.is_empty()
             || vector.or_unknown("consent").0 != PASS
             || !self.plug.wants(Point::Unloaded)
@@ -151,7 +152,7 @@ impl Engine {
 
     /// `_unheld_now(thread_id, ours)`: whether the Codex app is still not running and nothing holds `thread_id`.
     pub(crate) fn unheld_now(&self, thread_id: &str, ours: bool) -> bool {
-        let look = || -> Py<bool> {
+        let look = || -> Res<bool> {
             if !matches!(self.backend.app_for_thread(thread_id)?, Value::Null) {
                 return Ok(false);
             }
@@ -162,10 +163,11 @@ impl Engine {
     }
 
     /// `_holder(thread_id)`: Backend.holder's word, "unknown" from a backend with no such call.
-    fn holder(&self, thread_id: &str) -> Py<Value> {
+    fn holder(&self, thread_id: &str) -> Res<Value> {
         self.backend
             .holder(thread_id)
             .unwrap_or_else(|| Ok(Value::from("unknown")))
+            .map_err(Into::into)
     }
 
     /// `_resume_unloaded(current, vector, limits, route, app, relaxed, forced, words)`: carry out the route the plug
@@ -182,7 +184,7 @@ impl Engine {
         forced: bool,
         words: Option<Words>,
         unlock: impl FnOnce(),
-    ) -> Py<()> {
+    ) -> Res<()> {
         let Some(Route::Plugged { route, .. }) = route else {
             return Ok(());
         };
@@ -241,7 +243,7 @@ impl Engine {
         unlock();
         let response = {
             let guard = crate::launches::SubmissionGuard::new(self, key.to_owned(), &claim, None);
-            let authorized = || -> Py<bool> {
+            let authorized = || -> Res<bool> {
                 Ok(guard.prepared()
                     && (self.home_lock)()?
                     && guard.enter(&mut Value::Bool)? == Value::Bool(true))
@@ -249,7 +251,7 @@ impl Engine {
             let still_unloaded = || -> bool {
                 // Consent again, as the launch guard asks it: a Cancel, Pause or observe-only set while the route's
                 // session started stops it here, before anything changes in Codex.
-                let look = || -> Py<bool> {
+                let look = || -> Res<bool> {
                     if matches!(app, Value::Null) {
                         return Ok(self.unheld_now(thread_id, true));
                     }
@@ -273,7 +275,7 @@ impl Engine {
                 if !authorized()? {
                     return Ok(crate::plugrecords::refused_launch());
                 }
-                Ok::<Value, &'static str>(route.resume(
+                Ok::<Value, Fault>(route.resume(
                     thread_id,
                     Some(&still_unloaded),
                     handed.as_ref(),
@@ -303,7 +305,7 @@ impl Engine {
 
     /// `_silent(row, yields)`: P15 for a route that takes words - SILENT is no words at all, the turn proven by the
     /// client id core derives, written into the record before the claim.
-    fn silent(&mut self, row: &Row, yields: bool) -> Py<bool> {
+    fn silent(&mut self, row: &Row, yields: bool) -> Res<bool> {
         let record = columns(row);
         let key = record.id().or_empty();
         let derived = ids::continuation_client_id(key);
@@ -338,7 +340,7 @@ impl Engine {
 
     /// `_silent_proven(row, turn_id)`: a turn started with no words keeps no client id on any item: the turn id the
     /// route's turn/start returned is its proof, correlated at once.
-    fn silent_proven(&mut self, row: &Row, turn_id: &str) -> Py<bool> {
+    fn silent_proven(&mut self, row: &Row, turn_id: &str) -> Res<bool> {
         let record = columns(row);
         let key = record.id().or_empty();
         let derived = ids::continuation_client_id(key);
@@ -364,7 +366,7 @@ impl Engine {
     }
 
     /// `_after_resume(row, response)`: what came of a route (P16).
-    fn after_resume(&mut self, row: &Row, claim: &Row, response: &Map) -> Py<()> {
+    fn after_resume(&mut self, row: &Row, claim: &Row, response: &Map) -> Res<()> {
         let (key, thread) = (columns(row).id(), columns(row).thread_id());
         let (key, thread) = (key.or_empty(), thread.or_empty());
         // The route's own answer: a word that is no text is an outcome nobody knows.

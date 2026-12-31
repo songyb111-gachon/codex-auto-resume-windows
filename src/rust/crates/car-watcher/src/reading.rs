@@ -233,7 +233,9 @@ impl RescanEngine for Reading {
         Ok(self.engine.fresh_throughout(text(thread)?, now))
     }
     fn valid_interruption(&mut self, row: &Map) -> Res<bool> {
-        self.engine.valid_interruption(row).map_err(py)
+        self.engine
+            .valid_interruption(row)
+            .map_err(|fault| py(fault.class()))
     }
     fn rescan_evidence(&mut self, thread: &Value, turn_id: &Value) -> Res<Value> {
         let thread = text(thread)?;

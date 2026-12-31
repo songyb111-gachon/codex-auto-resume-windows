@@ -15,8 +15,7 @@ use crate::RecordState;
 use car_machine::domain::ids;
 use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
-use car_machine::lax::FaultKind;
-use car_machine::pyval::Py;
+use car_machine::lax::{Fault, FaultKind};
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::plug::{Alternative, Answer};
@@ -24,7 +23,7 @@ use car_policy::plug::{Alternative, Answer};
 use crate::options::{LimitsMap, backoff_delay};
 use crate::py::{self, WRONG_KIND, get, row, with};
 use crate::rec::{columns, state_of};
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// (target, reason, delay) to give a claim back.
 pub type Problem = (String, String, f64);
@@ -53,7 +52,7 @@ impl Engine {
         rec: &crate::Rec,
         channel: bool,
         resend: bool,
-    ) -> Py<Option<Option<String>>> {
+    ) -> Res<Option<Option<String>>> {
         let row = rec.row();
         let answer = self.plug.delivery(rec.whole());
         let key = rec.key();
@@ -101,7 +100,7 @@ impl Engine {
         current: &Row,
         forced: bool,
         at: f64,
-    ) -> Py<(Row, Option<Problem>)> {
+    ) -> Res<(Row, Option<Problem>)> {
         let back = Some((
             "waiting_retry".into(),
             "released_before_send".into(),
@@ -123,7 +122,7 @@ impl Engine {
         self.source.discard_snapshot(thread);
         self.source.begin_last_look();
         let problem = match self.presend_problem_replaced.as_mut() {
-            Some(replaced) => replaced(Some(&claim), forced),
+            Some(replaced) => replaced(Some(&claim), forced).map_err(Fault::from),
             None => self.presend_problem(Some(&claim), forced),
         }
         .unwrap_or(back);
@@ -132,7 +131,7 @@ impl Engine {
 
     /// `presend_problem(claim, forced)`: the last look before the queue process starts. (target, reason, delay) to
     /// give the claim back, or None to send. A person's Send now is not stopped by a postponement, which it passed.
-    pub fn presend_problem(&mut self, claim: Option<&Row>, forced: bool) -> Py<Option<Problem>> {
+    pub fn presend_problem(&mut self, claim: Option<&Row>, forced: bool) -> Res<Option<Problem>> {
         let poll = self.options.state_poll_seconds;
         let back = |target: &str, reason: &str, delay: f64| {
             Ok(Some((target.to_owned(), reason.to_owned(), delay)))
@@ -198,7 +197,7 @@ impl Engine {
             return (message, false);
         };
         let words = Value::Str(words);
-        let taken = (|| -> Py<Option<String>> {
+        let taken = (|| -> Res<Option<String>> {
             continuation::validate_custom(&words).map_err(|_| "PromptError")?;
             let values = Value::Object(with(
                 self.policy_map(),
@@ -240,7 +239,7 @@ impl Engine {
         claim: &Row,
         problem: Problem,
         resend: bool,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let (target, why, delay) = problem;
         let (target, why) = if resend {
             ("submission_unknown", "released_before_send")
@@ -281,7 +280,7 @@ impl Engine {
         message: String,
         marker_free: bool,
         resend: bool,
-    ) -> Py<Option<String>> {
+    ) -> Res<Option<String>> {
         let words = if marker_free {
             message
         } else {
@@ -289,7 +288,7 @@ impl Engine {
         };
         if self.source.queue_fingerprints() {
             let key = columns(claim).id().or_empty();
-            let bind = || -> Py<()> {
+            let bind = || -> Res<()> {
                 // A session may have bound its owner since the claim.
                 let current = self.store.get(key)?.ok_or("ValueError")?;
                 let gates = columns(&current).gate_eval().as_str();
@@ -305,7 +304,8 @@ impl Engine {
                     None,
                     None,
                     0,
-                )
+                )?;
+                Ok(())
             };
             if bind().is_err() {
                 self.after_send(
@@ -325,11 +325,11 @@ impl Engine {
 
     // A local refusal proves non-launch even if reads are now blocked.
     // The refund checks the original stamp and cancellation atomically.
-    pub(crate) fn settlement_row(&self, key: &str, claim: &Row, response: &Map) -> Py<Row> {
+    pub(crate) fn settlement_row(&self, key: &str, claim: &Row, response: &Map) -> Res<Row> {
         if Receipt::of(response).refused_here() {
             return Ok(claim.clone());
         }
-        self.store.get(key)?.ok_or(WRONG_KIND)
+        Ok(self.store.get(key)?.ok_or(WRONG_KIND)?)
     }
 
     /// `_after_send(row, response, resend)`: what came of a send.
@@ -339,7 +339,7 @@ impl Engine {
         claim: &Row,
         response: &Map,
         resend: bool,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let (key, thread) = (columns(row).id(), columns(row).thread_id());
         let (key, thread) = (key.or_empty(), thread.or_empty());
         let receipt = Receipt::of(response);
@@ -415,7 +415,7 @@ impl Engine {
                 Ok(count) => count
                     .checked_add(1)
                     .map(Value::from)
-                    .ok_or(FaultKind::NumberOverflow.class()),
+                    .ok_or_else(|| FaultKind::NumberOverflow.class().into()),
                 Err(odd) => py::plus_one(odd),
             }?;
             let count = py::int_of(&retry)?;

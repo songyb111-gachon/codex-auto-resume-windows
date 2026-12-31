@@ -10,7 +10,6 @@ use car_machine::domain::public::hold_for_tier;
 use car_machine::domain::record::Field;
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::Decode;
-use car_machine::pyval::Py;
 use car_policy::classify::gates::{Limits, OBSERVE_ONLY};
 use car_policy::classify::{ladder, projects, quiet};
 use car_policy::settings::keys::{self, SettingKey};
@@ -18,7 +17,7 @@ use car_policy::settings::{self as policy, managed};
 
 use crate::py::{self, get, truthy};
 use crate::rec::columns;
-use crate::{Engine, Row, Session, SessionSettings};
+use crate::{Engine, Res, Row, Session, SessionSettings};
 
 /// Bounded exponential backoff for proven "queue process never started" failures.
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
@@ -369,7 +368,7 @@ impl Engine {
     }
 
     /// `quiet_until(now)`: the end of the quiet hours `now` falls in, or None.
-    pub fn quiet_until(&self, now: f64) -> Py<Option<f64>> {
+    pub fn quiet_until(&self, now: f64) -> Res<Option<f64>> {
         let now = Value::Float(now);
         let mut until = quiet::quiet_until(&now, &self.policy(), self.local.as_ref())?;
         for source in &self.more_quiet {
@@ -401,7 +400,7 @@ impl Engine {
     /// The seconds between `from` and `to` that lie outside quiet hours, as the quiet hours are set now, counted no
     /// further than `most`. A window starts and ends on a minute, so the time outside one is walked a minute at a time
     /// and the time inside one in a single step: a day outside is 1,440 looks at most, however long ago `from` is.
-    pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Py<f64> {
+    pub(crate) fn open_seconds(&self, from: f64, to: f64, most: f64) -> Res<f64> {
         let values = self.policy();
         let sources: Vec<&Value> = std::iter::once(values.as_ref())
             .chain(&self.more_quiet)
@@ -430,20 +429,20 @@ impl Engine {
     }
 
     /// `errand_held()`: what holds back the one write of P8's errand beyond the store's guard.
-    pub fn errand_held(&self) -> Py<bool> {
+    pub fn errand_held(&self) -> Res<bool> {
         Ok(self.managed.disable_auto_resume
             || self.observes_only()
             || self.quiet_until(self.now())?.is_some())
     }
 
     /// `tier(thread_id)`: the tier a conversation has: its own, or the default's.
-    pub fn tier(&self, thread_id: &str) -> Py<Value> {
+    pub fn tier(&self, thread_id: &str) -> Res<Value> {
         let own = self.store.thread_tier(thread_id)?;
         Ok(policy::tier_of(&self.policy(), &own))
     }
 
     /// `allowed(row)`: consent, as the last look before a send asks it again.
-    pub fn allowed(&self, row: &Row) -> Py<bool> {
+    pub fn allowed(&self, row: &Row) -> Res<bool> {
         let folder = if self.home_key.is_empty() {
             &self.default_home_key
         } else {
@@ -453,12 +452,11 @@ impl Engine {
             && (columns(row).home_key().as_str() != Some(self.home_key.as_str())
                 || !self
                     .store
-                    .owns_record(columns(row).id().or_empty(), folder)
-                    .map_err(|error| error.class())?)
+                    .owns_record(columns(row).id().or_empty(), folder)?)
         {
             return Ok(false);
         }
-        let settings = self.store.try_session().map_err(|error| error.class())?;
+        let settings = self.store.try_session()?;
         let record = columns(row);
         Ok(settings.enabled().coerced()
             && self.store.thread_enabled(record.thread_id().or_empty())?
@@ -509,7 +507,7 @@ impl Engine {
     }
 
     /// `admission(thread_id, now)`: the hold an interruption of this conversation is detected with (v0.6.11).
-    pub fn admission(&mut self, thread_id: &str, now: f64) -> Py<Value> {
+    pub fn admission(&mut self, thread_id: &str, now: f64) -> Res<Value> {
         let values = self.policy();
         let taken_up = keys::new_conversation_policy().lookup(self.policy_map());
         if taken_up.and_then(py::text) == Some(keys::NewConversation::NotifyOnly.as_str()) {
