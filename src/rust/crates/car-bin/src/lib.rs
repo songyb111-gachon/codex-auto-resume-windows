@@ -39,6 +39,7 @@ pub mod left;
 pub mod parsers_gen;
 pub mod questions;
 pub mod roles;
+pub mod script;
 pub mod seam;
 pub mod setup;
 pub mod uris;
@@ -241,6 +242,8 @@ pub type Installs = fn(&deploy::Call, &mut dyn FnMut(&str)) -> i32;
 #[derive(Clone, Copy)]
 pub struct Own {
     pub install: Installs,
+    /// The same for the archive's script ([`script`]): the event it waits for, and every line with its stream.
+    pub script: script::Installs,
     /// Without one the archive's core is started and asked.
     pub asks: Option<deploy::Asks>,
 }
@@ -273,6 +276,7 @@ pub fn setup_main(edition: &str, words: &[String]) -> i32 {
         words,
         Own {
             install: installs,
+            script: script::installs,
             asks: Some(questions::answer),
         },
     )
@@ -308,6 +312,9 @@ pub fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<Stri
 }
 
 fn setup(edition: &str, words: &[String], own: Own) -> i32 {
+    if let Some(switches) = script::asked(words) {
+        return script::run(switches, own);
+    }
     let handover = match parse_setup(words) {
         Ok(handover) => handover,
         Err(_) => return USAGE,
@@ -587,6 +594,7 @@ mod tests {
 
     const OWN: Own = Own {
         install: installs,
+        script: script::installs,
         asks: None,
     };
 

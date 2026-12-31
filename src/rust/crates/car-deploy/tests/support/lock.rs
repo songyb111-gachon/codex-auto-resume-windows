@@ -139,3 +139,39 @@ fn an_abandoned_thread_cannot_skip_the_recheck() {
         });
     });
 }
+
+/// The script of an older version's Install another version holds the lock on its own thread, waits for the event and
+/// lets go. The lock comes here before anybody who only looks, and goes back to the script at the end.
+#[test]
+fn a_lock_that_is_let_go_for_the_event_is_taken_and_one_that_is_kept_is_busy() {
+    let id = std::process::id();
+    let mutex = Installer::scratch(&format!(r"Local\car-deploy-test-let-{id}"));
+
+    let mut event = car_platform::sync::DemoEvent::new(&format!("car-deploy-let-{id}")).unwrap();
+    let name = event.name.clone();
+    event.enter().unwrap();
+    let raised = || {
+        let until = Instant::now() + Duration::from_secs(10);
+        while !event.taken() {
+            assert!(Instant::now() < until, "nothing said that it waits");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    drop(mutex.let_in(&name).expect("nobody holds it"));
+    raised();
+    for keeps in [false, true] {
+        let held = mutex.enter(|_| Ok(())).unwrap();
+        std::thread::scope(|scope| {
+            let let_in = scope.spawn(|| {
+                let taken = mutex.let_in(&name);
+                taken.is_some() && mutex.enter(|_| Ok(())).is_ok()
+            });
+            raised();
+            let kept = keeps.then_some(held);
+            assert_eq!(let_in.join().unwrap(), !keeps);
+            drop(kept);
+        });
+        // The script takes it back on its own thread.
+        let _back = mutex.enter(|_| Ok(())).unwrap();
+    }
+}

@@ -42,6 +42,19 @@ pub fn contained(installer: &Installer, call: &Call, said: &mut dyn FnMut(&Line)
     contained_by(installer, call, asks, said)
 }
 
+/// [`contained_by`] for the archive's script, which waits for `event` before it lets go of a lock its own thread holds
+/// ([`Installer::let_in`]).
+pub fn handed(
+    installer: &Installer,
+    call: &Call,
+    asks: Option<Asks>,
+    event: &str,
+    said: &mut dyn FnMut(&Line),
+) -> i32 {
+    let _held = installer.let_in(event);
+    contained_by(installer, call, asks, said)
+}
+
 /// [`contained`], and who answers for the archive's core.
 pub fn contained_by(
     installer: &Installer,

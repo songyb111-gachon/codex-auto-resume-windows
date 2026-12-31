@@ -6,7 +6,7 @@
 //! - otherwise it is the `install\install.ps1` of that archive, a stand-in the test wrote, in Windows PowerShell.
 #![windows_subsystem = "windows"]
 
-use car_bin::deploy::{Asks, Call, Installer, contained_by};
+use car_bin::deploy::{Asks, Call, Installer, Line, contained_by, handed};
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -24,6 +24,16 @@ fn installs(call: &Call, said: &mut dyn FnMut(&str)) -> i32 {
             })
         }
         _ => stand_in(call, said).unwrap_or(car_bin::FAILED),
+    }
+}
+
+/// For an archive's own script there is no stand-in: the script is the one that starts this.
+fn scripted(call: &Call, event: &str, said: &mut dyn FnMut(&Line)) -> i32 {
+    match std::env::var(LOCK) {
+        Ok(lock) if lock.starts_with("Local\\car-double-") => {
+            handed(&Installer::apart(&lock), call, asks(), event, said)
+        }
+        _ => car_bin::FAILED,
     }
 }
 
@@ -66,6 +76,7 @@ fn setup() -> i32 {
     let edition = std::env::var(EDITION).unwrap_or_else(|_| "standard".into());
     let own = car_bin::Own {
         install: installs,
+        script: scripted,
         asks: asks(),
     };
     car_bin::setup_by(&edition, &car_bin::arguments(), own)

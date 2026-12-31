@@ -144,7 +144,7 @@ pub fn held_elsewhere(name: &str) -> Option<bool> {
 }
 
 /// `SetEvent` on an event opened for modify only: false when no watcher currently holds it.
-fn signal_named(name: &str) -> bool {
+pub fn signal_named(name: &str) -> bool {
     let wide_name = wide(name);
     let Some(handle) = win::open_event(EVENT_MODIFY_STATE, false, &wide_name)
         .ok()
@@ -480,8 +480,14 @@ impl KeptMutex {
 
     /// `take()`: taken on the calling thread without waiting; whether the holder before let it go by dying.
     pub fn take(&self) -> Result<bool, Busy> {
+        self.take_within(0.)
+    }
+
+    /// [`take`](Self::take), waiting in the queue for it. Windows gives a mutex that is let go to who waits first, so
+    /// nobody who only looks gets in between.
+    pub fn take_within(&self, seconds: f64) -> Result<bool, Busy> {
         let handle = self.handle()?;
-        let result = win::wait(handle, 0);
+        let result = win::wait(handle, millis(seconds));
         if result != WAIT_OBJECT_0 && result != WAIT_ABANDONED {
             return Err(Busy);
         }
