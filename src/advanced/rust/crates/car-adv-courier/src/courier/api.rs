@@ -394,6 +394,10 @@ fn handle(
                 return None;
             }
             body = taken;
+            // a body can take its whole deadline to come: what was turned off meanwhile is not done
+            if !service.actions_on() {
+                return done(refuse(403, "not_on", Vec::new()));
+            }
         }
     }
     let answered = (|| -> Result<Answer, Failed> {

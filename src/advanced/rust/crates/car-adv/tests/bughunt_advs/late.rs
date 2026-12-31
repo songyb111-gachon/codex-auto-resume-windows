@@ -292,6 +292,55 @@ fn a_task_that_had_already_ended_is_not_called_cancelled() {
     );
 }
 
+/// The actions' switch reads as on once: at the headers, and no more when the body has come.
+#[test]
+fn an_action_turned_off_while_its_body_comes_is_refused() {
+    let home = Arc::new(Home::new("body"));
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    secrets
+        .write(api::API, &"token".into(), &"example-token".into())
+        .unwrap();
+    let core = Core::with(&["first"]);
+    let listed = car_adv_courier::courier::remote::snapshot(&core.pending_rows().unwrap());
+    let body = format!(r#"{{"snapshot":"{listed}"}}"#);
+    for (path, on, status, done) in [
+        ("/cancel/1", 9, "200", "cancel first"),
+        ("/cancel/1", 1, "403", ""),
+        ("/pause", 9, "200", "enabled False"),
+        ("/pause", 1, "403", ""),
+    ] {
+        let service = api::Service {
+            runtime: Open::new(&home, on),
+            port: 0,
+            lan: false,
+            layer: core.clone(),
+            backend: vault.clone(),
+            clock: Arc::new(|| NOW as f64),
+            page: Arc::new(|| Err(())),
+            replaced: None,
+        };
+        let mut server = api::start_on(service, api::LOOPBACK, 0).unwrap();
+        let port = server.port;
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", port as u16)).unwrap();
+        let length = body.len();
+        write!(
+            stream,
+            "POST {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer example-token\r\n\
+             Content-Length: {length}\r\n\r\n{body}"
+        )
+        .unwrap();
+        let mut answer = String::new();
+        let _ = stream.read_to_string(&mut answer);
+        car_adv_courier::courier::resident::Served::close(&mut server);
+        assert!(
+            answer.starts_with(&format!("HTTP/1.0 {status}")),
+            "{path} {on}: {answer}"
+        );
+        assert_eq!(core.done().join(""), done, "{path} {on}");
+    }
+}
+
 const UNWRITTEN: &str = "CREATE TRIGGER no_success BEFORE UPDATE OF state ON outbox WHEN NEW.state = 'sent' \
                          BEGIN SELECT RAISE(ABORT, 'not written'); END;";
 
