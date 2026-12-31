@@ -252,6 +252,7 @@ impl Control {
         } else {
             "automatic recovery is off for this conversation; switch it on for this recovery to run; every safety check still applies"
         });
+        record(&store, &key)?.ok_or(Refused::UnknownRecord)?;
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
             // The state the restore itself put it in.

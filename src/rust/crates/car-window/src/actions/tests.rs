@@ -538,7 +538,7 @@ fn what_is_still_taken_back_and_what_was_not_asked_are_counted_apart() {
     );
     let said = a.note(&w, None, &[]);
     assert!(said.contains("(2)") && said.contains("Failed: 1"), "{said}");
-    let said = not_checked(&w, "not_written");
+    let said = notes::not_checked(&w, "not_written");
     assert_eq!(said, w.s("why.usage_unknown"));
 }
 
