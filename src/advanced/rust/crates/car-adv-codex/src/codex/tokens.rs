@@ -568,8 +568,9 @@ pub fn read(
     };
     let Some(end) = chunk.iter().rposition(|byte| *byte == b'\n') else {
         let length = chunk.len() as i64;
-        let moved = if length >= allowed { length } else { 0 };
-        let outcome = if moved != 0 { CAPPED } else { UNCHANGED };
+        // A line that a whole read does not end is passed over. One this pass had too little left for is the next one's.
+        let moved = if length >= file_bytes() { length } else { 0 };
+        let outcome = if length >= allowed { CAPPED } else { UNCHANGED };
         return Ok(nothing(
             outcome,
             Some(thread),
@@ -657,3 +658,7 @@ pub fn read(
         check,
     })
 }
+
+#[cfg(test)]
+#[path = "tokens_tests.rs"]
+mod tests;
