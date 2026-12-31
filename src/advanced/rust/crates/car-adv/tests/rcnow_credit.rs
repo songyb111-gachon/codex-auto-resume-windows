@@ -179,6 +179,23 @@ impl Home {
             ],
             kwargs,
         );
+        if ordinal == 0 {
+            // As "Use a banked reset now" leaves it.
+            let mut due = Map::new();
+            due.insert("state".into(), Value::from("ready"));
+            due.insert("due_at".into(), Value::from(NOW));
+            let rules = self.call("reset_rules", Vec::new(), Map::new());
+            let rules = rules.into_array().expect("the rules");
+            let ids = rules.iter().filter_map(|rule| match rule {
+                Value::Object(rule) => match &rule["rule_id"] {
+                    Value::Int(id) => id.as_i64(),
+                    _ => None,
+                },
+                _ => None,
+            });
+            let made = ids.max().expect("the rule just made");
+            self.call("change_rule", vec![Value::from(made)], due);
+        }
     }
 
     fn spends(&self) -> Vec<Value> {

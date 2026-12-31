@@ -145,6 +145,13 @@ fn reading(found: &Option<(Value, Value)>) -> Result<Option<(f64, String)>> {
     Ok(Some((number(at).expect("a time"), stored)))
 }
 
+impl Beat {
+    /// Whether the state would ever take this heartbeat's reading: one it refuses is refused every time.
+    pub fn usage_fits(&self) -> bool {
+        reading(&self.usage).is_ok()
+    }
+}
+
 /// Decode the compact column before checking its time. The view borrows the output only.
 pub fn heartbeat_usage<'a>(
     stored: &Value,

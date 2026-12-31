@@ -20,7 +20,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use car_codex::system::System;
 use car_codex::transport::Backend;
@@ -28,7 +27,6 @@ use car_machine::compat::model::safe_version;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
-use car_platform::spawn::{Spawn, Stream};
 
 use crate::vocabulary::{AutoResult, CheckReach, Measurement, parse};
 
@@ -667,53 +665,8 @@ mod proxy;
 #[cfg(feature = "proxy-test")]
 pub use proxy::{Hands, Standing, stand_in};
 
-/// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
-/// panic caught (D15).
-fn read_out(mut stdout: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = car_machine::caught::catch(|| std::io::Read::read_to_end(&mut stdout, &mut bytes));
-        bytes
-    })
-}
-
-/// `subprocess.run(argv, stdin=DEVNULL, stdout=PIPE or DEVNULL, stderr=DEVNULL, cwd=..., env=..., timeout=60,
-/// creationflags=NO_WINDOW)`: the exit code and what it printed, or none where it could not start or ran out of time.
-fn run_child(
-    argv: Vec<String>,
-    cwd: &Path,
-    env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
-    keep: bool,
-) -> Option<(i64, Vec<u8>)> {
-    let spawn = Spawn::new(argv).with_env(env).with_cwd(cwd).with_streams(
-        Stream::Null,
-        if keep { Stream::Piped } else { Stream::Null },
-        Stream::Null,
-    );
-    let mut child = car_codex::pairing::start_engine_here(&spawn, cfg!(test)).ok()?;
-    let reading = child.stdout.take().map(read_out);
-    let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(_) => return None,
-        }
-        if Instant::now() >= until {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    };
-    let bytes = reading
-        .and_then(|thread| thread.join().ok())
-        .unwrap_or_default();
-    Some((
-        status.code().map_or(-1, |code| i64::from(code as u32)),
-        bytes,
-    ))
-}
+mod engine_run;
+use engine_run::{LIMIT, run_child};
 
 /// `_child(backend, arguments, scratch)`: what the engine printed to one set of arguments, or none (Err: what a test's
 /// stand-in raised that `_child` does not catch).
@@ -729,7 +682,7 @@ fn child(
         let answered = hands.child(&argv, scratch, &backend.environment(), true)?;
         return Ok(answered.and_then(|(passed, printed)| passed.then_some(printed)));
     }
-    let Some((code, bytes)) = run_child(argv, scratch, backend.environment(), true) else {
+    let Some((code, bytes)) = run_child(argv, scratch, backend.environment(), true, LIMIT) else {
         return Ok(None);
     };
     Ok((code == 0).then(|| decode_text(&bytes)))
@@ -876,7 +829,10 @@ fn bare_schema(
         let answered = hands.child(&argv, scratch, &backend.environment(), false)?;
         return Ok(answered.is_some_and(|(passed, _)| passed));
     }
-    Ok(run_child(argv, scratch, backend.environment(), false).is_some_and(|(code, _)| code == 0))
+    Ok(
+        run_child(argv, scratch, backend.environment(), false, LIMIT)
+            .is_some_and(|(code, _)| code == 0),
+    )
 }
 
 /// Every file under `folder`, as `Path.rglob("*")` and `is_file()` find them.
@@ -1218,26 +1174,5 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// Two bytes, then a panic, as a reader's own bug would.
-    struct Panicking(bool);
-
-    impl std::io::Read for Panicking {
-        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
-            if std::mem::replace(&mut self.0, true) {
-                panic!("a reader's bug")
-            }
-            buffer[..2].copy_from_slice(b"ok");
-            Ok(2)
-        }
-    }
-
-    #[test]
-    fn a_reader_that_panics_answers_what_it_had_read() {
-        assert_eq!(
-            super::read_out(Panicking(false)).join().ok(),
-            Some(b"ok".to_vec())
-        );
     }
 }

@@ -18,6 +18,7 @@ more with the option before it does anything (scripts/watcher_launcher.py, src/a
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import importlib.util
 import json
@@ -43,8 +44,9 @@ from codex_auto_resume import config, control, startup  # noqa: E402
 OPTION = "disable-remote-debug"
 WRONG = "disable_remote_debug"
 # Every Python file the product runs: the engine, the two scripts that start or set it up, the advanced package.
-PRODUCT_PY = ([ROOT / "src" / "auto_resume.py"] + sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
-              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ROOT / "src" / "advanced" / "src").rglob("*.py")))
+REFERENCE = ref26.published()
+PRODUCT_PY = ([ROOT / "src" / "auto_resume.py"] + sorted(ref26.source("src/codex_auto_resume").rglob("*.py")) + [ROOT / "scripts" / "plugin_setup.py",
+              ROOT / "scripts" / "watcher_launcher.py"] + sorted((ref26.roots(True)[1]).rglob("*.py")))
 WINDOW_RS = [p for tree in ("src/rust/crates/car-window", "src/rust/crates/car-installer",
                             "src/advanced/rust/crates/car-adv-window") for p in sorted((ROOT / tree).rglob("*.rs"))]
 PRODUCT_PS = (ROOT / "src" / "setup" / "python" / "install.ps1", ROOT / "scripts" / "bootstrap.ps1")
@@ -53,7 +55,7 @@ INTERPRETER = re.compile(r"\binterpreter\b|pythonw|python_launcher\(|python_for_
 
 
 def _relative(path: Path) -> str:
-    return path.relative_to(ROOT).as_posix()
+    return ref26.logical(path, tree=REFERENCE).relative_to(ROOT).as_posix()
 
 
 def _starts_with_option(node) -> bool:
@@ -119,7 +121,7 @@ class StaticTests(unittest.TestCase):
                     self.assertIsInstance(first, (ast.List, ast.BinOp), text)
 
     def test_the_shortcut_to_the_interpreter_carries_the_option(self):
-        text = (ROOT / "src" / "codex_auto_resume" / "commands" / "install.py").read_text(encoding="utf-8")
+        text = (ref26.source("src/codex_auto_resume") / "commands" / "install.py").read_text(encoding="utf-8")
         call = text[text.index('"target": startup.python_launcher()') - 400:
                     text.index('"target": startup.python_launcher()')]
         self.assertIn("*startup.NO_REMOTE_DEBUG, str(target)", call)
@@ -306,7 +308,7 @@ class RuntimeTests(unittest.TestCase):
         """A published bootstrap runs setup with python.exe and reads what it prints: the entry point's guard runs
         it again with the option, on the same streams, and its exit code is the run's."""
         script = self.home / "entry.py"
-        script.write_text("import sys\nsys.path.insert(0, %r)\n" % str(ROOT / "src") +
+        script.write_text("import sys\nsys.path.insert(0, %r)\n" % str(REFERENCE / "src") +
                           "from codex_auto_resume.startup import again_without_remote_debug\n"
                           "if __name__ == '__main__':\n"
                           "    again = again_without_remote_debug(__file__)\n"

@@ -269,6 +269,8 @@ WINDOWS = [{"window_minutes": 300, "used_percent": 12.5, "reset_at": T0 + 3600}]
 SCENARIOS = [
     {"name": "stop after two ticks", "waits": [TIMEOUT, STOP]},
     {"name": "once", "once": True},
+    {"name": "once cannot open state", "once": True, "opens": [{"raise": "StoreError"}] * 3,
+     "waits": [TIMEOUT, TIMEOUT, STOP]},
     {"name": "once with no engine", "once": True, "builds": [{"raise": "OSError"}]},
     {"name": "mutex refused", "mutex": ["windows_required"]},
     {"name": "a probe lost to once", "mutex": ["mutex_busy", "ok"], "waits": [STOP]},
@@ -361,7 +363,16 @@ class WatchLoopDiff(diffs.Base):
                 self.assertTrue(reply["reply"].get("ok"), line[:600])
                 got = reply["reply"]["value"]
                 label = scenario["name"]
-                self.assertEqual(want["code"], got["code"], label)
+                if label == "once cannot open state":
+                    # Compare the exit and all waits separately. Every other call must still match.
+                    def opening(result):
+                        calls = result["calls"]
+                        waits = [call for call in calls if call[0] == "wait"]
+                        result["calls"] = [call for call in calls if call[0] != "wait"]
+                        return [result["code"], waits]
+                    intended.held(self, label + " retries", opening(want), opening(got))
+                else:
+                    self.assertEqual(want["code"], got["code"], label)
                 py_files, rs_files = files(Path(want["home"])), files(home)
                 # Pin both results for the fields affected by the failed-build schedule.
                 # Every other file and heartbeat field must still agree byte for byte.

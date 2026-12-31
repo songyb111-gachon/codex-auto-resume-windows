@@ -18,6 +18,7 @@ renamed to look like ours - which is precisely the case that must NOT be killed.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 import os
 from pathlib import Path
@@ -460,7 +461,7 @@ class UninstallVerifierTests(unittest.TestCase):
     def run_engine(self, script: Path, home: Path) -> subprocess.CompletedProcess:
         environ = dict(os.environ)
         environ["CODEX_AUTO_RESUME_PLUGIN_HOME"] = str(home)
-        environ["PYTHONPATH"] = str(ROOT / "src")
+        environ["PYTHONPATH"] = str(ref26.roots()[0])
         return subprocess.run([sys.executable, str(script), "verify-home"],
                               capture_output=True, text=True, encoding="utf-8",
                               errors="replace", env=environ, timeout=120)
@@ -536,7 +537,7 @@ class InstallHomeClaimTests(unittest.TestCase):
     def claim(self, home: Path) -> subprocess.CompletedProcess:
         environ = dict(os.environ)
         environ["CODEX_AUTO_RESUME_PLUGIN_HOME"] = str(home)
-        environ["PYTHONPATH"] = str(ROOT / "src")
+        environ["PYTHONPATH"] = str(ref26.roots()[0])
         return subprocess.run([sys.executable, str(ROOT / "scripts" / "plugin_setup.py"),
                                "claim-home"],
                               capture_output=True, text=True, encoding="utf-8",

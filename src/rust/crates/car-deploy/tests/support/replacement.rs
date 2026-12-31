@@ -191,7 +191,7 @@ fn a_full_disk_names_the_failed_copy_and_keeps_the_native_error() {
             stop.fault,
             Some(records::Fault::Unreadable(Unreadable::System(112)))
         );
-        let problem = std::io::Error::from_raw_os_error(112).to_string();
+        let problem = car_platform::win::reason(&std::io::Error::from_raw_os_error(112));
         let mut expected = vec![M::ReplaceError(Detail(&problem)).line().text];
         if route == "first" {
             expected.extend([M::FirstFailed, M::RetryInstaller].map(|m| m.line().text));

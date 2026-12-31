@@ -16,6 +16,15 @@ pub fn blocked_file(line: &str) -> Option<&str> {
         .min()?;
     (at > 0).then_some(&rest[..at + 4])
 }
+fn continue_with(line: &str) -> Option<(String, String)> {
+    let (version, edition) = line
+        .strip_prefix("[x]  Continue with the original account and options using the v")?
+        .strip_suffix(" installer.")?
+        .split_once(' ')?;
+    ["standard", "advanced"]
+        .contains(&edition)
+        .then(|| (version.to_owned(), edition.to_owned()))
+}
 pub fn handed_folder(line: &str) -> Option<&str> {
     let line = line.strip_prefix("setup: start ")?;
     if !line.as_bytes().first()?.is_ascii_alphabetic() || !line.get(1..)?.starts_with(":\\") {
@@ -62,18 +71,8 @@ pub fn refusal(program: &str, error: i32, installed: bool) -> [String; 4] {
         "       \"Code signing\" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing".into(),
     ]
 }
-/// Windows' own sentence for `error`, as .NET's Win32Exception.Message says it: without Rust's number after it, and
-/// without its final stop.
 pub fn windows(error: &std::io::Error) -> String {
-    let text = error.to_string();
-    match error.raw_os_error() {
-        Some(code) => text
-            .strip_suffix(&format!(" (os error {code})"))
-            .unwrap_or(&text)
-            .trim_end_matches(|c: char| c <= ' ' || c == '.')
-            .to_owned(),
-        None => text,
-    }
+    car_platform::win::reason(error)
 }
 pub fn handover_line(from: &str, version: &str, code: i32) -> String {
     fn word(s: &str) -> &str {
@@ -106,6 +105,8 @@ pub struct Notices {
     pub desktop_taken: bool,
     pub blocked: Option<String>,
     pub handed_to: Option<String>,
+    /// The version and the edition whose installer finishes what it began with other options.
+    pub continue_with: Option<(String, String)>,
 }
 impl Notices {
     pub fn read(&mut self, s: &str) {
@@ -124,6 +125,9 @@ impl Notices {
         }
         if self.handed_to.is_none() {
             self.handed_to = handed_folder(s).map(str::to_owned)
+        }
+        if self.continue_with.is_none() {
+            self.continue_with = continue_with(s)
         }
     }
 }

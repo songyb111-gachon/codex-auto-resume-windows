@@ -20,7 +20,8 @@ class NativeWindowTests(unittest.TestCase):
     def test_clear_history_freezes_the_selected_generation_and_reports_kept_rows(self):
         source = (WINDOW / "schedule.rs").read_text(encoding="utf-8")
         self.assertIn('fields([("prompts", Value::Array(ids)), ("generation", generation)])', source)
-        self.assertIn('call("clear-history", Map::new(), true)', source)
+        self.assertIn('call("clear-history", args, true)', source)
+        self.assertIn('let args = fields([("recoveries", ids.into())]);', source)
         self.assertIn('call("advanced-prompts-clear-done", args, true)', source)
         self.assertIn('"done.cleared_kept"', source)
 

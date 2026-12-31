@@ -194,7 +194,8 @@ pub fn ledger_within(
 }
 
 /// `_counts(db, row)`: how many items of each of the four kinds one record's recovered turn made, or None.
-fn counts(db: &rusqlite::Connection, row: &Map) -> Option<ProgressCounts> {
+/// The turn is looked for under every id Codex kept the conversation's turns under, the newest first.
+fn counts(source: &LocalSource, db: &rusqlite::Connection, row: &Map) -> Option<ProgressCounts> {
     let thread = row.get("thread_id")?;
     let turn = row.get("recovery_turn_id")?;
     if !ids::is_uuid(thread) || !ids::is_uuid(turn) {
@@ -203,16 +204,29 @@ fn counts(db: &rusqlite::Connection, row: &Map) -> Option<ProgressCounts> {
     let (Value::Str(thread), Value::Str(turn)) = (thread, turn) else {
         return None;
     };
+    let (thread, turn) = (thread.as_str()?, turn.as_str()?);
+    let parts = match source.resolve("state") {
+        Ok(_) => source.turn_places(thread).ok()?,
+        Err(car_codex::Error::Source(_)) => vec![(thread.to_owned(), 0)],
+        Err(_) => return None,
+    };
     let mut statement = db.prepare(PROGRESS_SQL).ok()?;
-    let mut found = statement.query([thread.as_str()?, turn.as_str()?]).ok()?;
     let mut counts = [0_i64; 4];
-    while let Some(row) = found.next().ok()? {
-        use rusqlite::types::ValueRef;
-        if let ValueRef::Text(name) = row.get_ref(0).ok()? {
-            let name = std::str::from_utf8(name).ok()?;
-            if let Some(index) = evidence::PROGRESS.iter().position(|kind| *kind == name) {
-                counts[index] = row.get(1).ok()?;
+    for (part, _) in parts.iter().rev() {
+        let mut found = statement.query([part.as_str(), turn]).ok()?;
+        let mut here = false;
+        while let Some(row) = found.next().ok()? {
+            use rusqlite::types::ValueRef;
+            here = true;
+            if let ValueRef::Text(name) = row.get_ref(0).ok()? {
+                let name = std::str::from_utf8(name).ok()?;
+                if let Some(index) = evidence::PROGRESS.iter().position(|kind| *kind == name) {
+                    counts[index] = row.get(1).ok()?;
+                }
             }
+        }
+        if here {
+            break;
         }
     }
     Some(ProgressCounts::new(counts))
@@ -273,7 +287,7 @@ fn progress_counts(
     match opened {
         Ok(db) => (
             HistoryRead::Read,
-            rows.iter().map(|row| counts(&db, row)).collect(),
+            rows.iter().map(|row| counts(&source, &db, row)).collect(),
         ),
         Err(()) => (HistoryRead::Unreadable, nothing()),
     }
@@ -474,3 +488,6 @@ pub(super) fn collect(
         body: VersionEvidence { version, report },
     })
 }
+
+#[cfg(test)]
+mod tests;

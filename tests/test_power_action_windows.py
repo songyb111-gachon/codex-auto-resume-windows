@@ -12,6 +12,7 @@ never stands in the way of the real watcher.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import ctypes as C
 from pathlib import Path
@@ -28,7 +29,7 @@ import srcscan  # noqa: E402
 from codex_auto_resume import poweraction  # noqa: E402
 from codex_auto_resume.win import powerdown  # noqa: E402
 
-SRC = Path(_HERE).parent / "src" / "codex_auto_resume"
+SRC = ref26.source("src/codex_auto_resume")
 SOURCE = (SRC / "win" / "powerdown.py").read_text(encoding="utf-8")
 SHUTDOWN_LUID = 19                       # SE_SHUTDOWN_PRIVILEGE's LUID on every Windows
 OTHER_LUID = 23                          # SeChangeNotifyPrivilege, which every token holds

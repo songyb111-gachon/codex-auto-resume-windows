@@ -122,6 +122,10 @@ impl Power {
             self.selected[0] = self.offered.first().copied().unwrap_or_default().into()
         }
     }
+    /// Nothing the person turned on or off is still on its way.
+    pub fn settled(&self) -> bool {
+        self.pending.is_none() && !self.reading
+    }
     fn armed(&self) -> bool {
         object(&self.view, "armed").is_some()
     }

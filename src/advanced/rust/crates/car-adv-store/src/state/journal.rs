@@ -299,32 +299,34 @@ impl AdvancedState {
         })
     }
 
+    /// One more of `capability`'s own `code` today and its journal line, inside the caller's transaction.
+    pub(crate) fn count_in(
+        &self,
+        connection: &Connection,
+        capability: &Value,
+        code: &Value,
+        now: f64,
+    ) -> Result<()> {
+        let owner = self.registry.get_value(capability);
+        let line = owner.and_then(|definition| definition.code_of(code));
+        let line = string(&line.unwrap_or_default());
+        count_today(connection, capability, code, now)?;
+        let none = &Value::Null;
+        self.note_in(connection, now, &line, capability, none, none, none, none)
+    }
+
     /// `counted(capability, code)`: one of `capability`'s own codes counted today, with its journal line.
     pub fn counted(&self, capability: &Value, code: &Value, at: &Value) -> Result<bool> {
-        let Some(definition) = self
-            .registry
-            .get_value(capability)
-            .filter(|definition| definition.has_code(code))
-        else {
+        let owner = self.registry.get_value(capability);
+        if !owner.is_some_and(|definition| definition.has_code(code)) {
             return Ok(false);
-        };
-        let line = definition.code_of(code).unwrap_or_default();
+        }
         let now = self.now(at)?;
         self.transaction(false, |connection| {
             let Some(connection) = connection else {
                 return Ok(false);
             };
-            count_today(connection, capability, code, now)?;
-            self.note_in(
-                connection,
-                now,
-                &string(&line),
-                capability,
-                &Value::Null,
-                &Value::Null,
-                &Value::Null,
-                &Value::Null,
-            )?;
+            self.count_in(connection, capability, code, now)?;
             Ok(true)
         })
     }

@@ -6,6 +6,7 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_adv_courier::courier::channels;
@@ -30,7 +31,7 @@ fn trickle(client: &mut TcpStream, code: u32) {
     }
 }
 
-fn answer(mut client: TcpStream, slow: &str) {
+fn answer(mut client: TcpStream, slow: &str, heard: &Mutex<Vec<String>>) {
     let Ok(copy) = client.try_clone() else {
         return;
     };
@@ -54,6 +55,11 @@ fn answer(mut client: TcpStream, slow: &str) {
             .to_ascii_uppercase();
         let said: &[u8] = match verb.as_str() {
             "EHLO" | "HELO" => {
+                let line = String::from_utf8_lossy(&line).trim().to_owned();
+                heard
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(line);
                 if tls && slow == "ehlo_after_tls" {
                     trickle(&mut client, 250);
                 }
@@ -99,29 +105,40 @@ pub fn mail_timed(args: &[Value]) -> Out {
     let settings = arg(args, 0)?.clone();
     let slow = text(arg(args, 1)?)?.to_owned();
     let whole = float(arg(args, 2)?)?;
+    let (said, _, took) = mailed(&settings, slow, whole)?;
+    Ok(object([
+        ("said", said),
+        ("under", Value::Bool(took < Duration::from_secs(3))),
+    ]))
+}
+
+/// `channels.mail_greeting(settings)`: every EHLO and HELO line the server was sent.
+pub fn mail_greeting(args: &[Value]) -> Out {
+    let (_, heard, _) = mailed(arg(args, 0)?, String::new(), 20.0)?;
+    Ok(Value::Array(heard.into_iter().map(Value::from).collect()))
+}
+
+fn mailed(
+    settings: &Value,
+    slow: String,
+    whole: f64,
+) -> Result<(Value, Vec<String>, Duration), crate::util::Failure> {
     let server = TcpListener::bind(("127.0.0.1", 0)).map_err(|_| bad())?;
     let port = server.local_addr().map_err(|_| bad())?.port();
-    let serving = slow.clone();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let hearing = Arc::clone(&heard);
     std::thread::spawn(move || {
         if let Some(client) = server.incoming().flatten().next() {
-            answer(client, &serving);
+            answer(client, &slow, &hearing);
         }
     });
     let started = Instant::now();
-    let wire = TcpWire::new(
-        "pc.example.test".into(),
-        Some(port),
-        Duration::from_secs_f64(whole.max(0.0)),
-    );
-    let said = match channels::mail(&settings, "test", "words", &wire) {
+    let wire = TcpWire::new(Some(port), Duration::from_secs_f64(whole.max(0.0)));
+    let said = match channels::mail(settings, "test", "words", &wire) {
         Ok(word) => Value::from(word),
         Err(failure) => object([("failed", failure.word().map_or(Value::Null, Value::from))]),
     };
-    Ok(object([
-        ("said", said),
-        (
-            "under",
-            Value::Bool(started.elapsed() < Duration::from_secs(3)),
-        ),
-    ]))
+    let took = started.elapsed();
+    let heard = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    Ok((said, heard, took))
 }

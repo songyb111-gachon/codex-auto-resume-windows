@@ -6,7 +6,7 @@
 //! | `runtime` | `Runtime(paths)` (the product's options) |
 //! | `backend` | Credential Manager (`keep.secrets_of`: `credentials.Secrets` over Windows) |
 //! | `opener` | `http.urlopen` (WinHTTP: `courier::http::SystemOpener`) |
-//! | `smtp` | `smtplib.SMTP_SSL`/`SMTP` with `socket.getfqdn()` (`channels::smtp::TcpWire`) |
+//! | `smtp` | `smtplib.SMTP_SSL`/`SMTP` that names no PC (`channels::smtp::TcpWire`) |
 //! | `catalogs`, `local` | `statement.CATALOGS`, the C runtime's local time |
 //! | `paused` | `report.records.paused(paths)` |
 //! | `server`, `poller` | `api.start(runtime, port, lan)`, `telegram.run(runtime, stop)` with core's layer |
@@ -92,7 +92,6 @@ impl crate::courier::main::World for SystemWorld {
 
     fn smtp(&self) -> Box<dyn crate::courier::channels::smtp::Wire> {
         Box::new(crate::courier::channels::smtp::TcpWire::new(
-            car_platform::network::fqdn(),
             None,
             std::time::Duration::from_secs(
                 u64::try_from(crate::courier::channels::MAIL_SECONDS).unwrap_or(0),
@@ -175,8 +174,9 @@ impl crate::courier::main::World for SystemWorld {
                     offered: None,
                     ignored_at: None,
                     name: None,
-                    alone: false,
-                    cut: 0,
+                    mailbox: crate::courier::mailbox::Mailbox::new(
+                        crate::courier::telegram::UPDATES,
+                    ),
                 };
                 crate::courier::telegram::run(poller, &stop);
             },

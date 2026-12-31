@@ -133,6 +133,16 @@ fn gates_shown(record: &Record) -> Value {
             .iter()
             .map(|name| {
                 let (result, reason) = vector.or_unknown(name);
+                // The stored gate stays readable by older watchers. Only the explanation is more specific.
+                let reason = if *name == "engine_compatible"
+                    && result == "BLOCK"
+                    && reason == "projection_table_missing"
+                    && text_of(record.to_row(), "last_error") == Some("history_page_budget")
+                {
+                    "history_page_budget"
+                } else {
+                    &reason
+                };
                 let verdict = Value::Array(vec![Value::from(result), Value::from(reason)]);
                 (Str::from(*name), verdict)
             })
@@ -215,7 +225,7 @@ fn describe_record(
 /// A Codex home Settings add, under the key its records carry.
 #[derive(Clone)]
 pub(crate) struct OtherHome {
-    key: String,
+    pub(crate) key: String,
     alias: Value,
     pub(crate) path: Str,
 }
@@ -592,3 +602,7 @@ fn code_after(event: &Row) -> Res<Value> {
     ]);
     Ok(Value::from(public::public_code(&moved)?))
 }
+
+#[cfg(test)]
+#[path = "receipt_chain.rs"]
+mod receipt_chain;

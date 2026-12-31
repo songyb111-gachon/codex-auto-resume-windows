@@ -113,7 +113,8 @@ class StyleTextTests(unittest.TestCase):
     # locale -> (how many keys, SHA-256 of them as sorted JSON), at 9678fd68.
     # Since v0.6.29 (seat l10n, tests/tag_amendments.json decision words0629) one of the 21 is not 9678fd68's:
     # `help.style.custom`, the window's description of Custom, says that the placeholders are filled in. It is shown and
-    # never sent; the words that are sent are 9678fd68's still, which BUILT below holds, unchanged.
+    # never sent; the words that are sent are 9678fd68's still, which BUILT below holds, unchanged. From v0.6.31 the same
+    # sentence reads better in ru and uk, and says no less.
     PINNED = {
         "en": (21, "35300d1b621e19c73b1436848331b2c85585bb8c8ee0c1f0e159560b72fdef66"),
         "ko": (21, "db6a5588c327857946f4bcd8b3e53f0edb97f863b3d62c3d43c013db443c0326"),
@@ -124,11 +125,11 @@ class StyleTextTests(unittest.TestCase):
         "de": (21, "bc365e5a8186c72011aea46b6facba7bc62c59fca2098a319531d3ffcb65e30c"),
         "fr": (21, "a90a34511fb0e40b76ebb391cd7f70e83e7a6ce2fe8e3e5b42235ca2f8d5fa4e"),
         "pt-BR": (21, "46fc70d115fc93cc41861d8e0db6ff1c7fb910fa59489932dc50b7d268b4983c"),
-        "ru": (21, "1c57f2424e10f84ee1124d2b458815dac0a7d028a5398d78d5bd11f86c360a6c"),
+        "ru": (21, "f56c6f77716168ad343ca68afebb6f8fc6cd58d3eb44ee39e4e75595fb50a2fa"),
         "it": (21, "80b46b2b13a205758bb60c76ef16a903c6ac58d10224a1145c4f849d4df5083f"),
         "tr": (21, "f441c8c53cbcc96ee9c78c6d6334c44455ec53d0c123f57c823e0d982d40fac8"),
         "pl": (21, "a94c4b86529b8942f7f8dfdf059537d27d0f9718666613fff5652c92046add67"),
-        "uk": (21, "36a6dbf7b938e71b55f198fbc798cfc6e81e4ab8caf869cb98c1b899880a9b68"),
+        "uk": (21, "567aad936d1a645034392d0dbc70df32a9abb33958d668eb5a4bb267623138fa"),
         "vi": (21, "e2bb87736573f966c9ebd027a773b2f7a3f7fc948d6717551ffefd7062ee2cf8"),
         "id": (21, "fe6135b5cd75d64a98d4c971d167ca11a801f4952a2a396b3f3c644c66dc9fa9"),
         "ar": (21, "bcd485e096736ba08e3efe6591148be428447820a1a11c687a2aecaf9081f7ad"),

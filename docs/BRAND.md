@@ -727,8 +727,8 @@ on a 200 % laptop, every window still and the setup window's Welcome still
 (`scripts/build/make_install_motion.py --still`) were the committed 150 % captures byte for byte. The
 manifest records `window_dpi` and `window_drawn` where it recorded the display's `system_dpi`.
 
-`--capture` still photographs real windows, for a proof, with a
-monitor at 150 % as the primary. Captures are taken with `scripts/build/capture_window.ps1`, which
+The generator has no `--capture` any more. For a proof, a real window is photographed by hand, with a
+monitor at 150 % as the primary, with `scripts/build/capture_window.ps1`, which
 declares itself DPI aware before measuring. A DPI-unaware capture is told a scaled-down window
 rectangle, allocates a bitmap that size and returns a picture of the window's top-left corner —
 which looks exactly like a window whose layout is broken, and cost an afternoon once.

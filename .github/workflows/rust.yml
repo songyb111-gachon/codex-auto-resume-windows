@@ -337,6 +337,7 @@ jobs:
         run: |
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-entry --example install_apart)
           (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
       # No --version: scripts/build/rust_release.py, rust_edition_audit.py and rust_legacy_bootstraps.py each take the manifest's
       # (.codex-plugin/plugin.json), so every pre-release and the final pack under their own version, a release's call too.
@@ -358,6 +359,16 @@ jobs:
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
+      # Only here: the lanes take the programs without cargo's records of what they were built from.
+      - name: The programs cargo built here are this tree's
+        env:
+          PYTHONPATH: "src;tests"
+        run: python -m unittest test_launcher_provenance
+      # Today's installer and the native one over the same scratch PCs. Nothing that ships calls the native one yet.
+      - name: The two installers side by side
+        env:
+          PYTHONPATH: "src;tests"
+        run: python -X utf8 -m unittest test_native_install
       - name: List the pinned Rust finals for both editions
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'published-rust'
@@ -395,7 +406,7 @@ jobs:
           (cd src/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/src/rust/target/release/car_core.dll" cargo test --locked -p car-host --test abi_exports the_release_dll_has_no_)
           (cd src/advanced/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/src/advanced/rust/target/release/car_core.dll" cargo test --locked -p car-adv-host --test panic_feature the_release_dll_has_no_)
 
-  # What `rust-build` hands to the lanes, built in three jobs beside each other since each takes 9 to 12 of the 29 minutes
+  # What `rust-build` hands to the lanes, built in jobs beside each other since each takes 9 to 12 of the 29 minutes
   # they took in a row (run 52759810459): every lane waits for the last of them, so those are minutes of the whole run. The
   # same lines with the same flags as in one job, each from an empty folder. Nothing is taken from a cache: the crates of
   # others take about a minute of each build, and what a run tests is what it compiled.
@@ -406,7 +417,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [standard, advanced, advanced-examples]
+        build: [standard, advanced, advanced-examples, standard-proofs, advanced-proofs]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -421,7 +432,10 @@ jobs:
         # As the package job builds them, surface_probe (car-tray's example), which draws for the old tray tests
         # (tests/rustdiff/surfacehost.py), advserve (car-adv's example), which the advanced proxy's pipe starts, and
         # the advanced lane's car-core-stub (car-adv-bin's example: the stub with the advanced edition's plug). Each job
-        # keeps its own programs under the folders they were built in, from src down.
+        # keeps its own programs under the folders they were built in, from src down. The two of proofs are what the
+        # installers' tests need besides, never packed: car-platform's reader and stand-ins (examples), and each
+        # workspace's real core with a registry that is a scratch hive - marked, in a target folder of its own, and
+        # refused by every audit of an archive (scripts/build/rust_release.py PROOF_REGISTRY).
         shell: bash
         env:
           BUILD: ${{ matrix.build }}
@@ -438,6 +452,15 @@ jobs:
             (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
             (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
             made="advanced/rust/target/release/examples/advserve.exe advanced/rust/target/release/examples/car-core-stub.exe" ;;
+          standard-proofs)
+            (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
+            (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example standin_host)
+            (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example standin_console)
+            (cd src/rust && . tools/rustflags.sh release && CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg)
+            made="rust/target/release/examples/probe.exe rust/target/release/examples/standin_host.exe rust/target/release/examples/standin_console.exe rust/target/proofreg/release/codex-auto-resume.exe" ;;
+          advanced-proofs)
+            (cd src/advanced/rust && . tools/rustflags.sh release && CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg)
+            made="advanced/rust/target/proofreg/release/codex-auto-resume.exe" ;;
           *) exit 1 ;;
           esac
           mkdir part
@@ -458,14 +481,14 @@ jobs:
   # every worker's environment (tests/rustdiff/shim.py routes the product's entry points, the engine, the popup's halves and
   # the advanced package to the Rust builds). Nothing here publishes anything.
   rust-build:
-    # The three builds as one artifact, under the one name every reader knows: the lanes here, main's view and
-    # sync-ko.yml, and test.yml's short run of a later push that changes only documents. Only when all three passed.
+    # The builds as one artifact, under the one name every reader knows: the lanes here, main's view and
+    # sync-ko.yml, and test.yml's short run of a later push that changes only documents. Only when all of them passed.
     needs: builds
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Take the three builds
+      - name: Take the builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: rust-part-*
@@ -481,6 +504,11 @@ jobs:
             src/advanced/rust/target/release/*.exe
             src/advanced/rust/target/release/*.dll
             src/rust/target/release/examples/surface_probe.exe
+            src/rust/target/release/examples/probe.exe
+            src/rust/target/release/examples/standin_host.exe
+            src/rust/target/release/examples/standin_console.exe
+            src/rust/target/proofreg/release/codex-auto-resume.exe
+            src/advanced/rust/target/proofreg/release/codex-auto-resume.exe
             src/advanced/rust/target/release/examples/advserve.exe
             src/advanced/rust/target/release/examples/car-core-stub.exe
           retention-days: 7
@@ -533,9 +561,9 @@ jobs:
         run: python tests/rustdiff/tagged.py core "$env:PART/7"
       - name: Run the suite on the Rust core, this part
         if: ${{ !inputs.reuse }}
-        # The hook launcher's relay tests skip only without a cargo build (tests/test_hook_launcher.py BuiltTests); here
-        # there is one, so --must-run fails the part where they skip. A failure is a workflow error annotation, as in
-        # test.yml.
+        # Every file that reads a build skips only without it; here there is one, so --must-run fails the part where a
+        # test of theirs skips, and any other file's that says "not built" fails it too. A failure is a workflow error
+        # annotation, as in test.yml.
         shell: pwsh
         env:
           CODEX_AR_EDITION: ${{ matrix.edition }}
@@ -544,7 +572,7 @@ jobs:
           # What each test id reached - the Rust core's calls, the product's Python - and its class (tests/rustdiff/reach.py,
           # Stage 0 of plans/v0627-rust/TESTS-RUST-DESIGN.md): rust_lanes.py's --reach, kept with the outcomes below.
           CODEX_AR_REACH: ${{ runner.temp }}/reach.json
-        run: python tests/rustdiff/rust_lanes.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json" --must-run tests/test_hook_launcher.py
+        run: python tests/rustdiff/rust_lanes.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json" --must-run built
       - name: CLI smoke test in an isolated home, the edition's Rust program
         # Once per edition, in its first part (seat gate, v0.6.27-beta.3): the program the archive ships, where test.yml's
         # lanes ran `python src\auto_resume.py` (the Python reference, which no archive ships since the alpha). Every
@@ -716,7 +744,7 @@ jobs:
           CODEX_AR_TREE: main
           PART: ${{ matrix.part }}
           PARTS: "7"
-        run: python tests/rustdiff/rust_lanes.py --lane standard --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --must-run tests/test_hook_launcher.py
+        run: python tests/rustdiff/rust_lanes.py --lane standard --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --must-run built
       - name: Keep this part's outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -460,6 +460,17 @@ impl Page for Features {
             .as_ref()
             .is_some_and(crate::editor::Editor::dirty)
     }
+    fn owes(&self) -> bool {
+        self.fields.hourly.is_some()
+    }
+    fn hurry(&mut self, d: &Data, out: &mut Vec<Effect>) {
+        if !d.busy.waiting() && self.action.is_none() {
+            self.hourly(f64::INFINITY, out)
+        }
+    }
+    fn unsent(&self) -> bool {
+        self.unsent_words()
+    }
     fn draft_tab(&self) -> Option<(Key, String)> {
         Some(("advanced", self.c.w("nav")))
     }

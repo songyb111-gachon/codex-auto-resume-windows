@@ -77,7 +77,8 @@ class Scratch:
     """One scratch PC: a profile, the other per-user folders, a Codex home."""
 
     def __init__(self, test: unittest.TestCase, name: str):
-        self.folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-%s-" % name))
+        # Its long name: what the programs say and are started with, where a CI runner's TEMP is given in 8.3 form.
+        self.folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-%s-" % name)).resolve()
         test.addCleanup(self.clean)
         self.profile = self.folder / "profile"
         self.home = self.profile / ".codex-auto-resume"
@@ -485,6 +486,7 @@ class ProofCoreTests(unittest.TestCase):
         scratch = Scratch(self, "install")
         installs = self.installs
         machine = installs.Scratch(scratch.folder / "pc")
+        self.assertEqual(machine.home, machine.home.resolve())
         stage = installs.rust_stage(scratch.folder / "stage", "standard", machine.lock)
         bin_folder = stage / "payload" / "app" / "bin"
         shutil.copyfile(PROOF, bin_folder / "codex-auto-resume.exe")
@@ -499,6 +501,8 @@ class ProofCoreTests(unittest.TestCase):
         extra = {"CAR_PROOF_REGISTRY_HIVE": str(hive), "CAR_STANDIN_LOG": str(log),
                  "CAR_STANDIN_LIFETIME": str(STAYS * 3), "CAR_NO_REAL_ENGINE": "1",
                  refguard.ENGINE_VARIABLE: refguard.NO_CODEX,
+                 # The lane's guard refuses every start of ours; here the one started is the stand-in, which is the proof.
+                 "CAR_NO_REAL_LAUNCH": "",
                  # The setup window's request: install.ps1 hands it to setup alone.
                  "CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}
         started = time.monotonic()

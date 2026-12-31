@@ -23,6 +23,7 @@ pub(crate) struct Slot<T> {
     id: Option<Value>,
     key: String,
     pub(crate) clicked: bool,
+    pub(crate) answering: bool,
     replaced: bool,
     pushed: bool,
 }
@@ -50,6 +51,7 @@ impl<T> Slot<T> {
             id: Some(get(notice, "id").clone()),
             key: text(notice, "key").into(),
             clicked: false,
+            answering: false,
             replaced: false,
             pushed: false,
         }
@@ -126,22 +128,28 @@ fn restack<T>(slots: &mut [Slot<T>], screen: Screen, now: f64, delay: f64) {
     for s in slots.iter_mut().filter(|s| s.motion.phase == "exit") {
         let _ = s.motion.retire(now, false);
     }
-    let sizes: Vec<_> = slots
-        .iter()
-        .filter(|s| s.living())
-        .map(|s| s.size)
-        .collect();
+    let mut live = slots.iter_mut().filter(|s| s.living()).collect::<Vec<_>>();
+    let mut sizes: Vec<_> = live.iter().map(|s| s.size).collect();
     let work = screen.work.map(i64::from);
     let gap = (12. * screen.dpi / 96.).round_ties_even() as i64;
-    let (places, edge) = model::stack_positions(
-        &sizes,
-        work,
-        screen.whole.map(i64::from),
-        screen.anchor.map(|a| a.map(i64::from)),
-        gap,
-        gap,
-    );
-    for (i, s) in slots.iter_mut().filter(|s| s.living()).enumerate() {
+    let place = |sizes: &[(i64, i64)]| {
+        model::stack_positions(
+            sizes,
+            work,
+            screen.whole.map(i64::from),
+            screen.anchor.map(|a| a.map(i64::from)),
+            gap,
+            gap,
+        )
+    };
+    // On shrink give an outstanding action the first available place.
+    let (mut places, edge) = place(&sizes);
+    if live.iter().skip(places.len()).any(|s| s.answering) {
+        live.sort_by_key(|s| !s.answering);
+        sizes = live.iter().map(|s| s.size).collect();
+        places = place(&sizes).0;
+    }
+    for (i, s) in live.into_iter().enumerate() {
         if let Some(&(x, y)) = places.get(i) {
             if s.motion.position.is_none() {
                 s.edge = edge;
@@ -245,6 +253,13 @@ impl Stack {
         self.epoch.elapsed().as_secs_f64() * 1000.
     }
     fn add(&mut self, notice: &Value, icon: &Icon) -> Result<bool, ()> {
+        // Drain releases before admission can retire their owner. Leave answers for step.
+        let now = self.now();
+        for slot in &mut self.slots {
+            if !slot.body.awaiting_reply() && slot.messages(&self.actions, now) {
+                self.screen = None;
+            }
+        }
         let screen = Screen::read(icon)?;
         let card = Card::new(notice, screen, icon, self.now())?;
         if self.slots.is_empty() {
@@ -264,7 +279,10 @@ impl Stack {
         try_admit(&mut self.slots, slot, now, |slots, delay| {
             restack(slots, screen, now, delay);
             // Roll back a replacement or overflow that would discard a pending reply.
-            if slots.iter().any(|s| !s.living() && s.body.awaiting_reply()) {
+            if slots
+                .iter()
+                .any(|s| !s.living() && (s.body.awaiting_reply() || s.answering))
+            {
                 return false;
             }
             hover(slots, now);
@@ -279,6 +297,9 @@ impl Stack {
         let mut refresh = self.settings != icon.content.settings;
         for s in &mut self.slots {
             refresh |= s.messages(&self.actions, now) || s.body.suspended()
+        }
+        if !icon.enabled() {
+            self.disabled();
         }
         if icon.away() {
             self.away();
@@ -344,6 +365,14 @@ impl Stack {
     }
 }
 impl Cards for Stack {
+    fn disabled(&mut self) {
+        self.slots.retain_mut(|s| {
+            if !s.seen {
+                s.complete(s.replaced, &mut |a| self.actions.post(a));
+            }
+            s.seen
+        });
+    }
     fn away(&mut self) {
         self.settle();
         self.slots.retain_mut(|s| {

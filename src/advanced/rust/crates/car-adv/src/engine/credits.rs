@@ -445,13 +445,16 @@ impl Inner {
             if now - num(rule.created)? >= USE_NOW || !full {
                 return self.lapse(&rule, row, handle);
             }
+            if rule.counter.state == State::Counting {
+                // An older version made it in two writes, and the second was refused.
+                return Ok(None);
+            }
             if !awaits_usage(view)? {
                 self.ready(handle, &rule, "nothing_waiting")?;
                 return Ok(None);
             }
             return self.spend(&rule, row, handle, session, guards, view, detailed, true);
         }
-
         if rule.counter.state == State::Counting {
             if !rule.counter.due(Some(row))? {
                 return Ok(None);
@@ -506,8 +509,7 @@ impl Inner {
         handle: &Resets,
     ) -> Result<Option<&'static str>, Raised> {
         self.count("lapsed");
-        self.finished(rule, row, handle, "lapsed")?;
-        Ok(None)
+        self.finished(rule, row, handle, "lapsed").map(|()| None)
     }
 
     fn finished(
@@ -517,8 +519,7 @@ impl Inner {
         handle: &Resets,
         reason: &str,
     ) -> Result<(), Raised> {
-        let repeat = rule.repeat;
-        if repeat && num(rule.counter.ordinal)? > 0.0 {
+        if rule.repeat && num(rule.counter.ordinal)? > 0.0 {
             handle
                 .change_rule(
                     rule.id,
@@ -649,10 +650,9 @@ impl Inner {
             self.ready(handle, rule, "bound")?;
             return Ok(None);
         }
-        // Seat nt-b (RC), seat rcnow (Q-C revised): where MR did not pass, a rule the person did not set to Ask me first
-        // spends on its own on a Codex that is UNTRIED (the spend is the try) or PROVEN, its attempt begun in the local
-        // evidence before the spend; a person's Use now there is evidence too. Everything is the tag's where there is no
-        // narrowing (every world but the product's).
+        // Where MR did not pass, a rule the person did not set to Ask me first spends on its own on a Codex that is UNTRIED
+        // (the spend is the try) or PROVEN, its attempt begun in the local evidence before the spend; a person's Use now
+        // there is evidence too. Without a narrowing (every world but the product's) everything is the tag's.
         let mut attempt: Option<String> = None;
         // The reading above can take long. The rule may have been cancelled during it, and the last recovery it was for.
         if !handle.stands(rule_id).map_err(Failed::raised)? {

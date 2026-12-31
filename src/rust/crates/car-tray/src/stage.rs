@@ -51,6 +51,12 @@ pub struct Tray {
 impl Tray {
     pub fn on_session_end(&self, _: impl FnOnce() + 'static) {}
     pub fn new(_: &Path) -> Drawn<Self> {
+        if FAIL_TRAY.replace(false) {
+            return Err(DrawError {
+                step: "test tray",
+                code: 0,
+            });
+        }
         Ok(Self::default())
     }
     pub fn rect(&self) -> Option<Pixels> {
@@ -111,6 +117,7 @@ use car_platform::ui::{
     tray::layer::{Input, Kind},
 };
 thread_local! {
+    pub static FAIL_TRAY:Cell<bool>=const{Cell::new(false)};
     pub static NATIVE:Cell<usize>=const{Cell::new(0)};
     pub static ERROR:Cell<Option<&'static str>>=const{Cell::new(None)};
     pub static POINTER:Cell<Pixels>=const{Cell::new(Pixels::new(900,670,1,1))};

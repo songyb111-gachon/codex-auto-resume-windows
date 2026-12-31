@@ -50,13 +50,18 @@ impl Source for World {
         if self.queue_outage.get() {
             return Err("SourceError");
         }
-        Ok(self
+        let mut items: Vec<Map> = self
             .queue
             .borrow()
             .iter()
             .filter(|(_, each, held)| each == thread && held == proof)
             .map(|(id, _, _)| row_of(&[("id", Value::from(id.as_str()))]))
-            .collect())
+            .collect();
+        self.tell_words(&mut items)?;
+        Ok(items)
+    }
+    fn queue_fingerprints(&self) -> bool {
+        !self.digests.borrow().is_empty()
     }
     fn queue_row(&self, _: &str, queue_id: &str, proof: &str) -> Py<Map> {
         let found = self

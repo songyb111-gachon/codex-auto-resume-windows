@@ -458,8 +458,8 @@ through v0.5.7 print each executable's size, with no `compiler` line and no exec
 - `scripts/build/make_release.py` writes the archive with a fixed file order, fixed entry
   timestamps and a fixed compression level, and puts no path from the build machine in
   it. The compressed bytes still come from the zlib of the Python that runs it.
-- `.gitattributes` checks every text file out with CRLF whatever the machine's Git
-  settings, so the source files packed into the archive have the same line endings on
+- `.gitattributes` checks text files out with CRLF whatever the machine's Git
+  settings, and the two Rust workspaces, which are not packed, with LF, so the source files packed into the archive have the same line endings on
   every fresh checkout. The repository itself stores LF.
 - The release workflow builds the executables twice and refuses to continue if the two
   builds differ.
@@ -529,9 +529,12 @@ tampering:
                  (Get-ZipDigests .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip) -Property Name, SHA256
   ```
 
-  For a tag built reproducibly, the Python, PowerShell, batch and data files in the archive are
-  copied from the checked-out source unchanged, so a difference in one of those is worth
-  an issue.
+  For a tag built reproducibly, no compiler has a part in the archive's scripts, documents and data
+  files, so a difference between the two archives in one of those is worth an issue. Compare the
+  archives, not the archive with the checkout: most of these files are copied as they are, but the
+  build rewrites the links of the packaged README, keeps only the newest entry of the changelog,
+  writes the plugin's declaration of its MCP server and, from v0.6.27, puts short stand-ins where
+  earlier updaters look for a Python file.
 
 ## Code signing
 

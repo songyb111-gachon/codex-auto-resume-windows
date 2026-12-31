@@ -65,7 +65,6 @@ OTHER_STARTERS = {"create_subprocess_exec", "create_subprocess_shell", "CreatePr
 # Flags that make Windows ignore CREATE_NO_WINDOW when they are given with it.
 VOIDING = re.compile(r"DETACHED_PROCESS|CREATE_NEW_CONSOLE")
 
-
 def _app_trees() -> tuple:
     """scripts/build/make_release.py's APP_TREES, read rather than imported: the scan reaches exactly
     what the release copies, and a tree added there is scanned without an edit here."""
@@ -99,7 +98,7 @@ def _advanced_trees() -> tuple:
 # Listed once, at collection, before any test patches subprocess (srcscan does the same).
 APP_TREES = _app_trees()
 ADVANCED_TREES = _advanced_trees()
-SHIPPED = _tracked(*APP_TREES) + _tracked(*ADVANCED_TREES)
+SHIPPED = tuple(srcscan.with_python(_tracked(*APP_TREES) + _tracked(*ADVANCED_TREES), standard=True, advanced=True))
 SHIPPED_PY = tuple(name for name in SHIPPED if name.endswith(".py"))
 # The installer ships beside the payload (make_release.LAUNCHER_FILES), and bootstrap.ps1 in it.
 POWERSHELL = tuple(name for name in SHIPPED + _tracked("src/setup/python") if name.endswith(".ps1"))
@@ -107,7 +106,7 @@ CMD = tuple(name for name in _tracked("src/setup/python") if name.endswith((".cm
 
 
 def _read(name: str) -> str:
-    return (ROOT / name).read_text(encoding="utf-8")
+    return srcscan.source(name).read_text(encoding="utf-8")
 
 
 def _parse(name: str) -> ast.Module:

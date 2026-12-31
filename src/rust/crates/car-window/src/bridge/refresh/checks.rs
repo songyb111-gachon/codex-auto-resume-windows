@@ -131,10 +131,15 @@ fn supplements_repeat_when_compatibility_finishes_first() {
     data.complete(Compatibility, Err(Error::Lost), 5);
     data.complete(Dashboard, Err(Error::Lost), 5);
     data.f5();
-    assert_eq!(
-        data.drain(),
-        requests(&[Dashboard, Plugin, Access, Host, Compatibility])
-    );
+    // The first three are still under way: these say which question they are.
+    let again = [
+        Dashboard,
+        PluginAt(4),
+        AccessAt(5),
+        HostAt(6),
+        Compatibility,
+    ];
+    assert_eq!(data.drain(), requests(&again));
     data.building_on_screen();
     data.editors_ready();
     assert_eq!(data.drain(), requests(&[Status, Status]));

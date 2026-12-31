@@ -85,7 +85,7 @@ class VersionBoundsDifferOnPurpose(unittest.TestCase):
         self.assertIn(r'PRODUCT = re.compile(r"(\d{1,4})\.(\d{1,4})\.(\d{1,4})', receiver)
 
     def test_a_version_we_publish_is_every_one_of_them(self):
-        for version in ("0.6.22", "0.6.23-alpha", "0.6.23-beta.2", config.version()):
+        for version in ("0.6.22", "0.6.23-alpha", "0.6.23-beta.2", config.read_version(ROOT / config.PLUGIN_MANIFEST)):
             with self.subTest(version):
                 self.assertIsNotNone(UPDATE_VERSION.match(version))
                 self.assertIsNotNone(RELEASE_VERSION.fullmatch(version))

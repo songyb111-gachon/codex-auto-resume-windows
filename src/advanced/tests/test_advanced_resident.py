@@ -9,6 +9,7 @@ and a real named mutex under the test's own temporary home).
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import socket
 from pathlib import Path
 import subprocess
@@ -330,7 +331,7 @@ class NothingWhileOffTests(ResidentCase):
                 "sys.exit(repr(bad) if bad else 0)\n")
         root = Path(__file__).resolve().parents[3]
         found = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8", errors="replace", timeout=120,
-                               env=dict(_environment(), PYTHONPATH="%s;%s" % (root / "src", root / "src" / "advanced" / "src")),
+                               env=dict(_environment(), PYTHONPATH="%s;%s" % tuple(ref26.roots(True))),
                                creationflags=NO_WINDOW)
         self.assertEqual((found.returncode, found.stderr), (0, ""))
 

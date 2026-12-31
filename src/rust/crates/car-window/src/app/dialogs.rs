@@ -326,9 +326,7 @@ impl Host {
                 self.answered(ResultOf::Unavailable, &mut surface.book, data);
                 return;
             }
-            surface
-                .book
-                .deliver(page, Message::Answered(key, ResultOf::Unavailable), data);
+            surface.book.dialog_failed(page, key, data, surface.locale);
             return;
         };
         surface.book.retry = None;

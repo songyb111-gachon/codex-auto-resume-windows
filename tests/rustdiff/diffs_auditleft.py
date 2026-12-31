@@ -20,6 +20,7 @@ import json
 from rustdiff import bridgeworld as bw
 from rustdiff import core, intended, nu13
 from rustdiff.diffs import RECORD
+from rustdiff.gen_catalogs import HEADING_WORDS
 from rustdiff.diffs_bridge import BridgeBase, lines, request
 
 ROOT = core.ROOT
@@ -69,8 +70,12 @@ class O4WordsDiff(BridgeBase):
                 # Compatible sentence and the words moved into the catalogs, which the strings carry
                 # as every catalog key: nu13.settle judges those bytes (intended.json NU13-meaning-compatible-auditleft,
                 # catjson-moved-words-auditleft-*), and anything else left over fails here.
-                order = [key for key in keys if key in nu13.SORT]
-                self.assertEqual(order, list(nu13.SORT))
+                newest = "logs.newest_first"
+                self.assertEqual(keys[keys.index("logs.shown") + 1], newest)
+                self.assertEqual(mine["strings"][newest], this_trees_catalog(locale)[newest])
+                intended.held(self, "newest first " + locale, theirs["strings"].get(newest), mine["strings"][newest])
+                order = [key for key in keys if key in HEADING_WORDS]
+                self.assertEqual(order, list(HEADING_WORDS))
                 self.assertEqual(keys[keys.index(order[0]):keys.index("edition.standard")], order)
                 intended.held(self, "heading order " + locale,
                               [theirs["strings"].get(k) for k in order], [mine["strings"][k] for k in order])
@@ -78,6 +83,10 @@ class O4WordsDiff(BridgeBase):
                 self.assertEqual(keys[start:start + len(nu13.READ_WORDS)], list(nu13.READ_WORDS))
                 for key in nu13.READ_WORDS:
                     self.assertEqual(mine["strings"][key], this_trees_catalog(locale)[key])
+                for key in nu13.LONG_HISTORY:
+                    self.assertEqual(keys[keys.index(key) - 1], "why.projection_table_missing")
+                    self.assertEqual(mine["strings"][key], this_trees_catalog(locale)[key])
+                    intended.held(self, "long history " + locale, theirs["strings"].get(key), mine["strings"][key])
                 # The added setting's label and help, each before the word this tree's catalog has next.
                 ours = this_trees_catalog(locale)
                 spoken = list(ours)
@@ -85,7 +94,7 @@ class O4WordsDiff(BridgeBase):
                     self.assertEqual(mine["strings"][key], ours[key])
                     self.assertEqual(keys[keys.index(key) + 1], spoken[spoken.index(key) + 1])
                 beside = ((O4_KEY,) + nu13.SORT + nu13.ADDED + nu13.MOVED + nu13.SETUP + nu13.HISTORY
-                          + nu13.LOGS76 + nu13.MEMNOW + nu13.READ_WORDS + nu13.AGENT_WORDS)
+                          + nu13.LOGS76 + nu13.MEMNOW + nu13.READ_WORDS + nu13.AGENT_WORDS + nu13.LONG_HISTORY)
                 rest = {key: value for key, value in mine["strings"].items() if key not in beside}
                 self.assertEqual(list(rest), list(theirs["strings"]))
                 # The Compatible sentence, the saved reset's (resetname) and, in Korean, the Checked one (makerword)

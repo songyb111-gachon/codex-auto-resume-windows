@@ -51,7 +51,7 @@ setting, the notification, the command line, the safety model and privacy in ful
 
 |  |  |
 | --- | --- |
-| **Recovers** | Codex usage limits, and - when Codex records a specific error for them - rate limits (HTTP 429), network failures, timeouts, temporary server errors (5xx) and dropped response streams |
+| **Recovers** | Codex usage limits, and - when the error Codex records names them - rate limits (HTTP 429), network failures, timeouts, temporary server errors (5xx) and dropped response streams |
 | **Never touches** | user cancellation · permission · approval · content policy · invalid requests · context length · permanent authentication failures · anything unclassified |
 | **Identity** | the exact conversation UUID only — never `--last`, never "the most recent one", never a title or a folder name |
 | **Configure it** | the Dashboard from the Start Menu, a settings panel inside Codex, or the command line |
@@ -177,7 +177,7 @@ The notification-area icon, moving:
 
 </details>
 
-[The full guide](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/GUIDE.md#what-it-looks-like) shows every part in every theme and language.
+[The full guide](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/GUIDE.md#what-it-looks-like) shows the Dashboard, the popup, the notification card and the Codex panel, with examples of the other designs and languages.
 
 ## Please read this limitation first
 

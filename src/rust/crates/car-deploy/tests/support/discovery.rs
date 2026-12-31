@@ -18,6 +18,7 @@ fn row(tmp: &Scratch, path: &str, pid: u32, parent: u32) -> Program {
         pid,
         parent,
         created: Some(u64::from(pid) * 10),
+        withheld: false,
         // The process catalog reports the expanded image path even under a short TEMP.
         image: Some(car_platform::paths::try_realpath(path.to_str().unwrap()).unwrap()),
     }
@@ -126,10 +127,21 @@ fn missing_facts_cannot_clear_a_blocker() {
         scan.running_from(&tmp.path(r"app\bin\CodexAutoResume.exe"))
             .is_err()
     );
+    // The same program under another account of this PC: it is no part of this installation.
+    let mut foreign = hidden.clone();
+    foreign.withheld = true;
+    let list = List(vec![foreign]);
+    let scan = observe(&proof, &list, search()).unwrap();
+    for role in [Role::Holder, Role::Watcher] {
+        assert!(scan.occupants(role).unwrap().is_empty());
+    }
+    let host = tmp.path(r"app\bin\CodexAutoResume.exe");
+    assert!(scan.running_from(&host).unwrap().is_empty());
+    assert_eq!(
+        scan.still_running(Identity { pid: 2, created: 1 }),
+        Ok(false)
+    );
     assert!(observe(&proof, &List(vec![hidden.clone(), hidden]), search()).is_err());
-    let mut changed = row(&tmp, "other.exe", 2, 0);
-    changed.name = "old.exe".into();
-    assert!(observe(&proof, &List(vec![changed]), search()).is_err());
     let clear = observe(&proof, &List(vec![]), search()).unwrap();
     assert!(clear.occupants(Role::Holder).unwrap().is_empty());
 }
@@ -218,4 +230,144 @@ fn a_resource_holder_must_still_have_the_observed_birth_time() {
         Err(Unreadable::Denied)
     );
     assert!(scan.file_holders(Path::new(r"..\outside"), &empty).is_err());
+}
+
+/// A program that is just ending is in the list and has no image to tell.
+#[test]
+fn a_program_on_its_way_out_is_looked_at_again() {
+    use std::cell::Cell;
+    struct Ending(Program, Cell<u32>);
+    impl crate::windows::Catalog for Ending {
+        fn programs(&self) -> Answer<Vec<Program>> {
+            let left = self.1.get();
+            self.1.set(left.saturating_sub(1));
+            Ok(if left > 0 {
+                vec![self.0.clone()]
+            } else {
+                vec![]
+            })
+        }
+    }
+    struct Paused(Cell<std::time::Duration>);
+    impl crate::windows::Wait for Paused {
+        fn now(&self) -> std::time::Duration {
+            self.0.get()
+        }
+        fn pause(&self, delay: std::time::Duration) {
+            self.0.set(self.0.get() + delay);
+        }
+    }
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let core = r"app\bin\codex-auto-resume.exe";
+    let mut program = row(&tmp, core, 2, 0);
+    program.image = None;
+    for (looks, answer) in [(3, Ok(vec![])), (u32::MAX, Err(Unreadable::Denied))] {
+        let catalog = Ending(program.clone(), Cell::new(looks));
+        let clock = Paused(Cell::default());
+        let site = crate::windows::Installation {
+            proof: &proof,
+            catalog: &catalog,
+            search: Search {
+                installer: 1,
+                starter: None,
+                cache: None,
+            },
+            clock: &clock,
+        };
+        tmp.put(core, b"core");
+        let scan = site.settled().unwrap();
+        assert_eq!(scan.running_from(&tmp.path(core)), answer);
+        assert!(clock.0.get() <= std::time::Duration::from_secs(2));
+    }
+}
+
+/// Between the list and the look at a program its number may be another's, and a file is moved aside while it runs.
+/// Neither ends an installation; what runs in the home counts as what its image says.
+#[test]
+fn a_listed_name_that_is_not_the_images_decides_nothing() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let named = |mut program: Program, name: &str| {
+        program.name = name.into();
+        program
+    };
+    let host = row(&tmp, r"app\bin\CodexAutoResume.exe", 2, 0);
+    let elsewhere = Scratch::new();
+    let list = List(vec![
+        host.clone(),
+        named(row(&elsewhere, "editor.exe", 3, 2), "CodexAutoResume.exe"),
+        named(
+            row(&tmp, r"app\bin\codex-auto-resume.exe", 4, 2),
+            "editor.exe",
+        ),
+        named(
+            row(&tmp, "CodexAutoResumeSettings.exe.old-20260102030405", 5, 0),
+            "CodexAutoResumeSettings.exe",
+        ),
+        named(
+            row(&tmp, r"app\bin\CodexAutoResume.exe", 6, 0),
+            "editor.exe",
+        ),
+    ]);
+    let search = Search {
+        installer: 1,
+        starter: None,
+        cache: None,
+    };
+    let scan = observe(&proof, &list, search).unwrap();
+    assert_eq!(ids(scan.occupants(Role::Watcher).unwrap()), [2, 6]);
+    assert_eq!(ids(scan.occupants(Role::Dashboard).unwrap()), [5]);
+    // The parent told belongs to the name told: it exempts nothing.
+    assert_eq!(ids(scan.occupants(Role::Holder).unwrap()), [4, 5]);
+}
+
+/// A program that was started by a short name keeps it in what Windows says of it.
+#[test]
+fn a_program_started_by_a_short_name_is_the_homes_own() {
+    let s = Scratch::new();
+    s.put(CONFIG, "");
+    const WINDOW: &str = "CodexAutoResumeSettings.exe";
+    s.put(WINDOW, "never run");
+    let Some(short) = car_platform::setup::short_path(&s.0) else {
+        return; // this volume keeps no short names
+    };
+    let folder = car_platform::deployment::Folder::open(&short).unwrap();
+    let lock = s.lock();
+    let locked = lock.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(short.to_str().unwrap()))
+        .unwrap();
+    let list = List(vec![Program {
+        pid: 9,
+        parent: 0,
+        created: Some(90),
+        withheld: false,
+        name: WINDOW.into(),
+        image: Some(short.join(WINDOW).display().to_string()),
+    }]);
+    let search = Search {
+        installer: 1,
+        starter: None,
+        cache: None,
+    };
+    let scan = observe(&proof, &list, search).unwrap();
+    let there = [Identity {
+        pid: 9,
+        created: 90,
+    }];
+    assert_eq!(scan.running_from(&short.join(WINDOW)).unwrap(), there);
+    assert_eq!(scan.occupants(Role::Dashboard).unwrap(), there);
 }

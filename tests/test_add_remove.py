@@ -16,6 +16,7 @@ install.ps1 and run against scratch folders, as tests/test_installer.py does.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import io
 import json
@@ -44,7 +45,6 @@ SYSTEM32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 
 STUB_PS1 = ('Add-Content -LiteralPath $env:STUB_RECORD -Value ("ran: " + ($args -join " "))\r\n'
             "exit ([int]$env:STUB_EXIT)\r\n")
-
 
 class Launcher:
     """A copy of Install.cmd or Uninstall.cmd in a folder of its own, with a stub install.ps1 beside it, and a
@@ -76,7 +76,6 @@ class Launcher:
 
     def runs(self) -> list:
         return self.record.read_text(encoding="ascii", errors="replace").splitlines() if self.record.is_file() else []
-
 
 @unittest.skipUnless(WINDOWS and (SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe").is_file(),
                      "the launchers are Windows batch files")
@@ -1061,7 +1060,7 @@ class WiringTests(Entry):
 
     def test_the_only_registry_code_added_lives_in_the_one_module(self):
         found = []
-        for path in (ROOT / "src" / "codex_auto_resume").rglob("*.py"):
+        for path in ref26.source("src/codex_auto_resume").rglob("*.py"):
             if "CurrentVersion\\Uninstall" in path.read_text(encoding="utf-8", errors="replace"):
                 found.append(path.name)
         self.assertEqual(found, ["addremove.py"])

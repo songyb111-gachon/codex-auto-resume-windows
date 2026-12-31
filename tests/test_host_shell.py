@@ -14,6 +14,7 @@ state folder. The Rust core is the workspace's built car_core.dll (src/rust/targ
 
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 import os
 import shutil
@@ -132,7 +133,7 @@ class Scratch:
         self.env = {key: value for key, value in os.environ.items()
                     if not key.upper().startswith(("CODEX_AUTO_RESUME", "CAR_CORE"))}
         self.env.update(USERPROFILE=str(base / "profile"), HOME=str(base / "profile"), LOCALAPPDATA=str(base / "local"),
-                        APPDATA=str(base / "local"), CODEX_HOME=str(base / "codex"), PYTHONPATH=str(ROOT / "src"),
+                        APPDATA=str(base / "local"), CODEX_HOME=str(base / "codex"), PYTHONPATH=str(ref26.roots()[0]),
                         # Both watchers discover codex.exe at their first tick: a named engine that is not there ends
                         # discovery before any candidate - this PC's, or one the ChatGPT app runs - is started.
                         CODEX_AUTO_RESUME_CODEX_EXE=str(base / "no-codex" / "codex.exe"),

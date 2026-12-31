@@ -720,9 +720,11 @@ takes them out.
 or that something needs you.
 
 **What it risks.** Whoever runs a service you choose, and anyone who can read your topic, webhook or chat,
-sees when your recoveries happen; each service sees this PC's address and the courier's name. An ntfy topic
-can be read by anyone who knows its name. Every request is HTTPS with the certificate checked and no
-redirect followed; a server that wants another way of signing in, or a network that inspects secure
+sees when your recoveries happen; each service sees this PC's address, and over HTTPS the courier's name. An
+e-mail server is told this computer's name instead, its DNS name or else its Windows name: encrypted on port 465,
+but on port 587 in a greeting that goes before the encryption starts. An ntfy topic
+can be read by anyone who knows its name. Every HTTP request is HTTPS with the certificate checked and no
+redirect followed, and an e-mail's sign-in and message go only over a connection encrypted and checked the same way; a server that wants another way of signing in, or a network that inspects secure
 connections, refuses the message, which is tried again and dropped, never sent another way. Twenty refusals
 in a day on one channel switch that channel off, and its card says so. While recovery is paused nothing is
 written or sent.
@@ -730,7 +732,7 @@ written or sent.
 **Departs from** [C1](STANDARDS.md#c-network) and [C2](STANDARDS.md#c-network) (no network code, and one
 shipped file reaching the network: the courier is a second), [C3](STANDARDS.md#c-network) (only the listed
 hosts: here also the ones you type, and api.telegram.org), [C8](STANDARDS.md#c-network) (each service sees
-this PC's address and the courier's name), [D1](STANDARDS.md#d-privacy-and-the-data-it-keeps) (an event,
+this PC's address and the courier's name, or, for e-mail, this computer's name), [D1](STANDARDS.md#d-privacy-and-the-data-it-keeps) (an event,
 its kind and the time leave the PC, to services you chose), [D6](STANDARDS.md#d-privacy-and-the-data-it-keeps)
 (notices are Windows notices only), [F6](STANDARDS.md#f-footprint-on-the-machine) (the courier is a process
 of its own beside the listed ones) and [F8](STANDARDS.md#f-footprint-on-the-machine) (a second process

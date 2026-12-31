@@ -481,7 +481,8 @@ impl Homes {
         first: &mut dyn FnMut(&dyn HomesApp, &mut Homes) -> Res<()>,
     ) -> Res<()> {
         for index in 0..self.runs.len() {
-            if self.failed.contains_key(&self.runs[index].key) {
+            let run = &self.runs[index];
+            if self.failed.contains_key(&run.key) || (!run.retiring && !run.lock.borrow().held()) {
                 self.activity_failed = true;
                 continue;
             }
@@ -556,7 +557,9 @@ impl Homes {
             let state = match self.runs.iter().find(|run| run.key == key) {
                 None => find(&self.states, &key).copied().unwrap_or("unavailable"),
                 Some(run) if run.retiring => "retiring",
-                Some(_) if self.failed.contains_key(&key) => "unavailable",
+                Some(run) if self.failed.contains_key(&key) || !run.lock.borrow().held() => {
+                    "unavailable"
+                }
                 Some(run) if run.other_home => "other_home",
                 Some(_) => "watched",
             };

@@ -82,6 +82,10 @@ ANSWERED = {
     ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "thread_start"): (
         1, ("src/advanced/rust/crates/car-adv/src/engine/wake.rs", "WakeForReset::watch"),
         "the wake timer's target is built in `watch`, its loop caught so `watching` is let go (3.2)"),
+    ("src/advanced/rust/crates/car-adv/src/engine/cloud.rs", "started"): (
+        1, ("src/advanced/rust/crates/car-adv/src/engine/cloud.rs", "Inner::begin"),
+        "its two bodies are built in `begin` and `send`: the steps are caught where they are built, the send in `deliver`, "
+        "and either's flag comes down with its thread (`Busy`)"),
     ("src/advanced/rust/crates/car-adv/src/engine/fleet.rs", "thread_spawn"): (
         1, None, "a pass that ends early is seen through the worker's `is_finished` and started again (3.2's 'recovers')"),
     ("src/advanced/rust/crates/car-adv-control/src/control/fleet.rs", "spawn_access"): (

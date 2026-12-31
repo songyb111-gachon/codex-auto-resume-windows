@@ -489,7 +489,8 @@ impl WakeForReset {
     }
 
     /// `look()`: one look of the watch - the timer cancelled where the capability no longer stands on or no tick came
-    /// for STALE seconds. Whether to go on looking; the timer's raise on cancelling goes out, as the reference's.
+    /// for STALE seconds. Whether to go on looking, as where it could not be cancelled; the timer's raise on cancelling
+    /// goes out, as the reference's.
     pub fn look(&self) -> Own<bool> {
         // Retire before releasing the timer so a concurrent set cannot miss its watch.
         if self.with_timer(|timer| {
@@ -523,11 +524,17 @@ impl WakeForReset {
         if standing && fresh {
             return Ok(true);
         }
-        self.with_timer(|timer| {
+        let still_set = self.with_timer(|timer| {
             timer.cancel()?;
+            if timer.due().is_some() {
+                return Ok(true);
+            }
             lock(&self.inner.watch).watching = None;
-            Result::<(), Raised>::Ok(())
+            Own::<bool>::Ok(false)
         })?;
+        if still_set {
+            return Ok(true);
+        }
         if let Some(bound) = bound {
             // Counted only while on (`except Exception: pass`, a panic too).
             let _ = catch(|| self.count(&bound, "cancelled"));

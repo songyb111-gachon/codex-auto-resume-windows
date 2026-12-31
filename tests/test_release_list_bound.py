@@ -7,6 +7,7 @@ over the bound does is held by test_prerelease_offer and test_version_picker, wh
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from pathlib import Path
 import re
 import unittest
@@ -36,7 +37,7 @@ class BoundTests(unittest.TestCase):
         self.assertEqual(self.script.count("$body.Length -gt $ReleasesMaxChars"), 1)
         readers = [*sorted((ROOT / "src/rust/crates/car-window/src").rglob("*.rs")),
                    *sorted((ROOT / "src/advanced/rust/crates/car-adv-window/src").rglob("*.rs")),
-                   ROOT / "src" / "auto_resume.py", *sorted((ROOT / "src" / "codex_auto_resume").rglob("*.py")), *sorted((ROOT / "src" / "advanced" / "src").rglob("*.py"))]
+                   ROOT / "src" / "auto_resume.py", *sorted(ref26.source("src/codex_auto_resume").rglob("*.py")), *sorted((ref26.roots(True)[1]).rglob("*.py"))]
         self.assertTrue(readers)
         for path in readers:
             words = path.read_text(encoding="utf-8")

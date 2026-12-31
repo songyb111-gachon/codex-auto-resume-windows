@@ -13,6 +13,8 @@ pub struct Program {
     pub name: String,
     pub image: Option<String>,
     pub created: Option<u64>,
+    /// Windows did not let this account look at it: another account's program, or the system's.
+    pub withheld: bool,
 }
 
 pub fn programs() -> io::Result<Vec<Program>> {
@@ -36,6 +38,7 @@ pub fn programs() -> io::Result<Vec<Program>> {
                 name: row.name,
                 image: row.path,
                 created: row.created,
+                withheld: false,
             })?;
         }
     } else {
@@ -44,9 +47,20 @@ pub fn programs() -> io::Result<Vec<Program>> {
                 return Ok(());
             }
             let handle = win::open_process(PROCESS_QUERY_LIMITED_INFORMATION.0, pid);
+            let withheld = handle.is_none()
+                && io::Error::last_os_error().kind() == ErrorKind::PermissionDenied;
             let image = handle
                 .as_ref()
                 .and_then(|h| kernel::image_of(h.raw(), 32768));
+            // A program that has ended stays in the list while anybody holds it, and has no image to tell.
+            if image.is_none()
+                && handle
+                    .as_ref()
+                    .and_then(|h| win::process_times(h.raw()))
+                    .is_some_and(|[_, ended, ..]| ended != 0)
+            {
+                return Ok(());
+            }
             let created = handle
                 .as_ref()
                 .and_then(|h| win::process_created(h.raw()))
@@ -57,6 +71,7 @@ pub fn programs() -> io::Result<Vec<Program>> {
                 name,
                 image,
                 created,
+                withheld,
             })
         })?;
     }
@@ -100,6 +115,12 @@ impl super::Folder {
     }
 }
 
+/// When a child of ours was created, by the handle its start gave: its id alone could already be another's.
+pub fn child_created(child: &crate::spawn::Child) -> Option<u64> {
+    use std::os::windows::io::AsRawHandle;
+    win::process_created(windows::Win32::Foundation::HANDLE(child.as_raw_handle()))
+}
+
 /// Release only the launcher selected by the installer's owned-root scan.
 /// Path and creation time are checked on the same handle used to end it.
 pub fn release_launcher(pid: u32, created: u64, image: &str) -> bool {
@@ -121,4 +142,34 @@ pub fn release_launcher(pid: u32, created: u64, image: &str) -> bool {
     win::process_created(h.raw()) == Some(created)
         && kernel::image_of(h.raw(), 32768).is_some_and(|live| live.eq_ignore_ascii_case(image))
         && win::terminate(h.raw(), 1).is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spawn::Spawn;
+
+    /// Somebody who still holds a program that has ended keeps it in Windows' list, without an image.
+    #[test]
+    fn a_program_that_has_ended_is_no_program_that_hides() {
+        if realworld::stand_in_processes().is_some() {
+            return;
+        }
+        let shell = crate::setup::system_directory().unwrap().join("cmd.exe");
+        let argv = [shell.to_str().unwrap(), "/d", "/c", "exit 0"];
+        let mut child = crate::spawn::SystemStarter
+            .start_listed(&Spawn::new(argv))
+            .unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        let rows = programs().unwrap();
+        assert!(rows.iter().all(|row| row.pid != pid));
+        // The system's own programs are the ones an account may not look at.
+        assert!(rows.iter().any(|row| row.withheld && row.image.is_none()));
+        assert!(
+            rows.iter()
+                .all(|row| !row.withheld || row.created.is_none())
+        );
+        drop(child);
+    }
 }

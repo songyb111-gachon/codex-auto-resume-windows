@@ -21,10 +21,10 @@
 
 use std::ffi::OsString;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use crate::job::{CREATE_SUSPENDED, own_tree};
-use crate::spawn::{Spawn, SpawnError, Stream, SystemStarter};
+use crate::job::run_tree_until;
+use crate::spawn::{Spawn, SpawnError, Stream};
 
 const CORE: &str = "codex-auto-resume.exe";
 const EXIT_OK: i32 = 0;
@@ -129,7 +129,7 @@ fn claim(
     if let Some(env) = question.env {
         spawn = spawn.with_env(env);
     }
-    let output = match run_tree(&spawn, ANSWER_LIMIT, stopped) {
+    let output = match run_tree_until(&spawn, ANSWER_LIMIT, stopped) {
         Ok(Some(output)) => output,
         Ok(None) => return Answers::Unasked,
         Err(SpawnError::Os(error)) => {
@@ -168,37 +168,6 @@ fn claim(
         // No Codex, not ours, or words this program does not know: install.ps1 asks, and refuses where it always did.
         _ => Answers::Unasked,
     }
-}
-
-/// `spawn` started in a job object of its own and read to its end within `limit`; None where it ran longer, was given up
-/// on, could not be put in the job or read. Either way nothing it started outlives this call: the job ends with it (including
-/// the `codex plugin --help` a core that was given up on had started).
-fn run_tree(
-    spawn: &Spawn,
-    limit: Duration,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Option<std::process::Output>, SpawnError> {
-    let begun = Instant::now();
-    let suspended = spawn.clone().with_flags(spawn.flags() | CREATE_SUSPENDED);
-    let mut child = SystemStarter.start_listed(&suspended)?;
-    let Ok(tree) = own_tree(&mut child) else {
-        return Ok(None);
-    };
-    let ended = loop {
-        let left = limit.saturating_sub(begun.elapsed());
-        match child.wait_timeout(left.min(Duration::from_millis(50))) {
-            Ok(None) if !left.is_zero() && !stopped() => {}
-            ended => break matches!(ended, Ok(Some(_))),
-        }
-    };
-    if !ended {
-        drop(tree);
-        let _ = child.kill();
-        return Ok(None);
-    }
-    let output = child.wait_with_output().ok();
-    drop(tree);
-    Ok(output)
 }
 
 fn leaf(program: &str) -> &str {
@@ -317,7 +286,7 @@ mod tests {
             super::Stream::Null,
         );
         let given = std::time::Instant::now();
-        let ran = super::run_tree(&spawn, super::Duration::from_secs(90), &|| held.is_file())
+        let ran = super::run_tree_until(&spawn, super::Duration::from_secs(90), &|| held.is_file())
             .expect("cmd.exe starts");
         assert!(ran.is_none(), "it was given up on");
         assert!(
@@ -346,7 +315,7 @@ mod tests {
             super::Stream::Null,
         );
         let limit = super::Duration::from_secs(1);
-        let ran = super::run_tree(&spawn, limit, &|| false);
+        let ran = super::run_tree_until(&spawn, limit, &|| false);
         assert!(ran.expect("ping.exe starts").is_none());
         assert!(given.elapsed() < super::Duration::from_secs(60));
     }

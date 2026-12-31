@@ -20,7 +20,7 @@ use car_machine::json::{NULL, Value};
 use car_policy::plug::Point;
 
 use crate::assessment::{self, Results, Settled};
-use crate::jsonx::{int, maybe_int, maybe_text, object, text, texts};
+use crate::jsonx::{int, keyed, maybe_int, maybe_text, object, text, texts};
 use crate::kept::Kept;
 use crate::measured::Table;
 use crate::policy::{self, Policy};
@@ -738,26 +738,8 @@ impl States {
     }
 
     pub fn to_json(&self) -> Value {
-        object(
-            self.0
-                .iter()
-                .map(|(id, state)| (leak(id), text(state.as_str()))),
-        )
+        keyed(self.0.iter().map(keys::state))
     }
-}
-
-static LEAKED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
-    std::sync::LazyLock::new(Default::default);
-
-/// `object` takes `&'static str` keys; ids are the registry's own few dozen words, leaked once each.
-fn leak(word: &str) -> &'static str {
-    let mut kept = LEAKED.lock().expect("the keys");
-    if let Some(found) = kept.get(word) {
-        return found;
-    }
-    let leaked: &'static str = Box::leak(word.to_owned().into_boxed_str());
-    kept.insert(leaked);
-    leaked
 }
 
 fn row_of<'a>(rows: &'a [(String, ArmRow)], capability: &str) -> Option<&'a ArmRow> {
@@ -1813,7 +1795,7 @@ impl<'a> Arming<'a> {
     pub fn try_disarm(&self, capability: &Value, actor: &Value) -> RuntimeResult<Value> {
         let answer = |done: bool, refusal: Option<Refusal>, changed: bool, also_off: &[String]| {
             record([
-                ("done", Value::Bool(done)),
+                completion(done),
                 ("refusal", refusal.map_or(Value::Null, refusal_value)),
                 ("changed", Value::Bool(changed)),
                 ("also_off", texts(also_off)),
@@ -1874,7 +1856,7 @@ impl<'a> Arming<'a> {
     pub fn try_all_off(&self, actor: &Value) -> RuntimeResult<Value> {
         let answer = |refusal: Option<Refusal>, count: i64| {
             record([
-                ("done", Value::Bool(refusal.is_none())),
+                completion(refusal.is_none()),
                 ("refusal", refusal.map_or(Value::Null, refusal_value)),
                 ("count", int(count)),
             ])
@@ -2129,20 +2111,7 @@ impl<'a> Arming<'a> {
         } else {
             Vec::new()
         };
-        let wordings = object(definition.wordings.iter().map(|key| {
-            (
-                leak(key.as_str()),
-                found
-                    .get(key)
-                    .cloned()
-                    .flatten()
-                    .map_or(Value::Null, |words| text(&words)),
-            )
-        }));
-        let previews =
-            object(shown.iter().map(|(minutes, words)| {
-                (leak(&minutes.to_string()), maybe_text(words.as_deref()))
-            }));
+        let (wordings, previews) = keys::fields(&definition.wordings, &found, &shown);
         Ok(record([
             completion(true),
             ("refusal", Value::Null),
@@ -2707,6 +2676,8 @@ impl ArmRequest {
     }
 }
 
+#[path = "arming_keys.rs"]
+mod keys;
 #[path = "arming_localproof.rs"]
 mod localproof_view;
 #[cfg(test)]

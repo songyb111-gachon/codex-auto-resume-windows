@@ -139,10 +139,8 @@ OUTCOMES = ("pass", "skip", "expected-failure", "unexpected-success", "fail", "e
 RANK = {word: rank for rank, word in enumerate(OUTCOMES)}
 SEPARATOR = "=" * 70
 
-
 class Refused(SystemExit):
     pass
-
 
 # --- which files, and which part each is in ---------------------------------------------------------
 
@@ -160,7 +158,6 @@ def suite_files(suite: str) -> list[str]:
         if VALID_MODULE_NAME.match(name) and fnmatch.fnmatch(name, PATTERN):
             names.append(name)
     return names
-
 
 def window_modules(path: Path | None = None) -> frozenset:
     """The window modules, as `<suite>/<name>`: tests/data/window_modules.json's `modules`, or none when there is no such
@@ -180,7 +177,6 @@ def window_modules(path: Path | None = None) -> frozenset:
                                                  and name.rsplit("/", 1)[0] in SUITES for name in modules):
         raise Refused("%s is not a list of test files of %s" % (path, " and ".join(SUITES)))
     return frozenset(modules)
-
 
 def shaped_files(lane: str, window: bool) -> list[str]:
     """lane_files in a shape: the whole lane (`window` True, asked as lane_files(lane) always was), or the lane less its
@@ -271,7 +267,7 @@ class Recorder(unittest.TextTestResult):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.outcomes, self.modules = {}, {}
+        self.outcomes, self.modules, self.skips = {}, {}, {}
         self.clock = time.perf_counter()
 
     def startTestRun(self):
@@ -304,6 +300,7 @@ class Recorder(unittest.TextTestResult):
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self._put(test, "skip")
+        self.skips[test.id()] = str(reason)
 
     def addExpectedFailure(self, test, err):
         super().addExpectedFailure(test, err)
@@ -384,17 +381,16 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
     no_real_toast()
     rust_core()
     watch = document_watch(suite)
+    sys.path[0] = str(ROOT / "scripts" / "build")
+    import ref26
     # `python -m` puts the working directory first on the path, where running this file put scripts/.
     sys.path[0] = os.getcwd()
+    ref26.reference_path()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
     if not names:
-        # The whole suite: what `python -m unittest` runs - unittest.main(module=None) - with a result
-        # that only listens.
         result = unittest.main(module=None, argv=list(sys.argv), testRunner=Runner, exit=False).result
     else:
         loader = unittest.TestLoader()
-        # discover itself, with each file's own name as the pattern: the same import, the same handling
-        # of a file that cannot be imported, the same tests in the same order as a whole discover.
         files = [loader.discover(suite, pattern=name) for name in names]
         runner = Runner(verbosity=2 if verbose else 1, warnings=None if sys.warnoptions else "default")
         result = runner.run(unittest.TestSuite(files))
@@ -404,6 +400,7 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
         print("::error title=a module that reads a document::" + line, flush=True)
     record = {
         "outcomes": result.outcomes,
+        "skips": result.skips,
         "seconds": {"%s/%s.py" % (suite, module): round(value, 3) for module, value in result.modules.items()
                     if module + ".py" in mine},
         "counts": counts_of(result),
@@ -500,7 +497,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
     mine = set(files if part is None else deal(files, count, load_durations(lane))[part - 1])
     where = ("the whole suite" if part is None else "part %d of %d" % (part, count)) + (
         "" if window else " without the window modules")
-    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
+    merged = {"outcomes": {}, "skips": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
               "files": [name for name in files if name in mine]}
     if part is not None:
         merged["part"] = "%d/%d" % (part, count)
@@ -523,6 +520,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
             if key in merged["outcomes"]:
                 raise Refused("%s ran in two suites of one part" % key)
             merged["outcomes"][key] = word
+        merged["skips"].update(record.get("skips", {}))
         merged["seconds"].update(record.get("seconds", {}))
         for name, value in record.get("counts", {}).items():
             merged["counts"][name] = merged["counts"].get(name, 0) + value
@@ -628,7 +626,10 @@ def check_suite(suite: str, counts: list[int]) -> dict:
     them, and every lane's parts for every count in both shapes, compared test id by test id - the whole lane's
     parts with the whole suite, the parts without the window modules with the suite less those modules' tests,
     and those tests and the rest with the whole suite."""
+    sys.path[0] = str(ROOT / "scripts" / "build")
+    import ref26
     sys.path[0] = os.getcwd()
+    ref26.reference_path()
     whole = test_ids(unittest.TestLoader().discover(suite, pattern=PATTERN))
     loader = unittest.TestLoader()
     by_file = {name: test_ids(loader.discover(suite, pattern=name)) for name in suite_files(suite)}
@@ -685,9 +686,9 @@ def check(counts: list[int]) -> tuple[bool, list]:
 
 def write_outcomes(path: str, lane: str, parts, merged: dict) -> None:
     """Every test id's outcome, and the files the run ran: the lane's, or one part's (`part`, `files`); a run
-    of parts at once also keeps which part ran which file (`deal`)."""
+    of parts at once also keeps which part ran which file (`deal`), and one part why each test it skipped was (`skips`)."""
     document = {"lane": lane, "parts": parts, "python": sys.version.split()[0]}
-    document.update({key: merged[key] for key in ("part", "files", "deal", "window") if key in merged})
+    document.update({key: merged[key] for key in ("part", "files", "deal", "window", "skips") if key in merged})
     document.update({"counts": merged["counts"], "outcomes": dict(sorted(merged["outcomes"].items())),
                      "seconds": dict(sorted(merged["seconds"].items()))})
     Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")

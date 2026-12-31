@@ -23,6 +23,32 @@ fn loaded() -> (Log, Dialog, Harness) {
     (log, d, h)
 }
 #[test]
+fn losing_the_oldest_line_keeps_the_reader_at_the_start() {
+    let (mut log, mut d, mut h) = loaded();
+    let table = &log.parts.as_ref().unwrap().table;
+    let id = table.id;
+    table.get(&d).show(place(&d, id, &h.input.clock), 0);
+    for (now, first) in [(5000, 1), (10000, 2)] {
+        h.step(&mut log, &mut d, now, None, None);
+        h.one("logs-refresh");
+        h.step(
+            &mut log,
+            &mut d,
+            now + 1,
+            None,
+            Some(("logs-refresh", answer(first, first + 200))),
+        );
+        let table = &log.parts.as_ref().unwrap().table;
+        let list = table.get(&d);
+        assert!(list.rows()[0].key.contains(&format!("thread {first} ")));
+        assert!(
+            !table.following(&d, &h.input.clock, list.rows()),
+            "jumped to end"
+        );
+    }
+}
+
+#[test]
 fn time_follows_at_the_newest_edge_only() {
     let (mut log, mut d, mut h) = loaded();
     let p = log.parts.as_ref().unwrap();
@@ -61,6 +87,8 @@ fn time_follows_at_the_newest_edge_only() {
     assert!(list.rows()[0].key.contains("thread 200 "));
     let label = d.tree.get::<Label>(count).unwrap().name();
     assert!(label.contains("200") && label.contains("201") && !label.contains("last"));
+    let plain: String = label.chars().filter(|c| c.is_ascii()).collect();
+    assert_eq!(plain, "200 of 201 matching lines, newest first");
     let top = |d: &Dialog, h: &Harness| {
         let mut providers = Providers::default();
         let (nodes, _) = providers.read(&d.tree, &h.input.clock, d.name(), d.focus, d.room.flow);
@@ -102,6 +130,61 @@ fn time_follows_at_the_newest_edge_only() {
     );
     assert!(top(&d, &h).contains("thread 99 "));
 }
+#[test]
+fn clock_rollback_sorts_by_displayed_time_on_click_and_refresh() {
+    let mut log = Log::new("en", "");
+    let mut d = build(&mut log);
+    let mut h = Harness::default();
+    let reply = || {
+        let lines = ["12:00", "11:00", "12:00", "10:00"]
+            .into_iter()
+            .enumerate()
+            .map(|(i, time)| {
+                Value::from(Map::from([
+                    ("at".into(), format!("2026-12-31 {time}:00").into()),
+                    ("text".into(), i.to_string().into()),
+                ]))
+            })
+            .collect();
+        Ok(Reply::Ok(Map::from([(
+            "result".into(),
+            Map::from([
+                ("lines".into(), Value::Array(lines)),
+                ("matched".into(), 4.into()),
+            ])
+            .into(),
+        )])))
+    };
+    h.step(&mut log, &mut d, 0, None, None);
+    h.one("logs");
+    h.step(&mut log, &mut d, 1, None, Some(("logs", reply())));
+    let id = log.parts.as_ref().unwrap().table.id;
+    let order = |d: &Dialog| {
+        d.tree
+            .get::<List>(id)
+            .unwrap()
+            .rows()
+            .iter()
+            .map(|r| r.cells[1].as_str())
+            .collect::<String>()
+    };
+    assert_eq!(order(&d), "0123");
+    for (time, expected) in [(5000, "2013"), (10000, "3102")] {
+        log.parts.as_ref().unwrap().reverse(&mut d, &h.input);
+        assert_eq!(order(&d), expected, "clock rollback");
+        h.step(&mut log, &mut d, time, None, None);
+        h.one("logs-refresh");
+        h.step(
+            &mut log,
+            &mut d,
+            time + 1,
+            None,
+            Some(("logs-refresh", reply())),
+        );
+        assert_eq!(order(&d), expected);
+    }
+}
+
 #[test]
 fn keyboard_time_and_copy_keep_the_same_line() {
     let (mut log, mut d, mut h) = loaded();

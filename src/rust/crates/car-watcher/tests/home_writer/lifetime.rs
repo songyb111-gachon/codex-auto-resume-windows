@@ -20,15 +20,17 @@ impl Links for NoLinks {
         false
     }
 }
-struct Lock;
+struct Lock(bool);
 impl HeldLock for Lock {
     fn identity(&self) -> Option<String> {
         Some("extra".into())
     }
     fn held(&self) -> bool {
-        true
+        self.0
     }
-    fn exit(&mut self) {}
+    fn exit(&mut self) {
+        self.0 = false;
+    }
 }
 
 #[derive(Clone)]
@@ -79,7 +81,13 @@ impl Port for App {
         panic!()
     }
     fn send(&self, _: &str, _: &Str, guard: &dyn LaunchGuard) -> Py<Value> {
-        self.system.set_lock(&self.lock, vec![(30, 120)]);
+        if self.mode == "twice" {
+            // Same writer, different image immediately before the final consent.
+            self.now.set(NOW + 6.);
+            change_image(&self.exe);
+        } else {
+            self.system.set_lock(&self.lock, vec![(30, 120)]);
+        }
         if !guard.prepared() {
             return Ok(Value::Object(car_engine::py::row(vec![
                 ("outcome", "not_started".into()),
@@ -127,7 +135,7 @@ impl HomesApp for App {
         String::new()
     }
     fn extra_home_lock(&mut self, _: &str) -> Result<Box<dyn HeldLock>, Adapter> {
-        Ok(Box::new(Lock))
+        Ok(Box::new(Lock(true)))
     }
     fn home_backend(&mut self, _: &str, _: &str) -> Res<Box<dyn HomeBackend>> {
         Ok(Box::new(HomeTransport::new(self.transport.clone(), |_| {
@@ -148,7 +156,7 @@ impl HomesApp for App {
         engine.clock = Box::new(move || now.get());
         let elapsed = self.now.clone();
         engine.monotonic = Box::new(move || elapsed.get() - NOW);
-        if matches!(self.mode, "cache" | "late") && self.now.get() == NOW {
+        if matches!(self.mode, "cache" | "late" | "twice") && self.now.get() == NOW {
             engine.usage().unwrap();
         }
         if self.mode == "blocked" {
@@ -166,7 +174,19 @@ impl HomesApp for App {
         Ok(Box::new(Driven(engine)))
     }
 }
+fn change_image(path: &str) {
+    use std::io::Write;
+    fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .write_all(&[0])
+        .unwrap();
+}
+
 pub(super) fn check() {
+    assert!(run("relock"));
+    assert!(run("twice"), "the second image change must stop the launch");
     assert!(run("refund"));
     assert!(run("stop"));
     assert!(run("late"), "replacement after sync reused the old reading");
@@ -240,6 +260,45 @@ fn run(mode: &'static str) -> bool {
     record.insert("home_key".into(), app.world.home_key.as_str().into());
     let mut homes = Homes::new();
     homes.sync(&mut app, &store).unwrap();
+    if mode == "relock" {
+        let old = homes.runs[0].lock.clone();
+        let state = |homes: &Homes, app: &App| {
+            let Value::Array(rows) = &homes.heartbeat(app) else {
+                panic!()
+            };
+            let Value::Object(row) = &rows[1] else {
+                panic!()
+            };
+            row["state"].clone()
+        };
+        assert_eq!(state(&homes, &app), "watched".into());
+        old.borrow_mut().exit();
+        let lost = state(&homes, &app);
+        app.now.set(NOW + 60.);
+        homes.sync(&mut app, &store).unwrap();
+        assert_eq!(lost, "unavailable".into());
+        assert_eq!(state(&homes, &app), "watched".into());
+        assert!(!Rc::ptr_eq(&old, &homes.runs[0].lock));
+        assert!(!old.borrow().held());
+        return homes.runs[0].lock.borrow().held();
+    }
+    if mode == "twice" {
+        let original = fs::metadata(&app.exe).unwrap().len();
+        app.now.set(NOW + 5.);
+        change_image(&app.exe);
+        homes.sync(&mut app, &store).unwrap();
+        app.world.current.replace(Some(record));
+        homes.runs[0].engine.tick().unwrap();
+        assert_eq!(fs::metadata(&app.exe).unwrap().len(), original + 2);
+        let calls = app.world.calls.borrow();
+        assert_eq!(
+            calls.iter().filter(|s| *s == "usage").count(),
+            2,
+            "{calls:?}"
+        );
+        assert!(calls.iter().any(|s| s == "release_claim"), "{calls:?}");
+        return app.starts.get() == 0;
+    }
     if matches!(mode, "cache" | "late") {
         app.now.set(NOW + 4.);
         homes.sync(&mut app, &store).unwrap();
@@ -256,13 +315,7 @@ fn run(mode: &'static str) -> bool {
         if mode == "late" {
             homes.sync(&mut app, &store).unwrap();
         }
-        use std::io::Write;
-        fs::OpenOptions::new()
-            .append(true)
-            .open(&app.exe)
-            .unwrap()
-            .write_all(&[0])
-            .unwrap();
+        change_image(&app.exe);
         if mode == "cache" {
             homes.sync(&mut app, &store).unwrap();
         }

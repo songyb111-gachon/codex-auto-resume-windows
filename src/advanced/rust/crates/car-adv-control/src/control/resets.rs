@@ -644,23 +644,13 @@ pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         };
         family = (&key.0, &key.1);
     }
-    let made = add_credit(runtime, family.0, family.1, &int(0), &OFF, &OFF).and_then(|id| {
-        let rule = int(id);
-        let now = runtime.now();
-        // A concurrent cancellation leaves the row closed and keeps the original reply.
-        state(runtime, "change_rule")?.change_rule(
-            &rule,
-            &NULL,
-            &vec![
-                ("state".into(), text(RuleState::Ready.as_str())),
-                ("due_at".into(), Value::Float(now)),
-                ("reason".into(), Value::Null),
-            ],
-        )?;
-        Ok((rule, now))
-    });
-    let (rule, now) = match made {
-        Ok(made) => made,
+    let now = runtime.now();
+    let bucket = BUCKETS.iter().find(|word| is(family.0, word));
+    let (bucket, minutes) = (bucket.unwrap_or(&""), small(family.1).unwrap_or(0));
+    let made = state(runtime, "add_ready_credit")
+        .and_then(|store| store.add_ready_credit(bucket, minutes, now));
+    let rule = match made {
+        Ok(id) => int(id),
         Err(error) => return state_refusal(runtime, error),
     };
     wake(runtime);

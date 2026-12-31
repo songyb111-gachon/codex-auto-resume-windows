@@ -16,6 +16,7 @@ impl Engine for Case {
                 crate::points::at("doctor", "")?;
                 Ok(self.doctor)
             }
+            Role::WatcherRunning if self.root.join(WATCHING).exists() => Ok(0),
             Role::WatcherRunning => Ok(self.running),
             Role::Convert { schema } => {
                 crate::points::at("convert", &schema.to_string())?;
@@ -46,6 +47,7 @@ impl Engine for Case {
                 Ok(self.setup)
             }
             Role::Stop if self.recover || self.interactive => {
+                let _ = fs::remove_file(self.root.join(WATCHING));
                 if self.problem != "held" {
                     self.running = 1;
                 }

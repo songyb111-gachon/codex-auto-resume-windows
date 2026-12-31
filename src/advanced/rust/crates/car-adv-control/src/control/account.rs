@@ -223,6 +223,11 @@ pub fn card_read(runtime: &dyn Context, now: std::time::Instant) -> Value {
         return kept.read.clone();
     }
     let read = (world.account_read)(paths);
+    // What the card shows signed in is what the saved accounts say of it too; it is told either way.
+    let _ = car_machine::caught::catch(|| {
+        let store = super::autoswitch::saved(paths);
+        crate::codex::swap::observed(&store, &read, crate::state::session::wall_clock());
+    });
     let mut held = held();
     match stamp {
         Some(stamp) if answered(&read) => {

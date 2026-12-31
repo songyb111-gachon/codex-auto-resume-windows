@@ -140,8 +140,9 @@ v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 �
 
 1. **고정값.** `scripts/build/make_release.py`의 `PYTHON_VERSION`과 `PYTHON_SHA256`(다이제스트는 python.org 릴리스 파일 목록에서 옮겨
    적고 실제로 받은 파일과 비교합니다). `scripts/python_support.json`의 `bundled_runtime`과 `release_build`, 그리고
-   `tests/test_python_support.py`가 그것과 맞추어 지키는 `.github/workflows/`의 정확한 버전 세 곳(`release.yml` 둘, `test.yml`
-   하나). `tests/test_python315_switch.py`의 고정(커밋된 목록은 아직 3.14의 것)도 함께 바꿉니다.
+   `.github/workflows/`에서 정확한 버전을 적은 모든 곳(`git grep`으로 예전 버전을 찾으면 다 나옵니다). 그 가운데 `release.yml`,
+   `test.yml`, `rust.yml`의 `rust-core`와 `rust-proxy`, `python-lanes.yml`의 `lanes`는 `tests/test_python_support.py`가 맞는지
+   확인하고, 나머지는 아무것도 확인하지 않습니다. `tests/test_python315_switch.py`의 고정(커밋된 목록은 아직 3.14의 것)도 함께 바꿉니다.
 2. **런타임에 남길 것.** `python scripts/build/runtime_keep.py <embed zip> --python X.Y.Z --sha256 <digest> --out <파일>`을 실행한 뒤
    그 파일을 `scripts/build/runtime_keep.json` 위에 복사합니다. 도구는 버전이 붙은 이름을 바꾸고, zip에 아직 있는 것을 남기고, 배포되는
    모듈이 없어서 실패하는 것을 더하고, 아직 맞는 사유를 옮겨 적습니다. "to read" 아래에 찍히는 것(있는 동안 종료 코드는 3)은
@@ -150,7 +151,7 @@ v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 �
    `zipfile/_path/_functools.pyc`가 더해졌고, 읽어야 할 import는 `importlib.metadata`의 `_context`와 `_typing`,
    `sqlite3.__main__`의 `_completer`, `xml`의 `xml.utils`, `zipimport`의 `_zstd`입니다.
 3. **CI.** 할 일 없음: 3.15 레인은 이미 병합을 막습니다(`test.yml`의 `experimental: false`).
-4. **지연 import.** `src/codex_auto_resume/__init__.py`의 `LAZY_IMPORTS`이며 이날까지 꺼져 있습니다. 제품이 띄우는 인터프리터는
+4. **지연 import.** `v0.6.26` 태그의 `src/codex_auto_resume/__init__.py`의 `LAZY_IMPORTS`이며 이날까지 꺼져 있습니다. 제품이 띄우는 인터프리터는
    세 언어, 여덟 곳의 명령줄 어디서 시작하든 이 패키지를 가장 먼저 가져오므로 이 한 곳에 둡니다. 켜면 번들 런타임의 모든 import가
    이름을 처음 쓸 때까지 미뤄집니다. 소스 실행은 그대로이고, 없는 모듈이 가져온 것처럼 통과하지 않도록 `scripts/build/runtime_check.py`는
    이를 거부합니다. 콜드 스타트, 일하는 중인 노트북에서 부하가 걸린 채로 20회 중앙값:

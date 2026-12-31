@@ -68,3 +68,12 @@ impl View<'_> {
         self.data.word(self.locale, key)
     }
 }
+/// For what is laid out in `room`, on the pixels of its screen: a dialog on another screen measures with the same setter.
+pub fn measure(setter: &Typesetter, room: Room) -> Measuring<'_> {
+    setter.set_scale(room.scale);
+    Measuring {
+        measure: setter,
+        text: TextSize::default(),
+        scale: room.scale,
+    }
+}

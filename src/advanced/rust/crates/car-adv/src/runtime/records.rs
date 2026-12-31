@@ -109,6 +109,13 @@ impl Runtime {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
             }
             let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
+            if let (false, Some(definition)) = (prompts.is_empty(), self.registry.get(PROMPT_QUEUE))
+            {
+                let _ = self.call_own(definition, |code| {
+                    code.recall(&prompts);
+                    Some(Ok(()))
+                });
+            }
             if prompts.iter().any(|row| {
                 let none = |name: &str| matches!(crate::state::sql::get(row, name), Value::Null);
                 none("sent_at") && !none("launching_at")

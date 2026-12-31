@@ -25,7 +25,7 @@ Codex UI  ->  plugin skill  ->  existing CLI  ->  small safe watcher
 | `skills/codex-auto-resume/SKILL.md` | "자동 재개 켜 줘"에 답하기 위해 Codex가 읽는 파일입니다. |
 | `scripts/bootstrap.ps1` | 플러그인을 설치본으로 바꿉니다(아래 참고). |
 | `scripts/release.json` | bootstrap이 내려받을 수 있는 유일한 위치, 그리고 고정된 다이제스트 값입니다. |
-| `scripts/plugin_setup.py` | 스킬이 호출하는 제어 계층으로, `src/`가 간직한 v0.6.26의 Python 엔진에 속합니다. v0.6.27부터는 릴리스에 그 이름의 자리표시 파일만 들어가고, 스킬의 명령은 설치본의 `runtime\python.exe`를 거쳐 Rust 코어에 닿습니다. |
+| `scripts/plugin_setup.py` | 스킬이 호출하는 제어 계층으로, `v0.6.26` 태그의 Python 엔진에 속합니다. v0.6.27부터는 릴리스에 그 이름의 자리표시 파일만 들어가고, 스킬의 명령은 설치본의 `runtime\python.exe`를 거쳐 Rust 코어에 닿습니다. |
 | `scripts/watcher_launcher.py` | Python 엔진의 자동 시작 진입점입니다. v0.6.27부터는 워처 호스트 `app\bin\CodexAutoResume.exe`가 같은 논리를 실행합니다(아래 참고). |
 
 `codex plugin add`는 **플러그인 루트 서브트리**를

@@ -199,11 +199,16 @@ del _path
 
 
 def same_source(tag: str) -> list:
-    """The files of src/codex_auto_resume this checkout has otherwise than `tag`, but those DECIDED names (none: the
-    Rust side's driver loads the checkout's tests over the checkout's src, which must be the tag's)."""
+    """Compare the Rust driver's verified input with the unmodified reference, then the current assets."""
+    raw = reference.raw(tag)
+    driver = reference.ref26.published() / "src"
+    def modules(tree):
+        return {p.relative_to(tree): p.read_bytes() for p in tree.rglob("*.py")}
+    if modules(driver) != modules(raw):
+        return ["the Rust driver and the reference use different Python modules"]
     found = subprocess.run(["git", "diff", "--name-only", tag, "--", "src/codex_auto_resume"], cwd=str(ROOT),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
-    return [line for line in found.stdout.splitlines() if line.strip() and line.strip() not in DECIDED]
+    return [line for line in found.stdout.splitlines() if line.strip() and not line.endswith(".py") and line.strip() not in DECIDED]
 
 
 def guarded(environment: dict) -> dict:
@@ -224,13 +229,13 @@ def run_side(rust: bool, names: list, scratch: Path) -> dict:
         environment.update({name: os.environ[name] for name in PASSED if os.environ.get(name)})
         environment.setdefault("CAR_NO_REAL_REGISTRY", str(profile / "hives"))
         environment.setdefault("CAR_NO_REAL_TOAST", str(profile / "toasts.txt"))
-        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(ROOT / "src"), str(TESTS)]))
+        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(reference.ref26.published() / "src"), str(TESTS), str(ROOT)]))
         argv = [sys.executable, "-X", "utf8", str(TWIN), str(out), *names]
     else:
         source = reference.package()
         environment = guarded(reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join([str(source),
                                                                                                     str(TESTS)])))
-        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS])
+        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS, ROOT])
     ran = subprocess.run(argv, env=environment, cwd=str(profile), capture_output=True,
                          creationflags=reference.NO_WINDOW, timeout=3600)
     if ran.returncode != 0 or not out.exists():
@@ -279,7 +284,9 @@ def compare(group: str, case: unittest.TestCase) -> tuple:
         problems.append("the Rust side's harnesses ran %s, not car-engine through the proxy alone" % actual["engines"])
     if PROXY in expected["engines"]:
         problems.append("the reference's harnesses ran the proxy: %s" % expected["engines"])
-    if Path(expected["product"]).resolve() == (ROOT / "src" / "codex_auto_resume").resolve():
+    if Path(actual["product"]).resolve() != reference.ref26.published() / "src/codex_auto_resume":
+        problems.append("the Rust driver did not use the verified Python package")
+    if Path(expected["product"]).resolve() != reference.package() / "codex_auto_resume":
         problems.append("the reference ran this checkout's src, not the tag's")
     steps = harnesses = excluded = 0
     for test in sorted(set(expected["tests"]) | set(actual["tests"])):

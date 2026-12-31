@@ -248,6 +248,7 @@ pub struct PromptQueue {
     binding: Option<Binding>,
     open: Open,
     running: TurnRunning,
+    handed: pictures::Handed,
 }
 
 impl PromptQueue {
@@ -257,6 +258,7 @@ impl PromptQueue {
             binding: None,
             open,
             running,
+            handed: pictures::Handed::default(),
         }
     }
 
@@ -492,6 +494,7 @@ impl PromptQueue {
         }
         let _ = scoped.count(&word("due"));
         let fresh = scoped.state.prompt(&prompt_id).map_err(|_| ())?;
+        self.handed.add(&fresh);
         Ok(fresh.and_then(|fresh| handed(&Value::Object(fresh))))
     }
 
@@ -588,36 +591,6 @@ impl PromptQueue {
         let _ = scoped.count(&word("expired"));
         Ok(None)
     }
-
-    /// `images_of(record)`: the copies' paths of the message whose occurrence is `record`, in order.
-    fn images(&self, record: &Value) -> Vec<String> {
-        let ours = matches!(record, Value::Object(map)
-            if matches!(map.get("record_id"), Some(Value::Str(_))) && !map.contains_key("interruption_id"));
-        let Some(binding) = &self.binding else {
-            return Vec::new();
-        };
-        if !ours {
-            return Vec::new();
-        }
-        let key = or_null(get(record, "record_id"));
-        binding
-            .with(|scoped| {
-                let Ok(rows) = scoped.state.prompts(&Value::Null, &Value::Bool(true)) else {
-                    return Vec::new();
-                };
-                for row in rows {
-                    if sql::py_eq(sql::get(&row, "record_id"), &key) {
-                        let prompt = thread_key(sql::get(&row, "prompt_id"));
-                        return crate::images::of(&self.folder(), &prompt)
-                            .into_iter()
-                            .map(|(_, path)| path)
-                            .collect();
-                    }
-                }
-                Vec::new()
-            })
-            .unwrap_or_default()
-    }
 }
 
 fn column_int(row: &Row, name: &str) -> Result<i64, ()> {
@@ -652,6 +625,7 @@ impl Code for PromptQueue {
             let rows = scoped.state.prompts(&Value::Null, &Value::Null).ok()?;
             let now = scoped.now();
             self.sweep(scoped, &rows);
+            self.handed.replace(&rows);
             let long_on = scoped.armed(&word(LONG));
             let mut found = Vec::new();
             for (thread, queue) in by_thread(&rows) {
@@ -745,6 +719,10 @@ impl Code for PromptQueue {
         })
     }
 
+    fn recall(&mut self, rows: &[Row]) {
+        self.handed.replace(rows);
+    }
+
     fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         Some(Ok(!self.images(record.as_value()).is_empty()))
     }
@@ -759,6 +737,7 @@ pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<
 }
 
 mod late;
+mod pictures;
 pub(crate) use late::could_go;
 #[cfg(test)]
 mod ntc_tests;

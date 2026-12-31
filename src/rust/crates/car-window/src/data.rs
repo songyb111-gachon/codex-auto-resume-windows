@@ -33,6 +33,9 @@ pub enum Read {
     Plugin,
     Access,
     Host,
+    PluginAt(u64),
+    AccessAt(u64),
+    HostAt(u64),
     Compatibility,
     Status,
     StatusAt(u64),
@@ -51,9 +54,9 @@ impl Read {
             Self::Settings | Self::Observe => "settings",
             Self::Dashboard => "dashboard",
             Self::Statistics | Self::Recovered(_) => "statistics",
-            Self::Plugin => "plugin-copy",
-            Self::Access => "state-access",
-            Self::Host => "host-app",
+            Self::Plugin | Self::PluginAt(_) => "plugin-copy",
+            Self::Access | Self::AccessAt(_) => "state-access",
+            Self::Host | Self::HostAt(_) => "host-app",
             Self::Compatibility => "compatibility",
             Self::Status | Self::StatusAt(_) | Self::Failure => "status",
             Self::Seen => "failure-seen",
@@ -176,6 +179,8 @@ pub struct Data {
     pub(crate) recent: Option<Vec<PendingRow>>,
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
+    pub(crate) heard: heard::Heard,
+    order: heard::Order,
     pub enabled: Option<bool>,
     pub results: HashMap<Read, Map>,
     pub live_compatibility: Option<(u64, Map)>,
@@ -223,22 +228,6 @@ impl Data {
     pub fn word(&self, locale: &str, key: &str) -> String {
         self.lookup(locale, key).unwrap_or_default()
     }
-    pub(crate) fn demo_tick(&mut self) -> bool {
-        let Some(demo) = &mut self.demo else {
-            return false;
-        };
-        if demo.pending.is_some() && self.now >= demo.until {
-            demo.pending = None;
-            self.snapshot_revision += 1;
-            let follow = self.page == "pending" && self.snapshot.is_some();
-            demo.select = follow.then_some(self.snapshot_revision);
-            return follow;
-        } else if demo.pending.is_none() && self.now >= demo.gone {
-            self.demo = None;
-            self.snapshot_revision += 1;
-        }
-        false
-    }
     /// RenderClock re-applies the already recorded snapshot at each new time.
     pub fn frame_time(&mut self, now: f64) {
         if self.now == now {
@@ -252,6 +241,7 @@ impl Data {
         {
             self.separate_status = false;
             self.status = StatusSnapshot::read(Value::Object(s.as_map().clone()));
+            self.heard.stated();
         }
         self.snapshot_revision += 1;
     }
@@ -289,8 +279,8 @@ impl Data {
             self.latest_status = Some(r);
             self.statuses += 1;
         }
-        // Independent fallback reads can outlive their batch's Compatibility reply.
-        let repeat = matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host);
+        r = self.order.asked(r, self.loading.contains(&r));
+        let repeat = r == Read::Status;
         if !self.loading.insert(r) && !repeat {
             return;
         }
@@ -302,6 +292,9 @@ impl Data {
         }
         if r == Read::Dashboard {
             self.dashboards += 1
+        }
+        if r == Read::Failure {
+            self.heard.asked += 1
         }
         let mut call = Call::read(r.command());
         if r == Read::Seen {
@@ -376,14 +369,6 @@ impl Data {
             "statistics" => self.ask(Read::Statistics),
             "diagnostics" => self.diagnostics(),
             _ => {}
-        }
-    }
-    pub(crate) fn diagnostics(&mut self) {
-        if self.loading(Read::Compatibility) {
-            return;
-        }
-        for r in [Read::Plugin, Read::Access, Read::Host, Read::Compatibility] {
-            self.ask(r)
         }
     }
     pub fn period(&mut self, days: Option<u32>) {
@@ -522,6 +507,7 @@ impl Data {
             self.flags(&status);
             self.separate_status = false;
             self.status = Some(status);
+            self.heard.stated();
             self.acknowledge(now)
         }
     }
@@ -562,6 +548,10 @@ impl Data {
     pub fn receive(&mut self, r: Read, update: crate::bridge::Update, now: u64) {
         let crate::bridge::Update { answer, tail } = update;
         self.loading.remove(&r);
+        let (r, number) = self.order.answered(r);
+        if self.order.old(r, number) {
+            return;
+        }
         if matches!(r, Read::Status | Read::StatusAt(_)) {
             self.statuses = self.statuses.saturating_sub(1);
             if self.busy.starting || self.latest_status.is_some_and(|last| last != r) {
@@ -640,7 +630,12 @@ impl Data {
                     self.start_hold = false;
                     self.start_detail = self.next_detail.take();
                     self.settings_error = None;
+                    if status.is_some() {
+                        self.heard.stated()
+                    }
                     self.status = status
+                } else if let Some(status) = status {
+                    self.heard.polled(status)
                 }
             }
             Read::Seen => {
@@ -680,6 +675,7 @@ impl Data {
                     if r == Read::Homes {
                         self.homes_generation = self.homes_generation.wrapping_add(1);
                     }
+                    self.order.show(r, number);
                     self.results.insert(target, result);
                 } else if !matches!(r, Read::Power | Read::Homes) {
                     self.results.remove(&target);
@@ -697,4 +693,5 @@ impl Data {
     }
 }
 
+mod heard;
 mod preview;

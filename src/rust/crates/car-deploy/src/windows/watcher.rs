@@ -74,7 +74,7 @@ impl Installation<'_> {
     pub fn watcher_ended(&self, mut query_core: impl FnMut() -> Option<i32>) -> Answer<bool> {
         let deadline = self.clock.now().saturating_add(Duration::from_secs(60));
         for tick in 0..=120 {
-            let scan = self.scan()?;
+            let scan = self.settled()?;
             if scan.occupants(crate::event::Role::Watcher)?.is_empty()
                 && scan.runtime_candidates()?.is_empty()
                 && query_core() == Some(1)

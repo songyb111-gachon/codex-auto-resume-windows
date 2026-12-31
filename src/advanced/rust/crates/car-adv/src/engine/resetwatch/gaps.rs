@@ -1,6 +1,8 @@
 //! Resets that went by unseen: a family not read for longer than its window lasts may have reset more than once, or been
-//! reset by a person, so what counts its resets waits for a person to say go on.
+//! reset by a person, so what counts its resets waits for a person to say go on. The first of them is known all the
+//! same, by its time: what waited for that one goes within a day of it, however long nothing looked.
 
+use super::super::resetmessage::DUE_FOR;
 use super::*;
 
 /// Whether the family of `row` was last seen longer ago than its window lasts, or at a time that cannot be read.
@@ -20,9 +22,16 @@ pub(in crate::engine) fn early(row: Option<&Row>, now: f64) -> bool {
         .is_some_and(|closed| number(closed).is_none_or(|closed| now < closed))
 }
 
-/// Whether `rule` is one a look at `now` would hold: `row` is its family's, as it was last seen.
+/// Whether `rule` is one a look at `now` would hold: `row` is its family's, as it was last seen and as time has closed it
+/// since.
 pub(in crate::engine) fn unseen(rule: &Row, row: Option<&Row>, now: f64) -> bool {
-    row.is_some_and(|row| counts(rule) && gap(row, now))
+    row.is_some_and(|row| counts(rule) && gap(row, now) && !came(rule, row, now))
+}
+
+/// Whether the reset `rule` waits for came less than a day before `now`, by the time the window had.
+fn came(rule: &Row, row: &Row, now: f64) -> bool {
+    matches!(Counter::read(rule).due(Some(row)), Ok(true))
+        && number(get(row, "last_closed_at")).is_some_and(|closed| now - closed < DUE_FOR)
 }
 
 /// Whether `rule` counts resets of time and has begun to.
@@ -62,9 +71,15 @@ impl Watch<'_> {
         )
     }
 
-    /// The rules of `family` that count its resets, held: `row` is what is known of it now.
-    pub(super) fn unseen(&self, rules: &[Row], family: &Family, row: &Row) -> Result<(), Failed> {
-        for rule in rules.iter().filter(|rule| counts(rule)) {
+    /// The rules of `family` a look at `now` holds: `row` is what is known of it by then.
+    pub(super) fn unseen(
+        &self,
+        rules: &[Row],
+        family: &Family,
+        row: &Row,
+        now: f64,
+    ) -> Result<(), Failed> {
+        for rule in rules.iter().filter(|rule| unseen(rule, Some(row), now)) {
             let (bucket, minutes) = family_of(rule);
             if car_machine::pyval::eq(&bucket, &family.0)
                 && car_machine::pyval::eq(&minutes, &family.1)

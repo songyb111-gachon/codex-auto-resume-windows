@@ -190,9 +190,12 @@ impl Installation<'_> {
                     }
                     let Ok(who) = row.identity() else { continue };
                     let read = update
-                        && row
-                            .displayed
-                            .eq_ignore_ascii_case(&format!(r"{root}\{DASHBOARD}"));
+                        && row.image.as_deref().is_some_and(|path| {
+                            path == car_platform::paths::normcase(&format!(
+                                r"{}\{DASHBOARD}",
+                                self.proof.root
+                            ))
+                        });
                     let window = Window {
                         who,
                         image: row.displayed,

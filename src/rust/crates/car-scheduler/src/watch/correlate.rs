@@ -50,8 +50,9 @@ pub(super) fn duplicates<H: Host>(
             && host.proof(current) == proof
             && thread_of(current) == thread
     };
-    let mut failed = false;
-    for (index, item) in queued.iter().enumerate() {
+    let mut results = Vec::new();
+    let targets = ownership::targets(host, row, queued.iter().map(columns));
+    for (index, target) in targets.iter().enumerate() {
         let Some(current) = host
             .watch_store()
             .get(&key)?
@@ -65,16 +66,19 @@ pub(super) fn duplicates<H: Host>(
             }
             stops::remember(host, &current, &queued)?;
         }
-        let id = ownership::deletion_id(columns(item));
-        failed |= !delete(host, &current, &thread, id, false);
+        results.push(delete(host, &current, &thread, *target, false));
     }
+    let (theirs, failed) = (stops::theirs(&results), results.contains(&Deleted::No));
     // Dispatch was released for deletion. Never push back a different claim.
-    if failed
+    if (theirs || failed)
         && let Some(current) = host
             .watch_store()
             .get(&key)?
             .filter(|r| same_claim(host, r))
     {
+        if theirs {
+            return ownership::hand_over(host, &current);
+        }
         let now = host.clock();
         let deadline = Field::Present(NumberRef::Float(now + pace));
         if columns(&current).timestamp(Timestamp::NextRetry) != deadline {

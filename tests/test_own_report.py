@@ -12,6 +12,7 @@ asked. The made-up person is ExampleUser.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import calendar
 import hashlib
 import json
@@ -284,7 +285,7 @@ class SurfaceTests(Case):
 
     def test_both_export_routes_ask_for_it(self):
         for name in ("controlcli.py", "commands/install.py"):
-            source = (ROOT / "src" / "codex_auto_resume" / name).read_text(encoding="utf-8")
+            source = (ref26.source("src/codex_auto_resume") / name).read_text(encoding="utf-8")
             with self.subTest(name):
                 self.assertIn("report=ownreport.for_bundle(", source)
 

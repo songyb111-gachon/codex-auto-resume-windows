@@ -24,7 +24,7 @@ class PinnedHeaderHeldTests(unittest.TestCase):
         self.assertRegex(model, r"columns,\s+header,\s+font_height,")
 
     def test_the_pin_changes_the_header_where_the_screen_is_not_at_the_pinned_scale(self):
-        page = (CRATES / "car-window/src/page.rs").read_text(encoding="utf-8")
+        page = (CRATES / "car-window/src/page/view.rs").read_text(encoding="utf-8")
         self.assertIn("setter.set_scale(room.scale)", page)
         view = (LIST / "view.rs").read_text(encoding="utf-8")
         height = view.split("pub fn header_height(", 1)[1].split("\n    }", 1)[0]

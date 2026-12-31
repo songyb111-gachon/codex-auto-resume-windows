@@ -148,6 +148,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         "channels.drain" => channels_drain(args),
         "channels.pair" => channels_pair(args),
         "channels.mail_timed" => crate::mailtime::mail_timed(args),
+        "channels.mail_greeting" => crate::mailtime::mail_greeting(args),
         "api.serve" => api_serve(args),
         "api.addresses" => api_addresses(args),
         _ => Err(Failure::new("UnknownOp")),
@@ -578,9 +579,6 @@ impl channels::smtp::Wire for NoWire {
         _: &str,
     ) -> Result<Box<dyn channels::smtp::Stream>, channels::smtp::Handshake> {
         Ok(stream)
-    }
-    fn local_hostname(&self) -> String {
-        "pc.example.test".into()
     }
 }
 

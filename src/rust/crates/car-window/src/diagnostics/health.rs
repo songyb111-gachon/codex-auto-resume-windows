@@ -60,7 +60,11 @@ fn codex(w: &Words<'_>, watcher: &Map) -> String {
         | "history_unreadable" | "engine_missing"),
     )) = text(check, "blocked").and_then(|s| s.split_once(':'))
     {
-        let reason = w.s(&format!("selfcheck.{rule}"));
+        let reason = if rule == "engine_missing" {
+            car_surface::all_wait::missing_engine(w.locale)
+        } else {
+            w.s(&format!("selfcheck.{rule}"))
+        };
         if !lines.iter().any(|line| line.ends_with(&reason)) {
             lines.push(reason);
         }

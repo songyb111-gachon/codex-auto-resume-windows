@@ -3,7 +3,9 @@
 //!
 //! Only `token_count` and `task_started` events are parsed, and only a line at most [`LINE_BYTES`] that holds the bytes
 //! `"token_count"` or `"task_started"`; of them only the four counts and the local day the event fell on are kept. Each
-//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). The
+//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). One that
+//! got shorter is read on from its new end: what is left of it was counted, and what was cut off and written anew below
+//! the old end is missing - the days have no way to give a number back. The
 //! conversation is the one the file's first line names (car-codex's `session_meta`), its project the 16-hex digest of
 //! the folder that line names (car-policy's `projects::key_for`). Files: `.jsonl` under each watched home's
 //! `sessions`, changed in the last [`KEEP_DAYS`], never a link, never one resolving outside that folder.
@@ -367,6 +369,32 @@ pub fn unchanged(rollout: &Rollout, known: Option<&Map>) -> Result<bool, &'stati
     Ok(!pyval::less(&offset, &size)?)
 }
 
+/// Whether the pass of `last` left something of `rollout` that is to be read: a file it did not come to, or a whole line
+/// past where it stopped. What was written since is the next pass's, and so is a line still being written. `known`: how
+/// far it was read, and the size it had then.
+pub fn left_unread(rollout: &Rollout, known: Option<(i64, i64)>, last: Option<i64>) -> bool {
+    let since = last.is_some_and(|last| rollout.changed_ns > i128::from(last) * 1_000_000_000);
+    let Some((offset, size)) = known else {
+        return !since && matches!(first(&rollout.path), Ok((Some(_), _)));
+    };
+    let end = if since {
+        size.min(rollout.size)
+    } else {
+        rollout.size
+    };
+    if offset >= end {
+        return false;
+    }
+    let most = (end - offset).min(file_bytes()) as u64;
+    let read = std::fs::File::open(&rollout.path).and_then(|mut stream| {
+        stream.seek(SeekFrom::Start(offset as u64))?;
+        let mut chunk = Vec::new();
+        stream.take(most).read_to_end(&mut chunk)?;
+        Ok(chunk)
+    });
+    read.is_ok_and(|chunk| chunk.contains(&b'\n') || chunk.len() as i64 >= file_bytes())
+}
+
 /// `_first(path)`: (the conversation id, the 16-hex digest of the folder) its first line names.
 fn first(path: &str) -> Result<(Option<String>, Option<String>), ()> {
     let payload = session_meta(path).map_err(|_| ())?;
@@ -543,9 +571,10 @@ pub fn read(
     let mut offset = known_offset()?;
     let same_thread = known_get(known, "thread_id")
         .is_some_and(|said| pyval::eq(said, &Value::from(thread.as_str())));
-    if known.is_none() || !same_thread || rollout.size < offset {
+    if known.is_none() || !same_thread {
         offset = 0;
     }
+    offset = offset.min(rollout.size);
     let allowed = file_bytes().min(budget).max(0);
     if allowed == 0 || offset >= rollout.size {
         let outcome = if offset >= rollout.size {
@@ -568,8 +597,9 @@ pub fn read(
     };
     let Some(end) = chunk.iter().rposition(|byte| *byte == b'\n') else {
         let length = chunk.len() as i64;
-        let moved = if length >= allowed { length } else { 0 };
-        let outcome = if moved != 0 { CAPPED } else { UNCHANGED };
+        // A line that a whole read does not end is passed over. One this pass had too little left for is the next one's.
+        let moved = if length >= file_bytes() { length } else { 0 };
+        let outcome = if length >= allowed { CAPPED } else { UNCHANGED };
         return Ok(nothing(
             outcome,
             Some(thread),
@@ -657,3 +687,7 @@ pub fn read(
         check,
     })
 }
+
+#[cfg(test)]
+#[path = "tokens_tests.rs"]
+mod tests;

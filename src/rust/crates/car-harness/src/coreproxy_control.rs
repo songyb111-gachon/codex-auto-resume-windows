@@ -124,7 +124,7 @@ fn method(control: &Control, name: &str, args: &[Value]) -> Option<Value> {
             same,
         ),
         "cancel_all_pending" => of_result(control.cancel_all_pending(&word(0)), same),
-        "clear_history" => of_result(control.clear_history(&word(0)), same),
+        "clear_history" => of_result(control.clear_history(&Default::default(), &word(0)), same),
         // RecordsMixin: the lists (a source of the test's own is refused on the Python side)
         // (`include_terminal` is read for its truth on the Python side, as the reference reads it)
         "list_pending" => with_labels(&arg(1), |source| {

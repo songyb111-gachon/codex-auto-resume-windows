@@ -10,6 +10,7 @@ account's"; now every stage asks one helper (usage.of_account), and the meter re
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from pathlib import Path
 import sys
@@ -26,7 +27,7 @@ from codex_auto_resume_advanced.vocabulary import OptionKey  # noqa: E402
 from takingcase import TakingCase  # noqa: E402
 from test_engine import T1  # noqa: E402
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced"
+SRC = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 
 
 def switched(home, at):

@@ -932,8 +932,7 @@ impl Code for UsageStop {
     }
 
     fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
-        let due = self.lock().tick_errand(view);
-        let Some((targets, window)) = due else {
+        let Some((targets, window)) = self.lock().tick_errand(view) else {
             return Ok(Answer::Defer);
         };
         Ok(Answer::Is(Box::new(StopErrand {

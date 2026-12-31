@@ -5,11 +5,12 @@ use car_machine::json::{Int, Map, Str, Value};
 
 /// An object whose keys keep the order given.
 pub fn object<I: IntoIterator<Item = (&'static str, Value)>>(pairs: I) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(Str::from(key), value);
-    }
-    Value::Object(map)
+    keyed(pairs.into_iter().map(|(key, value)| (key.into(), value)))
+}
+
+/// The same where a key is not known before the program runs.
+pub fn keyed(pairs: impl Iterator<Item = (Str, Value)>) -> Value {
+    Map::from_iter(pairs).into()
 }
 
 /// A text.

@@ -1,7 +1,7 @@
 """Render the screenshots the README and the plugin card show.
 
 The Rust windows draw offscreen from a scratch installation. The panel uses the same
-fixture and the shipped scrollbar rule. All surfaces take their version from config.version().
+fixture and the shipped scrollbar rule. All surfaces use the checkout's release manifest.
 
 `assets/screenshots.json` records what the images were rendered from. It is not a
 signature and it is not checked at runtime - `tests/test_screenshots.py` compares the
@@ -69,9 +69,10 @@ import time
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
+import ref26
+ref26.activate()
 from codex_auto_resume import brand, config, l10n            # noqa: E402
 from codex_auto_resume.mcp import panel as mcpui
 from codex_auto_resume.win import typeface                          # noqa: E402
@@ -152,17 +153,14 @@ EDGE_CANDIDATES = (
     / "Microsoft/Edge/Application/msedge.exe",
 )
 
-
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
 
 def dimensions(path: Path) -> str:
     raw = path.read_bytes()
     if raw[:6] == b"GIF89a":
         return "%dx%d" % struct.unpack("<HH", raw[6:10])
     return "%dx%d" % struct.unpack(">II", raw[16:24])
-
 
 # --------------------------------------------------------------------- sample data
 def sample_settings(theme: str | None = None, design: str | None = None) -> dict:
@@ -255,7 +253,8 @@ def _read_fixture() -> dict:
                 _registry_stand_in():
             os.environ.pop(config.ENV_CODEX_EXE, None)
             pending = surface.list_pending(source=LocalSource(codex))
-            status = mcpserver.Server(surface, io.StringIO(), io.StringIO())._status()
+            with patch.object(config, "version", return_value=config.read_version(ROOT / config.PLUGIN_MANIFEST)):
+                status = mcpserver.Server(surface, io.StringIO(), io.StringIO())._status()
     return {"pending": pending, "status": status}
 
 
@@ -567,7 +566,7 @@ def write_heartbeat(paths, now: float, engine_state: str) -> None:
     with Store(paths.state_dir) as store:
         store.heartbeat(now - 1, pid=ENVELOPE_PID, session_id="screenshot",
                         started_at=now - 5400, ok=True, engine_state=engine_state,
-                        code_version=config.version(), usage=sample_usage(now))
+                        code_version=config.read_version(ROOT / config.PLUGIN_MANIFEST), usage=sample_usage(now))
 
 
 # ------------------------------------------------------------------------- panel
@@ -1259,7 +1258,7 @@ POPUP_CODE = ("tray_popup.py", "tray_popup/**/*.py", "brand.py", "brand/**/*.py"
 
 def code_files(patterns, package=None) -> list:
     """Every module `patterns` match under the package, in a stable order."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     found = set()
     for pattern in patterns:
         found.update(path for path in package.glob(pattern)
@@ -1519,7 +1518,7 @@ def code_digest(files, imported=()) -> str:
 def popup_drawing(package=None) -> str:
     """The digest of what draws the popup: the definitions of the modules `POPUP_CODE`
     matches, and of everything they import by name from the rest of the package."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     files = popup_code_files(package)
     return host_drawing(code_digest(files, imported_definitions(package, files)))
 
@@ -1642,7 +1641,7 @@ def card_code_files(package=None) -> list:
 def card_drawing(package=None) -> str:
     """The digest of what draws the card: the definitions of the modules `CARD_CODE` matches,
     and of everything they import by name from the rest of the package."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     files = card_code_files(package)
     return host_drawing(code_digest(files, imported_definitions(package, files)))
 
@@ -2389,7 +2388,7 @@ def render_light_motion(target: Path = LIGHT_MOTION_APNG) -> None:
 
 def light_drawing(package=None) -> str:
     """The digest of what draws the light (LIGHT_ROOTS, followed)."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     return sha256("\n".join(sorted(reached_definitions(package, LIGHT_ROOTS))).encode("utf-8"))
 
 
@@ -2737,7 +2736,7 @@ def reached_definitions(package, roots) -> list:
 
 def icon_drawing(package=None) -> str:
     """The digest of what draws the icon's frames and decides when each is shown (ICON_ROOTS, followed)."""
-    package = Path(package) if package is not None else ROOT / "src" / "codex_auto_resume"
+    package = Path(package) if package is not None else ref26.source("src/codex_auto_resume")
     return sha256("\n".join(sorted(reached_definitions(package, ICON_ROOTS))).encode("utf-8"))
 
 
@@ -3758,7 +3757,7 @@ def audit_title(theme: str, locale: str, scale: float) -> str:
     """
     moment = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(POPUP_NOW))
     return ("Codex Auto Resume %s - %s - %s - every surface at %gx - the panel, popup and card at %s,"
-            " the window at its capture's moment, same offsets" % (config.version(), theme, locale, scale,
+            " the window at its capture's moment, same offsets" % (config.read_version(ROOT / config.PLUGIN_MANIFEST), theme, locale, scale,
                                                                     moment))
 
 
@@ -4169,7 +4168,7 @@ def main(argv=None) -> int:
         breathe_pictures(everything=options.all, workers=workers)
         return 0
 
-    print("version        : %s" % config.version())
+    print("version        : %s" % config.read_version(ROOT / config.PLUGIN_MANIFEST))
     print("theme          : %s" % THEME)
     # Aware of the display's scaling first, as the run one after another was by the time it asked for the
     # inputs, which it did last. Every window job draws at the pinned scale.
@@ -4222,7 +4221,7 @@ def main(argv=None) -> int:
             "\"lights\" is what each picture holds of the status light, which",
             "`make_screenshots.py --breathe` draws moving and the suite holds it to.",
         ],
-        "version": config.version(),
+        "version": config.read_version(ROOT / config.PLUGIN_MANIFEST),
         "theme": THEME,
         "card_themes": list(CARD_THEMES),
         "locales": list(LOCALES),

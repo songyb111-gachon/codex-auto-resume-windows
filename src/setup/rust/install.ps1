@@ -3447,11 +3447,15 @@ try {
     # keeps working - so the old copy is moved out of the way and swept up next time.
     # A copy is not a commit. Only after handover, put the original trees back before
     # replanning. Keep the journal valid through every rename, including another power cut.
+    # The interrupted run's own trees go under a name every sweep takes, this version's watcher's too, and at the end
+    # of this run with $claimedAside: this run's sweep has already gone by.
+    $retryAside = @()
     if ($retryCopy) {
         if ($previousWatcherStillRunning) { throw 'The previous watcher is still finishing and was left running.' }
         $original = (Get-Content -LiteralPath $Journal -Raw -Encoding UTF8 | ConvertFrom-Json).moved
         if (@($original).Count -eq 1 -and $original[0].name -eq 'app' -and (Test-Path -LiteralPath $RunDir)) {
-            [IO.Directory]::Move($RunDir, ($RunDir + '.old-' + (Get-Date -Format 'yyyyMMddHHmmss') + '-new'))
+            $retryAside += $RunDir + '.old-' + (Get-Date -Format 'yyyyMMddHHmmss') + '.sweep'
+            [IO.Directory]::Move($RunDir, $retryAside[-1])
         }
         foreach ($target in @($AppDir, $RunDir)) {
             $base = Resolve-Canonical $target
@@ -3463,7 +3467,8 @@ try {
                 $retryCopy = $false
                 break
             }
-            [IO.Directory]::Move($target, ($aside[0] + '-new'))
+            $retryAside += $aside[0] + '.sweep'
+            [IO.Directory]::Move($target, $retryAside[-1])
         }
         if ($retryCopy) {
             $claimedAside = Restore-InterruptedCopy -Path $Journal -Root $OwnedHome
@@ -3878,7 +3883,7 @@ try {
     # The trees an interrupted run left aside that its journal still claimed (Restore-InterruptedCopy) were kept until
     # this run had a complete installation; it has one now, set up, so they go too, as Complete-Migration's do - one a
     # migration cut off at its setup left was the Python version, and stayed through this run (review 9, note 1).
-    foreach ($aside in @($claimedAside)) {
+    foreach ($aside in @($claimedAside) + $retryAside) {
         if ($aside -and (Test-Path -LiteralPath $aside)) { $null = Remove-OwnedItem $aside }
     }
     # D8: the Pythons a person chose in the advanced edition (runtimes\ and runtimes\chosen.json) - this version runs

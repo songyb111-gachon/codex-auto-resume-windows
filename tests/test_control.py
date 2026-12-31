@@ -14,6 +14,7 @@ that quietly submitted would still look like it worked from the outside.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from contextlib import contextmanager
 import io
@@ -40,19 +41,17 @@ if _HERE not in sys.path:
 
 import srcscan  # noqa: E402
 
-SRC = str(Path(__file__).resolve().parents[1] / "src")
+SRC = str(ref26.roots()[0])
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
 TURN = "0a1b2c3d-0002-7000-8000-000000000002"
 KEY = "a" * 64
 OTHER_KEY = "b" * 64
-
 
 def detection(key=KEY, thread_id=THREAD, category="usage_limit"):
     return {"thread_id": thread_id, "turn_id": TURN, "completed_at": 110.0,
             "started_at": 105.0, "ordinal": 2, "interruption_id": key,
             "reset_at": 150.0, "limit_type": "codex.primary", "uncertain": False,
             "category": category}
-
 
 class ControlTestCase(unittest.TestCase):
     """Every test runs against an isolated home; nothing touches the real install."""

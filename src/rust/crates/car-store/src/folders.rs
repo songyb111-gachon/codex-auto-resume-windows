@@ -373,7 +373,11 @@ impl Store {
     pub const WATCHED_LIMIT: usize = 16;
 
     pub fn remember_folder(&self, key: &str, path: &str) -> Result<()> {
-        self.write_folders([(key, path, false)], false)
+        let mut db = self.folder_list(std::time::Duration::ZERO)?;
+        let tx = db.transaction()?;
+        write_folders(&tx, [(key, path, false)], false)?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// The watcher owns the list. Commit the paths and the confirmed removals
@@ -382,41 +386,37 @@ impl Store {
         &self,
         folders: impl IntoIterator<Item = (&'a str, &'a str, bool)>,
     ) -> Result<()> {
-        self.write_folders(folders, true)
-    }
-
-    fn write_folders<'a>(
-        &self,
-        folders: impl IntoIterator<Item = (&'a str, &'a str, bool)>,
-        replace: bool,
-    ) -> Result<()> {
-        let mut db =
-            crate::session::connect_with_timeout(&self.receipts()?, std::time::Duration::ZERO)?;
-        db.execute_batch("PRAGMA trusted_schema=OFF")?;
+        let mut db = self.folder_list(std::time::Duration::ZERO)?;
         let tx = db.transaction()?;
-        tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS watched_folders (
-            key TEXT PRIMARY KEY, path TEXT NOT NULL, removing INTEGER NOT NULL DEFAULT 0)",
-        )?;
-        if !has_removals(&tx)? {
-            tx.execute_batch(
-                "ALTER TABLE watched_folders ADD COLUMN removing INTEGER NOT NULL DEFAULT 0",
-            )?;
-        }
-        if replace {
-            tx.execute("DELETE FROM watched_folders", [])?;
-        }
-        for (key, path, removing) in folders.into_iter().take(Self::WATCHED_LIMIT) {
-            tx.execute(
-                "INSERT OR REPLACE INTO watched_folders(key,path,removing) VALUES (?,?,?)",
-                rusqlite::params![key, path, removing],
-            )?;
-        }
-        tx.execute("DELETE FROM watched_folders WHERE rowid IN
-            (SELECT rowid FROM watched_folders ORDER BY removing DESC,rowid DESC LIMIT -1 OFFSET ?)",
-            [Self::WATCHED_LIMIT as i64])?;
+        write_folders(&tx, folders, true)?;
         tx.commit()?;
         Ok(())
+    }
+
+    /// Saves a list without `folders`, and marks their removal as one: whoever looks sees neither or both, so a home
+    /// that is put back at once was removed all the same. Where the mark cannot be written, nothing is saved. Beside
+    /// what `save` answers stands whether the mark was kept.
+    pub fn taking_out<T>(
+        &self,
+        folders: &[(String, String)],
+        save: impl FnOnce() -> T,
+        saved: impl FnOnce(&T) -> bool,
+    ) -> Result<(T, bool)> {
+        let mut db = self.folder_list(std::time::Duration::from_secs(2))?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Exclusive)?;
+        let marked = folders
+            .iter()
+            .map(|(key, path)| (key.as_str(), path.as_str(), true));
+        write_folders(&tx, marked, false)?;
+        let answer = save();
+        let kept = saved(&answer) && tx.commit().is_ok();
+        Ok((answer, kept))
+    }
+
+    fn folder_list(&self, wait: std::time::Duration) -> Result<Connection> {
+        let db = crate::session::connect_with_timeout(&self.receipts()?, wait)?;
+        db.execute_batch("PRAGMA trusted_schema=OFF")?;
+        Ok(db)
     }
 
     pub fn watched_folders(&self) -> Result<Vec<(String, String, bool)>> {
@@ -450,6 +450,37 @@ impl Store {
             })?
             .collect::<rusqlite::Result<_>>()?)
     }
+}
+
+fn write_folders<'a>(
+    tx: &Connection,
+    folders: impl IntoIterator<Item = (&'a str, &'a str, bool)>,
+    replace: bool,
+) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS watched_folders (
+        key TEXT PRIMARY KEY, path TEXT NOT NULL, removing INTEGER NOT NULL DEFAULT 0)",
+    )?;
+    if !has_removals(tx)? {
+        tx.execute_batch(
+            "ALTER TABLE watched_folders ADD COLUMN removing INTEGER NOT NULL DEFAULT 0",
+        )?;
+    }
+    if replace {
+        tx.execute("DELETE FROM watched_folders", [])?;
+    }
+    for (key, path, removing) in folders.into_iter().take(Store::WATCHED_LIMIT) {
+        tx.execute(
+            "INSERT OR REPLACE INTO watched_folders(key,path,removing) VALUES (?,?,?)",
+            rusqlite::params![key, path, removing],
+        )?;
+    }
+    tx.execute(
+        "DELETE FROM watched_folders WHERE rowid IN
+        (SELECT rowid FROM watched_folders ORDER BY removing DESC,rowid DESC LIMIT -1 OFFSET ?)",
+        [Store::WATCHED_LIMIT as i64],
+    )?;
+    Ok(())
 }
 
 fn has_removals(db: &Connection) -> rusqlite::Result<bool> {

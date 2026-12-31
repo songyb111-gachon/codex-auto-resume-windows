@@ -190,7 +190,7 @@ pub struct App {
     settings_unread: bool,
     settings_stamp: Rc<std::cell::Cell<Option<car_policy::settings::Stamp>>>,
     mutex: Option<car_platform::sync::Mutex>,
-    stop: Option<Rc<car_platform::sync::StopEvent>>,
+    stop: Option<Rc<crate::events::Stops>>,
     wake: Option<car_platform::sync::WakeEvent>,
     /// The Codex home's lock, shared with the engines' `home_lock` question.
     home_lock: Rc<RefCell<Option<car_platform::homelock::HomeLock>>>,
@@ -437,13 +437,10 @@ impl World for App {
         }
     }
     fn enter_stop(&mut self) -> Result<(), Adapter> {
-        let mut stop =
-            car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
-        stop.enter().map_err(adapter)?;
-        // Replay a host request made before the event existed or while clearing an old event.
-        if self.events.stop_asked() {
-            let _ = stop.signal();
-        }
+        let stop = self
+            .events
+            .open_stop(&self.paths.state_dir)
+            .map_err(adapter)?;
         self.stop = Some(Rc::new(stop));
         Ok(())
     }
@@ -479,27 +476,19 @@ impl World for App {
     }
     fn wait_for(&mut self, wake: bool, seconds: f64) -> Fired {
         let Some(stop) = self.stop.as_ref() else {
-            std::thread::sleep(std::time::Duration::from_secs_f64(
-                seconds.clamp(0.0, 3600.0),
-            ));
+            let delay = seconds.clamp(0.0, 3600.0);
+            std::thread::sleep(std::time::Duration::from_secs_f64(delay));
             return Fired::Timeout;
         };
-        if !wake || self.wake.is_none() {
-            return if stop.wait(seconds) {
-                Fired::Stop
-            } else {
-                Fired::Timeout
-            };
-        }
+        let wake = self.wake.as_ref().filter(|_| wake);
         let handles = [
-            stop.raw(),
-            self.wake
-                .as_ref()
-                .and_then(car_platform::sync::WakeEvent::raw),
+            stop.shared.raw(),
+            stop.console.as_ref().and_then(|event| event.raw()),
+            wake.and_then(|wake| wake.raw()),
         ];
         match car_platform::sync::wait_any(&handles, seconds) {
-            Some(0) => Fired::Stop,
-            Some(1) => Fired::Wake,
+            Some(0 | 1) => Fired::Stop,
+            Some(2) => Fired::Wake,
             _ => Fired::Timeout,
         }
     }
@@ -641,7 +630,9 @@ impl World for App {
             }
         }
         let settings = Value::Object(self.settings.clone());
-        self.events.queue_settings(&settings);
+        if self.events.hosted {
+            self.events.queue_settings(&settings);
+        }
         if keys::interface_language().lookup(&self.settings) != previous.as_ref() && self.tray {
             self.pending_words = Some(crate::surface::catalog_for(&self.settings));
             crate::surface::refresh_words(&self.popup, &mut self.pending_words, &self.events);
@@ -744,7 +735,10 @@ impl World for App {
             .map(|numbers| numbers.look(now, crate::clock::wall()))
     }
     fn start_tray(&mut self) -> bool {
-        if Switches::of(&self.settings).hides_icon {
+        if !self
+            .events
+            .wants_tray(Switches::of(&self.settings).hides_icon)
+        {
             return self.events.hosted;
         }
         let icon = if self.paths.path(Which::IconFile).is_file() {

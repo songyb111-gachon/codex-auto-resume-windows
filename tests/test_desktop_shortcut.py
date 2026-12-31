@@ -16,6 +16,7 @@ also compares the real Desktop's entry, read only, before and after.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import hashlib
 import importlib.util
@@ -227,7 +228,7 @@ class WindowsDesktopTests(unittest.TestCase):
         self.assertEqual(os.path.normcase(done.stdout.decode("utf-8").strip()), os.path.normcase(str(found)))
 
     def test_nothing_builds_it_from_the_profile(self):
-        source = (ROOT / "src" / "codex_auto_resume" / "shortcut.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "shortcut.py").read_text(encoding="utf-8")
         body = source[source.index("def desktop_dir"):source.index("def desktop_path")]
         self.assertIn("SHGetKnownFolderPath", body)
         for word in ('"USERPROFILE"', "Path.home", '"Desktop"', "expanduser"):

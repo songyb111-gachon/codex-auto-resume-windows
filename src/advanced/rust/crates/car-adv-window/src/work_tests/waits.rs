@@ -56,7 +56,7 @@ fn round() {
     d.page = "pending".into();
     p.update_saying();
     p.hidden();
-    assert!(p.working());
+    assert!(p.follows());
     assert_eq!(tick(&mut p, &mut d, 63.), ["advanced-chat-read"]);
     assert!(tick(&mut p, &mut d, 66.).is_empty());
     send(
@@ -67,7 +67,7 @@ fn round() {
             r#"{"done":true,"words_limit":200,"messages":[]}"#,
         ),
     );
-    assert!(!p.working());
+    assert!(!p.follows());
     assert!(p.shared.borrow().saying.is_none());
 }
 

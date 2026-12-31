@@ -165,8 +165,7 @@ fn poller_new(line: &Value) -> Result<Value, Fault> {
         offered: None,
         ignored_at: None,
         name: None,
-        alone: false,
-        cut: 0,
+        mailbox: car_adv_courier::courier::mailbox::Mailbox::new(telegram::UPDATES),
     };
     POLLERS.with(|all| all.borrow_mut().insert(integer(&asker), poller));
     Ok(Value::Null)

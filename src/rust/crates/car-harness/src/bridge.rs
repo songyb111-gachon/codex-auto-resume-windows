@@ -743,7 +743,7 @@ pub fn call(home: &Path, request: &Map) -> Value {
         "rescan" => control.rescan(&word(0), matches!(arg(1), Value::Bool(true))),
         "cancel_interruption" => control.cancel_interruption(&arg(0), &word(1)),
         "cancel_all_pending" => control.cancel_all_pending(&word(0)),
-        "clear_history" => control.clear_history(&word(0)),
+        "clear_history" => control.clear_history(&Default::default(), &word(0)),
         "own_report" => control.own_report(),
         // The status a plug's meter adds to, as `get_status` answers it.
         "get_status" => control.get_status(),

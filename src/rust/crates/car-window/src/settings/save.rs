@@ -4,7 +4,7 @@ use super::*;
 use car_ui::dialog::{Answer as Buttons, Dialog, Prompt};
 pub struct Saving {
     pub(super) values: Map,
-    startup: Option<bool>,
+    pub(super) startup: Option<bool>,
     language_changed: bool,
 }
 impl Settings {
@@ -48,7 +48,7 @@ impl Settings {
             }
             "startup.read" => {
                 if let Some(status) = ok(a).and_then(|r| object(r, "status")) {
-                    m.know(status)
+                    m.know(status, save.startup.is_some())
                 }
             }
             "startup" => {

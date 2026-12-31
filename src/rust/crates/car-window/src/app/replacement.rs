@@ -335,14 +335,45 @@ impl Replacement {
             found.is_some_and(|(w, _)| peer::held_off(w)),
             matches!(self.child.try_wait(), Ok(Some(_))),
         );
-        if state == Handoff::Close
-            && !opens
-                .forward(|a| peer::to_an_open_one(&self.path, a.page.as_deref(), a.row.as_deref()))
-        {
-            return Handoff::Hold(50);
-        }
-        state
+        forward(state, self.began.elapsed().as_millis() as u64, opens, |a| {
+            peer::to_an_open_one(&self.path, a.page.as_deref(), a.row.as_deref())
+        })
     }
+}
+
+fn forward(
+    state: Handoff,
+    elapsed_ms: u64,
+    opens: &mut Opens,
+    send: impl FnMut(&peer::Request) -> bool,
+) -> Handoff {
+    if state == Handoff::Close && !opens.forward(send) {
+        // Until the request is accepted the new window is not ready to take over.
+        return reopen::await_frame(elapsed_ms, false, false, false);
+    }
+    state
+}
+
+#[test]
+fn a_replacement_that_never_accepts_the_queued_page_cannot_hold_input_forever() {
+    let mut opens = Opens::default();
+    opens.queue(peer::Request::read("history"));
+    assert_eq!(
+        forward(Handoff::Close, 100, &mut opens, |_| false),
+        Handoff::Hold(50)
+    );
+    assert_eq!(
+        forward(Handoff::Close, 10000, &mut opens, |_| false),
+        Handoff::Resume,
+        "input held"
+    );
+    let mut d = Data::default();
+    assert!(opens.take(true, &Book::default(), &mut d, 10001));
+    assert_eq!(d.page, "history");
+    assert_eq!(
+        forward(Handoff::Close, 10002, &mut opens, |_| unreachable!()),
+        Handoff::Close
+    );
 }
 
 /// One pass of the window that waits for the new one. It takes no input, and what comes for it stays in the line should it

@@ -326,6 +326,25 @@ pub fn main_for(extra: &[Role], factory: car_watcher::api::Factory) -> i32 {
     .unwrap_or(1)
 }
 
+fn dispatch_stderr() -> impl std::io::Write {
+    // A listener thread also writes here while dispatch waits for it. Lock per write.
+    std::io::stderr()
+}
+
+#[test]
+fn foreground_logging_can_take_stderr_during_dispatch() {
+    let err = dispatch_stderr();
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let worker = std::thread::spawn(move || {
+        let _line = std::io::stderr().lock();
+        let _ = tx.send(());
+    });
+    let acquired = rx.recv_timeout(std::time::Duration::from_secs(3));
+    drop(err);
+    worker.join().unwrap();
+    acquired.expect("listener stalled until dispatch returned");
+}
+
 fn main_on_this_thread(extra: &[Role], factory: car_watcher::api::Factory) -> i32 {
     let argv: Vec<String> = std::env::args_os()
         .skip(1)
@@ -333,9 +352,8 @@ fn main_on_this_thread(extra: &[Role], factory: car_watcher::api::Factory) -> i3
         .collect();
     let machine = system_machine_for(factory);
     let stdout = std::io::stdout();
-    let stderr = std::io::stderr();
     let mut out = stdout.lock();
-    let mut err = stderr.lock();
+    let mut err = dispatch_stderr();
     let mut io = Io {
         out: &mut out,
         err: &mut err,

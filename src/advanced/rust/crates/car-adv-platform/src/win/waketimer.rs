@@ -208,13 +208,19 @@ impl WakeTimer {
         self.kernel.set_waitable_timer(handle, due, 0, true)
     }
 
-    /// The timer taken back, where one is set. Whether one was.
+    /// The timer taken back, where one is set. Whether one was: where Windows does not take it back, it goes with its
+    /// handle, and where that is refused too, it is still set and still due.
     pub fn cancel(&mut self) -> bool {
         if self.due.is_none() {
             return false;
         }
-        if let Some(handle) = self.handle {
-            let _ = self.kernel.cancel_waitable_timer(handle);
+        if let Some(handle) = self.handle
+            && self.kernel.cancel_waitable_timer(handle) != Ok(true)
+        {
+            if self.kernel.close_handle(handle) != Ok(true) {
+                return false;
+            }
+            self.handle = None;
         }
         self.due = None;
         true

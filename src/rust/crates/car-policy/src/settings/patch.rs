@@ -42,6 +42,7 @@ impl<'a> SettingsPatch<'a> {
             }
             match json::to_string(value, &Options::wire()) {
                 Ok(_) => {}
+                Err(json::Error::NotFinite) => return Err(refuse(field.name, value)),
                 Err(json::Error::TooDeep) => return Err(SettingsError::Raised("RecursionError")),
                 Err(_) => {
                     return Err(SettingsError::refused(format!(

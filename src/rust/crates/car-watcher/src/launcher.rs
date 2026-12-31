@@ -80,6 +80,9 @@ pub trait LauncherWorld {
     fn run_watcher(&mut self, home: &Path, command: &[String]) -> i32;
     /// The program a supervised child or the relaunch runs (the host's own image), or None where there is none.
     fn child_program(&self) -> Option<PathBuf>;
+    fn prepare_stop(&mut self, _home: &Path) -> Option<car_platform::sync::StopEvent> {
+        None
+    }
     /// `subprocess.Popen(arguments, creationflags=CREATE_NO_WINDOW, every stream DEVNULL)`.
     fn start_child(&mut self, arguments: &[String]) -> Result<Box<dyn Child>, String>;
     /// The relaunch: detached, with RELAUNCH_MARK set in its environment.
@@ -353,6 +356,8 @@ fn supervised(
         "run".to_owned(),
         CHILD_ARGUMENT.to_owned(),
     ];
+    // Clear once before the first spawn. Never erase a stop during restart backoff.
+    let _stop = world.prepare_stop(home);
     let mut started = false;
     let mut last = EXIT_ERROR;
     loop {

@@ -18,7 +18,7 @@ has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 * in "restored": a file restored to the tag's text.
   It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
-* in "retired": the lifted size limit's file, the six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
+* in "retired": the Python-only tests, the lifted size limit's file, the six deleted test_advanced_python_* files, and the tag files whose only subject is the retired
   courier.pythonorg, which stay as the tag's or at their recorded move digest and are not counted
   by the advanced test run.
 
@@ -72,7 +72,7 @@ AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": (("first-beta-release", "
 WORDING_ONLY = {"maintainerword"}
 # The tag's advanced test files, and how many the advanced test run counts.
 ADVANCED_TAG_FILES = 281
-ADVANCED_COUNTED = 274
+ADVANCED_COUNTED = 273
 
 
 def digest(data: bytes) -> str:
@@ -265,12 +265,20 @@ class ShapeTests(unittest.TestCase):
                          if "recompute" in entry or "pending" in entry)
         self.assertEqual(waiting, [])
 
-    def test_every_retirement_is_d8s_or_the_size_limits(self):
+    def test_every_retirement_is_approved(self):
         # The size limit's file was removed. The others covered the Python picker.
         limit = self.listing["retired"]["tests/data/release_budget.json"]
         self.assertEqual((limit["decision"], limit["state"]), ("nosizelimit", "deleted"))
         self.assertRegex(self.listing["decisions"]["nosizelimit"], r"\bmaintainer 2026-12-26\b")
-        d8s = {path: entry for path, entry in self.listing["retired"].items() if path != "tests/data/release_budget.json"}
+        retired = self.listing["retired"]
+        published = {path for path, entry in retired.items() if entry["decision"] == "published-python"}
+        self.assertIn("published-python", self.listing["decisions"])
+        self.assertEqual(len(published), 38)
+        self.assertEqual(digest("\n".join(sorted(published)).encode()),
+                         "c6c0d4ab96a139ff7e72a8abd84055957a7c5bebdfc136dff221ef199b492f24")
+        for path in published:
+            self.assertEqual(retired[path]["state"], "deleted")
+        d8s = {path: retired[path] for path in retired.keys() - published - {"tests/data/release_budget.json"}}
         for path, entry in d8s.items():
             with self.subTest(path):
                 self.assertEqual(entry["decision"], "D8")

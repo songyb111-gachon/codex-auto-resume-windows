@@ -210,5 +210,5 @@ pub(super) fn unfinished(tree: &Tree, focus: Option<NodeId>) -> bool {
 /// Preedit has no saved text yet. Keep the current input context until the IME finishes.
 pub(super) fn pending_edits(book: &mut Book, scene: &Scene, dialogs: &dialogs::Host) -> bool {
     book.composing = unfinished(&scene.shell.tree, scene.router.focus) || dialogs.composing();
-    book.composing || book.dirty()
+    book.composing || book.dirty() || book.unsent() || book.owes()
 }

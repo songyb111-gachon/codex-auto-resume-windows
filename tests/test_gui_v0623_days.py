@@ -11,6 +11,7 @@ it runs on or the years that have passed. Part GUI (it compiles the window): run
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import datetime
 import json
 from pathlib import Path
@@ -99,7 +100,7 @@ class SceneTests(unittest.TestCase):
             self.assertNotEqual(brand.scene_frame(look, 0.0), brand.scene_frame(look, 1300.0), look)
 
     def test_the_seeds_are_fixed_numbers(self):
-        self.assertNotIn("random", (ROOT / "src/codex_auto_resume/brand/days.py").read_text(encoding="utf-8"))
+        self.assertNotIn("random", (ref26.source("src/codex_auto_resume/brand/days.py")).read_text(encoding="utf-8"))
         for build in (brand_days._birthday, brand_days._new_year, brand_days._christmas, brand_days._chuseok):
             self.assertEqual(build(), build(), "made twice, it is one scene")
         self.assertAlmostEqual(brand_days._Seeded(906)(0.0, 1.0), ((906 * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF)
@@ -209,7 +210,7 @@ class TrayGateTests(unittest.TestCase):
     def test_one_place_asks_for_it_and_no_picture_generator_is_it(self):
         import source_tree
 
-        callers = [path for path in [ROOT / "src" / "auto_resume.py", *(ROOT / "src" / "codex_auto_resume").rglob("*.py")] if "days=True" in path.read_text(encoding="utf-8")]
+        callers = [path for path in [ROOT / "src" / "auto_resume.py", *ref26.source("src/codex_auto_resume").rglob("*.py")] if "days=True" in path.read_text(encoding="utf-8")]
         self.assertEqual([path.name for path in callers], ["app.py"])
         for path in source_tree.sources(ROOT, "build", "*.py"):
             self.assertNotIn("days=True", path.read_text(encoding="utf-8"), path)
@@ -263,7 +264,7 @@ class PopupClockTests(unittest.TestCase):
         self.assertEqual(self.synced(self.popup(scene=None)).set, 0)
 
     def test_the_popup_asks_only_when_it_was_told_to(self):
-        rebuild = (ROOT / "src/codex_auto_resume/ui/popup/hidden.py").read_text(encoding="utf-8")
+        rebuild = (ref26.source("src/codex_auto_resume/ui/popup/hidden.py")).read_text(encoding="utf-8")
         self.assertIn('if self.days and not self._contrast and self._design != "classic" else None', rebuild)
         self.assertEqual(tray_popup.Popup.days, False)
 

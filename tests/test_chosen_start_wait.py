@@ -11,6 +11,7 @@ registry or watcher is touched - every home is a temporary folder and every proc
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import importlib.util
 from pathlib import Path
 import re
@@ -97,7 +98,7 @@ class Numbers(unittest.TestCase):
         self.assertEqual(watcher.WATCHER_START_TIMEOUT, 45.0)
         self.assertGreaterEqual(watcher.CHOSEN_ASK_SECONDS, 48.0, "the longest question seen, 2026-11-11")
         self.assertEqual(control.CHOSEN_START_TIMEOUT, 45.0 + 48.0 + 15.0)
-        source = (ROOT / "src" / "codex_auto_resume" / "control" / "watcher.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "control" / "watcher.py").read_text(encoding="utf-8")
         for said in ("41 and\n# 48 s", "2.7 to 5.9 s", "45 + 48 + 15 = 108 s"):
             self.assertIn(said, source)
 

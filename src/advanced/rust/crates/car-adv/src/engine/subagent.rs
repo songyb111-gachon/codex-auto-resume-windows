@@ -121,15 +121,16 @@ pub struct SubagentParent {
 }
 
 /// Seat nt-a (SP): every child's status a word the reader knows - a latest turn's status, or none for a child whose
-/// latest turn is not one this reads.
+/// latest turn is not one this reads - and no more children than are read, or not every status is known.
 pub fn children_read_cleanly(children: &[Child]) -> bool {
-    children.iter().all(|child| match &child.status {
-        Value::Null => true,
-        Value::Str(word) => word
-            .as_str()
-            .is_some_and(|word| car_codex::values::KNOWN_STATUSES.contains(&word)),
-        _ => false,
-    })
+    children.len() <= crate::codex::lineage::CHILDREN_LIMIT
+        && children.iter().all(|child| match &child.status {
+            Value::Null => true,
+            Value::Str(word) => word
+                .as_str()
+                .is_some_and(|word| car_codex::values::KNOWN_STATUSES.contains(&word)),
+            _ => false,
+        })
 }
 
 /// `_stopped(parent)`: [(key, line)] for each of `parent`'s subagents whose latest turn stopped on a failure and was not
@@ -527,3 +528,6 @@ pub fn make_narrowed(
         narrowing,
     )))
 }
+
+#[cfg(test)]
+mod tests;

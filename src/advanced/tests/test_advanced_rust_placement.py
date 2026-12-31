@@ -9,7 +9,7 @@ Physical ownership follows extracted libraries independently of the Python stack
     the longest that exists), else by `PLACED` - the port's own modules, which have no Python twin (the plug's entry
     points in `product`, the generated tables, the measurement harness's parts). Every module is on exactly one item;
     an entry of PLACED that the Python placement could give, or that names no module, fails.
-  * `PORT_EDGES` - the item edges the Rust paths make that the Python imports do not (test_advanced_stack.EDGES), each
+  * `PORT_EDGES` - the item edges the Rust paths make that the Python imports do not (EDGES), each
     with what makes it. Only shrinks: an entry that is no longer an edge, or that the Python graph has, fails. Every
     other Rust edge is one of the Python graph's.
 
@@ -18,7 +18,6 @@ Nothing is built or imported; the sources are read as text, comments and a file'
 from __future__ import annotations
 
 from collections import defaultdict
-import importlib.util
 from pathlib import Path
 import re
 import unittest
@@ -34,18 +33,86 @@ CRATES = ROOT / "src" / "advanced" / "rust" / "crates"
 INVENTORY = Path(__file__).with_name("rust_placement.txt")
 
 
-def _stack():
-    spec = importlib.util.spec_from_file_location("advanced_stack_for_rust",
-                                                  Path(__file__).with_name("test_advanced_stack.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# Published module assignments and edges against which the Rust port is checked.
+PACKAGE = "codex_auto_resume_advanced"
 
+def _q(name: str) -> str:
+    return PACKAGE if name == "" else PACKAGE + "." + name
 
-STACK = _stack()
-MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY, RETIRED, TOOLING = (
-    STACK.MACHINE, STACK.PLATFORM, STACK.CODEX, STACK.COURIER, STACK.STORE, STACK.ENGINE, STACK.HOOK, STACK.CONTROL,
-    STACK.POLICY, STACK.RETIRED, STACK.TOOLING)
+MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY = (
+    "machine", "platform", "codex", "courier", "store", "engine", "hook", "control", "policy")
+
+RETIRED, TOOLING = "retired", "tooling"
+
+REFERENCE_CRATES = (MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY)
+
+ITEMS = REFERENCE_CRATES + (RETIRED, TOOLING)
+
+ITEM = {_q(name): item for item, names in {
+    # Every word the rest of it stores, journals or answers with.
+    MACHINE: ("vocabulary",),
+    # Windows calls and where a secret goes.
+    PLATFORM: ("credentials", "win", "win.appclose", "win.dpapi", "win.stopflag", "win.waketimer"),
+    # The App Server methods that live only here, the one-turn session, and what is read of Codex's own files.
+    CODEX: ("codex", "codex.account", "codex.authfile", "codex.conversation", "codex.credits", "codex.goals",
+            "codex.headless", "codex.inuse", "codex.ipc", "codex.lineage", "codex.protocol", "codex.restart",
+            "codex.sessions", "codex.swap", "codex.threads", "codex.tokens", "codex.turns", "codex.wmi_escape",
+            "autocheck", "compatdata"),
+    # The channel's own process and what it speaks: Telegram, the local page, the outbox.
+    COURIER: ("courier", "courier.__main__", "courier.address", "courier.api", "courier.channels", "courier.feed",
+              "courier.http", "courier.keep", "courier.launch", "courier.outbox", "courier.page",
+              "courier.resident", "courier.telegram"),
+    # config/advanced/advanced.sqlite, the claim ledger over both editions' records, the account profiles,
+    # the images and the watcher's own log.
+    STORE: ("state", "state.account", "state.analytics", "state.arming", "state.chat", "state.choices",
+            "state.continuations", "state.journal", "state.meter", "state.opens", "state.prompts", "state.records",
+            "state.resets", "state.restarts", "state.runs", "state.schema", "state.session", "state.spend",
+            "state.steers", "ledger", "profiles", "images", "watchlog"),
+    # What the plug's points ask of it, one module per capability, and the runtime that asks the registry.
+    ENGINE: ("", "plug", "runtime", "engine", "engine.account", "engine.admitted", "engine.analytics",
+             "engine.anchor", "engine.autoswitch", "engine.capacity", "engine.chat", "engine.compact",
+             "engine.continued", "engine.credits", "engine.earlyreset", "engine.emptyreply",
+             "engine.everyconversation", "engine.fallback", "engine.feed", "engine.fleet", "engine.foropen",
+             "engine.goal", "engine.headless", "engine.hookclaims", "engine.keepgoing", "engine.markerfree",
+             "engine.oncemore", "engine.opentarget", "engine.parallel", "engine.powertasks", "engine.promptqueue",
+             "engine.push", "engine.remote", "engine.resetmessage", "engine.resetwatch", "engine.retries",
+             "engine.sessions", "engine.silent", "engine.steer", "engine.subagent", "engine.supervise",
+             "engine.updatecheck", "engine.usage", "engine.usagestop", "engine.wake", "engine.wrapwords"),
+    # The hook Codex runs, read and answered.
+    HOOK: ("hook", "hook.format", "hook.handler"),
+    # The Dashboard's bridge commands and a model's MCP tools (P10), the commands behind them, and the
+    # compatibility report this PC's records make.
+    CONTROL: ("surfaces", "control", "control.account", "control.analytics", "control.autoswitch", "control.chat",
+              "control.codexstart", "control.conversations", "control.courier", "control.earlycheck",
+              "control.fleet", "control.follow", "control.hookplugin", "control.keepgoing", "control.opencodex",
+              "control.powertasks", "control.prompts", "control.remote", "control.resets", "control.sendnow",
+              "control.steer", "report", "report.document", "report.flow", "report.github", "report.records"),
+    # What a capability is and who turns it on: the registry, the arming, the statements, the standards a
+    # capability may depart from, what an administrator's keys allow, and the build-time table of measurements.
+    POLICY: ("registry", "arming", "policy", "standards", "statement", "measured"),
+    # No Python picker in the Rust edition.
+    RETIRED: ("control.pythons", "courier.pythonorg", "pythoncheck"),
+    # run from a checkout by a person.
+    TOOLING: ("measure", "evidence"),
+}.items() for name in names}
+
+EDGES = {
+    (CODEX, CONTROL), (CODEX, MACHINE), (CODEX, PLATFORM), (CODEX, POLICY), (CODEX, STORE),
+    (CONTROL, CODEX), (CONTROL, COURIER), (CONTROL, ENGINE), (CONTROL, HOOK), (CONTROL, MACHINE),
+    (CONTROL, PLATFORM), (CONTROL, POLICY), (CONTROL, RETIRED), (CONTROL, STORE),
+    (COURIER, CODEX), (COURIER, CONTROL), (COURIER, ENGINE), (COURIER, MACHINE), (COURIER, PLATFORM),
+    (COURIER, POLICY),
+    (ENGINE, CODEX), (ENGINE, CONTROL), (ENGINE, COURIER), (ENGINE, MACHINE), (ENGINE, PLATFORM),
+    (ENGINE, POLICY), (ENGINE, RETIRED), (ENGINE, STORE), (ENGINE, TOOLING),
+    (HOOK, ENGINE), (HOOK, MACHINE), (HOOK, POLICY), (HOOK, STORE),
+    (POLICY, CODEX), (POLICY, CONTROL), (POLICY, COURIER), (POLICY, ENGINE), (POLICY, MACHINE),
+    (POLICY, RETIRED), (POLICY, STORE),
+    (RETIRED, COURIER), (RETIRED, MACHINE),
+    (STORE, CODEX), (STORE, CONTROL), (STORE, COURIER), (STORE, ENGINE), (STORE, MACHINE), (STORE, PLATFORM),
+    (STORE, POLICY),
+    (TOOLING, CODEX), (TOOLING, CONTROL), (TOOLING, ENGINE), (TOOLING, MACHINE), (TOOLING, POLICY),
+    (TOOLING, STORE),
+}
 
 # The port's own modules: no Python module of their path.
 PLACED = {
@@ -96,6 +163,8 @@ PLACED = {
     "arming_localproof": POLICY, "arming_owed": POLICY,
     # arming.rs's operations for the callers that take an answer alone
     "arming_raising": POLICY,
+    # the keys of arming's answers, which the registry's own words lend
+    "arming_keys": POLICY, "arming_keys_tests": POLICY,
     "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
     # eec9034c9: the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
@@ -180,7 +249,7 @@ def code(path: Path) -> str:
 def python_item(module: str):
     dotted = module.replace("::", ".")
     while dotted:
-        item = STACK.ITEM.get(STACK._q(dotted))
+        item = ITEM.get(_q(dotted))
         if item is not None:
             return item
         dotted = dotted.rpartition(".")[0]
@@ -273,7 +342,7 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(rows, INVENTORY.read_text(encoding="utf-8").splitlines())
 
     def test_every_module_is_on_one_item(self):
-        unplaced = sorted(module for module in modules() if item_of(module) not in STACK.ITEMS)
+        unplaced = sorted(module for module in modules() if item_of(module) not in ITEMS)
         self.assertEqual(unplaced, [], "place each in PLACED (or give it a Python twin's path)")
 
     def test_placed_names_only_modules_the_python_placement_cannot_give(self):
@@ -284,7 +353,7 @@ class PlacementTests(unittest.TestCase):
 
     def test_a_module_with_a_python_twin_sits_where_the_twin_does(self):
         for module in modules():
-            twin = STACK.ITEM.get(STACK._q(module.replace("::", ".")))
+            twin = ITEM.get(_q(module.replace("::", ".")))
             if twin is not None:
                 with self.subTest(module=module):
                     self.assertEqual(item_of(module), twin)
@@ -292,7 +361,7 @@ class PlacementTests(unittest.TestCase):
     def test_every_rust_edge_is_the_python_graphs_or_a_listed_port_edge(self):
         found = edges()
         new = {edge: sorted(made)[:4] for edge, made in found.items()
-               if edge not in STACK.EDGES and edge not in PORT_EDGES}
+               if edge not in EDGES and edge not in PORT_EDGES}
         self.assertEqual(new, {}, "an edge the Python graph does not have: list it in PORT_EDGES with what makes it")
 
     def test_each_port_edge_is_still_one_and_not_the_python_graphs(self):
@@ -300,7 +369,7 @@ class PlacementTests(unittest.TestCase):
         for edge in PORT_EDGES:
             with self.subTest(edge=edge):
                 self.assertIn(edge, found, "no longer an edge: take it out")
-                self.assertNotIn(edge, STACK.EDGES, "the Python graph has it: take it out")
+                self.assertNotIn(edge, EDGES, "the Python graph has it: take it out")
 
 
 if __name__ == "__main__":

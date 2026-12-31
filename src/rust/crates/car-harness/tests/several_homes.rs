@@ -662,3 +662,6 @@ mod stops;
 
 #[path = "several/retired.rs"]
 mod retired;
+
+#[path = "several/readded.rs"]
+mod readded;

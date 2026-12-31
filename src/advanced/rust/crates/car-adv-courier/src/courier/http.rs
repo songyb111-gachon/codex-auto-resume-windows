@@ -372,8 +372,20 @@ pub fn post(
     timeout: f64,
     opener: &dyn Opener,
 ) -> Result<&'static str, Failure> {
-    accepted(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
-    Ok("2xx")
+    posted(url, body, headers, timeout, opener).map(|_| "2xx")
+}
+
+/// [`post`], and what the service answered: nothing where that did not come whole.
+pub fn posted(
+    url: &str,
+    body: &[u8],
+    headers: &[(&str, &str)],
+    timeout: f64,
+    opener: &dyn Opener,
+) -> Result<Vec<u8>, Failure> {
+    let answer = accepted(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
+    let whole = answer.body.ok().filter(|_| !answer.expired);
+    Ok(whole.unwrap_or_default())
 }
 
 /// `get(url, timeout=, opener=, headers=, most=)`: what it answered, at most `most` bytes; Failed otherwise.

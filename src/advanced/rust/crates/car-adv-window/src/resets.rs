@@ -221,7 +221,7 @@ impl Features {
                 260.,
             );
             button(v, panel, "reset.find", &c.w("find.button"), true);
-            if draft.get("message.conversation").is_empty() {
+            if self.conversation_choices().is_empty() {
                 line(v, panel, c.w("resets.no_conversation"), Token::Secondary)
             }
             let title = c.w("resets.field.words");

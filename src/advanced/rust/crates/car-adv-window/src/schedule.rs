@@ -15,6 +15,8 @@ use car_window::{
     prompts,
 };
 use std::collections::VecDeque;
+#[cfg(test)]
+mod receipt;
 
 pub fn result(reply: Answer) -> Map {
     if let Ok(Reply::Ok(mut m)) = reply
@@ -62,11 +64,14 @@ pub struct Bar {
     /// The message's or rule's buttons the slot was last shared among.
     kind: Option<Vec<Key>>,
     note: Option<(String, String)>,
+    /// The row the command under way is for. Its receipt is shown there or nowhere.
+    acted: Option<String>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
     attempt: u64,
     deadline: f64,
-    clear: Option<(Map, bool)>,
+    /// The messages the open question is about, and the recoveries.
+    clear: Option<(Map, Vec<String>)>,
 }
 impl Bar {
     pub fn new(pending: bool) -> Self {
@@ -115,21 +120,22 @@ impl Bar {
     }
     fn next(&mut self, now: f64, out: &mut Vec<Effect>) {
         // Reads are idempotent. A lost reply must not hold the other reads behind it.
-        if now >= self.deadline
+        if due(now, self.deadline, READ_TIMEOUT)
             && let Some(cmd) = self.reading.take()
         {
             self.queue(cmd);
         }
         let owed = self.shared.borrow().owed.clone();
-        for &(cmd, _) in owed.iter().filter(|(_, until)| now >= *until) {
+        for &(cmd, _) in owed.iter().filter(|(_, until)| due(now, *until, ASK_AGAIN)) {
             self.shared.borrow_mut().owe(cmd, None);
             self.queue(cmd);
         }
         if self.reading.is_none()
-            && let Some(at) = self
-                .reads
-                .iter()
-                .position(|cmd| !owed.iter().any(|(key, until)| key == cmd && now < *until))
+            && let Some(at) = self.reads.iter().position(|cmd| {
+                !owed
+                    .iter()
+                    .any(|(key, until)| key == cmd && !due(now, *until, ASK_AGAIN))
+            })
             && let Some(cmd) = self.reads.remove(at)
         {
             let args = if cmd == "advanced-words" {
@@ -193,19 +199,23 @@ impl Bar {
     }
     fn ask_clear(&mut self, s: &State, d: &Data, out: &mut Vec<Effect>) {
         let ids: Vec<Value> = s.completed().map(Value::from).collect();
-        if ids.is_empty() || s.c.list.is_empty() {
+        if ids.is_empty() || s.c.list.is_empty() || !d.shows_history() {
             return;
         }
-        let n = match d.snapshot.as_ref().map(|s| &s.history) {
+        // The number said is the number hidden: these alone, whatever else has ended by the time of the answer.
+        let recoveries: Vec<String> = match d.snapshot.as_ref().map(|s| &s.history) {
             Some(Part::Got(rows)) => rows
                 .iter()
                 .map(|r| r.record().to_row())
                 .filter(|m| {
                     !yes(m, "demo") && get(m, "row_kind").is_empty() && number(m, "outcome_at") > 0.
                 })
-                .count(),
-            _ => 0,
+                .map(|m| get(m, "interruption_id").to_owned())
+                .filter(|id| !id.is_empty())
+                .collect(),
+            _ => vec![],
         };
+        let n = recoveries.len();
         let body =
             s.c.fill(
                 if n > 0 {
@@ -224,7 +234,7 @@ impl Bar {
         };
         self.clear = Some((
             fields([("prompts", Value::Array(ids)), ("generation", generation)]),
-            n > 0,
+            recoveries,
         ));
         out.push(prompts::careful(
             &s.c.locale,
@@ -298,6 +308,7 @@ impl Bar {
             ("rule", "schedule.cancel") => ("advanced-reset-cancel", "rule"),
             _ => return,
         };
+        self.acted = Some(self.selection.clone());
         out.push(call(
             cmd,
             fields([
@@ -390,6 +401,7 @@ impl Bar {
                     self.queue("advanced-prompts")
                 }
             } else {
+                let acted = self.acted.take();
                 if done {
                     let note = s.c.w(match k {
                         "advanced-reset-go-on" => "done.go_on",
@@ -399,7 +411,7 @@ impl Bar {
                         }
                         _ => "done.reset_cancelled",
                     });
-                    self.note = Some((self.selection.clone(), note));
+                    self.note = acted.map(|row| (row, note));
                 }
                 self.queue("advanced-list");
                 self.queue(if k.starts_with("advanced-reset") {
@@ -526,7 +538,9 @@ impl Page for Bar {
             crate::slot::spread(v, slot, &kind);
             self.kind = Some(kind)
         }
+        // Nothing is deleted that the page cannot show.
         if !self.pending
+            && v.data.shows_history()
             && s.completed().next().is_some()
             && let Some(id) = v.nodes.id("history.clear")
         {
@@ -608,12 +622,11 @@ impl Page for Bar {
             Message::Answered("follow", _) => self.follow = None,
             Message::Answered("schedule.clear", r) => {
                 if !d.busy.waiting() && matches!(r, ResultOf::Dialog(Outcome::Accept, _)) {
-                    if self.clear.as_ref().is_some_and(|p| p.1) {
-                        let mut e = call("clear-history", Map::new(), true);
-                        if let Effect::Call(_, c, _) = &mut e {
-                            c.argument.clear()
-                        }
-                        out.push(e)
+                    let hide = self.clear.as_mut().map(|p| std::mem::take(&mut p.1));
+                    if let Some(ids) = hide.filter(|ids| !ids.is_empty()) {
+                        let ids: Vec<_> = ids.into_iter().map(Into::into).collect();
+                        let args = fields([("recoveries", ids.into())]);
+                        out.push(call("clear-history", args, true))
                     } else {
                         self.clear_messages(out)
                     }
@@ -660,6 +673,7 @@ fn a_cancel_that_took_nothing_back_does_not_say_cancelled() {
         let mut bar = Bar::new(true);
         bar.shared.borrow_mut().c.words = crate::tests::english();
         bar.selection = "prompt 1".into();
+        bar.acted = Some(bar.selection.clone());
         let said = fields([("done", true.into()), ("cancelled", how.into())]);
         let answer = Ok(Reply::Ok(fields([("result", said.into())])));
         bar.reply(

@@ -236,18 +236,21 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
         return channels::pair(runtime.as_ref(), &secrets, opener.as_ref(), &clock, &sleep)
             .map_err(|_| ());
     }
+    let mut drained = Ok(());
     if push == ArmingState::Armed && paused == Some(false) {
         let go_on = || {
             world.paused(paths) == Some(false) && !keep::pairing_now(runtime.state(), world.clock())
         };
-        channels::drain_while(
+        // told after the feed: neither waits for the other
+        drained = channels::drain_while(
             runtime.as_ref(),
             &secrets,
             &seams,
             Some(world.clock()),
             &go_on,
         )
-        .map_err(|_| ())?;
+        .map(|_| ())
+        .map_err(|_| ());
     } else if has_push && let Ok(dropped) = outbox::expire(runtime.state(), world.clock()) {
         for channel in dropped {
             let code = format!("dropped_{}", car_machine::scalar::scalar_text(&channel));
@@ -266,5 +269,5 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
     {
         feed::refresh(runtime.as_ref(), opener.as_ref(), Some(world.clock())).map_err(|_| ())?;
     }
-    Ok(EXIT_DONE)
+    drained.map(|()| EXIT_DONE)
 }

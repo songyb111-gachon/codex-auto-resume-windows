@@ -25,7 +25,7 @@ The repository root *is* the plugin root. There is exactly one copy of `src/`.
 | `skills/codex-auto-resume/SKILL.md` | What Codex reads to answer "turn on auto resume". |
 | `scripts/bootstrap.ps1` | Turns the plugin into an installation (see below). |
 | `scripts/release.json` | The only location the bootstrap may fetch from, and the pinned digests. |
-| `scripts/plugin_setup.py` | The control layer the skill calls, in the Python engine of v0.6.26 that `src/` keeps. A release from v0.6.27 ships a placeholder by that name: the skill's commands reach the Rust core through the installation's `runtime\python.exe`. |
+| `scripts/plugin_setup.py` | The control layer the skill calls, for the Python engine at tag `v0.6.26`. A release from v0.6.27 ships a placeholder by that name: the skill's commands reach the Rust core through the installation's `runtime\python.exe`. |
 | `scripts/watcher_launcher.py` | The Python engine's autostart entry point; from v0.6.27 the watcher's host, `app\bin\CodexAutoResume.exe`, runs the same logic (see below). |
 
 `codex plugin add` copies the **plugin root subtree** into

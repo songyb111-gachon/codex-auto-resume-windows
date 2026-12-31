@@ -31,6 +31,7 @@ suite is still the standard edition, and DeferringPlug is only a stand-in for th
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import importlib
 import importlib.util
@@ -54,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).resolve().parent
 # Where the advanced package is in the repository, and the variable that names a run's edition
 # (tests/editions.py, LEG).
-ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
+ADVANCED_SRC = ref26.roots(True)[1]
 LEG = "CODEX_AR_EDITION"
 for entry in (str(ROOT / "src"), str(HERE)):
     if entry not in sys.path:
@@ -540,7 +541,7 @@ def run_all(ids, *, count=None, stall=STALL) -> dict:
         pending.put(test_id)
     results, lock = {}, threading.Lock()
     env = dict(os.environ)
-    path = [str(ROOT / "src"), str(HERE)] + ([str(ADVANCED_SRC)] if advanced_lane() else [])
+    path = [str(ref26.roots()[0]), str(HERE)] + ([str(ADVANCED_SRC)] if advanced_lane() else [])
     env["PYTHONPATH"] = os.pathsep.join(path)
     env["PYTHONIOENCODING"] = "utf-8"
 

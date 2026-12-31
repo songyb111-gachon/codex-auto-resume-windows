@@ -80,7 +80,7 @@ from pathlib import Path
 import re
 import sys
 
-from rustdiff.gen_catalogs import AGENT_WORDS, READ_WORDS, SORT_WORDS as SORT
+from rustdiff.gen_catalogs import AGENT_WORDS, LONG_HISTORY, READ_WORDS, SORT_WORDS as SORT
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
@@ -100,6 +100,8 @@ SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.d
          "installer.options.advanced_help_kept",
          # v0.6.28 (issue #80): the Finish page names a program a security program may have taken
          "installer.done.blocked",
+         # v0.6.31: an installation begun with other options names the installer that finishes it
+         "installer.done.continue_with",
          # v0.6.30: an install held back by unsaved settings, said by the Dashboard.
          "installer.done.unsaved",
          "dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
@@ -238,11 +240,11 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
     pages = got.count("window.__CODEX_AUTO_RESUME_CATALOGS__=")
-    sorting = dict.fromkeys(SORT + AGENT_WORDS, 0)
+    sorting = dict.fromkeys(SORT + AGENT_WORDS + LONG_HISTORY, 0)
     reads = dict.fromkeys(READ_WORDS, 0)
     entries = compatible = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
-        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + READ_WORDS:
+        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + LONG_HISTORY + READ_WORDS:
             value = ours.get(key)
             if value is None:
                 continue
@@ -271,7 +273,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         logs76 += count
                                     elif key in READ_WORDS:
                                         reads[key] += count
-                                    elif key in SORT + AGENT_WORDS:
+                                    elif key in SORT + AGENT_WORDS + LONG_HISTORY:
                                         sorting[key] += count
                                     elif key in MEMNOW:
                                         memnow += count
@@ -295,7 +297,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                             logs76 += count
                                         elif key in READ_WORDS:
                                             reads[key] += count
-                                        elif key in SORT + AGENT_WORDS:
+                                        elif key in SORT + AGENT_WORDS + LONG_HISTORY:
                                             sorting[key] += count
                                         elif key in MEMNOW:
                                             memnow += count
@@ -434,6 +436,7 @@ def added_per_catalog() -> dict | None:
                  "memnow_words": sum(key in MEMNOW for key in added),
                  "agent_words": sum(key in AGENT_WORDS for key in added),
                  "read_words": sum(key in READ_WORDS for key in added),
+                 "long_history": sum(key in LONG_HISTORY for key in added),
                  "sort_words": sum(key in SORT for key in added)}
         if sum(kinds.values()) != len(added) or any(key not in ours for key in old) or found not in (None, kinds):
             return None

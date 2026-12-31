@@ -47,12 +47,22 @@ pub use crate::codex::discovery::{project_root, project_root_of, version};
 /// or a source tree's `src\advanced\src` where `src` has none and that one does (the reference found it on `sys.path`).
 pub fn package_src(project_root: &Path) -> PathBuf {
     let src = project_root.join("src");
-    let tree = project_root.join("src").join("advanced").join("src");
-    if !car_policy::plug::edition::beside(&src) && car_policy::plug::edition::beside(&tree) {
+    let tree = src.join(TREE);
+    if !car_policy::plug::edition::beside(&src) && present(&tree) {
         tree
     } else {
         src
     }
+}
+
+/// Where a source tree keeps the package, below its `src`.
+const TREE: &str = r"advanced\src";
+
+/// Whether the advanced package sits in `src`. An installation says so with the stub `__init__.py`. A source tree has only
+/// the package's words, and there they are enough: the archive's stub is written when the archive is made.
+pub fn present(src: &Path) -> bool {
+    car_policy::plug::edition::beside(src)
+        || src.ends_with(TREE) && src.join(PACKAGE).join("locales").join("en.json").is_file()
 }
 
 /// `statement.DIRECTORY`: the package's own catalogs, `locales\<locale>.json`.
@@ -91,7 +101,7 @@ pub fn load(
     api: i64,
     make: impl FnOnce() -> Box<dyn car_policy::plug::Plug>,
 ) -> Guarded {
-    if !car_policy::plug::edition::beside(src) {
+    if !present(src) {
         return Guarded::null();
     }
     if api != car_policy::plug::PLUG_API {

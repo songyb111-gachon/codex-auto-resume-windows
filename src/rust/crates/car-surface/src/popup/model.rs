@@ -689,11 +689,10 @@ pub fn view_model(
     let observe = !matches!(status, Value::Null)
         && matches!(pyval::get(status, "observe_only")?, Value::Bool(true))
         && !pyval::truthy(&paused);
-    let reading = newest_reading(status)?;
+    let reading = super::words::current_resets(newest_reading(status)?, now);
     let say_line = |key: &str, fields: &[(&str, String)]| say(strings, key, fields);
-    let clock = ctx.clock;
     let local = |at: f64| {
-        clock
+        ctx.clock
             .localtime(at)
             .map(|tm| (tm.year, tm.mon, tm.mday, tm.hour, tm.min))
             .unwrap_or((1970, 1, 1, 0, 0))
@@ -1047,27 +1046,22 @@ impl PopupModel {
         let Some(Value::Array(tasks)) = vm.get_mut("tasks") else {
             unreachable!()
         };
+        let (mut drawn, mut drawn_tasks) = (Keyed::default(), Keyed::default());
         for task in tasks.iter_mut() {
             if let Value::Object(map) = task {
                 let id = map.get("interruption_id").cloned().unwrap_or(Value::Null);
                 // `("recovery", id) in self.busy`: the tuple is hashed, so an unhashable id raises.
                 pyval::hashable(&id)?;
-                let key = vec![Value::from("recovery"), id];
-                map.insert(Str::from("busy"), Value::Bool(self.is_busy(&key)));
+                let busy = self.is_busy(&["recovery".into(), id.clone()]);
+                map.insert(Str::from("busy"), busy.into());
+                let thread = map.get("thread_id").cloned().unwrap_or(Value::Null);
+                let checked = matches!(map.get("checked"), Some(Value::Bool(true)));
+                drawn.insert(id.clone(), (thread, checked));
+                drawn_tasks.insert(id, map.clone());
             }
         }
         let toggle_busy = self.is_busy(&[Value::from("enabled")]) || matches!(paused, Value::Null);
-        self.drawn = Keyed::default();
-        self.drawn_tasks = Keyed::default();
-        for task in tasks.iter() {
-            if let Value::Object(map) = task {
-                let id = map.get("interruption_id").cloned().unwrap_or(Value::Null);
-                let thread = map.get("thread_id").cloned().unwrap_or(Value::Null);
-                let checked = matches!(map.get("checked"), Some(Value::Bool(true)));
-                self.drawn.insert(id.clone(), (thread, checked));
-                self.drawn_tasks.insert(id, map.clone());
-            }
-        }
+        (self.drawn, self.drawn_tasks) = (drawn, drawn_tasks);
         vm.insert(Str::from("toggle_busy"), Value::Bool(toggle_busy));
         self.drawn_paused = match paused {
             Value::Bool(on) => Some(on),

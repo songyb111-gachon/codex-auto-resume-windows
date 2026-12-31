@@ -47,6 +47,9 @@ SETUP_WORDS += ("installer.done.blocked",)
 # v0.6.30: what the Dashboard says when it holds an install back because Settings is not saved, right after
 # installer.done.not_started, which it said until then. The Dashboard alone says it.
 SETUP_WORDS += ("installer.done.unsaved",)
+# v0.6.31: an installation somebody else, or other options, had begun is finished with the installer the sentence names,
+# right after installer.done.blocked. The setup window alone says it.
+SETUP_WORDS += ("installer.done.continue_with",)
 # The Dashboard asks before closing with unsaved changes.
 SETUP_WORDS += ("dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
 AMENDED += SETUP_WORDS
@@ -72,13 +75,16 @@ AMENDED += LOGS76_WORDS
 MEMNOW_WORDS = ("diag.memory_now",)
 AMENDED += MEMNOW_WORDS
 # UI Automation ItemStatus for sortable column headings.
-SORT_WORDS = ("sort.ascending", "sort.descending", "sort.default")
+HEADING_WORDS = ("sort.ascending", "sort.descending", "sort.default")
+SORT_WORDS = HEADING_WORDS + ("logs.newest_first",)
 AMENDED += SORT_WORDS
 AGENT_WORDS = ("field.allow_agent_created_threads", "help.allow_agent_created_threads")
 AMENDED += AGENT_WORDS
 # Diagnostics names only the kinds read through Codex while their own database checks fail.
 READ_WORDS = ("compat.read.documented", "compat.read.history", "compat.read.queue")
 AMENDED += READ_WORDS
+LONG_HISTORY = ("why.history_page_budget",)
+AMENDED += LONG_HISTORY
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:

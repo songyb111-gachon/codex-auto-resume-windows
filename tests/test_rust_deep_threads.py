@@ -32,6 +32,7 @@ STARTS = re.compile(r"std::thread::spawn\(|std::thread::Builder::new\(\)")
 
 # path (from the repository root) -> (how many ordinary starts it keeps, what each moves or waits for)
 ORDINARY = {
+    "src/rust/crates/car-deploy/src/cores.rs": (1, "`relay`: the setup's output, handed on a line at a time as text"),
     "src/rust/crates/car-machine/src/stack.rs": (4, "the deep stack's own fallbacks: where 64 MiB cannot be had"),
     "src/rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
     "src/rust/crates/car-bin/src/handed.rs": (2, "the setup's output readers: lines kept as text; the progress window's "
@@ -51,7 +52,7 @@ ORDINARY = {
     "src/rust/crates/car-platform/src/wmi.rs": (1, "`bounded`: one start asked of Windows, a command line in and a number back"),
     "src/advanced/rust/crates/car-adv-codex/src/codex/cloud_exec.rs": (1, "`drain`: the program's standard output handed on as "
                                                                          "bytes, its standard error dropped (one start, two threads)"),
-    "src/advanced/rust/crates/car-adv-codex/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
+    "src/advanced/rust/crates/car-adv-codex/src/autocheck/engine_run.rs": (1, "the check child's standard output read as bytes"),
     "src/advanced/rust/crates/car-adv-courier/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
     "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
     "src/advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),

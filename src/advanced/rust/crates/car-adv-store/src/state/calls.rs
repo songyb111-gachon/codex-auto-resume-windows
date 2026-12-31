@@ -217,15 +217,15 @@ pub fn call(state: &AdvancedState, method: &str, c: Call<'_>) -> Result<Value> {
             &c.need(Some(1), "capability")?,
             &c.opt(Some(2), "at"),
         )?),
-        "renew_override" => {
-            state.renew_override(
+        "renew_override" => state
+            .renew_override(
                 &c.need(Some(0), "interruption_id")?,
                 &c.need(Some(1), "capability")?,
                 &c.need(Some(2), "kind")?,
                 &c.opt(Some(3), "at"),
-            )?;
-            n
-        }
+                None,
+            )
+            .map(|()| n)?,
         "override" => maybe(state.override_of(
             &c.need(Some(0), "interruption_id")?,
             &c.need(Some(1), "capability")?,

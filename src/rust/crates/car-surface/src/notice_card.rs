@@ -138,7 +138,10 @@ fn rect(values: [i64; 4]) -> Value {
 
 /// `layout(vm, scale, measure)`: every rectangle the card draws, in device pixels, with the card at (0, 0); mirrored
 /// right to left for a right-to-left locale.
-pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
+///
+/// With `fit_single` a card's only button may be wider than half the row, as the card on the screen draws it. Without it
+/// the button keeps the reference's fixed column, for callers that replay its plans.
+pub fn layout(vm: &Map, scale: &Value, measure: Measure, fit_single: bool) -> Py<Value> {
     let factor = pyval::Num::of(scale).ok_or("TypeError")?.as_f64();
     let px = |value: f64| round_int(value * factor);
     let width = px(card_width() as f64);
@@ -153,7 +156,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                 bounds: [i64; 4],
                 role: &str,
                 value: &Value,
-                colour: &Value,
+                colour: Value,
                 wrap: bool,
                 align: &str,
                 target: &Value| {
@@ -162,7 +165,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             ("rect", rect(bounds)),
             ("role", Value::from(role)),
             ("text", value.clone()),
-            ("colour", colour.clone()),
+            ("colour", colour),
             ("wrap", Value::Bool(wrap)),
             ("align", Value::from(align)),
             ("target", target.clone()),
@@ -206,7 +209,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
         [text_left, top, product_right, top + product_h],
         "label",
         product,
-        &Value::from("muted"),
+        "muted".into(),
         false,
         "left",
         &none,
@@ -229,7 +232,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             ],
             "chip",
             chip,
-            at(vm, "chip_tone"),
+            at(vm, "chip_tone").clone(),
             false,
             "center",
             &none,
@@ -286,7 +289,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
         [x0, line_y, x1, line_y + title_h],
         "name",
         title,
-        &Value::from("ink"),
+        "ink".into(),
         false,
         "left",
         &none,
@@ -300,7 +303,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             [x0, line_y, x1, line_y + line_h],
             "body",
             line,
-            &Value::from("ink"),
+            "ink".into(),
             true,
             "left",
             &none,
@@ -315,7 +318,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
             [x0, line_y, x1, line_y + origin_h],
             "small",
             origin,
-            &Value::from("muted"),
+            "muted".into(),
             true,
             "left",
             &none,
@@ -336,21 +339,16 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
         let half = (inner - px(space("s") as f64)).div_euclid(2);
         let mut widest = i64::MIN;
         for action in actions.iter() {
-            widest = widest.max(
-                measure(
-                    "button",
-                    &display_value(Button::read(action)?.label),
-                    inner,
-                    false,
-                )
-                .0,
-            );
+            let label = display_value(Button::read(action)?.label);
+            widest = widest.max(measure("button", &label, inner, false).0);
         }
         let mut placed: Vec<([i64; 4], bool)> = Vec::new();
-        if actions.len() == 1 {
-            placed.push(([right - half, y, right, y + button_h], false));
+        let needed = widest.saturating_add(2 * button_pad);
+        if actions.len() == 1 && (!fit_single || needed <= inner) {
+            let width = if fit_single { half.max(needed) } else { half };
+            placed.push(([right - width, y, right, y + button_h], false));
             y += button_h;
-        } else if actions.len() == 2 && widest + 2 * button_pad <= half {
+        } else if actions.len() == 2 && needed <= half {
             placed.push(([left, y, left + half, y + button_h], false));
             placed.push(([right - half, y, right, y + button_h], false));
             y += button_h;
@@ -381,7 +379,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                 ("busy", Value::Bool(false)),
                 ("target", target.clone()),
             ]));
-            let label_rect = if wrapped {
+            let [top, bottom] = if wrapped {
                 let (_, label_h) = measure(
                     "button",
                     &display_value(label),
@@ -389,20 +387,11 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                     true,
                 );
                 let top = bounds[1] + (bounds[3] - bounds[1] - label_h).div_euclid(2);
-                [
-                    bounds[0] + button_pad,
-                    top,
-                    bounds[2] - button_pad,
-                    top + label_h,
-                ]
+                [top, top + label_h]
             } else {
-                [
-                    bounds[0] + button_pad,
-                    bounds[1],
-                    bounds[2] - button_pad,
-                    bounds[3],
-                ]
+                [bounds[1], bounds[3]]
             };
+            let label_rect = [bounds[0] + button_pad, top, bounds[2] - button_pad, bottom];
             let colour = if pyval::truthy(primary) {
                 "on_accent"
             } else {
@@ -413,7 +402,7 @@ pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
                 label_rect,
                 "button",
                 label,
-                &Value::from(colour),
+                colour.into(),
                 wrapped,
                 "center",
                 target,
@@ -773,7 +762,7 @@ impl CardMotion {
             return self.position.clone();
         };
         let t = (now_ms - began) / SLIDE_MS;
-        if t >= 1.0 {
+        if self.reduced || t >= 1.0 {
             self.slide = None;
             return Some(target);
         }
@@ -790,12 +779,12 @@ impl CardMotion {
     /// `moving(now_ms)`: whether a frame timer has anything to draw for this card now.
     pub fn moving(&mut self, now_ms: f64) -> bool {
         self.advance(now_ms);
-        if let Some((_, _, began)) = &self.slide
-            && now_ms - began < SLIDE_MS
-        {
-            return true;
-        }
-        matches!(self.phase, "enter" | "exit" | "return") && !self.reduced
+        !self.reduced
+            && (self
+                .slide
+                .as_ref()
+                .is_some_and(|(_, _, began)| now_ms - began < SLIDE_MS)
+                || matches!(self.phase, "enter" | "exit" | "return"))
     }
 
     /// `wait_ms(now_ms)`: how long nothing will change, when nothing is moving - or None.

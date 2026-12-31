@@ -79,9 +79,9 @@ pub fn gh(case: &Value) -> Value {
             ("err", err.as_str().into()),
             ("came", came),
         ]),
-        Err(RunError::Refused(code)) => object([
+        Err(RunError::Stopped(why)) => object([
             ("raised", "ReportRefused".into()),
-            ("refusal", code.as_str().into()),
+            ("refusal", why.code().unwrap_or_default().as_str().into()),
             ("came", came),
         ]),
         Err(RunError::Timeout) => object([("raised", "GhTimeout".into()), ("came", came)]),

@@ -97,7 +97,9 @@ pub type Notice<'a> = &'a dyn Fn(&str, Map, bool) -> Res<()>;
 #[derive(Clone, Debug)]
 struct Countdown {
     nonce: Value,
-    started: f64,
+    elapsed_start: f64,
+    elapsed_last: f64,
+    duration: f64,
     last_look: f64,
     until: f64,
     enabled_since: Value,
@@ -108,6 +110,7 @@ pub struct AfterWork {
     pub control: Box<dyn PowerControl>,
     port: Box<dyn Powerdown>,
     clock: Box<dyn Fn() -> f64>,
+    elapsed: Box<dyn Fn() -> Option<f64>>,
     countdown: Option<Countdown>,
     seen: (Value, bool),
     said: Option<(Value, String)>,
@@ -204,6 +207,7 @@ impl AfterWork {
             control,
             port,
             clock,
+            elapsed: Box::new(|| car_platform::power::counts().map(|v| v.0)),
             countdown: None,
             seen: (Value::Null, false),
             said: None,
@@ -402,15 +406,20 @@ impl AfterWork {
         if !idle_known {
             return self.wait(Some(armed), Some("idle_unknown"), false, look);
         }
-        if !decision::countdown_holds(
-            &Value::Float(countdown.started),
-            &Value::Float(countdown.last_look),
-            &Value::Float(now),
-            &idle,
-        )
-        .map_err(py)?
+        let Some(elapsed) = (self.elapsed)() else {
+            return self.wait(Some(armed), Some(FAILED_LOOK), false, look);
+        };
+        let gap = (now - countdown.last_look).abs() > decision::GAP_SECONDS
+            || !(0.0..=decision::GAP_SECONDS).contains(&(elapsed - countdown.elapsed_last));
+        if gap
+            || !decision::countdown_holds(
+                &Value::Float(countdown.elapsed_start),
+                &Value::Float(countdown.elapsed_last),
+                &Value::Float(elapsed),
+                &idle,
+            )
+            .map_err(py)?
         {
-            let gap = (now - countdown.last_look).abs() > decision::GAP_SECONDS;
             self.stop_countdown(if gap { GAP } else { INPUT }, look);
             return self.wait(
                 Some(armed),
@@ -421,8 +430,9 @@ impl AfterWork {
         }
         if let Some(running) = self.countdown.as_mut() {
             running.last_look = now;
+            running.elapsed_last = elapsed;
         }
-        if now >= countdown.until {
+        if now >= countdown.until && elapsed - countdown.elapsed_start >= countdown.duration {
             return self.finish(armed, now, look, &threads);
         }
         Ok(())

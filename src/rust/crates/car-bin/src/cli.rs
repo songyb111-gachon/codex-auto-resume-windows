@@ -692,11 +692,8 @@ fn cmd_logs(machine: &Machine, global: &Global, count: i64, io: &mut Io) -> Done
 }
 
 // ------------------------------------------------------------------------------------------------ watcher.py
-fn cmd_run(machine: &Machine, global: &Global, once: bool, poll: Option<i128>) -> Done {
-    let app = app_of(machine, global)?;
-    app.require_settings()?;
-    Ok(machine.outside.run_watcher(&app, once, poll))
-}
+mod foreground;
+use foreground::cmd_run;
 
 fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;

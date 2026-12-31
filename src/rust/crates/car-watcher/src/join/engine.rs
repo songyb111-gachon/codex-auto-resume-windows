@@ -71,6 +71,9 @@ impl crate::afterwork::Activity for Driven {
 }
 
 impl TickEngine for Driven {
+    fn agent_permission_withdrawn(&mut self) {
+        self.0.agent_permission_withdrawn = true;
+    }
     fn exchange_refunds(&mut self, held: &mut car_engine::announce::Refunds) {
         self.0.exchange_refunds(held);
     }

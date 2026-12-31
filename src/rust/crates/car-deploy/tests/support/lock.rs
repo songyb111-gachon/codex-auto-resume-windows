@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 const CHILD: &str = "CAR_DEPLOY_TEST_MUTEX";
 fn ready_file(id: u32) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("car-deploy-ready-{id}"))
+    car_platform::setup::temp().join(format!("car-deploy-ready-{id}"))
 }
 
 #[test]

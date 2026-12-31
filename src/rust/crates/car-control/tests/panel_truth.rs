@@ -415,3 +415,35 @@ fn final_notice_distinguishes_return_from_stop_and_windows_refusal() {
         assert_eq!(field(field(&view, "last"), "result"), &Value::from(result));
     }
 }
+
+/// The Dashboard's Clear history, with the finished ones its question counted.
+#[test]
+fn clear_history_hides_what_its_question_was_about() {
+    use car_control::{bridge::command::Command, commands};
+    let made = made("question-cleared");
+    let keys = records(&made, 5, 1);
+    let ask = |payload: &str| {
+        let Value::Object(ref payload) = car_machine::json::from_str(payload).unwrap() else {
+            panic!("not an object")
+        };
+        commands::run(&made.control, Command::ClearHistory, payload)
+    };
+    let shown = || listed(&call(&made, "list_pending", FINISHED).1);
+    for wrong in [
+        r#"{"recoveries":"all"}"#,
+        r#"{"recoveries":["x"]}"#,
+        r#"{"through":"now"}"#,
+    ] {
+        assert!(ask(wrong).is_err(), "{wrong}");
+    }
+    assert_eq!(shown(), keys);
+    ask(&format!(r#"{{"recoveries":["{}"]}}"#, keys[2])).unwrap();
+    let left = [&keys[..2], &keys[3..]].concat();
+    assert_eq!(shown(), left);
+    // The fourth ended by then, the fifth after it.
+    let through = NOW - 1_000_000.0 + 60.0 * 4.0 + 5.0;
+    ask(&format!(r#"{{"through":{through}}}"#)).unwrap();
+    assert_eq!(shown(), [keys[0].clone(), keys[4].clone()]);
+    ask("{}").unwrap();
+    assert_eq!(shown(), keys[..1]);
+}

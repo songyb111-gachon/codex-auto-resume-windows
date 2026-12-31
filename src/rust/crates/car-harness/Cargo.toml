@@ -35,6 +35,11 @@ path = "src/bin/car-fake-codex.rs"
 name = "car-core-world"
 path = "src/bin/car-core-world.rs"
 
+# The native installation as a program, for tests/test_native_install.py.
+[[bin]]
+name = "car-install"
+path = "src/bin/car-install.rs"
+
 [dependencies]
 rusqlite = { version = "0.43", features = ["bundled"] }
 # D5: JSON is written by car-machine's Python-compatible writer.

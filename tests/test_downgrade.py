@@ -44,7 +44,6 @@ HELD = "0a1b2c3d-0001-7000-8000-000000000003"
 TIERED = "0a1b2c3d-0001-7000-8000-000000000004"
 LATER = "0a1b2c3d-0001-7000-8000-000000000005"
 
-
 def turn(index: int) -> str:
     return "0a1b2c3d-0002-7000-8000-%012d" % index
 
@@ -581,7 +580,7 @@ class DowngradeStopWatcherTests(unittest.TestCase):
 
     def test_the_plugin_front_passes_it_through_for_schema_3_alone(self):
         from unittest import mock
-        sys.path.insert(0, str(Path(SRC).parent / "scripts"))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
         import plugin_setup
         parser = plugin_setup.build_parser()
         with mock.patch.object(plugin_setup, "_cli", return_value=0) as cli,                 mock.patch.object(plugin_setup, "runtime_home", return_value=self.paths.home):

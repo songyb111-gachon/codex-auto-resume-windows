@@ -306,6 +306,8 @@ pub trait Code: std::any::Any + Send {
     fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         None
     }
+    /// The occurrences on their way at this look, on or off: what is still asked about while a row cannot be read.
+    fn recall(&mut self, _rows: &[crate::state::sql::Row]) {}
     /// `images_of(record)`: whether the prompt queue has pictures for a scheduled message.
     fn pictured(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         None

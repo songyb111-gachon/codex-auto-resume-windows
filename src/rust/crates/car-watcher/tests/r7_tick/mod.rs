@@ -45,6 +45,7 @@ impl EngineMaker for Make {
             store: store.clone(),
             failure: self.tick,
             policy: None,
+            usage: None,
         }))
     }
 }
@@ -53,6 +54,7 @@ pub(super) struct Engine {
     pub(super) store: Rc<Store>,
     pub(super) policy: Option<Rc<RefCell<Vec<Value>>>>,
     pub(super) failure: Option<&'static str>,
+    pub(super) usage: Option<(Value, Value)>,
 }
 impl Drop for Engine {
     fn drop(&mut self) {
@@ -90,7 +92,7 @@ impl TickEngine for Engine {
         Ok(())
     }
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>> {
-        Ok(None)
+        Ok(self.usage.clone())
     }
     fn detection_failed(&self) -> Option<bool> {
         Some(false)
