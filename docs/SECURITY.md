@@ -124,9 +124,10 @@ Dashboard to close has that window write its page and position to `config\reopen
 which the installer reads once to open the new version where it was and deletes. The uninstall that Settings >
 Apps starts copies the Dashboard program into a new folder of its own in the temporary folder,
 `%TEMP%\CodexAutoResume-Uninstall-<random>`, so that the installation can be deleted while the window shows it;
-the folder is removed once the copy has ended. A small note, `%LOCALAPPDATA%\CodexAutoResume-Uninstall-<random>.pending`,
-names that folder and the copy by the numbers Windows gave them and goes with them. An uninstall that was cut off can leave
-them; the next one reads the note and removes only a folder and a program that still carry those numbers.
+a small note, `%LOCALAPPDATA%\CodexAutoResume-Uninstall-<random>.pending`, names that folder and the copy by the numbers
+Windows gave them. Windows does not delete a program that runs, so from v0.6.31 the copy and its note stay when it has ended, and
+no other program is started to delete them. The watcher of a later installation, as it starts, and the next uninstall
+read the note and remove only a folder and a program that still carry those numbers.
 
 **Never reads**: `auth.json`, tokens, cookies, authorization headers, or process memory. The Codex
 processes it starts use Codex's own stored sign-in. The exception is the advanced edition's two

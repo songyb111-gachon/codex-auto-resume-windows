@@ -1,7 +1,7 @@
 use super::note::Roots;
 use super::*;
 use std::io::Write;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// A folder of the test's own, gone with it.
 struct Scratch(PathBuf);
@@ -241,7 +241,7 @@ fn run_copy(place: &Place, test: &str) {
         .with_program_quoted();
     let mut child = None;
     copy.launch_with(|note| {
-        child = Some(copy.pair.hand(plan, note, Some(&copy.parent_id))?);
+        child = Some(copy.pair.hand(plan, note, &copy.parent_id)?);
         Ok(1)
     })
     .unwrap();
@@ -254,86 +254,31 @@ fn run_copy(place: &Place, test: &str) {
 }
 
 #[test]
-fn a_finished_uninstall_leaves_nothing_in_either_folder() {
-    if std::env::var_os(PAIR).is_some() {
-        let cleanup = Cleanup::receive().unwrap();
-        assert!(cleanup.recorded());
-        assert!(cleanup.finish().is_err() || !guarded());
-        // A listed start gets the holder past the launch guard, which keeps
-        // the product's own programs from a test.
-        return cleanup
-            .hand_over(|pair, plan, note| pair.hand(plan, note, None))
-            .unwrap();
-    }
-    let place = Place::new();
-    run_copy(
-        &place,
-        "a_finished_uninstall_leaves_nothing_in_either_folder",
-    );
-    assert_eq!(place.left(), 2);
-    let start = Instant::now();
-    while place.left() > 0 && start.elapsed() < Duration::from_secs(60) {
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    assert_eq!(place.left(), 0);
-}
-
-#[test]
-fn a_copy_that_ends_before_its_removal_keeps_its_note() {
+fn a_copy_that_has_ended_stays_with_its_note_until_it_is_cleared() {
+    const TEST: &str = "a_copy_that_has_ended_stays_with_its_note_until_it_is_cleared";
     if std::env::var_os(PAIR).is_some() {
         assert!(Cleanup::receive().unwrap().recorded());
-        std::process::exit(0);
+        return;
     }
     let place = Place::new();
-    run_copy(&place, "a_copy_that_ends_before_its_removal_keeps_its_note");
-    assert_eq!(fs::read_dir(&place.notes).unwrap().count(), 1);
+    run_copy(&place, TEST);
+    // The copy started nothing that could still take it away.
+    assert_eq!(place.left(), 2);
     place.roots().recover();
     assert_eq!(place.left(), 0);
 }
 
 #[test]
-fn a_refused_holder_keeps_the_note_and_a_started_one_takes_it() {
-    let exe = std::env::current_exe().unwrap();
-    for refused in [true, false] {
-        let place = Place::new();
-        let copy = place.prepare(&exe).unwrap();
-        let mut held = None;
-        copy.launch_with(|note| {
-            let transfer = format!(
-                "{} {} {} {}",
-                copy.pair.image.as_raw_handle() as usize,
-                copy.pair.folder.as_raw_handle() as usize,
-                note.unwrap().as_raw_handle() as usize,
-                copy.parent_id
-            );
-            held = Some(Cleanup::checked(
-                copy.plan.argv()[0].clone().into(),
-                &transfer,
-            )?);
-            Ok(1)
-        })
-        .unwrap();
-        drop(copy);
-        let cleanup = held.unwrap();
-        assert!(cleanup.recorded());
-        assert_eq!(cleanup.root(), place.temp.path());
-        let ended = cleanup.hand_over(|pair, plan, note| {
-            assert!(plan.argv()[0].ends_with(r"\ping.exe") && note.is_some());
-            if refused {
-                return Err(ErrorKind::PermissionDenied.into());
-            }
-            // Any child will do: this one holds nothing.
-            let _ = pair;
-            super::super::SystemStarter
-                .start_with_handles(&plan, false, &[])
-                .map_err(io::Error::other)
-        });
-        assert_eq!(ended.is_err(), refused);
-        drop(cleanup);
-        assert_eq!(place.left(), usize::from(refused));
-        place.roots().recover();
-        assert_eq!(place.left(), 0);
+fn a_copy_that_was_cut_off_is_cleared_as_an_ended_one() {
+    if std::env::var_os(PAIR).is_some() {
+        assert!(Cleanup::receive().unwrap().recorded());
+        std::process::exit(0);
     }
+    let place = Place::new();
+    run_copy(&place, "a_copy_that_was_cut_off_is_cleared_as_an_ended_one");
+    assert_eq!(fs::read_dir(&place.notes).unwrap().count(), 1);
+    place.roots().recover();
+    assert_eq!(place.left(), 0);
 }
 
 #[test]
@@ -359,10 +304,6 @@ fn a_copy_never_started_or_never_finished_leaves_nothing() {
     locked.lock().unwrap();
     assert!(place.prepare(&exe).is_err());
     assert_eq!(place.left(), 0);
-}
-
-fn guarded() -> bool {
-    std::env::var_os(crate::realworld::NO_REAL_LAUNCH).is_some_and(|guard| !guard.is_empty())
 }
 
 #[test]

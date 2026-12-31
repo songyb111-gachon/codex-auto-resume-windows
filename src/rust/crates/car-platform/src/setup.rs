@@ -1,4 +1,5 @@
 //! Process-local services for the stand-alone archive carrier.
+pub mod answers;
 use std::{
     path::PathBuf,
     sync::{

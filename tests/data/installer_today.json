@@ -2545,7 +2545,7 @@
         "tree"
       ],
       "source": [
-        "if args.iter().any(|s| s.eq_ignore_ascii_case(\"-Uninstall\")) || !exe.is_file() {",
+        "if !args.iter().any(|s| s.eq_ignore_ascii_case(\"-Uninstall\")) {",
         "if !folder.join(\"Install.cmd\").is_file() {",
         "\"This setup program stops here: the archive it carries has no Install.cmd.\",",
         "let spawn = match Spawn::install_cmd(folder, args) {",
@@ -2676,7 +2676,6 @@
       ],
       "source": [
         "pub const PREFIX: &str = \"CodexAutoResume-Uninstall-\";",
-        "Ok(Spawn::new([",
         "let plan = Spawn::new([",
         "image.to_str().ok_or(ErrorKind::InvalidData)?,",
         "\"--uninstall-from\",",

@@ -257,7 +257,7 @@ fn install_home() -> Option<PathBuf> {
 ///
 /// Before install.ps1 starts, the archive's own core is started once, by this program, for the home's claim
 /// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
-/// `-Answers` that is all it does: the one-file Setup asks, and runs Install.cmd itself.
+/// `-Answers` that is all it does.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));
     let (edition, words) = (edition.to_owned(), words.to_vec());
@@ -302,8 +302,7 @@ fn setup(edition: &str, words: &[String]) -> i32 {
                 .as_deref()
                 .filter(|s| matches!(*s, "another" | "update"));
             let mut answers =
-                answers::preflight(&root, install_home().as_deref(), replacement.is_some())
-                    .handed()?;
+                answers::ask(&root, install_home().as_deref(), replacement.is_some()).handed()?;
             if let Some(mode) = replacement {
                 answers.push((handed::UPDATE.into(), mode.into()));
             }

@@ -116,17 +116,15 @@ class NativeWindowTests(unittest.TestCase):
             "car-installer/src/dashboard": ['"CodexAutoResumeSettings.exe"', "home.join(PROGRAM)",
                                             "SystemStarter.launch(start)", "with_program_quoted().with_cwd(home)"],
             "car-installer/src/install": ["Spawn::install_cmd(folder,args)", "SystemStarter.launch(spawn)?",
-                                          'folder.join("payload/app/bin/codex-auto-resume-setup.exe")',
-                                          'Spawn::new([program.as_ref(),"-Answers"])'],
+                                          "question.ask(&setup::closing)"],
             "car-installer/src/install/shortcut": ['root.join("app/bin/codex-auto-resume.exe")',
                                                    '"desktop-shortcut",action'],
             "car-installer/src/start": ["std::iter::once(walked.to_str()?).chain(args)", "letmutchild=launch(spawn)"],
             "car-installer/src/remove": [r'system_directory()?.join(r"WindowsPowerShell\v1.0\powershell.exe")',
                                          "start_copy(copy.plan(),|_|copy.launch(),installer::allow_foreground)",
-                                         "self.0.take().ok_or(io::ErrorKind::InvalidData)?.finish()",
                                          "pwsh::Run::File(script,&words)"],
-            # The copy of Settings that removes the installation, and what holds that copy until it can go.
-            "car-platform/src/spawn/removal": ['"--uninstall-from",home.to_str()', 'system.join("ping.exe")',
+            # The copy of Settings that removes the installation. It starts nothing to remove itself.
+            "car-platform/src/spawn/removal": ['"--uninstall-from",home.to_str()', "super::launch_guard(plan.argv())",
                                                "SystemStarter.start_with_handles(&plan,false,&handles)"],
             "car-window/src/app/replacement": ["std::env::current_exe().ok()?", "Spawn::new(args).with_cwd(exe.parent()?)"],
             "car-window/src/bootstrap": ["pwsh::executable()", "pwsh::Run::File(script(root).to_str()?,&flags)"],
@@ -150,6 +148,6 @@ class NativeWindowTests(unittest.TestCase):
             if module == "car-platform/src/spawn/removal":
                 product = code.split("#[cfg(test)]", 1)[0]
                 self.assertEqual(re.findall(r"SystemStarter\.(\w+)\(", product), ["start_with_handles"])
-                self.assertEqual((product.count("Spawn::new("), product.count(".with_program_quoted()")), (2, 2))
+                self.assertEqual((product.count("Spawn::new("), product.count(".with_program_quoted()")), (1, 1))
             if module == "car-platform/src/spawn":
                 self.assertEqual(code.count("spawn.flags()"), 3)

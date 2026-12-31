@@ -331,8 +331,10 @@ pub fn look_again<M: Machine + Send + 'static>(
 
 /// The watcher's sweep as it starts (`sweep_set_aside`): [`sweep`] on this PC, then, where that one look left anything,
 /// [`look_again`] on a thread of its own (v0.6.27-beta.6). The sweep's answer is the first look's, as
-/// the watcher's `World` takes it: a failure is the class raised with the recursion's text.
+/// the watcher's `World` takes it: a failure is the class raised with the recursion's text. The copy an earlier
+/// uninstall left in the temporary folder goes here too: it could not take itself away.
 pub fn sweep_at_start(paths: &Paths, log: Option<&dyn Fn(&str)>) -> crate::fail::Res<()> {
+    car_platform::spawn::removal::clear_left();
     let swept = sweep(paths, log, &ThisMachine);
     let swept = swept.map(|_| ()).map_err(|class| {
         crate::fail::Fault::named(class, car_machine::compat::RECURSION_TEXT.to_owned())

@@ -525,10 +525,14 @@ class CarrierSourceTests(unittest.TestCase):
         self.assertLess(entry.index("match checked("), entry.index("archive.start("))
         self.assertLess(entry.index("match checked("), entry.index("return show("))
 
-    def test_it_starts_only_install_cmd_and_the_archives_own_setup_program_that_answers(self):
-        self.assertEqual(re.findall(r"Spawn::(\w+)\(", self.install), ["new", "install_cmd"])
-        self.assertIn('folder.join("payload/app/bin/codex-auto-resume-setup.exe")', self.install)
-        self.assertIn('Spawn::new([program.as_ref(), "-Answers"])', self.install)
+    def test_it_starts_only_install_cmd_and_asks_the_archives_core_without_a_second_setup_program(self):
+        self.assertEqual(re.findall(r"Spawn::(\w+)\(", self.install), ["install_cmd"])
+        self.assertNotIn("codex-auto-resume-setup", self.install)
+        self.assertNotIn('"-Answers"', self.install)
+        self.assertIn("question.ask(&setup::closing)", self.install)
+        answers = (ROOT / "src/rust/crates/car-platform/src/setup/answers.rs").read_text(encoding="utf-8")
+        self.assertIn('const CORE: &str = "codex-auto-resume.exe";', answers)
+        self.assertEqual(re.findall(r"Spawn::(\w+)\(", answers.split("#[cfg(test)]")[0]), ["new"])
         for text in (self.main, self.carrier, self.install):
             for other in ("Command::new", "ShellExecute", "runas"):
                 self.assertNotIn(other, text)
@@ -546,7 +550,7 @@ class CarrierSourceTests(unittest.TestCase):
     def test_ctrl_c_is_handled_before_starting_the_installer(self):
         # car-platform's setup tests also exercise a close during cleanup.
         self.assertLess(self.install.index("setup::outlive_ctrl_c();"),
-                        self.install.index("install_with(folder, args, out, &home(), &mut launch)"))
+                        self.install.index("install_with(folder, args, out, &home(), &mut ask, &mut launch)"))
 
 
 class ReleaseTests(unittest.TestCase):
