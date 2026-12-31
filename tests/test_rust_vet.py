@@ -66,7 +66,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("        working-directory: ${{ matrix.workspace }}\n", self.job)
         check = _step(self.job, "cargo vet")
         self.assertRegex(check, r"(?m)^        run: cargo vet --locked$")
-        self.assertNotRegex(check, r"(?m)^        (if|working-directory):")
+        self.assertNotRegex(check, r"(?m)^        working-directory:")
+        # In both workspaces, and where an earlier check failed too.
+        self.assertEqual(re.findall(r"(?m)^        if: (.+)$", check),
+                         ["${{ !cancelled() && steps.flags.outcome == 'success' }}"])
         self.assertNotIn("continue-on-error", self.job)
 
 

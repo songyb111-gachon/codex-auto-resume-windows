@@ -149,7 +149,10 @@ jobs:
           fi
           cargo vet --version
 
+      # A check that fails stops none of the checks after it: a run names all that is wrong, not the first of it. The job
+      # still fails, and nothing is checked where the steps before this one did not get the tools ready.
       - name: Build flags (no profile path, reproducible)
+        id: flags
         # RUSTFLAGS replaces .cargo/config.toml's rustflags, so the script repeats them and adds the path remaps.
         run: |
           . tools/rustflags.sh
@@ -159,9 +162,13 @@ jobs:
         # Crate by crate: one call names every file of the workspace, and on the runner's path that is a longer command
         # line than Windows takes (os error 206).
         shell: bash
-        run: for crate in crates/*/; do cargo fmt --check -p "$(basename "$crate")"; done
+        run: |
+          failed=0
+          for crate in crates/*/; do cargo fmt --check -p "$(basename "$crate")" || failed=1; done
+          exit "$failed"
 
       - name: cargo clippy
+        if: ${{ !cancelled() && steps.flags.outcome == 'success' }}
         # `--all-targets` passes over a test a plain `cargo test` leaves out (`test = false`): those are named
         # (tests/test_fastcheck_parts.py).
         run: |
@@ -177,6 +184,7 @@ jobs:
           fi
 
       - name: The Rust tests build without the Korean documents, as main's tree has none
+        if: ${{ !cancelled() && steps.flags.outcome == 'success' }}
         # A test that takes a *.ko.md in at build time is green here and stops a release on main. Only the crates that
         # read one are built again; the documents come back for the tests below.
         shell: bash
@@ -188,11 +196,11 @@ jobs:
           fi
 
       - name: Scan the Rust sources when the suite already passed
-        if: inputs.reuse && matrix.workspace == 'src/rust'
+        if: ${{ inputs.reuse && matrix.workspace == 'src/rust' && !cancelled() && steps.flags.outcome == 'success' }}
         run: cargo test --locked -p car-platform --test golden
 
       - name: cargo test
-        if: ${{ !inputs.reuse }}
+        if: ${{ !inputs.reuse && !cancelled() && steps.flags.outcome == 'success' }}
         # The four release-only checks run against the packed programs, in the package job. Every test program runs, whatever
         # one before it did: a run names all that is wrong, not the first of it. The standard workspace's are in two parts,
         # this one and the job `rust-tests` (tests/rustdiff/cargo_parts.py).
@@ -207,16 +215,18 @@ jobs:
           exit "$failed"
 
       - name: cargo deny
+        if: ${{ !cancelled() && steps.flags.outcome == 'success' }}
         # Licences, bans, advisories and sources, blocking (D7).
         run: cargo deny --locked check
 
       - name: cargo vet
+        if: ${{ !cancelled() && steps.flags.outcome == 'success' }}
         # Every crate in the lock has an audit imported from someone who read it, or an exemption at its exact version in
         # this workspace's supply-chain/config.toml, blocking (D7). --locked: the audits committed, nothing fetched anew.
         run: cargo vet --locked
 
       - name: The groundwork holds (shared files, flags, crate graph, locks)
-        if: matrix.workspace == 'src/rust'
+        if: ${{ matrix.workspace == 'src/rust' && !cancelled() && steps.flags.outcome == 'success' }}
         working-directory: .
         run: python src/rust/tools/check_groundwork.py
 
@@ -342,34 +352,44 @@ jobs:
       # No --version: scripts/build/rust_release.py, rust_edition_audit.py and rust_legacy_bootstraps.py each take the manifest's
       # (.codex-plugin/plugin.json), so every pre-release and the final pack under their own version, a release's call too.
       - name: Build both Rust archives and their Setup exes
+        id: archives
         run: |
           python scripts/build/rust_release.py --edition standard --setup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/build/rust_release.py --edition advanced --setup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # From here on each step looks at what was built, and one that fails stops none of the others.
       - name: Prove the standard archive and Setup exe hold none of the advanced edition
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         run: python scripts/build/rust_edition_audit.py --dist build/dist/rust --setups
       - name: Check every published bootstrap takes the archives
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         run: python scripts/build/rust_legacy_bootstraps.py --dist build/dist/rust --ref v0.6.26
       # The release job's own scan, on dev too: a detection, or a runner whose Defender cannot scan, is known before a tag.
       - name: Scan the archives and Setup exes with Windows Defender
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         run: python scripts/build/defender_scan.py --dist build/dist/rust
       - name: The installer's proofs on scratch homes
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         shell: bash
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
       # Only here: the lanes take the programs without cargo's records of what they were built from.
       - name: The programs cargo built here are this tree's
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_launcher_provenance
       # Today's installer and the native one over the same scratch PCs. Nothing that ships calls the native one yet.
       - name: The two installers side by side
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         env:
           PYTHONPATH: "src;tests"
         run: python -X utf8 -m unittest test_native_install
       - name: List the pinned Rust finals for both editions
+        id: pinned
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'published-rust'
           New-Item -ItemType Directory -Path $folder | Out-Null
@@ -377,6 +397,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "CAR_PUBLISHED_ARCHIVES=$folder" >> $env:GITHUB_ENV
       - name: Download the published archives once
+        id: published
+        if: ${{ !cancelled() && steps.pinned.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -386,10 +408,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
       - name: Check every published archive against scripts/release.json
+        if: ${{ !cancelled() && steps.published.outcome == 'success' }}
         run: python tests/published_updown.py --verify
       # test_published_updown goes through the installers, test_published_programs starts each published program and this
       # build's on what the other wrote, and asks each archive's setup program before each change of version.
       - name: Update, repair, go back and update again on scratch homes
+        if: ${{ !cancelled() && steps.published.outcome == 'success' }}
         env:
           PYTHONPATH: "src;tests"
           CAR_NO_REAL_ENGINE: "1"
@@ -401,6 +425,7 @@ jobs:
         run: python -m unittest test_published_updown test_published_programs
       # Here and not in rust-build, which every lane waits for: these are the programs the archives above were packed from.
       - name: Check the shipped DLLs for panic wires and soak probes
+        if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         shell: bash
         run: |
           (cd src/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/src/rust/target/release/car_core.dll" cargo test --locked -p car-host --test abi_exports the_release_dll_has_no_)

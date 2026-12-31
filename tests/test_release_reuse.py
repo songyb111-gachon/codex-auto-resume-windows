@@ -125,8 +125,9 @@ subprocess.check_output = answer
         self.assertNotIn("reuse:", job("test.yml", "rust"))
         self.assertNotIn("reuse", job("release.yml", "rustdiff"))
         checks = job("rust.yml", "rust")
-        self.assertIn("      - name: cargo test\n        if: ${{ !inputs.reuse }}", checks)
-        self.assertIn("        if: inputs.reuse && matrix.workspace == 'src/rust'\n"
+        self.assertIn("      - name: cargo test\n        if: ${{ !inputs.reuse && !cancelled() && ", checks)
+        self.assertIn("        if: ${{ inputs.reuse && matrix.workspace == 'src/rust' && !cancelled() && "
+                      "steps.flags.outcome == 'success' }}\n"
                       "        run: cargo test --locked -p car-platform --test golden", checks)
         gate = job("rust.yml", "release-gate")
         for reuse in (False, True):
