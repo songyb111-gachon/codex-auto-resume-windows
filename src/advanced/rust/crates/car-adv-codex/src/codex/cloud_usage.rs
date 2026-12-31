@@ -93,6 +93,8 @@ pub struct Observed {
     pub reading: cloud_time::Reading,
     /// The fullest ordinary window. The cadence of the readings follows it.
     pub percent: Option<f64>,
+    /// When the used up windows are open again, as Codex announces it. Only waking this PC rests on it.
+    pub resets_at: Option<i64>,
 }
 
 /// Only the ordinary bucket opens or closes. Credits or a spending limit in any bucket are `Paid`. An error is a reading
@@ -132,6 +134,7 @@ pub fn observe(
     buckets.extend(older.map(|row| (true, row)));
     let (mut spending, mut reported) = (false, false);
     let (mut credits, mut percent) = (None, None::<f64>);
+    let mut resets_at = None;
     for (ordinary, bucket) in buckets {
         let terms = terms(bucket)?;
         spending |= terms.spending;
@@ -143,17 +146,22 @@ pub fn observe(
         }
         reported |= terms.reported;
         for slot in ["primary", "secondary"] {
-            let used = match get(bucket, slot) {
-                None | Some(Null) => continue,
-                Some(window) => match get(window, "usedPercent") {
-                    Some(Int(n)) => n.as_i64().map(|n| n as f64),
-                    Some(Float(used)) => Some(*used),
-                    _ => None,
-                },
+            let Some(window) = get(bucket, slot).filter(|window| !matches!(window, Null)) else {
+                continue;
+            };
+            let used = match get(window, "usedPercent") {
+                Some(Int(n)) => n.as_i64().map(|n| n as f64),
+                Some(Float(used)) => Some(*used),
+                _ => None,
             };
             let used = used.filter(|used| used.is_finite() && *used >= 0.0);
             let used = used.ok_or(Hold::Malformed)?;
             percent = Some(percent.map_or(used, |most| most.max(used)));
+            if used >= 100.0
+                && let Some(Int(at)) = get(window, "resetsAt")
+            {
+                resets_at = resets_at.max(at.as_i64());
+            }
         }
     }
     let usage = match Usage::of(percent, allowed, credits, spending) {
@@ -170,6 +178,7 @@ pub fn observe(
             at,
         },
         percent,
+        resets_at,
     })
 }
 

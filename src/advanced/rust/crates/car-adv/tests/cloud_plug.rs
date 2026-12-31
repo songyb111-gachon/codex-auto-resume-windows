@@ -6,6 +6,8 @@
 
 #[path = "cloud_plug/pairs.rs"]
 mod pairs;
+#[path = "cloud_plug/power.rs"]
+mod power;
 #[path = "cloud_plug/stand.rs"]
 mod stand;
 

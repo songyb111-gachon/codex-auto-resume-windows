@@ -292,6 +292,10 @@ impl Plug for AdvancedPlug {
             .map_err(|_| HookFailed)
     }
 
+    fn recoveries(&self) -> Result<Vec<Value>, HookFailed> {
+        failed(self.runtime().enter(|runtime| runtime.recoveries()))
+    }
+
     fn edition_changed(&self, _previous: Edition) -> Result<(), HookFailed> {
         // Entering from the standard edition turns every capability off; where no advanced state was ever written,
         // nothing can be on, and nothing is written now.

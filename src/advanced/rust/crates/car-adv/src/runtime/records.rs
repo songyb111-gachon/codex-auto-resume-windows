@@ -15,6 +15,7 @@ use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
+use car_adv_policy::cloud::ID as CLOUD;
 use car_machine::lax::FaultKind;
 
 mod homes;
@@ -280,6 +281,24 @@ impl Runtime {
             found.push(definition.id.clone());
         }
         Ok(found)
+    }
+
+    /// The recoveries this edition keeps in a place of its own, while what sends them is on.
+    pub fn recoveries(&self) -> HookResult<Vec<Value>> {
+        let on = || {
+            self.try_states(false, &[])
+                .map(|states| states.state_of(CLOUD))
+        };
+        let Some(definition) = self.registry.get(CLOUD) else {
+            return Ok(Vec::new());
+        };
+        if on()? != ArmingState::Armed {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .call_own(definition, |code| code.recoveries())?
+            .transpose()?
+            .unwrap_or_default())
     }
 
     /// Whether a capability that is on, other than `asking`, holds a continuation of this edition back now.

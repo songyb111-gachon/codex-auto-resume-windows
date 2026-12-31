@@ -4,7 +4,7 @@ use super::stand::*;
 use car_adv::engine::markerfree;
 use car_adv::engine::usage::{UsagePause, World};
 
-fn shipped(id: &str) -> CapabilityDef {
+pub fn shipped(id: &str) -> CapabilityDef {
     let all = car_adv_policy::registry::shipped(false).unwrap();
     all.get(id).unwrap().clone()
 }
@@ -17,7 +17,7 @@ fn idle(id: &str) -> Beside {
     Beside(shipped(id), Arc::new(|_| Box::new(Idle)))
 }
 
-fn both(folder: &Folder, others: &[Beside]) -> Watcher {
+pub fn both(folder: &Folder, others: &[Beside]) -> Watcher {
     let watcher = Watcher::beside(folder, AT, others);
     for each in others {
         switch_of(&watcher.state(), &each.0, "armed", AT - 60);
@@ -26,7 +26,7 @@ fn both(folder: &Folder, others: &[Beside]) -> Watcher {
     watcher
 }
 
-fn messages(watcher: &Watcher) -> usize {
+pub fn messages(watcher: &Watcher) -> usize {
     watcher.stand.sim().messages
 }
 

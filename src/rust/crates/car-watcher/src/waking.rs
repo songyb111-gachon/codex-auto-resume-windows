@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING;
 use car_policy::classify::power;
+use car_policy::plug::Guarded;
 use car_store::Store;
 
 use crate::fail::{Fault, Res};
@@ -86,6 +87,8 @@ pub struct Waking {
     port: Box<dyn PowerPort>,
     signal: Arc<dyn Fn() -> Res<()> + Send + Sync>,
     clock: Box<dyn Fn() -> f64>,
+    /// Keeps recoveries in a place of its own, which wait as core's do.
+    plug: Arc<Guarded>,
     woke: Arc<AtomicBool>,
     /// The two counts when Windows said this PC had woken from the last sleep it told of.
     woken_at: Arc<Mutex<Option<(f64, f64)>>>,
@@ -116,6 +119,28 @@ fn class(error: &'static str) -> Fault {
 }
 
 impl Waking {
+    /// This PC's, for the watcher of `state_dir`.
+    pub fn here(state_dir: String, plug: Arc<Guarded>) -> Waking {
+        let signal = move || {
+            if let Ok(wake) = car_platform::sync::WakeEvent::new(&state_dir) {
+                wake.signal();
+            }
+            Ok(())
+        };
+        Waking::new(
+            Box::new(ThisPower),
+            Arc::new(signal),
+            Box::new(crate::clock::wall),
+        )
+        .beside(plug)
+    }
+
+    /// With the recoveries `plug` keeps itself.
+    pub fn beside(mut self, plug: Arc<Guarded>) -> Waking {
+        self.plug = plug;
+        self
+    }
+
     pub fn new(
         port: Box<dyn PowerPort>,
         signal: Arc<dyn Fn() -> Res<()> + Send + Sync>,
@@ -126,6 +151,7 @@ impl Waking {
             port,
             signal,
             clock,
+            plug: Arc::new(Guarded::null()),
             woke: Arc::new(AtomicBool::new(false)),
             woken_at: Arc::default(),
             listener: None,
@@ -279,14 +305,13 @@ impl Waking {
             return Ok(self.let_go(log));
         }
         let waiting: Vec<String> = WAITING.iter().map(|each| (*each).to_owned()).collect();
-        let rows = Value::Array(
-            store
-                .records_in(&waiting, None)?
-                .into_iter()
-                .map(Value::Object)
-                .collect(),
-        );
-        let count = power::waiting(&rows).map_err(class)?;
+        let mut rows: Vec<Value> = store
+            .records_in(&waiting, None)?
+            .into_iter()
+            .map(Value::Object)
+            .collect();
+        rows.extend(self.plug.recoveries().unwrap_or_default());
+        let count = power::waiting(&Value::Array(rows)).map_err(class)?;
         let now = (self.clock)();
         if count == 0 {
             self.stretch = None;

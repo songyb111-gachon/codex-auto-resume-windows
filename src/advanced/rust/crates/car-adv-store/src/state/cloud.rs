@@ -413,39 +413,37 @@ impl AdvancedState {
     }
 
     pub fn cloud_rows(&self, scope: &Scope) -> Result<Vec<Recovery>> {
+        let rows = self.cloud_kept(Some(scope.digest()))?;
+        Ok(rows.into_iter().map(|(_, row)| row).collect())
+    }
+
+    /// Every row, or those of one account, each with the digest of its account.
+    pub fn cloud_kept(&self, scope: Option<&str>) -> Result<Vec<(String, Recovery)>> {
         self.read(|db| {
             let Some(db) = db else { return Ok(vec![]) };
             if !cloud_schema::present(db)? {
                 return Ok(vec![]);
             }
             let mut stmt = db.prepare(
-                "SELECT record_id,thread_id,failed_at,blocked_at,reset_at,stage,claimed_at,ended_at
-                FROM sqliteCloud_recoveries WHERE scope=? ORDER BY failed_at,thread_id,record_id",
+                "SELECT record_id,thread_id,failed_at,blocked_at,reset_at,stage,claimed_at,ended_at,scope
+                FROM sqliteCloud_recoveries WHERE scope=?1 OR ?1 IS NULL
+                ORDER BY failed_at,thread_id,record_id",
             )?;
-            let mut rows = stmt.query([scope.digest()])?;
+            let mut rows = stmt.query([scope])?;
             let mut result = Vec::new();
             while let Some(row) = rows.next()? {
-                let (id, thread, failed_at, blocked_at, reset_at, stage, claimed_at, ended_at): (
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    String,
-                    _,
-                    _,
-                ) = row.try_into()?;
-                let state = Stage::parse(&stage)?;
-                result.push(Recovery {
-                    id,
-                    thread,
-                    failed_at,
-                    blocked_at,
-                    reset_at,
-                    state,
-                    claimed_at,
-                    ended_at,
-                });
+                let scope = row.get(8)?;
+                let row = Recovery {
+                    id: row.get(0)?,
+                    thread: row.get(1)?,
+                    failed_at: row.get(2)?,
+                    blocked_at: row.get(3)?,
+                    reset_at: row.get(4)?,
+                    state: Stage::parse(&row.get::<_, String>(5)?)?,
+                    claimed_at: row.get(6)?,
+                    ended_at: row.get(7)?,
+                };
+                result.push((scope, row));
             }
             Ok(result)
         })

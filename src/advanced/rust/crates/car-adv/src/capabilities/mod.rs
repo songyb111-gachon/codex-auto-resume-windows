@@ -318,6 +318,10 @@ pub trait Code: std::any::Any + Send {
     fn holds(&mut self, _record: &Value) -> Option<Result<Value, Raised>> {
         None
     }
+    /// Its own recoveries, each as a row of core's as far as the power settings and the waking read one.
+    fn recoveries(&mut self) -> Option<Result<Vec<Value>, Raised>> {
+        None
+    }
     /// `watched_due(view)`: the keys of its rows that would be handed core now, for a watched capability.
     fn watched_due(&mut self, _view: &dyn View) -> Option<Spoke> {
         None

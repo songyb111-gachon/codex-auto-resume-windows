@@ -12,24 +12,26 @@ use std::time::{Duration, Instant};
 
 use car_adv_policy::cloud::{ID, Scope};
 use car_adv_policy::cloud_course::{Course, Found, Next, World};
-use car_adv_policy::cloud_time::{Due, Owner};
+use car_adv_policy::cloud_time::{Due, Owner, Usage};
 use car_codex::transport::Raised as Refused;
 use car_config::Paths;
-use car_machine::json::NULL;
+use car_machine::json::{NULL, Value};
 use car_policy::plug::{Errand, Guards, View};
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
 use super::hookclaims::CORE_FILE;
 use super::markerfree;
-use super::supervise::{lock, word};
-use crate::capabilities::{Binding, Code, Ran, Said, Spoke, Told};
+use super::supervise::{lock, raised, word};
+use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke, Told};
 use crate::codex::cloud_exec::{Answer, Seen};
 use crate::codex::cloud_usage::{Hold, observe, scopes};
 use crate::runtime::{Shared, scoped_for};
 use crate::state::cloud::{Armed, Recovery, Stage};
 use crate::state::{AdvancedState, Result};
 
+mod beside;
 mod hands;
+pub use beside::WORK_AT;
 pub use hands::{Codex, Hands, Listed, Message};
 
 /// After a step the store refused.
@@ -57,6 +59,8 @@ struct Memory {
     /// Whether something else kept the messages back when it was last asked, and until when it did.
     held: bool,
     held_until: i64,
+    /// When Codex says that the used up allowance is back, from the last reading.
+    resets_at: Option<i64>,
 }
 
 impl Memory {
@@ -194,7 +198,11 @@ impl Inner {
             let known = signed_in.zip(owner).filter(|_| seen != Err(Hold::Identity));
             lock(&self.memory).who = known.map(|(scope, owner)| Arc::new(Who { scope, owner }));
             if let Ok(seen) = seen {
-                let held = lock(&self.memory).held_until(at);
+                let held = {
+                    let mut memory = lock(&self.memory);
+                    memory.resets_at = seen.resets_at;
+                    memory.held_until(at)
+                };
                 state.note_cloud_usage(seen.reading, held)?;
                 percent = Some(seen.percent);
             }
@@ -573,6 +581,10 @@ impl Code for CloudContinue {
     fn bind(&mut self, binding: Binding) -> Told {
         *lock(&self.0.binding) = Some(binding);
         Some(Ok(()))
+    }
+
+    fn recoveries(&mut self) -> Option<std::result::Result<Vec<Value>, Raised>> {
+        Some(self.0.beside().map_err(|error| raised(&error)))
     }
 
     fn tick(&mut self, _view: &dyn View) -> Spoke {

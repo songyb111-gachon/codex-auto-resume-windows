@@ -577,6 +577,14 @@ impl Guarded {
         }
     }
 
+    /// The recoveries the plug keeps in a place of its own, or None where it could not say.
+    pub fn recoveries(&self) -> Option<Vec<Value>> {
+        if self.is_null() {
+            return Some(Vec::new());
+        }
+        self.quietly(|plug| plug.recoveries().map(Some), None)
+    }
+
     /// Tell the plug which Codex this process drives: NULL is told nothing.
     pub fn codex(&self, codex_exe: &str, codex_home: &str) {
         self.quietly(|plug| plug.codex(codex_exe, codex_home), ());

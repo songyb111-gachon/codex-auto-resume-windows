@@ -696,16 +696,9 @@ impl World for App {
         ))
     }
     fn new_waking(&mut self) -> Option<Waking> {
-        let state_dir = self.paths.state_dir.clone();
-        Some(Waking::new(
-            Box::new(crate::waking::ThisPower),
-            Arc::new(move || {
-                if let Ok(wake) = car_platform::sync::WakeEvent::new(&state_dir) {
-                    wake.signal();
-                }
-                Ok(())
-            }),
-            Box::new(crate::clock::wall),
+        Some(Waking::here(
+            self.paths.state_dir.clone(),
+            Arc::clone(&self.plug),
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
