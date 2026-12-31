@@ -74,7 +74,7 @@ fn a_reader_that_panics_ends_as_a_closed_stream() {
     let (send, answers) = sync_channel(RESPONSES);
     reading(
         Panicking,
-        Arc::new(Mutex::new(None)),
+        Arc::default(),
         send,
         Arc::default(),
         Arc::default(),
@@ -182,8 +182,8 @@ fn a_session_of_both_kinds_or_none_and_a_closed_pipe_are_bad_values() {
         let made = Session::new(backend(), measurement, capability, Vec::new());
         assert_eq!(made.err(), Some(bad.clone()));
     }
-    let closed: Input = Arc::default();
-    assert_eq!(write_line(&closed, &Value::Null), Err(bad));
+    let closed = Input::default();
+    assert_eq!(closed.write(&Value::Null, Duration::ZERO), Err(bad));
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn greeted(reply: &str, stays: bool) -> (Result<(), SessionError>, i32) {
     .with_streams(Stream::Piped, Stream::Null, Stream::Null);
     let mut child = SystemStarter.start_listed(&spawn).unwrap();
     let mut session = nowhere();
-    *session.input.lock().unwrap() = child.stdin.take();
+    session.input.open(child.stdin.take().unwrap()).unwrap();
     let (send, receive) = sync_channel(1);
     session.responses = Some(receive);
     let answer = answer(&format!(r#"{{"id":1,"result":{reply}}}"#));
