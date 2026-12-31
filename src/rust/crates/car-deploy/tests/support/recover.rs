@@ -178,6 +178,46 @@ fn one_run_puts_back_what_a_cut_left_and_installs() {
     goes_on(&interrupt(true, "copied"), true, "first");
 }
 
+/// The cut had stopped the watcher and nothing else is left of it. Where this run then finds a reason to install nothing,
+/// the version that is back has its watcher back as well, by its own setup.
+#[test]
+fn a_refusal_after_the_put_back_leaves_the_installed_watcher_running() {
+    for event in ["moved", "replaced"] {
+        let s = interrupt(false, event);
+        // The archive loses a program while the version before is put back, as a security program takes one.
+        let taken = s.path(r"payload\app\bin\CodexAutoResume.exe");
+        let guard = crate::points::observe(move |action, _| {
+            if action == "reversed" && taken.exists() {
+                fs::remove_file(&taken).unwrap();
+            }
+            Ok(())
+        });
+        let mut case = Case {
+            recover: true,
+            goes_on: true,
+            running: 1,
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, flags(false), false);
+        drop(guard);
+        assert!(answer.is_err(), "{event} {answer:?}");
+        assert_eq!(case.running, 0, "{event} {:?} {:?}", case.calls, case.lines);
+        assert!(
+            case.lines.contains(&M::StartedAgain.line().text),
+            "{event} {:?}",
+            case.lines
+        );
+        assert_eq!(
+            fs::read(mapped(&s, "home", MANIFEST)).unwrap(),
+            OLD,
+            "{event}"
+        );
+        for name in [PHASE, records::PENDING, records::journal::JOURNAL] {
+            assert!(!mapped(&s, "home", name).exists(), "{event} {name}");
+        }
+    }
+}
+
 /// The process is gone at that point: nothing of it runs any more, only what the next run does counts.
 #[test]
 fn a_second_run_leaves_no_copy_behind_wherever_the_first_was_cut() {

@@ -123,13 +123,15 @@ def function_text(text: str, name: str) -> str:
 
 # car-bin's stub core (src/bin/proof.rs), built in the standard workspace only.
 PROOF_CORE = "car-core-proof.exe"
+# The setup program under a lock of the test's own and without this person's registry (src/bin/setup_proof.rs).
+PROOF_SETUP = "car-setup-proof.exe"
 
 
 def missing_build() -> str | None:
     for edition, folder in RELEASE.items():
         names = ["codex-auto-resume.exe", "codex-auto-resume-setup.exe", "car_core.dll"]
         if edition == "standard":
-            names += ["python.exe", "pythonw.exe", PROOF_CORE]
+            names += ["python.exe", "pythonw.exe", PROOF_CORE, PROOF_SETUP]
         for name in names:
             if not (folder / name).is_file():
                 return "not built: %s (cargo build --release in both workspaces)" % (folder / name)
@@ -280,6 +282,8 @@ def rust_stage(folder: Path, edition: str, lock: str) -> Path:
     # The stub core in the real core's place: the double answers the installer's commands through it, and the
     # real core's `setup`, which writes the real HKCU, never runs in a proof.
     shutil.copyfile(RELEASE["standard"] / PROOF_CORE, stage / "payload" / "app" / "bin" / "codex-auto-resume.exe")
+    if edition == "standard":
+        shutil.copyfile(RELEASE["standard"] / PROOF_SETUP, stage / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe")
     installer = stage / "install" / "install.ps1"
     installer.write_bytes(compose(installer.read_bytes().decode("utf-8"), lock).encode("utf-8"))
     return stage
@@ -605,7 +609,8 @@ class InstallerProofs(unittest.TestCase):
         self.assertEqual(rust_release.subsystem(setup.read_bytes()), 2)
 
         def run(*words):
-            return subprocess.run([str(setup)] + list(words), cwd=str(setup.parent), env=self.scratch.env(),
+            return subprocess.run([str(setup)] + list(words), cwd=str(setup.parent),
+                                  env=self.scratch.env(CAR_PROOF_LOCK=self.scratch.lock),
                                   timeout=600, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL,
                                   capture_output=True).returncode
 

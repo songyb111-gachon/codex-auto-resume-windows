@@ -91,7 +91,11 @@ pub struct Question<'a> {
     pub update: bool,
     /// The core's environment, where it is not this program's own.
     pub env: Option<Vec<(OsString, OsString)>>,
+    /// The core answered without a start of it, where the caller can: its code and its lines.
+    pub here: Option<&'a Here<'a>>,
 }
+/// The core's word in, its code and what it says out; `None` where it has to be started after all.
+pub type Here<'a> = dyn Fn(&str) -> Option<(i32, String)> + 'a;
 
 impl Question<'_> {
     /// `stopped` gives the question up, as its time does: the core ends, and nothing is handed on.
@@ -123,6 +127,9 @@ fn claim(
     } else {
         "setup-answers"
     };
+    if let Some((code, said)) = question.here.and_then(|here| here(query)) {
+        return heard(question.update, core, installed, code, &said, stopped);
+    }
     let mut spawn = Spawn::new([core, query])
         .with_cwd(question.root)
         .with_streams(Stream::Null, Stream::Piped, Stream::Null);
@@ -143,11 +150,23 @@ fn claim(
     };
     let code = output.status.code().unwrap_or(1);
     let said = String::from_utf8_lossy(&output.stdout);
+    heard(question.update, core, installed, code, &said, stopped)
+}
+
+/// What the core said, made into what is handed on.
+fn heard(
+    update: bool,
+    core: &str,
+    installed: bool,
+    code: i32,
+    said: &str,
+    stopped: &dyn Fn() -> bool,
+) -> Answers {
     let lines: Vec<&str> = said.lines().collect();
     if code != EXIT_OK && lines.len() < 2 {
         return Answers::Blocked(refusal(&no_answer(core, code), installed));
     }
-    if stopped() || question.update && !installed {
+    if stopped() || update && !installed {
         return Answers::Unasked;
     }
     match lines[..] {

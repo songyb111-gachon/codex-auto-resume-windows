@@ -1,12 +1,11 @@
 //! The setup program's progress window during a handover (v0.6.27-beta.4):
 //! the window's line
-//! ([`progress_argv`]), the installer run that hands it every line and keeps them in the setup log ([`run_handed`]), and
-//! the pieces they share. [`crate::setup_main`] is its one caller.
+//! ([`progress_argv`]), the installation that hands it every line and keeps them in the setup log ([`run_handed`]), and the
+//! pieces they share. [`crate::setup_main`] is its one caller.
 
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
 
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
@@ -75,44 +74,77 @@ pub fn is_progress_line(line: &str) -> bool {
         && matches!((done.parse::<u64>(), total.parse::<u64>()), (Ok(d), Ok(t)) if t > 0 && d <= t)
 }
 
-type Sink = Arc<Mutex<Option<std::fs::File>>>;
 /// The lines for the progress window: a channel to a thread of its own that writes them, so a window that reads slowly
-/// or not at all never holds the installer's output (and so the installer) back. None where no window is shown.
+/// or not at all never holds the installation back. None where no window is shown.
 type Feed = Option<std::sync::mpsc::Sender<String>>;
 
-/// Runs the installer (`argv`, in `folder`) with its two streams kept, line by line, in `log`, and - where `window`
-/// names a progress window ([`progress_argv`]) - handed to that window as well, with [`PROGRESS_END`] and the code
-/// last; its exit code, or [`FAILED`]. The window is waited for before this returns (`limits`: after a run that ended
-/// well, otherwise - [`WINDOW_CLOSES`] and [`WINDOW_READ`] for the setup) and ended past that. A window that cannot be
-/// started, or stops reading, costs the installation nothing: it goes on, logged as before.
+/// Where the run's lines go: the setup log, and the progress window where there is one.
+struct Told {
+    log: Option<std::fs::File>,
+    feed: Feed,
+}
+impl Told {
+    /// One line of the run. The window's counts ([`is_progress_line`]) go to the window alone.
+    fn say(&mut self, line: &str) {
+        self.show(line);
+        if !is_progress_line(line) {
+            self.keep(line);
+        }
+    }
+
+    /// For the progress window, where one is shown: never waits.
+    fn show(&self, line: &str) {
+        if let Some(lines) = &self.feed {
+            let _ = lines.send(line.to_owned());
+        }
+    }
+
+    fn keep(&mut self, line: &str) {
+        if let Some(file) = &mut self.log {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
+/// The installation itself: the variables it is asked with, and where each of its lines goes; its code.
+pub type Installs<'a> = &'a dyn Fn(Vec<(OsString, OsString)>, &mut dyn FnMut(&str)) -> i32;
+
+/// Installs with every line kept in `log` and - where `window` names a progress window ([`progress_argv`]), started in
+/// `folder` - handed to that window as well, with [`PROGRESS_END`] and the code last; the code. The window is waited for
+/// before this returns (`limits`: after a run that ended well, otherwise - [`WINDOW_CLOSES`] and [`WINDOW_READ`] for the
+/// setup) and ended past that. A window that cannot be started, or stops reading, costs the installation nothing: it goes
+/// on, logged as before.
 pub fn run_handed(
-    argv: Vec<String>,
+    install: Installs<'_>,
     folder: &Path,
     log: &Path,
     window: Option<Vec<String>>,
     limits: (std::time::Duration, std::time::Duration),
 ) -> i32 {
-    run_handed_after(|| Ok(Vec::new()), argv, folder, log, window, limits)
+    run_handed_after(|| Ok(Vec::new()), install, folder, log, window, limits)
 }
 
 pub(crate) const UPDATE: &str = "CODEX_AR_HANDOVER_UPDATE";
 
-/// What is settled before the installer starts ([`crate::answers`]): the variables it is handed besides this program's
-/// own, or the lines that end the run.
+/// What is settled before the installation starts ([`crate::answers`]): the variables it is handed besides this
+/// program's own, or the lines that end the run.
 pub type Before = Result<Vec<(OsString, OsString)>, Vec<String>>;
 
-/// [`run_handed`], with `before` asked once the progress window is up and before the installer starts. Where it answers
-/// lines, they are the run's whole output - in the log and in the window, as the installer's own would be - the
-/// installer is never started, and the run ends with [`FAILED`].
+/// [`run_handed`], with `before` asked once the progress window is up and before the installation starts. Where it
+/// answers lines, they are the run's whole output - in the log and in the window, as the installation's own would be -
+/// nothing is installed, and the run ends with [`FAILED`].
 pub fn run_handed_after(
     before: impl FnOnce() -> Before,
-    argv: Vec<String>,
+    install: Installs<'_>,
     folder: &Path,
     log: &Path,
     window: Option<Vec<String>>,
     limits: (std::time::Duration, std::time::Duration),
 ) -> i32 {
-    let sink: Sink = Arc::new(Mutex::new(std::fs::File::create(log).ok()));
+    let mut told = Told {
+        log: std::fs::File::create(log).ok(),
+        feed: None,
+    };
     let mut shown = window.and_then(|line| {
         let started = SystemStarter.start_listed(&Spawn::new(line).with_cwd(folder).with_streams(
             Stream::Piped,
@@ -122,15 +154,14 @@ pub fn run_handed_after(
         match started {
             Ok(child) => Some(child),
             Err(error) => {
-                keep(
-                    &sink,
-                    &format!("The progress window could not be started: {error}"),
-                );
+                told.keep(&format!(
+                    "The progress window could not be started: {error}"
+                ));
                 None
             }
         }
     });
-    let feed: Feed = shown
+    told.feed = shown
         .as_mut()
         .and_then(|child| child.stdin.take())
         .map(|pipe| {
@@ -141,21 +172,27 @@ pub fn run_handed_after(
             lines
         });
     let code = match before() {
-        Ok(handed) => run_logged(argv, folder, &sink, &feed, shown.is_some(), handed),
+        Ok(handed) => {
+            let code = install(environment(shown.is_some(), handed), &mut |line| {
+                told.say(line);
+            });
+            told.keep(&format!("The installer ended with code {code}."));
+            code
+        }
         Err(lines) => {
             for line in &lines {
-                tell(&feed, line);
-                keep(&sink, line);
+                told.show(line);
+                told.keep(line);
             }
             FAILED
         }
     };
     if let Some(mut child) = shown {
-        tell(&feed, &format!("{PROGRESS_END}{code}"));
-        drop(feed);
+        told.show(&format!("{PROGRESS_END}{code}"));
+        told.feed = None;
         let limit = if code == 0 { limits.0 } else { limits.1 };
         if !matches!(child.wait_timeout(limit), Ok(Some(_))) {
-            keep(&sink, "The progress window was still open; it was closed.");
+            told.keep("The progress window was still open; it was closed.");
             let _ = child.kill();
             let _ = child.wait_timeout(std::time::Duration::from_secs(5));
         }
@@ -163,17 +200,9 @@ pub fn run_handed_after(
     code
 }
 
-/// Runs the installer with its two streams kept, line by line, in the log `sink` and handed to the window's `feed`;
-/// its exit code, or [`FAILED`]. With `counted`, install.ps1 is asked for its counts ([`PROGRESS_LINES`]). `handed` is
-/// what this program answered for the installer: an answer that was in this program's own environment is not one.
-fn run_logged(
-    argv: Vec<String>,
-    folder: &Path,
-    sink: &Sink,
-    feed: &Feed,
-    counted: bool,
-    handed: Vec<(OsString, OsString)>,
-) -> i32 {
+/// What the installation is asked with. With `counted`, it says its counts ([`PROGRESS_LINES`]). `handed` is what this
+/// program answered for it: an answer that was in this program's own environment is not one.
+fn environment(counted: bool, handed: Vec<(OsString, OsString)>) -> Vec<(OsString, OsString)> {
     let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
         .filter(|(name, _)| {
             let name = name.to_string_lossy();
@@ -187,74 +216,7 @@ fn run_logged(
         env.push((PROGRESS_LINES.into(), "1".into()));
     }
     env.extend(handed);
-    let spawn = Spawn::new(argv)
-        .with_env(env)
-        .with_cwd(folder)
-        .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    let mut child = match SystemStarter.start_listed(&spawn) {
-        Ok(child) => child,
-        Err(error) => {
-            keep(
-                sink,
-                &format!("The installer could not be started: {error}"),
-            );
-            return FAILED;
-        }
-    };
-    let streams: Vec<Box<dyn Read + Send>> = [
-        child
-            .stdout
-            .take()
-            .map(|out| Box::new(out) as Box<dyn Read + Send>),
-        child
-            .stderr
-            .take()
-            .map(|err| Box::new(err) as Box<dyn Read + Send>),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let readers: Vec<_> = streams
-        .into_iter()
-        .map(|stream| {
-            let sink = Arc::clone(sink);
-            let feed = feed.clone();
-            std::thread::spawn(move || kept_lines(stream, &sink, &feed))
-        })
-        .collect();
-    let code = child
-        .wait()
-        .ok()
-        .and_then(|status| status.code())
-        .unwrap_or(FAILED);
-    for reader in readers {
-        let _ = reader.join();
-    }
-    keep(sink, &format!("The installer ended with code {code}."));
-    code
-}
-
-/// Each line of one of the installer's streams into the log and to the progress window: a panic in the reading
-/// ends that stream's logging quietly, and the setup still answers the installer's code. The window's counts
-/// ([`is_progress_line`]) go to the window alone.
-fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink, feed: &Feed) {
-    let _ = car_machine::caught::catch(|| {
-        for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
-            let line = String::from_utf8_lossy(&line);
-            let line = line.trim_end_matches('\r');
-            tell(feed, line);
-            if !is_progress_line(line) {
-                keep(sink, line);
-            }
-        }
-    });
-}
-
-/// One line for the progress window, where one is shown: never waits.
-fn tell(feed: &Feed, line: &str) {
-    if let Some(lines) = feed {
-        let _ = lines.send(line.to_owned());
-    }
+    env
 }
 
 /// The progress window's writer: each line, UTF-8, until the channel ends (then the pipe closes, and the window reads
@@ -267,34 +229,4 @@ fn write_window(mut pipe: std::process::ChildStdin, read: &std::sync::mpsc::Rece
             }
         }
     });
-}
-
-fn keep(sink: &Sink, line: &str) {
-    if let Ok(mut guard) = sink.lock()
-        && let Some(file) = guard.as_mut()
-    {
-        let _ = writeln!(file, "{line}");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A stream that panics at its first read.
-    struct Panicking;
-
-    impl Read for Panicking {
-        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
-            panic!("IndexError: a read that fails")
-        }
-    }
-
-    /// An installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
-    #[test]
-    fn an_installer_stream_that_panics_ends_its_logging_quietly() {
-        let sink: Sink = Arc::new(Mutex::new(None));
-        let reader = std::thread::spawn(move || kept_lines(Box::new(Panicking), &sink, &None));
-        assert!(reader.join().is_ok(), "the reader's panic was not caught");
-    }
 }

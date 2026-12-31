@@ -391,7 +391,7 @@ class ShippedTests(unittest.TestCase):
 
     def test_the_shim_is_in_no_compile_list_of_the_window_or_the_setup_programs(self):
         self.assertTrue((ROOT / motion.SHIM).is_file())
-        for crate in ("car-window", "car-installer"):
+        for crate in ("car-window", "car-installer", "car-setup"):
             for file in (INSTALLER.parent / crate / "src").rglob("*.rs"):
                 with self.subTest(file):
                     self.assertNotIn("installer_job.rs", file.read_text(encoding="utf-8"))
@@ -414,14 +414,14 @@ class ShippedTests(unittest.TestCase):
         with mock.patch.object(rust_release.subprocess, "run", side_effect=caught), \
                 tempfile.TemporaryDirectory() as out, self.assertRaises(SystemExit):
             make_setup.build(archive, Path(out), "standard", "0.0.0")
-        self.assertEqual(seen, [["cargo", "build", "--release", "--locked", "-p", "car-installer", "--bin", "car-setup-carrier"]])
+        self.assertEqual(seen, [["cargo", "build", "--release", "--locked", "-p", "car-setup", "--bin", "car-setup-carrier"]])
         crate = ROOT / "src" / "rust" / "crates" / "car-installer"
         manifest = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertNotIn("default", manifest["features"])
         self.assertEqual([each["required-features"] for each in manifest["example"]], [["render-job"]])
         gate = '#[cfg(any(test, feature = "render-job"))]\npub mod render_job;\n'
         self.assertIn(gate, (crate / "src" / "lib.rs").read_text(encoding="utf-8"))
-        for path in [crate / "build.rs", *sorted((crate / "src").rglob("*.rs"))]:
+        for path in [crate.parent / "car-setup" / "build.rs", *sorted((crate / "src").rglob("*.rs"))]:
             if path.stem != "render_job" and path.parent.name != "render_job":
                 with self.subTest(path.name):
                     self.assertNotIn("InstallerRender", path.read_text(encoding="utf-8"))

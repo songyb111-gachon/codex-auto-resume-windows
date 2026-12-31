@@ -1,4 +1,4 @@
-"""Build the shipped setup carrier around a test archive and read its Rust sources."""
+"""Build the setup carrier around a test archive and read its Rust sources."""
 from __future__ import annotations
 
 import os
@@ -30,7 +30,8 @@ def source(name: str, crate: str = "installer") -> str:
 
 def build(archive: Path, out: Path, edition: str, version: str) -> Path:
     with mock.patch.dict(os.environ, QUICK):
-        return make_setup.build(archive, out, edition, version)
+        # The archive holds stand-ins: its Install.cmd installs, or the installation runs under a lock of the test's own.
+        return make_setup.build(archive, out, edition, version, proof=True)
 
 
 def milestones(table: str) -> list[tuple[str, float, str]]:

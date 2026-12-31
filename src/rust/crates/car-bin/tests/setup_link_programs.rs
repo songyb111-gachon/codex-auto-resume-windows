@@ -3,9 +3,9 @@
 //! v0.6.26 has no entry point to diff them against - its setup was the C# window and Install.cmd, its link
 //! handler the Python launcher - so these are Rust tests, by the programs' own documents.
 //!
-//! Each program is copied into a scratch archive of its own. The installer the setup program runs is a stand-in
-//! install.ps1 of this test (Windows PowerShell 5.1 runs it, as it runs the real one): it writes the switches it was
-//! given and the folder it ran in, prints a line to each stream and ends with the code its folder names. Every start of
+//! Each program is copied into a scratch archive of its own. The setup program here is its proof build
+//! (src/bin/setup_proof.rs): the installation itself, which the real one does in its own process, is a stand-in
+//! install.ps1 of this test, run by Windows PowerShell 5.1: it writes the switches it was given and the folder it ran in, prints a line to each stream and ends with the code its folder names. Every start of
 //! a program of ours (the Dashboard after setup, the link program's core) is refused by the launch guard
 //! (CAR_NO_REAL_LAUNCH, a file here) and recorded, and every run has the other CAR_NO_REAL_* guards and the engine's
 //! path at a missing file. Nothing reads or writes this PC's installation, registry or Start menu.
@@ -99,7 +99,9 @@ fn run(
         .env("CAR_NO_REAL_POWER", scratch.join("power.txt"))
         .env("CAR_NO_REAL_TOAST", scratch.join("toasts.txt"))
         .env("CAR_NO_REAL_REGISTRY", scratch.join("hives"))
-        .env("CAR_NO_POWER_ACTION", "1");
+        .env("CAR_NO_POWER_ACTION", "1")
+        // An app the test itself runs in is no part of it.
+        .env("CODEX_AUTO_RESUME_OUTSIDE", "1");
     for name in ["ENGINE", "PROCESSES", "SECRETS", "NETWORK", "IPC"] {
         command.env(format!("CAR_NO_REAL_{name}"), "1");
     }
@@ -115,7 +117,8 @@ fn run(
     (status.code().unwrap_or(-1), launches)
 }
 
-const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
+/// The setup program with this test's own install.ps1 in the installation's place (src/bin/setup_proof.rs).
+const SETUP: &str = env!("CARGO_BIN_EXE_car-setup-proof");
 const LINK: &str = env!("CARGO_BIN_EXE_codex-auto-resume-link");
 
 #[test]
@@ -246,25 +249,6 @@ fn the_setup_program_fails_with_one_where_nothing_can_be_run() {
     let program = archive(&scratch.0, SETUP, "codex-auto-resume-setup.exe", false, 0);
     let (code, launches) = run(&scratch.0, &program, &["-Handover", "install"], &[]);
     assert_eq!((code, launches.as_str()), (car_bin::FAILED, ""));
-    // No Windows PowerShell by the system folder: SystemRoot and windir both gone, or empty.
-    let other = Scratch::new("setup-no-system");
-    let program = archive(&other.0, SETUP, "codex-auto-resume-setup.exe", true, 0);
-    for change in [
-        [("SystemRoot", None), ("windir", None)],
-        [("SystemRoot", Some("")), ("windir", Some(""))],
-        [
-            ("SystemRoot", Some(r"Z:\no windows here")),
-            ("windir", None),
-        ],
-    ] {
-        let (code, launches) = run(&other.0, &program, &["-Handover", "install"], &change);
-        assert_eq!(
-            (code, launches.as_str()),
-            (car_bin::FAILED, ""),
-            "{change:?}"
-        );
-        assert!(!other.0.join("given.txt").exists(), "{change:?}");
-    }
 }
 
 #[test]
@@ -355,7 +339,7 @@ mod covhost {
     /// (`script`, or none). The setup program's path.
     fn archive(root: &Path, script: Option<&str>) -> PathBuf {
         let program = root.join(r"payload\app\bin\codex-auto-resume-setup.exe");
-        copy_program(env!("CARGO_BIN_EXE_codex-auto-resume-setup"), &program);
+        copy_program(env!("CARGO_BIN_EXE_car-setup-proof"), &program);
         if let Some(script) = script {
             let install = root.join("install");
             std::fs::create_dir_all(&install).expect("install");
@@ -378,6 +362,7 @@ mod covhost {
             .env("TMP", &temp)
             .env("USERPROFILE", &profile)
             .env("CODEX_AUTO_RESUME_PLUGIN_HOME", &home)
+            .env("CODEX_AUTO_RESUME_OUTSIDE", "1")
             .env(LAUNCH, root.join("launch.txt"))
             .env_remove("CODEX_AUTO_RESUME_TEST_CORE")
             .env_remove("CODEX_AUTO_RESUME_TEST_CORE_SCRIPT");
@@ -564,53 +549,10 @@ mod covhost {
             !root.join(r"temp\CodexAutoResume-Setup.log").exists(),
             "nothing ran"
         );
-        // Windows PowerShell is found by the system folder alone: SystemRoot where it is set (an empty one is none, and
-        // windir is not asked then), else windir, else nothing (1, and no installer run: no log).
-        let log = root.join(r"temp\CodexAutoResume-Setup.log");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env("SystemRoot", "")
-                .env(
-                    "windir",
-                    std::env::var_os("SystemRoot").expect("SystemRoot"),
-                ),
-        );
-        assert_eq!(code, 1, "an empty SystemRoot is no system folder");
-        assert!(!log.exists());
-        sealed(&program, &root)
-            .args(["-Handover", "install", "-Silent"])
-            .env_remove("SystemRoot")
-            .env(
-                "windir",
-                std::env::var_os("SystemRoot").expect("SystemRoot"),
-            )
-            .status()
-            .expect("ran");
-        assert!(
-            text(&log).contains("The installer ended with code"),
-            "windir in SystemRoot's place: the installer ran"
-        );
-        std::fs::remove_file(&log).expect("the log");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env_remove("SystemRoot")
-                .env("windir", ""),
-        );
-        assert_eq!(code, 1, "no system folder: no PowerShell");
-        let code = code_of(
-            sealed(&program, &root)
-                .args(["-Handover", "install", "-Silent"])
-                .env("SystemRoot", root.join("nowhere"))
-                .env_remove("windir"),
-        );
-        assert_eq!(code, 1, "a system folder with no PowerShell");
-        assert!(!log.exists());
         // Out of the archive's layout (no install\install.ps1 four folders up): 1, nothing run.
         let flat = scratch("setup-flat");
         let lone = flat.join("codex-auto-resume-setup.exe");
-        copy_program(env!("CARGO_BIN_EXE_codex-auto-resume-setup"), &lone);
+        copy_program(env!("CARGO_BIN_EXE_car-setup-proof"), &lone);
         assert_eq!(
             code_of(sealed(&lone, &flat).args(["-Handover", "install"])),
             1

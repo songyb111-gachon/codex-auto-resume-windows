@@ -12,7 +12,7 @@ fn main() {
             Ok(())
         };
         car_machine::stack::run_deep(move || {
-            car_installer::carrier::entry(guarded, late, car_installer::live::setup)
+            car_installer::carrier::entry(guarded, late, car_setup::OWN, car_installer::live::setup)
         })
     })
     .unwrap_or(1);

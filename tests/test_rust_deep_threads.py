@@ -32,11 +32,11 @@ STARTS = re.compile(r"std::thread::spawn\(|std::thread::Builder::new\(\)")
 
 # path (from the repository root) -> (how many ordinary starts it keeps, what each moves or waits for)
 ORDINARY = {
-    "src/rust/crates/car-deploy/src/cores.rs": (1, "`relay`: the setup's output, handed on a line at a time as text"),
+    "src/rust/crates/car-deploy/src/cores.rs": (1, "`read`: a program's two outputs, handed on a line at a time as text"),
     "src/rust/crates/car-machine/src/stack.rs": (4, "the deep stack's own fallbacks: where 64 MiB cannot be had"),
     "src/rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
-    "src/rust/crates/car-bin/src/handed.rs": (2, "the setup's output readers: lines kept as text; the progress window's "
-                                          "writer: lines handed to its standard input (seat setupsmall)"),
+    "src/rust/crates/car-bin/src/handed.rs": (1, "the progress window's writer: lines handed to its standard "
+                                          "input"),
     "src/rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
                                                         "bytes (seat fixr5, v0.6.29)"),
     "src/rust/crates/car-codex/src/documented/lag.rs": (1, "the measurement's watch of one database row: an id, a number and "

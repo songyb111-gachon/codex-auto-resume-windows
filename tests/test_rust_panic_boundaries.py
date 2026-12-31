@@ -526,8 +526,8 @@ class ShownToFail(unittest.TestCase):
     def test_a_main_handing_on_to_an_uncaught_function(self):
         rel = "src/rust/crates/car-bin/src/lib.rs"
         found = changed(rel, "std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, "
-                             "&words)))\n        .unwrap_or(FAILED)",
-                        "car_machine::stack::run_deep(move || setup(&edition, &words))").uncaught()
+                             "&words, own)))\n        .unwrap_or(FAILED)",
+                        "car_machine::stack::run_deep(move || setup(&edition, &words, own))").uncaught()
         self.assertTrue(any("bin/setup.rs" in each and "setup_main" in each for each in found), found)
 
     def test_a_new_program_without_a_catch(self):

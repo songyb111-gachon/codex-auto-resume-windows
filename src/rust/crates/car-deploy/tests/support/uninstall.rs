@@ -238,6 +238,9 @@ impl Worker for CoreReply<'_> {
     fn counted_steps(&mut self, on: bool) {
         assert!(!on);
     }
+    fn first_start(&mut self, _: &Folder) -> Answer<Option<crate::forward::Unstarted>> {
+        panic!()
+    }
     fn claim(&mut self, _: &Folder) -> Answer<ClaimReply> {
         panic!()
     }

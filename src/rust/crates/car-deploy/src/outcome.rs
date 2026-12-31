@@ -74,7 +74,7 @@ pub enum Start<'a> {
     NoAnswer(Name<'a>, i32),
 }
 impl<'a> Start<'a> {
-    fn diagnostic(self) -> Message<'a> {
+    pub(crate) fn diagnostic(self) -> Message<'a> {
         match self {
             Self::Refused(name, code) => refusal(name, code),
             Self::NoAnswer(name, code) => Message::NoAnswer(name, code),

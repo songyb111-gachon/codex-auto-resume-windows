@@ -286,7 +286,6 @@ dependencies = [
  "car-platform",
  "car-ui",
  "car-words",
- "serde_json",
 ]
 
 [[package]]

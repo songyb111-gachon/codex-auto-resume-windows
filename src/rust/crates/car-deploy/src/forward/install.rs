@@ -98,7 +98,7 @@ impl Run<'_> {
             }
             self.done(Quiescing, io.out)?;
             self.prepare(watcher.finishing(), io.worker, io.out)?;
-            self.replace(&mut watcher, io.out)?;
+            self.replace(&mut watcher, io.worker, io.out)?;
             self.configure(support, &mut watcher, &mut closed, io)
         })();
         let mut stop = match result {
@@ -209,7 +209,12 @@ impl Run<'_> {
         Ok(())
     }
 
-    fn replace(&mut self, watcher: &mut Handover<'_>, out: &mut dyn Output) -> Result<()> {
+    fn replace(
+        &mut self,
+        watcher: &mut Handover<'_>,
+        worker: &mut dyn Worker,
+        out: &mut dyn Output,
+    ) -> Result<()> {
         if let Some(proof) = &mut self.record.progress.evidence {
             proof.finishing = watcher.finishing();
         }
@@ -243,6 +248,15 @@ impl Run<'_> {
             self.store.publish_journal(&copied)?;
         }
         self.done(TreesCopied, out)?;
+        // Whether this PC lets the new core run is asked where it stays, while everything it replaces is still there.
+        // One that has gone from the copy is told below.
+        if file(self.home, CORE)?
+            && let Some(unstarted) = worker.first_start(self.home)?
+        {
+            let mut stop = crate::forward::Stop::new(Some(self.recovery()), None);
+            stop.unstarted = Some(unstarted);
+            return Err(stop);
+        }
         self.begin(RootsReplacing, out)?;
         for file in [RootFile::Dashboard, RootFile::Icon] {
             self.backup(file)?;

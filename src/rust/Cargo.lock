@@ -134,7 +134,6 @@ dependencies = [
  "car-platform",
  "car-ui",
  "car-words",
- "serde_json",
 ]
 
 [[package]]
@@ -181,6 +180,17 @@ version = "0.0.0"
 dependencies = [
  "car-machine",
  "car-policy",
+]
+
+[[package]]
+name = "car-setup"
+version = "0.0.0"
+dependencies = [
+ "car-bin",
+ "car-installer",
+ "car-machine",
+ "car-platform",
+ "serde_json",
 ]
 
 [[package]]

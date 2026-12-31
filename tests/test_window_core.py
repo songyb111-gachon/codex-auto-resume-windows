@@ -57,7 +57,7 @@ class SourceTests(unittest.TestCase):
 
     def test_setup_uses_only_the_native_carrier_and_its_manifest(self):
         builder = (ROOT / "scripts/build/make_setup.py").read_text(encoding="utf-8")
-        self.assertIn('workspace, "-p", "car-installer", "--bin", "car-setup-carrier"', builder)
+        self.assertIn('workspace, "-p", "car-setup", "--bin", "car-setup-carrier"', builder)
         self.assertIn('NATIVE_MANIFEST = "src/rust/crates/car-installer/setup.manifest"', builder)
         for obsolete in ("src/gui/", "src/setup/window/", "csc.exe", "System.Windows.Forms.dll"):
             with self.subTest(obsolete=obsolete):

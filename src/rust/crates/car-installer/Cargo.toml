@@ -22,9 +22,6 @@ car-platform = { path = "../car-platform", features = ["ui"] }
 car-ui = { path = "../car-ui" }
 car-words = { path = "../car-words" }
 
-[build-dependencies]
-serde_json = { version = "1", default-features = false, features = ["std"] }
-
 [dev-dependencies]
 # The hidden window's WM_NULL probe, and the desktop of its own of tests/repeat_setup.rs; only in tests.
 car-platform = { path = "../car-platform", features = ["repeat-probe"] }

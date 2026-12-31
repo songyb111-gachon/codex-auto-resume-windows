@@ -2352,13 +2352,8 @@
         ".join(\"install.ps1\")",
         "if handover.mode.is_none() && !handover.answers {",
         "if handover.answers {",
-        "let installer = root.join(\"install\").join(\"install.ps1\");",
-        "installer_argv(&powershell, &installer, &handover),",
-        "fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {",
-        "let switches = installer_switches(handover);",
-        "no_logo: true,",
-        "non_interactive: true,",
-        "pwsh::Run::File(&installer.to_string_lossy(), &arguments),"
+        "script: root.join(\"install\").join(\"install.ps1\"),",
+        "switches: installer_switches(&handover),"
       ]
     },
     {
@@ -2668,6 +2663,16 @@
         "\"--uninstall-from\",",
         "home.to_str().ok_or(ErrorKind::InvalidData)?,",
         "&std::process::id().to_string(),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-setup/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        ".any(|word| word.eq_ignore_ascii_case(\"-Uninstall\"))",
+        "script: given.folder.join(\"install\").join(\"install.ps1\"),"
       ]
     },
     {

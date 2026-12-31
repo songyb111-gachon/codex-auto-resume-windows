@@ -4,9 +4,9 @@ use crate::event::{
     Answer, CORE_ANSWER_LIMIT, Engine, EngineRole as Role, EngineSource as Source, Event, Identity,
     Output, Unreadable, VerifiedHome,
 };
-use crate::forward::{ClaimReply, Launch, Worker};
+use crate::forward::{ClaimReply, Launch, Unstarted, Worker};
 use crate::home::{self, unreadable};
-use crate::output::{Detail, Line, Message as M, Name, refusal};
+use crate::output::{Detail, Line, Message as M, Name, Stream as Said, refusal};
 use crate::plugin;
 use crate::request::Removal;
 use crate::windows::{self, Catalog, Desktop, Release, System, Timer, Wait};
@@ -20,7 +20,7 @@ use car_platform::startup::NO_REMOTE_DEBUG;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -46,6 +46,8 @@ pub struct Places {
     pub home: PathBuf,
     /// This run's environment without what was meant for the run alone.
     pub environment: Vec<(OsString, OsString)>,
+    /// Who answers for the archive's core without a start of it, where someone does.
+    pub asks: Option<Asks>,
 }
 
 /// Each start that was refused is said once, however often the program is asked on the way out.
@@ -134,7 +136,41 @@ fn words(role: Role) -> Vec<String> {
     args
 }
 
+/// A question for the archive's core: its words, the variables it would be started with, and its `app` folder.
+pub struct Asked<'a> {
+    pub app: &'a Path,
+    pub words: &'a [String],
+    pub environment: &'a [(OsString, OsString)],
+}
+/// A core's end: its code, and both its streams.
+pub struct Reply {
+    pub code: i32,
+    pub out: String,
+    pub errors: String,
+}
+impl Reply {
+    /// One that ended without a word.
+    pub fn failed() -> Self {
+        Self {
+            code: 1,
+            out: String::new(),
+            errors: String::new(),
+        }
+    }
+}
+/// Who answers for the archive's core in this process. None: these words need the program.
+pub type Asks = fn(&Asked<'_>) -> Option<Reply>;
+
 impl Places {
+    fn asked(&self, words: &[&str], environment: &[(OsString, OsString)]) -> Option<Reply> {
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        self.asks?(&Asked {
+            app: &self.payload.join("app"),
+            words: &words,
+            environment,
+        })
+    }
+
     pub fn core(&self, which: plugin::Core) -> PathBuf {
         let archive = self.payload.join(CORE);
         match which {
@@ -210,6 +246,17 @@ impl Places {
     /// run: this question has no output of its own.
     pub fn trusted(&self, refusals: &Refusals, core: plugin::Core, engine: &Path) -> Answer<i32> {
         let program = self.core(core);
+        if program.starts_with(&self.payload)
+            && let Some(reply) = self.asked(
+                &[
+                    "engine-trusted",
+                    engine.to_str().ok_or(Unreadable::Invalid)?,
+                ],
+                &self.environment,
+            )
+        {
+            return Ok(reply.code);
+        }
         let line = [
             program.to_str().ok_or(Unreadable::Invalid)?,
             "engine-trusted",
@@ -259,30 +306,44 @@ impl<'a> Cores<'a> {
     fn start(&self, line: Vec<String>, role: Role, negotiated: bool) -> Result<Child, SpawnError> {
         let request = Spawn::new(line.into_iter().chain(words(role)))
             .with_env(self.places.environment(role, self.counted, negotiated))
-            .with_streams(Stream::Own, Stream::Piped, Stream::Own);
+            .with_streams(Stream::Own, Stream::Piped, Stream::Piped);
         SystemStarter.start_listed(&request)
     }
 }
 
-/// Each line as it comes, indented as the script's own relay does it. A broken reader of ours never holds or ends a setup.
-fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
-    let pipe = child.stdout.take().ok_or(Unreadable::Invalid)?;
-    let (send, lines) = mpsc::channel::<String>();
+fn read(pipe: impl Read + Send + 'static, stream: Said, send: mpsc::Sender<(Said, String)>) {
     std::thread::spawn(move || {
         let _ = car_machine::caught::catch(|| {
             for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
                 let text = String::from_utf8_lossy(&line);
-                if send.send(text.trim_end_matches('\r').to_owned()).is_err() {
+                if send
+                    .send((stream, text.trim_end_matches('\r').to_owned()))
+                    .is_err()
+                {
                     return;
                 }
             }
         });
     });
+}
+
+/// Each line as it comes, indented as the script's own relay does it, and what the program says of its errors as it is.
+/// A broken reader of ours never holds or ends a setup.
+fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
+    let (send, lines) = mpsc::channel();
+    let pipe = child.stdout.take().ok_or(Unreadable::Invalid)?;
+    if let Some(errors) = child.stderr.take() {
+        read(errors, Said::Error, send.clone());
+    }
+    read(pipe, Said::Out, send);
     let mut ended: Option<Instant> = None;
     loop {
         match lines.recv_timeout(Duration::from_millis(200)) {
-            Ok(line) => {
+            Ok((Said::Out, line)) => {
                 let _ = out.emit(Event::Line(M::Engine(Detail(&line)).line()));
+            }
+            Ok((stream, text)) => {
+                let _ = out.emit(Event::Line(Line { stream, text }));
             }
             Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {
@@ -304,6 +365,23 @@ fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
 
 impl Engine for Cores<'_> {
     fn run(&mut self, source: Source<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
+        if matches!(source, Source::Archive) {
+            let words = words(role);
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let given = self.places.environment(role, self.counted, false);
+            if let Some(reply) = self.places.asked(&words, &given) {
+                for line in reply.out.lines() {
+                    let _ = out.emit(Event::Line(M::Engine(Detail(line)).line()));
+                }
+                for line in reply.errors.lines() {
+                    let _ = out.emit(Event::Line(Line {
+                        stream: Said::Error,
+                        text: line.to_owned(),
+                    }));
+                }
+                return Ok(reply.code);
+            }
+        }
         let line = match source {
             // The core of the folder itself, and no other program there, before it has said whose the folder is.
             Source::Verifier(home) => {
@@ -363,9 +441,31 @@ impl Worker for Cores<'_> {
     fn counted_steps(&mut self, enabled: bool) {
         self.counted = enabled;
     }
+    fn first_start(&mut self, home: &Folder) -> Answer<Option<Unstarted>> {
+        if home::canonical(home.path())? != home::canonical(&self.places.home)? {
+            return Err(Unreadable::Changed);
+        }
+        let core = self.places.home.join(CORE);
+        let question = Spawn::new([core.to_str().ok_or(Unreadable::Invalid)?, "verify-home"])
+            .with_env(self.places.environment.clone())
+            .with_streams(Stream::Null, Stream::Piped, Stream::Null);
+        match run_tree(&question, CORE_ANSWER_LIMIT) {
+            Ok(Some(output)) => {
+                let code = output.status.code().ok_or(Unreadable::Invalid)?;
+                // What it says of the home was settled before. Here it only has to have said it.
+                let mute = String::from_utf8_lossy(&output.stdout).lines().count() < 2;
+                Ok((code != 0 && mute).then_some(Unstarted::NoAnswer(code)))
+            }
+            Ok(None) | Err(SpawnError::Timeout) => Err(Unreadable::TimedOut),
+            Err(SpawnError::Os(error)) => Ok(Some(Unstarted::Refused(refused(&error)))),
+        }
+    }
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
         if home::canonical(home.path())? != home::canonical(&self.places.home)? {
             return Err(Unreadable::Changed);
+        }
+        if let Some(reply) = self.places.asked(&["claim-home"], &self.places.environment) {
+            return Ok(claimed(reply.code, &reply.out));
         }
         let core = self.places.core(plugin::Core::Archive);
         let question = Spawn::new([core.to_str().ok_or(Unreadable::Invalid)?, "claim-home"])

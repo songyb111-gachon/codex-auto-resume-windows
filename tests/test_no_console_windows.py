@@ -646,7 +646,7 @@ class SetupStartTests(unittest.TestCase):
     def setUp(self):
         self.builder = _read("scripts/build/make_setup.py")
         # v0.6.29: the setup program a release ships is cargo's (car-installer), started by rust_release.standard_build.
-        self.carrier = _read("src/rust/crates/car-installer/src/bin/car-setup-carrier.rs")
+        self.carrier = _read("src/rust/crates/car-setup/src/bin/car-setup-carrier.rs")
         cargo = _read("scripts/build/rust_release.py")
         self.cargo_build = cargo[cargo.index("def standard_build("):cargo.index("def build(edition")]
         self.no_window = 'NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)' in cargo
@@ -654,7 +654,7 @@ class SetupStartTests(unittest.TestCase):
     def test_it_is_a_windows_program_the_person_starts(self):
         self.assertIn('\n#![windows_subsystem = "windows"]\n', self.carrier.replace("\r\n", "\n"))
         self.assertEqual(self.carrier.count("windows_subsystem"), 1)
-        self.assertIn('"-p", "car-installer", "--bin", "car-setup-carrier"', self.builder)
+        self.assertIn('"-p", "car-setup", "--bin", "car-setup-carrier"', self.builder)
         # And the built file is read before it is kept: WindowImage takes the Windows subsystem alone.
         self.assertIn("pe = rust_release.WindowImage(image)", self.builder)
         with mock.patch.object(sys, "path", [str(ROOT / "scripts" / "build"), *sys.path]):

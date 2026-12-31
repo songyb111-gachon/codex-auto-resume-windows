@@ -106,7 +106,17 @@ impl Locked<'_> {
         let recovered = self.recover(&mut input, io);
         let owed = input.reopen.take();
         let result = match recovered {
-            Ok(None) => self.forward(input, io).map(Resolution::Installed),
+            Ok(None) => {
+                let owed = input.followed.as_ref().and_then(|f| f.owed.clone());
+                let done = self.forward(input, io).map(Resolution::Installed);
+                // One that has begun has a record, and starts the watcher again itself where it fails.
+                if let (Err(_), Some(owed)) = (&done, owed)
+                    && matches!(home.inspect(Path::new(PHASE)), Ok(None))
+                {
+                    let _ = self.watch_again(home, &owed, io);
+                }
+                done
+            }
             Ok(Some(done)) => Ok(done),
             Err(mut stop) => {
                 if stop.fault.is_some() && stop.recovery != Some(Recovery::Partial) {
@@ -123,6 +133,35 @@ impl Locked<'_> {
             lines(io.out, owed.open(home, io.environment, updated));
         }
         result
+    }
+
+    /// The version put back sets itself up from its own folder, which starts its watcher.
+    fn watch_again(
+        &self,
+        home: &Folder,
+        owed: &Owed,
+        io: &mut Services<'_, impl Environment, impl Transport>,
+    ) -> Result<()> {
+        let proof = self.verify(home, Authority::Core(&owed.root))?;
+        require(home::can_restart(home))?;
+        let running = io.worker.run(
+            Source::Installed(&proof),
+            Role::WatcherRunning,
+            &mut Unheard,
+        );
+        if running == Ok(0) {
+            return Ok(());
+        }
+        let site = Installation {
+            proof: &proof,
+            catalog: io.environment,
+            search: io.search,
+            clock: io.environment,
+        };
+        let version = version(home).unwrap_or_default();
+        let code = reader::register(&site, &version, true, owed.skip_startup, io.worker, io.out)?;
+        Store::new(&proof, home)?.complete(code == 2)?;
+        Ok(())
     }
 
     fn recover(
@@ -294,9 +333,20 @@ impl Locked<'_> {
             uninstaller: input.uninstaller,
             reopen: input.reopen.take(),
             goes_on: input.goes_on,
+            unstarted: input.unstarted,
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
+        if matches!(result, Ok(None))
+            && run.upgrade()
+            && run.intent().running
+            && let Some(followed) = &mut input.followed
+        {
+            followed.owed = Some(Owed {
+                root: proof.root.clone(),
+                skip_startup: run.intent().skip_startup,
+            });
+        }
         input.reopen = run.reopen.take();
         result.map_err(|mut stop| {
             stop.recovery.get_or_insert_with(|| run.recovery());
@@ -517,18 +567,23 @@ impl Run<'_> {
         }
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
-        if !self.upgrade() || self.goes_on {
+        if self.goes_on || (!self.upgrade() && self.unstarted.is_none()) {
             return Ok(None);
         }
         if let Some(owed) = self.reopen.take() {
             lines(io.out, owed.open(self.home, io.environment, false));
         }
+        let stage = if self.upgrade() {
+            Stage::Existing
+        } else {
+            Stage::First
+        };
         end(
             io.out,
-            Outcome::Failed(if moved && !changed {
-                F::CopyRestored
-            } else {
-                F::Rollback(Rollback::Restored)
+            Outcome::Failed(match self.unstarted {
+                Some(unstarted) => F::EngineStart(unstarted.why(), stage),
+                None if moved && !changed => F::CopyRestored,
+                None => F::Rollback(Rollback::Restored),
             }),
         );
         Ok(Some(Resolution::Restored(if unconfirmed {

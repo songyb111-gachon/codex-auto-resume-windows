@@ -4,6 +4,7 @@ use crate::output::Stream as Side;
 fn places(root: &Path) -> Places {
     let set = |name: &str, value: &str| (OsString::from(name), OsString::from(value));
     Places {
+        asks: None,
         payload: root.join("payload"),
         home: root.join("home"),
         environment: vec![

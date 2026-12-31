@@ -86,10 +86,10 @@ class SourceTests(unittest.TestCase):
         self.assertIn('car-installer = { path = "../car-installer" }',
                       (CRATES / "car-window" / "Cargo.toml").read_text(encoding="utf-8"))
         self.assertIn("car_installer::handover::run", source("app/opening", "window"))
-        self.assertIn("car_installer::carrier::entry(", source("bin/car-setup-carrier"))
+        self.assertIn("car_installer::carrier::entry(", source("bin/car-setup-carrier", "setup"))
 
     def test_no_console_window_appears_in_the_windows_mode(self):
-        self.assertIn('#![windows_subsystem = "windows"]', source("bin/car-setup-carrier"))
+        self.assertIn('#![windows_subsystem = "windows"]', source("bin/car-setup-carrier", "setup"))
 
     @unittest.skipUnless(setup.CARGO, "the Rust toolchain is not available")
     def test_the_built_window_understands_the_installers_progress_lines(self):

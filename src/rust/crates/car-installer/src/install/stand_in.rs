@@ -330,3 +330,24 @@ pub(crate) fn window_script(folder: &Path, out: &mut Output<'_>) -> i32 {
         },
     )
 }
+
+/// The installation in this process says its lines on both streams as the script does, and the code is its own.
+#[test]
+fn an_installation_in_this_process_is_heard_as_the_script_is() {
+    for code in [0, 1, 14] {
+        let mut heard = [Vec::new(), Vec::new()];
+        let work: Work = Box::new(move |said| {
+            said(false, b"one\r\n");
+            said(true, b"two\r\n");
+            said(false, b"three\r\n");
+            code
+        });
+        let ended = here(work, Wait::Window, &mut |err, bytes| {
+            heard[usize::from(err)].extend_from_slice(bytes)
+        });
+        assert_eq!(ended.unwrap(), code);
+        assert_eq!(heard, [b"one\r\nthree\r\n".to_vec(), b"two\r\n".to_vec()]);
+    }
+    let work: Work = Box::new(|_| panic!("the installation"));
+    assert_eq!(here(work, Wait::Silent, &mut |_, _| {}).unwrap(), 1);
+}

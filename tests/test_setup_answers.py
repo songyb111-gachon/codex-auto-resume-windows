@@ -211,8 +211,8 @@ class AnswerTests(Proof):
         self.assertEqual(self.claims(), 3, "no home named")
 
     def test_the_setup_programs_whole_run_starts_the_core_once_before_the_copy(self):
-        """The built setup program, a Codex beside it, and install.ps1 with its own start of the core made to fail: only
-        the setup program's start can have claimed the home."""
+        """The setup program, which installs in its own process, and a Codex beside it: one start of the core has claimed
+        the home, and the installation goes on from its answer."""
         stage = self.stage()
         codex = self.scratch.folder / "local" / "OpenAI" / "Codex" / "bin" / "abc123" / "codex.exe"
         codex.parent.mkdir(parents=True)
@@ -220,10 +220,9 @@ class AnswerTests(Proof):
         source.write_text("static class Codex { static int Main() { return 0; } }\n", encoding="utf-8")
         subprocess.run([str(CSC), "/nologo", "/out:" + str(codex), str(source)], check=True,
                        capture_output=True, creationflags=NO_WINDOW)
-        add_line(stage, "    try { $claim = & $PayloadCore 'claim-home' 2>$null }\n", "    exit 77\n")
         setup = self.payload_core(stage).with_name("codex-auto-resume-setup.exe")
         done = subprocess.run([str(setup), "-Handover", "install", "-Edition", "standard", "-Silent"], cwd=str(setup.parent),
-                              env=self.scratch.env(CAR_NO_REAL_ENGINE="1"), timeout=600, creationflags=NO_WINDOW,
+                              env=self.scratch.env(CAR_NO_REAL_ENGINE="1", CAR_PROOF_LOCK=self.scratch.lock), timeout=600, creationflags=NO_WINDOW,
                               stdin=subprocess.DEVNULL, capture_output=True)
         log = (self.scratch.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8")
         self.assertEqual(done.returncode, 0, log)

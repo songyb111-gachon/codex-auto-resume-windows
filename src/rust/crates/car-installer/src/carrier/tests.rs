@@ -39,6 +39,7 @@ fn unpacking_is_the_plans_first_and_only_announcement() {
     let c = Carried {
         name: archive,
         bytes: verified(&data),
+        own: None,
     };
     assert_eq!(
         c.extract(&temp, &name, &Route::Window, &mut out, |_, _| 0),
@@ -92,6 +93,7 @@ fn digest_precedes_the_zip_and_the_checked_bytes_are_unpacked() {
     let carrier = Carried {
         name: "sample.zip",
         bytes: verified,
+        own: None,
     };
     let code = carrier.extract(&temp, &name, &Route::Window, &mut output, |folder, _| {
         assert_eq!(folder, temp.join(&name));
@@ -176,6 +178,7 @@ fn hooks_remove_the_folder_even_on_bad_paths_and_never_install() {
         let code = Carried {
             name: "sample.zip",
             bytes: verified(&data),
+            own: None,
         }
         .extract(
             &temp,
@@ -195,6 +198,7 @@ fn a_live_script_keeps_its_folder_and_a_collision_keeps_its_contents() {
     let archive = Carried {
         name: "sample.zip",
         bytes: verified(&data),
+        own: None,
     };
     let temp = std::env::temp_dir();
     let dir = Folder::fresh(&temp, &unique()).unwrap();
@@ -363,6 +367,7 @@ fn stops_in_order_before_reading_the_resource_or_opening_a_folder() {
                 Some(Carried {
                     name: "test.zip",
                     bytes: verified(&bytes),
+                    own: None,
                 })
             },
         )
@@ -409,6 +414,7 @@ fn each_window_run_leaves_only_its_own_log_with_both_streams_and_the_exit_code()
     let carrier = Carried {
         name: "sample.zip",
         bytes: verified(&bytes),
+        own: None,
     };
     for _ in 0..2 {
         let mut lines = Vec::new();
@@ -476,20 +482,10 @@ fn silent_stops_cannot_ask_for_input_or_show_a_dialog() {
 }
 
 #[test]
-fn the_linked_manifest_and_setup_paths_require_only_user_rights() {
-    let resource = include_bytes!(concat!(env!("OUT_DIR"), "/window.res"));
-    let manifest = include_str!("../../setup.manifest")
-        .replace("\r\n", "\n")
-        .replace('\n', "\r\n");
+fn the_manifest_and_setup_paths_require_only_user_rights() {
+    let manifest = include_str!("../../setup.manifest");
     assert_eq!(manifest.matches("requestedExecutionLevel").count(), 1);
     assert!(manifest.contains(r#"<requestedExecutionLevel level="asInvoker" uiAccess="false" />"#));
-    assert_eq!(
-        resource
-            .windows(manifest.len())
-            .filter(|&w| w == manifest.as_bytes())
-            .count(),
-        1
-    );
 
     for source in [
         include_str!("../carrier.rs"),
@@ -509,7 +505,9 @@ fn the_linked_manifest_and_setup_paths_require_only_user_rights() {
             .split("#[cfg(test)]")
             .next()
             .unwrap(),
-        include_str!("../bin/car-setup-carrier.rs"),
+        include_str!("../../../car-setup/src/bin/car-setup-carrier.rs"),
+        include_str!("../../../car-setup/src/lib.rs"),
+        include_str!("../own.rs"),
         include_str!("../folder.rs"),
         include_str!("../runner.rs"),
         include_str!("../archive.rs"),

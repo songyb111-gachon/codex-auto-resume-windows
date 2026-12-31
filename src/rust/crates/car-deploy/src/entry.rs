@@ -3,7 +3,7 @@
 //!
 //! The lock is taken on the thread that calls and nowhere else. A script of an earlier version that holds it already
 //! calls from the same thread, is let in as today's script is, and holds it still when this returns.
-use crate::cores::{Cores, Here, PROGRESS, Places, Refusals};
+use crate::cores::{Asks, Cores, Here, PROGRESS, Places, Refusals};
 use crate::event::{Answer, Event, Output, Unreadable};
 use crate::forward::{Input, Recovery, Services, Stop};
 use crate::home;
@@ -41,12 +41,29 @@ pub struct Call {
     pub switches: Vec<String>,
     pub environment: Vec<(OsString, OsString)>,
 }
+impl Call {
+    /// Asked with this process's own variables.
+    pub fn here(script: PathBuf, switches: Vec<String>) -> Self {
+        Self {
+            script,
+            switches,
+            environment: std::env::vars_os().collect(),
+        }
+    }
+}
+
+/// The line of a run that Windows takes for a part of `app`, an app installed as a package, and that could not get out.
+pub fn inside(app: &str) -> Line {
+    M::Outside(crate::output::Name(app)).line()
+}
 
 /// What this crate is given because its owners stand above it: car-store's read-only look at a database, the start of an
 /// engine that holds its image until the process is there, and the registry.
 pub struct Outside<'a, T> {
     pub reads: fn(&Path, u8) -> bool,
     pub codex: T,
+    /// The archive's core answered in this process, where the caller has one to answer with.
+    pub asks: Option<Asks>,
     /// Where Add or remove programs is written down: this user's, or a proof's own.
     pub registry: &'a dyn car_platform::registry::Registry,
 }
@@ -204,7 +221,8 @@ fn moment() -> Option<(Stamp, String)> {
 }
 
 /// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
-/// ends. A cut found from before, a first installation and an accepted setup wait for the next run.
+/// ends. A cut found from before, a first installation and an accepted setup wait for the next run. A core that this PC
+/// does not run would not run then either: its files go back at once, a first installation's too.
 pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
     matches!(
         stop.recovery,
@@ -214,7 +232,10 @@ pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
         .ok()
         .flatten()
         .and_then(|(bytes, _)| Coordinator::read(&bytes).ok())
-        .is_some_and(|c| c.intent.transaction == transaction && c.intent.source.is_some())
+        .is_some_and(|c| {
+            c.intent.transaction == transaction
+                && (c.intent.source.is_some() || stop.unstarted.is_some())
+        })
 }
 
 /// Installs, updates or repairs. `said` is told every line in order; what it does with one never stops the run.
@@ -301,6 +322,7 @@ fn under_lock(
                 payload: payload.path().to_owned(),
                 home: home.path().to_owned(),
                 environment: given.for_others(),
+                asks: outside.asks,
             };
             let run = Run {
                 call,
@@ -397,6 +419,7 @@ impl Run<'_> {
         let mut cores = Cores::new(places, refusals, outside.reads, outside.registry);
         let mut reopen = None;
         let mut settling = false;
+        let mut unstarted = None;
         loop {
             // One use: what follows a run that has stopped asks the core again.
             let answered = reply.take();
@@ -424,6 +447,7 @@ impl Run<'_> {
                 reopen: reopen.take(),
                 // A cut found from before is put back and installed over; a failure of this run's own ends it.
                 goes_on: !settling,
+                unstarted,
                 followed: None,
             };
             let mut services = Services {
@@ -445,11 +469,18 @@ impl Run<'_> {
                         stream: Stream::Error,
                         text: reason(fault),
                     }));
+                    if let Some(start) = unstarted {
+                        // It could not all be put back, so only the reason is said, and nothing of what was left.
+                        out.say(
+                            [start.why().diagnostic(), M::Unsigned, M::SigningLink].map(M::line),
+                        );
+                    }
                     if settling || !settles(self.home, &stopped, transaction) {
                         self.reopen(&mut stopped, &environment, out);
                         return stopped.code;
                     }
                     settling = true;
+                    unstarted = stopped.unstarted;
                     reopen = stopped.reopen.take();
                 }
             }

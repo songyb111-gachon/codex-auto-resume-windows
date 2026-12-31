@@ -3,8 +3,8 @@
     python scripts/build/make_setup.py [--edition standard|advanced] [--dist build/dist]
     python scripts/build/make_setup.py --check [--edition ...] [--dist ...]
 
-The Rust car-installer carrier links the unmodified ZIP as neutral RT_RCDATA 101 and verifies
-the compiled length and digest before unpacking and running Install.cmd. The published program
+The Rust car-setup carrier links the unmodified ZIP as neutral RT_RCDATA 101 and verifies
+the compiled length and digest before unpacking and installing it in its own process. The published program
 and its sidecar can be checked without running it. --check relinks from the ZIP beside it.
 """
 from __future__ import annotations
@@ -23,6 +23,8 @@ if _HERE not in sys.path:
 
 import legacy_bootstraps  # noqa: E402  (the version rule, `order`)
 
+# What only a test's build reads (car-setup's feature `proof`).
+PROOF_LOCK = b"CAR_PROOF_LOCK"
 NATIVE_MANIFEST = "src/rust/crates/car-installer/setup.manifest"
 ICON = "assets/codex-auto-resume.ico"
 EDITIONS = ("standard", "advanced")
@@ -67,8 +69,9 @@ def version_source(edition: str, version: str, root: Path = ROOT) -> str:
     ])
 
 
-def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROOT) -> Path:
-    """Build the native carrier around this exact ZIP. Cargo tracks the constants as well as the resource."""
+def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROOT, proof: bool = False) -> Path:
+    """Build the native carrier around this exact ZIP. Cargo tracks the constants as well as the resource. `proof`: a
+    test's own, which never takes this PC's installer lock (car-setup's feature); it is refused everywhere else."""
     import rust_release
 
     if edition not in EDITIONS:
@@ -80,7 +83,7 @@ def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROO
     exe = out / setup_name(edition, version)
     workspace = root.resolve() / "src" / "rust"
     built = rust_release.standard_build(
-        workspace, "-p", "car-installer", "--bin", "car-setup-carrier",
+        workspace, "-p", "car-setup", "--bin", "car-setup-carrier", *(("--features", "proof") if proof else ()),
         CAR_SETUP_ARCHIVE_PATH=str(archive), CAR_SETUP_ARCHIVE_NAME=archive.name,
         CAR_SETUP_ARCHIVE_LENGTH=str(len(data)), CAR_SETUP_ARCHIVE_SHA256=digest,
         CAR_SETUP_EDITION=WORDS[edition], CAR_SETUP_FILENAME=exe.name, CAR_SETUP_VERSION=version)
@@ -97,6 +100,8 @@ def build(archive: Path, out: Path, edition: str, version: str, root: Path = ROO
             raise ValueError("missing the archive name or SHA-256")
         if rust_release.PROOF_REGISTRY in outside:
             raise ValueError("a proof-registry build")
+        if (PROOF_LOCK in outside) != proof:
+            raise ValueError("a proof's build" if not proof else "not a proof's build")
         imports = rust_release.foreign_imports(image)
         if imports:
             raise ValueError("imports what a setup program may not: " + ", ".join(imports))

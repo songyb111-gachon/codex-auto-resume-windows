@@ -177,6 +177,7 @@ impl Locked<'_> {
             uninstaller,
             reopen,
             goes_on: _,
+            unstarted: _,
             followed,
         } = input;
         let mut flags =
@@ -441,6 +442,7 @@ impl Locked<'_> {
             uninstaller,
             reopen,
             goes_on: false,
+            unstarted: None,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));
