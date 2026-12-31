@@ -188,6 +188,12 @@ impl<'a> OnceWords<'a> {
         }
     }
 
+    /// Every entry that may be believed now, or None while the file is there and cannot be read.
+    pub fn read(&self) -> Result<Option<Held>, &'static str> {
+        let (why, held) = read_file(self.host, &self.path)?;
+        Ok((why != READ_UNREADABLE).then_some(held))
+    }
+
     /// `held()`: every entry that may be believed now.
     pub fn held(&self) -> Result<Held, &'static str> {
         Ok(read_file(self.host, &self.path)?.1)
@@ -203,8 +209,9 @@ impl<'a> OnceWords<'a> {
     }
 
     /// `count()`.
+    /// A file that cannot be read now has no count.
     pub fn count(&self) -> Result<usize, &'static str> {
-        Ok(self.held()?.len())
+        self.read()?.map(|held| held.len()).ok_or("OSError")
     }
 
     /// `_change(change)`: take the lock, reread, `change` the entries (which returns the answer), and write them

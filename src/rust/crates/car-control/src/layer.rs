@@ -606,8 +606,15 @@ impl Control {
     /// One interruption's words for this time, as they are read and checked again.
     pub fn once_words(&self, id: &Value) -> Res<Value> {
         let key = crate::error::interruption_id(id)?;
-        let text = crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host)
-            .words(&key)?;
+        let held =
+            crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host).read()?;
+        let Some(held) = held else {
+            return refuse("the words for this time cannot be read now", "state_busy");
+        };
+        let text = held
+            .into_iter()
+            .find(|(each, _)| *each == key)
+            .map(|(_, (text, _))| text);
         let mut reply = Map::new();
         reply.insert(Str::from("interruption_id"), Value::from(key));
         reply.insert(Str::from("set"), Value::Bool(text.is_some()));

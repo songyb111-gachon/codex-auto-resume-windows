@@ -6,6 +6,8 @@ mod twin_common;
 
 #[path = "settings_and_commands/held_project.rs"]
 mod held_project;
+#[path = "settings_and_commands/once_words.rs"]
+mod once_words;
 #[path = "settings_and_commands/replies.rs"]
 mod replies;
 #[path = "settings_and_commands/restored.rs"]
