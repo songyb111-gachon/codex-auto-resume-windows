@@ -23,12 +23,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_policy::plug::{Alternative, Errand, Guards, View};
 
 use super::narrowed::Narrowing;
 use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
 use super::usage::{Bound, field, is_word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
 use crate::proof::{Because, Outcome, Route, Standing};
@@ -238,7 +238,7 @@ struct CreditErrand {
 }
 
 impl Errand for CreditErrand {
-    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Ran {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner
             .look(view, guards)

@@ -10,10 +10,10 @@ use car_machine::json::Value;
 use car_machine::localclock::LocalClock;
 use car_machine::pyval::Py;
 
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Code, Raised, Ran, Said, Spoke};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 
@@ -2226,7 +2226,7 @@ fn numeric_of(value: &Value) -> Answer<f64> {
 struct AnchorErrand(WindowAnchor);
 
 impl Errand for AnchorErrand {
-    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Ran {
         self.0
             .look(view, guards)
             .map(|()| Value::Null)

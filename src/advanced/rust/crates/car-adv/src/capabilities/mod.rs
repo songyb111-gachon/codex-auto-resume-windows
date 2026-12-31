@@ -133,6 +133,12 @@ impl Said {
 /// What a hook returns.
 pub type Spoke = Result<Said, Raised>;
 
+/// What a hook that only is told something returns: None where the class has none.
+pub type Told = Option<Result<(), Raised>>;
+
+/// What an errand's run gives back.
+pub type Ran = Result<Value, HookFailed>;
+
 /// What `bind` hands a code: the means to see its own view of the state (`state.Scoped`) whenever it needs it - its
 /// choices, rules and admission rows, and its one write, only while the runtime has it on. Held weakly: a code kept
 /// past its runtime sees nothing.
@@ -284,7 +290,7 @@ pub trait Code: std::any::Any + Send {
 
     // ------------------------------------------------------------------ the optional hooks (`_own`)
     /// `bind(scoped)`: its own view of the state, given once as the code is made.
-    fn bind(&mut self, _binding: Binding) -> Option<Result<(), Raised>> {
+    fn bind(&mut self, _binding: Binding) -> Told {
         None
     }
     /// `rule_for(facts, answer)`: the rule an admission rests on (an int), at P17.
@@ -305,7 +311,7 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `not_taken(record)`: at P7, its answer was not the one taken.
-    fn not_taken(&mut self, _record: &Value) -> Option<Result<(), Raised>> {
+    fn not_taken(&mut self, _record: &Value) -> Told {
         None
     }
     /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick (True only).
@@ -317,12 +323,12 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `words_sent(record)`: a claim that carried its words committed.
-    fn words_sent(&mut self, _record: &Value) -> Option<Result<(), Raised>> {
+    fn words_sent(&mut self, _record: &Value) -> Told {
         None
     }
     /// `moved(record, state)` (v0.6.27 beta, no reference): P14 handed on to a code that answers at P23 - core has moved
     /// `record` to `state` (the Goal try's E5-E8). What it answers is not read and never trips it.
-    fn moved(&mut self, _record: &Value, _state: &str) -> Option<Result<(), Raised>> {
+    fn moved(&mut self, _record: &Value, _state: &str) -> Told {
         None
     }
     /// `taking_back(record)` (v0.6.27 beta, no reference): whether this code's P23 answer is what core is taking
@@ -332,7 +338,7 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `acted_when_told(later)`: at P9, the journal's `acted` line is written when the route says it acted (`told`).
-    fn acted_when_told(&mut self, _told: Box<dyn FnOnce() + Send>) -> Option<Result<(), Raised>> {
+    fn acted_when_told(&mut self, _told: Box<dyn FnOnce() + Send>) -> Told {
         None
     }
     /// `tend(view)`: a run kind's clean-up while it stands off or watched (`runtime.TENDED`).
@@ -411,6 +417,7 @@ pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> 
         }
         "stop_hook_continuation" => stophook::make(paths),
         "compat_report" => report::make(paths),
+        "cloud_continue" => engine::cloud::make(paths),
         // D8 / Q1 (a): the definition stays (hidden, waiting), its code is gone.
         "python_choice" => None,
         _ => None,
@@ -472,6 +479,7 @@ pub const MADE: &[&str] = &[
     "stop_hook_continuation",
     "compat_report",
     "python_choice",
+    "cloud_continue",
 ];
 
 #[cfg(test)]
@@ -487,6 +495,11 @@ mod tests {
             .into_iter()
             .chain(
                 registry::waiting()
+                    .into_iter()
+                    .map(|(definition, _)| definition),
+            )
+            .chain(
+                registry::product_waiting()
                     .into_iter()
                     .map(|(definition, _)| definition),
             )
@@ -519,6 +532,7 @@ fn shipped_codes_can_move_between_threads() {
     is_send::<crate::engine::anchor::WindowAnchor>();
     is_send::<crate::engine::autoswitch::AutoSwitch>();
     is_send::<crate::engine::capacity::CapacityRetry>();
+    is_send::<crate::engine::cloud::CloudContinue>();
     is_send::<crate::engine::chat::CodexChat>();
     is_send::<crate::engine::compact::CompactContinue>();
     is_send::<crate::engine::credits::ResetCredit>();
