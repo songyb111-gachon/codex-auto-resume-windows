@@ -332,12 +332,14 @@ SEND_DEFINERS = {
     "car-adv measure_route_send.rs RouteChannel::send",
 }
 # The plug is asked for its sender (P5) by the dispatch entries alone, once each; the rest are the hook's own delegations:
-# Guarded::sender_question is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and
+# Guarded::sender_question is the plug's guard around the question, AdvancedPlug hands it to its runtime, whose hook asks the
+# armed capability, and
 # measure.rs's TriedPlug is the one-capability plug a measurement hands Engine::dispatch_measurement.
 # The plug's question and the capability's own.
 SENDER_CALLS = {"sender_question", "sender"}
 SENDER_ASKED = DISPATCH_ENTRIES | {
-    "car-policy plug/typed.rs Guarded::sender_question", "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
+    "car-policy plug/typed.rs Guarded::sender_question", "car-adv plug/hooks.rs AdvancedPlug::sender_question",
+    "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
