@@ -48,9 +48,13 @@ pub(super) fn schema(version: &str) -> Result<u8> {
     }
     Ok(2)
 }
-pub(super) fn reads_settings(version: &str) -> Result<bool> {
+/// `version` is `least` or a later one. A version that cannot be read is no version that is known to be.
+fn since(version: &str, least: &str) -> bool {
+    matches!((key(version), key(least)), (Ok(there), Ok(least)) if there >= least)
+}
+pub(super) fn reads_settings(version: &str) -> bool {
     // All versions with the compatibility mark read form 7 or newer.
-    Ok(key(version)? >= key("0.6.17")?)
+    since(version, "0.6.17")
 }
 
 pub(super) fn register(
@@ -64,7 +68,7 @@ pub(super) fn register(
     let role = Role::Setup {
         keep: windows::keep_state(version),
         skip_startup: skip,
-        stopped: !running && key(version)? >= key("0.6.16")?,
+        stopped: !running && since(version, "0.6.16"),
         from: None,
     };
     let code = worker.run(Source::Installed(site.proof), role, out)?;
@@ -146,7 +150,13 @@ impl Run<'_> {
             _ => return Err(Fault::Damaged.into()),
         }
         let version = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
-        let target = schema(version)?;
+        let target = match schema(version) {
+            Ok(form) => form,
+            // Without its number the version is still told by its layout: every one with a core reads this form. What an
+            // older one reads is not known, so the new version stays.
+            Err(_) if !self.legacy => 5,
+            Err(_) => return Ok(false),
+        };
         let form = || -> Result<u8> {
             let (bytes, size) = Records::prefix(self.home, name)?;
             Ok(records::state::Header::read(&bytes, size, false)?.form)

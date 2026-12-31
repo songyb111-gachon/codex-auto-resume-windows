@@ -447,7 +447,7 @@ impl Run<'_> {
             {
                 require(home::can_restart(self.home))?;
                 let old = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
-                require(version(self.home).as_ref() == Some(old))?;
+                require(version(self.home).unwrap_or_default() == *old)?;
                 reader::register(
                     self.site,
                     old,

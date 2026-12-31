@@ -57,3 +57,43 @@ fn a_second_folder_that_is_held_is_undone_before_the_run_ends() {
     later.run_install(&s, ARGS, false).unwrap();
     consistent(&s, false, false);
 }
+
+/// An installation whose version file was lost is repaired. A cut in that repair leaves the same loss behind, and
+/// neither way out of it asks for the file.
+#[test]
+fn a_missing_version_file_stops_no_recovery() {
+    for (event, goes_on) in ["moved", "copied", "replaced", "exit"]
+        .into_iter()
+        .flat_map(|event| [(event, true), (event, false)])
+    {
+        let s = seed(false);
+        fs::remove_file(mapped(&s, "home", MANIFEST)).unwrap();
+        let guard = crate::points::observe(move |action, _| {
+            if action == event {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        scenario(false).run_install(&s, ARGS, false).unwrap_err();
+        drop(guard);
+        let mut case = next(goes_on);
+        let answer = case.run_install(&s, ARGS, false);
+        assert_eq!(
+            answer.is_ok(),
+            goes_on,
+            "{event} {answer:?} {:?}",
+            case.lines
+        );
+        intact(&s, false);
+        if !goes_on {
+            assert!(case.restored, "{event} {:?}", case.lines);
+            assert!(!mapped(&s, "home", MANIFEST).exists(), "{event}");
+            let core = fs::read(mapped(&s, "home", REQUIRED[0])).unwrap();
+            assert_eq!(core, b"old core", "{event}");
+            let mut later = next(true);
+            later.problem = "later";
+            later.run_install(&s, ARGS, false).unwrap();
+        }
+        consistent(&s, false, false);
+    }
+}

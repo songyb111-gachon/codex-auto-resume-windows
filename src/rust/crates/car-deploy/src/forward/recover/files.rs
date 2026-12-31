@@ -178,7 +178,9 @@ impl Run<'_> {
                 && let Some(source) = &self.intent().source
             {
                 let manifest = records::MANIFEST.replacen("app", &old, 1);
-                require(manifest_version(self.home, &manifest).as_ref() == Some(&source.version))?;
+                // One that was missing before is missing still: the record says so with an empty version.
+                let there = manifest_version(self.home, &manifest).unwrap_or_default();
+                require(there == source.version)?;
             }
             if current != "-" {
                 require(
@@ -280,7 +282,7 @@ impl Run<'_> {
         }
         let src = self.intent().source.as_ref().ok_or(Fault::Damaged)?;
         if self.from().is_none()
-            && (src.edition != Edition::Advanced || reader::reads_settings(&src.version)?)
+            && (src.edition != Edition::Advanced || reader::reads_settings(&src.version))
         {
             return Ok(());
         }
