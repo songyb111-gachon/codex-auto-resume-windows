@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use car_adv::capabilities::anycode::Asked;
+use car_adv::capabilities::anycode::{Asked, spoken};
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::usage::UsageMeter;
 use car_adv_codex::codex::headless;
@@ -347,7 +347,7 @@ fn meter_call(name: &str, line: &Value) -> Result<Value, Fault> {
         }
         "running" => with_meter(session, |meter| Value::Bool(meter.running_now())),
         // P8: DEFER, or the errand (kept here by number; `errand.run` runs it)
-        "tick" => match with_meter(session, |meter| meter.tick(&NoView))? {
+        "tick" => match with_meter(session, |meter| spoken(meter.tick(&NoView)))? {
             Ok(Said::Defer) => Ok(one("defer", Value::Bool(true))),
             Ok(Said::Errand(errand)) => {
                 let number = ERRANDS.with(|errands| {
@@ -1030,7 +1030,7 @@ fn runcode_call(name: &str, line: &Value) -> Result<Value, Fault> {
             let Some(mut code) = taken else {
                 return Err(Fault::class("RuntimeError"));
             };
-            let found = code.tick(&NoView);
+            let found = spoken(code.tick(&NoView));
             RUNCODES.with(|codes| codes.borrow_mut().insert(session, code));
             match found {
                 Ok(Said::Errand(errand)) => {

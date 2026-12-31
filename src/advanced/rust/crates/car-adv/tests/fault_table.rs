@@ -2,7 +2,7 @@
 //! cover absent and foreign loans and private bookkeeping. The arming tests cover scripted
 //! port failures. Here real state writes meet the public runtime and guarded claim boundaries.
 
-use car_adv::capabilities::{Code, Said, Spoke};
+use car_adv::capabilities::{Code, Reply};
 use car_adv::plug::AdvancedPlug;
 use car_adv::runtime::{Options, Raise, claim::with_replaced_claim};
 use car_adv_machine::raised::{CapabilityFault, Raised, RuntimeFault};
@@ -21,7 +21,9 @@ use car_adv_store::{
 };
 use car_machine::json::{Map, Value, from_str};
 use car_machine::lax::{DatabaseCause, Fault as Diagnostic, FaultContext};
-use car_policy::plug::{Alternative, Answer, Guarded, Ledger, Point};
+use car_policy::plug::{
+    Alternative, Answer, Guarded, Ledger, PartitionQuestion, Point, WorkerCount,
+};
 use rusqlite::Connection;
 use std::cell::RefCell;
 use std::error::Error as _;
@@ -144,8 +146,8 @@ impl Drop for Home {
 }
 struct Two;
 impl Code for Two {
-    fn partition(&mut self, _: &Value) -> Spoke {
-        Ok(Said::Value(2_i64.into()))
+    fn partition(&mut self, _: PartitionQuestion<'_>) -> Reply<WorkerCount> {
+        Ok(WorkerCount::new(2).map_or(Answer::Defer, Answer::Is))
     }
 }
 fn fixture(name: &str) -> (Home, AdvancedPlug) {

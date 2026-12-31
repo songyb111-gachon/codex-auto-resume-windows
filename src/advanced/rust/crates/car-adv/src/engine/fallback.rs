@@ -18,7 +18,7 @@ use car_policy::plug::{Answer, Errand, Guards, HookFailed, UnloadedQuestion, Vie
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::{FALLBACK, Owe};
 use crate::state::sql::{self, Row};
 use crate::vocabulary::OptionKey;
@@ -184,7 +184,7 @@ impl Code for ModelFallback {
 
     /// P8: the run kinds' one path, a model put back cleared from the debt, one Codex would not put back journalled;
     /// then, while a debt is left and no run is live, the errand that puts it back.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         let mut told = |scoped: &crate::state::scoped::Scoped<'_>,
                         ended: &crate::codex::headless::Ended|
@@ -210,10 +210,10 @@ impl Code for ModelFallback {
             Some(&mut told),
         );
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if self.world.follows.live().is_some() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let tried = self
             .tried
@@ -249,9 +249,9 @@ impl Code for ModelFallback {
             );
         }
         let Some(row) = owed.into_iter().next() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(Restore {
+        Ok(Answer::Is(Box::new(Restore {
             binding: rebind(binding),
             world: self.world.clone(),
             tried: self.tried.clone(),
@@ -260,7 +260,7 @@ impl Code for ModelFallback {
     }
 
     /// Turned off or watched, a model still owed back is put back all the same (`tend = tick`).
-    fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.tick(view))
     }
 }

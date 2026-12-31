@@ -13,13 +13,15 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
-use car_machine::json::Value;
-use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
+use car_machine::json::{Str, Value};
+use car_policy::plug::{
+    Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
+};
 
 use super::credits::Opener;
 use super::resetwatch::{self, Failed, Family, Resets, Row, TOL, Watch, num};
 use super::usage::{Bound, cell, is_time, is_word};
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::credits;
 use crate::codex::session::Channel;
 
@@ -406,9 +408,9 @@ impl Inner {
         }
     }
 
-    fn records(&self, view: &dyn View) -> Spoke {
+    fn records(&self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let rows = self.watch(&handle).by_time()?;
         let now = handle.now();
@@ -484,14 +486,14 @@ impl Inner {
         }
         found.extend(waiting);
         if found.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(Answer::Is(RecordCandidates::new(found)))
     }
 
-    fn watched_due(&self, view: &dyn View) -> Spoke {
+    fn watched_due(&self, view: &dyn View) -> Result<Vec<Str>, Raised> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Value(Value::Array(Vec::new())));
+            return Ok(Vec::new());
         };
         let now = handle.now();
         let mut rows: Vec<(Family, Row)> = Vec::new();
@@ -527,10 +529,10 @@ impl Inner {
                 let Value::Int(id) = id else {
                     return Err(Raised::new("TypeError"));
                 };
-                found.push(Value::from(format!("rule:{id}")));
+                found.push(format!("rule:{id}").into());
             }
         }
-        Ok(Said::Value(Value::Array(found)))
+        Ok(found)
     }
 
     fn gate(&self, q: GateQuestion<'_>) -> Reply<GateDecision> {
@@ -587,29 +589,29 @@ impl Code for ResetMessage {
     }
 
     /// P8: an errand while a rule of this capability waits.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         {
             let inner = self.lock();
             let Some(handle) = inner.resets() else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             match handle.reset_rules(Some(CAPABILITY), &Value::Bool(true)) {
                 Ok(found) if !found.is_empty() => {}
-                _ => return Ok(Said::Defer),
+                _ => return Ok(Answer::Defer),
             }
         }
-        Ok(Said::Errand(Box::new(MessageErrand {
+        Ok(Answer::Is(Box::new(MessageErrand {
             inner: self.inner.clone(),
         })))
     }
 
     /// P2: the windows closed by time first, then every message due, with its words, and every one in flight.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         self.lock().records(view)
     }
 
     /// While watched: the id of each message whose reset has come by the windows as last stored, or that is due.
-    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn watched_due(&mut self, view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
         Some(self.lock().watched_due(view))
     }
 

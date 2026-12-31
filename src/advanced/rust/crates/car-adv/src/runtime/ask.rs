@@ -1,6 +1,8 @@
 //! `Runtime.ask` and what it calls (`runtime.py`): the answer at one point - an armed capability's, or NULL's.
 
 mod admission;
+#[path = "../../tests/proxy/listed.rs"]
+#[cfg(feature = "proxy-test")]
 mod listed;
 pub(crate) mod question;
 mod questions;
@@ -17,11 +19,10 @@ use super::{
     Acted, KNOWN_FAILURE, Py, Raise, Runtime, SUBMISSION_UNKNOWN, caught, field, journal_word,
     key_of, number, object, said_in, sending, vouched_by,
 };
-use crate::capabilities::{Carried, Raised, Said};
+use crate::capabilities::{Carried, Raised};
 use crate::registry::CapabilityDef;
 use crate::state::sql::Row;
 use crate::vocabulary::{ArmingState, ArmingWarning, JournalCode};
-use listed::Listed;
 use question::{Answered, Question, TakenParts};
 
 /// `RESTRICTIONS`.
@@ -102,14 +103,6 @@ impl<'a> Admission<'a> {
 }
 
 impl Runtime {
-    /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
-    pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
-        Ok(match self.asked(&Listed { point, args })? {
-            Answer::Is(said) => said,
-            Answer::Defer => Said::Defer,
-        })
-    }
-
     /// The answer to `q`: of the capabilities at its point in the registry's order, a restriction from the first that
     /// gives one, else the first answer core would take.
     pub(crate) fn asked<Q: Question>(&self, q: &Q) -> Py<Answer<Q::Answer>> {

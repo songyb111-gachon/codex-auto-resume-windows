@@ -28,7 +28,7 @@ use car_policy::plug::{
 mod times;
 use times::{set_number, still_wanted};
 
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
 use crate::codex::swap::{self, World};
@@ -827,14 +827,14 @@ impl Code for AutoSwitch {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = self.binding.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(now) = self.due(&binding) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(LookErrand {
+        Ok(Answer::Is(Box::new(LookErrand {
             inner: Arc::clone(&self.inner),
             binding,
             now,
@@ -851,18 +851,18 @@ impl Code for AutoSwitch {
             .unwrap_or(Ok(Answer::Defer))
     }
 
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         let Some(binding) = self.binding.clone() else {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         };
         if self.due(&binding).is_none() {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         }
         let pending = matches!(intent_of(&lock(&self.inner)), Ok(Value::Object(_)));
         if !pending {
-            return Some(Ok(Said::Defer));
+            return Some(Ok(Answer::Defer));
         }
-        Some(Ok(Said::Errand(Box::new(SettleErrand {
+        Some(Ok(Answer::Is(Box::new(SettleErrand {
             inner: Arc::clone(&self.inner),
             binding,
         }))))

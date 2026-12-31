@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
 
 use super::continued::{answer_key, words_pass};
 use super::resetwatch::{self, Family, Resets, Row, num};
@@ -25,7 +25,7 @@ use super::usage::{
     AFTER_RESET_KEY, Bound, PauseCore, Source, TurnSeen, World, cell, codex_home, continue_after,
     enabled_latest, first_window, is_time, is_word, meter_rows, reset_since, source_of,
 };
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::ipc::Gate;
 use crate::control::meter::WRAP_UP;
 use crate::runtime::AsText;
@@ -931,12 +931,12 @@ impl Code for UsageStop {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let due = self.lock().tick_errand(view);
         let Some((targets, window)) = due else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        Ok(Said::Errand(Box::new(StopErrand {
+        Ok(Answer::Is(Box::new(StopErrand {
             inner: self.inner.clone(),
             targets,
             window,

@@ -17,12 +17,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use car_adv::capabilities::{Raised, Said, Spoke};
+use car_adv::capabilities::{Raised, Reply};
 use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
 use car_adv::engine::updatecheck::{self, IdleUpdateCheck};
 use car_adv::engine::wake::{Timer, WakeForReset};
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, HookFailed, ReadFailed, View};
+use car_policy::plug::{Answer, Errand, HookFailed, ReadFailed, View};
 
 use common::{Case, Script, lock};
 
@@ -70,9 +70,9 @@ impl View for Quiet {
 }
 
 /// The errand a tick answered, or None for anything else.
-fn errand_of(spoke: Spoke) -> Option<Box<dyn Errand>> {
-    match spoke {
-        Ok(Said::Errand(errand)) => Some(errand),
+fn errand_of(reply: Reply<Box<dyn Errand>>) -> Option<Box<dyn Errand>> {
+    match reply {
+        Ok(Answer::Is(errand)) => Some(errand),
         _ => None,
     }
 }

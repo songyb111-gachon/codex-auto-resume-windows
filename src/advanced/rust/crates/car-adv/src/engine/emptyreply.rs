@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::lineage::Child;
 use crate::codex::turns::Turn;
 use crate::engine::continued::{
@@ -284,9 +284,9 @@ pub(crate) fn widened(scoped: &Scoped<'_>) -> bool {
 }
 
 /// P2 of every continuation capability: each of its continuations waiting, with its words, or DEFER.
-pub(crate) fn waiting_records(binding: Option<&Binding>) -> Spoke {
+pub(crate) fn waiting_records(binding: Option<&Binding>) -> Reply<RecordCandidates> {
     let Some(binding) = binding else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let found = binding.with(|scoped| {
         let rows = Continuations { scoped }.mine().ok()?;
@@ -298,8 +298,8 @@ pub(crate) fn waiting_records(binding: Option<&Binding>) -> Spoke {
         Some(records)
     });
     Ok(match found.flatten() {
-        Some(records) if !records.is_empty() => Said::Value(Value::Array(records)),
-        _ => Said::Defer,
+        Some(records) if !records.is_empty() => Answer::Is(RecordCandidates::new(records)),
+        _ => Answer::Defer,
     })
 }
 
@@ -586,12 +586,12 @@ impl Code for EmptyResponse {
     }
 
     /// P8: the look, at most once a minute.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let Some(now) = binding.with(|scoped| scoped.now()) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let looked = self
             .memory
@@ -599,9 +599,9 @@ impl Code for EmptyResponse {
             .unwrap_or_else(PoisonError::into_inner)
             .looked;
         if !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             memory: self.memory.clone(),
@@ -609,7 +609,7 @@ impl Code for EmptyResponse {
     }
 
     /// P2: every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         waiting_records(self.binding.as_ref())
     }
 }

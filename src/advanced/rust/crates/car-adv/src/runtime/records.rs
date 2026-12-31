@@ -4,13 +4,11 @@ use std::collections::BTreeSet;
 
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
-use car_machine::lax::FaultKind;
 use car_policy::plug::hands::RECORDS_LIMIT;
 use car_policy::plug::{Answer, Point, RecordCandidates, RecordQuery, View};
 
 use super::ask::question::Question;
-use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
-use crate::capabilities::Said;
+use super::{HookResult, Runtime, caught, field, key_value, number};
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::kept::Kept;
@@ -216,9 +214,8 @@ impl Runtime {
                 }
             };
             let found = match answer {
-                Said::Value(value) => value.into_array().ok(),
-                Said::Tuple(found) => Some(found),
-                _ => None,
+                Answer::Is(found) => Some(found.into_values()),
+                Answer::Defer => None,
             };
             if definition.id == CHAT {
                 let ids = found.iter().flatten();
@@ -303,45 +300,21 @@ impl Runtime {
             Ok(Some(Err(_))) => return Ok(()), // a watched one's look costs nothing, and trips nothing
             Ok(Some(Ok(keys))) => keys,
         };
-        // `for key in keys or ()`: a false answer is none; one that is not iterable raises out of P2.
-        let keys: Vec<Value> = if !keys.truthy() {
-            Vec::new()
-        } else {
-            let items = match keys {
-                Said::Tuple(items) | Said::Set(items) => Some(items),
-                Said::Value(value) => match value.into_array() {
-                    Ok(items) => Some(items),
-                    Err(value) => match &value {
-                        Value::Object(map) => {
-                            Some(map.keys().map(|key| Value::Str(key.clone())).collect())
-                        }
-                        Value::Str(text) => Some(
-                            text.as_str()
-                                .unwrap_or_default()
-                                .chars()
-                                .map(|each| Value::Str(each.to_string().into()))
-                                .collect(),
-                        ),
-                        _ => None,
-                    },
-                },
-                _ => None,
-            };
-            items.ok_or(HookFault::of(FaultKind::WrongKind))?
-        };
+        #[cfg(feature = "proxy-test")]
+        if crate::capabilities::anycode::keys_were_no_list() {
+            return Err(super::HookFault::of(car_machine::lax::FaultKind::WrongKind));
+        }
         for key in keys {
-            if let Value::Str(_) = key {
-                let mut record = car_machine::json::Map::new();
-                record.insert("interruption_id".into(), key);
-                let record = Value::Object(record);
-                self.once(
-                    JournalCode::WouldHave,
-                    definition,
-                    Point::Records,
-                    Point::Records.as_str(),
-                    Some(&record),
-                )?;
-            }
+            let mut record = car_machine::json::Map::new();
+            record.insert("interruption_id".into(), Value::Str(key));
+            let record = Value::Object(record);
+            self.once(
+                JournalCode::WouldHave,
+                definition,
+                Point::Records,
+                Point::Records.as_str(),
+                Some(&record),
+            )?;
         }
         Ok(())
     }
@@ -391,7 +364,7 @@ impl Runtime {
         {
             return Ok(None);
         }
-        // `if not code.images_of(record.as_value())`: inside the reference's try, so a raise - or no code - is None.
+        // A code that raises here, or that could not be made, is one without pictures.
         match self.call_own(definition, |code| code.pictured(record)) {
             Ok(Some(Ok(true))) => {}
             _ => return Ok(None),

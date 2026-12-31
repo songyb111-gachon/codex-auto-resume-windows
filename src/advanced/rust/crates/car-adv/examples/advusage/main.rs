@@ -548,12 +548,9 @@ fn main() {
                 let arg = |at: usize| args.get(at).cloned().unwrap_or(Value::Null);
                 let mut errand = None;
                 let answer = match hook.as_str().unwrap_or_default() {
-                    "tick" => said(code.code().tick(&view), &mut errand),
-                    "records" => said(code.code().records(&view), &mut errand),
-                    "gate" => said(
-                        Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)),
-                        &mut errand,
-                    ),
+                    "tick" => said(Asked(code.code()).tick(&view), &mut errand),
+                    "records" => said(Asked(code.code()).records(&view), &mut errand),
+                    "gate" => said(Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)), &mut errand),
                     "schedule" => said(Asked(code.code()).schedule(&arg(0), &arg(1)), &mut errand),
                     "admission" => said(Asked(code.code()).admission(&arg(0)), &mut errand),
                     "holds" => match Asked(code.code()).holds(&arg(0)) {
@@ -566,7 +563,7 @@ fn main() {
                         Some(Ok(())) => ok(Value::Null),
                         Some(Err(raised)) => raised_of(&raised),
                     },
-                    "watched_due" => match code.code().watched_due(&view) {
+                    "watched_due" => match Asked(code.code()).watched_due(&view) {
                         None => object([("raised", Value::from("AttributeError"))]),
                         Some(found) => said(found, &mut errand),
                     },

@@ -54,8 +54,8 @@ pub fn inner_call(capability: &str, hook: &str) -> Result<Value, String> {
     // SAFETY: see `Hooked::asked` - both are alive and borrowed for the ask this request is made inside.
     let (code, view) = unsafe { (&mut *code, &*view) };
     let said = match hook {
-        "tick" => code.tick(view),
-        "records" => code.records(view),
+        "tick" => Asked(code).tick(view),
+        "records" => Asked(code).records(view),
         _ => return Err("AttributeError".to_owned()),
     }
     .map_err(|raised| raised.class)?;
@@ -379,7 +379,7 @@ impl AnyCode for Hooked {
         if self.function("records") {
             return self.asked("records", view, Wants::Value);
         }
-        self.spoke("records", |code| code.records(view))
+        self.spoke("records", |code| Asked(code).records(view))
     }
     fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
         self.spoke_with("gate", &[name, record, facts], |code| {
@@ -387,9 +387,7 @@ impl AnyCode for Hooked {
         })
     }
     fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.spoke_with("text", &[record, text], |code| {
-            Asked(code).text(record, text)
-        })
+        self.spoke_with("text", &[record, text], |code| Asked(code).text(record, text))
     }
     fn sender(&mut self, record: &Value) -> Spoke {
         // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs);
@@ -411,17 +409,13 @@ impl AnyCode for Hooked {
         if self.function("tick") {
             return self.asked("tick", view, Wants::Errand);
         }
-        self.spoke("tick", |code| code.tick(view))
+        self.spoke("tick", |code| Asked(code).tick(view))
     }
     fn start_route(&mut self, request: &Value) -> Spoke {
-        self.spoke_with("start_route", &[request], |code| {
-            Asked(code).start_route(request)
-        })
+        self.spoke_with("start_route", &[request], |code| Asked(code).start_route(request))
     }
     fn partition(&mut self, records: &Value) -> Spoke {
-        self.spoke_with("partition", &[records], |code| {
-            Asked(code).partition(records)
-        })
+        self.spoke_with("partition", &[records], |code| Asked(code).partition(records))
     }
     fn supervise(&mut self, facts: &Value) -> Spoke {
         self.spoke_with("supervise", &[facts], |code| Asked(code).supervise(facts))
@@ -433,15 +427,13 @@ impl AnyCode for Hooked {
         self.spoke_with("unloaded", &[record], |code| Asked(code).unloaded(record))
     }
     fn admission(&mut self, failure: &Value) -> Spoke {
-        self.spoke_with("admission", &[failure], |code| {
-            Asked(code).admission(failure)
-        })
+        self.spoke_with("admission", &[failure], |code| Asked(code).admission(failure))
     }
     fn sessions(&mut self) -> Spoke {
-        self.spoke("sessions", |code| code.sessions())
+        self.spoke("sessions", |code| Asked(code).sessions())
     }
     fn eligibility(&mut self) -> Spoke {
-        self.spoke("eligibility", |code| code.eligibility())
+        self.spoke("eligibility", |code| Asked(code).eligibility())
     }
     fn notice(&mut self, facts: &Value) -> Spoke {
         self.spoke_with("notice", &[facts], |code| Asked(code).notice(facts))
@@ -450,7 +442,7 @@ impl AnyCode for Hooked {
         self.spoke_with("power", &[facts], |code| Asked(code).power(facts))
     }
     fn resident(&mut self, view: &dyn View) -> Spoke {
-        self.spoke("resident", |code| code.resident(view))
+        self.spoke("resident", |code| Asked(code).resident(view))
     }
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
         self.own("bind", |code| code.bind(binding))
@@ -476,7 +468,7 @@ impl AnyCode for Hooked {
         self.own("holds", |code| Asked(code).holds(record))
     }
     fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
-        self.own("watched_due", |code| code.watched_due(view))
+        self.own("watched_due", |code| Asked(code).watched_due(view))
     }
     fn words_sent(&mut self, record: &Value) -> Option<Result<(), Raised>> {
         self.own("words_sent", |code| Asked(code).words_sent(record))
@@ -485,7 +477,7 @@ impl AnyCode for Hooked {
         self.own("acted_when_told", |code| code.acted_when_told(told))
     }
     fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
-        self.own("tend", |code| code.tend(view))
+        self.own("tend", |code| Asked(code).tend(view))
     }
     fn images_of(&mut self, record: &Value) -> Option<Spoke> {
         self.own("images_of", |code| Asked(code).images_of(record))

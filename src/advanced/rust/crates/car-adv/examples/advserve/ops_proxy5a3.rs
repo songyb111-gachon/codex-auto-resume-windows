@@ -190,7 +190,7 @@ pub fn code_call(
         // Integration 15 part 2: codex_chat's P5 sender too (test_advanced_chat RecoveryTests)
         "sender" => Some(Asked(code).sender(&first).map_err(raised)),
         _ if chat => None,
-        "watched_due" => Some(match code.watched_due(view) {
+        "watched_due" => Some(match Asked(code).watched_due(view) {
             Some(found) => found.map_err(raised),
             None => Err(Fault::new("AttributeError", "watched_due")),
         }),

@@ -433,7 +433,8 @@ fn rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on() {
 /// time on (before it, DEFER as ever), or the check 30 s on never reads the lagging window and the try stays in flight.
 #[test]
 fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
-    use car_adv::capabilities::{Code, Said};
+    use car_adv::capabilities::Code;
+    use car_policy::plug::Answer;
 
     let home = home("rt1-tick");
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
@@ -455,11 +456,11 @@ fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
     let view = world::ScriptView(&shared);
     home.at(LOOKS[2] + SECOND - 1.0);
     assert!(
-        matches!(code.tick(&view), Ok(Said::Defer)),
+        matches!(code.tick(&view), Ok(Answer::Defer)),
         "not due yet: no errand"
     );
     home.at(LOOKS[2] + SECOND);
-    let Ok(Said::Errand(errand)) = code.tick(&view) else {
+    let Ok(Answer::Is(errand)) = code.tick(&view) else {
         panic!("a second reading owed and due: the tick hands an errand");
     };
     let mut guards = shared.guards();
@@ -471,7 +472,7 @@ fn rt1_the_watchers_tick_reaches_a_second_reading_owed_once_it_is_due() {
     );
     home.at(LOOKS[2] + SECOND + 60.0);
     assert!(
-        matches!(code.tick(&view), Ok(Said::Defer)),
+        matches!(code.tick(&view), Ok(Answer::Defer)),
         "nothing owed any more: DEFER as v0.6.26"
     );
 }

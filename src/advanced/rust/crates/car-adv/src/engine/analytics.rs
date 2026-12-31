@@ -24,11 +24,11 @@ use std::sync::{Arc, Mutex};
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::localproof::LocalProof;
 use super::supervise::{Bound, lock, raised, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::tokens;
 use crate::control::analytics::rules::{MTOK, ROUTE, watched};
 use crate::proof::{Outcome, Record, Standing};
@@ -208,9 +208,9 @@ impl UsageAnalytics {
     }
 
     /// P8: the errand, at most every INGEST_EVERY (by its own memory and its stamp); DEFER otherwise.
-    pub fn ticked(&self) -> Spoke {
+    pub fn ticked(&self) -> Reply<Box<dyn Errand>> {
         let Some(bound) = lock(&self.inner.bound).clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let looked = *lock(&self.inner.looked);
         let due = bound.with(|scoped| -> Result<bool, ()> {
@@ -234,8 +234,8 @@ impl UsageAnalytics {
             Ok(true)
         });
         match due {
-            Some(Ok(true)) => Ok(Said::Errand(Box::new(AnalyticsErrand(self.clone())))),
-            _ => Ok(Said::Defer),
+            Some(Ok(true)) => Ok(Answer::Is(Box::new(AnalyticsErrand(self.clone())))),
+            _ => Ok(Answer::Defer),
         }
     }
 
@@ -437,7 +437,7 @@ impl Code for UsageAnalytics {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked()
     }
 }

@@ -19,7 +19,7 @@ use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::{Answer, Errand, Guards, NoticeFacts, View};
 
-use crate::capabilities::{Binding, Code, Raised, Ran, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::control::courier::events;
 use crate::courier::outbox;
 use crate::courier::scoped::CourierScoped;
@@ -310,12 +310,12 @@ impl Code for PushNotices {
     /// P8: the courier started where a row of the outbox waits (at most once a minute); at the first, a row for how the
     /// watcher before this one ended. Keep the previous heartbeat across a failed
     /// read or write. By the next tick the current watcher may have replaced it.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         if let Some(before) = self.before.take() {
             self.pending_end = before(&self.paths);
         }
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let mut settled = false;
         let found = binding.with(|scoped| {
@@ -332,12 +332,12 @@ impl Code for PushNotices {
             self.pending_end = None;
         }
         Ok(match found.flatten() {
-            Some(now) => Said::Errand(Box::new(StartErrand {
+            Some(now) => Answer::Is(Box::new(StartErrand {
                 paths: self.paths.clone(),
                 now,
                 launch: self.launch.clone(),
             })),
-            None => Said::Defer,
+            None => Answer::Defer,
         })
     }
 }

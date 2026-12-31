@@ -26,14 +26,14 @@ use car_machine::domain::ids;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Str, Value};
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Answer, Errand, Guards, HookFailed, TextQuestion, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, TextQuestion, View};
 
 use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, part, rebind, waiting_records,
     widened, withdraw_not_own,
 };
 use super::narrowlook::{Narrowing, Unsettled};
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke, Told};
+use crate::capabilities::{Binding, Code, Raised, Reply, Told};
 use crate::codex::lineage::Child;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
@@ -467,9 +467,9 @@ impl Code for SubagentParent {
 
     /// P8 (5b): the look, at most once a minute, once MS passed - or, made with a Narrowing (seat nt-a), where MS is
     /// unsettled for the Codex in force and the route is wide there (self-checked: always).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             (
@@ -478,10 +478,10 @@ impl Code for SubagentParent {
             )
         });
         let Some((passed, now)) = found else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if !passed && self.narrowing.is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let looked = self
             .memory
@@ -489,17 +489,17 @@ impl Code for SubagentParent {
             .unwrap_or_else(PoisonError::into_inner)
             .looked;
         if !due(looked, now, LOOK_EVERY) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         // Seat nt-a: asked only when a look is due, so the view and the table are read at most once a minute.
         let checked = match (&self.narrowing, passed) {
             (Some(narrowing), false) => match narrowing.unsettled(Route::SubagentFollowUp, now) {
                 Some(unsettled) if unsettled.decision.wide => Some((narrowing.clone(), unsettled)),
-                _ => return Ok(Said::Defer),
+                _ => return Ok(Answer::Defer),
             },
             _ => None,
         };
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             binding: rebind(binding),
             world: self.world.clone(),
             memory: self.memory.clone(),
@@ -508,7 +508,7 @@ impl Code for SubagentParent {
     }
 
     /// P2 (5b): every continuation of this capability waiting, with its words.
-    fn records(&mut self, _view: &dyn View) -> Spoke {
+    fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         waiting_records(self.binding.as_ref())
     }
 }

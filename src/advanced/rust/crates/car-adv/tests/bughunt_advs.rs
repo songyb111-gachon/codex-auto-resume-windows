@@ -2162,10 +2162,10 @@ impl Watcher {
         Watcher { code, started }
     }
     fn tick(&mut self) {
-        use car_adv::capabilities::{Code, Said};
+        use car_adv::capabilities::Code;
         struct Nothing;
         impl car_policy::plug::View for Nothing {}
-        if let Ok(Said::Errand(errand)) = self.code.tick(&Nothing) {
+        if let Ok(car_policy::plug::Answer::Is(errand)) = self.code.tick(&Nothing) {
             errand.run(&Nothing, &mut |_| Ok(Value::Null)).unwrap();
         }
     }

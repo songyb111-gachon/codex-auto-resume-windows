@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Answer, GateDecision, GateQuestion, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, View};
 
-use super::{Binding, Code, Raised, Reply, Said, Spoke};
+use super::{Binding, Code, Raised, Reply};
 use crate::engine::hookclaims::blocked_at;
 use crate::state::seam::hooks::HOLD_SECONDS;
 
@@ -67,10 +67,10 @@ impl Code for StopHook {
     }
 
     /// P8, asked only while the capability is on: its declaration stands in our plugin copies. Nothing to run.
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let home = (self.home_of)(&self.paths);
         crate::control::hookplugin::follow_real(&self.paths, home.as_deref(), true);
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 

@@ -19,10 +19,10 @@ use car_config::Paths;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states as states;
 use car_policy::classify::gates::{PASS, UNKNOWN, WAIT, decode_gates};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::emptyreply::{rebind, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{
@@ -434,9 +434,9 @@ impl Code for OpenTarget {
     }
 
     /// P8: the errand, where there is an open to settle or a candidate.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let wanted = binding.with(|scoped| {
             let options = scoped.options().ok()?;
@@ -448,9 +448,9 @@ impl Code for OpenTarget {
             )
         });
         if wanted.flatten() != Some(true) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(Look {
+        Ok(Answer::Is(Box::new(Look {
             paths: self.paths.clone(),
             binding: rebind(binding),
             world: self.world.clone(),

@@ -1,28 +1,18 @@
-//! A point asked with its arguments in a list, answered with [`Said`]: the points whose own types are not in use yet,
-//! and every point for a script that asks with anything.
+//! A point asked with its arguments in a list, answered with [`Said`] (test seam): every point for a script that asks
+//! with anything, as the reference's `ask(point, *arguments)` does.
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{NULL, Value};
 use car_policy::plug::answers::QueuedRoute;
-use car_policy::plug::{Alternative, Answer, Channel, Point, alternatives};
+use car_policy::plug::{Alternative, Answer, Channel, Point, WorkerCount, alternatives};
 
 use super::question::{Answered, Question, TakenParts};
 use super::{QUEUED, Runtime};
 use crate::arming::States;
-use crate::capabilities::{Code, Raised, Reply, Said, Spoke, Told};
+use crate::capabilities::anycode::{Asked, sends_again};
+use crate::capabilities::{Code, Raised, Reply, Said, Told};
 use crate::registry::sending;
-use crate::runtime::{HookResult, field};
-
-/// The hook of `point`, called with the point's arguments.
-#[cfg(feature = "proxy-test")]
-pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke {
-    crate::capabilities::anycode::Asked(code).hook(point, args)
-}
-
-/// The hook of `point`, called with the point's arguments: the points that have a loop of their own.
-#[cfg(not(feature = "proxy-test"))]
-pub(crate) fn hook(_code: &mut dyn Code, _point: Point, _args: &[&Value]) -> Spoke {
-    Err(Raised::missing())
-}
+use crate::runtime::{HookResult, Py, field};
 
 impl Answered for Said {
     fn text(&self) -> Option<&str> {
@@ -66,7 +56,7 @@ impl Question for Listed<'_> {
     }
 
     fn put(&self, code: &mut dyn Code) -> Reply<Said> {
-        Ok(match hook(code, self.point, self.args)? {
+        Ok(match Asked(code).hook(self.point, self.args)? {
             Said::Defer => Answer::Defer,
             said => Answer::Is(said),
         })
@@ -118,8 +108,7 @@ impl Question for Listed<'_> {
     }
 
     fn again(&self, runtime: &Runtime, states: &States) -> HookResult<Option<Answer<Said>>> {
-        #[cfg(feature = "proxy-test")]
-        if let Some(replaced) = crate::capabilities::anycode::sends_again() {
+        if let Some(replaced) = sends_again() {
             return Ok(replaced(self.subject(), states)?.map(Answer::Is));
         }
         Ok(runtime
@@ -127,29 +116,61 @@ impl Question for Listed<'_> {
             .then(|| Said::of(Alternative::Resend)))
     }
 
-    #[cfg(feature = "proxy-test")]
     fn taken(&self, code: &mut dyn Code, said: &Said) -> Option<Result<TakenParts, Raised>> {
         let word = said.to_value().unwrap_or(Value::Null);
-        let kept = crate::capabilities::anycode::Asked(code).taken(self.point, &word, self.args)?;
+        let kept = Asked(code).taken(self.point, &word, self.args)?;
         Some(kept.map(|kept| TakenParts {
             code: field(&kept, "code").clone(),
             sample: field(&kept, "sample").clone(),
         }))
     }
 
-    #[cfg(feature = "proxy-test")]
     fn not_taken(&self, code: &mut dyn Code) -> Told {
-        crate::capabilities::anycode::Asked(code).not_taken(self.subject())
+        Asked(code).not_taken(self.subject())
     }
 
-    #[cfg(feature = "proxy-test")]
     fn rule(&self, code: &mut dyn Code, said: &Said) -> Option<Result<Value, Raised>> {
-        crate::capabilities::anycode::Asked(code)
-            .rule_for(self.subject(), &said.to_value().unwrap_or(Value::Null))
+        Asked(code).rule_for(self.subject(), &said.to_value().unwrap_or(Value::Null))
     }
 }
 
 impl Runtime {
+    /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
+    pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
+        Ok(match self.asked(&Listed { point, args })? {
+            Answer::Is(said) => said,
+            Answer::Defer => Said::Defer,
+        })
+    }
+
+    /// `partition(records)` asked with anything.
+    pub fn partition(&self, records: &Value) -> Py<Option<Value>> {
+        let Value::Array(items) = records else {
+            return Ok(None);
+        };
+        let rows: Vec<RecordRef<'_>> = items.iter().filter_map(RecordRef::from_value).collect();
+        let count = self.worker_count(&rows, &|code| {
+            let said = Asked(code).partition(records)?;
+            Ok(said
+                .as_value()
+                .and_then(WorkerCount::checked)
+                .map_or(Answer::Defer, Answer::Is))
+        })?;
+        Ok(count.map(Into::into))
+    }
+
+    /// `eligibility()`'s words.
+    pub fn eligibility(&self) -> HookResult<Option<Vec<String>>> {
+        let words = self.widenings()?;
+        Ok(words.map(|words| words.iter().map(|word| word.as_str().to_owned()).collect()))
+    }
+
+    /// `sessions()`'s words.
+    pub fn sessions(&self) -> HookResult<Option<Vec<String>>> {
+        let words = self.session_kinds()?;
+        Ok(words.map(|words| words.iter().map(|word| word.as_str().to_owned()).collect()))
+    }
+
     /// `start_route(request)` asked with anything.
     pub fn start_route(&self, request: &Value) -> HookResult<Said> {
         let point = Point::StartRoute;

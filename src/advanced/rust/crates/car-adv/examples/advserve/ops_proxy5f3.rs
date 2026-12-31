@@ -26,6 +26,7 @@
 
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::steer::{self, SteerWorld};
 use car_adv_codex::codex::ipc::{Gate, GateRaised};
@@ -280,7 +281,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     .code(&capability)
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.try_borrow_mut().expect("already borrowed");
-                match code.tick(&view) {
+                match spoken(code.tick(&view)) {
                     Ok(Said::Errand(errand)) => Ok(Some(errand)),
                     Ok(_) => Ok(None),
                     Err(raised) => Err(Fault::class(&raised.class)),

@@ -9,12 +9,13 @@
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
-    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still, View,
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, RecordCandidates,
+    SenderQuestion, Still, View,
 };
 
 use super::emptyreply::{enabled, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
@@ -212,9 +213,9 @@ impl Code for CodexChat {
     }
 
     /// P2: each conversation's oldest waiting message, and those in flight.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| -> Result<Option<Vec<Value>>, Raised> {
             let handle = scoped.handle();
@@ -250,8 +251,10 @@ impl Code for CodexChat {
         });
         Ok(match found {
             Some(Err(raised)) => return Err(raised),
-            Some(Ok(Some(records))) if !records.is_empty() => Said::Value(Value::Array(records)),
-            _ => Said::Defer,
+            Some(Ok(Some(records))) if !records.is_empty() => {
+                Answer::Is(RecordCandidates::new(records))
+            }
+            _ => Answer::Defer,
         })
     }
 

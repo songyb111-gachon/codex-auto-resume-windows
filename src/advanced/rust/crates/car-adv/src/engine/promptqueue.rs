@@ -7,12 +7,13 @@ use car_config::Paths;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
-    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still, View,
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, RecordCandidates,
+    SenderQuestion, Still, View,
 };
 
 use super::emptyreply::{enabled, thread_key, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::errors::Result as StateResult;
 use crate::state::prompts::{matches_home, same_queue};
 use crate::state::scoped::Scoped;
@@ -640,9 +641,9 @@ impl Code for PromptQueue {
     }
 
     /// P2: each conversation's first prompt still to go, made due and handed with its words where it is due.
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let found = binding.with(|scoped| {
             if !scoped.handle().is_on() {
@@ -661,18 +662,18 @@ impl Code for PromptQueue {
             Some(found)
         });
         Ok(match found.flatten() {
-            Some(records) if !records.is_empty() => Said::Value(Value::Array(records)),
-            _ => Said::Defer,
+            Some(records) if !records.is_empty() => Answer::Is(RecordCandidates::new(records)),
+            _ => Answer::Defer,
         })
     }
 
     /// While watched: the prompt id of each conversation's first prompt still to go that `_first` would make due and
     /// hand now, from the stored rows alone. Err is a raise.
-    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
+    fn watched_due(&mut self, view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
         let Some(binding) = &self.binding else {
-            return Some(Ok(Said::Value(Value::Array(Vec::new()))));
+            return Some(Ok(Vec::new()));
         };
-        let found = binding.with(|scoped| -> Result<Vec<Value>, Raised> {
+        let found = binding.with(|scoped| -> Result<Vec<Str>, Raised> {
             let rows = scoped
                 .state
                 .prompts(&Value::Null, &Value::Null)
@@ -709,7 +710,7 @@ impl Code for PromptQueue {
                     && late::a_day_late(row, queue, late::last(row, due, now), now) != Ok(true)
                     && !self.holds_for_turn(row)
                 {
-                    found.push(word(&format!(
+                    found.push(Str::from(format!(
                         "{}:{}",
                         thread_key(sql::get(row, "prompt_id")),
                         due.trunc() as i64
@@ -718,11 +719,7 @@ impl Code for PromptQueue {
             }
             Ok(found)
         });
-        Some(match found {
-            None => Ok(Said::Value(Value::Array(Vec::new()))),
-            Some(Ok(found)) => Ok(Said::Value(Value::Array(found))),
-            Some(Err(raised)) => Err(raised),
-        })
+        Some(found.unwrap_or(Ok(Vec::new())))
     }
 
     /// P5: the picture channel for an occurrence of a message with pictures; nothing for anything else.

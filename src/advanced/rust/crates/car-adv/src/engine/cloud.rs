@@ -21,7 +21,7 @@ use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
 use super::hookclaims::CORE_FILE;
 use super::supervise::{lock, word};
-use crate::capabilities::{Binding, Code, Ran, Said, Spoke, Told};
+use crate::capabilities::{Binding, Code, Ran, Reply, Told};
 use crate::codex::cloud_exec::{Answer, Seen};
 use crate::codex::cloud_usage::{Hold, observe, scopes};
 use crate::state::cloud::{Armed, Recovery, Stage};
@@ -530,7 +530,7 @@ impl Code for CloudContinue {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let inner = &self.0;
         let due = !inner.stepping.load(SeqCst)
             && inner.state().is_some_and(|(state, now)| {
@@ -541,9 +541,9 @@ impl Code for CloudContinue {
                 !matches!(next, Next::Nothing | Next::Wait { .. })
             });
         Ok(if due {
-            Said::Errand(Box::new(Step(Arc::clone(inner))))
+            car_policy::plug::Answer::Is(Box::new(Step(Arc::clone(inner))))
         } else {
-            Said::Defer
+            car_policy::plug::Answer::Defer
         })
     }
 }

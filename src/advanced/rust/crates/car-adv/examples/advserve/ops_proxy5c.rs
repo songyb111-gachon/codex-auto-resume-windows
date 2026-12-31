@@ -1224,7 +1224,10 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
         }
         "tend" => {
             let found = switch.code.borrow_mut().tend(&view);
-            spoke(found.unwrap_or(Ok(car_adv::capabilities::Said::Defer)))
+            spoke(found.map_or(
+                Ok(car_adv::capabilities::Said::Defer),
+                car_adv::capabilities::anycode::spoken,
+            ))
         }
         "notice" => Ok(switch.code.borrow().notice_view()),
         "put_in" => {

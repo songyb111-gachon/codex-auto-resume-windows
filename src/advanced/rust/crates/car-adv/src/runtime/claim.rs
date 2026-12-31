@@ -13,7 +13,8 @@ use car_policy::plug::{
 use car_policy::plug::{PartitionQuestion, WorkerCount};
 use rusqlite::Connection;
 
-use super::{ANSWER_WORDS, HookResult, Py, Raise, Runtime, key_of, object, vouched_by};
+use super::{ANSWER_WORDS, HookResult, Raise, Runtime, key_of, vouched_by};
+use crate::capabilities::{Code, Reply};
 use crate::ledger::Answer;
 use crate::vocabulary::{ArmingState, JournalCode};
 
@@ -246,22 +247,19 @@ impl Runtime {
 
     /// `partition(records)`: P12 - how many sends may wait for their receipts at once: an armed capability's whole
     /// number, or DEFER (None). Each due record its ceilings leave a unit for is remembered as acted at CONCURRENCY.
-    pub fn partition(&self, records: &Value) -> Py<Option<Value>> {
-        Ok(self.worker_count(records)?.map(Into::into))
-    }
-
     pub(crate) fn partition_question(
         &self,
         q: PartitionQuestion<'_>,
     ) -> super::HookResult<Option<WorkerCount>> {
-        self.worker_count(&Value::Array(q.into_values()))
+        self.worker_count(q.records, &|code| code.partition(q))
     }
 
-    fn worker_count(&self, records: &Value) -> super::HookResult<Option<WorkerCount>> {
+    pub(super) fn worker_count(
+        &self,
+        records: &[RecordRef<'_>],
+        ask: &dyn Fn(&mut dyn Code) -> Reply<WorkerCount>,
+    ) -> super::HookResult<Option<WorkerCount>> {
         let definitions = self.registry.at(Point::Concurrency);
-        let Value::Array(items) = records else {
-            return Ok(None);
-        };
         if definitions.is_empty() {
             return Ok(None);
         }
@@ -271,15 +269,13 @@ impl Runtime {
             if state == ArmingState::Off {
                 continue;
             }
-            let answer = match self.call(definition, |code| code.partition(records)) {
-                Ok(answer) => answer,
+            let workers = match self.call(definition, ask) {
+                Ok(HookAnswer::Is(workers)) => workers,
+                Ok(HookAnswer::Defer) => continue,
                 Err(raised) => {
                     self.tripped(definition, None, &raised);
                     continue;
                 }
-            };
-            let Some(workers) = answer.as_value().and_then(WorkerCount::checked) else {
-                continue;
             };
             let word = Point::Concurrency.as_str();
             if state == ArmingState::Shadow {
@@ -293,8 +289,8 @@ impl Runtime {
                 continue;
             }
             let mut paid = Vec::new();
-            for record in items {
-                if object(record).is_none() || self.is_skipped(&definition.id, &key_of(record)) {
+            for record in records.iter().map(|record| record.as_value()) {
+                if self.is_skipped(&definition.id, &key_of(record)) {
                     continue;
                 }
                 if !self.ceiling(definition, record, false)? {

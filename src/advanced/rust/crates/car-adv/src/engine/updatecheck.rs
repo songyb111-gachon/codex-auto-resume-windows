@@ -21,10 +21,10 @@ use car_config::Paths;
 use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITING};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::supervise::{Bound, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::vocabulary::OptionKey;
 
 mod versions;
@@ -520,8 +520,6 @@ pub struct IdleUpdateCheck {
     inner: Arc<Inner>,
 }
 
-type Answer<T> = Result<T, Raised>;
-
 impl IdleUpdateCheck {
     pub fn new(
         paths: Paths,
@@ -571,7 +569,7 @@ impl IdleUpdateCheck {
         *lock(&self.inner.bound) = Some(bound);
     }
 
-    fn bound(&self) -> Answer<Bound> {
+    fn bound(&self) -> Result<Bound, Raised> {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
@@ -583,35 +581,35 @@ impl IdleUpdateCheck {
     }
 
     /// P8: settle what a check came to, then - looked at every LOOK_EVERY - an errand where a check is due.
-    pub fn ticked(&self, view: &dyn View) -> Spoke {
+    pub fn ticked(&self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Ok(bound) = self.bound() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         // `try: self._settle() except Exception: pass` - a panic too (D15).
         let _ = catch(|| self.settle(&bound));
         // `try: ... except Exception: return DEFER`.
-        catch(|| {
+        catch(|| -> Reply<Box<dyn Errand>> {
             let Ok(now) = bound.now() else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let looked = *lock(&self.inner.looked);
             if let Some(looked) = looked
                 && 0.0 <= now - looked
                 && now - looked < LOOK_EVERY
             {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             *lock(&self.inner.looked) = Some(now);
             match self.due(&bound, view, now) {
-                Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
-                _ => Ok(Said::Defer),
+                Ok(true) => Ok(Answer::Is(Box::new(CheckErrand(self.clone(), now)))),
+                _ => Ok(Answer::Defer),
             }
         })
-        .unwrap_or(Ok(Said::Defer))
+        .unwrap_or(Ok(Answer::Defer))
     }
 
     /// `_due(view, now)`.
-    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Answer<bool> {
+    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Result<bool, Raised> {
         if lock(&self.inner.held).running {
             return Ok(false);
         }
@@ -633,7 +631,7 @@ impl IdleUpdateCheck {
     }
 
     /// The errand: the time of this check kept first, then the check started on a thread of its own.
-    pub fn start(&self, now: f64) -> Answer<()> {
+    pub fn start(&self, now: f64) -> Result<(), Raised> {
         let bound = self.bound()?;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         let kept = bound.read(|scoped| {
@@ -675,7 +673,7 @@ impl IdleUpdateCheck {
                 (None, Some(run)) => run(&script, home),
             };
             #[cfg(not(feature = "proxy-test"))]
-            let answered: Answer<_> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
+            let answered: Result<_, Raised> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
             answered.map(|answered| {
                 let found = answered
                     .as_ref()
@@ -711,7 +709,7 @@ impl IdleUpdateCheck {
 
     /// `_settle()`: a check that ended counted and what it found kept; the kept offer read once; dropped where the
     /// version installed reached it or it was found before the capability last stood on.
-    fn settle(&self, bound: &Bound) -> Answer<()> {
+    fn settle(&self, bound: &Bound) -> Result<(), Raised> {
         let (said_word, found, line) = {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
@@ -775,7 +773,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Answer<()> {
+    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Result<(), Raised> {
         let code = encode(&word(&found.0));
         {
             let mut held = lock(&self.inner.held);
@@ -799,7 +797,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn drop_offer(&self, bound: &Bound) -> Answer<()> {
+    fn drop_offer(&self, bound: &Bound) -> Result<(), Raised> {
         {
             let mut held = lock(&self.inner.held);
             held.offered = None;
@@ -855,7 +853,7 @@ impl Code for IdleUpdateCheck {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked(view)
     }
 }

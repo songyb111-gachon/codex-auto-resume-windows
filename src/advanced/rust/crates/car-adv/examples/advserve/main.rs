@@ -990,9 +990,9 @@ fn runtime_call(
                     };
                     let found = with_view(field(line, "view").clone(), || {
                         if point == "tick" {
-                            code.tick(&view)
+                            Asked(&mut **code).tick(&view)
                         } else {
-                            code.resident(&view)
+                            Asked(&mut **code).resident(&view)
                         }
                     });
                     return found

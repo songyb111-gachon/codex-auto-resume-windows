@@ -8,6 +8,7 @@ use car_platform::localclock::Crt;
 use std::sync::{Arc, Mutex};
 
 use car_adv::capabilities::Raised;
+use car_adv::capabilities::anycode::spoken;
 use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
 use car_policy::plug::{Errand, Guarded, HookFailed};
 
@@ -381,7 +382,7 @@ fn capability(case: &Map) -> Value {
                     Err(_) => object(vec![("error", Value::Str("StoreError".into()))]),
                 },
             },
-            "tick" => shown_tick(anchor_code.ticked(), &mut errand),
+            "tick" => shown_tick(spoken(anchor_code.ticked()), &mut errand),
             "run" => match &errand {
                 None => Value::Str("none".into()),
                 Some(errand) => {

@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::courier::scoped::CourierScoped;
 
 pub const CAPABILITY: &str = "status_feed";
@@ -83,9 +83,9 @@ impl Code for StatusFeed {
 
     /// P8: the courier started with `--feed` where the last reading is old enough and a recovery waits for a reason the
     /// page could explain.
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let due = binding.with(|scoped| -> Result<Option<f64>, ()> {
             let now = scoped.now();
@@ -112,12 +112,12 @@ impl Code for StatusFeed {
             Ok(Some(now))
         });
         let Some(Ok(Some(now))) = due else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if !waiting(view) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(StartErrand {
+        Ok(Answer::Is(Box::new(StartErrand {
             paths: self.paths.clone(),
             now,
             launch: self.launch.clone(),

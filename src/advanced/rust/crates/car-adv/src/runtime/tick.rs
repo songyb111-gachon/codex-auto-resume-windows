@@ -3,10 +3,12 @@
 use std::sync::Weak;
 
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, Point, ResidentQuestion, TickQuestion, View};
+use car_policy::plug::{
+    Answer, Errand, Guards, HookFailed, Point, ResidentQuestion, TickQuestion, View,
+};
 
 use super::{HookResult, Runtime, Shared, Swept, tended};
-use crate::capabilities::{Raised, Said};
+use crate::capabilities::Raised;
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, TRIPWIRES};
 use car_adv_machine::raised::RuntimeResult;
 
@@ -101,7 +103,7 @@ impl Runtime {
                 match tend {
                     // Already off or watched: the next tick asks the make again.
                     Err(_) => continue,
-                    Ok(Some(Ok(Ok(Said::Errand(errand))))) => {
+                    Ok(Some(Ok(Ok(Answer::Is(errand))))) => {
                         errands.push((definition.id.clone(), errand));
                         continue;
                     }
@@ -120,7 +122,7 @@ impl Runtime {
                     continue;
                 }
             };
-            let Said::Errand(errand) = answer else {
+            let Answer::Is(errand) = answer else {
                 continue;
             };
             if state == ArmingState::Shadow {
@@ -188,7 +190,7 @@ impl Runtime {
                     continue;
                 }
             };
-            let Said::Errand(errand) = answer else {
+            let Answer::Is(errand) = answer else {
                 continue;
             };
             if state == ArmingState::Shadow {

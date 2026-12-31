@@ -12,13 +12,14 @@ use car_config::Paths;
 use car_machine::json::Value;
 use car_policy::plug::answers::Unloaded;
 use car_policy::plug::{
-    AdmissionDecision, Answer, FailureFacts, GateDecision, GateQuestion, UnloadedQuestion, View,
+    AdmissionDecision, Answer, Errand, FailureFacts, GateDecision, GateQuestion, UnloadedQuestion,
+    View,
 };
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 
 pub const CAPABILITY: &str = "compact_continue";
 pub const KIND: &str = crate::surfaces::COMPACT_KIND;
@@ -111,7 +112,7 @@ impl CompactContinue {
             .unwrap_or(Value::Null)
     }
 
-    fn follow(&mut self) -> Spoke {
+    fn follow(&mut self) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         follow_up(
             self.binding.as_ref(),
@@ -120,7 +121,7 @@ impl CompactContinue {
             &routes,
             None,
         );
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 
@@ -204,12 +205,12 @@ impl Code for CompactContinue {
     }
 
     /// P8: the run kinds' one path (`follow_up`).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.follow()
     }
 
     /// Turned off or watched, the same bookkeeping (`tend = tick`).
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.follow())
     }
 }

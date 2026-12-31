@@ -18,10 +18,10 @@ use car_config::Paths;
 use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING as CORE_WAITING;
-use car_policy::plug::{Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 use crate::win::waketimer::WakeTimer;
@@ -103,9 +103,9 @@ struct Watch {
 }
 
 fn supervise(
-    mut look: impl FnMut() -> Answer<bool>,
+    mut look: impl FnMut() -> Result<bool, Raised>,
     mut wait: impl FnMut(Duration) -> bool,
-) -> Answer<()> {
+) -> Result<(), Raised> {
     while look()? && wait(Duration::from_secs_f64(WATCH_EVERY)) {}
     Ok(())
 }
@@ -125,8 +125,6 @@ struct Inner {
 pub struct WakeForReset {
     inner: Arc<Inner>,
 }
-
-type Answer<T> = Result<T, Raised>;
 
 impl WakeForReset {
     pub fn new(_paths: Paths, timer: Option<Box<dyn Timer>>, start: Option<Start>) -> WakeForReset {
@@ -151,7 +149,7 @@ impl WakeForReset {
         *lock(&self.inner.bound) = Some(bound);
     }
 
-    fn bound(&self) -> Answer<Bound> {
+    fn bound(&self) -> Result<Bound, Raised> {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
@@ -172,15 +170,15 @@ impl WakeForReset {
     }
 
     /// P8: the errand, once bound.
-    pub fn ticked(&self, _view: &dyn View) -> Spoke {
+    pub fn ticked(&self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         if lock(&self.inner.bound).is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Errand(Box::new(WakeErrand(self.clone()))))
+        Ok(Answer::Is(Box::new(WakeErrand(self.clone()))))
     }
 
     /// The errand's run: `learn_poll`, `earliest` (what cannot be read wakes nothing), `apply`.
-    pub fn run(&self, view: &dyn View) -> Answer<()> {
+    pub fn run(&self, view: &dyn View) -> Result<(), Raised> {
         self.learn_poll(view);
         // `except Exception: due = None` - a panic too (D15).
         let due = catch(|| self.earliest(view))
@@ -211,7 +209,7 @@ impl WakeForReset {
     }
 
     /// `earliest(view)`: the earliest time something waits for that is still to come, or None.
-    pub fn earliest(&self, view: &dyn View) -> Answer<Option<f64>> {
+    pub fn earliest(&self, view: &dyn View) -> Result<Option<f64>, Raised> {
         let bound = self.bound()?;
         let now = bound.now()?;
         let mut found: Vec<Option<f64>> = Vec::new();
@@ -361,7 +359,7 @@ impl WakeForReset {
     }
 
     /// `lead()`: the minutes chosen, as a number of minutes (1, 2 or 5; 2 by default).
-    pub fn lead(&self) -> Answer<f64> {
+    pub fn lead(&self) -> Result<f64, Raised> {
         let bound = self.bound()?;
         let options = bound.read(|scoped| scoped.options())?;
         let value = options
@@ -383,12 +381,12 @@ impl WakeForReset {
         })
     }
 
-    fn count(&self, bound: &Bound, code: &str) -> Answer<()> {
+    fn count(&self, bound: &Bound, code: &str) -> Result<(), Raised> {
         bound.read(|scoped| scoped.count(&word(code))).map(|_| ())
     }
 
     /// `apply(due)`: the timer set for `due` less the lead, moved, or cancelled - and the watch started.
-    pub fn apply(&self, due: Option<f64>) -> Answer<()> {
+    pub fn apply(&self, due: Option<f64>) -> Result<(), Raised> {
         let bound = self.bound()?;
         let now = bound.now()?;
         lock(&self.inner.watch).ticked = Some(now);
@@ -427,7 +425,7 @@ impl WakeForReset {
         Ok(())
     }
 
-    fn cancel(&self, bound: &Bound) -> Answer<()> {
+    fn cancel(&self, bound: &Bound) -> Result<(), Raised> {
         if self.with_timer(|timer| timer.cancel())? {
             // One pending look suffices, including cancellation just before the wait.
             // A timer set again in the meantime still needs the same watch.
@@ -440,7 +438,7 @@ impl WakeForReset {
     }
 
     /// `_windows_allows(now)`: asked at most once in ASK_EVERY seconds; a change to not allowed counted once.
-    fn windows_allows(&self, bound: &Bound, now: f64) -> Answer<bool> {
+    fn windows_allows(&self, bound: &Bound, now: f64) -> Result<bool, Raised> {
         let (allowed, asked) = *lock(&self.inner.asked);
         let stale = match asked {
             None => true,
@@ -492,7 +490,7 @@ impl WakeForReset {
 
     /// `look()`: one look of the watch - the timer cancelled where the capability no longer stands on or no tick came
     /// for STALE seconds. Whether to go on looking; the timer's raise on cancelling goes out, as the reference's.
-    pub fn look(&self) -> Answer<bool> {
+    pub fn look(&self) -> Result<bool, Raised> {
         // Retire before releasing the timer so a concurrent set cannot miss its watch.
         if self.with_timer(|timer| {
             if timer.due().is_some() {
@@ -528,7 +526,7 @@ impl WakeForReset {
         self.with_timer(|timer| {
             timer.cancel()?;
             lock(&self.inner.watch).watching = None;
-            Answer::<()>::Ok(())
+            Result::<(), Raised>::Ok(())
         })?;
         if let Some(bound) = bound {
             // Counted only while on (`except Exception: pass`, a panic too).
@@ -560,7 +558,7 @@ impl Code for WakeForReset {
         Some(Ok(()))
     }
 
-    fn tick(&mut self, view: &dyn View) -> Spoke {
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.ticked(view)
     }
 }

@@ -73,9 +73,7 @@ fn sv(case: &Map) -> Value {
             answers.push(Value::Null);
             continue;
         }
-        answers.push(said(
-            Asked(&mut code).supervise(step.get(1).unwrap_or(&Value::Null)),
-        ));
+        answers.push(said(Asked(&mut code).supervise(step.get(1).unwrap_or(&Value::Null))));
     }
     made.close();
     object(vec![

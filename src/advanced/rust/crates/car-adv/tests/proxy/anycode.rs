@@ -3,24 +3,109 @@
 //! asks any code - a script's, or a shipped one - with values where the point has types of its own. A shipped code is
 //! asked in those types: a record that is none reads as an empty one, and gates that are none as no gates at all.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Int, Map, NULL, Str, Value};
 use car_policy::classify::gates::Vector;
-use car_policy::plug::answers::{QueuedRoute, Unloaded};
+use car_policy::plug::answers::{self, QueuedRoute, Unloaded};
 use car_policy::plug::{
-    AdmissionDecision, Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion,
+    AdmissionDecision, Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand,
     FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
-    OutcomeQuestion, Point, PowerAnswer, PowerFacts, ScheduleDecision, ScheduleQuestion,
-    SenderQuestion, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, TextQuestion,
-    UnloadedQuestion, VerifyDecision, VerifyQuestion, View,
+    OutcomeQuestion, PartitionQuestion, Point, PowerAnswer, PowerFacts, RecordCandidates, Route,
+    ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind, StartRequest, StartRoute,
+    SupervisionDecision, SupervisionFacts, TextQuestion, UnloadedQuestion, VerifyDecision,
+    VerifyQuestion, View, Widening, WorkerCount, session_values, widening_values,
 };
 
-use super::{Binding, Carried, Code, Raised, Reply, Said, Spoke, Taken, Told};
+#[path = "asked.rs"]
+mod asked;
+
+use super::{Binding, Carried, Code, Raised, Reply, Taken, Told};
 use crate::runtime::HookResult;
 use crate::vocabulary::ArmingWarning;
+pub use asked::{Asked, spoken};
+pub(crate) use asked::{on_record, said};
+
+/// What a hook said.
+pub enum Said {
+    /// DEFER.
+    Defer,
+    /// An answer word (`Alternative.X`): equal to its text, and the only answer the reference's `is` checks take.
+    Word(Alternative),
+    /// A plain value: a text, a number, a list (`Value::Array` is a Python list), an object.
+    Value(Value),
+    /// A tuple: what P2 takes as a list, and P18/P19 as a set of words.
+    Tuple(Vec<Value>),
+    /// A set or a frozenset: what P18/P19 take (P2 does not).
+    Set(Vec<Value>),
+    /// P5: the hook handed `backend` (core's BACKEND) back - core's own send.
+    Backend,
+    /// P5: a channel core sends through.
+    Channel(Box<dyn Channel>),
+    /// P16: a route core resumes the conversation with.
+    Route(Box<dyn Route>),
+    /// P8, P22, a run kind's `tend`: an errand core runs once, last in the tick.
+    Errand(Box<dyn Errand>),
+    /// P9: a route that starts the watcher outside Codex's job.
+    StartRoute(Box<dyn StartRoute>),
+}
+
+impl Said {
+    /// A plain value.
+    pub fn value(value: impl Into<Value>) -> Said {
+        Said::Value(value.into())
+    }
+
+    /// `answer == word`: the word a hook said, as a word or a text equal to one.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Said::Word(word) => Some(word.as_str()),
+            Said::Value(Value::Str(text)) => text.as_str(),
+            _ => None,
+        }
+    }
+
+    /// `answer is word`.
+    pub fn is(&self, word: Alternative) -> bool {
+        matches!(self, Said::Word(said) if *said == word)
+    }
+
+    /// What core is handed of a plain answer: a word as its text, a value as it is; None for an object.
+    pub fn to_value(&self) -> Option<Value> {
+        match self {
+            Said::Word(word) => Some(Value::Str(word.as_str().into())),
+            Said::Value(value) => Some(value.clone()),
+            _ => None,
+        }
+    }
+
+    /// `bool(answer)` as Python reads it: DEFER and every object true; a value by its own truth.
+    pub fn truthy(&self) -> bool {
+        match self {
+            Said::Value(value) => car_machine::pyval::truthy(value),
+            Said::Tuple(items) | Said::Set(items) => !items.is_empty(),
+            _ => true,
+        }
+    }
+
+    /// `answer is DEFER`.
+    pub fn is_defer(&self) -> bool {
+        matches!(self, Said::Defer)
+    }
+
+    /// The plain value said, if it was one.
+    pub fn as_value(&self) -> Option<&Value> {
+        match self {
+            Said::Value(value) => Some(value),
+            _ => None,
+        }
+    }
+}
+
+/// What a hook returns.
+pub type Spoke = Result<Said, Raised>;
 
 /// A script's code: the hooks as the reference names them. One it does not write raises, as a missing attribute does;
 /// an optional one it does not write is none.
@@ -151,9 +236,54 @@ fn text(value: Option<&Value>) -> Option<Str> {
     }
 }
 
+fn errand(said: Said) -> Answer<Box<dyn Errand>> {
+    match said {
+        Said::Errand(errand) => Answer::Is(errand),
+        _ => Answer::Defer,
+    }
+}
+
+thread_local! {
+    static NO_LIST: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether the keys a script just gave cannot be gone through at all, which is a raise out of P2.
+pub(crate) fn keys_were_no_list() -> bool {
+    NO_LIST.with(|odd| odd.replace(false))
+}
+
+/// `for key in keys or ()`: a false answer is none, a text is its characters, an object its keys; what is no text
+/// among them is no key.
+fn keys_of(said: Said) -> Vec<Str> {
+    if !said.truthy() {
+        return Vec::new();
+    }
+    match &said {
+        Said::Tuple(items) | Said::Set(items) | Said::Value(Value::Array(items)) => {
+            items.iter().filter_map(|key| text(Some(key))).collect()
+        }
+        Said::Value(Value::Object(map)) => map.keys().cloned().collect(),
+        Said::Value(Value::Str(text)) => {
+            let text = text.as_str().unwrap_or_default();
+            text.chars().map(|each| each.to_string().into()).collect()
+        }
+        _ => {
+            NO_LIST.with(|odd| odd.set(true));
+            Vec::new()
+        }
+    }
+}
+
 impl<T: AnyCode + 'static> Code for Loose<T> {
-    fn records(&mut self, view: &dyn View) -> Spoke {
-        self.0.records(view)
+    fn records(&mut self, view: &dyn View) -> Reply<RecordCandidates> {
+        let rows = match self.0.records(view)? {
+            Said::Tuple(rows) => Some(rows),
+            Said::Value(rows) => rows.into_array().ok(),
+            _ => None,
+        };
+        Ok(rows.map_or(Answer::Defer, |rows| {
+            Answer::Is(RecordCandidates::new(rows))
+        }))
     }
     fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
         self.0
@@ -181,8 +311,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             .schedule(q.record.as_value(), &q.due_value())
             .map(decision)
     }
-    fn tick(&mut self, view: &dyn View) -> Spoke {
-        self.0.tick(view)
+    fn tick(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
+        self.0.tick(view).map(errand)
     }
     fn start_route(&mut self, q: StartRequest<'_>) -> Reply<Box<dyn StartRoute>> {
         Ok(match self.0.start_route(q.fields)? {
@@ -190,8 +320,12 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             _ => Answer::Defer,
         })
     }
-    fn partition(&mut self, records: &Value) -> Spoke {
-        self.0.partition(records)
+    fn partition(&mut self, q: PartitionQuestion<'_>) -> Reply<WorkerCount> {
+        let said = self.0.partition(&Value::Array(q.into_values()))?;
+        Ok(said
+            .as_value()
+            .and_then(WorkerCount::checked)
+            .map_or(Answer::Defer, Answer::Is))
     }
     fn supervise(&mut self, q: SupervisionFacts<'_>) -> Reply<SupervisionDecision> {
         self.0.supervise(q.fields).map(decision)
@@ -208,11 +342,17 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn admission(&mut self, q: FailureFacts<'_>) -> Reply<AdmissionDecision> {
         self.0.admission(q.record.as_value()).map(decision)
     }
-    fn sessions(&mut self) -> Spoke {
-        self.0.sessions()
+    fn sessions(&mut self) -> Reply<Vec<SessionKind>> {
+        Ok(match self.0.sessions()? {
+            Said::Tuple(words) | Said::Set(words) => Answer::Is(answers::session_kinds(&words)),
+            _ => Answer::Defer,
+        })
     }
-    fn eligibility(&mut self) -> Spoke {
-        self.0.eligibility()
+    fn eligibility(&mut self) -> Reply<Vec<Widening>> {
+        Ok(match self.0.eligibility()? {
+            Said::Tuple(words) | Said::Set(words) => Answer::Is(answers::widenings(&words)),
+            _ => Answer::Defer,
+        })
     }
     fn notice(&mut self, q: NoticeFacts<'_>) -> Reply<()> {
         Ok(match self.0.notice(q.fields)? {
@@ -226,8 +366,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             .and_then(|said| PowerAnswer::candidate(&said))
             .map_or(Answer::Defer, Answer::Is))
     }
-    fn resident(&mut self, view: &dyn View) -> Spoke {
-        self.0.resident(view)
+    fn resident(&mut self, view: &dyn View) -> Reply<Box<dyn Errand>> {
+        self.0.resident(view).map(errand)
     }
     fn verify(&mut self, q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
         self.0.verify(&q.with_clock()).map(decision)
@@ -282,8 +422,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
         let held = self.0.holds(record.as_value())?;
         Some(held.map(|held| matches!(held, Value::Bool(true))))
     }
-    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
-        self.0.watched_due(view)
+    fn watched_due(&mut self, view: &dyn View) -> Option<Result<Vec<Str>, Raised>> {
+        Some(self.0.watched_due(view)?.map(keys_of))
     }
     fn words_sent(&mut self, record: RecordRef<'_>) -> Told {
         self.0.words_sent(record.as_value())
@@ -297,8 +437,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn acted_when_told(&mut self, told: Box<dyn FnOnce() + Send>) -> Told {
         self.0.acted_when_told(told)
     }
-    fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
-        self.0.tend(view)
+    fn tend(&mut self, view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
+        Some(self.0.tend(view)?.map(errand))
     }
     fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         let images = self.0.images_of(record.as_value())?;
@@ -310,257 +450,6 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     }
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         self.0.as_any()
-    }
-}
-
-/// Any code asked as a script asks it.
-pub struct Asked<'a>(pub &'a mut dyn Code);
-
-pub(crate) fn said<D: Into<Alternative>>(reply: Reply<D>) -> Spoke {
-    Ok(match reply? {
-        Answer::Is(word) => Said::Word(word.into()),
-        Answer::Defer => Said::Defer,
-    })
-}
-
-/// `ask` with `value` as a record, an empty one where it is none.
-pub(crate) fn on_record<R>(value: &Value, ask: impl FnOnce(RecordRef<'_>) -> R) -> R {
-    let none = Value::Object(Map::new());
-    let record = RecordRef::from_value(value).or_else(|| RecordRef::from_value(&none));
-    ask(record.expect("an object is a record"))
-}
-
-fn on_gate<R>(args: &[&Value], ask: impl FnOnce(GateQuestion<'_>) -> R) -> R {
-    let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
-    let gates: Vector = GateQuestion::read_gates(arg(2)).unwrap_or_default();
-    let name = text(Some(arg(0))).unwrap_or_else(|| Str::from(""));
-    on_record(arg(1), |record| {
-        ask(GateQuestion::new(
-            name.as_str().unwrap_or_default(),
-            record,
-            &gates,
-        ))
-    })
-}
-
-impl Asked<'_> {
-    pub fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
-        match self.0.any_code() {
-            Some(code) => code.gate(name, record, facts),
-            None => said(on_gate(&[name, record, facts], |q| self.0.gate(q))),
-        }
-    }
-    pub fn text(&mut self, record: &Value, words: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.text(record, words);
-        }
-        let Some(words) = text(Some(words)) else {
-            return Ok(Said::Defer);
-        };
-        let said = on_record(record, |record| {
-            self.0.text(TextQuestion::new(record, &words))
-        })?;
-        Ok(match said {
-            Answer::Is(words) => Said::Value(Value::Str(words)),
-            Answer::Defer => Said::Defer,
-        })
-    }
-    pub fn sender(&mut self, record: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.sender(record);
-        }
-        Ok(
-            match on_record(record, |record| self.0.sender(record.into()))? {
-                Answer::Is(channel) => Said::Channel(channel),
-                Answer::Defer => Said::Defer,
-            },
-        )
-    }
-    pub fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.outcome(record, outcome);
-        }
-        let word = text(Some(outcome)).unwrap_or_else(|| Str::from(""));
-        let word = word.as_str().unwrap_or_default();
-        said(on_record(record, |record| {
-            self.0.outcome(OutcomeQuestion::new(record, word))
-        }))
-    }
-    pub fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
-        match self.0.any_code() {
-            Some(code) => code.schedule(record, due),
-            None => said(on_record(record, |record| {
-                self.0.schedule(ScheduleQuestion::from_due(record, due))
-            })),
-        }
-    }
-    pub fn start_route(&mut self, request: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.start_route(request);
-        }
-        Ok(match self.0.start_route(request.into())? {
-            Answer::Is(route) => Said::StartRoute(route),
-            Answer::Defer => Said::Defer,
-        })
-    }
-    pub fn partition(&mut self, records: &Value) -> Spoke {
-        self.0.partition(records)
-    }
-    pub fn supervise(&mut self, facts: &Value) -> Spoke {
-        match self.0.any_code() {
-            Some(code) => code.supervise(facts),
-            None => said(self.0.supervise(facts.into())),
-        }
-    }
-    pub fn delivery(&mut self, record: &Value) -> Spoke {
-        match self.0.any_code() {
-            Some(code) => code.delivery(record),
-            None => said(on_record(record, |record| self.0.delivery(record.into()))),
-        }
-    }
-    pub fn unloaded(&mut self, record: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.unloaded(record);
-        }
-        Ok(
-            match on_record(record, |record| self.0.unloaded(record.into()))? {
-                Answer::Is(Unloaded::Route(route)) => Said::Route(route),
-                Answer::Is(Unloaded::Queued(word)) => Said::Word(word.into()),
-                Answer::Defer => Said::Defer,
-            },
-        )
-    }
-    pub fn admission(&mut self, failure: &Value) -> Spoke {
-        match self.0.any_code() {
-            Some(code) => code.admission(failure),
-            None => said(on_record(failure, |facts| self.0.admission(facts.into()))),
-        }
-    }
-    pub fn notice(&mut self, facts: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.notice(facts);
-        }
-        Ok(match self.0.notice(facts.into())? {
-            Answer::Is(()) => Said::Value(Point::Notice.as_str().into()),
-            Answer::Defer => Said::Defer,
-        })
-    }
-    pub fn power(&mut self, facts: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.power(facts);
-        }
-        Ok(match self.0.power(facts.into())? {
-            Answer::Is(answer) => Said::Value(answer.into_value()),
-            Answer::Defer => Said::Defer,
-        })
-    }
-    /// A record with no clock of its own is asked with this moment.
-    pub fn verify(&mut self, record: &Value) -> Spoke {
-        if let Some(code) = self.0.any_code() {
-            return code.verify(record);
-        }
-        let now = VerifyQuestion::from_told(record).map_or_else(
-            || {
-                std::time::UNIX_EPOCH
-                    .elapsed()
-                    .map_or(0.0, |since| since.as_secs_f64())
-            },
-            |q| q.now,
-        );
-        said(on_record(record, |record| {
-            self.0.verify(VerifyQuestion::new(record, now))
-        }))
-    }
-
-    pub fn rule_for(&mut self, facts: &Value, answer: &Value) -> Option<Result<Value, Raised>> {
-        if let Some(code) = self.0.any_code() {
-            return code.rule_for(facts, answer);
-        }
-        let word = text(Some(answer))?;
-        let word = AdmissionDecision::try_from(Alternative::parse(word.as_str()?)?).ok()?;
-        let rule = on_record(facts, |facts| self.0.rule_for(facts.into(), word))?;
-        Some(rule.map(|rule| rule.map_or(Value::Null, Value::Int)))
-    }
-    pub fn taken(
-        &mut self,
-        point: Point,
-        answer: &Value,
-        arguments: &[&Value],
-    ) -> Option<Result<Value, Raised>> {
-        if let Some(code) = self.0.any_code() {
-            return code.taken(point, answer, arguments);
-        }
-        let word = text(Some(answer))?;
-        let word = GateDecision::try_from(Alternative::parse(word.as_str()?)?).ok()?;
-        let taken = on_gate(arguments, |q| self.0.taken(q, word))?;
-        Some(taken.map(|taken| {
-            let mut kept = Map::new();
-            if let Some(code) = taken.code {
-                kept.insert("code".into(), Value::Str(code));
-            }
-            if let Some(sample) = taken.sample {
-                kept.insert("sample".into(), Value::Object(sample));
-            }
-            Value::Object(kept)
-        }))
-    }
-    pub fn not_taken(&mut self, record: &Value) -> Told {
-        match self.0.any_code() {
-            Some(code) => code.not_taken(record),
-            None => on_record(record, |record| self.0.not_taken(record)),
-        }
-    }
-    pub fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        if let Some(code) = self.0.any_code() {
-            return code.holds(record);
-        }
-        let held = on_record(record, |record| self.0.holds(record))?;
-        Some(held.map(Value::Bool))
-    }
-
-    pub fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
-        if let Some(code) = self.0.any_code() {
-            return code.carries(word);
-        }
-        let route = QueuedRoute::try_from(Alternative::parse(text(Some(word))?.as_str()?)?).ok()?;
-        Some(self.0.carries(route)?.map(|carried| match carried {
-            Carried::Together => Value::Bool(true),
-            Carried::Apart(why) => why.map_or(Value::Null, |why| Value::Str(why.as_str().into())),
-        }))
-    }
-    pub fn images_of(&mut self, record: &Value) -> Option<Spoke> {
-        if let Some(code) = self.0.any_code() {
-            return code.images_of(record);
-        }
-        let pictured = on_record(record, |record| self.0.pictured(record))?;
-        Some(pictured.map(|pictured| Said::Value(Value::Bool(pictured))))
-    }
-    pub fn words_sent(&mut self, record: &Value) -> Told {
-        match self.0.any_code() {
-            Some(code) => code.words_sent(record),
-            None => on_record(record, |record| self.0.words_sent(record)),
-        }
-    }
-
-    /// The hook of `point`, called with the point's arguments.
-    pub fn hook(&mut self, point: Point, args: &[&Value]) -> Spoke {
-        let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
-        match point {
-            Point::Gates => self.gate(arg(0), arg(1), arg(2)),
-            Point::Text => self.text(arg(0), arg(1)),
-            Point::Sender => self.sender(arg(0)),
-            Point::Outcome => self.outcome(arg(0), arg(1)),
-            Point::Schedule => self.schedule(arg(0), arg(1)),
-            Point::Delivery => self.delivery(arg(0)),
-            Point::Unloaded => self.unloaded(arg(0)),
-            Point::Admission => self.admission(arg(0)),
-            Point::StartRoute => self.start_route(arg(0)),
-            Point::Supervision => self.supervise(arg(0)),
-            Point::Notice => self.notice(arg(0)),
-            Point::Power => self.power(arg(0)),
-            Point::Verify => self.verify(arg(0)),
-            _ => Err(Raised::missing()),
-        }
     }
 }
 

@@ -242,9 +242,11 @@ impl Plug for AdvancedPlug {
     }
 
     fn partition(&self, records: &[Value]) -> Hook<Value> {
-        let records = Value::Array(records.to_vec());
-        let answer = failed(self.runtime().enter(|runtime| runtime.partition(&records)))?;
-        Ok(answer.map_or(Answer::Defer, Answer::Is))
+        let records: Vec<RecordRef<'_>> =
+            records.iter().filter_map(RecordRef::from_value).collect();
+        Ok(self
+            .partition_question(PartitionQuestion::new(&records))?
+            .map(Into::into))
     }
 
     fn supervise(&self, facts: &Value) -> Hook<Alternative> {

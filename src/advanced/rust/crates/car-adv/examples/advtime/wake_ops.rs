@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::wake::{Timer, WakeForReset};
 use car_machine::json::{Map, Value};
@@ -174,7 +175,7 @@ fn wk(case: &Map) -> Value {
         let at = |index: usize| step.get(index).cloned().unwrap_or(Value::Null);
         let number = |found: Option<f64>| found.map_or(Value::Null, Value::Float);
         let answer = match text(&at(0)).as_str() {
-            "tick" => shown_tick(code.tick(&view), &mut errand),
+            "tick" => shown_tick(spoken(code.tick(&view)), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),
@@ -354,7 +355,7 @@ fn ua(case: &Map) -> Value {
             continue;
         }
         let answer = match text(step.first().unwrap_or(&Value::Null)).as_str() {
-            "tick" => shown_tick(code.ticked(), &mut errand),
+            "tick" => shown_tick(spoken(code.ticked()), &mut errand),
             "run" => match &errand {
                 Some(errand) => run_errand(errand.as_ref(), &view, &made.log),
                 None => Value::Str("none".into()),

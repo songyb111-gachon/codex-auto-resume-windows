@@ -13,9 +13,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::{Str, Value};
 use car_policy::plug::answers::Unloaded;
-use car_policy::plug::{Answer, HookFailed, Route, UnloadedQuestion, View};
+use car_policy::plug::{Answer, Errand, HookFailed, Route, UnloadedQuestion, View};
 
-use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::headless::{AppLook, Ended, Follower, HeadlessRun, Opener, Shown};
 use crate::codex::turns::Turn;
 use crate::state::scoped::Scoped;
@@ -239,7 +239,7 @@ impl HeadlessRunCode {
         }
     }
 
-    fn follow(&mut self) -> Spoke {
+    fn follow(&mut self) -> Reply<Box<dyn Errand>> {
         let routes: Vec<SharedRoute> = self.routes.values().cloned().collect();
         follow_up(
             self.binding.as_ref(),
@@ -248,7 +248,7 @@ impl HeadlessRunCode {
             &routes,
             None,
         );
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 
@@ -296,12 +296,12 @@ impl Code for HeadlessRunCode {
     }
 
     /// P8: the bookkeeping every run kind shares (`follow_up`).
-    fn tick(&mut self, _view: &dyn View) -> Spoke {
+    fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         self.follow()
     }
 
     /// Turned off or watched, the same bookkeeping (`tend = tick`).
-    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+    fn tend(&mut self, _view: &dyn View) -> Option<Reply<Box<dyn Errand>>> {
         Some(self.follow())
     }
 }
