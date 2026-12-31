@@ -175,42 +175,31 @@ impl Control {
             );
         }
         let now = self.host.now();
-        let on = match self.open_switch(enabled)? {
-            State::Current(store) => {
-                store.set_enabled(enabled, now).map_err(from_store)?;
-                store.settings_facts().map_err(from_store)?.enabled
-            }
-            State::Legacy(store) => {
-                store.set_enabled(enabled, now).map_err(from_store)?;
-                pyval::truthy(get(&store.settings().map_err(from_store)?, "enabled"))
-            }
-        };
-        Ok(object(vec![("enabled", Value::Bool(on))]))
+        // The answer is what this command wrote. Another surface may have switched it back by the time of a read.
+        match self.open_switch(enabled)? {
+            State::Current(store) => store.set_enabled(enabled, now),
+            State::Legacy(store) => store.set_enabled(enabled, now),
+        }
+        .map_err(from_store)?;
+        Ok(object(vec![("enabled", Value::Bool(enabled))]))
     }
 
     /// One conversation's recovery on or off.
     pub fn set_thread_enabled(&self, thread: &Value, enabled: bool, actor: &str) -> Res<Value> {
         let thread = thread_id(thread)?;
-        let on = match self.open_switch(enabled)? {
+        match self.open_switch(enabled)? {
             State::Current(store) => {
-                store
-                    .set_thread_enabled(&thread, enabled, actor, Some(self.host.now()))
-                    .map_err(from_store)?;
-                store.thread_enabled(&thread).map_err(from_store)?
+                store.set_thread_enabled(&thread, enabled, actor, Some(self.host.now()))
             }
-            State::Legacy(store) => {
-                store
-                    .set_thread_enabled(&thread, enabled)
-                    .map_err(from_store)?;
-                store.thread_enabled(&thread).map_err(from_store)?
-            }
-        };
+            State::Legacy(store) => store.set_thread_enabled(&thread, enabled),
+        }
+        .map_err(from_store)?;
         if !enabled {
             self.plug().conversation_off(&thread);
         }
         Ok(object(vec![
             ("thread_id", Value::from(thread.as_str())),
-            ("enabled", Value::Bool(on)),
+            ("enabled", Value::Bool(enabled)),
         ]))
     }
 
@@ -263,13 +252,10 @@ impl Control {
         } else {
             "automatic recovery is off for this conversation; switch it on for this recovery to run; every safety check still applies"
         });
-        let state = record(&store, &key)?
-            .ok_or(Refused::UnknownRecord)?
-            .field("state")
-            .clone();
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
-            ("state", state),
+            // The state the restore itself put it in.
+            ("state", detail),
             ("note", note),
         ]))
     }
