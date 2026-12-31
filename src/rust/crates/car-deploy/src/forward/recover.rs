@@ -294,6 +294,7 @@ impl Locked<'_> {
             uninstaller: input.uninstaller,
             reopen: input.reopen.take(),
             goes_on: input.goes_on,
+            unstarted: input.unstarted,
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
@@ -517,18 +518,23 @@ impl Run<'_> {
         }
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
-        if !self.upgrade() || self.goes_on {
+        if self.goes_on || (!self.upgrade() && self.unstarted.is_none()) {
             return Ok(None);
         }
         if let Some(owed) = self.reopen.take() {
             lines(io.out, owed.open(self.home, io.environment, false));
         }
+        let stage = if self.upgrade() {
+            Stage::Existing
+        } else {
+            Stage::First
+        };
         end(
             io.out,
-            Outcome::Failed(if moved && !changed {
-                F::CopyRestored
-            } else {
-                F::Rollback(Rollback::Restored)
+            Outcome::Failed(match self.unstarted {
+                Some(unstarted) => F::EngineStart(unstarted.why(), stage),
+                None if moved && !changed => F::CopyRestored,
+                None => F::Rollback(Rollback::Restored),
             }),
         );
         Ok(Some(Resolution::Restored(if unconfirmed {

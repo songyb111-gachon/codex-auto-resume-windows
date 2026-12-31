@@ -172,6 +172,7 @@ struct Case {
     lines: Vec<String>,
     phases: Vec<(Phase, Checkpoint)>,
     refused: Option<i32>,
+    unstarted: Option<Unstarted>,
     counted: bool,
     registry: car_platform::registry::FakeRegistry,
 }
@@ -303,6 +304,7 @@ impl Case {
             written: WHEN,
             reopen: self.reopen.take(),
             goes_on: self.goes_on,
+            unstarted: if self.recover { self.unstarted } else { None },
             followed: None,
         };
         let recover = self.recover;
@@ -329,6 +331,7 @@ impl Case {
                         recovery: None,
                         fault: None,
                         reopen: None,
+                        unstarted: None,
                     })
                 }
                 Err(stop) => Err(stop),

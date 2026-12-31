@@ -52,6 +52,8 @@ pub struct Input<'a> {
     /// What an earlier run left is only put back, and the installation that was asked for follows. Without it the
     /// version put back is set up again and that is the end: this very run had failed.
     pub goes_on: bool,
+    /// Why this very run stopped, where the new core did not run at its place: said once everything is put back.
+    pub unstarted: Option<Unstarted>,
     pub(crate) followed: Option<Followed>,
 }
 
@@ -73,7 +75,25 @@ pub enum ClaimReply {
 
 /// The worker retains the setup process until its identity is durable and
 /// wait_setup observes exit. A lost answer never authorizes replacement.
+/// The new core did not run on this PC: Windows' own error, or an end without a word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unstarted {
+    Refused(i32),
+    NoAnswer(i32),
+}
+impl Unstarted {
+    pub(crate) fn why(self) -> crate::outcome::Start<'static> {
+        use crate::outcome::Start;
+        match self {
+            Self::Refused(code) => Start::Refused(leaf(CORE), code),
+            Self::NoAnswer(code) => Start::NoAnswer(leaf(CORE), code),
+        }
+    }
+}
+
 pub trait Worker: Engine {
+    /// The new core's first start, from the installation's own folder. None is a core that ran and answered.
+    fn first_start(&mut self, home: &Folder) -> Answer<Option<Unstarted>>;
     /// Read-only quick_check and schema validation on a pinned database.
     fn readable(&self, path: &Path, form: u8) -> bool;
     /// Enable counts only on setup and doctor. All setup calls use English output.
@@ -131,6 +151,8 @@ pub struct Stop {
     /// Dashboard windows this run closed and has not opened again. Hand them to
     /// the recovery, which opens each of them once.
     pub reopen: Option<windows::Reopen>,
+    /// The new core did not run at its place. Nothing has been said of it: hand it to the recovery.
+    pub unstarted: Option<Unstarted>,
 }
 impl Stop {
     fn new(recovery: Option<Recovery>, fault: Option<Fault>) -> Self {
@@ -139,6 +161,7 @@ impl Stop {
             recovery,
             fault,
             reopen: None,
+            unstarted: None,
         }
     }
 }
@@ -195,6 +218,7 @@ struct Run<'a> {
     uninstaller: Option<&'a [u8]>,
     reopen: Option<windows::Reopen>,
     goes_on: bool,
+    unstarted: Option<Unstarted>,
 }
 
 impl Run<'_> {

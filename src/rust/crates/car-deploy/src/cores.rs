@@ -4,7 +4,7 @@ use crate::event::{
     Answer, CORE_ANSWER_LIMIT, Engine, EngineRole as Role, EngineSource as Source, Event, Identity,
     Output, Unreadable, VerifiedHome,
 };
-use crate::forward::{ClaimReply, Launch, Worker};
+use crate::forward::{ClaimReply, Launch, Unstarted, Worker};
 use crate::home::{self, unreadable};
 use crate::output::{Detail, Line, Message as M, Name, Stream as Said, refusal};
 use crate::plugin;
@@ -376,6 +376,25 @@ impl Worker for Cores<'_> {
     }
     fn counted_steps(&mut self, enabled: bool) {
         self.counted = enabled;
+    }
+    fn first_start(&mut self, home: &Folder) -> Answer<Option<Unstarted>> {
+        if home::canonical(home.path())? != home::canonical(&self.places.home)? {
+            return Err(Unreadable::Changed);
+        }
+        let core = self.places.home.join(CORE);
+        let question = Spawn::new([core.to_str().ok_or(Unreadable::Invalid)?, "verify-home"])
+            .with_env(self.places.environment.clone())
+            .with_streams(Stream::Null, Stream::Piped, Stream::Null);
+        match run_tree(&question, CORE_ANSWER_LIMIT) {
+            Ok(Some(output)) => {
+                let code = output.status.code().ok_or(Unreadable::Invalid)?;
+                // What it says of the home was settled before. Here it only has to have said it.
+                let mute = String::from_utf8_lossy(&output.stdout).lines().count() < 2;
+                Ok((code != 0 && mute).then_some(Unstarted::NoAnswer(code)))
+            }
+            Ok(None) | Err(SpawnError::Timeout) => Err(Unreadable::TimedOut),
+            Err(SpawnError::Os(error)) => Ok(Some(Unstarted::Refused(refused(&error)))),
+        }
     }
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
         if home::canonical(home.path())? != home::canonical(&self.places.home)? {

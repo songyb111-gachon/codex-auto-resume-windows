@@ -85,6 +85,12 @@ impl Worker for Case {
     fn counted_steps(&mut self, enabled: bool) {
         self.counted = enabled;
     }
+    fn first_start(&mut self, home: &Folder) -> Answer<Option<Unstarted>> {
+        // Its place, with the version it replaces still beside it.
+        assert!(home.path().join(REQUIRED[0]).is_file());
+        crate::points::at("first start", "core")?;
+        Ok(self.unstarted)
+    }
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {
         if let Some(claim) = self.claim.take() {
             return Ok(claim);

@@ -243,6 +243,8 @@ fn intact(s: &Scratch, fresh: bool) {
 mod answers;
 #[path = "endings.rs"]
 mod endings;
+#[path = "first_start.rs"]
+mod first_start;
 #[path = "older.rs"]
 mod older;
 #[path = "recover.rs"]
