@@ -166,36 +166,32 @@ pub enum FileForm {
 
 /// The form of the `switches` before the file's name, in any case of letters; `None` for every other line.
 pub fn file_form(switches: &[String]) -> Option<FileForm> {
-    const FORMS: [(&[&str], FileForm); 3] = [
-        (&["-File"], FileForm::Plain),
-        (&["-NoLogo", "-File"], FileForm::Quiet),
-        (
-            &[
-                "-NoLogo",
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-            ],
-            FileForm::Quiet,
-        ),
-    ];
-    let same = |form: &[&str]| {
+    let quiet = Switches {
+        no_logo: true,
+        non_interactive: false,
+    };
+    let line = argv("", quiet, Run::File("", &[]));
+    let whole = &line[1..line.len() - 1];
+    let same = |form: &[&String]| {
         form.len() == switches.len()
             && form
                 .iter()
                 .zip(switches)
                 .all(|(a, b)| a.eq_ignore_ascii_case(b))
     };
-    FORMS
-        .iter()
-        .find(|(form, _)| same(form))
-        .map(|&(_, form)| form)
+    let [logo, .., file] = whole else { return None };
+    if same(&[file]) {
+        return Some(FileForm::Plain);
+    }
+    let every: Vec<_> = whole.iter().collect();
+    (same(&[logo, file]) || same(&every)).then_some(FileForm::Quiet)
 }
 
 /// Whether `program` is Windows PowerShell named without a folder, as the first releases wrote it.
 pub fn is_bare(program: &str) -> bool {
-    program.eq_ignore_ascii_case("powershell.exe")
+    under("")
+        .file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(program))
 }
 
 /// The argv that runs the constant `script`: the script whole, as the one argument after `-Command`.

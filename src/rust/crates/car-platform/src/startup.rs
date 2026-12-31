@@ -219,10 +219,8 @@ fn read_error(error: RegError, what: &'static str) -> Result<Option<()>, Startup
 
 /// A value read as a string only where it is one (`REG_SZ`); other types are no answer.
 fn string_of(typed: crate::registry::Typed) -> Option<String> {
-    match typed {
-        (Value::Str(text), kind) if kind == TYPE_SZ => Some(text),
-        _ => None,
-    }
+    let (value, kind) = typed;
+    value.text().filter(|_| kind == TYPE_SZ).map(str::to_owned)
 }
 
 /// The current display name and icon for our AUMID, or None if unregistered.

@@ -509,8 +509,7 @@ impl Registry {
                 return;
             };
             for other in &definition.requires {
-                if !seen.contains(other) {
-                    seen.insert(other.clone());
+                if seen.insert(other.clone()) {
                     visit(registry, other, found, seen);
                     found.push(other.clone());
                 }
@@ -533,7 +532,6 @@ impl Registry {
             .collect()
     }
 
-    /// `ids`.
     pub fn ids(&self) -> Vec<&str> {
         self.definitions
             .iter()
@@ -543,6 +541,11 @@ impl Registry {
 
     pub fn get(&self, capability: &str) -> Option<&CapabilityDef> {
         self.by_id.get(capability).map(|at| &self.definitions[*at])
+    }
+
+    /// Whether this registry has the capability.
+    pub fn holds(&self, capability: &str) -> bool {
+        self.get(capability).is_some()
     }
 
     /// `at(point)`: the capabilities whose code answers at `point`, in the registry's order. Never an action.
