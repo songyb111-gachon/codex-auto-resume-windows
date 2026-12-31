@@ -1,4 +1,9 @@
-//! The temporary uninstaller and the handles that outlive its image.
+//! The temporary uninstaller, and how it is cleared once it has ended.
+//!
+//! Windows does not delete a program that runs. A Windows program started last, only to end after the copy and take it
+//! along, would do it, but a program that deletes itself that way is what security programs look for (issue #80). So the
+//! copy starts nothing: it stays with its note, and the next uninstall, or the next start of an installed watcher
+//! ([`clear_left`]), removes exactly what the note names.
 use super::{Child, Spawn, SystemStarter, inheritable_copy, nt};
 use std::{
     fs::{self, File, OpenOptions},
@@ -182,32 +187,12 @@ impl Pair {
         Some((pair, copy(note), parent))
     }
 
-    // It outlives this program by some seconds: until then the image is in use
-    // and cannot go.
-    fn holder() -> io::Result<Spawn> {
-        let system = crate::setup::system_directory()?;
-        let program = system.join("ping.exe");
-        Ok(Spawn::new([
-            program.to_str().ok_or(io::ErrorKind::InvalidData)?,
-            "-n",
-            "11",
-            "127.0.0.1",
-        ])
-        .with_program_quoted()
-        .with_cwd(&system))
-    }
-
-    fn start(&self, plan: Spawn, note: Option<&File>, parent: Option<&str>) -> io::Result<Child> {
+    fn start(&self, plan: Spawn, note: Option<&File>, parent: &str) -> io::Result<Child> {
         super::launch_guard(plan.argv()).map_err(io::Error::other)?;
         self.hand(plan, note, parent)
     }
 
-    fn hand(
-        &self,
-        mut plan: Spawn,
-        note: Option<&File>,
-        parent: Option<&str>,
-    ) -> io::Result<Child> {
+    fn hand(&self, plan: Spawn, note: Option<&File>, parent: &str) -> io::Result<Child> {
         let files: Vec<_> = [&self.image, &self.folder]
             .into_iter()
             .chain(note)
@@ -217,18 +202,16 @@ impl Pair {
         let mut env: Vec<_> = std::env::vars_os()
             .filter(|(k, _)| !k.eq_ignore_ascii_case(PAIR))
             .collect();
-        if let Some(parent) = parent {
-            let note = handles[2..].first().map_or(0, |h| h.0 as usize);
-            env.push((
-                PAIR.into(),
-                format!(
-                    "{} {} {note} {parent}",
-                    handles[0].0 as usize, handles[1].0 as usize
-                )
-                .into(),
-            ));
-        }
-        plan = plan.with_env(env);
+        let note = handles[2..].first().map_or(0, |h| h.0 as usize);
+        env.push((
+            PAIR.into(),
+            format!(
+                "{} {} {note} {parent}",
+                handles[0].0 as usize, handles[1].0 as usize
+            )
+            .into(),
+        ));
+        let plan = plan.with_env(env);
         SystemStarter
             .start_with_handles(&plan, false, &handles)
             .map_err(|e| match e {
@@ -251,6 +234,20 @@ pub fn temporary_root() -> PathBuf {
 /// Where the note of a copy is kept: this account's local data folder.
 pub fn records() -> Option<PathBuf> {
     crate::realengine::known(&windows::Win32::UI::Shell::FOLDERID_LocalAppData).map(PathBuf::from)
+}
+
+/// Clear the copies that earlier uninstalls left in this account's temporary folder: each that has ended, by its note and
+/// by identity alone. Nothing is looked for by name, and a copy that still runs holds its note.
+pub fn clear_left() {
+    if crate::realworld::launch_guarded() {
+        return;
+    }
+    if let Some(notes) = records()
+        && let Ok(temp) = location::local(&temporary_root())
+        && let Ok(roots) = note::Roots::open(&temp, &notes)
+    {
+        roots.recover();
+    }
 }
 
 fn check(condition: bool) -> io::Result<()> {
@@ -345,7 +342,7 @@ impl Temporary {
         check(self.source == std::env::current_exe()?)?;
         self.launch_with(|note| {
             self.pair
-                .start(self.plan.clone(), note, Some(&self.parent_id))
+                .start(self.plan.clone(), note, &self.parent_id)
                 .map(|child| child.id())
         })
     }
@@ -397,14 +394,12 @@ impl Pair {
     }
 }
 
-/// The copy checks the original handles before showing removal, then
-/// checks again before handoff. It never needs to rediscover the notes
-/// directory, even if that directory supplied the local temporary root.
+/// The copy checks the original handles before showing removal, and holds
+/// them and its note while it lives, so that nothing clears it before it ends.
 pub struct Cleanup {
-    pair: Pair,
+    _pair: Pair,
     image: PathBuf,
-    parent: String,
-    note: Option<Note>,
+    _note: Option<Note>,
 }
 
 impl Cleanup {
@@ -421,10 +416,9 @@ impl Cleanup {
             Note::received(file, leaf, parent, &pair)
         });
         Ok(Self {
-            pair,
+            _pair: pair,
             image,
-            parent: parent.to_owned(),
-            note,
+            _note: note,
         })
     }
 
@@ -435,24 +429,9 @@ impl Cleanup {
             .expect("verified direct copy")
     }
 
-    pub fn recorded(&self) -> bool {
-        self.note.is_some()
-    }
-
-    pub fn finish(&self) -> io::Result<()> {
-        self.hand_over(|pair, plan, note| pair.start(plan, note, None))
-    }
-
-    fn hand_over(
-        &self,
-        hold: impl FnOnce(&Pair, Spawn, Option<&File>) -> io::Result<Child>,
-    ) -> io::Result<()> {
-        self.pair.verify_transfer(&self.image, &self.parent)?;
-        let note = self.note.as_ref();
-        hold(&self.pair, Pair::holder()?, note.map(Note::file))?;
-        // The holder has all three. Only now does the note go with the copy:
-        // where it was refused, or is cut off itself, the note stays.
-        note.map_or(Ok(()), Note::retire)
+    #[cfg(test)]
+    fn recorded(&self) -> bool {
+        self._note.is_some()
     }
 }
 

@@ -116,21 +116,19 @@ fn uninstall(home: &Path, script: &Path, flow: &Flow, updates: &live::Updates, t
         &mut out,
     )
 }
-fn cleanup_notice(window: &mut Window, saved: bool) {
-    if !saved {
-        window
-            .log
-            .push_str("A copy of the uninstaller may remain in your temporary folder.\r\n");
-    }
+/// The copy cannot take itself away, and nothing is started to do it: whoever installs again has it cleared.
+fn copy_notice(window: &mut Window) {
+    window
+        .log
+        .push_str("A copy of the uninstaller may remain in your temporary folder.\r\n");
 }
 
 #[test]
-fn the_log_warns_only_when_cleanup_has_no_record() {
+fn the_log_says_that_the_copy_may_remain() {
     let folder = crate::contracts::scratch("removal-log");
     let mut view = observed_window(&folder.path, |_| false);
-    cleanup_notice(&mut view, true);
     assert_eq!(view.log, "");
-    cleanup_notice(&mut view, false);
+    copy_notice(&mut view);
     assert_eq!(
         view.log,
         "A copy of the uninstaller may remain in your temporary folder.\r\n"
@@ -183,7 +181,6 @@ trait Acts {
     fn wait(&mut self, parent: u32);
     /// The window's code, or nothing where it was closed before its run.
     fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>>;
-    fn tidy(&mut self, folder: &Path, temp: &Path) -> io::Result<()>;
 }
 fn start_copy(
     plan: &Spawn,
@@ -211,7 +208,7 @@ impl Acts for Windows {
     fn show(&mut self, home: &Path, script: &Path) -> io::Result<Option<i32>> {
         let mut w = window(home);
         let cleanup = self.0.as_ref().ok_or(io::ErrorKind::InvalidData)?;
-        cleanup_notice(&mut w, cleanup.recorded());
+        copy_notice(&mut w);
         let temp = cleanup.root().to_owned();
         let (home, script) = (home.to_owned(), script.to_owned());
         live::present(w, move |flow, updates| {
@@ -219,9 +216,6 @@ impl Acts for Windows {
         })
         .map(|end| end.code)
         .map_err(|e| io::Error::other(e.to_string()))
-    }
-    fn tidy(&mut self, _: &Path, _: &Path) -> io::Result<()> {
-        self.0.take().ok_or(io::ErrorKind::InvalidData)?.finish()
     }
 }
 
@@ -258,23 +252,17 @@ fn entry(exe: &Path, named: &str, parent: Option<i32>, temp: &Path, pc: &mut dyn
     };
     let home = PathBuf::from(named);
     let Some(script) = copied_script(parent, beside, temp, &home) else {
-        let code = pc.refuse(&home, named);
-        // The installation went while this copy started, by another copy or by
-        // hand: this one still takes itself away.
-        if ours(beside, temp) {
-            let _ = pc.tidy(beside, temp);
-        }
-        return code;
+        // The installation went while this copy started, by another copy or by hand.
+        return pc.refuse(&home, named);
     };
     pc.wait(parent as u32);
     let code = pc.show(&home, &script);
-    let _ = pc.tidy(beside, temp);
     code.map_or(1, |code| code.unwrap_or(0))
 }
 
-/// The two programs of one uninstall, from the command Windows keeps to the folder that goes last.
+/// The two programs of one uninstall, from the command Windows keeps to the copy's end.
 #[test]
-fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
+fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_ends() {
     #[derive(Default)]
     struct Told {
         said: Vec<String>,
@@ -314,10 +302,6 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
         fn show(&mut self, _: &Path, script: &Path) -> io::Result<Option<i32>> {
             self.said.push(format!("show {}", script.display()));
             Ok(self.code)
-        }
-        fn tidy(&mut self, folder: &Path, _: &Path) -> io::Result<()> {
-            self.said.push(format!("tidy {}", folder.display()));
-            Err(io::ErrorKind::PermissionDenied.into())
         }
     }
     let temp = Folder::fresh(
@@ -369,28 +353,20 @@ fn the_first_program_starts_its_copy_and_the_copy_waits_shows_and_tidies() {
     assert_eq!(fs::read(&copied).unwrap(), b"program");
 
     // The copy, given just those words. It ends on the script's code, and on 0 where the person put it off.
-    let folder = copied.parent().unwrap().display();
     for (code, ends) in [(Some(0), 0), (Some(14), 14), (Some(-2), -2), (None, 0)] {
         let mut pc = Told {
             code,
             ..Told::default()
         };
         assert_eq!(entry(&copied, place, Some(71), &temp.path, &mut pc), ends);
-        let steps = [
-            "wait 71".to_owned(),
-            format!("show {named}"),
-            format!("tidy {folder}"),
-        ];
+        let steps = ["wait 71".to_owned(), format!("show {named}")];
         assert_eq!(pc.said, steps);
     }
-    // The installation went before this copy looked, as another uninstall takes it: said, and the copy goes too.
+    // The installation went before this copy looked, as another uninstall takes it: said.
     fs::remove_file(&script).unwrap();
     let mut pc = Told::default();
     assert_eq!(entry(&copied, place, Some(71), &temp.path, &mut pc), 1);
-    assert_eq!(
-        pc.said,
-        [format!("refuse {place} {place}"), format!("tidy {folder}")]
-    );
+    assert_eq!(pc.said, [format!("refuse {place} {place}")]);
     fs::write(&script, b"").unwrap();
     // Anywhere else, it is no copy, and the installation's own program never removes itself.
     let mut pc = Told::default();

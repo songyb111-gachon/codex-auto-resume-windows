@@ -73,6 +73,11 @@ fn refused(variable: &str, line: &str) -> bool {
     true
 }
 
+/// Whether [`NO_REAL_LAUNCH`] is set. Asked without a record, where a test's run must leave this PC's own leftovers alone.
+pub fn launch_guarded() -> bool {
+    std::env::var_os(NO_REAL_LAUNCH).is_some_and(|guard| !guard.is_empty())
+}
+
 /// Whether a power action is refused here (and recorded).
 pub fn power_refused(action: &str) -> bool {
     refused(NO_REAL_POWER, &format!("power\t{action}"))

@@ -1,6 +1,6 @@
-//! The note of a copy, for the next uninstall to find where this one was cut
-//! off. It is written before each thing it names is filled, held open while its
-//! copy lives, and goes with the copy.
+//! The note of a copy, by which it is found and removed once it has ended. It
+//! is written before each thing it names is filled, held open while its copy
+//! lives, and goes when the copy is cleared.
 use super::{
     ACCESS, File, Folder, OPEN, PREFIX, PROGRAM, Pair, attributes, check, fresh, location, stamp,
 };

@@ -66,9 +66,8 @@ RUST = {
     "car-platform toast/delivery.rs Request::command": (
         "powershell, start x2", "only where Windows says it has no notification class for a program: every other notification is native"),
     "car-platform pwsh.rs run": ("", "the one runner of a constant script; test_rust_structure holds who calls it"),
-    # Uninstall: a running program cannot delete itself.
+    # Uninstall: a running program cannot delete itself. Its copy starts nothing to delete the copy: the next watcher clears it.
     "car-platform spawn/removal.rs Temporary::prepare": ("", "the Dashboard's own copy, under TEMP: it removes the folder the Dashboard runs from"),
-    "car-platform spawn/removal.rs Pair::holder": ("ping", "a Windows program that ends after the copy holds the two handles whose closing deletes it"),
     # Outside a packaged app's private view of the registry.
     "car-platform ui/desktop.rs outside": ("itself, wmi", "opened from inside a packaged app: the Dashboard or the Setup again, by WMI where the desktop does not answer"),
     "car-platform ui/desktop.rs shell": ("", "the same start by Windows' own desktop, which is asked first"),
@@ -148,6 +147,13 @@ class StartsTests(unittest.TestCase):
         self.assertSame(startscan.script_starts(text("scripts", "bootstrap.ps1")), BOOTSTRAP)
         self.assertSame(startscan.script_starts(text("src", "setup", "rust", "install.ps1")), INSTALL)
         self.assertSame(batches(), BATCH)
+
+    def test_the_uninstallers_copy_is_cleared_by_the_watcher_and_by_no_program_started_for_it(self):
+        started = [place for place in startscan.rust_starts(TREE, "standard", {"car-platform"}) if "removal" in place]
+        self.assertEqual(started, ["car-platform spawn/removal.rs Temporary::prepare"])
+        sweep = TREE.read("src/rust/crates/car-watcher/src/setaside.rs")
+        body = sweep[sweep.index("pub fn sweep_at_start("):]
+        self.assertIn("car_platform::spawn::removal::clear_left();", body[:body.index("\n}\n")])
 
 
 class ShownToFail(unittest.TestCase):
