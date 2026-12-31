@@ -180,6 +180,7 @@ fn migration(
     store: &Store<'_>,
     legacy: bool,
     retry: bool,
+    journal: bool,
     stamp: Stamp,
     out: &mut dyn Output,
 ) -> Result<()> {
@@ -192,7 +193,18 @@ fn migration(
     if !legacy && !retry {
         return Err(defer(out, Recovery::UndoMigration));
     }
-    if inventory.settings {
+    // The copy is made before the journal, and the settings are converted after it. Without one they are the originals
+    // still, and the copy may be a part of them.
+    if inventory.settings && !journal && home.inspect(Path::new(SETTINGS))?.is_some() {
+        let copy = Path::new(SETTINGS_BACKUP);
+        let kept = Folder::retained_name(SETTINGS_BACKUP)?;
+        home.move_sibling(copy, Path::new(&kept), &home.evidence(copy)?)?;
+        say(
+            out,
+            M::Path(Location(&home.path().join(kept).to_string_lossy())),
+        );
+        say(out, M::AsideSafe);
+    } else if inventory.settings {
         let mut steps = Vec::new();
         let current = Path::new(SETTINGS);
         let saved = Path::new(SETTINGS_BACKUP);
@@ -348,7 +360,15 @@ pub(super) fn recover(
     let installed = version(home).ok_or(Fault::Damaged)?;
     let legacy = !file(home, CORE)? && file(home, home::REQUIRED[3])?;
     require(home::can_restart(home))?;
-    migration(home, store, legacy, original.is_some(), stamp, io.out)?;
+    migration(
+        home,
+        store,
+        legacy,
+        original.is_some(),
+        journal.is_some(),
+        stamp,
+        io.out,
+    )?;
     if !legacy {
         require(home::payload(home)?)?;
     }
