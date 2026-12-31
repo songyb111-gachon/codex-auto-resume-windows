@@ -782,3 +782,41 @@ mod stop_memory;
 
 #[path = "store/story.rs"]
 mod story;
+
+/// One ends while the question is open.
+#[test]
+fn only_what_the_question_was_about_is_hidden() {
+    use car_store::actions::Question;
+    let home = scratch("clear-question");
+    let store = Store::open_with(&home, pinned(false)).unwrap();
+    for (n, at) in [(0, NOW), (1, NOW + 1.), (2, NOW + 5.)] {
+        store
+            .register(&record(n, "server_5xx"), NOW, &Register::default())
+            .unwrap();
+        let ended = Map::from([
+            ("state".into(), Value::from("retry_budget_exhausted")),
+            ("outcome_at".into(), Value::Float(at)),
+        ]);
+        store.update(&key(n), &ended, &Default::default()).unwrap();
+    }
+    let hidden = |question: Question| {
+        let said = store.hide_asked(NOW + 9., "gui", &question).unwrap();
+        (said["hidden"].clone(), said["kept"].clone())
+    };
+    let these = Question {
+        recoveries: Some(vec![key(0), "f".repeat(64)]),
+        through: None,
+    };
+    assert_eq!(hidden(these), (1.into(), 2.into()));
+    let before = Question {
+        recoveries: None,
+        through: Some(NOW + 1.),
+    };
+    assert_eq!(hidden(before), (1.into(), 1.into()));
+    let left = store.history(false, 10).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["interruption_id"], Value::from(key(2)));
+    assert_eq!(hidden(Question::default()), (1.into(), 0.into()));
+    drop(store);
+    std::fs::remove_dir_all(home).unwrap();
+}

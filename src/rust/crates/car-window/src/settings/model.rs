@@ -203,9 +203,10 @@ impl Model {
             self.set("notices_stay", Value::Array(chosen));
         }
     }
-    pub fn know(&mut self, status: &Map) {
+    /// `sent`: a save under way asks for the switch itself. What stands there then is that, or what the person changed since.
+    pub fn know(&mut self, status: &Map, sent: bool) {
         if let Some(Value::Bool(registered)) = status.get("startup_enabled") {
-            if self.startup == self.registered.unwrap_or(false) {
+            if !sent && self.startup == self.registered.unwrap_or(false) {
                 self.startup = *registered
             }
             self.registered = Some(*registered);

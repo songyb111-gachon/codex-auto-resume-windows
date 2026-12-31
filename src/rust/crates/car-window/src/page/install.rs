@@ -157,6 +157,23 @@ impl Book {
         self.pages.values().any(|p| p.dirty())
     }
 
+    pub(crate) fn owes(&self) -> bool {
+        self.pages.values().any(|p| p.owes())
+    }
+    /// Whether a page asked for what it held back.
+    pub(super) fn hurry(&mut self, d: &Data) -> bool {
+        let before = self.effects.len();
+        for (&k, p) in &mut self.pages {
+            let mut out = vec![];
+            super::guard(|| p.hurry(d, &mut out));
+            self.effects.extend(out.into_iter().map(|e| (k, e)));
+        }
+        self.effects.len() > before
+    }
+    pub(crate) fn unsent(&self) -> bool {
+        self.pages.values().any(|p| p.unsent())
+    }
+
     // An editor can submit beside other calls. Its preview reads never delay Close.
     pub(crate) fn writing_draft(&self) -> bool {
         self.saving()

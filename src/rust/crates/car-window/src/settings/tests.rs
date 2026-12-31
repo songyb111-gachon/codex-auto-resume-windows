@@ -183,11 +183,11 @@ fn startup_is_read_first_and_never_guessed_or_written_inside() {
     let on = body([("startup_enabled", true.into())])
         .into_object()
         .unwrap();
-    m.know(&on);
+    m.know(&on, false);
     assert!(m.startup && !m.dirty());
     m.startup = false;
-    m.know(&on);
-    m.know(&Map::new());
+    m.know(&on, false);
+    m.know(&Map::new(), false);
     assert!(!m.startup && m.dirty());
 }
 #[test]

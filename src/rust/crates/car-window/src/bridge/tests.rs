@@ -622,13 +622,14 @@ fn delayed_access_in_fallback_keeps_the_five_second_refresh() {
         data.drain()
             .into_iter()
             .map(|(read, call)| {
+                let command = call.command.clone();
                 let answer = ask(&mut p, at, call);
-                (read, (waits.try_recv().unwrap(), answer))
+                (command, (read, waits.try_recv().unwrap(), answer))
             })
             .collect::<std::collections::HashMap<_, _>>()
     };
     let mut first = send(&mut data, 0);
-    let (done, answer) = first.remove(&Read::Compatibility).unwrap();
+    let (_, done, answer) = first.remove("compatibility").unwrap();
     done(envelope(&ok(7), 7));
     data.complete(Read::Compatibility, answer.try_recv().unwrap(), 5);
     for second in 1..=5 {
@@ -647,9 +648,9 @@ fn delayed_access_in_fallback_keeps_the_five_second_refresh() {
             r#"{"id":7,"reply":{"ok":true,"result":{"access":"shared"}}}"#,
         ),
     ] {
-        if let Some((done, answer)) = batch.remove(&Read::Access) {
+        if let Some((read, done, answer)) = batch.remove("state-access") {
             done(envelope(line, 7));
-            data.complete(Read::Access, answer.try_recv().unwrap(), at);
+            data.complete(read, answer.try_recv().unwrap(), at);
         }
     }
     assert_eq!(

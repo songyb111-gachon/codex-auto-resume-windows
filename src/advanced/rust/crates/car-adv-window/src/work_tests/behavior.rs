@@ -450,6 +450,7 @@ fn scheduled_add_retries_use_one_request_id() {
 #[test]
 fn regression_chat_survives_an_unread_listing() {
     let mut p = chat();
+    p.view.as_mut().unwrap().shift_remove("messages");
     let mut d = Data::default();
     d.page = "chat".into();
     p.warm.refresh(&mut vec![]);

@@ -38,40 +38,6 @@ pub fn internet() -> Option<bool> {
     connectivity().map(|flags| flags & (IPV4_INTERNET | IPV6_INTERNET) != 0)
 }
 
-/// `socket.getfqdn()` as smtplib names this PC in its EHLO (the advanced courier's mail): Windows' DNS
-/// fully qualified name of this computer (`GetComputerNameExW(ComputerNameDnsFullyQualified)`), else its NetBIOS name,
-/// else `localhost`. Nothing is resolved and no socket is opened.
-pub fn fqdn() -> String {
-    use windows::Win32::System::SystemInformation::{
-        ComputerNameDnsFullyQualified, ComputerNameNetBIOS, GetComputerNameExW,
-    };
-    use windows::core::PWSTR;
-    for kind in [ComputerNameDnsFullyQualified, ComputerNameNetBIOS] {
-        let mut size = 0u32;
-        let mut buffer: Vec<u16>;
-        let mut got: u32;
-        // SAFETY: the first call only asks the size (it fails with ERROR_MORE_DATA and sets `size`); the second is
-        // given `buffer`, `got` units long.
-        let read = unsafe {
-            let _ = GetComputerNameExW(kind, None, &mut size);
-            if size == 0 {
-                continue;
-            }
-            buffer = vec![0u16; size as usize + 1];
-            got = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-            GetComputerNameExW(kind, Some(PWSTR(buffer.as_mut_ptr())), &mut got)
-        };
-        if read.is_ok() {
-            buffer.truncate(got as usize);
-            let name = String::from_utf16_lossy(&buffer);
-            if !name.is_empty() {
-                return name;
-            }
-        }
-    }
-    "localhost".to_owned()
-}
-
 /// `socket.gethostname()` as CPython reads it on Windows: `GetComputerNameExW(ComputerNamePhysicalDnsHostname)` - the
 /// DNS host name, not the NetBIOS `%COMPUTERNAME%` (15 characters at most, and absent from an environment without it).
 /// None where Windows does not answer (Python's OSError).

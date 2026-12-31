@@ -317,10 +317,6 @@ fn http_call(method: &str, line: &Value) -> Value {
 struct AskedWire {
     asker: Value,
     plain: bool,
-    /// `socket.getfqdn()`, asked of the test's side when car-adv's session names this PC - after the 220, as smtplib's
-    /// `__init__` asks it (seat proxy5b3: asked before the call, a slow first lookup was timed by the test's 3 s and
-    /// not by the time in all), and kept for the call.
-    hostname: std::sync::OnceLock<String>,
     /// car-adv's wire, its time in all counted from the call's start (the reference's `_Whole(MAIL_SECONDS)` is made
     /// as `mail` begins, before the connection); its loopback port the one the test's connection reached.
     made: std::sync::Mutex<car_adv_courier::courier::channels::smtp::TcpWire>,
@@ -376,20 +372,6 @@ impl car_adv_courier::courier::channels::smtp::Wire for AskedWire {
             Err(car_platform::tls::Error::Io(_)) => Err(Handshake::Io),
         }
     }
-
-    fn local_hostname(&self) -> String {
-        self.hostname
-            .get_or_init(|| {
-                wire::ask(
-                    "p4b4",
-                    vec![("session", self.asker.clone()), ("name", text("hostname"))],
-                )
-                .ok()
-                .and_then(|found| wire::word(field(&found, "hostname")).map(str::to_owned))
-                .unwrap_or_else(|| "localhost".to_owned())
-            })
-            .clone()
-    }
 }
 
 fn mail_call(line: &Value, args: &[Value]) -> Value {
@@ -407,11 +389,8 @@ fn mail_call(line: &Value, args: &[Value]) -> Value {
         asker: field(line, "asker").clone(),
         plain: matches!(field(line, "plain"), Value::Bool(true)),
         made: std::sync::Mutex::new(car_adv_courier::courier::channels::smtp::TcpWire::new(
-            String::new(),
-            None,
-            whole,
+            None, whole,
         )),
-        hostname: std::sync::OnceLock::new(),
     };
     match car_adv_courier::courier::channels::mail(&settings, &event, &words, &asked) {
         Ok(said) => object([("ok", text(said))]),

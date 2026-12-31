@@ -16,6 +16,7 @@ use car_machine::pyval;
 use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 use car_policy::classify::{gates, power, quiet};
 use car_store::Store;
+use car_store::actions::Question;
 use car_store::errors::Error as StoreError;
 use car_store::schedule::USAGE_BY_RETRY;
 use car_store::value::{get, number};
@@ -612,10 +613,10 @@ impl Control {
     }
 
     /// Finished recoveries hidden from History; nothing deleted.
-    pub fn clear_history(&self, actor: &str) -> Res<Value> {
+    pub fn clear_history(&self, asked: &Question, actor: &str) -> Res<Value> {
         let store = self.open_current()?;
         let hidden = store
-            .hide_history(self.host.now(), actor)
+            .hide_asked(self.host.now(), actor, asked)
             .map_err(from_store)?;
         Ok(Value::Object(hidden))
     }
