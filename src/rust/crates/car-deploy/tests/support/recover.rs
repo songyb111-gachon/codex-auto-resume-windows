@@ -184,15 +184,22 @@ fn one_run_puts_back_what_a_cut_left_and_installs() {
 fn a_refusal_after_the_put_back_leaves_the_installed_watcher_running() {
     for event in ["moved", "replaced"] {
         let s = interrupt(false, event);
-        // Windows shows another account's python by its name alone, so it may be this installation's.
+        // The archive loses a program while the version before is put back, as a security program takes one.
+        let taken = s.path(r"payload\app\bin\CodexAutoResume.exe");
+        let guard = crate::points::observe(move |action, _| {
+            if action == "reversed" && taken.exists() {
+                fs::remove_file(&taken).unwrap();
+            }
+            Ok(())
+        });
         let mut case = Case {
             recover: true,
             goes_on: true,
             running: 1,
-            problem: "python",
             ..Default::default()
         };
         let answer = case.run_install(&s, flags(false), false);
+        drop(guard);
         assert!(answer.is_err(), "{event} {answer:?}");
         assert_eq!(case.running, 0, "{event} {:?} {:?}", case.calls, case.lines);
         assert!(

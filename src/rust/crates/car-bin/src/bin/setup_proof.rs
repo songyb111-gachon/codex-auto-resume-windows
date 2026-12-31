@@ -59,10 +59,14 @@ fn stand_in(call: &Call, said: &mut dyn FnMut(&str)) -> Option<i32> {
 }
 
 fn main() {
+    std::process::exit(car_machine::caught::catch(setup).unwrap_or(car_bin::FAILED));
+}
+
+fn setup() -> i32 {
     let edition = std::env::var(EDITION).unwrap_or_else(|_| "standard".into());
     let own = car_bin::Own {
         install: installs,
         asks: asks(),
     };
-    std::process::exit(car_bin::setup_by(&edition, &car_bin::arguments(), own));
+    car_bin::setup_by(&edition, &car_bin::arguments(), own)
 }

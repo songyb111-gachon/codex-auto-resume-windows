@@ -16,8 +16,9 @@
 //! refuses a core that carries the test forward and is not the stub).
 //!
 //! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to
-//! ([`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), installs the archive in
-//! its own process ([`deploy`]) as `install\install.ps1` would, keeps what that says in a log, and ends with its code.
+//! ([`setup_main`]): it answers what an installation asks of the archive's core ([`answers`], [`questions`]), installs the
+//! archive in its own process ([`deploy`]) as `install\install.ps1` would, keeps what that says in a log, and ends with its
+//! code.
 
 use std::ffi::OsString;
 use std::io::Write;

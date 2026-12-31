@@ -1,4 +1,5 @@
-//! Setup.cs orchestration. Verification precedes both the UI and the ZIP reader.
+//! The one-file Setup from its start to its code. Verification precedes both the UI and the ZIP reader; what installs is
+//! handed in ([`Own`]).
 use crate::{archive::Verified, folder::Folder, own::Own, runner::Delivery};
 use car_platform::{console, setup};
 use std::{
