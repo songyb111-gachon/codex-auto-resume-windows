@@ -741,3 +741,6 @@ fn a_resume_preserves_the_take_back_of_the_previous_period() {
 
 #[path = "store/stop_memory.rs"]
 mod stop_memory;
+
+#[path = "store/story.rs"]
+mod story;

@@ -1,18 +1,41 @@
 //! What happened to a record, written down as it happens, and the pruning that bounds it (store/journal.py).
 
+use std::sync::LazyLock;
+
 use car_machine::json::Str;
 use car_machine::json::Value;
 use rusqlite::Connection;
 
 use crate::errors::Result;
-use crate::machine::vocab::STATES;
+use crate::machine::vocab::{STATES, TERMINAL};
 use crate::machine::{actor_code, event_code, has, reason_code};
 use crate::session::Store;
 use crate::value::{Row, float_or_null, get, int, integer, number, optional, rows, string, text};
 
-/// Retain the newest entries within both limits, including those of active records.
+/// The most entries, and the longest they are kept. Neither takes an entry of a recovery that still runs: what a person
+/// reads about it begins at its beginning, however long it waits.
 pub const EVENT_LIMIT: i64 = 5000;
 pub const EVENT_MAX_AGE: f64 = 90.0 * 86400.0;
+
+/// What removes the entries past each limit: by age, then by number, the oldest first.
+static PRUNING: LazyLock<[String; 2]> = LazyLock::new(|| {
+    let running: Vec<String> = STATES
+        .iter()
+        .filter(|state| !TERMINAL.contains(state))
+        .map(|state| format!("'{state}'"))
+        .collect();
+    let ended = format!(
+        "(interruption_id IS NULL OR interruption_id NOT IN (SELECT interruption_id FROM interruptions WHERE state IN ({})))",
+        running.join(",")
+    );
+    [
+        format!("DELETE FROM events WHERE at < ? AND {ended}"),
+        format!(
+            "DELETE FROM events WHERE event_id IN (SELECT event_id FROM events WHERE {ended} ORDER BY event_id \
+             LIMIT max(0, (SELECT count(*) FROM events) - ?))"
+        ),
+    ]
+});
 
 /// One journal entry's fields beside its time and code (`_event`'s keywords).
 #[derive(Clone, Debug)]
@@ -94,14 +117,12 @@ pub fn event(connection: &Connection, at: f64, code: &str, entry: Event<'_>) -> 
         "INSERT INTO events (at, interruption_id, chain_origin_id, code, from_state, to_state, reason, actor, turn_ref, flags, value) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         &parameters,
     )?;
+    let [old, many] = &*PRUNING;
     connection.execute(
-        "DELETE FROM events WHERE at < ?",
+        old,
         [finite(Some(at), Some(0.0)).unwrap_or(0.0) - EVENT_MAX_AGE],
     )?;
-    connection.execute(
-        "DELETE FROM events WHERE event_id <= (SELECT event_id FROM events ORDER BY event_id DESC LIMIT 1 OFFSET ?)",
-        [EVENT_LIMIT],
-    )?;
+    connection.execute(many, [EVENT_LIMIT])?;
     Ok(())
 }
 
