@@ -429,17 +429,22 @@ impl Control {
         };
         let aside =
             || crate::aside::set_aside(&*self.host, &*os, &path, self.host.now()).map_err(refused);
-        let kept = match settings::kept(&*os, &path) {
+        let found = settings::kept(&*os, &path);
+        if let Err(
+            error @ SettingsError::Unreadable {
+                transient: true, ..
+            },
+        ) = found
+        {
+            return Err(refused(error));
+        }
+        // The Dashboard says the messages a person wrote go with the settings. Those for one time are in a file of
+        // their own, and gone before anything here lets a recovery go on.
+        if !from_codex {
+            self.clear_once_words()?;
+        }
+        let kept = match found {
             Ok(found) => keep(found),
-            Err(SettingsError::Unreadable {
-                transient: true,
-                reason,
-            }) => {
-                return Err(refused(SettingsError::Unreadable {
-                    reason,
-                    transient: true,
-                }));
-            }
             Err(SettingsError::Unreadable { .. }) => {
                 // A file it cannot read at all is the one way out of a save it refuses: kept beside it first.
                 lost = Some(crate::aside::HomesLost::say(&path).map_err(refused)?);

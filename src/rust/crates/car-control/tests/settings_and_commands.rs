@@ -6,6 +6,8 @@ mod twin_common;
 
 #[path = "settings_and_commands/held_project.rs"]
 mod held_project;
+#[path = "settings_and_commands/restored.rs"]
+mod restored;
 
 use car_machine::json::{Map, Value, from_str};
 use twin_common::Made;
