@@ -19,7 +19,6 @@ pub struct Window {
 pub trait Desktop {
     type Signal;
     fn signal(&self, event: &str) -> Option<Self::Signal>;
-    fn timestamp(&self) -> u64;
     fn close(&self, window: &Window, read_page: bool) -> Option<Option<usize>>;
     fn open(&self, start: &Spawn) -> bool;
 }
@@ -27,14 +26,6 @@ impl Desktop for System {
     type Signal = UpdateSignal;
     fn signal(&self, event: &str) -> Option<UpdateSignal> {
         UpdateSignal::raise(event)
-    }
-    fn timestamp(&self) -> u64 {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(u64::MAX, |t| {
-                116444736000000000 + (t.as_nanos() / 100) as u64
-            })
     }
     fn close(&self, w: &Window, read: bool) -> Option<Option<usize>> {
         car_platform::deployment::close_dashboard(w.who.pid, w.who.created, &w.image, read)
@@ -52,13 +43,16 @@ pub enum Purpose {
     Removal,
 }
 
+/// A note that was there before the windows were asked and could not be cleared: its name and its time. What Windows says
+/// of when a note was written is told from nothing else, since the clock may be set back while a window closes.
+type Older = (String, u64);
 type Unresolved<'a> = (&'a Installation<'a>, Vec<(Identity, Option<usize>)>);
 #[derive(Default)]
 pub struct Closed<'a> {
     pub unsaved: usize,
     pub stuck: usize,
     pub messages: Vec<Line>,
-    again: Option<(&'a Folder, u64)>,
+    again: Option<(&'a Folder, Vec<Older>)>,
     fallback: Vec<Option<usize>>,
     unresolved: Option<Unresolved<'a>>,
 }
@@ -74,7 +68,7 @@ fn answered(folder: &Folder, pid: u32) -> bool {
 }
 
 /// Best effort, as in the script. Never follow a linked config or note.
-type Reader<'a> = dyn FnMut(&str, Vec<u8>, u64) + 'a;
+type Reader<'a> = dyn FnMut(&str, Vec<u8>, u64, bool) + 'a;
 fn notes(folder: &Folder, unsaved: bool, mut read: Option<&mut Reader<'_>>) {
     let dir = Path::new("config");
     let stem = if unsaved {
@@ -95,9 +89,9 @@ fn notes(folder: &Folder, unsaved: bool, mut read: Option<&mut Reader<'_>>) {
             && let Ok(Some((bytes, stamp))) = folder.record(&path, 32768)
             && (unsaved || grammar::fresh(entry, &bytes).is_some())
         {
-            let _ = folder.retire(&path);
+            let gone = folder.retire(&path).is_ok();
             if let Some(f) = read.as_mut() {
-                f(entry, bytes, stamp);
+                f(entry, bytes, stamp, gone);
             }
         }
         left -= 1;
@@ -168,9 +162,18 @@ impl Installation<'_> {
         ));
         if !self.dashboards()?.is_empty() {
             notes(folder, true, None);
-            let stamp = desk.timestamp();
             if update {
-                report.again = Some((folder, stamp));
+                let mut older = Vec::new();
+                notes(
+                    folder,
+                    false,
+                    Some(&mut |name, _, stamp, gone| {
+                        if !gone {
+                            older.push((name.to_owned(), stamp));
+                        }
+                    }),
+                );
+                report.again = Some((folder, older));
             }
             let root = folder.path().to_str().ok_or(Unreadable::Invalid)?;
             let first = name(root);
@@ -287,13 +290,13 @@ impl Closed<'_> {
     /// Take the obligation over in memory. The notes go as they are read, so that
     /// neither a later start nor a later update can use one again.
     pub fn owe(&mut self) -> Option<Reopen> {
-        let (folder, since) = self.again.take()?;
+        let (folder, older) = self.again.take()?;
         let mut starts = Vec::new();
         notes(
             folder,
             false,
-            Some(&mut |name, bytes, stamp| {
-                if stamp >= since
+            Some(&mut |name, bytes, stamp, _| {
+                if !older.iter().any(|(n, s)| n == name && *s == stamp)
                     && let Some(args) = grammar::fresh(name, &bytes)
                 {
                     starts.push(args);
@@ -323,7 +326,7 @@ impl Closed<'_> {
 
     /// On rollback as well as on success, once.
     pub fn reopen(&mut self, desk: &impl Desktop, updated: bool) -> Vec<Line> {
-        let folder = self.again.map(|(folder, _)| folder);
+        let folder = self.again.as_ref().map(|(folder, _)| *folder);
         match (folder, self.owe()) {
             (Some(folder), Some(owed)) => owed.open(folder, desk, updated),
             _ => Vec::new(),

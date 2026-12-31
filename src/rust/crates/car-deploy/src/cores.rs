@@ -433,9 +433,6 @@ impl<F> Desktop for Here<F> {
     fn signal(&self, event: &str) -> Option<Self::Signal> {
         System.signal(event)
     }
-    fn timestamp(&self) -> u64 {
-        System.timestamp()
-    }
     fn close(&self, window: &windows::Window, read_page: bool) -> Option<Option<usize>> {
         System.close(window, read_page)
     }
