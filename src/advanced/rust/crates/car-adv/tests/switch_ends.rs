@@ -82,30 +82,22 @@ impl Host for Seal {
 struct Quiet {
     tokens: Counter,
     system: car_codex::system::Platform,
-    /// How many looks at the processes still find a Codex of somebody else.
-    others: AtomicUsize,
+    inventory: Box<dyn Fn() -> Option<Vec<Value>>>,
 }
 impl Quiet {
+    /// The first `others` looks at the processes find a Codex of somebody else.
     fn new(others: usize) -> Quiet {
+        let left = AtomicUsize::new(others);
         Quiet {
             tokens: Counter(AtomicUsize::new(0)),
             system: car_codex::system::Platform::new(),
-            others: AtomicUsize::new(others),
+            inventory: Box::new(move || {
+                let there = left.load(Ordering::SeqCst);
+                left.store(there.saturating_sub(1), Ordering::SeqCst);
+                let row = r#"{"pid":41,"parent":7,"path":"C:\\bin\\codex.exe","created":5}"#;
+                Some(vec![json(row); there.min(1)])
+            }),
         }
-    }
-    fn listed(&self) -> Vec<Value> {
-        let left = |n: usize| n.checked_sub(1);
-        let there = self
-            .others
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, left);
-        there.map_or_else(
-            |_| Vec::new(),
-            |_| {
-                vec![json(
-                    r#"{"pid":41,"parent":7,"path":"C:\\bin\\codex.exe","created":5}"#,
-                )]
-            },
-        )
     }
 }
 impl Worldly for Quiet {
@@ -114,7 +106,7 @@ impl Worldly for Quiet {
             tokens: &self.tokens,
             private: &|_| true,
             pause: &|_| {},
-            inventory: &|| Some(self.listed()),
+            inventory: &*self.inventory,
             own: &Vec::new,
             system: &self.system,
             app_running: &|| Some(false),
