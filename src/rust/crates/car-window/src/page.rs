@@ -218,25 +218,17 @@ impl Page for Empty {
 
 mod nodes;
 mod places;
+use edition::PendingCall;
 pub use nodes::Nodes;
 pub use places::Places;
 mod view;
-pub use view::View;
+pub use view::{View, measure};
 #[derive(Default)]
 struct Saved {
     whose: Vec<String>,
     focus: Option<Key>,
     scroll: f32,
 }
-struct PendingCall {
-    page: Key,
-    tag: Key,
-    work: Work,
-    update: bool,
-    stopping: bool,
-    message: Option<String>,
-}
-
 #[derive(Default)]
 pub struct Book {
     pages: HashMap<Key, Box<dyn Page>>,
@@ -682,15 +674,6 @@ impl Book {
             self.closing = self.stopping();
             self.close = !self.closing;
         }
-    }
-}
-/// For what is laid out in `room`, on the pixels of its screen: a dialog on another screen measures with the same setter.
-pub fn measure(setter: &Typesetter, room: Room) -> Measuring<'_> {
-    setter.set_scale(room.scale);
-    Measuring {
-        measure: setter,
-        text: TextSize::default(),
-        scale: room.scale,
     }
 }
 #[cfg(test)]

@@ -39,6 +39,7 @@ pub(super) struct Edition {
     asking: bool,
     early: bool,
     report: Option<std::rc::Rc<std::cell::Cell<bool>>>,
+    closing: Option<fn(&str) -> bool>,
     page: Option<Key>,
     warm: Option<Key>,
     generation: u64,
@@ -50,6 +51,15 @@ struct Shared {
     call: Call,
     generation: u64,
     waiting: Vec<(Key, Key)>,
+}
+
+pub(super) struct PendingCall {
+    pub page: Key,
+    pub tag: Key,
+    pub work: Work,
+    pub update: bool,
+    pub stopping: bool,
+    pub message: Option<String>,
 }
 
 impl Edition {
@@ -129,6 +139,7 @@ impl Book {
         e.held = plug.held_tabs().iter().map(|p| p.name).collect();
         e.page = Some(tab.name);
         e.report = plug.shared_flag("report");
+        e.closing = plug.closing();
         e.waiting = plug.catalog().is_none();
         if e.waiting
             && let Some(words) = plug.kept_catalog(locale)
@@ -355,19 +366,12 @@ impl Book {
                 tag: key,
                 work,
                 update: c.command == "update",
-                stopping: matches!(
-                    c.command.as_str(),
-                    "enabled"
-                        | "cancel"
-                        | "cancel-thread"
-                        | "cancel-all"
-                        | "stop-watcher"
-                        | "power-disarm"
-                        | "thread-enabled"
-                        | "interruption-recovery"
-                        | "startup"
-                ) || (k == "settings" && matches!(key, "save" | "startup.read"))
-                    || (k == "overview" && key == "check"),
+                // Two reads are asked so that an order can follow them.
+                stopping: c.outlasts_close(self.edition.closing)
+                    || matches!(
+                        (k, key),
+                        ("settings", "startup.read") | ("overview", "check")
+                    ),
                 message: (c.command == "conversation-message").then(|| c.argument.clone()),
             },
         );
@@ -387,7 +391,13 @@ impl Book {
         let Some(p) = self.pending.remove(&id) else {
             return;
         };
-        if p.stopping && !matches!(a, Ok(Reply::Ok(_))) {
+        let refused = match &a {
+            // The edition says no within an answer that arrived.
+            Ok(Reply::Ok(m)) => crate::display::object(m, "result")
+                .is_some_and(|r| r.get("done") == Some(&Value::Bool(false))),
+            _ => true,
+        };
+        if p.stopping && refused {
             self.closing = false;
             self.close = false;
         }
