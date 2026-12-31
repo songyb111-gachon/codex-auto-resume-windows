@@ -2,6 +2,24 @@
 use super::*;
 use crate::oncewords::{OnceWords, Put};
 
+/// Why the words were not written: the words' own refusal, the caller's, or a file that cannot be read.
+impl From<Put<Failure>> for Failure {
+    fn from(why: Put<Failure>) -> Failure {
+        let (message, code) = match why {
+            Put::Guard(failure) => return failure,
+            Put::Raised(class) => return class.into(),
+            Put::Words(error) if error.code == "too_many_messages" => {
+                (error.message, "too_many_messages")
+            }
+            Put::Words(error) if error.code == "state_busy" => {
+                ("the state is busy".into(), "state_busy")
+            }
+            Put::Words(error) => (error.message, "request_failed"),
+        };
+        ControlError::new(message, code).into()
+    }
+}
+
 impl Control {
     /// The words for this time of every recovery taken away, or a refusal that takes none. The words of a recovery that
     /// is being sent just now stay until that is over: one that never starts would put them back after this.
@@ -24,8 +42,7 @@ impl Control {
         match cleared {
             Ok(true) => Ok(()),
             Ok(false) | Err(Put::Words(_)) => refuse("the state is busy", "state_busy"),
-            Err(Put::Guard(failure)) => Err(failure),
-            Err(Put::Raised(class)) => Err(class.into()),
+            Err(why) => Err(why.into()),
         }
     }
 
@@ -87,13 +104,7 @@ impl Control {
         match result {
             Ok(true) => Ok(reply(!blank)),
             Ok(false) => refuse("the state is busy", "state_busy"),
-            Err(Put::Guard(failure)) => Err(failure),
-            Err(Put::Raised(class)) => Err(class.into()),
-            Err(Put::Words(error)) => match error.code.as_str() {
-                "too_many_messages" => refuse(error.message, "too_many_messages"),
-                "state_busy" => refuse("the state is busy", "state_busy"),
-                _ => refuse(error.message, "request_failed"),
-            },
+            Err(why) => Err(why.into()),
         }
     }
 }

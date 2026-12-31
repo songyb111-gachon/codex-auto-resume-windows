@@ -607,7 +607,7 @@ impl Control {
             ("failed", Value::from(failed)),
         ];
         if withdrawing > 0 {
-            reply.push(("withdrawing", Value::from(withdrawing)));
+            reply.push(("withdrawing", withdrawing.into()));
         }
         Ok(object(reply))
     }

@@ -9,11 +9,10 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use car_codex::{pairing, system::System};
-use car_machine::json::Value;
 use car_platform::spawn::{Child, Spawn, SpawnError};
 
 use super::live_profiles::live_profiles;
-use super::swap::{locked, unmoved};
+use super::swap::{Switched, locked, unmoved};
 use crate::profiles::Profiles;
 
 /// How a program of the Cloud steps is started.
@@ -30,7 +29,7 @@ const HELD: f64 = 15.0;
 pub struct Apart {
     accounts: Profiles,
     /// When the account was last switched before it was read. None: not read yet.
-    read: Mutex<Option<Value>>,
+    read: Mutex<Option<Switched>>,
 }
 
 impl Apart {
@@ -41,7 +40,7 @@ impl Apart {
         }
     }
 
-    fn known(&self) -> Option<Value> {
+    fn known(&self) -> Option<Switched> {
         self.read
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -58,7 +57,7 @@ impl Apart {
     pub fn reading<R>(&self, ask: impl FnOnce() -> Option<R>) -> Option<R> {
         let mut asked = None;
         let read = locked(&self.accounts, HELD, || {
-            let switched = self.accounts.last_switch_at()?;
+            let switched = Switched::last(&self.accounts)?;
             if unmoved(&self.accounts, &switched)? {
                 asked = ask();
                 return Ok(Some(switched));
