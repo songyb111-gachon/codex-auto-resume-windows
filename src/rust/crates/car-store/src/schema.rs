@@ -15,7 +15,7 @@ use crate::errors::{Error, Result};
 use crate::migrations::{add_schema_3, add_schema_4, add_schema_5};
 use crate::value::{execute, integer, text, tuples};
 
-/// The schema this version writes (D13).
+/// The schema this version writes.
 pub const SCHEMA_VERSION: i64 = 5;
 /// The oldest version whose reader may use a state this version wrote.
 pub const READABLE_FROM: i64 = 5;

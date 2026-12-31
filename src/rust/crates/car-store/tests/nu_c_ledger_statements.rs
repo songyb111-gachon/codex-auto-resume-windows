@@ -1,4 +1,4 @@
-//! Seat nu-c (COVERAGE.md T2 #1, found by tests/rustdiff/diffs_store_ledger.py): what a plug's ledger meets when it runs
+//! What a plug's ledger meets when it runs
 //! a statement on the claim's handle, as `sqlite3.Connection.execute` answers it in v0.6.26's `_LedgerConnection` -
 //! a statement the authorizer refuses raises `DatabaseError` (SQLITE_AUTH), not `OperationalError`; an empty text or a
 //! comment is no rows; anything after the first statement but white space and comments is `ProgrammingError`, the rest
