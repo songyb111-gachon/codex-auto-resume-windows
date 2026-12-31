@@ -114,7 +114,6 @@
      "+     watcher: stopped"
     ],
     "core": [
-     "+ claim-home",
      "+ stop",
      "+ watcher-running",
      "+ watcher-running"
@@ -177,7 +176,7 @@
   }
  },
  "an update cut before stop": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. Until then its own record of the run stays in the home.",
+  "why": "The native installation keeps its own record of the run that was cut until the next run, which installs as the script does.",
   "differences": {
    "step 1": {
     "files": [
@@ -187,7 +186,7 @@
   }
  },
  "an update cut after stop": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. Until then its own record of the run stays in the home.",
+  "why": "The native installation keeps its own record of the run that was cut until the next run, which installs as the script does.",
   "differences": {
    "step 1": {
     "files": [
@@ -197,7 +196,7 @@
   }
  },
  "an update cut before setup": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. Until then its own record of the run stays in the home.",
+  "why": "The native installation keeps its own record of the run that was cut. The next run settles that record first, asks whether a watcher runs and stops one there, says what it puts back, and then installs, all in one run as the script does; so the same work is said in another order, without the two lines about copies it keeps.",
   "differences": {
    "step 1": {
     "files": [
@@ -218,71 +217,6 @@
      "+   [ok] Found Codex",
      "+   Updating program files"
     ],
-    "files": [
-     "- app.old-<stamp>-new/.agents/plugins/marketplace.json (new, old)",
-     "- app.old-<stamp>-new/.codex-auto-resume-installing (written here)",
-     "- app.old-<stamp>-new/.codex-plugin/plugin.json (new)",
-     "- app.old-<stamp>-new/.mcp.json (new, old)",
-     "- app.old-<stamp>-new/assets/codex-auto-resume.ico (new, old)",
-     "- app.old-<stamp>-new/assets/icon.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo-dark.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-panel.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-settings.png (new, old)",
-     "- app.old-<stamp>-new/bin/car_core.dll (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/CodexAutoResume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/python3.dll (new, old)",
-     "- app.old-<stamp>-new/bin/python313.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140_1.dll (new, old)",
-     "- app.old-<stamp>-new/docs/CHANGELOG.md (new)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTING.md (new, old)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md (new, old)",
-     "- app.old-<stamp>-new/docs/PRIVACY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SECURITY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SUPPORT.md (new, old)",
-     "- app.old-<stamp>-new/held.txt (new)",
-     "- app.old-<stamp>-new/LICENSE (new, old)",
-     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe (new, old)",
-     "- app.old-<stamp>-new/new-only.txt (new)",
-     "- app.old-<stamp>-new/README.md (new)",
-     "- app.old-<stamp>-new/scripts/bootstrap.ps1 (new, old)",
-     "- app.old-<stamp>-new/scripts/plugin_setup.py (new, old)",
-     "- app.old-<stamp>-new/scripts/release.json (new, old)",
-     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py (new, old)",
-     "- runtime.old-<stamp>-new/python.exe (new, old)",
-     "- runtime.old-<stamp>-new/pythonw.exe (new, old)"
-    ],
     "core": [
      "+ stop",
      "+ watcher-running",
@@ -292,7 +226,7 @@
   }
  },
  "an update cut after setup": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. Until then its own record of the run stays in the home.",
+  "why": "The native installation keeps its own record of the run that was cut. The next run settles that record first, asks whether a watcher runs and stops one there, says what it puts back, and then installs, all in one run as the script does; so the same work is said in another order, without the two lines about copies it keeps.",
   "differences": {
    "step 1": {
     "files": [
@@ -313,71 +247,6 @@
      "+ edition: standard",
      "+   [ok] Found Codex",
      "+   Updating program files"
-    ],
-    "files": [
-     "- app.old-<stamp>-new/.agents/plugins/marketplace.json (new, old)",
-     "- app.old-<stamp>-new/.codex-auto-resume-installing (written here)",
-     "- app.old-<stamp>-new/.codex-plugin/plugin.json (new)",
-     "- app.old-<stamp>-new/.mcp.json (new, old)",
-     "- app.old-<stamp>-new/assets/codex-auto-resume.ico (new, old)",
-     "- app.old-<stamp>-new/assets/icon.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo-dark.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-panel.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-settings.png (new, old)",
-     "- app.old-<stamp>-new/bin/car_core.dll (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/CodexAutoResume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/python3.dll (new, old)",
-     "- app.old-<stamp>-new/bin/python313.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140_1.dll (new, old)",
-     "- app.old-<stamp>-new/docs/CHANGELOG.md (new)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTING.md (new, old)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md (new, old)",
-     "- app.old-<stamp>-new/docs/PRIVACY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SECURITY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SUPPORT.md (new, old)",
-     "- app.old-<stamp>-new/held.txt (new)",
-     "- app.old-<stamp>-new/LICENSE (new, old)",
-     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe (new, old)",
-     "- app.old-<stamp>-new/new-only.txt (new)",
-     "- app.old-<stamp>-new/README.md (new)",
-     "- app.old-<stamp>-new/scripts/bootstrap.ps1 (new, old)",
-     "- app.old-<stamp>-new/scripts/plugin_setup.py (new, old)",
-     "- app.old-<stamp>-new/scripts/release.json (new, old)",
-     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py (new, old)",
-     "- runtime.old-<stamp>-new/python.exe (new, old)",
-     "- runtime.old-<stamp>-new/pythonw.exe (new, old)"
     ],
     "core": [
      "+ watcher-running",
@@ -440,7 +309,7 @@
   "differences": {}
  },
  "an update today's installer began, cut before setup": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. No record tells whose half-copied files the interrupted run left, so they are kept under a name that no sweep takes, and named.",
+  "why": "Both put the version before back and install the new one in one run. The native installation does the first before it looks for Codex and asks once more whether a watcher runs; so the same work is said in another order, without the two lines about copies it keeps.",
   "differences": {
    "step 2": {
     "lines": [
@@ -453,73 +322,6 @@
      "+   [ok] Found Codex",
      "+   Updating program files"
     ],
-    "files": [
-     "- app.old-<stamp>-new/.agents/plugins/marketplace.json (new, old)",
-     "- app.old-<stamp>-new/.codex-auto-resume-installing (written here)",
-     "- app.old-<stamp>-new/.codex-plugin/plugin.json (new)",
-     "- app.old-<stamp>-new/.mcp.json (new, old)",
-     "- app.old-<stamp>-new/assets/codex-auto-resume.ico (new, old)",
-     "- app.old-<stamp>-new/assets/icon.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo-dark.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-panel.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-settings.png (new, old)",
-     "- app.old-<stamp>-new/bin/car_core.dll (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/CodexAutoResume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/python3.dll (new, old)",
-     "- app.old-<stamp>-new/bin/python313.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140_1.dll (new, old)",
-     "- app.old-<stamp>-new/docs/CHANGELOG.md (new)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTING.md (new, old)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md (new, old)",
-     "- app.old-<stamp>-new/docs/PRIVACY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SECURITY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SUPPORT.md (new, old)",
-     "- app.old-<stamp>-new/held.txt (new)",
-     "- app.old-<stamp>-new/LICENSE (new, old)",
-     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe (new, old)",
-     "- app.old-<stamp>-new/new-only.txt (new)",
-     "- app.old-<stamp>-new/README.md (new)",
-     "- app.old-<stamp>-new/scripts/bootstrap.ps1 (new, old)",
-     "- app.old-<stamp>-new/scripts/plugin_setup.py (new, old)",
-     "- app.old-<stamp>-new/scripts/release.json (new, old)",
-     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py (new, old)",
-     "+ codex-auto-resume.ico.old-<stamp> (new, old)",
-     "+ CodexAutoResumeSettings.exe.old-<stamp> (new)",
-     "- runtime.old-<stamp>-new/python.exe (new, old)",
-     "- runtime.old-<stamp>-new/pythonw.exe (new, old)"
-    ],
     "core": [
      "+ watcher-running"
     ]
@@ -527,7 +329,7 @@
   }
  },
  "an update today's installer began, cut after setup": {
-  "why": "The script puts the version before back and installs the new one in one run. The native installation ends a run that put a version back: it answers 1, says that nothing was changed, and the next run installs. No record tells whose half-copied files the interrupted run left, so they are kept under a name that no sweep takes, and named.",
+  "why": "Both put the version before back and install the new one in one run. The native installation does the first before it looks for Codex and asks once more whether a watcher runs; so the same work is said in another order, without the two lines about copies it keeps.",
   "differences": {
    "step 2": {
     "lines": [
@@ -542,73 +344,6 @@
      "+   [ok] Found Codex",
      "+   Updating program files"
     ],
-    "files": [
-     "- app.old-<stamp>-new/.agents/plugins/marketplace.json (new, old)",
-     "- app.old-<stamp>-new/.codex-auto-resume-installing (written here)",
-     "- app.old-<stamp>-new/.codex-plugin/plugin.json (new)",
-     "- app.old-<stamp>-new/.mcp.json (new, old)",
-     "- app.old-<stamp>-new/assets/codex-auto-resume.ico (new, old)",
-     "- app.old-<stamp>-new/assets/icon.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo-dark.png (new, old)",
-     "- app.old-<stamp>-new/assets/logo.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-panel.png (new, old)",
-     "- app.old-<stamp>-new/assets/screenshot-settings.png (new, old)",
-     "- app.old-<stamp>-new/bin/car_core.dll (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe (new, old)",
-     "- app.old-<stamp>-new/bin/codex-auto-resume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/CodexAutoResume.exe (new, old)",
-     "- app.old-<stamp>-new/bin/python3.dll (new, old)",
-     "- app.old-<stamp>-new/bin/python313.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140.dll (new, old)",
-     "- app.old-<stamp>-new/bin/vcruntime140_1.dll (new, old)",
-     "- app.old-<stamp>-new/docs/CHANGELOG.md (new)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTING.md (new, old)",
-     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md (new, old)",
-     "- app.old-<stamp>-new/docs/PRIVACY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SECURITY.md (new, old)",
-     "- app.old-<stamp>-new/docs/SUPPORT.md (new, old)",
-     "- app.old-<stamp>-new/held.txt (new)",
-     "- app.old-<stamp>-new/LICENSE (new, old)",
-     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe (new, old)",
-     "- app.old-<stamp>-new/new-only.txt (new)",
-     "- app.old-<stamp>-new/README.md (new)",
-     "- app.old-<stamp>-new/scripts/bootstrap.ps1 (new, old)",
-     "- app.old-<stamp>-new/scripts/plugin_setup.py (new, old)",
-     "- app.old-<stamp>-new/scripts/release.json (new, old)",
-     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js (new, old)",
-     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py (new, old)",
-     "+ codex-auto-resume.ico.old-<stamp> (new, old)",
-     "+ CodexAutoResumeSettings.exe.old-<stamp> (new)",
-     "- runtime.old-<stamp>-new/python.exe (new, old)",
-     "- runtime.old-<stamp>-new/pythonw.exe (new, old)"
-    ],
     "core": [
      "+ watcher-running"
     ]
@@ -616,7 +351,7 @@
   }
  },
  "an update cut after stop, the old installer used, then the new one": {
-  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since, ends that record and claims the home once more.",
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
   "differences": {
    "step 1": {
     "files": [
@@ -631,7 +366,7 @@
   }
  },
  "an update cut before setup, the old installer used, then the new one": {
-  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since, ends that record and claims the home once more.",
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
   "differences": {
    "step 1": {
     "files": [
@@ -641,17 +376,12 @@
    "step 2": {
     "files": [
      "+ .codex-auto-resume-deploy"
-    ]
-   },
-   "step 3": {
-    "core": [
-     "+ claim-home"
     ]
    }
   }
  },
  "an update cut after setup, the old installer used, then the new one": {
-  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since, ends that record and claims the home once more.",
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
   "differences": {
    "step 1": {
     "files": [
@@ -662,16 +392,11 @@
     "files": [
      "+ .codex-auto-resume-deploy"
     ]
-   },
-   "step 3": {
-    "core": [
-     "+ claim-home"
-    ]
    }
   }
  },
  "an update cut before doctor, the old installer used, then the new one": {
-  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since, ends that record and claims the home once more.",
+  "why": "The native installation keeps its own record until its next run, which sees that another installer has finished here since and ends that record.",
   "differences": {
    "step 1": {
     "files": [
