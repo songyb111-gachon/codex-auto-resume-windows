@@ -495,7 +495,7 @@ mod tests {
 
     #[test]
     fn power_loss_never_uses_up_the_last_slot() {
-        use std::os::windows::process::CommandExt;
+        use crate::spawn::{Spawn, Stream, SystemStarter};
         scratch(|home| {
             let state = home.path.join("state.sqlite");
             fs::write(&state, "reduced").unwrap();
@@ -507,13 +507,20 @@ mod tests {
                     9 => "installed",
                     _ => "done",
                 };
-                let status = std::process::Command::new(std::env::current_exe().unwrap())
-                    .arg("deployment::replacement::tests::restoration_child")
-                    .arg("--exact")
-                    .env(CHILD, home.path.file_name().unwrap())
-                    .env("CAR_TEST_HISTORY_CUT", step)
-                    .creation_flags(0x08000000)
-                    .output()
+                let mut env: Vec<_> = std::env::vars_os().collect();
+                env.push((CHILD.into(), home.path.file_name().unwrap().into()));
+                env.push(("CAR_TEST_HISTORY_CUT".into(), step.into()));
+                let child = Spawn::new([
+                    std::env::current_exe().unwrap().to_str().unwrap(),
+                    "deployment::replacement::tests::restoration_child",
+                    "--exact",
+                ])
+                .with_env(env)
+                .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
+                let status = SystemStarter
+                    .start_listed(&child)
+                    .unwrap()
+                    .wait_with_output()
                     .unwrap();
                 assert_eq!(
                     status.status.code(),

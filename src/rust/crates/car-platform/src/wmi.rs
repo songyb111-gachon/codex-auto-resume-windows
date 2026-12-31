@@ -1,4 +1,5 @@
 //! Local process creation for the Dashboard and two windowless starts.
+use car_machine::caught::catch;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -88,18 +89,19 @@ fn hidden(command: &str, timeout: Duration) -> Answer {
 // Only one outstanding hidden call per process, including after its caller leaves.
 static BUSY: AtomicBool = AtomicBool::new(false);
 
+/// Free again when its worker has let go of it, by a panic too.
+struct Slot(&'static AtomicBool);
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 fn bounded(
     busy: &'static AtomicBool,
     timeout: Duration,
     run: impl FnOnce(Start<'static>) -> Answer + Send + 'static,
 ) -> Answer {
-    struct Slot(&'static AtomicBool);
-    impl Drop for Slot {
-        fn drop(&mut self) {
-            self.0.store(false, Ordering::Release);
-        }
-    }
-
     let begin = Instant::now();
     if busy.swap(true, Ordering::Acquire) {
         return Answer::Busy;
@@ -112,7 +114,7 @@ fn bounded(
     // The worker owns the apartment and all interfaces through their final
     // release. Neither a blocked connection nor teardown can hold the caller.
     let worker = std::thread::Builder::new().spawn(move || {
-        let answer = run(Start::Hidden(begin, timeout));
+        let answer = catch(|| run(Start::Hidden(begin, timeout))).unwrap_or(Answer::Failed);
         drop(slot);
         let _ = reply.send(answer);
     });
@@ -302,6 +304,20 @@ mod tests {
             assert_eq!(result, Answer::Busy);
             assert!(SLOT.load(Ordering::Acquire));
         }
+    }
+
+    #[test]
+    fn a_worker_that_panics_answers_failed_and_frees_its_slot() {
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let limit = Duration::from_secs(30);
+        assert_eq!(
+            bounded(&SLOT, limit, |_| panic!("inside the worker")),
+            Answer::Failed
+        );
+        assert_eq!(
+            bounded(&SLOT, limit, |_| Answer::Started(5)),
+            Answer::Started(5)
+        );
     }
 
     #[test]
