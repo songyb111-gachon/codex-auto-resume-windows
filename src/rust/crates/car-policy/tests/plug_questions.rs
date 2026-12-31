@@ -20,7 +20,7 @@ fn record(id: char) -> Value {
     let key = id.to_string().repeat(64);
     let marker = ids::short_marker(&key);
     v(&format!(
-        r#"{{"record_id":"{key}","marker":"{marker}","state":"waiting","words":"a","sent_at":null,"thread_id":"01234567-89ab-cdef-0123-456789abcdef"}}"#
+        r#"{{"record_id":"{key}","marker":"{marker}","state":"waiting","words":"a","sent_at":null,"thread_id":"11111111-1111-7111-8111-111111111111"}}"#
     ))
 }
 fn power() -> Value {

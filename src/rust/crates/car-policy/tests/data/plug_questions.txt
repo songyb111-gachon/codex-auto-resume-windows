@@ -2,7 +2,7 @@
 ["edition"] -> Advanced, 0 failed
 ["badge"] -> "badge", 0 failed
 ["damaged"] -> Some(ApiMismatch), 0 failed
-["records 19"] -> Ok([Object({"record_id": Str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "thread_id": Str("01234567-89ab-cdef-0123-456789abcdef"), "marker": Str("[codex-auto-resume:aaaaaaaaaaaaaaaa]"), "state": Str("waiting"), "words": Str("a"), "sent_at": Null, "purpose": Str("message"), "ordinal": Null, "queue_id": Null, "withdraw": Bool(false), "pause_keeps": Bool(false)})]), 0 failed
+["records 19"] -> Ok([Object({"record_id": Str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "thread_id": Str("11111111-1111-7111-8111-111111111111"), "marker": Str("[codex-auto-resume:aaaaaaaaaaaaaaaa]"), "state": Str("waiting"), "words": Str("a"), "sent_at": Null, "purpose": Str("message"), "ordinal": Null, "queue_id": Null, "withdraw": Bool(false), "pause_keeps": Bool(false)})]), 0 failed
 ["resumes a"] -> true, 0 failed
 ["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Is(AsTimeout), 0 failed
 ["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Is("changed"), 0 failed

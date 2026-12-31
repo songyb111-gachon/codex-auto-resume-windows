@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import traceback
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -517,6 +518,7 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1])
     except Exception as error:
-        # A child, registry or GitHub error may contain arbitrary text.
-        print("Codex check stopped:", type(error).__name__, file=sys.stderr)
+        # A child, registry or GitHub error may contain arbitrary text. The lines of this file it came through do not.
+        lines = [str(step.lineno) for step in traceback.extract_tb(error.__traceback__) if step.filename == __file__]
+        print("Codex check stopped:", type(error).__name__, "at line", " > ".join(lines), file=sys.stderr)
         sys.exit(1)

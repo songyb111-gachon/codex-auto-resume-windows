@@ -33,18 +33,20 @@ impl Input {
     /// it ends, which is how Codex learns that nothing more comes.
     pub fn open(&self, mut stream: ChildStdin) -> std::io::Result<()> {
         let (send, lines) = sync_channel::<Line>(LINES);
-        let body = move || {
-            for line in lines {
-                let done = stream.write_all(&line.bytes).and_then(|()| stream.flush());
-                let _ = line.written.send(done.is_ok());
-                if done.is_err() {
-                    return;
-                }
-            }
-        };
         std::thread::Builder::new()
             .name("car-session-input".into())
-            .spawn(body)?;
+            .spawn(move || {
+                // A panic ends the input as a line that cannot be written does.
+                let _ = car_machine::caught::catch(|| {
+                    for line in lines {
+                        let done = stream.write_all(&line.bytes).and_then(|()| stream.flush());
+                        let _ = line.written.send(done.is_ok());
+                        if done.is_err() {
+                            return;
+                        }
+                    }
+                });
+            })?;
         *self.held() = Some(send);
         Ok(())
     }
