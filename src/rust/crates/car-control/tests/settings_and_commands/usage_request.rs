@@ -17,6 +17,7 @@ fn a_request_that_could_not_be_written_is_told_as_that() {
     *made.host.wakes.lock().unwrap() = Some(true);
     *made.host.running.lock().unwrap() = Some(true);
     *made.host.judge.lock().unwrap() = Some(retired_none);
+    done(&made, "enabled", "{\"enabled\":true}");
     record(&made, 1, &[]);
     record(&made, 2, &[]);
     blocked(&made, 1);

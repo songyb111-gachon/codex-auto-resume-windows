@@ -31,7 +31,7 @@ fn beside(made: &Made, sql: &str, body: impl FnOnce()) {
 fn a_switch_answers_with_what_it_wrote_itself() {
     let made = twin_common::made("switch-answers");
     record(&made, 1, &[]);
-    beside(&made, "UPDATE settings SET enabled = 1", || {
+    beside(&made, "UPDATE settings SET enabled = 1, armed_at = 1789999000.0", || {
         for _ in 0..200 {
             let (said, data) = told(&made, "pause_auto_recovery", "{}");
             assert!(said.starts_with("Automatic recovery is paused"), "{said}");

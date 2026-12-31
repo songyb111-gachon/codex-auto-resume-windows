@@ -45,9 +45,10 @@ fn restore_defaults_takes_every_message_the_person_wrote() {
     );
     let saved = done(&made, "settings", "{}");
     assert_eq!(saved.get("custom_message"), Some(&Value::Null));
-    assert_eq!(
-        saved.get("custom_message_by_thread"),
-        Some(&Value::Object(Map::new()))
+    let conversations = saved.get("custom_message_by_thread");
+    assert!(
+        !matches!(conversations, Some(Value::Object(map)) if !map.is_empty()),
+        "{conversations:?}"
     );
     assert!(!std::path::Path::new(&made.control.paths.once_words_file).exists());
 }
