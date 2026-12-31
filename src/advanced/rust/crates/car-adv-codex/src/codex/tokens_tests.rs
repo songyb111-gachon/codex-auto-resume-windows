@@ -109,3 +109,29 @@ fn a_line_longer_than_a_whole_read_is_passed_over() {
     assert!(passes < 5, "{passes}");
     assert_eq!(file.input, 7);
 }
+
+#[test]
+fn a_file_that_got_shorter_is_read_on_from_its_new_end() {
+    let kept = first() + &count(7, 7);
+    let mut file = File::new("shorter", &(kept.clone() + &count(5, 12)));
+    file.pass(PASS_BYTES);
+    assert_eq!(file.input, 12);
+    std::fs::write(&file.path, &kept).unwrap();
+    assert_eq!(file.pass(PASS_BYTES).0, kept.len() as i64);
+    assert_eq!(file.input, 12, "what stayed was counted before");
+    std::fs::write(&file.path, kept + &count(3, 10)).unwrap();
+    file.pass(PASS_BYTES);
+    assert_eq!(file.input, 15);
+}
+
+#[test]
+fn a_file_of_another_conversation_is_read_from_its_start() {
+    let mut file = File::new("another", &(first() + &count(7, 7)));
+    let row = format!(
+        r#"{{"thread_id":"{}","size":9,"offset":9,"mtime_ns":1}}"#,
+        THREAD.replace("0001-7", "0002-7")
+    );
+    file.known = car_machine::compat::loads(&row).unwrap().into_object().ok();
+    file.pass(PASS_BYTES);
+    assert_eq!(file.input, 7);
+}

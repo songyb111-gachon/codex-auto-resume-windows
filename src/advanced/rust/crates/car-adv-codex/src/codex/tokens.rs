@@ -3,7 +3,9 @@
 //!
 //! Only `token_count` and `task_started` events are parsed, and only a line at most [`LINE_BYTES`] that holds the bytes
 //! `"token_count"` or `"task_started"`; of them only the four counts and the local day the event fell on are kept. Each
-//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). The
+//! file is read `rb` from where the last pass stopped, at most [`FILE_BYTES`] of it (and the caller's budget). One that
+//! got shorter is read on from its new end: what is left of it was counted, and what was cut off and written anew below
+//! the old end is missing - the days have no way to give a number back. The
 //! conversation is the one the file's first line names (car-codex's `session_meta`), its project the 16-hex digest of
 //! the folder that line names (car-policy's `projects::key_for`). Files: `.jsonl` under each watched home's
 //! `sessions`, changed in the last [`KEEP_DAYS`], never a link, never one resolving outside that folder.
@@ -543,9 +545,10 @@ pub fn read(
     let mut offset = known_offset()?;
     let same_thread = known_get(known, "thread_id")
         .is_some_and(|said| pyval::eq(said, &Value::from(thread.as_str())));
-    if known.is_none() || !same_thread || rollout.size < offset {
+    if known.is_none() || !same_thread {
         offset = 0;
     }
+    offset = offset.min(rollout.size);
     let allowed = file_bytes().min(budget).max(0);
     if allowed == 0 || offset >= rollout.size {
         let outcome = if offset >= rollout.size {
