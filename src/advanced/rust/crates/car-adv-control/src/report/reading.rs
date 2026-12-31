@@ -5,7 +5,7 @@
 
 pub use car_control::ownreport::reading::*;
 
-use super::github::GhError;
+use super::github::{Answer, Call, GhError, RunError, Runner};
 use crate::vocabulary::ReportRefusal;
 
 pub(super) fn pause_reason(paused: Option<bool>) -> Option<ReportRefusal> {
@@ -16,50 +16,16 @@ pub(super) fn pause_reason(paused: Option<bool>) -> Option<ReportRefusal> {
     }
 }
 
-// Admission preceded the wait for the home mutex. Check again before the first external read.
-pub(super) fn inspect_after_lock<T>(
-    paused: Option<bool>,
-    inspect: impl FnOnce() -> Result<T, GhError>,
-) -> Result<T, GhError> {
-    match pause_reason(paused) {
-        Some(reason) => Err(GhError::Refused(reason)),
-        None => inspect(),
-    }
-}
+/// Asked before every question to GitHub: the first `Err` ends them.
+pub(super) type Stop<'a> = dyn Fn() -> Result<(), GhError> + Sync + 'a;
 
-#[test]
-fn a_pause_while_waiting_for_the_report_mutex_prevents_even_the_first_read() {
-    for (paused, why) in [
-        (Some(true), ReportRefusal::Paused),
-        (None, ReportRefusal::StateUnreadable),
-    ] {
-        let mut called = false;
-        let result = inspect_after_lock(paused, || {
-            called = true;
-            Ok(())
-        });
-        assert!(!called);
-        assert_eq!(result, Err(GhError::Refused(why)));
-    }
-    assert_eq!(inspect_after_lock(Some(false), || Ok(42)), Ok(42));
-}
-
-use super::github::{Answer, Call, RunError, Runner};
 pub(super) struct Guard<'a> {
-    runner: &'a dyn Runner,
-    paused: &'a (dyn Fn() -> Option<bool> + Sync),
-}
-pub(super) fn guard<'a>(
-    runner: &'a dyn Runner,
-    paused: &'a (dyn Fn() -> Option<bool> + Sync),
-) -> Guard<'a> {
-    Guard { runner, paused }
+    pub(super) runner: &'a dyn Runner,
+    pub(super) stop: &'a Stop<'a>,
 }
 impl Runner for Guard<'_> {
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
-        if let Some(reason) = pause_reason((self.paused)()) {
-            return Err(RunError::Refused(reason));
-        }
+        (self.stop)().map_err(RunError::Stopped)?;
         self.runner.run(call)
     }
 }
@@ -76,17 +42,21 @@ fn a_pause_after_auth_prevents_the_next_request() {
         }
     }
     let auth = Auth(AtomicUsize::new(0));
-    let check = || Some(auth.0.load(Ordering::Relaxed) > 0);
-    let guard = guard(&auth, &check);
+    let paused = || GhError::Refused(ReportRefusal::Paused);
+    let stop = || match auth.0.load(Ordering::Relaxed) {
+        0 => Ok(()),
+        _ => Err(paused()),
+    };
+    let guard = Guard {
+        runner: &auth,
+        stop: &stop,
+    };
     let client = GhSession {
         exe: "stub".into(),
         cwd: ".".into(),
         runner: &guard,
     };
     client.run(&["auth"], None).unwrap();
-    assert_eq!(
-        client.run(&["user"], None),
-        Err(GhError::Refused(ReportRefusal::Paused))
-    );
+    assert_eq!(client.run(&["user"], None), Err(paused()));
     assert_eq!(auth.0.load(Ordering::Relaxed), 1);
 }

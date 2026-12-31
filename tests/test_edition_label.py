@@ -17,6 +17,7 @@ it to its icon, and each surface says it in the catalog's word for the reader's 
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -139,9 +140,9 @@ class TooltipTests(unittest.TestCase):
                     self.assertTrue(text.endswith(tray.tooltip(busy, strings, 0).split("\n", 1)[1]))
 
     def test_the_watcher_hands_its_icon_the_edition_that_runs(self):
-        app = (ROOT / "src" / "codex_auto_resume" / "runtime" / "app.py").read_text(encoding="utf-8")
+        app = (ref26.source("src/codex_auto_resume") / "runtime" / "app.py").read_text(encoding="utf-8")
         self.assertIn("edition=edition.shown(self.plug)", app)
-        icon = (ROOT / "src" / "codex_auto_resume" / "ui" / "tray" / "icon.py").read_text(encoding="utf-8")
+        icon = (ref26.source("src/codex_auto_resume") / "ui" / "tray" / "icon.py").read_text(encoding="utf-8")
         # v0.6.24: and every tooltip_parts call, which the icon's own card is drawn from - each hands the edition.
         self.assertEqual(icon.count("tooltip(") + icon.count("tooltip_parts("), icon.count("time.time(), self.edition)"))
         self.assertEqual(icon.count("tooltip_parts("), 1)

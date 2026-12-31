@@ -22,6 +22,8 @@ pub type Choices = Vec<(String, String)>;
 pub struct Draft {
     values: RefCell<HashMap<Key, (String, String)>>,
     choices: RefCell<HashMap<Key, Choices>>,
+    /// The conversation that was chosen and is not offered now. It is chosen again once it is, and none is meanwhile.
+    away: RefCell<HashMap<Key, (String, String)>>,
     pub ticks: HashSet<String>,
     pub failed: bool,
     pub interrupted: bool,
@@ -33,6 +35,7 @@ impl Draft {
         self.interrupted = false;
     }
     pub fn select(&mut self, k: Key, value: (String, String)) {
+        self.away.get_mut().remove(k);
         self.values.get_mut().insert(k, value);
     }
     pub fn pick(&mut self, k: Key, i: usize) {
@@ -74,10 +77,18 @@ impl Draft {
             chosen = "5".into();
         }
         // PickDraft selects the first offered choice if there is no draft.
-        let selected = opts
-            .iter()
-            .find(|p| p.0 == chosen)
-            .or_else(|| opts.first())
+        let mut away = self.away.borrow_mut();
+        let kept = away.remove(k);
+        if let Some((id, _)) = &kept {
+            chosen.clone_from(id)
+        }
+        let found = opts.iter().find(|p| p.0 == chosen);
+        let gone = found.is_none() && !chosen.is_empty() && k.ends_with(".conversation");
+        if gone {
+            away.insert(k, kept.unwrap_or_else(|| (chosen, self.label(k))));
+        }
+        let selected = found
+            .or_else(|| opts.first().filter(|_| !gone))
             .cloned()
             .unwrap_or_default();
         self.values.borrow_mut().insert(k, selected.clone());
@@ -96,6 +107,9 @@ impl Draft {
                 width: Some(width),
             },
         );
+        if gone && let Some(f) = v.tree.get::<dropdown::Field>(id) {
+            f.combo.borrow_mut().select(None)
+        }
         named(v, k, id);
     }
 }
@@ -166,7 +180,7 @@ impl Features {
             self.conversation_choices(),
             260.,
         );
-        if self.draft.get("keep.conversation").is_empty() {
+        if self.conversation_choices().is_empty() {
             line(v, panel, c.w("resets.no_conversation"), Token::Secondary)
         }
         self.draft.combo(

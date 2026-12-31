@@ -23,6 +23,7 @@ What these tests hold, in the order the work item's plan lists it (PLAN v2, sect
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import itertools
 import json
@@ -48,7 +49,7 @@ from codex_auto_resume.ui import popup as tray_popup
 import srcscan  # noqa: E402 - tests/, beside this file
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "codex_auto_resume"
+SRC = ref26.source("src/codex_auto_resume")
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "toast_golden.json"
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
 INTERRUPTION = "a1" * 32
@@ -115,7 +116,6 @@ ALLOWED = {"notification_state": notice_presence.QUNS_ACCEPTS_NOTIFICATIONS,
            "app_notifications": notice_presence.APP_ENABLED, "screen_reader": False,
            "remote_session": False, "session_locked": False}
 
-
 def in_locale(locale):
     """Every notification is built in the process's Interface language; set it for a block."""
     class _Scope:
@@ -126,7 +126,6 @@ def in_locale(locale):
         def __exit__(self, *unused):
             l10n.set_preference(self.previous)
     return _Scope()
-
 
 def captured_xml(call):
     """Run `call()` with PowerShell stubbed; return the one toast document it raised (and its values)."""

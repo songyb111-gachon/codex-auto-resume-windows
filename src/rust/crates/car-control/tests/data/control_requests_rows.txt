@@ -310,6 +310,19 @@ Text("0000000000000000000000000000000000000000000000000000000000000011") Text("c
 Text("0000000000000000000000000000000000000000000000000000000000000012") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 Text("0000000000000000000000000000000000000000000000000000000000000013") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 == SELECT CASE code WHEN 'thread_enabled' THEN 0 ELSE at END, interruption_id, code, from_state, to_state, reason, actor, value FROM events ORDER BY event_id
+Real(1789990010.0) Text("0000000000000000000000000000000000000000000000000000000000000001") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990020.0) Text("0000000000000000000000000000000000000000000000000000000000000002") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990030.0) Text("0000000000000000000000000000000000000000000000000000000000000003") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990040.0) Text("0000000000000000000000000000000000000000000000000000000000000004") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990050.0) Text("0000000000000000000000000000000000000000000000000000000000000005") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990110.0) Text("000000000000000000000000000000000000000000000000000000000000000b") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990120.0) Text("000000000000000000000000000000000000000000000000000000000000000c") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990130.0) Text("000000000000000000000000000000000000000000000000000000000000000d") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990150.0) Text("000000000000000000000000000000000000000000000000000000000000000f") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990160.0) Text("0000000000000000000000000000000000000000000000000000000000000010") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990170.0) Text("0000000000000000000000000000000000000000000000000000000000000011") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990180.0) Text("0000000000000000000000000000000000000000000000000000000000000012") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990190.0) Text("0000000000000000000000000000000000000000000000000000000000000013") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
@@ -713,6 +726,19 @@ Text("0000000000000000000000000000000000000000000000000000000000000011") Text("c
 Text("0000000000000000000000000000000000000000000000000000000000000012") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 Text("0000000000000000000000000000000000000000000000000000000000000013") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 == SELECT CASE code WHEN 'thread_enabled' THEN 0 ELSE at END, interruption_id, code, from_state, to_state, reason, actor, value FROM events ORDER BY event_id
+Real(1789990010.0) Text("0000000000000000000000000000000000000000000000000000000000000001") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990020.0) Text("0000000000000000000000000000000000000000000000000000000000000002") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990030.0) Text("0000000000000000000000000000000000000000000000000000000000000003") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990040.0) Text("0000000000000000000000000000000000000000000000000000000000000004") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990050.0) Text("0000000000000000000000000000000000000000000000000000000000000005") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990110.0) Text("000000000000000000000000000000000000000000000000000000000000000b") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990120.0) Text("000000000000000000000000000000000000000000000000000000000000000c") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990130.0) Text("000000000000000000000000000000000000000000000000000000000000000d") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990150.0) Text("000000000000000000000000000000000000000000000000000000000000000f") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990160.0) Text("0000000000000000000000000000000000000000000000000000000000000010") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990170.0) Text("0000000000000000000000000000000000000000000000000000000000000011") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990180.0) Text("0000000000000000000000000000000000000000000000000000000000000012") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990190.0) Text("0000000000000000000000000000000000000000000000000000000000000013") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
@@ -1116,6 +1142,19 @@ Text("0000000000000000000000000000000000000000000000000000000000000011") Text("c
 Text("0000000000000000000000000000000000000000000000000000000000000012") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 Text("0000000000000000000000000000000000000000000000000000000000000013") Text("cancelled") Integer(1) Text("user_cancelled") Real(1790000000.0) Null Null Real(1790000000.0) Integer(0) Real(1790000000.0)
 == SELECT CASE code WHEN 'thread_enabled' THEN 0 ELSE at END, interruption_id, code, from_state, to_state, reason, actor, value FROM events ORDER BY event_id
+Real(1789990010.0) Text("0000000000000000000000000000000000000000000000000000000000000001") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990020.0) Text("0000000000000000000000000000000000000000000000000000000000000002") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990030.0) Text("0000000000000000000000000000000000000000000000000000000000000003") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990040.0) Text("0000000000000000000000000000000000000000000000000000000000000004") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990050.0) Text("0000000000000000000000000000000000000000000000000000000000000005") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990110.0) Text("000000000000000000000000000000000000000000000000000000000000000b") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990120.0) Text("000000000000000000000000000000000000000000000000000000000000000c") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990130.0) Text("000000000000000000000000000000000000000000000000000000000000000d") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990150.0) Text("000000000000000000000000000000000000000000000000000000000000000f") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990160.0) Text("0000000000000000000000000000000000000000000000000000000000000010") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990170.0) Text("0000000000000000000000000000000000000000000000000000000000000011") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990180.0) Text("0000000000000000000000000000000000000000000000000000000000000012") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
+Real(1789990190.0) Text("0000000000000000000000000000000000000000000000000000000000000013") Text("detected") Null Text("waiting_reset") Null Text("engine") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null
 Integer(0) Null Text("thread_enabled") Null Null Null Text("gui") Null

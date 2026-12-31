@@ -175,6 +175,23 @@ impl Home {
             ],
             kwargs,
         );
+        if ordinal == 0 {
+            // As "Use a banked reset now" leaves it.
+            let mut due = Map::new();
+            due.insert("state".into(), Value::from("ready"));
+            due.insert("due_at".into(), Value::from(NOW));
+            let rules = self.call("reset_rules", Vec::new(), Map::new());
+            let rules = rules.into_array().expect("the rules");
+            let ids = rules.iter().filter_map(|rule| match rule {
+                Value::Object(rule) => match &rule["rule_id"] {
+                    Value::Int(id) => id.as_i64(),
+                    _ => None,
+                },
+                _ => None,
+            });
+            let made = ids.max().expect("the rule just made");
+            self.call("change_rule", vec![Value::from(made)], due);
+        }
     }
 
     fn spends(&self) -> Vec<Value> {
@@ -864,4 +881,21 @@ fn a_retry_that_could_be_the_first_spend_checks_what_still_waits() {
             .unwrap();
         assert_eq!(submits(&second), 0, "{name}");
     }
+}
+
+/// A person's "Use a banked reset now" is ready from its first moment. One an older version left counting was refused
+/// before it was: nobody was told that it would spend, and a full window does not make it.
+#[test]
+fn a_use_now_that_never_became_ready_spends_nothing() {
+    let home = home("never-ready");
+    let family = ["reset_credit".into(), "codex".into(), 300.into(), 0.into()];
+    home.call("add_reset_rule", family.to_vec(), Map::new());
+    let shared = world(&[
+        reply(100, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        RESET.to_owned(),
+    ]);
+    look(&code(&home, &shared, None), &shared);
+    assert_eq!(submits(&shared), 0);
+    assert!(home.spends().is_empty());
 }

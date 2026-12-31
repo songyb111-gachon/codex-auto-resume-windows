@@ -678,8 +678,8 @@ Windows의 제목 표시줄이 없습니다. 최소화, 최대화, 닫기 단추
 (`scripts/build/make_install_motion.py --still`)은 모두 커밋된 150 % 캡처와 바이트 하나까지 같았습니다.
 매니페스트에는 디스플레이의 `system_dpi` 대신 `window_dpi`와 `window_drawn`이 남습니다.
 
-`--capture`는 증명을 할 때 쓰며, 150 % 모니터를 주 모니터로 두고 실제
-창을 찍습니다. 캡처는 `scripts/build/capture_window.ps1`로 찍으며, 이 스크립트는 측정 전에 자신을 DPI aware로
+생성기에는 이제 `--capture`가 없습니다. 증명이 필요하면 150 % 모니터를 주 모니터로 두고
+`scripts/build/capture_window.ps1`을 손으로 실행해 실제 창을 찍습니다. 이 스크립트는 측정 전에 자신을 DPI aware로
 선언합니다. DPI를 인식하지 못하는 캡처는 축소된 창 사각형을 전달받아 그 크기의 비트맵을
 할당하고, 창의 좌측 상단 귀퉁이만 담긴 그림을 돌려줍니다. 레이아웃이 깨진 창과 정확히 똑같아
 보이고, 한 번은 오후 하루를 잡아먹었습니다.

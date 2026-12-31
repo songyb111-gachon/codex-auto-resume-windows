@@ -6,6 +6,7 @@ watcher from working when it fails.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import io
 from pathlib import Path
@@ -19,7 +20,7 @@ from codex_auto_resume.store import Store
 
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
 INTERRUPTION = "a1" * 32
-SRC = str(Path(__file__).resolve().parents[1] / "src")
+SRC = str(ref26.roots()[0])
 
 
 class CancelUriTests(unittest.TestCase):

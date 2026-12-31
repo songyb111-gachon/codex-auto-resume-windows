@@ -1,5 +1,42 @@
 use super::*;
 #[test]
+fn all_wait_is_attention_with_a_reason_even_without_pending_rows() {
+    let h = show(
+        r#"{"watcher_running":true,"enabled":true,"watcher":{"self_check":{"all_wait":{"cause":"history_unreadable","count":0,"since":40}}}}"#,
+        "[]",
+        false,
+    );
+    assert_eq!(h.light, State::Attention);
+    assert!(h.headline.contains(&word("en", "activity.attention")));
+    assert!(
+        h.detail
+            .contains(&word("en", "selfcheck.history_unreadable"))
+    );
+}
+
+#[test]
+fn only_the_default_home_is_missing_its_engine() {
+    let normal = show(r#"{"watcher_running":true,"enabled":true}"#, "[]", false);
+    assert_eq!(normal.headline, word("en", "status.watching"));
+    for check in [
+        r#"{"blocked":"detection_blocked:engine_missing"}"#,
+        r#"{"all_wait":{"cause":"engine_missing","count":0,"since":1}}"#,
+    ] {
+        let status = format!(
+            r#"{{"watcher_running":true,"enabled":true,"watcher":{{"self_check":{check}}}}}"#
+        );
+        let h = show(&status, "[]", false);
+        assert_eq!(h.light, State::Attention);
+        assert!(
+            h.headline.contains(&word("en", "activity.attention")),
+            "default home headline"
+        );
+        assert!(h.detail.contains(&word("en", "check.home_default")));
+        assert!(!h.detail.contains("nothing can be recovered"));
+    }
+}
+
+#[test]
 fn due_message_counts_without_calling_it_a_recovery() {
     for n in [0, 2] {
         let h = show(

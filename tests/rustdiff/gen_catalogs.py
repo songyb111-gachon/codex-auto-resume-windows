@@ -75,13 +75,16 @@ AMENDED += LOGS76_WORDS
 MEMNOW_WORDS = ("diag.memory_now",)
 AMENDED += MEMNOW_WORDS
 # UI Automation ItemStatus for sortable column headings.
-SORT_WORDS = ("sort.ascending", "sort.descending", "sort.default")
+HEADING_WORDS = ("sort.ascending", "sort.descending", "sort.default")
+SORT_WORDS = HEADING_WORDS + ("logs.newest_first",)
 AMENDED += SORT_WORDS
 AGENT_WORDS = ("field.allow_agent_created_threads", "help.allow_agent_created_threads")
 AMENDED += AGENT_WORDS
 # Diagnostics names only the kinds read through Codex while their own database checks fail.
 READ_WORDS = ("compat.read.documented", "compat.read.history", "compat.read.queue")
 AMENDED += READ_WORDS
+LONG_HISTORY = ("why.history_page_budget",)
+AMENDED += LONG_HISTORY
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:

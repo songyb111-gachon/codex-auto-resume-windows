@@ -12,6 +12,7 @@ next milestone; nothing moves it with time. What it draws glides up to that plac
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import contextlib
 import io
 import os
@@ -240,7 +241,7 @@ class PythonTests(unittest.TestCase):
                         "the watcher is counted once it is started, not before")
 
     def test_the_health_check_counts_each_of_its_checks_once_in_order(self):
-        text = (ROOT / "src" / "codex_auto_resume" / "commands" / "status.py").read_text(encoding="utf-8")
+        text = (ref26.source("src/codex_auto_resume") / "commands" / "status.py").read_text(encoding="utf-8")
         total = int(re.search(r"^DOCTOR_CHECKS = (\d+)$", text, re.M).group(1))
         self.assertEqual(self.counted(text, "cmd_doctor", "check", "DOCTOR_CHECKS"), list(range(1, total + 1)))
 

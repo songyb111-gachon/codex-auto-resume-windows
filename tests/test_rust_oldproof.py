@@ -46,6 +46,7 @@ for _folder in (ROOT / "scripts" / "build", ROOT / "tests"):
 import install_double  # noqa: E402
 import make_release  # noqa: E402
 import released  # noqa: E402
+from rustdiff import rust_settings  # noqa: E402
 import test_rust_install as base  # noqa: E402
 import test_rust_oldup as oldup  # noqa: E402
 import test_rust_updown as updown  # noqa: E402
@@ -193,7 +194,9 @@ class OlderEnds(unittest.TestCase):
         self.assertEqual(self.scratch.snapshot(), kept, "settings, state and logs carried unchanged")
         found = updown.reading(self.scratch, "standard", "rust", home)
         for name in expected:
-            self.assertEqual(found[name], expected[name], "the Rust core reads %s otherwise than v0.6.26" % name)
+            # The settings v0.6.26 has not are there, off, and nothing else is read otherwise (rust_settings.ADDITIONS).
+            read = rust_settings.project(found[name]) if name == "settings" else found[name]
+            self.assertEqual(read, expected[name], "the Rust core reads %s otherwise than v0.6.26" % name)
 
     def assert_filled(self, reading: dict, filled: dict) -> None:
         """v0.6.26's reading of the v0.5.7 home holds what v0.5.7's code put there - so that two equal readings are

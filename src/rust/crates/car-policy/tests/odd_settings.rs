@@ -297,26 +297,25 @@ const FIELDS: &[Field] = &[
                 edit: Accept,
                 saved: None,
             },
-            // today: the strict edit calls a non-finite number half of a character pair.
             Case {
                 name: "NaN",
                 input: "NaN",
                 read: "6.0",
-                edit: Encoding,
+                edit: Refuse,
                 saved: None,
             },
             Case {
                 name: "positive infinity",
                 input: "Infinity",
                 read: "6.0",
-                edit: Encoding,
+                edit: Refuse,
                 saved: None,
             },
             Case {
                 name: "negative infinity",
                 input: "-Infinity",
                 read: "6.0",
-                edit: Encoding,
+                edit: Refuse,
                 saved: None,
             },
         ],
@@ -436,11 +435,10 @@ const FIELDS: &[Field] = &[
                 edit: Refuse,
                 saved: Some("{\n    \"019a0000-0000-7000-8000-000000000001\": \"keep\"\n  }"),
             },
-            // today: filtering a stored surrogate leaves an empty object, although coercion on save turns it into null.
             Case {
                 name: "only surrogate text in a nested entry",
                 input: r#"{"019a0000-0000-7000-8000-000000000001":"\ud800"}"#,
-                read: "{}",
+                read: "null",
                 edit: Encoding,
                 saved: Some("null"),
             },
@@ -547,6 +545,12 @@ fn strict_edits_stop_at_the_first_refusal() {
     let os = Paths::default();
     for (case, input, message, calls) in [
         (
+            "non-finite decimal",
+            r#"{"detection_lookback_hours":Infinity}"#,
+            "invalid value for detection_lookback_hours",
+            &[][..],
+        ),
+        (
             "bad field before home lookup",
             r#"{"theme":null,"codex_homes":[{"path":"C:/sample","alias":"Work"}]}"#,
             "invalid value for theme",
@@ -618,7 +622,7 @@ fn unrelated_edit_stops_after_reading_an_unusable_file() {
         ),
         (
             "future version",
-            r#"{"config_version":18446744073709551616,"theme":"dark"}"#,
+            r#"{"config_version":99,"theme":"dark"}"#,
             refused("the settings file is from a newer version"),
         ),
     ] {
@@ -639,5 +643,33 @@ fn unrelated_edit_stops_after_reading_an_unusable_file() {
         );
         assert_eq!(os.take(), ["is_symlink"], "{case}");
         assert_eq!(fs::read(&path).unwrap(), input.as_bytes(), "{case}");
+    }
+}
+
+#[test]
+fn damaged_settings_never_supply_action_defaults() {
+    let scratch = Scratch::new("shape");
+    let path = scratch.settings();
+    let os = Paths::default();
+    assert_eq!(settings::read(&os, &path).unwrap(), settings::defaults());
+    for input in [
+        "[]",
+        "null",
+        "7",
+        r#"{"config_version":18446744073709551616,"theme":"dark"}"#,
+    ] {
+        fs::write(&path, input).unwrap();
+        assert!(
+            matches!(
+                settings::read(&os, &path),
+                Err(SettingsError::Unreadable {
+                    transient: false,
+                    ..
+                })
+            ),
+            "{input}"
+        );
+        assert!(settings::update(&os, &path, &edit_other()).is_err());
+        assert_eq!(fs::read(&path).unwrap(), input.as_bytes());
     }
 }

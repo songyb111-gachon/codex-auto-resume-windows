@@ -13,6 +13,7 @@ the real build, and the release job runs the real one.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import io
 import json
 import os
@@ -203,9 +204,10 @@ class InventoryTests(unittest.TestCase):
                                 "src/advanced/rust/crates/car-adv-window/src")
         self.assertIn("src/advanced/rust/crates/car-adv-window/src/main.rs", shipped)
         self.assertIn("src/advanced/src/%s/plug.py" % PACKAGE, shipped)
+        published = ref26.published()
         for name in shipped:
             with self.subTest(name):
-                lf = (ROOT / name).read_bytes().replace(b"\r\n", b"\n")
+                lf = audit.source(ROOT, name, published).read_bytes().replace(b"\r\n", b"\n")
                 self.assertIn(hashlib.sha256(lf).hexdigest(), tree.digests)
                 self.assertIn(hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest(), tree.digests)
         with tempfile.TemporaryDirectory() as empty, self.assertRaises(SystemExit):
@@ -234,7 +236,7 @@ class CleanPairTests(unittest.TestCase):
             theirs = write_zip(Path(work) / "advanced.zip", advanced)
             self.assertEqual(audit.audit(ours, theirs, rebuild=lambda root, where: ours), [])
             # The repository's own plug, which is what audit() reads the advanced tree from.
-            real = (ROOT / "src" / "advanced" / "src" / PACKAGE / "plug.py").read_bytes()
+            real = (ref26.roots(True)[1] / PACKAGE / "plug.py").read_bytes()
             broken = write_zip(Path(work) / "broken.zip", dict(standard, **{"payload/app/x.py": real}))
             found = audit.audit(broken, theirs, rebuild=lambda root, where: ours)
             self.assertTrue(any(line.startswith("(b)") for line in found), found)

@@ -398,6 +398,8 @@ class CreditDiff(AdvUsageDiff):
                {"switches": {"verdict": {"mr": "pass", "mu": "pass"}}},
                {"method": "add_reset_rule", "args": ["reset_credit", "codex", 300, ordinal],
                 "kwargs": {"ask_first": ask_first}}]
+        if not ordinal:  # as "Use a banked reset now" leaves it
+            ops.append({"method": "change_rule", "args": [1], "kwargs": {"state": "ready", "due_at": NOW}})
         for at in (0, 301, 901, 1802, 2703):
             ops += [clock(at), hook("c", "tick", None), run("c"), kept("c"), LOG,
                     {"method": "reset_rules", "kwargs": {"pending": None}}, {"method": "credit_spends"}]

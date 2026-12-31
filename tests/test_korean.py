@@ -429,7 +429,7 @@ class ClaimTests(unittest.TestCase):
     def test_the_korean_documents_name_no_version_as_current(self):
         """A version written into prose is a version that goes stale on its own."""
         from codex_auto_resume import config
-        self.assertEqual(versions_named_as_current(config.version()), [],
+        self.assertEqual(versions_named_as_current(config.read_version(ROOT / config.PLUGIN_MANIFEST)), [],
                          "the current version must come from the manifest, not from prose")
 
     def test_a_version_bump_does_not_fail_on_a_roadmap_heading_that_is_still_right(self):
@@ -444,7 +444,7 @@ class ClaimTests(unittest.TestCase):
         # Every bump still ahead: the versions the roadmap plans after the manifest's.
         planned = sorted({found.lstrip("v") for found in VERSION.findall(
             (ROOT / "docs" / "ROADMAP.ko.md").read_text(encoding="utf-8"))
-            if version_key(found) > version_key(config.version())}, key=version_key)
+            if version_key(found) > version_key(config.read_version(ROOT / config.PLUGIN_MANIFEST))}, key=version_key)
         for version in planned:
             with self.subTest(version):
                 self.assertEqual([name for name in versions_named_as_current(version)
@@ -510,7 +510,7 @@ class RoadmapTests(unittest.TestCase):
 
     def test_the_roadmap_marks_releases_by_the_manifest(self):
         from codex_auto_resume import config
-        current = config.version()
+        current = config.read_version(ROOT / config.PLUGIN_MANIFEST)
         self.assertIn(current, {version for version, _ in roadmap_marks(self.english)},
                       "docs/ROADMAP.md gives the manifest's version no status")
         self.assertEqual(stale_marks(self.english, current), [],
@@ -521,7 +521,7 @@ class RoadmapTests(unittest.TestCase):
         from codex_auto_resume import config
         ahead = sorted({version for version, _ in roadmap_marks(self.english)} | {
             found.lstrip("v") for found in VERSION.findall(self.english)}, key=version_key)
-        after = [version for version in ahead if version_key(version) > version_key(config.version())]
+        after = [version for version in ahead if version_key(version) > version_key(config.read_version(ROOT / config.PLUGIN_MANIFEST))]
         if not after:
             self.skipTest("the roadmap plans nothing after the manifest's version")
         if IN_DEVELOPMENT not in {mark for _, mark in roadmap_marks(self.english)}:

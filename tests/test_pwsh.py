@@ -14,6 +14,7 @@ of them).
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import os
 import re
@@ -151,7 +152,7 @@ class NoValueInScriptTests(unittest.TestCase):
         the app-server escape). `srcscan` reads only `src/`, so those callers are not held to the
         same rule there; this holds them here - every `pwsh.run` script in the advanced package is
         a module-level constant, and the callers are exactly the two that make a WMI create."""
-        advanced_src = ROOT / "src" / "advanced" / "src"
+        advanced_src = ref26.roots(True)[1]
         if not advanced_src.is_dir():
             self.skipTest("the advanced package is not present")
         callers = []

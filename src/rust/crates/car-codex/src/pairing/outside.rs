@@ -140,8 +140,11 @@ pub(crate) fn discover(
     };
     let folder = std::path::Path::new(home).join("thread-writer-locks");
     let mut locks = Vec::new();
+    // Match the home listing bound. Keep one complete inventory, never a
+    // prefix that could hide a different writer past the last name read.
+    const MAX_ENTRIES: usize = 1024;
     for (index, entry) in std::fs::read_dir(&folder).ok()?.enumerate() {
-        if index == 256 {
+        if index == MAX_ENTRIES {
             return None;
         }
         let entry = entry.ok()?;

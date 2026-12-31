@@ -317,13 +317,15 @@ impl AdvancedState {
         })
     }
 
-    /// `renew_override(interruption_id, capability, kind, at=None)`: a new request, or the one it had, unused again.
+    /// `renew_override(interruption_id, capability, kind, at=None)`: a new request, or the one it had, unused again. With
+    /// `counted`, the capability's own code it is counted as goes with it, together or not at all.
     pub fn renew_override(
         &self,
         interruption_id: &Value,
         capability: &Value,
         kind: &Value,
         at: &Value,
+        counted: Option<&str>,
     ) -> Result<()> {
         py::key(interruption_id, "interruption id")?;
         self.known(capability)?;
@@ -336,7 +338,10 @@ impl AdvancedState {
                  VALUES (?,?,?,?,NULL)",
                 &[interruption_id.clone(), capability.clone(), string(kind), float(now)],
             )?;
-            Ok(())
+            match counted {
+                Some(code) => self.count_in(connection, capability, &string(code), now),
+                None => Ok(()),
+            }
         })
     }
 

@@ -213,3 +213,22 @@ mod tests {
         assert_eq!(locale_of(&empty, "ko"), "en");
     }
 }
+
+/// Keep the age and percentages of a cached reading, even across a reset.
+pub(super) fn current_resets(mut reading: Value, now: &Value) -> Value {
+    use car_machine::pyval::Num;
+    if let Value::Object(map) = &mut reading
+        && let Some(Value::Array(windows)) = map.get_mut("windows")
+        && let Some(now) = Num::of(now)
+    {
+        for window in windows {
+            if let Value::Object(fields) = window
+                && let Some(reset) = fields.get_mut("reset_at")
+                && Num::of(reset).is_some_and(|t| t.as_f64() <= now.as_f64())
+            {
+                *reset = Value::Null;
+            }
+        }
+    }
+    reading
+}

@@ -15,6 +15,8 @@ use car_ui::{
 };
 
 #[cfg(test)]
+mod clearing;
+#[cfg(test)]
 mod gaps;
 mod notes;
 pub(crate) mod order;
@@ -218,6 +220,10 @@ impl Action {
                 format!(r#"{both},"enabled":{}"#, !on(r)),
             ),
             All => return Call::read("cancel-all"),
+            Clear if number(r, "through") > 0. => (
+                "clear-history",
+                format!(r#""through":{}"#, number(r, "through")),
+            ),
             Clear => return Call::read("clear-history"),
             Reset => ("reset-budget", format!(r#""interruption_id":{id}"#)),
             Rescan => return Call::read("rescan"),
@@ -269,7 +275,10 @@ impl Actions {
         {
             return;
         }
-        let row = row.cloned().unwrap_or_default();
+        let mut row = row.cloned().unwrap_or_default();
+        if action == Clear {
+            row.insert("through".into(), w.data.history_through().into());
+        }
         if matches!(action, Once | Message) {
             out.push(Effect::Tool(
                 if action == Once {

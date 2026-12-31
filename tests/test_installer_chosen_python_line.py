@@ -16,6 +16,7 @@ real installation, no real runtimes folder.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import os
 from pathlib import Path
 import shutil
@@ -32,7 +33,7 @@ INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(enco
 SYSTEM = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
 POWERSHELL = SYSTEM / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-SRC = ROOT / "src"
+SRC = ref26.roots()[0]
 LINE = "[ok] Chosen Python 3.15.2 in place; the watcher uses it while that choice is on"
 BUNDLED_LINE = "    Ok ('Bundled Python ' + $runtimeVersion + ' (no system Python needed)')"
 

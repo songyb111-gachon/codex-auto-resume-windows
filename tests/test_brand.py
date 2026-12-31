@@ -12,6 +12,7 @@ stylesheet is a failure and not a thing someone notices in a screenshot later.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 import math
 import os
@@ -42,7 +43,6 @@ TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".ps1", ".cmd", ".cs", ".yml", "
                  ".svg", ".css", ".html", ".manifest"}
 HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
-
 def tracked_text_files():
     listing = subprocess.run(["git", "-C", str(ROOT), "ls-files"],
                              capture_output=True, text=True, encoding="utf-8").stdout
@@ -50,7 +50,6 @@ def tracked_text_files():
         path = ROOT / name
         if path.is_file() and path.suffix.lower() in TEXT_SUFFIXES:
             yield name, path
-
 
 class PaletteTests(unittest.TestCase):
     def test_themes_define_the_same_tokens(self):
@@ -577,7 +576,7 @@ class GeneratedFileTests(unittest.TestCase):
         from rustdiff import gen_brand
         tables = subprocess.check_output(
             [sys.executable, "-X", "utf8", "-c", gen_brand.DUMP],
-            cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
+            cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ref26.roots()[0])),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=120)
         self.assertEqual(gen_brand.TARGET.read_text(encoding="utf-8"), gen_brand.render(json.loads(tables)))
 

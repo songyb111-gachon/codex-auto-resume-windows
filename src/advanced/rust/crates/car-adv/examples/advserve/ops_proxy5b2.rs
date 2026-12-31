@@ -144,9 +144,6 @@ impl smtp::Wire for NoWire {
     ) -> Result<Box<dyn smtp::Stream>, smtp::Handshake> {
         Ok(stream)
     }
-    fn local_hostname(&self) -> String {
-        "localhost".into()
-    }
 }
 
 /// `body` with the test's smtplib stand-in as `mail`'s, where it handed one.

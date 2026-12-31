@@ -188,7 +188,7 @@ impl Server<'_> {
                 Ok(reply(format!("{events} events."), &done, None))
             }
             Call::ClearRecoveryHistory => {
-                let done = control.clear_history("mcp")?;
+                let done = control.clear_history(&Default::default(), "mcp")?;
                 let said = history(&done)?;
                 Ok(reply(said, &done, None))
             }

@@ -9,7 +9,8 @@ guards moves somewhere it does not look. Split `control.py` into `control/` and
 module under a subdirectory and a non-recursive glob never opens it. A refactor would have
 stayed green and quietly stopped checking the safety properties.
 
-So they read through here instead: every *tracked* `.py` file under `src/`, at any depth.
+Read the two published Python packages from the verified tag archive. For the rest of
+src/, use every tracked Python file at any depth.
 Tracked, so a build output or a scratch file is never mistaken for product code - and
 `tests/test_srcscan.py` fails when a `.py` file under `src/` exists on disk without being
 tracked, so a forgotten `git add` cannot hide a module from the scans either.
@@ -30,9 +31,34 @@ from pathlib import Path
 import re
 import subprocess
 
+from scripts.build import ref26
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 PACKAGE = "codex_auto_resume"
+REFERENCE = ref26.published()
+PYTHON = REFERENCE / "src"
+ADVANCED = REFERENCE / "advanced/src"
+
+
+def python_files(advanced=False):
+    """The complete package inventory verified against the published archive."""
+    base = ADVANCED if advanced else PYTHON
+    return sorted(base.rglob("*.py"))
+
+
+with_python = ref26.with_python
+
+
+def source(name):
+    """Resolve logical paths for scans which mix the reference and current sources."""
+    path = ROOT / name
+    return ref26.source(path, tree=REFERENCE) if path.suffix == ".py" else path
+
+
+def logical(path):
+    return ref26.logical(path, tree=REFERENCE)
+
 
 # One import statement: the module it names, resolved to an absolute dotted name; its line;
 # whether it runs only when a function is called; whether it names this product's code; and
@@ -58,12 +84,12 @@ def tracked() -> tuple[str, ...]:
     names = tuple(sorted(name for name in listing.stdout.decode("utf-8").split("\0") if name and not name.startswith(("src/advanced/", "src/rust/", "src/setup/"))))
     if not any(name.startswith("src/%s/" % PACKAGE) for name in names):
         raise ScanError("git lists no file of the package under src/")
-    return names
+    return tuple(with_python(names, standard=True))
 
 
 @lru_cache(maxsize=None)
 def _package_files() -> tuple[Path, ...]:
-    return tuple(ROOT / name for name in tracked() if name.endswith(".py") and (ROOT / name).is_file())
+    return tuple(source(name) for name in tracked() if name.endswith(".py"))
 
 
 def package_files() -> list[Path]:
@@ -74,8 +100,9 @@ def package_files() -> list[Path]:
 
 def on_disk() -> list[Path]:
     """Every `.py` file under `src/` that exists, tracked or not (bytecode caches aside)."""
-    return sorted(path for path in SRC.rglob("*.py") if "__pycache__" not in path.parts
-                  and path.relative_to(SRC).parts[0] not in ("advanced", "rust", "gui"))
+    from source_tree import sources
+    return sorted(python_files() + [p for p in sources(ROOT, "src", "*.py")
+                                    if "__pycache__" not in p.parts and not p.is_relative_to(SRC / PACKAGE)])
 
 
 # Code the product ships that Python does not parse. Since v0.6.10-alpha the settings panel's
@@ -99,7 +126,7 @@ def text_files() -> list[Path]:
 
 def relative(path: Path) -> str:
     """`codex_auto_resume/cli.py`: the path from `src/`, with forward slashes."""
-    return Path(path).resolve().relative_to(SRC.resolve()).as_posix()
+    return logical(Path(path)).relative_to(SRC).as_posix()
 
 
 def module_name(path: Path) -> str:

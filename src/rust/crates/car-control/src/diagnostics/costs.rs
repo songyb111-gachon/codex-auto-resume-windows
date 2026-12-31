@@ -56,12 +56,13 @@ fn a_unique_key_keeps_its_storage_and_numbered_collisions_are_skipped() {
     let original = "a field name longer than inline storage";
     let key = original.to_owned();
     let start = key.as_ptr();
-    let key = super::redact::distinct_key(key, &out, &mut taken);
+    let key = super::redact::distinct_key(key, |k| out.contains_key(k), &mut taken);
     assert_eq!(key, original);
     out.insert(Str::new(original), Value::Null);
     out.insert(Str::from(format!("{original} (2)")), Value::Null);
     for i in 3..=4 {
-        let next = super::redact::distinct_key(original.to_owned(), &out, &mut taken);
+        let next =
+            super::redact::distinct_key(original.to_owned(), |k| out.contains_key(k), &mut taken);
         assert_eq!(next, format!("{original} ({i})"));
         out.insert(Str::from(next), Value::Null);
     }

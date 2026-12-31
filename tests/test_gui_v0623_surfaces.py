@@ -1,6 +1,7 @@
 """Calendar, panel and native day surfaces."""
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import subprocess
@@ -96,7 +97,7 @@ class PopupPressTests(unittest.TestCase):
             self.assertIsNone(made._aside_from)
 
     def test_it_reaches_nothing_but_the_window(self):
-        source = (ROOT / "src/codex_auto_resume/ui/popup/hidden.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume/ui/popup/hidden.py")).read_text(encoding="utf-8")
         for never in ("control", "perform", "_request_read", "open(", "journal", "log("):
             self.assertNotIn(never, source.replace("A mixin", ""))
 
@@ -161,7 +162,7 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(data["ground"], brand.DAY_LOOKS["chuseok"][2])
 
     def test_only_the_served_page_reads_the_date_and_no_picture_does(self):
-        server = (ROOT / "src/codex_auto_resume/mcp/server.py").read_text(encoding="utf-8")
+        server = (ref26.source("src/codex_auto_resume/mcp/server.py")).read_text(encoding="utf-8")
         self.assertIn("settings_page(day=brand.day_look_at(time.time()))", server)
         shots = (ROOT / "scripts/build/make_screenshots.py").read_text(encoding="utf-8")
         self.assertNotIn("day=", shots[shots.index("mcpui.settings_page("):shots.index("mcpui.settings_page(") + 120])

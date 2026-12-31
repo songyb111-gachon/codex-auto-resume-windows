@@ -50,13 +50,14 @@ Nothing here needs administrator rights, though installing the MSVC build tools 
 python -m unittest discover -s tests
 ```
 
-Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
-
-That runs the suite against the Python sources in `src/`. From v0.6.27 the same suite, unedited,
-also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
+Set `PYTHONPATH=src;tests` first. Keep the `v0.6.26` tag available locally. The worker and the test
+startup hook load the verified packages from that tag through `scripts/build/ref26.py`.
+To run the same tests with the Rust core, build both workspaces (`. tools/rustflags.sh release && cargo build
 --release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
-the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
+the engine and the advanced package to the Rust builds. There a test that skips because a program is not built
+fails the run, and names the program: the installers' tests also need the test programs the job `builds` in
+`.github/workflows/rust.yml` makes. The crates have tests of their own: in each
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
 --all-targets -- -D warnings`, `cargo test --locked` and `cargo deny --locked check`, as CI runs them.
 
@@ -66,7 +67,7 @@ workspaces; the rebuild check, which builds the standard binaries with and witho
 folders and compares them byte for byte; the packaging job, which builds both archives and setup
 programs, runs the edition audit, every published bootstrap and the installer's proofs; each edition's
 program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
-seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
+seven parts per edition, beside the advanced proxy's files in three - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
 core only the release lane's files no Rust job runs ([Which job runs which tests](#which-job-runs-which-tests)), on both trees, and one
 tooling job on the newest Python. A pull request from a fork runs what this paragraph names, with a read-only
@@ -75,7 +76,7 @@ only a push to `dev` or `main` and a release run, nor `rustdiff.yml`, which comp
 Python one every week and in a release: a green pull request says nothing about either. `rust.yml` also runs by
 itself on a push to the Rust work branches.
 
-What waits for what: three build jobs run beside each other and are joined into the one Rust build every
+What waits for what: the build jobs run beside each other and are joined into the one Rust build every
 suite part takes. The advanced edition's twenty-four simulated days, over an hour by themselves, are
 `.github/workflows/long-days.yml`, beside every push to `dev` and `main`; a release asks for a green run
 of it on the tagged commit and runs the days itself when there is none.
@@ -134,7 +135,7 @@ each file goes, or to run the same things yourself after both release builds:
 ```bash
 python -X utf8 tests/rustdiff/rust_lanes.py --inventory              # each file of the rest and why; how many the others run
 python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 1/7 -v
-python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/4       # the advanced proxy's files
+python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/3       # the advanced proxy's files
 python -X utf8 tests/rustdiff/rust_lanes.py --release-rest --part 1/2
 ```
 
@@ -300,7 +301,8 @@ release exists: "the build works" and "what people download works" are different
 and only the second is a promise to anybody.
 
 Releases are published by the tagged GitHub Actions workflow, not from a developer machine.
-From v0.6.0 it has two jobs. `build` runs the repository's code - the tests and the build
+From v0.6.0 building and publishing are separate jobs, and the jobs beside them, which test the
+tagged commit, can write nothing either. `build` runs the repository's code - the tests and the build
 scripts - with a read-only token that checkout does not leave on disk. `publish` holds the
 rights to create the release and attest it, runs none of the repository's scripts or tests, and
 runs only on a tag push. Every action the workflows use is pinned to a full commit SHA.
@@ -378,21 +380,24 @@ relies on:
   Windows, Python 3.14 and later use zlib-ng, which can compress the same files to
   different bytes.
 - **Line endings.** The archive packs source files, so their line endings are part of its
-  bytes. `.gitattributes` checks every text file out with CRLF whatever the machine's
-  `core.autocrlf` says; the repository still stores LF.
+  bytes. `.gitattributes` checks text files out with CRLF whatever the machine's
+  `core.autocrlf` says, but for the two Rust workspaces, which are LF everywhere and are not packed;
+  the repository still stores LF.
 - **Checked, not assumed.** The release workflow builds the executables twice and refuses to
   continue if the digests differ, its edition audit builds the standard archive again from
   `git archive` in another folder and refuses one that is not the same file, and `tests/test_reproducible.py` compiles a real program
   twice with the real compiler and holds the normaliser to the two-field claim. It also
-  compiles a program with a long string `switch` and checks the normaliser refuses it, and
-  holds the window's own source to having no such `switch`. That rule was learned from the
+  compiles a program with a long string `switch` and checks the normaliser refuses it. That rule was learned from the
   first v0.6.3 release run, whose two builds differed and which published nothing.
 
 How far that has been verified: two local builds, and a build from a separate clone,
 produced identical executables; the archive writer reproduced a published archive byte
-for byte from its entries with the same zlib (1.3.1). Whether GitHub's runner produces the
-same bytes as a local build has not been verified. It depends on the build of the in-box
-compiler up to v0.6.29-beta.3, which is why `make_gui.ps1` prints it, and on the Python that writes the archive.
+for byte from its entries with the same zlib (1.3.1). For v0.6.0, the archive GitHub's runner
+published and a rebuild of the tag on another Windows machine were the same bytes, with the same build of the
+in-box compiler on both
+([`docs/evidence/reproducible-build-2026-09-13.json`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/evidence/reproducible-build-2026-09-13.json)).
+No such comparison is recorded for a later release. It depends on the compilers - the in-box one up to v0.6.29-beta.3,
+which is why `make_gui.ps1` prints it, and from v0.6.27 Rust's and the MSVC linker - and on the Python that writes the archive.
 
 ### Rebuilding a tag and comparing digests
 
@@ -432,7 +437,7 @@ placeholder, which the bootstrap treats the same as no entry; v0.5.0 and v0.5.1,
 before the table existed, have none at all). The archive contains `release.json`
 itself, so it cannot carry its own digest, and the pin is taken from the published file
 rather than from a local rebuild because it has to describe the bytes people download - and
-a runner build matching a local one is the part that has not been verified. Absent and
+a runner build matching a local one was compared for v0.6.0 alone. Absent and
 `null` mean the same thing to the bootstrap, so there is no placeholder to add before
 tagging and none to find afterwards: publishing adds the key.
 
@@ -505,7 +510,7 @@ the attestation records which event started the run.
 Colours, the icon and the generated files that carry them are covered in
 [`docs/BRAND.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/BRAND.md).
 Use `car-brand` for colours and scale, and `car-ui` for shared controls. The Python reference is in
-`src/codex_auto_resume/brand/`. `tests/test_brand.py` compares the generated palette with the tagged source.
+`src/codex_auto_resume/brand/` at tag `v0.6.26`. `tests/test_brand.py` compares the palette with that source.
 Keep colour literals out of the controls and the panel stylesheet.
 
 ## The MCP declaration is added at build time
@@ -659,22 +664,10 @@ process of its own: the windows' jobs all at once, and the others half the proce
 never more than eight (`--jobs N` says how many). Stopping a run - Ctrl+C, or a job the run cannot
 read - ends every job it started and starts no other, and a job ended so closes its windows with it;
 a run killed outright takes its jobs with it too, since they run in a Windows job of the run's.
-Since v0.6.20 the window's stills are drawn offscreen at a pinned 150 %, with nothing on the screen (BRAND.md, *Redrawing anything*). What follows holds for `--capture`, which photographs real windows and needs a monitor at 150 % as the primary.
-The window is photographed as soon as it says that the page it opened on is drawn from the bridge's
-answers and holds still, rather than a fixed fifteen seconds after it started:
-`scripts/build/capture_window.ps1` hands it the name of an event to set, through a variable only the capture
-sets, and still waits no longer than those fifteen seconds; a window still busy then is photographed
-once it answers, as before, and the picture is the same. A capture is given up only thirty minutes
-after its window started: it was five, and a machine whose processors were all taken by other work
-outran that with windows that were only slow. One window is on screen at a time unless
-`--windows N` asks for more (`python scripts/build/make_screenshots.py --windows 2`): a window spends most
-of its start drawing text through parts of Windows every process shares, a dozen started together
-each took two minutes, and a session once crashed while several windows were being captured at
-once. Each is photographed with PrintWindow, which draws a window whatever
-covers it, and one at a time from the moment its caption is painted inactive to the moment it is
-closed. None of them takes the foreground - a new window otherwise does once nobody has typed for a
-while, and the foreground window's caption comes out active - and a picture whose caption is active
-all the same is taken again, and after five tries not kept.
+Since v0.6.20 the window's stills are drawn offscreen at a pinned 150 %, with nothing on the screen (BRAND.md, *Redrawing
+anything*). One window is drawn at a time across every run on the machine, unless `--windows N` asks for more
+(`python scripts/build/make_screenshots.py --windows 2`). The generator photographs no real window any more and has no
+`--capture`; `scripts/build/capture_window.ps1` still does, started by hand.
 
 Use Windows with the workspace's Rust toolchain and Microsoft Edge for the panel.
 The Dashboard uses the `dashboard_job` example in `car-window`.
@@ -704,7 +697,7 @@ To see what a `<bridge envelope:*>` entry is made of, run this from the reposito
 prints the questions and the replies the digest is taken over:
 
 ```
-python -X utf8 -c "import sys; sys.path.insert(0, 'build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
+python -X utf8 -c "import sys; sys.path.insert(0, 'scripts/build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
 ```
 
 **The notification card is rendered, not photographed.** The generator draws it off-screen
@@ -917,8 +910,7 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
-From v0.6.27 the product is the Rust core: the crates of `src/rust/` and `src/advanced/rust/`. The Python
-package in `src/` is what older tests still read, and the rules under *The Python package* hold it.
+The product lives in `src/rust/` and `src/advanced/rust/`. Older tests read the last published Python packages from tag `v0.6.26`.
 
 ### The Rust crates
 
@@ -941,8 +933,7 @@ of the layers and the rules about who may send. A crate that needs a new edge ch
 
 ### The Python package
 
-The Python package is built in layers, and its imports point one way: down or sideways,
-never up.
+In v0.6.26 the Python packages used the following layers.
 
 - **Domain** — the rules with no side effects, gathered in `domain/`: the stored states and
   the legal moves between them (`domain/states.py`), the gates a record passes before
@@ -962,42 +953,20 @@ never up.
 - **Front ends** — the command line, the bridge the settings window talks to, the MCP server
   and its panel, the watcher's runtime, the notification-area icon, its popup and the card.
 
-`tests/test_layers.py` places every module in one of these, and fails an import that points
-up, a module with no layer, and an import cycle. Where the code does not match the map yet,
-the test lists the real exceptions, and each one fails the test once it is gone, so those
-lists only shrink. A rule about a module holds for everything inside it once it is a package,
-and for the packages the split creates (`codex/`, `win/`, `ui/`, `mcp/`) before they exist, so
-moving code under a new name does not take it out of a rule. The same file lists every import
-made inside a function, with its reason; a new one needs a line there. `tests/test_sizes.py`
-gives every module a budget of 700 lines, and holds each module already over it to exactly the
-length it has now: a commit that shrinks one lowers its ceiling, so it cannot grow back.
-
-`tests/test_stack.py` asks the other question: not which way a call points, but which binary
-the code ends up inside. `docs/ROADMAP.md` names the eight parts the Rust core is built from,
-and that file places every module on exactly one of them — or on one of the parts
-the Windows interface keeps, or on the few that are neither. It then holds the placement four
-ways, each of which only shrinks: items with no package of their own, packages whose modules
-are not all one item, single modules doing two items' work, and the graph of which item calls
-which. A module can sit in the right layer and still belong to two items, so a new one needs a
-line there as well as in `test_layers.py`.
+The two packages are fixed at the tag. To inspect them, call `scripts.build.ref26.roots(True)`
+from the repository root. The first path holds the standard package and the second holds the
+advanced package. Catalogs, compatibility data and panel assets for releases remain in this checkout.
 
 Register a new window module in the Rust module tree. `tests/test_guiscan.py` checks that the
 Dashboard, tray, installer and shared UI crates reach every source file under their `src/` directories.
 
-A test that asserts something about the source itself — that only the watcher sends, that the
-popup reaches nothing that can submit, that no module builds its own PowerShell command —
-reads it through `tests/srcscan.py`: every tracked `.py` file under `src/`, at any depth, and
-for each import also the package `__init__.py` files Python runs to reach its target. Do
-not read one module by name, or glob one directory, to assert that something is absent: when
-the code moves, a test like that keeps passing and stops checking. `tests/test_srcscan.py`
-refuses both shapes, and fails when a `.py` file under `src/` is not tracked, because an
-untracked module is invisible to every scan while the suite still runs it.
+Use `tests/srcscan.py` for source checks. The scanner and test imports share the same verified
+package. The scanner includes all 249 standard Python modules and the checkout's `src/auto_resume.py`.
+It reads current scripts and shipped assets from the checkout. `tests/test_srcscan.py` checks that
+the listing agrees with the imported package, including modules below subdirectories.
 
-Some paths are contracts with programs outside the package and do not move:
-`src/auto_resume.py` (it is in users' sign-in entries) and `src/codex_auto_resume/cli.py` (an
-older launcher, already installed in a user's home, looks for both), and the module names
-the settings window, the MCP launcher, the bootstrap and the release check call.
-`tests/test_structural_invariants.py` pins them.
+Older launchers look for both `src/auto_resume.py` and the tag's `src/codex_auto_resume/cli.py`.
+`tests/test_structural_invariants.py` checks these paths against the callers.
 
 What the bridge and the MCP server answer is a contract too: the settings window and the
 panel in Codex read those answers by field name, and nothing else connects them to the Python.

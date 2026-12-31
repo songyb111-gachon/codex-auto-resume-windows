@@ -8,6 +8,7 @@ KeyError on Rust where the reference answers `invalid_request`. `proxy4b2_measur
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import os
 from pathlib import Path
 import subprocess
@@ -34,12 +35,13 @@ class MeasureModuleTests(unittest.TestCase):
     def test_the_module_is_imported_when_nothing_loaded_it_yet(self):
         environment = {key: value for key, value in os.environ.items() if key != "CODEX_AR_CORE"}
         done = subprocess.run(
-            [sys.executable, "-X", "utf8", "-I", "-c", PROBE, str(ROOT / "tests"), str(ROOT / "src"),
-             str(ROOT / "src" / "advanced" / "src")],
+            [sys.executable, "-X", "utf8", "-I", "-B", "-c", PROBE, str(ROOT / "tests"), str(ref26.roots()[0]),
+             str(ref26.roots(True)[1])],
             capture_output=True, timeout=120, env=environment, cwd=str(ROOT),
             creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
         self.assertEqual(done.stdout.decode("utf-8", "replace").split(), ["found"])
+        ref26.published()  # An isolated child ignores PYTHONDONTWRITEBYTECODE. The archive must still verify.
 
 
 if __name__ == "__main__":

@@ -32,17 +32,17 @@ pub(super) fn plug_text(text: &Str) -> Cow<'_, str> {
 
 pub(super) fn distinct_key(
     said: String,
-    out: &Map,
+    used: impl Fn(&str) -> bool,
     taken: &mut std::collections::HashMap<String, usize>,
 ) -> String {
-    if !out.contains_key(said.as_str()) {
+    if !used(&said) {
         return said;
     }
     let count = taken.entry(said.clone()).or_insert(1);
     loop {
         *count += 1;
         let candidate = format!("{said} ({count})");
-        if !out.contains_key(candidate.as_str()) {
+        if !used(&candidate) {
             return candidate;
         }
     }
@@ -256,7 +256,7 @@ impl Redactor {
                 for (key, item) in map {
                     // Two keys can be the same once hidden, and each has its own value.
                     let said = self.mask(plug_text(key), true);
-                    let key = distinct_key(said, &out, &mut taken);
+                    let key = distinct_key(said, |key| out.contains_key(key), &mut taken);
                     out.insert(Str::from(key), self.redacted(item));
                 }
                 Value::Object(out)

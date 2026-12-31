@@ -34,6 +34,7 @@ pub struct Scratch {
     pub context: Mutex<Value>,
     /// What the next looks at the install lock answer, in order; once spent, no install is in progress.
     pub installing: Mutex<Vec<bool>>,
+    pub on_now: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     pub on_install_check: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// The runtime `python_launcher` names; None: none in a twin's scratch home.
     pub launcher: Mutex<Option<PathBuf>>,
@@ -45,6 +46,7 @@ pub struct Scratch {
     pub wakes: Mutex<Option<bool>>,
     /// What the rescan's judge says of one record by its last hex digit; None: the refusal of a host with no judge.
     pub judge: Mutex<Option<Verdict>>,
+    pub judge_error: Mutex<Option<Raised>>,
     pub boot: Mutex<Boot>,
     pub policy: Mutex<Managed>,
     /// The variables of this process's environment, by name; none unless a test sets one.
@@ -103,6 +105,9 @@ impl Host for Scratch {
         Ok((allowed, None))
     }
     fn now(&self) -> f64 {
+        if let Some(action) = self.on_now.lock().unwrap().take() {
+            action();
+        }
         // An enabled availability probe spans two seconds in this scratch world.
         1_790_000_000.0
             + if self
@@ -160,6 +165,9 @@ impl Host for Scratch {
             .ok_or_else(|| Raised::refused("signal"))
     }
     fn rescan_judge(&self, _home: &Path) -> Result<Box<dyn Judge>, Raised> {
+        if let Some(error) = self.judge_error.lock().unwrap().take() {
+            return Err(error);
+        }
         match *self.judge.lock().unwrap() {
             Some(judge) => Ok(Box::new(Told(judge))),
             None => Err(Raised::refused("rescan.judge_for")),
@@ -294,12 +302,14 @@ pub fn made_with(name: &str, plug: Guarded) -> Made {
         view: Mutex::new(Value::Null),
         context: Mutex::new(Value::Null),
         installing: Mutex::new(Vec::new()),
+        on_now: Mutex::new(None),
         on_install_check: Mutex::new(None),
         launcher: Mutex::new(None),
         account: Mutex::new(None),
         running: Mutex::new(Some(false)),
         wakes: Mutex::new(None),
         judge: Mutex::new(None),
+        judge_error: Mutex::new(None),
         boot: Mutex::new(Boot::default()),
         policy: Mutex::new(Managed::default()),
         environment: Mutex::new(Vec::new()),

@@ -1,6 +1,7 @@
 """The native tray's DLL signatures and wire vocabulary must agree with the core."""
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from pathlib import Path
 import re
@@ -12,7 +13,7 @@ ABI = CRATES / "car-host" / "src" / "abi.rs"
 LOADER = CRATES / "car-platform" / "src" / "ui" / "core_dll.rs"
 TRAY = CRATES / "car-tray" / "src"
 WIRE = TRAY / "wire.rs"
-MODEL = ROOT / "src" / "codex_auto_resume" / "ui" / "popup" / "model.py"
+MODEL = ref26.source("src/codex_auto_resume") / "ui" / "popup" / "model.py"
 PARAMETER = {"*const u8", "usize", "*mut usize", "u32", "*mut u8"}
 RESULT = {"*mut u8", "i32", None}
 

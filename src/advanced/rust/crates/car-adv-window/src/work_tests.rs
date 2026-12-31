@@ -157,7 +157,9 @@ fn goal_lines_and_stop_request_use_the_run_id() {
 }
 #[test]
 fn mixed_clear_freezes_only_completed_ids_at_confirmation() {
-    let d = data(r#"{"ok":true,"status":{},"pending":[],"history":[{"outcome_at":2}],"week":{}}"#);
+    let d = data(
+        r#"{"ok":true,"status":{},"pending":[],"history":[{"outcome_at":2,"interruption_id":"x"}],"week":{}}"#,
+    );
     let mut bar = crate::schedule::Bar::new(false);
     bar.shared.replace(ready());
     bar.shared.borrow_mut().clear = true;
@@ -175,7 +177,7 @@ fn mixed_clear_freezes_only_completed_ids_at_confirmation() {
             &d,
             Message::Answered("schedule.clear", ResultOf::Dialog(Outcome::Accept, None))
         )),
-        [("clear-history".into(), String::new())]
+        [("clear-history".into(), r#"{"recoveries":["x"]}"#.into())]
     );
     assert_eq!(
         calls(send(&mut bar, &d, ok("clear-history", "{}"))),
@@ -406,6 +408,7 @@ fn chat() -> crate::chat::Chat {
 #[test]
 fn chat_waits_for_consent_and_rejects_an_old_consent() {
     let mut p = chat();
+    p.view.as_mut().unwrap().shift_remove("messages");
     let d = Data::default();
     let press = Message::Press("chat.send");
     assert!(matches!(
@@ -665,7 +668,11 @@ pub(crate) fn key(code: u16) -> car_platform::ui::window::Key {
 }
 
 mod behavior;
+mod clearing;
 mod controls;
+mod holds;
+mod kept;
+mod late;
 mod opening;
 mod slot;
 mod snapshot;

@@ -110,7 +110,10 @@ impl Table {
                 }
             }
         }
-        top.is_none_or(|key| !rows.iter().any(|r| r.key == key))
+        // When the oldest line falls out, List::replace starts at the first remaining line.
+        top.is_none_or(|key| {
+            list.columns[0].descending == Some(true) && !rows.iter().any(|r| r.key == key)
+        })
     }
     pub fn replace(
         &self,

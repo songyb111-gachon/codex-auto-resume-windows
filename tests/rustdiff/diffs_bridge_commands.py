@@ -402,7 +402,8 @@ class DamagedDiff(QuietBase):
                                       request("update", {"notifications": False}, ident=5),
                                       request("settings", ident=6), request("defaults", ident=7),
                                       request("settings", ident=8), request("defaults", ident=9)],
-                           tune=tune, label=name, judge_lines=(5, 7, 9) if name == "a folder" else ())
+                           tune=tune, label=name, judge_lines=(5, 7, 9) if name == "a folder" else
+                           (5, 6) if name in ("a list", "null", "nested 100") else ())
 
     def test_failure_seen_files(self):
         cases = {"missing": None, "a number": '{"seen_at": 1700000000.5}', "an integer": '{"seen_at": 5}',

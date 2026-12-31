@@ -765,7 +765,9 @@ Dashboard's service for a test notice, a Telegram pairing or a reading now), win
 starting process's job object made KILL_ON_JOB_CLOSE, one per installation under a named mutex. It
 sends, then exits; that run never listens. Every HTTP request is HTTPS with the certificate verified (Windows'
 store, TLS 1.2 or later, never downgraded), no redirect followed, no user name or password in an
-address, no IP literal or loopback host; a body of at most 4 KiB, a reply read to 64 KiB; e-mail goes over SMTP on 465 (TLS) or 587 (STARTTLS), the server verified. Its hosts
+address, no IP literal or loopback host; a body of at most 4 KiB, a reply read to 64 KiB; e-mail goes over SMTP on 465 (TLS) or 587 (STARTTLS), the server verified. SMTP's greeting carries this computer's
+DNS or Windows name: inside TLS on 465, but on 587 also once in the clear, before STARTTLS; nothing else of a message or a
+sign-in goes before the encryption. Its hosts
 are the ones a person types (an ntfy topic, a webhook, an SMTP server on 465 or 587), api.telegram.org
 for a Telegram bot, and status.openai.com for the status feed. A push carries a closed event, a
 failure category word, `task N` and the time - never a title, a path, an id, an error's text or a
@@ -817,7 +819,7 @@ core's `measure.rs`), with which the maintainer finds out whether a
 capability's route can work on a given Codex. It is not a capability: nothing turns it on, and it
 runs whether or not any capability is on - once for each request, when a person sends
 `measure <id>` over the same bridge, with a conversation id where they give one. No MCP tool
-reaches it, and the window offers it nowhere. Each measurement opens a `codex app-server --stdio`
+reaches it, and the window offers it nowhere. A measurement that asks the app server opens a `codex app-server --stdio`
 session of its own, limited to the requests the harness declares it may make (in the same
 `codex/protocol.rs`) and answering Codex's requests as a capability's session does, and some of
 those methods change Codex's state or start work in the conversation named:
@@ -832,7 +834,11 @@ those methods change Codex's state or start work in the conversation named:
   within three minutes (`turn/interrupt`), and unsubscribes.
 - MW starts two throwaway processes of its own - a helper inside a job built the way Codex builds
   its plugins' jobs, and a heartbeat the helper asks WMI to start - and ends both.
-- M1, M4, M5, MH and MA only read: the loaded conversations, a queue, the hooks, the account's
+- M4 looks for a trusted plugin Stop hook and, where there is one and nothing holds the conversation,
+  resumes it and starts a turn there (`thread/resume`, `turn/start`) with *Reply with the single
+  word: ok.* and a model that does not exist, to see whether the hook runs after a failed turn. A
+  turn that has not ended within two minutes is interrupted.
+- M1, M5, MH and MA only read: the loaded conversations, a queue, the account's
   state (`account/read`, of which the record keeps only that it was read).
 - MP1 only reads too - the Codex home's list of MCP servers (`mcpServerStatus/list`), asking for this
   product's server by its name first and for every server only where Codex knows it by another
@@ -932,7 +938,8 @@ workflow, which referenced its actions by floating tags and produced executables
 reproducible. The two-job split, the pinned actions, the reproducible executables and the
 version resource described below are new in v0.6.0.
 
-- **Two jobs, split by privilege.** From v0.6.0. `build` runs the repository's code - the tests
+- **Build and publish are separate jobs, split by privilege.** From v0.6.0. The jobs beside them test the
+  tagged commit and have read-only tokens. `build` runs the repository's code - the tests
   and the build scripts - with a read-only token that is not left on disk. `publish` holds the
   rights to create the release and attest it, runs no script from the repository - only the steps
   written in the workflow itself (it does not check the repository out) - and runs only on a tag
@@ -985,7 +992,7 @@ version resource described below are new in v0.6.0.
   the MVID from the module's content, so the C# executables - the settings windows and, from
   v0.6.27, the watcher host - depended only on their source and the
   compiler build (which the build log records), and the release build compiled them twice and
-  refused to publish if the two builds differed. Text files are checked out with CRLF everywhere
+  refused to publish if the two builds differed. The text files an archive packs are checked out with CRLF everywhere
   (`.gitattributes`), because their line endings are part of the archive's bytes. Two full builds
   from fresh clones on one machine, with the same compiler, Python and zlib, produced
   byte-identical archives. For v0.6.0, the archive GitHub's runner published and a rebuild on another Windows machine had the same SHA-256 - a
@@ -1141,8 +1148,8 @@ From the later review, fixed in v0.6.0 (v0.5.7 still has each of these):
   when the watcher exits: that mutex carries the watcher's own Medium label, so it is not
   refused, and status reports a running watcher, as in v0.5.7.
 - **The release workflow's dry run was not one.** A manual run against a tag could publish, and a
-  manual run against any ref ran that ref's code holding a write token left in `.git/config`. On
-  v0.6.0 the workflow is split into the two jobs described under *Release integrity*.
+  manual run against any ref ran that ref's code holding a write token left in `.git/config`. From
+  v0.6.0 building and publishing are the separate jobs described under *Release integrity*.
 - **An interrupted install was destroyed by the run that came next.** The old `app\` and
   `runtime\` are moved aside before the new ones are copied in, and the first thing the next run
   does is delete every `*.old-*` directory it finds - so a power cut between the two left the

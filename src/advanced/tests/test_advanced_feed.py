@@ -10,6 +10,7 @@ No request reaches the network: the opener is a fake.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -26,7 +27,7 @@ from codex_auto_resume_advanced import statement, surfaces  # noqa: E402
 from codex_auto_resume_advanced.courier import feed  # noqa: E402
 from codex_auto_resume_advanced.registry import STATUS_FEED  # noqa: E402
 
-PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 
 
 def summary(indicator="none", codex="operational", incidents=0, name="Codex in ChatGPT Desktop"):

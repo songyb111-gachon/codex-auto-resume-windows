@@ -20,6 +20,7 @@ the round-trip covers several scripts, because the contract is Unicode, not Kore
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 import os
 from pathlib import Path
@@ -60,7 +61,7 @@ def run_bridge(script: str, extra_env=None, stdin=None) -> subprocess.CompletedP
     """Run a snippet against the real module, with a hostile ambient encoding."""
     env = dict(os.environ)
     env.update(HOSTILE)
-    env["PYTHONPATH"] = str(ROOT / "src")
+    env["PYTHONPATH"] = str(ref26.roots()[0])
     env.update(extra_env or {})
     return subprocess.run([sys.executable, "-c", script], input=stdin,
                           capture_output=True, env=env, cwd=str(ROOT), timeout=120)

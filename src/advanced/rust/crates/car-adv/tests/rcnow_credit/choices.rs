@@ -46,16 +46,16 @@ fn detailed_answer_controls_one_attempt() {
         .unwrap();
         let expected = match case {
             "full" | "past" => {
-                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.submit","account/rateLimitResetCredit/consume",{"idempotencyKey":"00000000-0000-4000-8000-000000000001"}],["session.receive","account/rateLimitResetCredit/consume",1],["session.exit"]],[{"spend_id":1,"rule_id":1,"bucket":"codex","minutes":300,"occasion":1,"attempt_id":"00000000-0000-4000-8000-000000000001","created_at":1764000000.0,"tries":1,"outcome":"reset","finished_at":1764000000.0}],["spent"],35]"#
+                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.submit","account/rateLimitResetCredit/consume",{"idempotencyKey":"00000000-0000-4000-8000-000000000001"}],["session.receive","account/rateLimitResetCredit/consume",1],["session.exit"]],[{"spend_id":1,"rule_id":1,"bucket":"codex","minutes":300,"occasion":1,"attempt_id":"00000000-0000-4000-8000-000000000001","created_at":1764000000.0,"tries":1,"outcome":"reset","finished_at":1764000000.0}],["spent"],34]"#
             }
             "lower" | "missing" => {
-                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["lapsed"],21]"#
+                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["lapsed"],20]"#
             }
             "empty" => {
-                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["no_credit"],21]"#
+                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["no_credit"],20]"#
             }
             "unknown" => {
-                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["None"],18]"#
+                r#"[null,[["session.open","reset_credit"],["session.enter"],["session.call","account/rateLimits/read",{}],["session.call","account/rateLimits/read",{}],["session.exit"]],[],["count_unknown"],17]"#
             }
             _ => unreachable!(),
         };

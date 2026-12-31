@@ -40,7 +40,6 @@ LEDGER = HERE / "CORE-LEDGER"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 COLUMNS = ("file", "edition", "held", "differ", "seat", "forwards")
 
-
 def _load(name, path):
     found = sys.modules.get(name)
     if found is None:
@@ -49,7 +48,6 @@ def _load(name, path):
         sys.modules[name] = found
         spec.loader.exec_module(found)
     return found
-
 
 table = _load("rustdiff_coreproxy_table", HERE / "table.py")
 
@@ -324,7 +322,8 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
     tag = ("rust" if rust else "python") + ("-" + fault if fault else "")
     report = scratch / (tag + ".json")
     counts = scratch / (tag + "-counts.txt")
-    paths = ["src", os.path.join("src", "advanced", "src")] if edition == "advanced" else ["src"]
+    from rustdiff.reference import ref26
+    paths = list(map(str, ref26.roots(edition == "advanced")))
     base = dict(os.environ, PYTHONPATH=os.pathsep.join(paths))
     for name in ("CODEX_AR_CORE", "CODEX_AR_EDITION", "CAR_COREPROXY_FAULT", "CODEX_AR_COREPROXY_COUNT",
                  "CODEX_AR_COREPROXY"):
@@ -344,7 +343,7 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
         # a test lane, not a reference: tests/ bring tests/no_real_codex.py (test_parts' worker installs it) and their own
         # stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this file too)
         command = refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "tests", "--report",
-                                           str(report), *files, paths=[ROOT, ROOT / "src", ROOT / "tests"],
+                                           str(report), *files, paths=[ROOT, *map(Path, paths), ROOT / "tests"],
                                            guard=False)
     subprocess.run(command, cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
     outcomes = {}

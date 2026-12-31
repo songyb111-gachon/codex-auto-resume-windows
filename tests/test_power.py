@@ -15,6 +15,7 @@ question Windows cannot answer leaves v0.6.10's path exactly as it was (E1).
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from pathlib import Path
 import sys
@@ -37,7 +38,7 @@ from test_engine import T1, T2, TURN_A, EngineCase  # noqa: E402
 HOUR = 3600.0
 # A time of the watcher's heartbeat, in realistic seconds.
 RESET = 1_790_000_000.0
-SRC = Path(_HERE).parent / "src" / "codex_auto_resume"
+SRC = ref26.source("src/codex_auto_resume")
 
 
 def values(**changes) -> dict:

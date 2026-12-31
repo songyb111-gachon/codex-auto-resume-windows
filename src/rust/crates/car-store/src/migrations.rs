@@ -3,6 +3,10 @@
 //! Only a caller holding the watcher's single-instance mutex may run these, and a copy of the file is taken
 //! first (`Store::forensic_copy`). An upgraded database ends up the same file as a fresh one.
 
+use std::fs::File;
+use std::io::{self, BufReader, Read};
+use std::path::Path;
+
 use rusqlite::Connection;
 
 use crate::columns::{SCHEMA_2_COLUMNS, SCHEMA_3_COLUMNS, SCHEMA_4_COLUMNS, SCHEMA_5_COLUMNS};
@@ -254,4 +258,40 @@ pub fn migrate(connection: &Connection, version: i64, clock: &dyn Fn() -> f64) -
         migrate_4_to_5(connection, clock, from)?;
     }
     Ok(())
+}
+
+/// An upgrade that fails is tried again, and each try copies the state first. A copy that was there already and is the
+/// same, byte for byte, stands for the one just made. Where that cannot be told both stay.
+pub(crate) fn keep_one_copy(state_dir: &Path, version: i64, made: &Path) {
+    let start = format!("state.v{version}-backup-");
+    let Ok(entries) = std::fs::read_dir(state_dir) else {
+        return;
+    };
+    let there = entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        let named = name
+            .to_str()
+            .is_some_and(|name| name.starts_with(&start) && name.ends_with(".sqlite"));
+        named
+            && made.file_name() != Some(&name)
+            && entry.metadata().is_ok_and(|found| found.is_file())
+            && same_bytes(&entry.path(), made).unwrap_or(false)
+    });
+    if there {
+        let _ = std::fs::remove_file(made);
+    }
+}
+
+fn same_bytes(one: &Path, other: &Path) -> io::Result<bool> {
+    let (one, other) = (File::open(one)?, File::open(other)?);
+    if one.metadata()?.len() != other.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut other = BufReader::new(other).bytes();
+    for byte in BufReader::new(one).bytes() {
+        if other.next().transpose()? != Some(byte?) {
+            return Ok(false);
+        }
+    }
+    Ok(other.next().is_none())
 }

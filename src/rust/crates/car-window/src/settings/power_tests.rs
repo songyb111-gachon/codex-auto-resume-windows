@@ -19,7 +19,7 @@ pub(super) fn labels(v: &View<'_>) -> Vec<String> {
     });
     all
 }
-fn on(v: &View<'_>) -> bool {
+pub(super) fn on(v: &View<'_>) -> bool {
     let id = v.nodes.id(power::SWITCH).unwrap();
     v.tree.get::<PowerSwitch>(id).unwrap().said().checked == Some(Checked::On)
 }
@@ -28,7 +28,7 @@ fn ready(v: &View<'_>) -> bool {
     v.tree.get::<PowerSwitch>(id).unwrap().said().ready == Ready::Yes
 }
 /// What the window does with one message, and the page as it is drawn next.
-fn send(s: &mut Settings, v: &mut View<'_>, m: Message) -> Vec<Effect> {
+pub(super) fn send(s: &mut Settings, v: &mut View<'_>, m: Message) -> Vec<Effect> {
     let mut out = vec![];
     s.receive(m, v.data, &mut out);
     s.update(v);
@@ -42,7 +42,7 @@ fn answered(accept: bool) -> Message {
     };
     Message::Answered("power.confirm", ResultOf::Dialog(outcome, None))
 }
-fn calls(out: &[Effect]) -> Vec<&str> {
+pub(super) fn calls(out: &[Effect]) -> Vec<&str> {
     out.iter()
         .filter_map(|e| match e {
             Effect::Call(_, call, _) => Some(&*call.command),
@@ -58,7 +58,7 @@ fn asked(out: &[Effect]) -> Vec<&str> {
         })
         .collect()
 }
-fn with<'a>(v: &'a mut View<'_>, data: &'a Data) -> View<'a> {
+pub(super) fn with<'a>(v: &'a mut View<'_>, data: &'a Data) -> View<'a> {
     View {
         tree: &mut *v.tree,
         nodes: &mut *v.nodes,
@@ -66,7 +66,7 @@ fn with<'a>(v: &'a mut View<'_>, data: &'a Data) -> View<'a> {
         ..*v
     }
 }
-fn offers(i: usize) -> Data {
+pub(super) fn offers(i: usize) -> Data {
     let mut d = data(0);
     d.complete(Read::Power, case("power-action", i), 0);
     d
@@ -289,7 +289,7 @@ fn a_status_says_off_without_its_file_and_that_a_stopped_watcher_waits() {
     let mut armed = status(
         r#","power_action":{"armed":{"action":"sleep","after":"all_recovered","repeat":"once","grace_seconds":300},"shown":null,"last":null}"#,
     );
-    armed.snapshot_revision += 1;
+    armed.heard.stated();
     page(&offers(4), |s, v, _, _| {
         assert!(on(v));
         for (d, is_on) in [(&none, false), (&armed, true)] {
@@ -423,7 +423,7 @@ fn equal_status_keeps_both_power_lines_without_another_layout() {
         };
         check(v);
         for _ in 0..10 {
-            d.snapshot_revision += 1;
+            d.heard.stated();
             s.update(&mut with(v, &d));
             v.tree.arrange(v.room, v.measure);
             check(v);

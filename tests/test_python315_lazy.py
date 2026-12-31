@@ -7,6 +7,7 @@ and the same tables. Each run is a process of its own, with a scratch home and a
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import json
 import os
@@ -23,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ADVANCED = os.environ.get("CODEX_AR_EDITION") == "advanced"
 PACKAGES = ("codex_auto_resume", "codex_auto_resume_advanced") if ADVANCED else ("codex_auto_resume",)
-PATHS = [str(ROOT / "src")] + ([str(ROOT / "src" / "advanced" / "src")] if ADVANCED else [])
+PATHS = list(map(str, ref26.roots(ADVANCED)))
 
 # What a person's click asks of the bridge, with nothing else imported first.
 ANSWERS = r'''

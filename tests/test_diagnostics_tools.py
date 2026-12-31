@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import hashlib
 import json
@@ -123,7 +124,7 @@ class StateAccessTests(unittest.TestCase):
             self.assertEqual(acl.state_access("C:\\"), "unknown")
 
     def test_it_keeps_no_identifier_and_writes_nothing(self):
-        source = (ROOT / "src" / "codex_auto_resume" / "win" / "acl.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "win" / "acl.py").read_text(encoding="utf-8")
         for writer in ("SetNamedSecurityInfo", "SetSecurityInfo", "SetFileSecurity", "SetEntriesInAcl"):
             self.assertNotIn(writer, source)
         with patch.object(acl, "allowed_entries", return_value=[(OWN, acl.EVERYTHING), ("S-1-1-0", 0x1200A9)]), \

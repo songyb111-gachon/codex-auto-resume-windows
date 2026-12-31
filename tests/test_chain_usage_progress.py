@@ -26,11 +26,20 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+from unittest.mock import patch
+import test_outcomes
 from test_outcomes import SERVER_5XX, USAGE_ERROR, World  # noqa: E402
 from test_store import ALL_PASS, LIMITS, THREAD, failure, force, raw  # noqa: E402
 
 from codex_auto_resume import machine  # noqa: E402
 from codex_auto_resume.store import Store  # noqa: E402
+
+# Issue #73 (f95e2216a) postdates the reference. Exercise the Rust store even on
+# the engine lane. Keep the substitution local to this file's worlds.
+RUST = os.environ.get("CODEX_AR_CORE") == "rust"
+if RUST and os.environ.get("CODEX_AR_COREPROXY") != "1":
+    from rustdiff.coreproxy.store import Store as Forwarder
+    Store = Forwarder.__coreproxy_install__(Store)
 
 DAY = 86400.0
 # As test_outcomes' ChainBase: no cooldown and no daily cap of the test's own, so only the budgets stop a chain.
@@ -42,7 +51,8 @@ class ChainWorld:
 
     def __init__(self, test, **options):
         self.test = test
-        self.w = World(test, **options)
+        with patch.object(test_outcomes, "Store", Store):
+            self.w = World(test, **options)
         self.w.enable()
         self.w.backend.after_accept = "queue"
         self.thread = self.w.thread()
@@ -90,6 +100,14 @@ class UsageAfterProgressTests(unittest.TestCase):
         self.assertEqual(chain.w.engine.options["max_chain_continuations"], 6)
         chain.start(USAGE_ERROR)
         rows = chain.run(USAGE_ERROR, progress=True, step=900, hops=12)
+        if not RUST:
+            chain.linked(rows)
+            self.assertEqual(chain.sends(), 6)
+            self.assertEqual([row["chain_continuations"] for row in rows], [1, 2, 3, 4, 5, 6, 6])
+            self.assertEqual([row["no_progress_count"] for row in rows], [0] * 7)
+            self.assertTrue(all(row["category"] == "usage_limit" for row in rows))
+            self.assertEqual((rows[-1]["state"], rows[-1]["last_error"]), ("retry_budget_exhausted", "chain_cap"))
+            return
         self.assertEqual(chain.sends(), 12)
         self.assertEqual(len(rows), 13)
         chain.linked(rows)
@@ -141,12 +159,13 @@ class UsageAfterProgressTests(unittest.TestCase):
         at the third transient continuation however many usage limits came between."""
         chain = ChainWorld(self, max_chain_continuations=3, max_recovery_attempts=10, **UNPACED)
         chain.start(SERVER_5XX)                                    # root: transient, its claim spends 1
-        for error in (USAGE_ERROR, USAGE_ERROR, SERVER_5XX, USAGE_ERROR, USAGE_ERROR, SERVER_5XX, USAGE_ERROR):
+        errors = (USAGE_ERROR, USAGE_ERROR, SERVER_5XX, USAGE_ERROR, USAGE_ERROR, SERVER_5XX, USAGE_ERROR)
+        for error in errors if RUST else errors[:3]:
             self.assertTrue(chain.hop(error, progress=True, step=900))
         rows = chain.rows()
         chain.linked(rows)
-        self.assertEqual(chain.sends(), 7)
-        self.assertEqual([row["chain_continuations"] for row in rows], [1, 1, 1, 2, 2, 2, 3, 3])
+        self.assertEqual(chain.sends(), 7 if RUST else 3)
+        self.assertEqual([row["chain_continuations"] for row in rows], [1, 1, 1, 2, 2, 2, 3, 3] if RUST else [1, 2, 3, 3])
         self.assertEqual((rows[-1]["state"], rows[-1]["last_error"]), ("retry_budget_exhausted", "chain_cap"))
 
     def test_the_no_progress_budget_still_stops_a_usage_run_that_does_nothing(self):
@@ -164,7 +183,10 @@ class UsageAfterProgressTests(unittest.TestCase):
         chain = ChainWorld(self)
         chain.start(USAGE_ERROR)
         chain.run(USAGE_ERROR, progress=True, step=900, hops=12, limit=200)
-        self.assertGreater(chain.sends(), 6, "the chain went past the default cap")
+        if RUST:
+            self.assertGreater(chain.sends(), 6, "the chain went past the default cap")
+        else:
+            self.assertEqual(chain.sends(), 6)
         times = chain.sent_at
         for at in times:
             self.assertLessEqual(sum(1 for other in times if at <= other < at + DAY), 5, times)
@@ -176,7 +198,7 @@ PARENT, CHILD = "parent-0073", "child-0073"
 FAILED_TURN = "0a1b2c3d-0007-7000-8000-000000000073"
 # The child's no-progress count after a turn that made progress: the Rust store starts it over (recoveries in a row, STANDARDS
 # A21; the maintainer, 2026-12-27), the Python store keeps the parent's 1.
-AFTER_PROGRESS = 0 if (os.environ.get("CODEX_AR_CORE"), os.environ.get("CODEX_AR_COREPROXY")) == ("rust", "1") else 1
+AFTER_PROGRESS = 0 if RUST else 1
 
 
 class ClaimPriceTests(unittest.TestCase):
@@ -207,7 +229,7 @@ class ClaimPriceTests(unittest.TestCase):
         store, _ = self.child()
         self.assertEqual(self.counters(store), (2, AFTER_PROGRESS, 0))
         self.assertEqual(store.reserve_detailed(CHILD, 400.0, limits=LIMITS, gates=ALL_PASS), (True, None, None))
-        self.assertEqual(self.counters(store), (2, AFTER_PROGRESS, 0))
+        self.assertEqual(self.counters(store), (2 if RUST else 3, AFTER_PROGRESS, 0))
         self.assertTrue(store.release_claim(CHILD, "waiting_poll", "released_before_send", 401.0))
         self.assertEqual(self.counters(store), (2, AFTER_PROGRESS, 0))
 

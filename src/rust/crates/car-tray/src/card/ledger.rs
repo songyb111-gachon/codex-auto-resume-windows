@@ -333,3 +333,5 @@ fn notification_text_fits_half_the_work_area_above_the_dpi_floor() {
     let w = car_surface::notice_card::card_width() as i32;
     assert_eq!(fit(3 * w, 2100, 96., 2.25), 1.5);
 }
+
+mod presentation;

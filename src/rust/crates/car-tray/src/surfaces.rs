@@ -44,6 +44,7 @@ pub trait Popup {
     fn openings(&self) -> u64;
 }
 pub trait Cards {
+    fn disabled(&mut self) {}
     fn away(&mut self) {}
     fn snapshot(&mut self, _: &Value) {}
     fn settle(&mut self) {}
@@ -374,7 +375,10 @@ impl Host {
         }
     }
     fn menu_results(&mut self) {
-        let mut failed = false;
+        let mut failed = self
+            .actions
+            .missed_card
+            .swap(false, std::sync::atomic::Ordering::AcqRel);
         self.menu_replies.retain(|rx| match rx.try_recv() {
             Err(std::sync::mpsc::TryRecvError::Empty) => true,
             result => {
@@ -520,6 +524,9 @@ impl Surfaces for Host {
             return;
         }
         let Ok(Some(icon)) = catch(|| Icon::create(event, self.actions.clone())) else {
+            self.life.started = false;
+            // Closed before TrayStarted releases this attempt for the watcher's normal retry.
+            self.actions.post(Action::Closed);
             self.actions.log.write("tray unavailable (RuntimeError)");
             return;
         };
@@ -560,6 +567,9 @@ impl Surfaces for Host {
         if let Some(i) = &mut self.icon {
             i.set_settings(settings);
             if !i.enabled() {
+                if let Some(cards) = &mut self.cards {
+                    cards.disabled();
+                }
                 self.tip = None;
                 self.menu = None;
                 self.native = None;

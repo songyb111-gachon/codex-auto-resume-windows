@@ -49,11 +49,6 @@ class _Asker:
     def answer(self, line):
         if line["name"] == "connect":
             return self._connect(line)
-        if line["name"] == "hostname":
-            # smtplib's `socket.getfqdn()`, asked when car-adv's session names this PC: after the 220, as smtplib's
-            # `__init__` asks it (asked before the call, it was timed by the test and not by the time in all)
-            import socket
-            return {"hostname": socket.getfqdn()}
         if line["name"] == "check":
             try:
                 _module("http").checked_url(line["url"])

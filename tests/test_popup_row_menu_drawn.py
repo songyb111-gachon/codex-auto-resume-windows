@@ -15,6 +15,7 @@ menu opens one beside its item. These tests hold:
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ctypes
 import os
 from pathlib import Path
@@ -191,7 +192,7 @@ class FallbackTests(unittest.TestCase):
         self.assertIs(shown._row_menu, False)
 
     def test_the_icon_gives_its_popup_the_drawn_menu(self):
-        source = (Path(_HERE).parent / "src/codex_auto_resume/ui/tray/clicks.py").read_text(encoding="utf-8")
+        source = ref26.source("src/codex_auto_resume/ui/tray/clicks.py").read_text(encoding="utf-8")
         self.assertIn("make_menu=lambda: tray_popup.Menu(log=self.log)", source)
 
 

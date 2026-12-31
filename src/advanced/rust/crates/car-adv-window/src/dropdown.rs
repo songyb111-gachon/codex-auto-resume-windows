@@ -37,6 +37,7 @@ pub struct Field {
     values: Vec<String>,
     title: String,
     widest: f32,
+    clock_width: Option<f32>,
     line: f32,
     anchor: std::cell::Cell<Option<(Room, Pixels)>>,
 }
@@ -73,6 +74,12 @@ impl Widget for Field {
         s
     }
     fn widths(&self, m: &Measuring<'_>) -> Widths {
+        if let Some(ideal) = self.clock_width {
+            return Widths {
+                least: ideal,
+                ideal,
+            };
+        }
         self.combo.borrow().widths(m)
     }
     fn height(&self, m: &Measuring<'_>, w: f32) -> f32 {
@@ -97,6 +104,16 @@ pub fn add(
     locale: &str,
     pick: Pick<'_>,
 ) -> (Id, Vec<String>) {
+    add_field(false, tree, p, m, locale, pick)
+}
+pub fn add_field(
+    clock: bool,
+    tree: &mut Tree,
+    p: Id,
+    m: Measuring<'_>,
+    locale: &str,
+    pick: Pick<'_>,
+) -> (Id, Vec<String>) {
     let Pick {
         title,
         options,
@@ -109,10 +126,14 @@ pub fn add(
         .iter()
         .position(|s| s == selected)
         .unwrap_or_default();
-    let widest = labels
-        .iter()
-        .map(|l| Label::new(l, Role::Body, Token::Ink).widths(&m).ideal)
-        .fold(0., f32::max);
+    // Every time uses the same five positions. Measure one sample instead of a whole day.
+    let clock_width = width.filter(|_| clock);
+    let measure = |l: &str| Label::new(l, Role::Body, Token::Ink).widths(&m).ideal;
+    let widest = if clock {
+        measure("88:88")
+    } else {
+        labels.iter().map(|l| measure(l)).fold(0., f32::max)
+    };
     let mut combo = Combo::new(&title, labels, Some(index));
     combo.values(&values);
     combo.locale = locale.into();
@@ -126,6 +147,7 @@ pub fn add(
         title,
         combo: Rc::new(RefCell::new(combo)),
         widest,
+        clock_width,
         anchor: Default::default(),
         line: m.measure.font_height(Role::Body.style(m.text)),
     };

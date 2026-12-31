@@ -9,6 +9,7 @@ and every process a stand-in.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import importlib.util
 import json
 import os
@@ -372,7 +373,7 @@ class StandardEditionTests(unittest.TestCase):
                         self.assertNotIn(word, text)
 
     def test_the_record_is_never_written_by_core(self):
-        text = (ROOT / "src" / "codex_auto_resume" / "chosen_runtime.py").read_text(encoding="utf-8")
+        text = (ref26.source("src/codex_auto_resume") / "chosen_runtime.py").read_text(encoding="utf-8")
         self.assertNotIn("write_text", text)
         self.assertNotIn("os.replace", text)
 

@@ -40,6 +40,9 @@ struct Timed {
 }
 
 impl TickEngine for Timed {
+    fn agent_permission_withdrawn(&mut self) {
+        self.engine.agent_permission_withdrawn();
+    }
     fn documented_wait(&self) -> Option<(Option<f64>, f64)> {
         self.timer.documented_wait()
     }

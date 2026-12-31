@@ -89,6 +89,16 @@ impl Raised {
     }
 }
 
+/// A command handed on to the host is answered with the host's own refusal where it gave one, which says what to do.
+impl From<Raised> for Failure {
+    fn from(mut raised: Raised) -> Self {
+        match raised.refusal.take() {
+            Some(error) => Self::Control(error),
+            None => raised.into_failure(),
+        }
+    }
+}
+
 /// The answer of a call this host does not make.
 fn unwired<T>(what: &str) -> Result<T, Raised> {
     Err(Raised::refused(what))

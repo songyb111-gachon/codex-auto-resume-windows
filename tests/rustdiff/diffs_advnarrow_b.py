@@ -70,6 +70,8 @@ def credit_ops(ordinal, local, verdict=None, ask_first=False, looks=(0,)) -> lis
         made["local"] = local
     ops = [made, {"switches": {"verdict": dict({"mu": "pass"}, **({"mr": verdict} if verdict else {}))}},
            {"method": "add_reset_rule", "args": ["reset_credit", "codex", 300, ordinal], "kwargs": {"ask_first": ask_first}}]
+    if not ordinal:  # as "Use a banked reset now" leaves it
+        ops.append({"method": "change_rule", "args": [1], "kwargs": {"state": "ready", "due_at": NOW}})
     for at in looks:
         ops += [{"clock": float(NOW + at)}, {"hook": "tick", "code": "c", "args": [None]}, {"run": "c"}, {"log": True},
                 {"method": "reset_rules", "kwargs": {"pending": None}}, {"method": "credit_spends"}]

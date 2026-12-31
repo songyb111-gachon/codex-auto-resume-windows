@@ -13,6 +13,7 @@ none.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from pathlib import Path
 import re
 import sys
@@ -263,7 +264,7 @@ class OpensTheDashboardTests(unittest.TestCase):
         self.assertIsNone(popup.busy_key(("dashboard_row", "message", KEY, THREAD)))
 
     def test_the_watcher_wires_the_popup_to_the_opener_with_its_row(self):
-        source = (Path(_HERE).parent / "src/codex_auto_resume/runtime/app.py").read_text(encoding="utf-8")
+        source = ref26.source("src/codex_auto_resume/runtime/app.py").read_text(encoding="utf-8")
         self.assertIn('on_dashboard=lambda row=None: tray.open_dashboard(home, "pending", row=row),', source)
 
 

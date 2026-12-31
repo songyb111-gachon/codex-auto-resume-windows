@@ -26,13 +26,18 @@ import srcscan  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def setUpModule():
+    # Keep the reference reader, but check the catalogs this release ships.
+    for name, value in (("DIRECTORY", ROOT / "src/codex_auto_resume/locales"), ("_CACHE", {})):
+        override = patch.object(l10n, name, value)
+        override.start()
+        unittest.addModuleCleanup(override.stop)
 
 def _tool():
     spec = importlib.util.spec_from_file_location("l10n_tool", ROOT / "scripts" / "build" / "l10n.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
 
 class ShippedCatalogTests(unittest.TestCase):
     def test_every_supported_language_ships_a_catalog(self):
@@ -129,11 +134,11 @@ class ShippedCatalogTests(unittest.TestCase):
 
     def test_every_catalog_has_exactly_the_english_keys(self):
         """A missing key falls back to English and a key only one catalog has is dead weight."""
-        english = set(l10n._read(l10n.DEFAULT))
+        english = set(l10n.read_catalog(ROOT / "src/codex_auto_resume/locales/en.json"))
         self.assertLessEqual({"dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard"}, english)
         for locale in l10n.available():
             with self.subTest(locale):
-                self.assertEqual(set(l10n._read(locale)), english)
+                self.assertEqual(set(l10n.read_catalog(ROOT / f"src/codex_auto_resume/locales/{locale}.json")), english)
 
     def test_every_theme_choice_and_the_reopen_note_have_words_in_every_language(self):
         """A theme choice without a label would show its raw settings value in a translated card."""
@@ -157,7 +162,6 @@ class ShippedCatalogTests(unittest.TestCase):
             table = l10n._read(locale)
             with self.subTest(locale=locale, key="help.theme"):
                 self.assertIn(table["choice.theme.system"], table["help.theme"])
-
 
 class DesignWordsTests(unittest.TestCase):
     """v0.6.10: the Design setting is drawn from the schema like the themes, so each choice needs a
@@ -203,7 +207,6 @@ class DesignWordsTests(unittest.TestCase):
         for surface in ("Dashboard", "popup", "icon", "notification card", "taskbar button", "panel in Codex"):
             self.assertIn(surface, english)
 
-
 class NotificationCardWordsTests(unittest.TestCase):
     def test_the_card_setting_has_its_label_and_help_in_every_language(self):
         english = l10n._read(l10n.DEFAULT)
@@ -221,7 +224,6 @@ class NotificationCardWordsTests(unittest.TestCase):
             table = l10n._read(locale)
             with self.subTest(locale=locale):
                 self.assertIn("Windows", table["help.notification_card"])
-
 
 class ChoiceNamingTests(unittest.TestCase):
     """v0.6.11: a sentence names a choice as the list it is chosen from shows it, and a switch is named for
@@ -251,7 +253,6 @@ class ChoiceNamingTests(unittest.TestCase):
         turkish = l10n._read("tr")
         self.assertEqual(turkish["pending.col_resume"], "Otomatik sürdürme")
         self.assertTrue(turkish["msg.enabled"].startswith(turkish["pending.col_resume"]))
-
 
 class OwnValueWordsTests(unittest.TestCase):
     """v0.6.11: the words Custom... says a range and the days of the week in, in every catalog."""
@@ -355,7 +356,7 @@ class OneNameTests(unittest.TestCase):
         """Native settings form their help keys at the call site. Other surfaces pass literals."""
         import ast
         import re
-        english = l10n._read(l10n.DEFAULT)
+        english = l10n.read_catalog(ROOT / "src/codex_auto_resume/locales/en.json")
         sources = {
             "panel": (ROOT / "src" / "codex_auto_resume" / "mcp" / "assets" / "panel.js").read_text(encoding="utf-8"),
             "python": "\n".join(srcscan.read(path) for path in srcscan.package_files()),
@@ -391,7 +392,7 @@ class OneNameTests(unittest.TestCase):
 
     def test_every_window_fallback_is_the_english_catalogs_sentence(self):
         """Check the complete fallback catalog and the tray literals used before delivery."""
-        core = l10n._read("en").copy()
+        core = l10n.read_catalog(ROOT / "src/codex_auto_resume/locales/en.json")
         # The shipped catalog omits the Python clause (nopy-not-installed-hint).
         core["msg.not_installed_hint"] = "Nothing else is needed first: no administrator rights and no manual download."
         native = self.CRATES / "car-words"
@@ -640,15 +641,12 @@ class PreferenceTests(unittest.TestCase):
 
 class NoNetworkTests(unittest.TestCase):
     def test_localization_reaches_no_network(self):
-        # "Reaches" as the imports do: the three localization modules and every module of this
-        # product they import, lazily or not - so a split, or a helper they start to use, is
-        # read too (a root that no longer exists is a KeyError, not a pass). The build tool is
-        # outside the package and is named.
+        # Follow the tag's import graph, including lazy imports, and the current build tool.
         reached = srcscan.closure("codex_auto_resume.l10n", "codex_auto_resume.continuation",
                                   "codex_auto_resume.reasons")
         files = ["src/" + srcscan.relative(srcscan.modules()[module]) for module in sorted(reached)]
         for relative in files + ["scripts/build/l10n.py"]:
-            source = (ROOT / relative).read_text(encoding="utf-8")
+            source = srcscan.source(relative).read_text(encoding="utf-8")
             for word in ("urllib", "http.client", "socket", "requests", "https://"):
                 with self.subTest(file=relative, word=word):
                     self.assertNotIn(word, source)

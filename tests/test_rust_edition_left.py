@@ -49,6 +49,7 @@ PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car
                ". tools/rustflags.sh release in src/rust/)")
 MARK = b"car-proof-registry-build"
 NOTE = "config/edition-left.txt"
+SIGN_IN_NOTE = "config/sign-in-left.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 WRAPPER = r'''import os, sqlite3, subprocess, sys
@@ -182,6 +183,9 @@ class EditionLeftProofs(unittest.TestCase):
         self.uninstall_keeping_the_data(rust)
         note_file = self.scratch.home / NOTE
         self.assertEqual(note_file.read_bytes(), b"advanced\r\n")
+        # The start at sign-in was off in the registry the real core reads - the scratch hive, where the stand-in's setup
+        # wrote none - and the reinstall keeps it so.
+        self.assertEqual((self.scratch.home / SIGN_IN_NOTE).read_bytes(), b"off\r\n")
         if note is None:
             note_file.unlink()
         else:
@@ -194,12 +198,12 @@ class EditionLeftProofs(unittest.TestCase):
         r"""What an advanced uninstall left previously (`standard\r\n`): the installer enters the edition from the
         standard one, as it does where no note was written (an uninstall by an older version)."""
         self.reinstalled_over(b"standard\r\n")
-        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())
+        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard --no-startup", self.setup_calls())
         self.assertEqual(self.armed(), [("example-one", 0), ("example-two", 0)])
 
     def test_no_note_at_all_is_the_cautious_reading(self):
         self.reinstalled_over(None)
-        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())
+        self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard --no-startup", self.setup_calls())
         self.assertEqual(self.armed(), [("example-one", 0), ("example-two", 0)])
 
 

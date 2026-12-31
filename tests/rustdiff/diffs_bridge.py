@@ -166,6 +166,11 @@ class BridgeBase(Base):
         if files:
             # judge the extra marker (including its bytes) separately. Every other file still
             # has to be present on both sides with the very same contents.
+            backup = label + ": settings backup"
+            if intended.entry_for(*intended.test_name(self), backup) is not None:
+                def copies(files):
+                    return {k: files.pop(k) for k in list(files) if k.startswith("config/settings.unreadable-")}
+                intended.held(self, backup, copies(theirs), copies(mine))
             marker = "config/homes-lost.txt"
             if marker in mine or marker in theirs:
                 intended.held(self, label + ": homes lost", theirs.pop(marker, None), mine.pop(marker, None))

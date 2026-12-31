@@ -9,6 +9,7 @@ its restart and every session are fakes; every home is a temporary folder and ev
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from pathlib import Path
 import sys
 import unittest
@@ -18,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_advanced_autoswitch_swap import NOW, ONE, THREE, TWO, Fake, SwapCase, fixture  # noqa: E402
 from codex_auto_resume_advanced.codex import authfile, swap  # noqa: E402
-
 
 class RecoverKnowsWhatIsThere(SwapCase):
     """Finding 1 (R6): recover wrote the from-copy over auth.json without looking at what was there."""
@@ -63,7 +63,6 @@ class RecoverKnowsWhatIsThere(SwapCase):
             self.assertEqual(self.recover(Fake(self, signs_in=False)), swap.NOT_PUT_BACK)
         self.assertEqual((self.codex / "auth.json").read_bytes(), TWO)
         self.assertIsNotNone(self.store.intent(), "kept for the next look")
-
 
 class PutBackUntilItIsBack(SwapCase):
     """Finding 2 (R7): the target not signed in, then the second restart failed or the rename was refused - auth.json
@@ -156,7 +155,7 @@ class SavedSignInsCanAlwaysGo(SwapCase):
         self.assertTrue(any(name.endswith(".dat") for name in listed))
         self.assertEqual(paths.owned_account_dirs()[-1], paths.accounts_dir)
         self.assertEqual(paths.owned_account_dirs()[0], left)
-        source = (self.ROOT / "src" / "codex_auto_resume" / "commands" / "install.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "commands" / "install.py").read_text(encoding="utf-8")
         self.assertIn("paths.owned_account_files()", source)
         self.assertIn("paths.owned_account_dirs()", source)
 
@@ -289,7 +288,7 @@ class NoPlainSignInLeftBehind(SwapCase):
         finally:
             held.close()
         self.assertEqual(failed, 1)
-        engine = (Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced" / "engine"
+        engine = (ref26.source("src/advanced/src/codex_auto_resume_advanced") / "engine"
                   / "autoswitch.py").read_text(encoding="utf-8")
         self.assertIn('self._count("sweep_failed")', engine)
         from codex_auto_resume_advanced.registry import ACCOUNT_AUTO_SWITCH
@@ -438,10 +437,10 @@ class OneHandOnTheSavedAccounts(SwapCase):
             return "locked"
 
     def test_every_write_path_takes_the_lock(self):
-        source = (Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced" / "codex"
+        source = (ref26.source("src/advanced/src/codex_auto_resume_advanced") / "codex"
                   / "swap.py").read_text(encoding="utf-8")
         self.assertGreaterEqual(source.count("with store.locked("), 6)
-        control = (Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced" / "control"
+        control = (ref26.source("src/advanced/src/codex_auto_resume_advanced") / "control"
                    / "autoswitch.py").read_text(encoding="utf-8")
         self.assertIn("with store.locked():", control)
 
@@ -464,7 +463,7 @@ class AnAppThatDidNotComeBack(SwapCase):
         self.assertTrue(self.store.switched_to("two@example.com", after=NOW), "a change of ours, not a person's")
 
     def test_the_watcher_releases_nothing_early_for_it(self):
-        source = (Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced" / "engine"
+        source = (ref26.source("src/advanced/src/codex_auto_resume_advanced") / "engine"
                   / "autoswitch.py").read_text(encoding="utf-8")
         # v0.6.22 final: the look switches through put_in, which a person's Switch to this account calls too.
         at = source.index("outcome, closed = self.put_in(target, now)")
@@ -493,7 +492,7 @@ class SaysSoOnce(unittest.TestCase):
         self.assertIn(l10n.message("toast_switch_not_finished"), json_of(said))
         plain = notifier._account_changed_content(None, "accounts_exhausted")
         self.assertIn(l10n.message("toast_accounts_exhausted"), json_of(plain))
-        notices = (Path(__file__).resolve().parents[3] / "src" / "codex_auto_resume" / "runtime"
+        notices = (ref26.source("src/codex_auto_resume") / "runtime"
                    / "plugnotices.py").read_text(encoding="utf-8")
         self.assertIn('self._watcher_notice("accounts_exhausted", {"why": notice.get("why")})', notices)
 
@@ -932,7 +931,7 @@ class APutBackIsFinishedWhileOff(unittest.TestCase):
             self.assertIs(case.code.tend(None), DEFER)
         finally:
             case.doCleanups()
-        source = (Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume_advanced" / "runtime.py").read_text(
+        source = (ref26.source("src/advanced/src/codex_auto_resume_advanced") / "runtime.py").read_text(
             encoding="utf-8")
         self.assertIn('TENDED = HEADLESS_CAPABILITIES + ("account_auto_switch",)', source)
         self.assertIn("definition.id in TENDED", source)

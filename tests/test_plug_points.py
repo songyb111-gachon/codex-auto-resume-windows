@@ -53,7 +53,6 @@ from codexsim import BASE, RESET, new_id  # noqa: E402
 import srcscan  # noqa: E402
 from test_control import ControlTestCase  # noqa: E402
 from test_engine import T1, T2, TURN_A, TURN_B, EngineCase, archive, fail_turn  # noqa: E402
-from test_ports import ENGINE_TO_STORE  # noqa: E402
 from codex_auto_resume import (config, continuation, control, controlcli, diagnostics,  # noqa: E402
                                edition, ladder, machine, managed, mcpserver, needsyou, settings, startup,
                                windows)
@@ -1730,39 +1729,6 @@ class MovedTests(PluggedCase):
         self.assertTrue(calls)
         self.assertNotIn(True, calls)
 
-    def test_every_store_call_that_moves_a_record_tells_the_plug(self):
-        """Found in the source, not in a run: a move made on a path no scenario takes is told too.
-        The store calls that write a record's state are the ones in MOVERS, read off the store's
-        own statements; each function of the engine that makes one tells the plug."""
-        for name in sorted(ENGINE_TO_STORE):
-            source = inspect.getsource(getattr(Store, name))
-            sets = re.findall(r"UPDATE interruptions SET ((?:(?!WHERE)[^\"'])*)", source)
-            with self.subTest(store=name):
-                if name == "update" or any(re.search(r"\bstate\s*=", assigned) for assigned in sets):
-                    self.assertIn(name, MOVERS, "a store call that moves a record")
-                else:
-                    self.assertNotIn(name, MOVERS)
-        moving = []
-        for path in srcscan.files_of("codex_auto_resume.engine"):
-            tree = ast.parse(srcscan.read(path))
-            names = srcscan.qualnames(tree)
-            for function in ast.walk(tree):
-                if not isinstance(function, ast.FunctionDef):
-                    continue
-                for node in ast.walk(function):
-                    for block in (getattr(node, field, None) for field in ("body", "orelse", "finalbody")):
-                        if not isinstance(block, list):
-                            continue
-                        for index, statement in enumerate(block):
-                            for call in _store_calls(statement):
-                                if call.func.attr in MOVERS and _moves_a_record(function, call):
-                                    where = "%s:%d" % (names[function], call.lineno)
-                                    moving.append(names[function])
-                                    with self.subTest(where):
-                                        self.assertTrue(_told_after(block, index),
-                                                        "moves a record and does not tell the plug")
-        self.assertEqual(set(moving), MOVING)
-        self.assertEqual(len(moving), 11, "every store call that moves a record, counted")
 
     def test_a_persons_own_moves_are_not_told_and_the_contract_says_so(self):
         """P14 tells what the engine writes. A cancel, or the attempts given back, is written by

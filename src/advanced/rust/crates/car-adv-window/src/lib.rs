@@ -30,6 +30,7 @@ mod wrap;
 use car_machine::json::Map;
 mod chat;
 mod chat_page;
+mod closing;
 mod compose;
 mod editor;
 mod examples;
@@ -185,6 +186,9 @@ impl WindowPlug for Advanced {
             "report" => Some(self.holding.clone()),
             _ => None,
         }
+    }
+    fn closing(&self) -> Option<fn(&str) -> bool> {
+        Some(closing::waits)
     }
     fn hold_reopen(&self) -> bool {
         self.holding.get()
