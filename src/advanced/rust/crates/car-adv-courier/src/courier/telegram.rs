@@ -23,7 +23,7 @@ use crate::courier::address;
 use crate::courier::channels::{self, TELEGRAM_API};
 use crate::courier::http::{self, Failure, Opener};
 use crate::courier::keep;
-use crate::courier::mailbox::{self, Mailbox, Unread};
+use crate::courier::mailbox::{Mailbox, Unread};
 use crate::courier::main::SharedRuntime;
 use crate::courier::remote::{self as remote_layer, Failed, Layer};
 use crate::credentials::Secrets;
@@ -31,7 +31,7 @@ use crate::state::sql::{self, int, string};
 use crate::statement::Catalogs;
 use crate::vocabulary::ArmingState;
 
-pub use mailbox::{CUT_WAITS, first_update_id};
+pub use crate::courier::mailbox::{CUT_WAITS, first_update_id};
 use messages::py_split;
 pub use messages::{parse, readable};
 
@@ -299,11 +299,11 @@ impl Poller {
             _ => return self.unread((&token, &chat), offset, &reply),
         };
         self.mailbox.read(found.is_empty());
-        let (updates, after) = mailbox::unseen(&found, offset);
+        let (new, after) = messages::unseen(&found, offset);
         if !self.keep_offset((&token, &chat), offset, after)? {
             return Ok(0.0);
         }
-        let ignored = self.obey(&token, &chat, &updates);
+        let ignored = self.obey(&token, &chat, &new);
         let now = (self.clock)();
         if ignored
             && self

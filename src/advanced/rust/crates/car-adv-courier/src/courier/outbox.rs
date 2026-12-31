@@ -270,12 +270,10 @@ pub fn tried(
     })
 }
 
-/// A row a service took at `at` whose success the state has not written down: the file it stands in, and when it was
-/// raised, so that another file's row of the same number is another.
+/// A row a service took at `at` whose success the state has not written down: the file it stands in, and its [`mark`].
 struct Taken {
     path: PathBuf,
-    item: i64,
-    raised: f64,
+    mark: (i64, f64),
     at: f64,
 }
 
@@ -289,20 +287,23 @@ fn taken() -> MutexGuard<'static, Vec<Taken>> {
     TAKEN.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn is_taken(state: &AdvancedState, row: &Row) -> bool {
+/// A row's number, always a whole one, and when it was raised: a new file's row of the same number is another.
+fn mark(row: &Row) -> (i64, f64) {
     let item = py::small(sql::get(row, "item_id"));
+    (item.unwrap_or(0), at_of(row))
+}
+
+fn is_taken(state: &AdvancedState, row: &Row) -> bool {
     taken()
         .iter()
-        .any(|each| each.path == state.path && Some(each.item) == item && each.raised == at_of(row))
+        .any(|each| each.path == state.path && each.mark == mark(row))
 }
 
 /// A service took `row` at `now`: written down, or remembered until [`write_taken`] can.
 pub fn took(state: &AdvancedState, row: &Row, now: f64) {
     taken().push(Taken {
         path: state.path.clone(),
-        // the table's own number: always a whole one
-        item: py::small(sql::get(row, "item_id")).unwrap_or(0),
-        raised: at_of(row),
+        mark: mark(row),
         at: now,
     });
     let _ = write_taken(state);
@@ -313,7 +314,7 @@ pub fn write_taken(state: &AdvancedState) -> Result<()> {
     let ours: Vec<(i64, f64)> = taken()
         .iter()
         .filter(|each| each.path == state.path)
-        .map(|each| (each.item, each.at))
+        .map(|each| (each.mark.0, each.at))
         .collect();
     for (item, at) in ours {
         let mut left = WRITES;
@@ -324,7 +325,7 @@ pub fn write_taken(state: &AdvancedState) -> Result<()> {
             }
             std::thread::sleep(std::time::Duration::from_millis(WRITE_AGAIN));
         }
-        taken().retain(|each| each.path != state.path || each.item != item);
+        taken().retain(|each| each.path != state.path || each.mark.0 != item);
     }
     Ok(())
 }

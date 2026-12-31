@@ -18,6 +18,22 @@ pub(super) fn number_sent(reply: &[u8]) -> Option<i64> {
     small(field(field(&found, "result"), "message_id"))
 }
 
+/// The messages of the updates in `found` that are new from `from` on, each once, and the place after them. One below
+/// that place was read before, and one without a usable update_id could come again and again: neither is among them.
+pub(super) fn unseen(found: &[Map], from: i64) -> (Vec<&Value>, i64) {
+    let mut numbers = Vec::new();
+    let mut messages = Vec::new();
+    for update in found {
+        let number = small(sql::get(update, "update_id"));
+        let new = number.filter(|each| (from..i64::MAX).contains(each) && !numbers.contains(each));
+        if let Some(new) = new {
+            numbers.push(new);
+            messages.push(sql::get(update, "message"));
+        }
+    }
+    (messages, numbers.iter().max().map_or(from, |last| last + 1))
+}
+
 impl Poller {
     /// A reply that cannot be read, asked for from `offset`: what [`Mailbox`] says comes next. The seconds to wait before
     /// it - none past [`CUT_WAITS`] replies cut at the limit, or a run of a stranger's long messages holds the paired
@@ -50,11 +66,10 @@ impl Poller {
     /// `task N` is a place on the last list its sender could have seen: one sent before this read began - so a list sent
     /// here counts from the next read on, and after it a task needs a fresh one - and before the command was written, as
     /// the two messages' numbers in the chat say.
-    pub(super) fn obey(&mut self, token: &str, chat: &Value, updates: &[&Map]) -> bool {
+    pub(super) fn obey(&mut self, token: &str, chat: &Value, messages: &[&Value]) -> bool {
         let mut ignored = false;
         let mut sent = None;
-        for update in updates {
-            let message = sql::get(update, "message");
+        for &message in messages {
             if !self.fresh(message, chat) {
                 ignored = true;
                 continue;
@@ -79,7 +94,7 @@ impl Poller {
             self.listed = self
                 .listed
                 .take()
-                .filter(|listed| listed.token == token && sql::py_eq(&listed.chat, chat));
+                .filter(|listed| listed.token == token && small(&listed.chat) == small(chat));
             let written = small(field(message, "message_id"));
             let unseen = self.listed.take_if(|listed| {
                 matches!((written, listed.message), (Some(written), Some(list)) if written < list)

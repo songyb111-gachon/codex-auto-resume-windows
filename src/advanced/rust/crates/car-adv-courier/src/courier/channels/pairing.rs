@@ -273,7 +273,7 @@ fn pair_one(
                 match next {
                     // its number alone moves the place on, held to the code and the bot as any reply is
                     Unread::PassOver(first) => {
-                        vec![Map::from([(Str::from("update_id"), Value::from(first))])]
+                        vec![[(Str::from("update_id"), Value::from(first))].into()]
                     }
                     Unread::Fewer | Unread::Stuck => Vec::new(),
                 }

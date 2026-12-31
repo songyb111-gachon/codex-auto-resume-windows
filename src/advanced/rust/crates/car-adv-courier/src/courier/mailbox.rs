@@ -4,12 +4,8 @@
 //! one that alone still cannot be read is passed over by its update_id. Anyone may send a bot long messages: after
 //! [`CUT_WAITS`] cut replies they cost no more waits, and no more is asked for than went through, until none is left.
 
-use car_machine::json::Map;
-
 use crate::courier::http;
 use crate::courier::telegram::AFTER_FAILURE;
-use crate::state::py::small;
-use crate::state::sql;
 
 pub const CUT_WAITS: usize = 2;
 
@@ -82,20 +78,6 @@ impl Mailbox {
             AFTER_FAILURE
         }
     }
-}
-
-/// The updates of `found` that are new from `from` on, each once, and the place after them. One below that place was
-/// read before, and one without a usable update_id could come again and again: neither is among them.
-pub fn unseen(found: &[Map], from: i64) -> (Vec<&Map>, i64) {
-    let mut numbers = Vec::new();
-    let new = |update: &&Map| {
-        let number = small(sql::get(update, "update_id"));
-        let new = number.filter(|each| (from..i64::MAX).contains(each) && !numbers.contains(each));
-        numbers.extend(new);
-        new.is_some()
-    };
-    let updates = found.iter().filter(new).collect();
-    (updates, numbers.iter().max().map_or(from, |last| last + 1))
 }
 
 /// `UPDATE_ID.search(reply)`: the first `"update_id": N` after `{` or `,` (N of 1 to 19 digits), as a number.
