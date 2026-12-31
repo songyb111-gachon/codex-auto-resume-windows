@@ -31,7 +31,7 @@ impl Ledger for OnFile<'_> {
     }
 }
 
-type Answered = Result<Option<Alternative>, car_adv::runtime::Raise>;
+type Answered = car_adv::runtime::HookResult<Option<Alternative>>;
 
 /// `body` asked with a ledger over `file` (None: no connection); its writes committed when it answers DEFER (None),
 /// taken back otherwise.

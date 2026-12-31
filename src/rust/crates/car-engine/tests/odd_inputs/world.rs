@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use crate::byvalue::Loose;
 use crate::clock::Clock;
 
 pub const NOW: f64 = 1_790_000_000.0;
@@ -181,7 +182,7 @@ impl Script {
                 })),
                 plug: match &*self.plug.lock().unwrap() {
                     None => Arc::new(Guarded::null()),
-                    Some(_) => Arc::new(Guarded::new(Box::new(self.clone()))),
+                    Some(_) => Arc::new(Guarded::new(Box::new(Loose(self.clone())))),
                 },
                 connectivity: Some(Box::new(move || said!(network, "connectivity"))),
                 home_key: self.home.clone(),

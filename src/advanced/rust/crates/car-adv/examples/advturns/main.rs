@@ -8,7 +8,7 @@
 
 mod world;
 
-use std::io::{Read, Write};
+use std::io::{Read as _, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::{Code, Said};
@@ -21,8 +21,11 @@ use car_adv_policy::measured::Table;
 use car_adv_policy::registry::{CapabilityDef, Registry};
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Point, ReadFailed, View};
+use car_machine::lax::Fault;
+use car_policy::plug::{Point, Read, View};
 
 use world::Asked;
 
@@ -135,27 +138,29 @@ impl View for TraceView {
     fn now(&self) -> f64 {
         self.now
     }
-    fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
-        Ok(get(&self.core, interruption_id).clone())
+    fn read_record(&self, interruption_id: &str) -> Read<Option<Record>> {
+        let row = get(&self.core, interruption_id).clone().into_object();
+        Ok(row.ok().map(Record::from_row))
     }
-    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Ok(match &self.records {
-            Value::Array(rows) => rows
-                .iter()
-                .filter(|row| {
-                    get(row, "state")
-                        .as_text()
-                        .is_some_and(|state| states.contains(&state))
-                })
-                .cloned()
-                .collect(),
-            _ => Vec::new(),
-        })
+    fn read_records(&self, states: &[RecordState]) -> Read<Vec<Record>> {
+        let rows = self.records.clone().into_array().unwrap_or_default();
+        Ok(rows
+            .into_iter()
+            .filter_map(|row| row.into_object().ok().map(Record::from_row))
+            .filter(|row| {
+                row.as_ref()
+                    .state()
+                    .present()
+                    .is_some_and(|state| states.contains(&state))
+            })
+            .collect())
     }
-    fn thread_enabled(&self, thread_id: &str) -> Result<bool, ReadFailed> {
+    fn read_thread_enabled(&self, thread_id: &str) -> Read<bool> {
         match get(&self.enabled, thread_id) {
             Value::Null => Ok(true),
-            Value::Str(word) if word.as_str() == Some("raise") => Err(ReadFailed("RuntimeError")),
+            Value::Str(word) if word.as_str() == Some("raise") => {
+                Err(Fault::from_class("RuntimeError"))
+            }
             found => Ok(car_machine::pyval::truthy(found)),
         }
     }
@@ -426,6 +431,7 @@ fn main() {
                         keep_on: pick("keep_on", Value::Bool(false)),
                         actor: pick("actor", text("dashboard")),
                     })
+                    .map_err(|fault| fault.class.to_owned())?
                     .map_err(|_| "UnicodeDecodeError".to_owned())
             }
             "ask" => {
@@ -527,12 +533,12 @@ fn main() {
                 .eligibility()
                 .map(words)
                 .map_err(|raise| raise.class().to_owned()),
-            "wants" => Ok(Value::Bool(
-                arg(0)
-                    .as_text()
-                    .and_then(Point::parse)
-                    .is_some_and(|point| runtime.wants(point)),
-            )),
+            "wants" => arg(0)
+                .as_text()
+                .and_then(Point::parse)
+                .map_or(Ok(false), |point| runtime.wants(point))
+                .map(Value::Bool)
+                .map_err(|fault| fault.class.to_owned()),
             "start_route" => runtime
                 .start_route(&arg(0))
                 .map(|found| said(&found))
@@ -548,7 +554,9 @@ fn main() {
                 .map(|()| value(Value::Null))
                 .map_err(|raise| raise.class().to_owned()),
             "states" => {
-                let found = runtime.states(car_machine::pyval::truthy(&arg(0)), &[]);
+                let found = runtime
+                    .states(car_machine::pyval::truthy(&arg(0)), &[])
+                    .map_err(|fault| fault.class.to_owned())?;
                 let mut pairs: Vec<(String, car_adv_machine::vocabulary::ArmingState)> =
                     found.0.clone();
                 pairs.sort_by(|a, b| a.0.cmp(&b.0));
@@ -600,13 +608,10 @@ fn main() {
                     .ok()
                     .and_then(|meta| meta.get("generation").cloned())
                     .unwrap_or(Value::Null);
-                Ok(runtime.arming().set_option(
-                    &arg(0),
-                    &arg(1),
-                    &arg(2),
-                    &generation,
-                    &text("dashboard"),
-                ))
+                runtime
+                    .arming()
+                    .set_option(&arg(0), &arg(1), &arg(2), &generation, &text("dashboard"))
+                    .map_err(|fault| fault.class.to_owned())
             }
             _ => world
                 .step(&op, &args, &runtime.state)

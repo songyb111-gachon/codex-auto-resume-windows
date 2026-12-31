@@ -2,7 +2,9 @@
 //! the engine must call the body with false without asking the store again.
 use super::world::Script;
 use car_machine::json::Value;
-use car_policy::plug::{Answer, Errand, Guarded, Guards, Hook, HookFailed, Plug, Point, View};
+use car_policy::plug::{
+    Answer, Errand, Guarded, Guards, Hook, HookFailed, Plug, Point, ResidentQuestion, View,
+};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Default)]
@@ -12,7 +14,7 @@ impl Plug for Paused {
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         Ok(point == Point::Resident)
     }
-    fn resident(&self, _: &dyn View) -> Hook<Box<dyn Errand>> {
+    fn resident_question(&self, _: ResidentQuestion<'_>) -> Hook<Box<dyn Errand>> {
         Ok(Answer::Is(Box::new(self.clone())))
     }
 }

@@ -26,7 +26,9 @@ use car_machine::json::{Map, Value};
 use car_policy::plug::{Answer, Errand, Guards, ScheduleDecision, ScheduleQuestion, View};
 
 use super::narrowed::Narrowing;
-use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
+use super::resetwatch::{
+    self, Failed, Family, Resets, Row, Watch, core_waiting, num, waits_for_usage,
+};
 use super::usage::{Bound, field, is_word};
 use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::codex::credits;
@@ -436,7 +438,7 @@ impl Inner {
                 // An older version made it in two writes, and the second was refused.
                 return Ok(None);
             }
-            if !self.awaits_usage(view)? {
+            if !self.awaits_usage(view) {
                 self.ready(handle, &rule, "nothing_waiting")?;
                 return Ok(None);
             }
@@ -466,7 +468,7 @@ impl Inner {
         if WAITS_FOR_A_PERSON.iter().any(|word| is_word(reason, word)) {
             return Ok(None);
         }
-        if !self.awaits_usage(view)? {
+        if !self.awaits_usage(view) {
             self.ready(handle, &rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -648,7 +650,7 @@ impl Inner {
         if !handle.stands(rule_id).map_err(Failed::raised)? {
             return Ok(None);
         }
-        if !self.awaits_usage(view)? {
+        if !self.awaits_usage(view) {
             self.ready(handle, rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -919,7 +921,7 @@ impl Inner {
                 && get(row, "hits") == get(&spend, "occasion")
                 && (num(rule.counter.ordinal)? != 0.0 || now - num(rule.created)? < USE_NOW)
                 && seen::retry_allowed(&family, row, looked, session)
-                && self.awaits_usage(view)?
+                && self.awaits_usage(view)
                 && handle.retry_credit_spend(id).map_err(Failed::raised)?
             {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));

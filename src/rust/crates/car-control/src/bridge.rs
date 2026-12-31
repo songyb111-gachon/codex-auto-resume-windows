@@ -19,6 +19,7 @@ use std::io::{Read, Write};
 use car_machine::chars;
 use car_machine::compat::loads;
 use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_policy::plug::{Surface, SurfaceFacts};
 
 use crate::error::{ControlError, FALLBACK_CODE, Failure, Res, refuse};
 use crate::layer::Control;
@@ -254,9 +255,9 @@ fn plugged(control: &Control, command: &Value, argument: &Value) -> Result<Reply
         if let Some(facts) = facts
             && let car_policy::plug::Answer::Is(added) = control
                 .plug()
-                .surface(car_policy::plug::Surface::Bridge, &facts)
+                .surface_question(SurfaceFacts::new(Surface::Bridge, &facts))
         {
-            return Ok(Reply::named("result", added));
+            return Ok(Reply::named("result", added.into()));
         }
     }
     Err(ControlError::plain("unknown command"))

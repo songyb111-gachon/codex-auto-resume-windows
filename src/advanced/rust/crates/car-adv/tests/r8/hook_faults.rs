@@ -2,7 +2,7 @@
 //! one failed hook.
 use super::arming_r8_tests::tried::replace_moves;
 use super::*;
-use crate::runtime::{HookFault, Raise, caught};
+use crate::runtime::{HookFault, caught};
 use crate::state::Error;
 use crate::vocabulary::ArmingState;
 use car_adv_machine::raised::{CapabilityFault, RuntimeFault};
@@ -56,22 +56,14 @@ fn an_errand_whose_capability_cannot_be_turned_off_ends_the_run_without_a_panic(
 }
 
 #[test]
-fn a_trip_that_fails_is_returned_and_only_a_decision_point_raises_it() {
+fn a_trip_that_fails_is_returned_whole() {
     let home = Home::new("trip");
     home.plain().runtime().enter(|r| {
         replace_moves(&r.faults);
         let definition = r.registry.get(ID).unwrap();
         let raised = Raised::here("ValueError");
-        assert_eq!(r.try_tripped(definition, None, &raised), Err(moved()));
+        assert_eq!(r.tripped(definition, None, &raised), Err(moved()));
         assert_eq!(r.states.borrow().get(ID), None);
-        let escaped = car_machine::caught::catch(|| r.tripped(definition, None, &raised));
-        assert_eq!(
-            car_machine::caught::raised(&*escaped.unwrap_err()),
-            Some(&car_machine::caught::Raised {
-                class: "OperationalError",
-                message: "moved".into()
-            })
-        );
         // A record of the edition's own that ended unproven: its capability's trip is the move's failure.
         let mut row = crate::state::sql::Row::new();
         row.insert("capability".into(), ID.into());
@@ -143,5 +135,4 @@ fn a_read_that_fails_outside_the_refusals_leaves_with_its_message() {
     });
     let refused: Result<(), Error> = Err(Error::refused("invalid_request"));
     assert_eq!(caught(refused), Ok(None));
-    assert_eq!(Raise("KeyError").class(), "KeyError");
 }

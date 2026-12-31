@@ -19,7 +19,7 @@ use car_control::Control;
 use car_control::host::{Boot, Host, Launched, Probe, Raised, SystemHost};
 use car_machine::json::{Map, Str, Value};
 use car_platform::registry::FakeRegistry;
-use car_policy::plug::{Answer, Guarded, Hook, Plug, StartRoute};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, StartRequest, StartRoute};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::open::{AdapterError, Windows};
@@ -428,7 +428,7 @@ impl StartRoute for Recording {
 }
 
 impl Plug for RoutePlug {
-    fn start_route(&self, _request: &Value) -> Hook<Box<dyn StartRoute>> {
+    fn start_request(&self, _: StartRequest<'_>) -> Hook<Box<dyn StartRoute>> {
         Ok(Answer::Is(Box::new(Recording {
             commands: self.commands.clone(),
             told: self.told.clone(),

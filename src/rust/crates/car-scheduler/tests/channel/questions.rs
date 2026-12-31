@@ -11,15 +11,12 @@ impl Plug for Stub {
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         Ok(self.wants && point == Point::Verify)
     }
-    fn verify(&self, record: &Value) -> Hook<Alternative> {
-        self.asked.lock().unwrap().push(record.clone());
-        let Value::Object(row) = record else {
-            return Err(HookFailed);
-        };
-        let now = number(get(row, "now")).ok_or(HookFailed)?;
-        let at = number(get(row, "submitted_at")).ok_or(HookFailed)?;
+    fn verify_question(&self, q: VerifyQuestion<'_>) -> Hook<VerifyDecision> {
+        self.asked.lock().unwrap().push(q.with_clock());
+        let now = q.now;
+        let at = number(get(q.record.to_row(), "submitted_at")).ok_or(HookFailed)?;
         Ok(if now - at >= WINDOW || now < at {
-            Answer::Is(Alternative::NotConfirmed)
+            Answer::Is(VerifyDecision::NotConfirmed)
         } else {
             Answer::Defer
         })

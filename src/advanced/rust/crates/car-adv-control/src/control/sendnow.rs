@@ -66,7 +66,7 @@ pub fn request(runtime: &dyn Context, interruption_id: &Value) -> super::resets:
     if runtime.registry().get(CAPABILITY).is_none() {
         return refusal(Refusal::UnknownCapability);
     }
-    if runtime.states(true, &[]).state_of(CAPABILITY) != ArmingState::Armed {
+    if runtime.states(true, &[])?.state_of(CAPABILITY) != ArmingState::Armed {
         return refusal(Refusal::NotOn);
     }
     let now = runtime.now();

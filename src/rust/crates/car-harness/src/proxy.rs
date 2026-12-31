@@ -26,6 +26,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::byvalue::Loose;
 use crate::facade::proxy::{
     boolean, integer, managed, map, maps, number, opt_map, static_word, texts, values,
 };
@@ -1030,7 +1031,8 @@ fn made(request: &Map) -> Engine {
         home_lock: Some(Box::new(|| boolean(ask("home_lock", Vec::new())))),
         engine_state: Some(Box::new(|| ask("engine_state", Vec::new()))),
         plug: std::sync::Arc::new(
-            plug::named(request).map_or_else(Guarded::null, |made| Guarded::new(Box::new(made))),
+            plug::named(request)
+                .map_or_else(Guarded::null, |made| Guarded::new(Box::new(Loose(made)))),
         ),
         connectivity: Some(Box::new(|| ask("connectivity", Vec::new()))),
         home_key,

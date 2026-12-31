@@ -221,7 +221,7 @@ fn after_turn(engine: &str, verified: usize, unknown: usize) -> Proofs {
 }
 
 fn card(shared: &Shared) -> Value {
-    shared.enter(|runtime| car_adv_control::control::prompts::view(runtime))
+    shared.enter(|runtime| car_adv_control::control::prompts::view(runtime).unwrap())
 }
 
 fn marks(found: &Value) -> (Option<&Value>, Option<&Value>, Option<&Value>) {

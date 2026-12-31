@@ -526,7 +526,7 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
     let Some(days) = days_of(runtime, days) else {
         return Ok(refusal(Refusal::InvalidRequest));
     };
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let now = runtime.now();

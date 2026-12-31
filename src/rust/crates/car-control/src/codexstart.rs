@@ -12,7 +12,7 @@ use car_config::Which;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_machine::scalar::scalar_text;
 use car_policy::plug::{Answer, StartRoute};
@@ -115,8 +115,8 @@ fn tell(route: &dyn StartRoute, word: &str) {
 }
 
 /// `_word(held)`: a plug's reason as core writes one, `[a-z_]` 1 to 32 letters, or None.
-pub fn held_word(held: &Value) -> Option<String> {
-    let text = pyval::text(held)?;
+pub fn held_word(held: Str) -> Option<String> {
+    let text = held.as_str()?;
     let count = text.chars().count();
     ((1..=32).contains(&count) && text.chars().all(|c| c == '_' || c.is_ascii_lowercase()))
         .then(|| text.to_owned())
@@ -316,10 +316,10 @@ impl Control {
         // A route the plug names goes into `named` at once, as the reference appends it: a refusal after it was named
         // is told to it too.
         if !setting_on {
-            match self.plug().start_route(context) {
+            match self.plug().start_request(context.into()) {
                 Answer::Is(found) => named.push(found),
                 Answer::Defer => {
-                    return Ok(match held_word(&self.plug().start_held()) {
+                    return Ok(match self.plug().read_start_held().and_then(held_word) {
                         Some(held) => format!("off (held: {held})"),
                         None => "off".to_owned(),
                     });
@@ -346,7 +346,7 @@ impl Control {
         }
         if job_ends {
             if named.is_empty()
-                && let Answer::Is(found) = self.plug().start_route(context)
+                && let Answer::Is(found) = self.plug().start_request(context.into())
             {
                 named.push(found);
             }

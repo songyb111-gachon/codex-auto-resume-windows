@@ -11,7 +11,8 @@ use crate::vocabulary::{
     Actor, ArmingState, ArmingWarning, ContinuationReason, OffReason, OverrideKind, PromptReason,
     Refusal, RuleReason, RuleState, SteerReason, WordingKey,
 };
-use car_machine::caught;
+use car_adv_machine::raised::{RuntimeFault, RuntimeResult};
+use car_machine::lax::Fault;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -36,7 +37,7 @@ impl Script<'_> {
             1 => StateFault::State,
             2 => StateFault::Stale,
             3 => StateFault::Refused(Refusal::InvalidRequest),
-            _ => car_machine::lax::Fault::of(
+            _ => Fault::of(
                 if matches!(self.column, 4 | 6 | 7) {
                     "TypeError"
                 } else {
@@ -276,15 +277,17 @@ fn card(reply: Value) -> char {
     'V'
 }
 
-fn exercise(name: &str, a: &Arming<'_>, def: &crate::registry::CapabilityDef) -> char {
+/// One public operation, asked and named by the kind of its answer. A raw error of the state comes back whole.
+fn exercise(name: &str, a: &Arming<'_>, def: &registry::CapabilityDef) -> RuntimeResult<char> {
     let id = Value::from(ID);
     let actor = Value::from("dashboard");
-    let generation = Value::from(1_i64);
+    let one = Value::from(1_i64);
     let row =
         car_machine::json::from_str(r#"{"interruption_id":"row","state":"submission_unknown"}"#)
             .unwrap();
     let wrap = Value::from("usage_wrap_up");
-    match name {
+    let none = Value::Null;
+    Ok(match name {
         "new" => value(a),
         "catalogs" => value(a.catalogs()),
         "why" => value(a.why()),
@@ -297,96 +300,67 @@ fn exercise(name: &str, a: &Arming<'_>, def: &crate::registry::CapabilityDef) ->
         "local_standing" => value(a.local_standing(Measurement::M1)),
         "warnings" => value(a.warnings(def, None)),
         "check" => value(a.check(def, None, None, None)),
-        "current" => value(a.current(None, None)),
-        "read" => {
-            if a.read(None, None, &[]).failed {
-                'F'
-            } else {
-                'V'
-            }
-        }
-        "trip" => result(a.trip(ID, OffReason::HookException)),
-        "kept" => value(a.kept(ID)),
-        "sweep" => {
-            a.sweep(&Duplicate);
-            'V'
-        }
-        "resender" => value(a.resender(&row, &States(vec![(ID.into(), ArmingState::Armed)]))),
-        "moved" => value(a.moved(&row, "submission_unknown")),
+        "current" => value(a.current(None, None)?),
+        "read" if a.read(None, None, &[])?.failed => 'F',
+        "read" => 'V',
+        "trip" => result(a.trip(ID, OffReason::HookException)?),
+        "kept" => value(a.kept(ID)?),
+        "sweep" => value(a.sweep(&Duplicate)?),
+        "resender" => value(a.resender(&row, &States(vec![(ID.into(), ArmingState::Armed)]))?),
+        "moved" => value(a.moved(&row, "submission_unknown")?),
         "arm" => {
-            let warnings = Value::Array(
-                a.warnings(def, None)
-                    .iter()
-                    .map(|w| Value::from(w.as_str()))
-                    .collect(),
-            );
-            match a.arm(&ArmRequest {
+            let shown = a.warnings(def, None);
+            let warnings = shown.iter().map(|w| Value::from(w.as_str())).collect();
+            let answer = a.arm(&ArmRequest {
                 capability: id,
-                state: Value::from("armed"),
-                revision: Value::from(def.revision),
-                generation,
+                state: "armed".into(),
+                revision: def.revision.into(),
+                generation: one,
                 acknowledged_version: Value::Null,
-                warnings,
+                warnings: Value::Array(warnings),
                 also: Value::Null,
-                keep_on: Value::Bool(false),
+                keep_on: false.into(),
                 actor,
-            }) {
-                Ok(v) => card(v),
-                Err(_) => 'E',
-            }
+            })?;
+            answer.map_or('E', card)
         }
-        "disarm" => card(a.disarm(&id, &actor)),
-        "all_off" => card(a.all_off(&actor)),
+        "disarm" => card(a.disarm(&id, &actor)?),
+        "all_off" => card(a.all_off(&actor)?),
         "edition_entered" | "without_hook" => match a.edition_entered() {
             Ok(_) => 'V',
             Err(StateFault::State) => 'S',
             Err(StateFault::Stale) => 'G',
-            Err(StateFault::Refused(Refusal::InvalidRequest)) => 'R',
-            Err(other) => panic!("{other:?}"),
+            Err(StateFault::Refused(_)) => 'R',
+            Err(other) => return Err(other.into_runtime().unwrap()),
         },
         "set_keep_on" => card(a.set_keep_on(&KeepRequest {
             capability: id,
-            keep_on: Value::Bool(false),
-            send_again: Value::Bool(false),
-            generation,
+            keep_on: false.into(),
+            send_again: false.into(),
+            generation: one,
             confirmed: Value::Array(vec![]),
             actor,
-        })),
-        "set_global_hourly" => card(a.set_global_hourly(&generation, &generation, &actor)),
-        "set_option" => card(a.set_option(
-            &wrap,
-            &Value::from("wrap_weekly"),
-            &generation,
-            &generation,
-            &actor,
-        )),
-        "wordings_view" => card(a.wordings_view(&wrap)),
-        "set_wording" => card(a.set_wording(
-            &wrap,
-            &Value::from("wrap_custom_weekly"),
-            &Value::Null,
-            &generation,
-            &actor,
-        )),
-        "add_rule" => card(a.add_rule(
-            &Value::from("tag"),
-            &Value::Null,
-            &Value::Null,
-            &Value::from("timeout"),
-            &generation,
-            &actor,
-        )),
-        "remove_rule" => card(a.remove_rule(&generation, &generation, &actor)),
-        "rules_view" => card(a.rules_view()),
-        "samples_view" => card(a.samples_view()),
+        })?),
+        "set_global_hourly" => card(a.set_global_hourly(&one, &one, &actor)?),
+        "set_option" => card(a.set_option(&wrap, &"wrap_weekly".into(), &one, &one, &actor)?),
+        "wordings_view" => card(a.wordings_view(&wrap)?),
+        "set_wording" => {
+            card(a.set_wording(&wrap, &"wrap_custom_weekly".into(), &none, &one, &actor)?)
+        }
+        "add_rule" => {
+            card(a.add_rule(&"tag".into(), &none, &none, &"timeout".into(), &one, &actor)?)
+        }
+        "remove_rule" => card(a.remove_rule(&one, &one, &actor)?),
+        "rules_view" => card(a.rules_view()?),
+        "samples_view" => card(a.samples_view()?),
+        "listing" => value(a.listing()?),
         "statement" => result(a.statement(def, None)),
         "goal_tries_view" => value(a.goal_tries_view()),
         "compat_data_view" => value(a.compat_data_view()),
         "tries_goal" => value(a.tries_goal(def)),
         "tried" => value(a.tried(def, &Value::Null, &Table::new(), &Default::default())),
-        "listing" => value(a.listing()),
         _ => panic!("{name}"),
-    }
+    })
 }
 
 fn forwarded<T>(
@@ -425,28 +399,21 @@ fn run(
     catalogs: &Catalogs,
 ) -> char {
     let ask = |a: &Arming<'_>| exercise(name, a, registry.get(ID).unwrap());
-    match caught::catch(|| forwarded(script, registry, catalogs, ask)) {
+    match forwarded(script, registry, catalogs, ask) {
         Ok(answer) => answer,
-        Err(payload) => {
-            let exception = caught::raised(&*payload).expect("only the scripted exception");
-            assert_eq!(exception.message, script.target);
-            match exception.class {
-                "TypeError" => 'T',
-                "OperationalError" => 'O',
-                other => panic!("{other}"),
-            }
+        Err(fault) => {
+            let (class, letter) = match script.column {
+                4 => ("TypeError", 'T'),
+                _ => ("OperationalError", 'O'),
+            };
+            assert_eq!(fault, RuntimeFault::from(Fault::of(class, script.target)));
+            letter
         }
     }
 }
 
-type Run = fn(&str, &Script<'_>, &registry::Registry, &Catalogs) -> char;
-
 #[test]
 fn arming_outcomes() {
-    outcomes(run);
-}
-
-fn outcomes(run: Run) {
     let catalogs = catalogs();
     let shipped = registry::shipped(false).unwrap();
     let narrow = registry::Registry::new(vec![shipped.get(ID).unwrap().clone()]).unwrap();
@@ -496,7 +463,7 @@ fn outcomes(run: Run) {
 }
 
 // Normal answer, then for each port method: State, Stale, Refused, TypeError, OperationalError.
-// V value, N refused card, F failed read, E other Err, S/G/R returned family, T/O raised.
+// V value, N refused card, F failed read, E other Err, S/G/R returned family, T/O the raw error.
 // The old aggregation API only raised. It had no family errors to inject.
 const TABLE:&str="\
 new V
@@ -547,7 +514,7 @@ fn a_bad_sample_is_the_same_failure_from_the_state_and_through_the_forwarder() {
     home.plain().runtime().enter(|r| {
         let state: &dyn StatePort = &*r.state;
         let message = "float() argument must be a string or a real number";
-        let failure = Err(car_machine::lax::Fault::of("TypeError", message).into());
+        let failure = Err(Fault::of("TypeError", message).into());
         assert_eq!(state.aggregated(&samples), failure);
         // Even an installed fault cannot turn aggregation into a StateError.
         r.faults.set("aggregated", true);

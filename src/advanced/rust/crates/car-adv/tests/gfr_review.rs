@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use byvalue::ByValue;
 use car_adv::engine::goal;
 use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::{self, GoalTries, MemoryFile, Tries, TriesFile};
@@ -35,6 +36,9 @@ use car_policy::classify::value::{get, number, text_of};
 use car_policy::plug::{Alternative, Answer, Guarded, Point, Sender};
 use car_scheduler::watch::{self, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const T0: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.168.0-alpha.2";
@@ -467,6 +471,7 @@ fn arm(plug: &AdvancedPlug, capability: &str, state: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get_of(&answer, "done"), &Value::Bool(true), "{answer:?}");

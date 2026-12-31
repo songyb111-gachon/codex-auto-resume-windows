@@ -4,7 +4,7 @@ use super::*;
 
 /// `add(runtime, start=, run=)`: advanced-accounts-add, Add an account.
 pub fn add(runtime: &dyn Context) -> Result<Value> {
-    if !kept_standing(runtime) {
+    if !kept_standing(runtime)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let home = home_of(runtime);
@@ -42,7 +42,7 @@ pub fn add(runtime: &dyn Context) -> Result<Value> {
 
 /// `save(runtime, store=, codex_home=, read_real=)`: advanced-accounts-save, Save the account in use.
 pub fn save(runtime: &dyn Context) -> Result<Value> {
-    if !kept_standing(runtime) {
+    if !kept_standing(runtime)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let store = saved(runtime.paths());
@@ -219,7 +219,9 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
                 // D15: the stamp's `try: ... except Exception: pass`.
                 let _ = car_machine::caught::catch(|| {
                     if outcome == crate::codex::swap::SWITCHED
-                        && runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
+                        && runtime
+                            .states(true, &[])
+                            .is_ok_and(|states| states.state_of(CAPABILITY) == ArmingState::Armed)
                         && let Ok(state) = state(runtime, "stamp")
                     {
                         let _ = state.stamp(

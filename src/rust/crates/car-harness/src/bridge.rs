@@ -520,18 +520,18 @@ impl car_policy::plug::Plug for StatusPlug {
     fn badge(&self) -> &'static str {
         "Advanced"
     }
-    fn surface(
+    fn surface_question(
         &self,
-        name: car_policy::plug::Surface,
-        _facts: &Value,
-    ) -> car_policy::plug::Hook<Value> {
-        Ok(car_policy::plug::Answer::Is(
-            if name == car_policy::plug::Surface::Status {
-                self.0.clone()
-            } else {
-                Value::Object(Map::new())
-            },
-        ))
+        q: car_policy::plug::SurfaceFacts<'_>,
+    ) -> car_policy::plug::Hook<car_policy::plug::SurfaceFields> {
+        use car_policy::plug::{Answer, Surface, SurfaceFields};
+        let none = Value::Object(Map::new());
+        let added = if q.name == Surface::Status {
+            &self.0
+        } else {
+            &none
+        };
+        Ok(SurfaceFields::checked(added).map_or(Answer::Defer, Answer::Is))
     }
 }
 
@@ -585,9 +585,9 @@ impl car_policy::plug::StartRoute for ToldRoute {
 }
 
 impl car_policy::plug::Plug for StartPlug {
-    fn start_route(
+    fn start_request(
         &self,
-        _request: &Value,
+        _: car_policy::plug::StartRequest<'_>,
     ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::StartRoute>> {
         let Some(answer) = self.spec.get("route") else {
             return Ok(car_policy::plug::Answer::Defer);
@@ -601,8 +601,11 @@ impl car_policy::plug::Plug for StartPlug {
             raises: matches!(self.spec.get("told_raises"), Some(Value::Bool(true))),
         })))
     }
-    fn start_held(&self) -> Result<Value, car_policy::plug::HookFailed> {
-        Ok(self.spec.get("held").cloned().unwrap_or(Value::Null))
+    fn read_start_held(&self) -> Result<Option<Str>, car_policy::plug::HookFailed> {
+        Ok(match self.spec.get("held") {
+            Some(Value::Str(held)) => Some(held.clone()),
+            _ => None,
+        })
     }
 }
 

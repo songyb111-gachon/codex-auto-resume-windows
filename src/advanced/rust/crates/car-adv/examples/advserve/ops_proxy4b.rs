@@ -101,14 +101,14 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let folder = arg(&args, 0);
             Ok(Value::Object(shared.enter(|runtime| {
                 car_adv_control::control::earlycheck::view_in(runtime, word(&folder))
-            })))
+            })?))
         }
         "earlycheck.check" => {
             let shared = runtime_of(line)?;
             let folder = arg(&args, 0);
             Ok(shared.enter(|runtime| {
                 car_adv_control::control::earlycheck::check_in(runtime, word(&folder))
-            }))
+            })?)
         }
         other => Err(Fault::new("AttributeError", other)),
     }

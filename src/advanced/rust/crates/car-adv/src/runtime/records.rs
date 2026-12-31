@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Answer, KeptRecovery, Point, RecordCandidates, RecordQuery, View};
+use car_policy::plug::{Answer, KeptRecovery, Point, RecordCandidates, View};
 
 use super::ask::question::Question;
 use super::{HookResult, Runtime, caught, field, key_value, number};
@@ -46,13 +46,7 @@ fn raise_on(class: &'static str) -> crate::state::Error {
 impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
-    pub fn records(&self, view: &dyn View) -> HookResult<Vec<Value>> {
-        self.record_candidates(view.into())
-            .map(RecordCandidates::into_values)
-    }
-
-    pub(crate) fn record_candidates(&self, q: RecordQuery<'_>) -> HookResult<RecordCandidates> {
-        let view = q.view;
+    pub fn record_candidates(&self, view: &dyn View) -> HookResult<RecordCandidates> {
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
         // What an off could not end is over before anything is offered.
@@ -205,7 +199,7 @@ impl Runtime {
             flying.truncate(RECORDS_LIMIT);
             return Ok(RecordCandidates::new(flying));
         }
-        let states = self.try_states(false, &[])?;
+        let states = self.states(false, &[])?;
         let mut due: Vec<Vec<Value>> = Vec::new();
         for definition in self.registry.at(Point::Records) {
             let state = states.state_of(&definition.id);
@@ -219,7 +213,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.records(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };
@@ -375,7 +369,7 @@ impl Runtime {
         if let Some(pictured) = self.pictured_answer(q, record)? {
             return Ok(pictured);
         }
-        let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
+        let armed = self.states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
         if point == Point::Delivery || (point == Point::Sender && armed) {
             let definition = self.registry.get(CHAT);
             // One handed out as a chat's stays one while its row cannot be read: looked for under another proof, it
@@ -405,7 +399,7 @@ impl Runtime {
             return Ok(None);
         };
         if point == Point::Sender
-            && self.try_states(false, &[])?.state_of(PROMPT_QUEUE) != ArmingState::Armed
+            && self.states(false, &[])?.state_of(PROMPT_QUEUE) != ArmingState::Armed
         {
             return Ok(None);
         }

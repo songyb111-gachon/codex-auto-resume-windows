@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, StartRoute};
+use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, StartRequest, StartRoute};
 
 #[derive(Clone)]
 enum Names {
@@ -51,11 +51,11 @@ struct Asked {
 }
 
 impl Plug for Asked {
-    fn start_route(&self, request: &Value) -> Hook<Box<dyn StartRoute>> {
+    fn start_request(&self, q: StartRequest<'_>) -> Hook<Box<dyn StartRoute>> {
         self.asked
             .lock()
             .unwrap()
-            .push(format!("start_route {}", words(request)));
+            .push(format!("start_route {}", words(q.fields)));
         if let Some(control) = self.pause.lock().unwrap().take() {
             control.set_enabled(false).unwrap();
         }
@@ -68,9 +68,9 @@ impl Plug for Asked {
             }))),
         }
     }
-    fn start_held(&self) -> Result<Value, HookFailed> {
+    fn read_start_held(&self) -> Result<Option<Str>, HookFailed> {
         self.asked.lock().unwrap().push("start_held".into());
-        Ok(Value::Null)
+        Ok(None)
     }
 }
 

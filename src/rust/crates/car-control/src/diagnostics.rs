@@ -12,7 +12,7 @@ use car_machine::lax::FaultKind;
 use car_machine::pyval;
 use car_machine::scalar::scalar_text;
 use car_policy::classify::projects;
-use car_policy::plug::{Answer, EXTRA, Surface};
+use car_policy::plug::{Answer, EXTRA, Surface, SurfaceFacts};
 use car_policy::settings::{homefind, homes, is_custom_text};
 
 use crate::error::{ControlError, Failure, Res, refuse};

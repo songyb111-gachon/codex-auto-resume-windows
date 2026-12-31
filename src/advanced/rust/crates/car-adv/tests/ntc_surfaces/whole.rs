@@ -42,10 +42,10 @@ fn scratch(name: &str, measured: Table, check: impl FnOnce(&Runtime, &Path)) {
                 keep_on: Value::Bool(false),
                 actor: "dashboard".into(),
             });
-            let answer = answer.unwrap();
+            let answer = answer.unwrap().unwrap();
             assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
         }
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         check(runtime, &codex);
     });
     inuse::forget(&paths.home);

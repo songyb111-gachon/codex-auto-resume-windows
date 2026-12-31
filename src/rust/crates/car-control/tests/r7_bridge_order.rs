@@ -3,7 +3,7 @@ mod twin_common;
 
 use car_control::bridge::{MAX_LINE, serve};
 use car_machine::json::{self, Map, Value};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 use std::sync::{Arc, Mutex};
 
 fn object(value: &Value) -> &Map {
@@ -70,9 +70,9 @@ fn the_first_bad_field_decides_the_refusal() {
 
 struct Questions(Arc<Mutex<Vec<Value>>>);
 impl Plug for Questions {
-    fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
-        assert_eq!(name, Surface::Bridge);
-        self.0.lock().unwrap().push(facts.clone());
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        assert_eq!(q.name, Surface::Bridge);
+        self.0.lock().unwrap().push(q.fields.clone());
         Ok(Answer::Defer)
     }
 }

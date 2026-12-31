@@ -12,6 +12,7 @@ use car_machine::pyval;
 use car_policy::classify::gates::{
     HELD, POSTPONED, RESEND_RETURNED, Vector, WAIT, decode_gates, gate,
 };
+use car_policy::plug::{Movement, OutcomeQuestion};
 use car_policy::settings::keys;
 
 use crate::py::{self, WRONG_KIND, get, text, with};
@@ -140,7 +141,10 @@ impl Engine {
                     ("last_error", py::word(reason)),
                 ],
             );
-            let _ = self.plug.outcome(&Value::Object(told), state);
+            let told = Rec::from_row(told);
+            let _ = self
+                .plug
+                .outcome_question(OutcomeQuestion::new(told.as_ref(), state));
         }
         Ok(())
     }
@@ -178,7 +182,8 @@ impl Engine {
 
     fn notify_transition(&self, row: &Row, state: &str) {
         if !self.plug.is_null() && columns(row).state_text().as_str() != Some(state) {
-            self.plug.moved(&Value::Object(row.clone()), state);
+            let moved = Rec::from_row(row.clone());
+            self.plug.movement(Movement::new(moved.as_ref(), state));
         }
     }
 

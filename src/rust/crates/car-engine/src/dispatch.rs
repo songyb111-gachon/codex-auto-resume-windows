@@ -14,7 +14,9 @@ use car_policy::classify::gates::{
     BLOCK, PASS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets, gate_consent,
     gate_submission_safe, paced,
 };
-use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
+use car_policy::plug::{
+    Alternative, Answer, GateQuestion, Point, QUEUED, ScheduleQuestion, Sender,
+};
 
 use crate::lags::available;
 use crate::launches::{Held, SubmissionGuard};
@@ -56,21 +58,6 @@ impl Route {
 pub enum Known {
     Stopped,
     Go(Option<&'static str>),
-}
-
-/// The vector as a `dict` value of (result, reason) pairs, as a plug is handed `dict(vector)`.
-pub fn vector_value(vector: &Vector) -> Value {
-    let mut map = car_machine::json::Map::new();
-    for (name, (result, reason)) in &vector.0 {
-        map.insert(
-            Str::from(name.as_str()),
-            Value::Array(vec![
-                Value::from(result.as_str()),
-                Value::from(reason.as_str()),
-            ]),
-        );
-    }
-    Value::Object(map)
 }
 
 fn is_pass(vector: &Vector, name: &str) -> bool {
@@ -147,7 +134,11 @@ impl Engine {
         // P7: due by core's schedule, and the plug may say not yet; SEND_NOW here passes the spacing and the attempt
         // budget.
         if !(early || forced) && permitted {
-            let said = self.plug.schedule(rec.whole(), &eligible_at(rec.whole())?);
+            let due = eligible_at(rec.whole())?;
+            let said = self
+                .plug
+                .schedule_question(ScheduleQuestion::from_due(rec.as_ref(), &due))
+                .map(Alternative::from);
             forced = said == Answer::Is(Alternative::SendNow);
             if self.held("schedule", row, &mut vector, &said)? {
                 return Ok(());
@@ -368,7 +359,10 @@ impl Engine {
         if self.plug.is_null() || !is_pass(vector, "consent") {
             return Ok(false);
         }
-        let said = self.plug.gate(name, rec.whole(), &vector_value(vector));
+        let said = self
+            .plug
+            .gate_question(GateQuestion::new(name, rec.as_ref(), vector))
+            .map(Alternative::from);
         self.held(name, rec.row(), vector, &said)
     }
 
@@ -493,7 +487,7 @@ impl Engine {
             return resume(self, vector, Some((message, worded, once, plain)), held);
         }
         // P5, decided before the claim like the words: core's own backend, unless the plug names a channel.
-        let sender = self.plug.sender(rec.whole());
+        let sender = self.plug.sender_question(rec.as_ref().into());
         let channel = matches!(sender, Sender::Channel { .. });
         if !channel && !self.backend.queue_ready() {
             if resend {

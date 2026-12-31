@@ -1,4 +1,5 @@
-//! The answers the engine takes, including the old entry points used by dispatch.
+//! The answers the engine takes, from a plug and from a script that answers anything.
+use super::byvalue::{ByValue, Loose, Values};
 use car_machine::domain::record::Record;
 use car_machine::json::{Map, Value};
 use car_policy::plug::*;
@@ -19,7 +20,7 @@ impl Calls {
     }
 }
 struct Legacy(Calls);
-impl Plug for Legacy {
+impl Values for Legacy {
     fn tick(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {
         self.0.note(Point::Tick);
         assert_eq!(view.now(), 2.5);
@@ -86,11 +87,10 @@ impl Plug for Legacy {
     }
     fn unloaded(&self, row: &Value) -> Hook<Unloaded> {
         self.0.note(Point::Unloaded);
-        Ok(Answer::Is(if row == &Value::Null {
-            Unloaded::Queued(Alternative::Hold)
-        } else {
-            Unloaded::Route(Box::new(NamedRoute(self.0.clone())))
-        }))
+        assert_eq!(row, record().as_value());
+        Ok(Answer::Is(Unloaded::Route(Box::new(NamedRoute(
+            self.0.clone(),
+        )))))
     }
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         self.0.note(point);
@@ -117,7 +117,7 @@ impl Plug for Legacy {
     fn gate(&self, _: &str, row: &Value, facts: &Value) -> Hook<Alternative> {
         assert_eq!(row, record().as_value());
         self.0.note(Point::Gates);
-        Ok(Answer::Is(if matches!(facts, Value::Object(_)) {
+        Ok(Answer::Is(if facts == &Value::Object(Map::new()) {
             Alternative::Hold
         } else {
             Alternative::Early
@@ -144,13 +144,15 @@ impl Plug for Legacy {
 #[test]
 fn a_wrong_word_and_an_ignored_answer_are_not_failures() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     let row = record();
     let r = row.as_value();
     assert_eq!(
         plug.gate("g", r, &Value::Object(Map::new())),
         Answer::Is(Alternative::Hold)
     );
+    let gates = car_machine::json::from_str(r#"{"g":["PASS","ok"]}"#).unwrap();
+    assert_eq!(plug.gate("g", r, &gates), Answer::Defer);
     assert_eq!(plug.gate("g", r, &Value::Null), Answer::Defer);
     assert_eq!(plug.outcome(r, "ok"), Answer::Defer);
     assert_eq!(
@@ -241,11 +243,9 @@ impl Plug for Typed {
         self.0.note(Point::Delivery);
         Ok(Answer::Is(DeliveryDecision::Silent))
     }
-    fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> Hook<answers::Unloaded> {
+    fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> Hook<Unloaded> {
         self.0.note(Point::Unloaded);
-        Ok(Answer::Is(answers::Unloaded::Queued(
-            QueuedRoute::ToSession,
-        )))
+        Ok(Answer::Is(Unloaded::Queued(QueuedRoute::ToSession)))
     }
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         self.0.note(point);
@@ -284,7 +284,7 @@ impl Plug for Typed {
 }
 
 #[test]
-fn the_compatibility_calls_reach_the_typed_provider_once() {
+fn each_question_reaches_the_typed_provider_once() {
     let calls = Calls::default();
     let plug = Guarded::new(Box::new(Typed(calls.clone())));
     let row = record();
@@ -316,7 +316,7 @@ impl Channel for Named {
 #[test]
 fn odd_words_survive_and_a_failed_pool_check_keeps_the_channel() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     let row = record();
     let text = car_machine::json::Str::from_wide(&[0xd800]);
     assert_eq!(plug.text(row.as_value(), &text), Answer::Is(text));
@@ -373,7 +373,7 @@ fn told() -> Value {
 #[test]
 fn a_route_check_is_separate_from_the_hook_and_verification_asks_once() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     let row = record();
     assert_eq!(plug.delivery(row.as_value()), Answer::Defer);
     assert!(matches!(
@@ -382,9 +382,9 @@ fn a_route_check_is_separate_from_the_hook_and_verification_asks_once() {
     ));
     assert!(matches!(plug.unloaded(&Value::Null), UnloadedAnswer::Defer));
     assert_eq!(plug.verify(&told()), Answer::Is(Alternative::NotConfirmed));
-    assert_eq!(plug.verify(row.as_value()), Answer::Defer);
+    let q = VerifyQuestion::new(row.as_ref(), 2.5);
+    assert_eq!(plug.verify_question(q), Answer::Defer);
     calls.expect(&[
-        Point::Unloaded,
         Point::Unloaded,
         Point::Unloaded,
         Point::Verify,
@@ -406,7 +406,7 @@ fn a_typed_route_and_clock_do_not_need_a_second_lookup() {
     );
     assert!(matches!(
         plug.unloaded(row.as_value()),
-        UnloadedAnswer::Queued(Alternative::ToSession)
+        UnloadedAnswer::Queued(QueuedRoute::ToSession)
     ));
     assert_eq!(plug.verify(&told()), Answer::Is(Alternative::NotConfirmed));
     calls.expect(&[
@@ -420,9 +420,9 @@ fn a_typed_route_and_clock_do_not_need_a_second_lookup() {
 #[test]
 fn raw_held_reasons_are_fresh_and_failures_are_counted_only_when_read() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     assert!(matches!(plug.start_route(&Value::Null), Answer::Defer));
-    assert_eq!(plug.start_held(), Value::Bool(false));
+    assert_eq!(plug.start_held(), Value::Null);
     assert_eq!(plug.read_start_held(), None);
     assert_eq!(
         plug.supervise(&Value::Null),
@@ -470,7 +470,7 @@ fn tasks() -> Value {
 #[test]
 fn bad_fields_and_power_defer_and_an_absent_notice_is_not_told() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     assert_eq!(plug.surface(Surface::Bridge, &Value::Null), Answer::Defer);
     assert_eq!(plug.surface(Surface::Bridge, &tasks()), Answer::Is(tasks()));
     assert_eq!(plug.power(&Value::Null), None);
@@ -522,7 +522,7 @@ impl View for Clock {
 #[test]
 fn views_lend_the_clock_and_an_odd_member_invalidates_the_whole_list() {
     let calls = Calls::default();
-    let plug = Guarded::new(Box::new(Legacy(calls.clone())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(calls.clone()))));
     assert!(matches!(plug.tick(&Clock), Answer::Defer));
     assert!(matches!(plug.resident(&Clock), Answer::Defer));
     plug.moved(record().as_value(), "odd");

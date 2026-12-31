@@ -314,7 +314,7 @@ impl StopInner {
             }
             // Asked again right before the stop, and before the guard: a read of core's inside it would end the guard's
             // own transaction. Switched off since the tick: not stopped; not known: not stopped, and said.
-            match view.thread_enabled(thread) {
+            match view.read_thread_enabled(thread) {
                 Ok(true) => {}
                 Ok(false) => continue,
                 Err(_) => {
@@ -533,8 +533,8 @@ impl StopInner {
             // Some(true): on and found by core's reader; Some(false): on, not found; None: off.
             let read = (|| -> Result<Option<bool>, Raised> {
                 let enabled = view
-                    .thread_enabled(&thread)
-                    .map_err(|failed| Raised::new(failed.0))?;
+                    .read_thread_enabled(&thread)
+                    .map_err(|failed| Raised::new(failed.class()))?;
                 if !enabled {
                     return Ok(None);
                 }

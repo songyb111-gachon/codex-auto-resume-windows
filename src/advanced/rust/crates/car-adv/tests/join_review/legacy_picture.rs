@@ -1,7 +1,7 @@
 use super::*;
 struct On;
 impl car_policy::plug::View for On {
-    fn thread_enabled(&self, _: &str) -> Result<bool, car_policy::plug::ReadFailed> {
+    fn read_thread_enabled(&self, _: &str) -> car_policy::plug::Read<bool> {
         Ok(true)
     }
 }

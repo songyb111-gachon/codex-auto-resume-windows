@@ -271,7 +271,7 @@ impl Inner {
         now: f64,
     ) -> Result<Option<(&'static str, &'static str)>, Raised> {
         let thread = car_machine::pytext::py_str(field(rule, "thread_id"));
-        let on = view.thread_enabled(&thread).unwrap_or(true);
+        let on = view.read_thread_enabled(&thread).unwrap_or(true);
         if !on {
             return Ok(Some(("cancelled", "conversation_off")));
         }
@@ -511,7 +511,7 @@ impl Inner {
                 continue;
             }
             let thread = car_machine::pytext::py_str(field(&rule, "thread_id"));
-            if !view.thread_enabled(&thread).unwrap_or(true) {
+            if !view.read_thread_enabled(&thread).unwrap_or(true) {
                 continue;
             }
             let family: Family = (

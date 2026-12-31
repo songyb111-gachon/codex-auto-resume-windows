@@ -18,10 +18,10 @@ use std::time::Duration;
 use car_config::Paths;
 use car_machine::caught::catch;
 use car_machine::json::Value;
-use car_machine::vocab_gen::domain_states::WAITING as CORE_WAITING;
 use car_policy::plug::{Answer, Errand, Guards, View};
 
-use super::supervise::{Bound, field, lock, word};
+use super::resetwatch::{core_waiting, waits_for_usage};
+use super::supervise::{Bound, lock, word};
 use crate::capabilities::{Binding, Code, Own, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
@@ -246,15 +246,12 @@ impl WakeForReset {
     /// `learn_poll(view)`: STALE, or two of the watcher's tick intervals and a look where those are longer.
     pub fn learn_poll(&self, view: &dyn View) {
         // `except Exception: poll = None` - a view that panicked too (D15).
-        let poll = match catch(|| view.settings()).unwrap_or(Ok(Value::Null)) {
-            Ok(settings) if !sql::truthy(&settings) => Value::Null,
-            Ok(settings @ Value::Object(_)) => field(&settings, "poll_seconds").clone(),
-            // `.get` of a value that is not a dict raises: caught.
-            _ => Value::Null,
-        };
+        let poll = catch(|| view.read_settings())
+            .ok()
+            .and_then(Result::ok)
+            .and_then(|settings| settings.poll_seconds().present());
         let mut stale = STALE;
-        if let Value::Int(number) = &poll
-            && let Some(poll) = number.as_i64()
+        if let Some(poll) = poll
             && 0 < poll
             && poll <= 3600
         {
@@ -268,15 +265,11 @@ impl WakeForReset {
         let bound = self.bound()?;
         let now = bound.now()?;
         let mut found: Vec<Option<f64>> = Vec::new();
-        let rows = view
-            .records_in(CORE_WAITING)
-            .map_err(|failed| Raised::new(failed.0))?;
+        let rows = core_waiting(view).map_err(|failed| Raised::new(failed.class()))?;
         for row in rows {
-            let Value::Object(_) = row else {
-                return Err(Raised::new("AttributeError"));
-            };
-            if *field(&row, "category") == word(USAGE_LIMIT) {
-                let at = car_machine::domain::public::eligible_at(&row).map_err(Raised::new)?;
+            if waits_for_usage(&row) {
+                let at = car_machine::domain::public::eligible_at(row.as_value())
+                    .map_err(Raised::new)?;
                 found.push(positive(&at));
             }
         }

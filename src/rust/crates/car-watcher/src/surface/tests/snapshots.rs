@@ -210,14 +210,15 @@ fn rows(n: usize) -> Vec<Record> {
 
 /// An edition whose due messages the status names.
 fn due(_: &car_config::Paths) -> car_policy::plug::Guarded {
-    use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+    use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
     struct Due;
     impl Plug for Due {
-        fn surface(&self, name: Surface, _: &Value) -> Hook<Value> {
-            if name != Surface::Status {
+        fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+            if q.name != Surface::Status {
                 return Ok(Answer::Defer);
             }
-            Ok(Answer::Is(json::from_str(r#"{"due_prompts":2}"#).unwrap()))
+            let added = json::from_str(r#"{"due_prompts":2}"#).unwrap();
+            Ok(Answer::Is(SurfaceFields::checked(&added).unwrap()))
         }
     }
     Guarded::new(Box::new(Due))

@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use car_machine::json::{Map, Value, from_str};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 use car_store::records::Register;
 use car_store::session::Store;
 use car_surface::seam::ToastSink;
@@ -26,10 +26,12 @@ const CHAT: &str = "codex-auto-resume:chat?thread=0a1b2c3d-0001-7000-8000-000000
 struct Says(Arc<Mutex<Option<Value>>>);
 
 impl Plug for Says {
-    fn surface(&self, name: Surface, _facts: &Value) -> Hook<Value> {
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
         let said = self.0.lock().expect("said").clone();
         Ok(match said {
-            Some(said) if name == Surface::Tray => Answer::Is(said),
+            Some(said) if q.name == Surface::Tray => {
+                SurfaceFields::checked(&said).map_or(Answer::Defer, Answer::Is)
+            }
             _ => Answer::Defer,
         })
     }

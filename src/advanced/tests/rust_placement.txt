@@ -5,7 +5,6 @@ policy arming_localproof
 policy arming_nu9_tests vocabulary
 policy arming_nur_tests vocabulary
 policy arming_owed
-policy arming_raising
 policy arming_words_tests
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
@@ -206,6 +205,7 @@ engine engine::resetwatch codex::credits state state::py state::resets state::sc
 engine engine::resetwatch::choices
 engine engine::resetwatch::gaps
 engine engine::resetwatch::last vocabulary
+engine engine::resetwatch::records
 engine engine::retries codex::account codex::headless vocabulary
 engine engine::sessions
 engine engine::silent codex::headless
@@ -268,7 +268,7 @@ policy policy
 engine product autocheck codex::discovery codex::wmi_escape credentials policy registry seam statement
 engine product::account_runner codex::account codex::authfile report::github
 courier product::courier credentials product product::courier_runtime product::hook report::reading runtime statement
-engine product::courier_runtime arming courier::main registry state vocabulary
+engine product::courier_runtime arming courier::main raised registry seam state vocabulary
 engine product::edges arming autocheck codex::inuse compat_views compatdata control::hookplugin control::powertasks credentials measured proof registry seam state try_result vocabulary
 hook product::hook credentials engine::hookclaims product registry runtime state::seam::hooks vocabulary
 tooling product::measuring autocheck codex codex::account codex::authfile codex::headless codex::inuse codex::ipc codex::live_profiles codex::restart codex::session codex::swap codex::wmi_escape control::hookplugin engine::anchor engine::updatecheck engine::usage hook::format product product::account_runner runtime::measurement vocabulary
@@ -306,7 +306,7 @@ engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
 engine runtime::ask::question arming
 engine runtime::ask::questions
-engine runtime::claim codex::home ledger state vocabulary
+engine runtime::claim codex::home ledger raised state vocabulary
 engine runtime::fault raised state
 engine runtime::faults seam state vocabulary
 engine runtime::lists vocabulary
@@ -335,7 +335,7 @@ store state::cloud_schema cloud_time
 store state::cloud_settle cloud cloud_course cloud_time
 store state::continuations vocabulary
 store state::continuations::pending vocabulary
-store state::errors
+store state::errors raised
 store state::fleet vocabulary
 store state::freshness vocabulary
 store state::homes

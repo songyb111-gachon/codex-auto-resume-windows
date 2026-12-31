@@ -220,7 +220,9 @@ struct AskedCore(ProxyView);
 
 impl car_adv_policy::arming::CoreView for AskedCore {
     fn get(&self, key: &str) -> Result<Value, car_adv_policy::seam::Unavailable> {
-        car_policy::plug::View::get(&self.0, key).map_err(|_| car_adv_policy::seam::Unavailable)
+        let found = car_policy::plug::View::read_record(&self.0, key);
+        let found = found.map_err(|_| car_adv_policy::seam::Unavailable)?;
+        Ok(found.map_or(Value::Null, |row| Value::Object(row.into_row())))
     }
 }
 
@@ -248,7 +250,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             });
             shared
                 .clone()
-                .enter(|runtime| runtime.arming().sweep(&core));
+                .enter(|runtime| runtime.arming().sweep(&core))?;
             Ok(Value::Null)
         }
         // `code.steer_waiting(view, guard)` of the runtime's steer_send code: [capability, view id, guard id]

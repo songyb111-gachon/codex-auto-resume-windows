@@ -117,7 +117,7 @@ fn states_of(value: &Value) -> car_adv_policy::arming::States {
 /// `arming.resender(record, states)`: [capability, where it stands], or None.
 pub fn resender(runtime: &car_adv::runtime::Runtime, args: &[Value]) -> Result<Value, Fault> {
     let states = states_of(&arg(args, 1));
-    Ok(match runtime.arming().resender(&arg(args, 0), &states) {
+    Ok(match runtime.arming().resender(&arg(args, 0), &states)? {
         Some((capability, state)) => {
             Value::Array(vec![crate::text(&capability), crate::text(state.as_str())])
         }
@@ -138,25 +138,6 @@ pub fn send_again(
         crate::said_reply(session, car_adv::capabilities::Said::Word(resend))
     } else {
         Value::Null
-    })
-}
-
-/// A class a test's function raised, as car-adv's `Raise` names it (a test seam: each name leaked once).
-fn raise_of(class: &str) -> car_adv::runtime::Raise {
-    thread_local! {
-        static NAMES: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
-    }
-    NAMES.with(|names| {
-        let mut names = names.borrow_mut();
-        let found = match names.iter().find(|each| **each == class) {
-            Some(found) => *found,
-            None => {
-                let leaked: &'static str = Box::leak(class.to_owned().into_boxed_str());
-                names.push(leaked);
-                leaked
-            }
-        };
-        car_adv::runtime::Raise(found)
     })
 }
 
@@ -186,7 +167,7 @@ pub fn asking<R>(line: &Value, session: i64, body: impl FnOnce() -> R) -> R {
                     ("args", Value::Array(vec![record.clone(), pairs])),
                 ],
             )
-            .map_err(|raised| raise_of(&raised.class))?;
+            .map_err(|raised| car_adv::capabilities::Raised::new(&raised.class))?;
             Ok(match &found {
                 Value::Null => None,
                 Value::Str(_) => Some(

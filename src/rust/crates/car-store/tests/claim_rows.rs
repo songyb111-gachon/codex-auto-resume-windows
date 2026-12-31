@@ -1,7 +1,9 @@
 //! ledger_tests covers the inner savepoint and nu_c_ledger_statements covers SQL refusals.
 //! Here a second reader checks every cell after reserve_ledgered, then the same plug tries again.
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
+use car_policy::plug::{
+    Alternative, Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, HookFailed, Plug, Point,
+};
 use car_store::{Store, claims::Claim, records::Register, session::Links};
 use rusqlite::{Connection, types::Value as Cell};
 use std::path::{Path, PathBuf};
@@ -80,13 +82,8 @@ struct Writer {
     calls: Arc<Mutex<Vec<Call>>>,
 }
 impl Plug for Writer {
-    fn claim_ledger(
-        &self,
-        ledger: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        points: &[Point],
-    ) -> Hook<Alternative> {
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+        let ledger = q.connection;
         let first = self.calls.lock().unwrap().is_empty();
         if first {
             ledger.execute(&self.attach, &[]).unwrap();
@@ -94,7 +91,7 @@ impl Plug for Writer {
         ledger
             .execute(
                 "UPDATE side.entries SET payload=? WHERE id=1",
-                &[Value::Float(now)],
+                &[Value::Float(q.now)],
             )
             .unwrap();
         ledger
@@ -111,15 +108,15 @@ impl Plug for Writer {
             .unwrap();
         // An earlier failure must never look like the deliberate panic.
         self.calls.lock().unwrap().push(Call {
-            record: record.clone(),
-            now,
-            points: points.to_vec(),
+            record: q.record.as_value().clone(),
+            now: q.now,
+            points: q.carried.to_vec(),
             inside,
         });
         match if first { self.first } else { Reply::Defer } {
             Reply::Defer => Ok(Answer::Defer),
-            Reply::Hold => Ok(Answer::Is(Alternative::Hold)),
-            Reply::WrongWord => Ok(Answer::Is(Alternative::Silent)),
+            Reply::Hold => Ok(Answer::Is(ClaimDecision::Hold)),
+            Reply::WrongWord => Ok(Answer::Is(Alternative::Silent).decision()),
             Reply::Failure => Err(HookFailed),
             Reply::Panic => panic!("after all three changes"),
         }

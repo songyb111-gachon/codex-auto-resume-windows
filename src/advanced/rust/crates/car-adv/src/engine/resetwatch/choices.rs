@@ -48,22 +48,3 @@ impl<'a> Counter<'a> {
         Ok(num(self.count(row))? >= num(self.base)? + num(self.ordinal)?)
     }
 }
-
-/// The cache keeps the original timestamp, even for a noncanonical pair.
-/// A missing family still counts as a miss, so leave partial windows intact.
-pub(super) struct Cached<'a> {
-    pub at: &'a Value,
-    pub windows: &'a Value,
-}
-impl<'a> Cached<'a> {
-    pub fn read(source: &'a Value) -> Option<Self> {
-        let Value::Array(pair) = source else {
-            return None;
-        };
-        let [at, windows] = pair.as_slice() else {
-            return None;
-        };
-        matches!(at, Value::Int(_) | Value::Float(_) | Value::Bool(_))
-            .then_some(Self { at, windows })
-    }
-}

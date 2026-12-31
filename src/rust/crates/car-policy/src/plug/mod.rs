@@ -42,8 +42,7 @@ pub mod vocab_gen;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use car_machine::domain::record::RecordRef;
-use car_machine::json::{Str, Value, Value::Null};
+use car_machine::json::{Str, Value};
 use car_machine::vocab::Node;
 
 pub use answers::*;
@@ -128,12 +127,6 @@ pub trait StartRoute: Send {
     /// `told(word)`: what core made of the route (`control/codexstart.py` `_tell`: OUTCOMES' words, and "ended"). The
     /// reference's is optional (`getattr(route, "told", None)`): a route without one is told nothing, as here.
     fn told(&self, _word: &str) {}
-}
-
-/// What P16 answers beside DEFER: a route, or one of the two queued answers core carries out as its ordinary send.
-pub enum Unloaded {
-    Route(Box<dyn Route>),
-    Queued(Alternative),
 }
 
 /// NULL: the standard edition's plug, the trait's defaults and nothing more.
@@ -233,13 +226,6 @@ pub enum Sender {
     },
 }
 
-/// What `Guarded.unloaded` answers.
-pub enum UnloadedAnswer {
-    Defer,
-    Queued(Alternative),
-    Route { route: Box<dyn Route>, words: bool },
-}
-
 impl Guarded {
     /// The standard edition's plug: core does exactly what it does with no plug at all.
     pub fn null() -> Guarded {
@@ -291,39 +277,18 @@ impl Guarded {
         self.failures.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// `consult`: ask the plug at one point. A hook that fails (an `Err`, or a panic) gets NULL's answer in its place
-    /// and is counted; NULL itself is asked directly.
-    fn ask<T>(
-        &self,
-        call: impl FnOnce(&dyn Plug) -> Hook<T>,
-        null: impl FnOnce() -> Hook<T>,
-    ) -> (Answer<T>, bool) {
+    /// `consult`: ask the plug at one point, and whether this very call raised. A hook that fails (an `Err`, or a
+    /// panic) answers DEFER, as NULL does, and is counted; NULL itself is not asked.
+    fn ask<T>(&self, call: impl FnOnce(&dyn Plug) -> Hook<T>) -> (Answer<T>, bool) {
         let Held::Plug(plug) = &self.held else {
-            return (null().unwrap_or(Answer::Defer), false);
+            return (Answer::Defer, false);
         };
         match catch_unwind(AssertUnwindSafe(|| call(plug.as_ref()))) {
             Ok(Ok(answer)) => (answer, false),
             _ => {
                 self.failed();
-                (null().unwrap_or(Answer::Defer), true)
+                (Answer::Defer, true)
             }
-        }
-    }
-
-    /// A decision point's answer: DEFER, or a member of the point's closed set; another word is DEFER.
-    fn decided(
-        &self,
-        point: Point,
-        call: impl FnOnce(&dyn Plug) -> Hook<Alternative>,
-    ) -> (Answer<Alternative>, bool) {
-        let (answer, broke) = self.ask(call, || Ok(Answer::Defer));
-        match answer {
-            Answer::Is(word)
-                if alternatives(point).is_some_and(|accepted| accepted.contains(&word)) =>
-            {
-                (Answer::Is(word), broke)
-            }
-            _ => (Answer::Defer, broke),
         }
     }
 
@@ -340,231 +305,9 @@ impl Guarded {
         }
     }
 
-    /// P3.
-    pub fn gate(&self, name: &str, record: &Value, facts: &Value) -> Answer<Alternative> {
-        if let Some(row) = RecordRef::from_value(record)
-            && let Some(gates) = GateQuestion::read_gates(facts)
-        {
-            return self
-                .gate_question(GateQuestion::new(name, row, &gates))
-                .map(Into::into);
-        }
-        self.decided(Point::Gates, |plug| plug.gate(name, record, facts))
-            .0
-    }
-
-    /// P4: words, or DEFER.
-    pub fn text(&self, record: &Value, text: &Str) -> Answer<Str> {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self.text_question(TextQuestion::new(row, text));
-        }
-        self.ask(|plug| plug.text(record, text), || NULL.text(record, text))
-            .0
-    }
-
-    /// P5: core's backend, or the channel the plug named.
-    pub fn sender(&self, record: &Value) -> Sender {
-        let answer = match RecordRef::from_value(record) {
-            Some(row) => self.ask(
-                |plug| plug.sender_question(row.into()),
-                || Ok(Answer::Defer),
-            ),
-            None => self.ask(|plug| plug.sender(record), || NULL.sender(record)),
-        };
-        match answer.0 {
-            Answer::Defer => Sender::Backend,
-            Answer::Is(channel) => {
-                let concurrent = catch_unwind(AssertUnwindSafe(|| channel.pools()))
-                    .is_ok_and(|pools| pools == Ok(true));
-                Sender::Channel {
-                    channel,
-                    concurrent,
-                }
-            }
-        }
-    }
-
-    /// P6.
-    pub fn outcome(&self, record: &Value, outcome: &str) -> Answer<Alternative> {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self
-                .outcome_question(OutcomeQuestion::new(row, outcome))
-                .map(Into::into);
-        }
-        self.decided(Point::Outcome, |plug| plug.outcome(record, outcome))
-            .0
-    }
-
-    /// P7.
-    pub fn schedule(&self, record: &Value, due: &Value) -> Answer<Alternative> {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self
-                .schedule_question(ScheduleQuestion::from_due(row, due))
-                .map(Into::into);
-        }
-        self.decided(Point::Schedule, |plug| plug.schedule(record, due))
-            .0
-    }
-
-    /// P8: the errand the plug answered, or DEFER.
-    pub fn tick(&self, view: &dyn View) -> Answer<Box<dyn Errand>> {
-        self.tick_question(view.into())
-    }
-
-    /// P22: the errand the plug answered while recovery is paused, or DEFER.
-    pub fn resident(&self, view: &dyn View) -> Answer<Box<dyn Errand>> {
-        self.resident_question(view.into())
-    }
-
-    /// P9: a route to start the watcher outside Codex's job, or DEFER.
-    pub fn start_route(&self, request: &Value) -> Answer<Box<dyn StartRoute>> {
-        self.start_request(request.into())
-    }
-
-    /// P10: fields for one surface, or DEFER.
-    pub fn surface(&self, name: Surface, facts: &Value) -> Answer<Value> {
-        self.surface_question(SurfaceFacts::new(name, facts))
-            .map(Into::into)
-    }
-
-    /// P11 as the claim asks it: the answer, and whether this very call raised.
-    pub fn claim_ledger_checked(
-        &self,
-        connection: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> (Answer<Alternative>, bool) {
-        if let Some(record) = RecordRef::from_value(record) {
-            let (answer, broke) =
-                self.claim_question_checked(ClaimQuestion::new(connection, record, now, carried));
-            return (answer.map(Into::into), broke);
-        }
-        self.decided(Point::ClaimLedger, |plug| {
-            plug.claim_ledger(connection, record, now, carried)
-        })
-    }
-
-    pub fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> Answer<Alternative> {
-        self.claim_ledger_checked(connection, record, now, carried)
-            .0
-    }
-
-    /// P12: how many sends may wait for their receipts at once.
-    pub fn partition(&self, records: &[Value]) -> i64 {
-        if self.is_null() {
-            return 1;
-        }
-        if let Some(rows) = PartitionQuestion::read_records(records) {
-            return self.partition_question(PartitionQuestion::new(&rows));
-        }
-        // Scripted lists with non-objects still reach their provider intact.
-        match self
-            .ask(|plug| plug.partition(records), || NULL.partition(records))
-            .0
-        {
-            Answer::Is(found) => hands::workers(Some(&found)),
-            Answer::Defer => hands::workers(None),
-        }
-    }
-
-    /// P13.
-    pub fn supervise(&self, facts: &Value) -> Answer<Alternative> {
-        self.supervision_question(facts.into()).map(Into::into)
-    }
-
-    /// P21: `{"tasks", "threads"}` or None - NULL's, a plug that does not want P21 now, a hook that raised, and any
-    /// answer not exactly that shape.
-    pub fn power(&self, facts: &Value) -> Option<Value> {
-        self.power_question(facts.into())
-            .map(PowerAnswer::into_value)
-    }
-
-    /// P14. Its answer is not read.
-    pub fn moved(&self, record: &Value, state: &str) {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self.movement(Movement::new(row, state));
-        }
-        let _ = self.ask(
-            |plug| plug.moved(record, state),
-            || NULL.moved(record, state),
-        );
-    }
-
-    /// P15.
-    pub fn delivery(&self, record: &Value) -> Answer<Alternative> {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self.delivery_question(row.into()).map(Into::into);
-        }
-        self.decided(Point::Delivery, |plug| plug.delivery(record))
-            .0
-    }
-
-    /// P16: the route the plug names, a queued answer, or DEFER (core's own wait).
-    pub fn unloaded(&self, record: &Value) -> UnloadedAnswer {
-        if let Some(row) = RecordRef::from_value(record) {
-            return self.unloaded_question(row.into()).into();
-        }
-        let raw = self
-            .ask(|plug| plug.unloaded(record), || NULL.unloaded(record))
-            .0;
-        Self::route_answer(raw.checked(|answer| answer.try_into().ok())).into()
-    }
-
-    /// P23 (v0.6.27 beta): asked only while the plug wants it (the P20/P21 pattern), so NULL - the standard edition - is
-    /// never asked and answers DEFER; an answer outside P23's set, a hook that raised or panicked, is DEFER.
-    pub fn verify(&self, record: &Value) -> Answer<Alternative> {
-        if !self.wants(Point::Verify) {
-            return Answer::Defer;
-        }
-        if let Some(q) = VerifyQuestion::from_told(record) {
-            return self.verify_wanted(q).map(Into::into);
-        }
-        self.decided(Point::Verify, |plug| plug.verify(record)).0
-    }
-
-    /// P17.
-    pub fn admission(&self, failure: &Value) -> Answer<Alternative> {
-        if let Some(row) = RecordRef::from_value(failure) {
-            return self.admission_question(row.into()).map(Into::into);
-        }
-        self.decided(Point::Admission, |plug| plug.admission(failure))
-            .0
-    }
-
-    /// P19: the plug's Widening words, sorted; none for anything else.
-    pub fn eligibility(&self) -> Vec<String> {
-        self.widenings()
-            .into_iter()
-            .map(|word| word.as_str().to_owned())
-            .collect()
-    }
-
-    /// P18: the plug's SessionKind words, sorted; none otherwise.
-    pub fn sessions(&self) -> Vec<String> {
-        self.session_kinds()
-            .into_iter()
-            .map(|word| word.as_str().to_owned())
-            .collect()
-    }
-
     /// Plug.wants, true only if it says true: NULL and a failure want nothing.
     pub fn wants(&self, point: Point) -> bool {
         self.quietly(|plug| plug.wants(point), false)
-    }
-
-    pub fn start_held(&self) -> Value {
-        self.quietly(|plug| plug.start_held(), Null)
-    }
-
-    pub fn supervise_held(&self) -> Value {
-        self.quietly(|plug| plug.supervise_held(), Null)
     }
 
     /// `plug.served_elsewhere`, read as `runtime/app.py` reads it (the plug's own property, not through `consult`):

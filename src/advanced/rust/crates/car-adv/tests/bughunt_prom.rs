@@ -100,11 +100,13 @@ fn while_quiet_hours_wait_no_other_gate_is_evaluated_as_a8_says() {
 
 #[test]
 fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
-    use car_policy::plug::Answer;
     use car_adv::engine::supervise::{Bound, Direct};
     use car_adv::engine::updatecheck::{CAPABILITY, IdleUpdateCheck, script_of};
     use car_adv_store::state::scoped::Scoped;
-    use car_policy::plug::{ReadFailed, View};
+    use car_machine::domain::record::Record;
+    use car_machine::domain::states::RecordState;
+    use car_policy::plug::Answer;
+    use car_policy::plug::{Read, View};
     use std::sync::atomic::{AtomicI64, Ordering};
 
     struct Enabled(AdvancedState);
@@ -121,7 +123,7 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
     }
     struct Idle;
     impl View for Idle {
-        fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+        fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
             Ok(vec![])
         }
     }

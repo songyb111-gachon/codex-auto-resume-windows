@@ -1,10 +1,12 @@
 //! The advanced runtime as the courier's parts ask it ([`Runtime`]): the runtime itself, and the shared one the plug holds.
 
+use car_adv_machine::raised::RuntimeResult;
 use car_config::Paths;
 
 use crate::arming::States;
 use crate::courier::main::Runtime;
 use crate::registry::Registry;
+use crate::seam::Unavailable;
 use crate::state::AdvancedState;
 use crate::vocabulary::OffReason;
 
@@ -26,7 +28,7 @@ impl Runtime for crate::runtime::Runtime {
     }
 
     fn states(&self) -> Result<States, ()> {
-        Ok(crate::runtime::Runtime::states(self, true, &[]))
+        crate::runtime::Runtime::states(self, true, &[]).map_err(|_| ())
     }
 
     fn unreadable(&self) -> bool {
@@ -34,8 +36,13 @@ impl Runtime for crate::runtime::Runtime {
     }
 
     fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, ()> {
-        self.arming().trip(capability, reason).map_err(|_| ())
+        turned(self.arming().trip(capability, reason))
     }
+}
+
+/// Whether it was turned off, or that the state could not say.
+fn turned(tripped: RuntimeResult<Result<bool, Unavailable>>) -> Result<bool, ()> {
+    tripped.map_err(|_| ())?.map_err(|_| ())
 }
 
 /// The runtime as the plug holds it (`runtime::Shared`), seen as the courier's [`Runtime`]: state has its own connection lock.
@@ -83,7 +90,8 @@ impl Runtime for SharedAdapter {
 
     fn states(&self) -> Result<States, ()> {
         self.shared
-            .enter(|runtime| Ok(crate::runtime::Runtime::states(runtime, true, &[])))
+            .enter(|runtime| crate::runtime::Runtime::states(runtime, true, &[]))
+            .map_err(|_| ())
     }
 
     fn unreadable(&self) -> bool {
@@ -92,6 +100,6 @@ impl Runtime for SharedAdapter {
 
     fn trip(&self, capability: &str, reason: OffReason) -> Result<bool, ()> {
         self.shared
-            .enter(|runtime| runtime.arming().trip(capability, reason).map_err(|_| ()))
+            .enter(|runtime| turned(runtime.arming().trip(capability, reason)))
     }
 }

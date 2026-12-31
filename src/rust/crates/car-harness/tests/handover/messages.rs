@@ -3,10 +3,13 @@ use super::*;
 use std::time::{Duration, Instant};
 
 impl car_policy::plug::Plug for OneMessage {
-    fn delivery(&self, _: &Value) -> car_policy::plug::Hook<car_policy::plug::Alternative> {
-        use car_policy::plug::{Alternative, Answer};
+    fn delivery_question(
+        &self,
+        _: car_policy::plug::DeliveryQuestion<'_>,
+    ) -> car_policy::plug::Hook<car_policy::plug::DeliveryDecision> {
+        use car_policy::plug::{Answer, DeliveryDecision};
         Ok(if self.0.lock().unwrap().marker_free {
-            Answer::Is(Alternative::ClientId)
+            Answer::Is(DeliveryDecision::ClientId)
         } else {
             Answer::Defer
         })
@@ -22,17 +25,23 @@ impl car_policy::plug::Plug for OneMessage {
                 | car_policy::plug::Point::Delivery
         ))
     }
-    fn records(&self, view: &dyn car_policy::plug::View) -> car_policy::plug::Hook<Vec<Value>> {
+    fn record_candidates(
+        &self,
+        q: car_policy::plug::RecordQuery<'_>,
+    ) -> car_policy::plug::Hook<car_policy::plug::RecordCandidates> {
+        use car_policy::plug::{Answer, RecordCandidates};
         let one = self.0.lock().unwrap();
         let ended = ["handed_over", "delivered", "unproven"];
         if one.thread.is_empty()
             || one.told.iter().any(|each| ended.contains(&each.as_str()))
             || (one.told.last().is_some_and(|s| s == "withdrawn") && one.sent.is_some())
         {
-            return Ok(car_policy::plug::Answer::Is(Vec::new()));
+            return Ok(Answer::Is(RecordCandidates::new(Vec::new())));
         }
         let (state, words, at, queue) = match &one.sent {
-            None if view.watch_only() => return Ok(car_policy::plug::Answer::Is(Vec::new())),
+            None if q.view.watch_only() => {
+                return Ok(Answer::Is(RecordCandidates::new(Vec::new())));
+            }
             None => (
                 "waiting",
                 "Go on with the list".into(),
@@ -42,7 +51,7 @@ impl car_policy::plug::Plug for OneMessage {
             Some((queue, at)) => ("in_flight", Value::Null, Value::Float(*at), queue.clone()),
         };
         let marker = car_machine::domain::ids::short_marker(MESSAGE);
-        Ok(car_policy::plug::Answer::Is(vec![Value::Object(
+        let row = Value::Object(
             [
                 ("record_id", MESSAGE.into()),
                 ("thread_id", one.thread.as_str().into()),
@@ -58,17 +67,17 @@ impl car_policy::plug::Plug for OneMessage {
             .into_iter()
             .map(|(name, value): (&str, Value)| (name.into(), value))
             .collect(),
-        )]))
+        );
+        Ok(Answer::Is(RecordCandidates::new(vec![row])))
     }
     fn resumes_after_pause(&self, _: &str) -> Result<bool, car_policy::plug::HookFailed> {
         let one = self.0.lock().unwrap();
         Ok(!one.forgot_words && !one.withdraw)
     }
-    fn moved(&self, record: &Value, state: &str) -> car_policy::plug::Hook<()> {
+    fn movement(&self, q: car_policy::plug::Movement<'_>) -> car_policy::plug::Hook<()> {
+        let (row, state) = (q.record.to_row(), q.state.as_str());
         let mut one = self.0.lock().unwrap();
-        if let Value::Object(row) = record
-            && row.get("record_id") == Some(&Value::from(MESSAGE))
-        {
+        if row.get("record_id") == Some(&Value::from(MESSAGE)) {
             if state == "sent" {
                 one.sent = Some((row["queue_id"].clone(), BASE + 1.0));
             }

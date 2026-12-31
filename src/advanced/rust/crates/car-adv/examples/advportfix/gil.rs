@@ -19,8 +19,11 @@ use car_adv_policy::registry;
 use car_adv_policy::registry::CapabilityDef;
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Answer, Ledger, Plug, Point, Surface};
+use car_policy::plug::{
+    Alternative, Answer, ClaimQuestion, Ledger, Plug, Point, Surface, SurfaceFacts,
+};
 
 pub const NOW: f64 = 1_800_000_000.0;
 const KEY: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -155,8 +158,8 @@ fn ceiling(hourly: i64, generation: &Value) -> Value {
     ])
 }
 
-fn said<T: Into<Value>>(answer: Result<Answer<T>, car_policy::plug::HookFailed>) -> Value {
-    match answer {
+fn asked(plug: &AdvancedPlug, facts: &Value) -> Value {
+    match plug.surface_question(SurfaceFacts::new(Surface::Bridge, facts)) {
         Ok(Answer::Is(found)) => found.into(),
         Ok(Answer::Defer) => "DEFER".into(),
         Err(_) => "raised".into(),
@@ -174,7 +177,7 @@ pub fn run(home: &Path) -> Value {
             .unwrap_or(Value::Null)
     };
     let first = generation(&plug);
-    let made = said(plug.surface(Surface::Bridge, &ceiling(5, &first)));
+    let made = asked(&plug, &ceiling(5, &first));
     let core = rusqlite::Connection::open(home.join("core.sqlite")).expect("core's connection");
     core.busy_timeout(Duration::from_secs(10))
         .expect("core's timeout");
@@ -186,7 +189,7 @@ pub fn run(home: &Path) -> Value {
     let next = generation(&plug);
     let writer = {
         let plug = Arc::clone(&plug);
-        std::thread::spawn(move || said(plug.surface(Surface::Bridge, &ceiling(4, &next))))
+        std::thread::spawn(move || asked(&plug, &ceiling(4, &next)))
     };
     std::thread::sleep(Duration::from_millis(300));
     let record = object([
@@ -196,8 +199,10 @@ pub fn run(home: &Path) -> Value {
         ("category", "usage_limit".into()),
     ]);
     let started = Instant::now();
-    let claimed = match plug.claim_ledger(&mut CoreLedger(&core), &record, NOW, &[]) {
-        Ok(Answer::Is(word)) => Value::from(word.as_str()),
+    let mut ledger = CoreLedger(&core);
+    let record = RecordRef::from_value(&record).expect("a record");
+    let claimed = match plug.claim_question(ClaimQuestion::new(&mut ledger, record, NOW, &[])) {
+        Ok(Answer::Is(word)) => Value::from(Alternative::from(word).as_str()),
         Ok(Answer::Defer) => "DEFER".into(),
         Err(_) => "raised".into(),
     };

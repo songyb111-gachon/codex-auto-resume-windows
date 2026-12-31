@@ -1,6 +1,6 @@
 //! The public vocabulary and the ordered, borrowed arguments at the overlap.
 use car_machine::domain::record::{Field, NumberRef, RecordRef};
-use car_machine::json::{self, Value};
+use car_machine::json::{self, Str, Value};
 use car_policy::classify::gates::Vector;
 use car_policy::plug::*;
 
@@ -158,15 +158,9 @@ fn checked_values_convert_both_ways() {
     assert_eq!(widening_values(&widenings(&words)), words);
     assert!(widenings(&["every_desktop".into(), value("false")]).is_empty());
     for &word in Alternative::ALL.iter().chain(Alternative::BETA) {
-        let answer = answers::Unloaded::try_from(Unloaded::Queued(word));
-        if QUEUED.contains(&word) {
-            assert!(matches!(Unloaded::from(answer.unwrap()), Unloaded::Queued(q) if q==word));
-        } else {
-            assert!(matches!(answer,Err(q) if q==word));
-        }
-    }
-    for raw in [Value::from("first"), Value::Null] {
-        assert_eq!(held_value(held_reason(raw.clone())), raw);
+        let queued = QueuedRoute::try_from(word);
+        assert_eq!(queued.is_ok(), QUEUED.contains(&word));
+        assert_eq!(queued.map_or_else(|word| word, Alternative::from), word);
     }
 }
 
@@ -175,18 +169,18 @@ fn first_held_reason_and_fresh_reads() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     struct Reasons(AtomicUsize);
     impl Plug for Reasons {
-        fn start_held(&self) -> Result<Value, HookFailed> {
+        fn read_start_held(&self) -> Result<Option<Str>, HookFailed> {
             let reasons = ["first", "second", "third"];
-            Ok(reasons[self.0.fetch_add(1, Ordering::Relaxed)].into())
+            Ok(Some(reasons[self.0.fetch_add(1, Ordering::Relaxed)].into()))
         }
-        fn supervise_held(&self) -> Result<Value, HookFailed> {
-            Ok("supervision".into())
+        fn read_supervise_held(&self) -> Result<Option<Str>, HookFailed> {
+            Ok(Some("supervision".into()))
         }
     }
     let g = Guarded::new(Box::new(Reasons(AtomicUsize::new(0))));
     assert_eq!(g.read_start_held(), Some("first".into()));
     assert_eq!(g.read_supervise_held(), Some("supervision".into()));
     assert_eq!(g.read_start_held(), Some("second".into()));
-    assert_eq!(g.start_held(), Value::from("third"));
+    assert_eq!(g.read_start_held(), Some("third".into()));
     assert_eq!(g.failures(), 0);
 }

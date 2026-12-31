@@ -1,8 +1,9 @@
 //! The edition's plug and its route, as the same script.
+use crate::byvalue::{Values, queued};
 use crate::world::{Reply, Script, array, fields, said, shown};
 use car_machine::json::{Str, Value, Value::Null};
 use car_policy::plug::{
-    Alternative, Answer, Channel, Edition, Hook, HookFailed, Plug, Point, Still, Unloaded, View,
+    Alternative, Answer, Channel, Edition, Hook, HookFailed, Point, Still, Unloaded, View,
 };
 
 struct Resumed(Script);
@@ -68,7 +69,7 @@ impl Script {
     }
 }
 
-impl Plug for Script {
+impl Values for Script {
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         Ok(match point {
             Point::Resident => false,
@@ -145,7 +146,7 @@ impl Plug for Script {
             Answer::Is(Alternative::Hold) => {
                 Answer::Is(Unloaded::Route(Box::new(Resumed(self.clone()))))
             }
-            Answer::Is(word) => Answer::Is(Unloaded::Queued(word)),
+            Answer::Is(word) => queued(word),
         })
     }
 }

@@ -37,7 +37,10 @@ use std::path::Path;
 use std::rc::Rc;
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
+use car_policy::plug::{
+    Alternative, Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, HookFailed, Ledger, Plug,
+    Point,
+};
 use car_store::{LegacyStore, Options, Store};
 
 use crate::facade::store::Call;
@@ -394,33 +397,24 @@ fn ask_serving(
 struct LedgerAsk(i64);
 
 impl Plug for LedgerAsk {
-    fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> Hook<Alternative> {
-        let carried = carried
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+        let carried = q
+            .carried
             .iter()
             .map(|point| Value::from(point.as_str()))
             .collect();
         let args = vec![
             Value::from(self.0),
-            record.clone(),
-            Value::Float(now),
+            q.record.as_value().clone(),
+            Value::Float(q.now),
             Value::Array(carried),
         ];
         let found = ask_serving("coreproxy.claim_ledger", args, |message| {
             (call_of(message) == Some("coreproxy.store.ledger_execute"))
-                .then(|| ledger_execute(connection, message))
+                .then(|| ledger_execute(q.connection, message))
         })?;
-        Ok(
-            match car_store::value::text(&found).and_then(Alternative::parse) {
-                Some(word) => Answer::Is(word),
-                None => Answer::Defer,
-            },
-        )
+        let word = car_store::value::text(&found).and_then(Alternative::parse);
+        Ok(word.map_or(Answer::Defer, Answer::Is).decision())
     }
 }
 
@@ -442,7 +436,7 @@ fn ledger_execute(connection: &mut dyn Ledger, request: &Map) -> Value {
     match connection.execute(statement, &parameters) {
         Ok(rows) => Value::Array(rows.into_iter().map(Value::Array).collect()),
         Err(failed) => crate::object([
-            ("raised", Value::from(failed.0)),
+            ("raised", Value::from(failed.class())),
             ("message", Value::from("")),
         ]),
     }

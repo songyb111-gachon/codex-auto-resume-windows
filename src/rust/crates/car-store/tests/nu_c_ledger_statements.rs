@@ -8,7 +8,7 @@
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Plug};
 use car_store::Store;
 use car_store::session::Links;
 
@@ -33,19 +33,14 @@ struct Runs {
 }
 
 impl Plug for Runs {
-    fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        _record: &Value,
-        _now: f64,
-        _carried: &[Point],
-    ) -> Hook<Alternative> {
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+        let connection = q.connection;
         let mut seen = self.seen.lock().expect("the log");
         for statement in &self.statements {
             seen.push(
                 connection
                     .execute(statement, &[])
-                    .map_err(|failed| failed.0),
+                    .map_err(|failed| failed.class()),
             );
         }
         Ok(Answer::Defer)

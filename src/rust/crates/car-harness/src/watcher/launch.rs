@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use car_machine::json::{Map, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Plug};
+use car_machine::json::{Map, Str, Value};
+use car_policy::plug::{
+    Alternative, Answer, Guarded, Hook, HookFailed, Plug, SupervisionDecision, SupervisionFacts,
+};
 use car_watcher::launcher::{Child, LauncherWorld};
 
 use super::{AsStr, Calls, call, field, list};
@@ -24,11 +26,11 @@ struct ScriptPlug {
 }
 
 impl Plug for ScriptPlug {
-    fn supervise(&self, facts: &Value) -> Hook<Alternative> {
+    fn supervision_question(&self, q: SupervisionFacts<'_>) -> Hook<SupervisionDecision> {
         self.asked
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(facts.clone());
+            .push(q.fields.clone());
         let mut answers = self
             .answers
             .lock()
@@ -46,13 +48,13 @@ impl Plug for ScriptPlug {
             "raise" => Err(HookFailed),
             "defer" => Ok(Answer::Defer),
             other => match Alternative::ALL.iter().find(|each| each.as_str() == other) {
-                Some(found) => Ok(Answer::Is(*found)),
+                Some(found) => Ok(Answer::Is(*found).decision()),
                 None => Ok(Answer::Defer),
             },
         }
     }
-    fn supervise_held(&self) -> Result<Value, HookFailed> {
-        Ok(self.held.clone())
+    fn read_supervise_held(&self) -> Result<Option<Str>, HookFailed> {
+        Ok(self.held.clone().into_text().ok())
     }
 }
 
@@ -138,18 +140,16 @@ impl LauncherWorld for LaunchWorld {
     }
     fn supervise(&mut self, _home: &Path, facts: &Value) -> Option<String> {
         let plug = self.plug.as_ref()?;
-        match plug.supervise(facts) {
-            Answer::Is(word) => Some(word.as_str().to_owned()),
+        match plug.supervision_question(facts.into()) {
+            Answer::Is(word) => Some(Alternative::from(word).as_str().to_owned()),
             Answer::Defer => None,
         }
     }
     fn plug_is_null(&mut self, _home: &Path) -> bool {
         self.plug.as_ref().is_none_or(Guarded::is_null)
     }
-    fn supervise_held(&mut self, _home: &Path) -> Value {
-        self.plug
-            .as_ref()
-            .map_or(Value::Null, Guarded::supervise_held)
+    fn supervise_held(&mut self, _home: &Path) -> Option<Str> {
+        self.plug.as_ref().and_then(Guarded::read_supervise_held)
     }
     fn ended_cleanly(&mut self, _home: &Path) -> Option<bool> {
         None

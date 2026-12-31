@@ -9,7 +9,7 @@ use car_machine::lax::Lax;
 use car_machine::pyval;
 
 use car_machine::vocab_gen::domain_vocabulary::WatcherEnd;
-use car_policy::plug::{Answer, Surface, edition};
+use car_policy::plug::{Answer, Surface, SurfaceFacts, edition};
 use car_policy::settings::{homes, managed, poweraction, selfcheck};
 use car_store::Store;
 use car_store::value::number;
@@ -507,7 +507,8 @@ impl Control {
 
     pub(crate) fn render_status(&self, observed: Observed) -> Res<Value> {
         let mut facts = observed.into_value();
-        if let Answer::Is(added) = self.plug().surface(Surface::Status, &facts)
+        let asked = SurfaceFacts::new(Surface::Status, &facts);
+        if let Answer::Is(added) = self.plug().surface_question(asked)
             && let Value::Object(status) = &mut facts
         {
             // The last usage reading is the newest of the watcher's and the meter's, the one every surface says. Only a
@@ -516,6 +517,7 @@ impl Control {
                 Some(Value::Object(fields)) => fields.get("usage").cloned().unwrap_or(Value::Null),
                 _ => Value::Null,
             };
+            let added = Value::from(added);
             let made = car_machine::domain::usage::newest_made(&reading, &added)?;
             status.insert(Str::from(car_policy::plug::EXTRA), added);
             if let Some(newest) = made

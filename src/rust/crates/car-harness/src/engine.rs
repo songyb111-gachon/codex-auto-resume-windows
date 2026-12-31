@@ -25,6 +25,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::byvalue::Loose;
 use car_engine::{Backend, Claim, Engine, Given, LaunchGuard};
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
 use car_machine::pyval::Py;
@@ -273,7 +274,7 @@ fn open(request: &Map) -> Result<Session, String> {
         home_lock: Some(Box::new(move || Ok(home_lock))),
         engine_state: Some(Box::new(move || Ok(engine_state.clone()))),
         plug: Arc::new(if matches!(request.get("plug"), Some(Value::Bool(true))) {
-            Guarded::new(Box::new(crate::plugscript::Scripted::asking()))
+            Guarded::new(Box::new(Loose(crate::plugscript::Scripted::asking())))
         } else {
             Guarded::null()
         }),

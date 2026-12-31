@@ -21,8 +21,10 @@ use car_adv::capabilities::{Raised, Reply};
 use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
 use car_adv::engine::updatecheck::{self, IdleUpdateCheck};
 use car_adv::engine::wake::{Timer, WakeForReset};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Answer, Errand, HookFailed, ReadFailed, View};
+use car_policy::plug::{Answer, Errand, HookFailed, Read, SessionSettings, View};
 
 use common::{Case, Script, lock};
 
@@ -59,12 +61,11 @@ fn case(home: &std::path::Path, capability: &str, armed: &[&str], setup: &str) -
 struct Quiet;
 
 impl View for Quiet {
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        let mut settings = Map::new();
-        settings.insert("enabled".into(), Value::Bool(true));
-        Ok(Value::Object(settings))
+    fn read_settings(&self) -> Read<SessionSettings> {
+        let settings = Map::from([("enabled".into(), Value::Bool(true))]);
+        Ok(SessionSettings::from_value(Value::Object(settings)))
     }
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
         Ok(Vec::new())
     }
 }

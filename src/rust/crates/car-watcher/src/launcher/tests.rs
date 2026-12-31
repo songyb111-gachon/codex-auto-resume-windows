@@ -87,8 +87,8 @@ impl LauncherWorld for Stopped {
     fn plug_is_null(&mut self, _home: &Path) -> bool {
         true
     }
-    fn supervise_held(&mut self, _home: &Path) -> Value {
-        Value::Null
+    fn supervise_held(&mut self, _home: &Path) -> Option<Str> {
+        None
     }
     fn ended_cleanly(&mut self, _home: &Path) -> Option<bool> {
         None

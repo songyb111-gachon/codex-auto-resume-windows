@@ -109,7 +109,8 @@ fn alternating(home: &Home, order: Order) -> AdvancedPlug {
     }))
 }
 fn answer(plug: &AdvancedPlug) -> bool {
-    matches!(plug.tick(&NoView).unwrap(), Answer::Is(_))
+    let view: &dyn View = &NoView;
+    matches!(plug.tick_question(view.into()).unwrap(), Answer::Is(_))
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! The state as the icon's snapshot reads it.
 
 use super::*;
+use car_policy::plug::{Surface, SurfaceFacts};
 
 /// car-store's `Store` as the icon's snapshot reads it (`ui/tray/model.py`'s `store`).
 pub(super) struct StoreTray<'a>(pub(super) &'a Store);
@@ -115,10 +116,11 @@ impl App {
             .to_value();
             let mut snapshot = snapshot.into_object().unwrap_or_default();
             // P10: what the edition's plug adds to what the icon draws from, under its one key.
-            let added = self.plug.surface(
-                car_policy::plug::Surface::Tray,
-                &Value::Object(snapshot.clone()),
-            );
+            let facts = Value::Object(snapshot.clone());
+            let added = self
+                .plug
+                .surface_question(SurfaceFacts::new(Surface::Tray, &facts))
+                .map(Value::from);
             if let car_policy::plug::Answer::Is(found) = &added {
                 snapshot.insert(car_policy::plug::EXTRA.into(), found.clone());
             }

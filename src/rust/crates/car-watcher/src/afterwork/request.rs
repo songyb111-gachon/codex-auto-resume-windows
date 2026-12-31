@@ -64,7 +64,10 @@ impl PowerControl for car_control::Control {
         Ok(car_control::Control::power_show(self, nonce, shown, None))
     }
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>> {
-        Ok(self.plug().power(facts))
+        Ok(self
+            .plug()
+            .power_question(facts.into())
+            .map(PowerAnswer::into_value))
     }
     fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
         self.plug().recoveries()

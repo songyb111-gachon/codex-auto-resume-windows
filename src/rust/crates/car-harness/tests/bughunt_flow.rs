@@ -316,7 +316,10 @@ struct SlowChannel {
 }
 
 impl car_policy::plug::Plug for SlowChannel {
-    fn sender(&self, _: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+    fn sender_question(
+        &self,
+        _: car_policy::plug::SenderQuestion<'_>,
+    ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
         Ok(car_policy::plug::Answer::Is(Box::new(SlowChannel {
             clock: self.clock.clone(),
             opening: self.opening,

@@ -6,8 +6,11 @@ use std::sync::Arc;
 use car_adv::capabilities::anycode::spoken;
 use car_adv::capabilities::{Code, Raised, Said};
 use car_adv::engine::wake::{Timer, WakeForReset};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, ReadFailed, View};
+use car_machine::lax::{Fault, FaultKind};
+use car_policy::plug::{Errand, Read, SessionSettings, View};
 
 use crate::common::{Case, Log, Script, error, f64_of, get, list, object, said, text};
 
@@ -69,21 +72,24 @@ impl StandView {
 }
 
 impl View for StandView {
-    fn settings(&self) -> Result<Value, ReadFailed> {
+    fn read_settings(&self) -> Read<SessionSettings> {
         let mut default = Map::new();
         default.insert("enabled".into(), Value::Bool(true));
         self.0
             .answer("settings", Value::Object(default), vec![])
-            .map_err(|raised| ReadFailed(static_class(&raised.class)))
+            .map(SessionSettings::from_value)
+            .map_err(|raised| Fault::from_class(static_class(&raised.class)))
     }
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        match self
-            .0
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
+        self.0
             .answer("records_in", Value::Array(Vec::new()), vec![])
-        {
-            Ok(value) => Ok(value.into_array().unwrap_or_default()),
-            Err(raised) => Err(ReadFailed(static_class(&raised.class))),
-        }
+            .map_err(|raised| Fault::from_class(static_class(&raised.class)))?
+            .into_array()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|row| row.into_object().map(Record::from_row))
+            .collect::<Result<_, _>>()
+            .map_err(|_| Fault::new(FaultKind::WrongKind, ""))
     }
 }
 

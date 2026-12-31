@@ -9,7 +9,7 @@
 use std::time::Instant;
 
 use car_machine::domain::newtypes::InterruptionId;
-use car_machine::domain::record::{ColumnsRef, Field, NumberRef, Timestamp};
+use car_machine::domain::record::{ColumnsRef, Field, NumberRef, Record, Timestamp};
 use car_machine::domain::states::{RecordState, may_be_queued, still_followed};
 use car_machine::json::{Map, NULL, Str, Value};
 use car_machine::lax::{Fault, FaultKind};
@@ -18,7 +18,7 @@ use car_machine::vocab_beta::{stored_withdrawal, undetermined_wait};
 use car_machine::vocab_gen::domain_public::{RELEASABLE_WITHDRAWALS, SUPERSEDE_WITHDRAWALS};
 use car_policy::classify::gates::was_resent;
 use car_policy::classify::value::{get, text};
-use car_policy::plug::{Alternative, Answer, Guarded};
+use car_policy::plug::{Answer, Guarded, VerifyDecision, VerifyQuestion};
 
 use crate::{Correlate, Host, Row, Withdrawn};
 
@@ -35,16 +35,15 @@ const WATCHED_STATES: &[RecordState] = &[
 pub use car_machine::vocab_beta::CHANNEL_NOT_TAKEN;
 
 /// `channel_reason(row, now)` as car-engine answers it (v0.6.27 beta, P23): [`CHANNEL_NOT_TAKEN`] where the plug that
-/// wants P23 answers NOT_CONFIRMED for `row` (handed with `now`, core's clock, added), else None. NULL is never asked.
+/// wants P23 answers NOT_CONFIRMED for `row` (handed with `now`, core's clock), else None. NULL is never asked.
 pub fn channel_reason_of(plug: &Guarded, row: &Row, now: f64) -> Option<String> {
     if plug.is_null() {
         return None;
     }
-    let mut told = row.clone();
-    told.insert(Str::lit("now"), Value::Float(now));
+    let record = Record::from_row(row.clone());
     matches!(
-        plug.verify(&Value::Object(told)),
-        Answer::Is(Alternative::NotConfirmed)
+        plug.verify_question(VerifyQuestion::new(record.as_ref(), now)),
+        Answer::Is(VerifyDecision::NotConfirmed)
     )
     .then(|| CHANNEL_NOT_TAKEN.to_owned())
 }

@@ -16,6 +16,12 @@ impl Failure {
     }
 }
 
+impl From<car_adv_machine::raised::RuntimeFault> for Failure {
+    fn from(fault: car_adv_machine::raised::RuntimeFault) -> Failure {
+        Failure::new(fault.class)
+    }
+}
+
 pub type Out = Result<Value, Failure>;
 
 pub fn bad() -> Failure {

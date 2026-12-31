@@ -6,9 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use car_adv_policy::cloud::ID as CLOUD;
 use car_machine::json::Value;
 use car_policy::plug::hands::ERRAND_GUARDS;
-use car_policy::plug::{
-    Answer, Errand, Guards, HookFailed, Point, ResidentQuestion, TickQuestion, View,
-};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, Point, View};
 
 use super::{HookResult, Runtime, Shared, Swept, tended};
 use crate::capabilities::Raised;
@@ -65,7 +63,7 @@ impl Errand for Errands {
                     Ok(Ok(asked)) => asked,
                     _ => {
                         let raised = raised.unwrap_or_else(|| Raised::new("Exception"));
-                        return runtime.try_tripped(definition, None, &raised);
+                        return runtime.tripped(definition, None, &raised);
                     }
                 };
                 let reason = match &asked {
@@ -76,8 +74,8 @@ impl Errand for Errands {
                     _ => None,
                 };
                 if let Some(reason) = reason.filter(|reason| TRIPWIRES.contains(reason)) {
-                    let _ = runtime.arming().try_trip(&definition.id, reason)?;
-                    runtime.try_states(true, &[])?;
+                    let _ = runtime.arming().trip(&definition.id, reason)?;
+                    runtime.states(true, &[])?;
                 }
                 Ok(())
             });
@@ -93,11 +91,6 @@ impl Runtime {
     /// capabilities that answer once a tick, joined into the one errand core runs last (`_Errands`); a watched one's
     /// is only journalled, never run. What a run kind turned off or watched still owes is tended (`TENDED`).
     pub fn tick(&self, view: &dyn View) -> HookResult<Option<Errands>> {
-        self.tick_question(view.into())
-    }
-
-    pub(crate) fn tick_question(&self, q: TickQuestion<'_>) -> HookResult<Option<Errands>> {
-        let view = q.view;
         self.acted.borrow_mut().clear();
         self.pooled.borrow_mut().clear();
         self.texted.borrow_mut().clear();
@@ -105,8 +98,8 @@ impl Runtime {
             return Ok(None);
         }
         self.auto_check();
-        self.arming().try_sweep(&Swept(view))?;
-        let states = self.try_states(true, &[])?;
+        self.arming().sweep(&Swept(view))?;
+        let states = self.states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Tick) {
             let state = states.state_of(&definition.id);
@@ -133,7 +126,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.tick(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };
@@ -183,15 +176,10 @@ impl Runtime {
     /// `resident(view)`: P22 - asked only while recovery is paused: the errands of the capabilities that declare they
     /// send nothing, joined as P8's are; a watched one's journalled, never run.
     pub fn resident(&self, view: &dyn View) -> HookResult<Option<Errands>> {
-        self.resident_question(view.into())
-    }
-
-    pub(crate) fn resident_question(&self, q: ResidentQuestion<'_>) -> HookResult<Option<Errands>> {
-        let view = q.view;
         if self.registry.is_empty() {
             return Ok(None);
         }
-        let states = self.try_states(true, &[])?;
+        let states = self.states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Resident) {
             let state = states.state_of(&definition.id);
@@ -201,7 +189,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.resident(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };

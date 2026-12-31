@@ -14,11 +14,10 @@ use std::sync::{Arc, OnceLock};
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
-    Alternative, Answer, Channel, Edition, Errand, Hook, HookFailed, Ledger, Plug, Point,
-    StartRoute, Surface, Unloaded, View,
+    Answer, Channel, Edition, Errand, Hook, HookFailed, Plug, Point, StartRoute, Unloaded,
 };
 
-use crate::runtime::{Options, Raise, Shared};
+use crate::runtime::{HookResult, Options, Shared};
 
 /// `PLUG_API`: written out rather than read from core - the check is whether this crate was written for the core
 /// beside it, and a number taken from that core would agree with any core at all. 9 (v0.6.27 beta, seat GF1): core asks
@@ -111,7 +110,7 @@ pub struct AdvancedPlug {
     runtime: OnceLock<Arc<Shared>>,
 }
 
-fn failed<T>(result: Result<T, Raise>) -> Result<T, HookFailed> {
+fn failed<T>(result: HookResult<T>) -> Result<T, HookFailed> {
     result.map_err(|_| HookFailed)
 }
 

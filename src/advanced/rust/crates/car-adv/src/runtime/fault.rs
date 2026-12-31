@@ -42,16 +42,6 @@ impl From<Raised> for HookFault {
     }
 }
 
-/// The names the decision points, the claim and the plug still use for a [`HookFault`] and its result.
-pub type Raise = HookFault;
-pub type Py<T> = HookResult<T>;
-
-/// A failure known by its class alone.
-#[allow(non_snake_case)]
-pub fn Raise(class: &'static str) -> HookFault {
-    RuntimeFault::from(Fault::from_class(class)).into()
-}
-
 /// A refusal of the state is nothing here; any failure it does not refuse with goes on.
 pub(crate) fn caught<T>(result: Result<T, StateError>) -> HookResult<Option<T>> {
     match result {

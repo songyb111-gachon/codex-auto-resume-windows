@@ -1,13 +1,13 @@
 use super::*;
-use car_policy::plug::{Alternative, Answer, Hook, Plug, Route, Unloaded};
+use car_policy::plug::{Answer, Hook, Plug, QueuedRoute, Route, Unloaded, UnloadedQuestion};
 use std::sync::atomic::AtomicU64;
 
 #[test]
 fn an_unwritten_session_binding_refunds_the_reservation() {
     struct Session(world::Sim);
     impl Plug for Session {
-        fn unloaded(&self, _: &Value) -> Hook<Unloaded> {
-            Ok(Answer::Is(Unloaded::Queued(Alternative::ToSession)))
+        fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> Hook<Unloaded> {
+            Ok(Answer::Is(Unloaded::Queued(QueuedRoute::ToSession)))
         }
     }
     impl Backend for Session {
@@ -52,9 +52,9 @@ fn an_unwritten_session_binding_refunds_the_reservation() {
 
 struct Opening(bool, Arc<AtomicU64>, world::Clock);
 impl Plug for Opening {
-    fn unloaded(&self, _: &Value) -> Hook<Unloaded> {
+    fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> Hook<Unloaded> {
         Ok(Answer::Is(if self.0 {
-            Unloaded::Queued(Alternative::QueueForOpen)
+            Unloaded::Queued(QueuedRoute::QueueForOpen)
         } else {
             Unloaded::Route(Box::new(Opening(false, self.1.clone(), self.2.clone())))
         }))
@@ -134,9 +134,9 @@ struct Away {
     sent: Arc<AtomicU64>,
 }
 impl Plug for Away {
-    fn unloaded(&self, _: &Value) -> Hook<Unloaded> {
+    fn unloaded_question(&self, _: UnloadedQuestion<'_>) -> Hook<Unloaded> {
         Ok(Answer::Is(if self.queued {
-            Unloaded::Queued(Alternative::QueueForOpen)
+            Unloaded::Queued(QueuedRoute::QueueForOpen)
         } else {
             Unloaded::Route(Box::new(self.clone()))
         }))

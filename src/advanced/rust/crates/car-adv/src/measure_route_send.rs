@@ -40,9 +40,9 @@ impl car_policy::plug::Channel for RouteChannel {
 struct RoutePlug(Shared);
 
 impl car_policy::plug::Plug for RoutePlug {
-    fn sender(
+    fn sender_question(
         &self,
-        _record: &Value,
+        _: car_policy::plug::SenderQuestion<'_>,
     ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
         Ok(car_policy::plug::Answer::Is(Box::new(RouteChannel(
             Arc::clone(&self.0),

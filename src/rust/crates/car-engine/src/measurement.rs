@@ -2,6 +2,7 @@
 //! plug for its sender and hands the words to the channel it names here, beside `dispatch` (dispatch.rs) and
 //! `dispatch_record` (plugrecords.rs), the engine's other dispatch entries.
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Str, Value};
 use car_machine::pyval::Py;
 use car_policy::plug::{Guarded, Sender};
@@ -38,7 +39,8 @@ impl Engine {
         client_id: Option<&str>,
         starting: &mut dyn FnMut(),
     ) -> Option<Value> {
-        let Sender::Channel { channel, .. } = plug.sender(record) else {
+        let record = RecordRef::from_value(record)?;
+        let Sender::Channel { channel, .. } = plug.sender_question(record.into()) else {
             return None;
         };
         starting();

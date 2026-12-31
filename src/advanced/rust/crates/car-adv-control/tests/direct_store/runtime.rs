@@ -110,11 +110,11 @@ impl Context for Room {
     fn now(&self) -> f64 {
         NOW + 1.0
     }
-    fn states(&self, _: bool, _: &[&str]) -> States {
-        States(vec![
+    fn states(&self, _: bool, _: &[&str]) -> car_adv_store::state::Result<States> {
+        Ok(States(vec![
             ("keep_going".into(), ArmingState::Armed),
             ("prompt_queue".into(), ArmingState::Armed),
-        ])
+        ]))
     }
     fn arming(&self) -> Arming<'_> {
         Arming::over(
@@ -143,7 +143,7 @@ impl Context for Room {
             Ok(())
         }
     }
-    fn wants(&self, _: Point) -> bool {
+    fn wants(&self, _: Point) -> car_adv_store::state::Result<bool> {
         unreachable!()
     }
     fn owner(&self) -> Weak<dyn Owner> {

@@ -168,7 +168,7 @@ fn live_runs_and_ended_debts_are_separate_and_only_a_success_wakes() {
             &int(30),
         )
         .unwrap();
-    assert!(surfaces::rows(&r).is_empty());
+    assert!(surfaces::rows(&r).unwrap().is_empty());
     assert_eq!(r.trace(), ["runs_owed", "runs"]);
     r.faults.set("run_stop", true);
     answer(
@@ -195,11 +195,11 @@ fn live_runs_and_ended_debts_are_separate_and_only_a_success_wakes() {
     assert_eq!(wakes.load(Ordering::Relaxed), 1);
     assert!(surfaces::runs(&r).is_empty());
     answer(
-        Value::Object(surfaces::rows(&r)),
+        Value::Object(surfaces::rows(&r).unwrap()),
         r#"{"model_not_restored":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}"#,
     );
     r.faults.set("runs_owed", true);
-    assert!(surfaces::rows(&r).is_empty());
+    assert!(surfaces::rows(&r).unwrap().is_empty());
 }
 
 use car_adv_control::control::prompts;
@@ -234,7 +234,7 @@ const WAITING: &str = r#"{"prompt_id":1,"thread_id":"11111111-1111-4111-8111-111
 #[test]
 fn empty_then_one_request_replayed_then_history_only() {
     let r = Room::new("queue");
-    answer(prompts::view(&r), &queue("", ""));
+    answer(prompts::view(&r).unwrap(), &queue("", ""));
     assert!(prompts::counts(&r).is_empty());
     assert!(!r.store.exists());
     r.trace();
@@ -265,11 +265,11 @@ fn empty_then_one_request_replayed_then_history_only() {
         .replace(r#""finished_at":null"#, r#""finished_at":1800000001.0"#)
         .replace(r#""words":"once""#, r#""words":null"#)
         .replace(r#""completed":false,"images":[]"#, r#""completed":true"#);
-    answer(prompts::view(&r), &queue(&ended, ""));
+    answer(prompts::view(&r).unwrap(), &queue(&ended, ""));
     r.trace();
     r.faults.set("prompts", true);
     answer(
-        prompts::view(&r),
+        prompts::view(&r).unwrap(),
         r#"{"done":false,"refusal":"state_unavailable"}"#,
     );
     assert!(prompts::counts(&r).is_empty());
@@ -374,7 +374,7 @@ fn edits_check_the_revision_under_the_write_lock_and_restore_on_a_failed_release
         r.trace(),
         ["meta", "prompt", "edit_prompt", "placed_prompt", "meta"]
     );
-    answer(prompts::view(&r), &queue(WAITING, ""));
+    answer(prompts::view(&r).unwrap(), &queue(WAITING, ""));
     r.faults.set("placed_prompt", false);
     let updated = WAITING
         .replace("once", "again")
@@ -391,7 +391,7 @@ fn edits_check_the_revision_under_the_write_lock_and_restore_on_a_failed_release
         r#"{"done":false,"refusal":"stale_generation","generation":0}"#,
     );
     answer(
-        prompts::view(&r),
+        prompts::view(&r).unwrap(),
         &queue(&updated.replace("again", "elsewhere"), ""),
     );
     r.intervene("prompt", "DELETE FROM prompts");
@@ -524,7 +524,7 @@ fn reads_and_generation_are_separate_snapshots() {
         "BEGIN IMMEDIATE; DELETE FROM prompts; UPDATE meta SET generation=4; COMMIT",
     );
     answer(
-        prompts::view(&q),
+        prompts::view(&q).unwrap(),
         &queue(WAITING, "").replace(r#""generation":0"#, r#""generation":4"#),
     );
     assert!(prompts::counts(&q).is_empty());
@@ -558,7 +558,7 @@ fn the_newest_twenty_are_live_and_history_can_change_between_reads() {
         "runs",
         "UPDATE headless_runs SET ended_at=60,end='completed'",
     );
-    assert!(surfaces::rows(&r).is_empty());
+    assert!(surfaces::rows(&r).unwrap().is_empty());
     assert!(surfaces::runs(&r).is_empty());
 }
 

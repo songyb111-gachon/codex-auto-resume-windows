@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Plug, Point};
 use car_store::claims::Claim;
 use car_store::downgrade::downgrade_state;
 use car_store::records::Register;
@@ -361,15 +361,9 @@ impl Plug for Holding {
     fn wants(&self, point: Point) -> Result<bool, car_policy::plug::HookFailed> {
         Ok(point == Point::ClaimLedger)
     }
-    fn claim_ledger(
-        &self,
-        _connection: &mut dyn Ledger,
-        _record: &Value,
-        _now: f64,
-        _carried: &[Point],
-    ) -> Hook<Alternative> {
+    fn claim_question(&self, _: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
         *self.0.lock().unwrap() += 1;
-        Ok(Answer::Is(Alternative::Hold))
+        Ok(Answer::Is(ClaimDecision::Hold))
     }
 }
 

@@ -3,11 +3,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use byvalue::ByValue;
 use car_adv::runtime::{Runtime, Shared};
 use car_adv_control::control::kit::{field, text};
 use car_adv_policy::arming::ArmRequest;
 use car_adv_store::images;
 use car_machine::json::{Map, Value};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const THREAD: &str = "11111111-1111-4111-8111-111111111111";
 
@@ -78,10 +82,11 @@ fn scratch_on(
                     keep_on: Value::Bool(keep_on),
                     actor: text("dashboard"),
                 })
+                .expect("the state read")
                 .expect("armed");
             done(&answer);
         }
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         check(runtime);
     });
     drop(shared);
@@ -93,11 +98,13 @@ fn core_takes(
     runtime: &Runtime,
     view: &dyn car_policy::plug::View,
 ) -> Result<Vec<Value>, car_policy::plug::HookFailed> {
-    use car_policy::plug::{Answer, Guarded, Hook, HookFailed, Plug, View};
+    use car_policy::plug::{
+        Answer, Guarded, Hook, HookFailed, Plug, RecordCandidates, RecordQuery,
+    };
     struct Handed(Vec<Value>);
     impl Plug for Handed {
-        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
-            Ok(Answer::Is(self.0.clone()))
+        fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
+            Ok(Answer::Is(RecordCandidates::new(self.0.clone())))
         }
     }
     let rows = runtime.records(view).map_err(|_| HookFailed)?;
@@ -451,7 +458,7 @@ fn a_scheduled_message_left_at_its_launch_can_be_cancelled_after_the_restart() {
 fn a_picture_mismatch_survives_a_day_and_a_words_only_edit() {
     struct On;
     impl car_policy::plug::View for On {
-        fn thread_enabled(&self, _: &str) -> Result<bool, car_policy::plug::ReadFailed> {
+        fn read_thread_enabled(&self, _: &str) -> car_policy::plug::Read<bool> {
             Ok(true)
         }
     }

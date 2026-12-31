@@ -4,8 +4,10 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use car_adv_machine::raised::RuntimeFault;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_policy::plug::{
     Alternative, Answer as HookAnswer, ClaimDecision as LedgerDecision, ClaimQuestion, Ledger,
     Point,
@@ -13,7 +15,7 @@ use car_policy::plug::{
 use car_policy::plug::{PartitionQuestion, WorkerCount};
 use rusqlite::Connection;
 
-use super::{ANSWER_WORDS, HookResult, Raise, Runtime, key_of, vouched_by};
+use super::{ANSWER_WORDS, HookResult, Runtime, key_of, vouched_by};
 use crate::capabilities::{Code, Reply};
 use crate::ledger::Answer;
 use crate::vocabulary::{ArmingState, JournalCode};
@@ -21,7 +23,7 @@ use crate::vocabulary::{ArmingState, JournalCode};
 type Claim = HookResult<HookAnswer<LedgerDecision>>;
 
 /// Ignore the reported loan status. The first callback decides, even for a foreign handle.
-fn first_loan(
+pub(super) fn first_loan(
     ledger: &mut dyn Ledger,
     mut claim: impl FnMut(Option<&Connection>) -> Claim,
 ) -> Claim {
@@ -66,24 +68,7 @@ impl Runtime {
     /// `claim(connection, record, now, carried)`: P11 - the ledger, told which capabilities' answers this claim
     /// carries. A ledger that breaks costs its answer on a claim of core's own and holds a claim that carries one of
     /// the plug's.
-    pub fn claim(
-        &self,
-        ledger: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> HookResult<Option<Alternative>> {
-        let answer = match RecordRef::from_value(record) {
-            Some(row) => self.claim_question(ClaimQuestion::new(ledger, row, now, carried)),
-            None => first_loan(ledger, |db| self.ordinary_claim(db, record, now, carried)),
-        }?;
-        Ok(match answer {
-            HookAnswer::Is(choice) => Some(choice.into()),
-            HookAnswer::Defer => None,
-        })
-    }
-
-    pub(crate) fn claim_question(&self, q: ClaimQuestion<'_>) -> Claim {
+    pub fn claim_question(&self, q: ClaimQuestion<'_>) -> Claim {
         first_loan(q.connection, |db| {
             self.claim_on(db, q.record, q.now, q.carried)
         })
@@ -114,7 +99,7 @@ impl Runtime {
         self.ordinary_claim(connection, record.as_value(), now, carried)
     }
 
-    fn ordinary_claim(
+    pub(super) fn ordinary_claim(
         &self,
         connection: Option<&Connection>,
         record: &Value,
@@ -196,8 +181,8 @@ impl Runtime {
                     .ledger()
                     .claim(connection, record, now, &acted, &verified, unvouched),
             }
-            .map_err(|error| Raise(error.class())),
-            None => Err(Raise("ProgrammingError")),
+            .map_err(|error| RuntimeFault::from(Fault::of(error.class(), error.message())).into()),
+            None => Err(RuntimeFault::from(Fault::from_class("ProgrammingError")).into()),
         };
         match answered {
             Ok(Answer::Defer) => {}
@@ -263,7 +248,7 @@ impl Runtime {
         if definitions.is_empty() {
             return Ok(None);
         }
-        let states = self.states(false, &[]);
+        let states = self.states(false, &[])?;
         for definition in definitions {
             let state = states.state_of(&definition.id);
             if state == ArmingState::Off {
@@ -273,7 +258,7 @@ impl Runtime {
                 Ok(HookAnswer::Is(workers)) => workers,
                 Ok(HookAnswer::Defer) => continue,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };

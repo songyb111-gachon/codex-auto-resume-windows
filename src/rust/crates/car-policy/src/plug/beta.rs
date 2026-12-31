@@ -248,10 +248,12 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use car_machine::json::{Map, Value};
+    use car_machine::domain::record::Record;
+    use car_machine::json::Map;
 
     use super::super::{
-        Answer, Guarded, Hook, HookFailed, PLUG_API, Plug, alternatives, hook_name,
+        Answer, Guarded, Hook, HookFailed, PLUG_API, Plug, VerifyDecision, VerifyQuestion,
+        alternatives, hook_name,
     };
 
     /// A stub plug for P23: whether it wants the point, what `verify` answers, and how often it was asked.
@@ -269,10 +271,10 @@ mod tests {
                 Ok(false)
             }
         }
-        fn verify(&self, _record: &Value) -> Hook<Alternative> {
+        fn verify_question(&self, _q: VerifyQuestion<'_>) -> Hook<VerifyDecision> {
             self.asked.fetch_add(1, Ordering::Relaxed);
             match &self.said {
-                Some(said) => said.clone(),
+                Some(said) => Ok(said.clone()?.decision()),
                 None => panic!("the stub's verify panicked"),
             }
         }
@@ -289,8 +291,9 @@ mod tests {
         }
     }
 
-    fn record() -> Value {
-        Value::Object(Map::new())
+    fn ask(plug: &Guarded) -> Answer<VerifyDecision> {
+        let record = Record::from_row(Map::new());
+        plug.verify_question(VerifyQuestion::new(record.as_ref(), 0.0))
     }
 
     #[test]
@@ -310,7 +313,7 @@ mod tests {
     #[test]
     fn null_is_never_asked_p23() {
         let guarded = Guarded::null();
-        assert_eq!(guarded.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&guarded), Answer::Defer);
         assert_eq!(guarded.failures(), 0);
     }
 
@@ -320,13 +323,10 @@ mod tests {
             Ok(true),
             Some(Ok(Answer::Is(Alternative::NotConfirmed))),
         )));
-        assert_eq!(
-            guarded.verify(&record()),
-            Answer::Is(Alternative::NotConfirmed)
-        );
+        assert_eq!(ask(&guarded), Answer::Is(VerifyDecision::NotConfirmed));
         assert_eq!(guarded.failures(), 0);
         let guarded = Guarded::new(Box::new(stub(Ok(true), Some(Ok(Answer::Defer)))));
-        assert_eq!(guarded.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&guarded), Answer::Defer);
     }
 
     #[test]
@@ -334,14 +334,14 @@ mod tests {
         let plug = stub(Ok(false), Some(Ok(Answer::Is(Alternative::NotConfirmed))));
         let asked = Arc::clone(&plug.asked);
         let guarded = Guarded::new(Box::new(plug));
-        assert_eq!(guarded.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&guarded), Answer::Defer);
         assert_eq!(asked.load(Ordering::Relaxed), 0);
         assert_eq!(guarded.failures(), 0);
         let held = Guarded::new(Box::new(stub(
             Err(HookFailed),
             Some(Ok(Answer::Is(Alternative::NotConfirmed))),
         )));
-        assert_eq!(held.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&held), Answer::Defer);
         assert_eq!(held.failures(), 1);
     }
 
@@ -349,13 +349,13 @@ mod tests {
     fn a_word_outside_p23_or_a_failing_hook_is_defer() {
         for word in Alternative::ALL {
             let guarded = Guarded::new(Box::new(stub(Ok(true), Some(Ok(Answer::Is(*word))))));
-            assert_eq!(guarded.verify(&record()), Answer::Defer, "{word:?}");
+            assert_eq!(ask(&guarded), Answer::Defer, "{word:?}");
         }
         let raised = Guarded::new(Box::new(stub(Ok(true), Some(Err(HookFailed)))));
-        assert_eq!(raised.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&raised), Answer::Defer);
         assert_eq!(raised.failures(), 1);
         let panicked = Guarded::new(Box::new(stub(Ok(true), None)));
-        assert_eq!(panicked.verify(&record()), Answer::Defer);
+        assert_eq!(ask(&panicked), Answer::Defer);
         assert_eq!(panicked.failures(), 1);
     }
 }

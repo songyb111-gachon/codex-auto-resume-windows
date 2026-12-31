@@ -1,6 +1,6 @@
 mod r6_world;
 use car_machine::json::Value;
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Unloaded};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Unloaded, UnloadedQuestion};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -10,10 +10,8 @@ use std::sync::{
 fn a_restarted_app_offers_the_unopened_conversation_to_the_route() {
     struct Recorder(Arc<AtomicBool>);
     impl Plug for Recorder {
-        fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
-            if let Value::Object(map) = record
-                && map.get("holder") == Some(&Value::from("app_free"))
-            {
+        fn unloaded_question(&self, q: UnloadedQuestion<'_>) -> Hook<Unloaded> {
+            if q.record.to_row().get("holder") == Some(&Value::from("app_free")) {
                 self.0.store(true, Ordering::Relaxed);
             }
             // Record the offer, leaving the mock backend idle.

@@ -11,22 +11,16 @@ fn key() -> Value {
 
 struct Plug(AdvancedState);
 impl car_policy::plug::Plug for Plug {
-    fn claim_ledger(
+    fn claim_question(
         &self,
-        ledger: &mut dyn car_policy::plug::Ledger,
-        record: &Value,
-        now: f64,
-        _: &[car_policy::plug::Point],
-    ) -> car_policy::plug::Hook<car_policy::plug::Alternative> {
-        use car_policy::plug::{Alternative, Answer as Decision};
-        let mut result = Decision::Is(Alternative::Hold);
-        ledger.lend(&mut |lent| {
+        q: car_policy::plug::ClaimQuestion<'_>,
+    ) -> car_policy::plug::Hook<car_policy::plug::ClaimDecision> {
+        use car_policy::plug::{Answer as Decision, ClaimDecision};
+        let mut result = Decision::Is(ClaimDecision::Hold);
+        q.connection.lend(&mut |lent| {
             let db = lent.downcast_ref::<Connection>().unwrap();
-            let Value::Object(fields) = record else {
-                return;
-            };
             if (ClaimLedger { state: &self.0 })
-                .record_in(db, fields, now, || Some("local".into()))
+                .record_in(db, q.record.to_row(), q.now, || Some("local".into()))
                 .unwrap()
                 == Answer::Defer
             {

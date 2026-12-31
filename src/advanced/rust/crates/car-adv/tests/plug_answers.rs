@@ -27,8 +27,9 @@ use car_adv_policy::measured::Table;
 use car_adv_policy::registry::Registry;
 use car_adv_policy::seam::{Edges, StatePort, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Options as Written, Value, from_str, to_string};
-use car_policy::plug::{Alternative, Errand, Point, ReadFailed, View};
+use car_policy::plug::{Alternative, Errand, Point, Read, View};
 use edges::NoEdges;
 use scripted::{Asked, Scripted, said};
 
@@ -63,8 +64,8 @@ impl View for Sight {
     fn now(&self) -> f64 {
         NOW
     }
-    fn get(&self, _interruption_id: &str) -> Result<Value, ReadFailed> {
-        Ok(Value::Null)
+    fn read_record(&self, _id: &str) -> Read<Option<Record>> {
+        Ok(None)
     }
 }
 
@@ -283,7 +284,7 @@ fn step(runtime: &Runtime, op: &str, args: &Value) -> Value {
 impl World {
     fn stand(&self) -> String {
         self.shared.enter(|runtime| {
-            let states = runtime.states(true, &[]);
+            let states = runtime.states(true, &[]).unwrap();
             let stand = |id| states.state_of(id).as_str();
             format!("{} {}", stand(FIRST), stand(SECOND))
         })

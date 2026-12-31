@@ -11,7 +11,9 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
 use car_policy::classify::value::{get, number, text_of};
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Plug, Point};
+use car_policy::plug::{
+    Answer, Guarded, Hook, HookFailed, Plug, Point, VerifyDecision, VerifyQuestion,
+};
 use car_scheduler::watch::{self, CHANNEL_NOT_TAKEN, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
 

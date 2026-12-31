@@ -2,9 +2,12 @@
 //! with anything, as the reference's `ask(point, *arguments)` does.
 
 use car_machine::domain::record::RecordRef;
-use car_machine::json::{NULL, Value};
+use car_machine::json::{Map, NULL, Value};
 use car_policy::plug::answers::QueuedRoute;
-use car_policy::plug::{Alternative, Answer, Channel, Point, WorkerCount, alternatives};
+use car_policy::plug::{
+    Alternative, Answer, Channel, ClaimQuestion, Ledger, Movement, Point, RecordCandidates, View,
+    WorkerCount, alternatives,
+};
 
 use super::question::{Answered, Question, TakenParts};
 use super::{QUEUED, Runtime};
@@ -12,7 +15,8 @@ use crate::arming::States;
 use crate::capabilities::anycode::{Asked, sends_again};
 use crate::capabilities::{Code, Raised, Reply, Said, Told};
 use crate::registry::sending;
-use crate::runtime::{HookResult, Py, field};
+use crate::runtime::claim::first_loan;
+use crate::runtime::{HookResult, field};
 
 impl Answered for Said {
     fn text(&self) -> Option<&str> {
@@ -136,7 +140,7 @@ impl Question for Listed<'_> {
 
 impl Runtime {
     /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
-    pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
+    pub fn ask(&self, point: Point, args: &[&Value]) -> HookResult<Said> {
         Ok(match self.asked(&Listed { point, args })? {
             Answer::Is(said) => said,
             Answer::Defer => Said::Defer,
@@ -144,7 +148,7 @@ impl Runtime {
     }
 
     /// `partition(records)` asked with anything.
-    pub fn partition(&self, records: &Value) -> Py<Option<Value>> {
+    pub fn partition(&self, records: &Value) -> HookResult<Option<Value>> {
         let Value::Array(items) = records else {
             return Ok(None);
         };
@@ -189,5 +193,46 @@ impl Runtime {
             Answer::Is(said) => said,
             Answer::Defer => Said::Defer,
         })
+    }
+
+    /// `records(view)`: the records as the script reads them.
+    pub fn records(&self, view: &dyn View) -> HookResult<Vec<Value>> {
+        self.record_candidates(view)
+            .map(RecordCandidates::into_values)
+    }
+
+    /// `claim(connection, record, now, carried)` asked with anything.
+    pub fn claim(
+        &self,
+        ledger: &mut dyn Ledger,
+        record: &Value,
+        now: f64,
+        carried: &[Point],
+    ) -> HookResult<Option<Alternative>> {
+        let answer = match RecordRef::from_value(record) {
+            Some(row) => self.claim_question(ClaimQuestion::new(ledger, row, now, carried)),
+            None => first_loan(ledger, |db| self.ordinary_claim(db, record, now, carried)),
+        }?;
+        Ok(match answer {
+            Answer::Is(choice) => Some(choice.into()),
+            Answer::Defer => None,
+        })
+    }
+
+    /// `moved(record, state)` told with anything: what is no record is one with nothing in it.
+    pub fn moved(&self, record: &Value, state: &str) -> HookResult<()> {
+        let empty = Value::Object(Map::new());
+        let row = RecordRef::from_value(record).or_else(|| RecordRef::from_value(&empty));
+        row.map_or(Ok(()), |row| self.movement(Movement::new(row, state)))
+    }
+
+    /// Why no route was named, as the script reads it.
+    pub fn start_held(&self) -> Value {
+        self.read_start_held().map_or(Value::Null, Value::Str)
+    }
+
+    /// Why no watcher is to be started again, as the script reads it.
+    pub fn supervise_held(&self) -> Value {
+        self.read_supervise_held().map_or(Value::Null, Value::Str)
     }
 }

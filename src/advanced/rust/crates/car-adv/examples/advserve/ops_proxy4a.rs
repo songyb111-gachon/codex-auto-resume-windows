@@ -198,7 +198,10 @@ fn nth(args: &[Value], index: usize) -> Value {
 
 pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
-        "admission" => Asked(code).admission(&nth(args, 0)).map(said).map_err(raised),
+        "admission" => Asked(code)
+            .admission(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "gate" => Asked(code)
             .gate(&nth(args, 0), &nth(args, 1), &nth(args, 2))
             .map(said)
@@ -209,7 +212,8 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
             .map_err(raised),
         "rule_for" => optional(Asked(code).rule_for(&nth(args, 0), &nth(args, 1))),
         "not_taken" => optional(
-            Asked(code).not_taken(&nth(args, 0))
+            Asked(code)
+                .not_taken(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         "taken" => {
@@ -221,14 +225,26 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
             optional(Asked(code).taken(point, &nth(args, 1), &rest))
         }
         // seat proxy4a2: the hooks of a plain value
-        "unloaded" => Asked(code).unloaded(&nth(args, 0)).map(said).map_err(raised),
+        "unloaded" => Asked(code)
+            .unloaded(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "sessions" => Asked(code).sessions().map(said).map_err(raised),
         "eligibility" => Asked(code).eligibility().map(said).map_err(raised),
-        "partition" => Asked(code).partition(&nth(args, 0)).map(said).map_err(raised),
-        "delivery" => Asked(code).delivery(&nth(args, 0)).map(said).map_err(raised),
+        "partition" => Asked(code)
+            .partition(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "delivery" => Asked(code)
+            .delivery(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "notice" => Asked(code).notice(&nth(args, 0)).map(said).map_err(raised),
         "power" => Asked(code).power(&nth(args, 0)).map(said).map_err(raised),
-        "supervise" => Asked(code).supervise(&nth(args, 0)).map(said).map_err(raised),
+        "supervise" => Asked(code)
+            .supervise(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "text" => Asked(code)
             .text(&nth(args, 0), &nth(args, 1))
             .map(said)
@@ -238,11 +254,15 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
             .outcome(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "start_route" => Asked(code).start_route(&nth(args, 0)).map(said).map_err(raised),
+        "start_route" => Asked(code)
+            .start_route(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "carries" => optional(Asked(code).carries(&nth(args, 0))),
         "holds" => optional(Asked(code).holds(&nth(args, 0))),
         "words_sent" => optional(
-            Asked(code).words_sent(&nth(args, 0))
+            Asked(code)
+                .words_sent(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         _ => Err(Fault::class("AttributeError")),
@@ -605,13 +625,13 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
             let locale = locale_of(&nth(args, 3))?;
             wrapwords::window_words(&words, &nth(args, 2), locale.as_deref())
                 .map(optional_text)
-                .map_err(Fault::class)
+                .map_err(|fault| Fault::class(fault.class()))
         }
         "reset_words" => {
             let locale = locale_of(&nth(args, 4))?;
             wrapwords::reset_words(&words, &nth(args, 2), &nth(args, 3), locale.as_deref())
                 .map(optional_text)
-                .map_err(Fault::class)
+                .map_err(|fault| Fault::class(fault.class()))
         }
         "render" => {
             let ask = nth(args, 2);
@@ -630,7 +650,7 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
                 },
             )
             .map(optional_text)
-            .map_err(Fault::class)
+            .map_err(|fault| Fault::class(fault.class()))
         }
         _ => Err(Fault::class("UnknownOp")),
     }

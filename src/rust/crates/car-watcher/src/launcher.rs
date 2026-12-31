@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 
 pub const CONFIG_NAME: &str = "runtime.json";
 pub const EXIT_SCHEMA_NEWER: i32 = 4;
@@ -69,7 +69,7 @@ pub trait LauncherWorld {
     /// Whether the installed edition's plug is the standard edition's (NULL), which is never told `clean`.
     fn plug_is_null(&mut self, home: &Path) -> bool;
     /// `plug.supervise_held()`.
-    fn supervise_held(&mut self, home: &Path) -> Value;
+    fn supervise_held(&mut self, home: &Path) -> Option<Str>;
     /// `_ended_cleanly(paths)`.
     fn ended_cleanly(&mut self, home: &Path) -> Option<bool>;
     /// Whether `App(Paths(home), enable_logging=False).watcher_running` can be had at all.
@@ -277,14 +277,11 @@ fn unsupervised(world: &dyn LauncherWorld, home: &Path, word: Option<&str>) {
 
 /// `_why_held(home)`: why the start question named no supervisor, a closed word, or None.
 fn why_held(world: &mut dyn LauncherWorld, home: &Path) -> Option<String> {
-    match &world.supervise_held(home) {
-        Value::Str(word) => word.as_str().and_then(|word| {
-            // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic.
-            let letters: String = word.chars().filter(|c| *c != '_').collect();
-            car_machine::pytext::is_alpha(&letters).then(|| word.to_owned())
-        }),
-        _ => None,
-    }
+    let held = world.supervise_held(home)?;
+    let word = held.as_str()?;
+    // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic.
+    let letters: String = word.chars().filter(|c| *c != '_').collect();
+    car_machine::pytext::is_alpha(&letters).then(|| word.to_owned())
 }
 
 /// `_start_answer(here, home)`: (the answer, why no supervisor was named where one was asked for).

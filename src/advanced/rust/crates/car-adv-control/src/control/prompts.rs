@@ -124,12 +124,12 @@ pub fn counts(runtime: &dyn Context) -> Map {
 }
 
 /// `words_limit(runtime)`.
-pub fn words_limit(runtime: &dyn Context) -> usize {
-    if on(runtime, LONG) {
+pub fn words_limit(runtime: &dyn Context) -> Result<usize> {
+    Ok(if on(runtime, LONG)? {
         car_policy::classify::continuation::prompt_limit()
     } else {
         SHORT_LIMIT
-    }
+    })
 }
 
 /// `copies.of(paths, prompt)` as the list shows it.
@@ -143,13 +143,13 @@ fn copies_of(runtime: &dyn Context, prompt: &Value) -> Value {
 }
 
 /// `view(runtime)`: advanced-prompts.
-pub fn view(runtime: &dyn Context) -> Value {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     let read = || -> Result<(Vec<Row>, Value)> {
         let rows = state(runtime, "prompts")?.prompts(&Value::Null, &Value::Null)?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
-        return refusal(Refusal::StateUnavailable);
+        return Ok(refusal(Refusal::StateUnavailable));
     };
     let now = runtime.now();
     let mut shown_rows = Vec::new();
@@ -203,7 +203,7 @@ pub fn view(runtime: &dyn Context) -> Value {
     }
     let (unproven, after_turn_failed, local) = after_turn(runtime);
     let steers = super::steer::rows(runtime);
-    let limit = words_limit(runtime);
+    let limit = words_limit(runtime)?;
     let unavailable = images_failed(runtime);
     let pending_ids: Vec<String> = rows
         .iter()
@@ -243,7 +243,7 @@ pub fn view(runtime: &dyn Context) -> Value {
             object(vec![("count", int(count)), ("bytes", int(size as i64))]),
         ),
     ]);
-    object(pairs)
+    Ok(object(pairs))
 }
 
 /// The card's After this turn mark: (unproven, failed, what this PC has seen). v0.6.26's words from `verdict(MT)` - a
@@ -406,14 +406,14 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, thread) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
     if car_policy::classify::continuation::validate_prompt(words).is_err()
-        || length(words) > words_limit(runtime)
+        || length(words) > words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
@@ -454,7 +454,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     }
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![("done", Value::Bool(true)), ("prompt", prompt)],
     ))
 }
@@ -479,7 +479,7 @@ pub fn cancel(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Va
     };
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![("done", Value::Bool(true)), ("cancelled", how)],
     ))
 }
@@ -498,7 +498,7 @@ pub fn go_on(runtime: &dyn Context, prompt: &Value, asked: &Value) -> Result<Val
         Ok(false) => return Ok(refused_here(Refusal::InvalidRequest, runtime)),
         Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
     }
-    Ok(with(view(runtime), vec![("done", Value::Bool(true))]))
+    Ok(with(view(runtime)?, vec![("done", Value::Bool(true))]))
 }
 
 /// `edit(runtime, argument)`: advanced-prompt-edit.
@@ -511,7 +511,7 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !is_int(prompt) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let row = match state(runtime, "prompt").and_then(|s| s.prompt(prompt)) {
@@ -523,7 +523,7 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
     if car_policy::classify::continuation::validate_prompt(words).is_err()
-        || length(words) > words_limit(runtime)
+        || length(words) > words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
@@ -580,7 +580,7 @@ pub fn edit(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         }
     }
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![("done", Value::Bool(true)), ("prompt", prompt.clone())],
     ))
 }
@@ -599,7 +599,7 @@ pub fn clear_done(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     };
     sweep(runtime);
     Ok(with(
-        view(runtime),
+        view(runtime)?,
         vec![
             ("done", Value::Bool(true)),
             ("deleted", get(&cleared, "deleted")),

@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod properties {
     use super::super::*;
-    use car_policy::plug::{Alternative, Hook, HookFailed, Plug};
+    use car_machine::domain::record::Record;
+    use car_policy::plug::{Alternative, ClaimDecision, Hook, HookFailed, Plug};
 
     pub(super) struct NoLinks;
     impl Links for NoLinks {
@@ -20,13 +21,8 @@ mod properties {
     }
 
     impl Plug for Outcome {
-        fn claim_ledger(
-            &self,
-            ledger: &mut dyn Ledger,
-            _: &Value,
-            _: f64,
-            _: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+            let ledger = q.connection;
             ledger
                 .execute("INSERT INTO other.t VALUES (2)", &[])
                 .unwrap();
@@ -37,8 +33,8 @@ mod properties {
             );
             match self {
                 Self::Defer => Ok(Answer::Defer),
-                Self::Hold => Ok(Answer::Is(Alternative::Hold)),
-                Self::Invalid => Ok(Answer::Is(Alternative::Admit)),
+                Self::Hold => Ok(Answer::Is(ClaimDecision::Hold)),
+                Self::Invalid => Ok(Answer::Is(Alternative::Admit).decision()),
                 Self::Error => Err(HookFailed),
                 Self::Panic => panic!("ledger broke after writing"),
             }
@@ -55,36 +51,35 @@ mod properties {
             Outcome::Panic,
         ] {
             for carried in [&[][..], &[Point::Records][..]] {
-                for row in [Value::Null, Value::Object(Default::default())] {
-                    let connection = Connection::open_in_memory().unwrap();
-                    connection.execute_batch("ATTACH ':memory:' AS other; CREATE TABLE other.t (x); CREATE TABLE main.t (x); BEGIN IMMEDIATE; INSERT INTO main.t VALUES (1)").unwrap();
-                    let plug = Guarded::new(Box::new(outcome));
-                    let held =
-                        ledger_holds(&connection, &plug, &NoLinks, &row, 1.0, carried).unwrap();
-                    let broke = matches!(outcome, Outcome::Error | Outcome::Panic);
-                    assert_eq!(
-                        held,
-                        matches!(outcome, Outcome::Hold) || broke && !carried.is_empty()
-                    );
-                    assert!(!connection.is_autocommit());
-                    let count: i64 = connection
-                        .query_row("SELECT count(*) FROM other.t", [], |row| row.get(0))
-                        .unwrap();
-                    assert_eq!(
-                        count,
-                        i64::from(matches!(outcome, Outcome::Defer | Outcome::Invalid))
-                    );
+                let row = Record::from_row(Default::default());
+                let connection = Connection::open_in_memory().unwrap();
+                connection.execute_batch("ATTACH ':memory:' AS other; CREATE TABLE other.t (x); CREATE TABLE main.t (x); BEGIN IMMEDIATE; INSERT INTO main.t VALUES (1)").unwrap();
+                let plug = Guarded::new(Box::new(outcome));
+                let held =
+                    ledger_holds(&connection, &plug, &NoLinks, row.as_ref(), 1.0, carried).unwrap();
+                let broke = matches!(outcome, Outcome::Error | Outcome::Panic);
+                assert_eq!(
+                    held,
+                    matches!(outcome, Outcome::Hold) || broke && !carried.is_empty()
+                );
+                assert!(!connection.is_autocommit());
+                let count: i64 = connection
+                    .query_row("SELECT count(*) FROM other.t", [], |row| row.get(0))
+                    .unwrap();
+                assert_eq!(
+                    count,
+                    i64::from(matches!(outcome, Outcome::Defer | Outcome::Invalid))
+                );
+                connection
+                    .execute_batch("INSERT INTO main.t VALUES (3); COMMIT")
+                    .unwrap();
+                assert!(connection.is_autocommit());
+                assert_eq!(
                     connection
-                        .execute_batch("INSERT INTO main.t VALUES (3); COMMIT")
-                        .unwrap();
-                    assert!(connection.is_autocommit());
-                    assert_eq!(
-                        connection
-                            .query_row("SELECT sum(x) FROM main.t", [], |row| row.get::<_, i64>(0))
-                            .unwrap(),
-                        4
-                    );
-                }
+                        .query_row("SELECT sum(x) FROM main.t", [], |row| row.get::<_, i64>(0))
+                        .unwrap(),
+                    4
+                );
             }
         }
     }
@@ -125,6 +120,7 @@ mod properties {
 #[cfg(test)]
 mod checked {
     use super::super::*;
+    use car_machine::domain::record::Record;
     use car_policy::plug::{ClaimDecision, ClaimQuestion, Hook, Plug};
 
     struct Checks;
@@ -133,31 +129,26 @@ mod checked {
             use car_machine::lax::FaultKind;
             let db = q.connection;
             assert_eq!(
-                db.execute_fault("SELECT ?", &[Value::Null]).unwrap(),
+                db.execute("SELECT ?", &[Value::Null]).unwrap(),
                 [vec![Value::Null]]
             );
             assert_eq!(
-                db.execute_fault("ROLLBACK", &[]).unwrap_err().kind(),
+                db.execute("ROLLBACK", &[]).unwrap_err().kind(),
                 Some(FaultKind::Database)
             );
             assert_eq!(
-                db.execute_fault("SELECT ?", &[]).unwrap_err().class(),
+                db.execute("SELECT ?", &[]).unwrap_err().class(),
                 "ProgrammingError"
             );
             assert_eq!(
-                db.execute_fault("SELECT 1; SELECT 2", &[])
-                    .unwrap_err()
-                    .class(),
+                db.execute("SELECT 1; SELECT 2", &[]).unwrap_err().class(),
                 "ProgrammingError"
             );
             assert_eq!(
-                db.execute_fault("SELECT * FROM missing", &[])
-                    .unwrap_err()
-                    .kind(),
+                db.execute("SELECT * FROM missing", &[]).unwrap_err().kind(),
                 Some(FaultKind::DatabaseOperation)
             );
-            db.execute_fault("INSERT INTO other.t VALUES(5)", &[])
-                .unwrap();
+            db.execute("INSERT INTO other.t VALUES(5)", &[]).unwrap();
             Ok(Answer::Is(ClaimDecision::Hold))
         }
     }
@@ -174,7 +165,7 @@ mod checked {
                 &connection,
                 &plug,
                 &super::properties::NoLinks,
-                &Value::Object(Default::default()),
+                Record::from_row(Default::default()).as_ref(),
                 1.0,
                 &[]
             )

@@ -92,19 +92,23 @@ impl LauncherWorld for SystemLauncher {
         match self
             .plug
             .for_home(home, &self.project_root)
-            .supervise(facts)
+            .supervision_question(facts.into())
         {
-            car_policy::plug::Answer::Is(word) => Some(word.as_str().to_owned()),
+            car_policy::plug::Answer::Is(word) => Some(
+                car_policy::plug::Alternative::from(word)
+                    .as_str()
+                    .to_owned(),
+            ),
             car_policy::plug::Answer::Defer => None,
         }
     }
     fn plug_is_null(&mut self, home: &Path) -> bool {
         self.plug.for_home(home, &self.project_root).is_null()
     }
-    fn supervise_held(&mut self, home: &Path) -> Value {
+    fn supervise_held(&mut self, home: &Path) -> Option<Str> {
         self.plug
             .for_home(home, &self.project_root)
-            .supervise_held()
+            .read_supervise_held()
     }
     fn ended_cleanly(&mut self, home: &Path) -> Option<bool> {
         let paths = home_paths(home, &self.project_root)?;

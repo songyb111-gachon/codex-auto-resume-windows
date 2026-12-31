@@ -11,7 +11,7 @@ use car_config::logbook::{Clock, render};
 use car_machine::json::{Map, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval;
-use car_policy::plug::KeptRecovery;
+use car_policy::plug::{KeptRecovery, PowerAnswer};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::poweraction as decision;
 use car_store::Store;

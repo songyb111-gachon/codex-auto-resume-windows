@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Guarded;
 
 use crate::app::{App, EngineMaker, NotJoined, Start};
@@ -409,14 +409,12 @@ mod tests {
     }
     use std::sync::atomic::{AtomicI64, Ordering};
 
-    /// A plug with state of its own: each `supervise_held` answers how many times this one plug object was asked.
+    /// A plug with state of its own: each `read_supervise_held` answers how many times this one plug object was asked.
     struct Counting(AtomicI64);
 
     impl Plug for Counting {
-        fn supervise_held(&self) -> Result<Value, HookFailed> {
-            Ok(Value::Int(
-                (self.0.fetch_add(1, Ordering::SeqCst) + 1).into(),
-            ))
+        fn read_supervise_held(&self) -> Result<Option<Str>, HookFailed> {
+            Ok(count(self.0.fetch_add(1, Ordering::SeqCst) + 1))
         }
     }
 
@@ -424,8 +422,8 @@ mod tests {
         Guarded::new(Box::new(Counting(AtomicI64::new(0))))
     }
 
-    fn count(asked: i64) -> Value {
-        Value::Int(asked.into())
+    fn count(asked: i64) -> Option<Str> {
+        Some(asked.to_string().into())
     }
 
     /// A supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
@@ -512,10 +510,10 @@ mod tests {
             popup: crate::surface::new_popup(),
         });
         assert_eq!(launcher.supervise_held(&home), count(1));
-        assert_eq!(app.control().plug().supervise_held(), count(2));
-        assert_eq!(app.control().plug().supervise_held(), count(3));
+        assert_eq!(app.control().plug().read_supervise_held(), count(2));
+        assert_eq!(app.control().plug().read_supervise_held(), count(3));
         let icon = watcher.control().expect("the watcher's home");
-        assert_eq!(icon.plug().supervise_held(), count(4));
+        assert_eq!(icon.plug().read_supervise_held(), count(4));
         assert_eq!(launcher.supervise_held(&home), count(5));
         drop(app);
         let _ = std::fs::remove_dir_all(&base);

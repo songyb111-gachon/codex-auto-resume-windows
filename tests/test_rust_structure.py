@@ -332,10 +332,14 @@ SEND_DEFINERS = {
     "car-adv measure_route_send.rs RouteChannel::send",
 }
 # The plug is asked for its sender (P5) by the dispatch entries alone, once each; the rest are the hook's own delegations:
-# Guarded::sender is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and
+# Guarded::sender_question is the plug's guard around the question, AdvancedPlug hands it to its runtime, whose hook asks the
+# armed capability, and
 # measure.rs's TriedPlug is the one-capability plug a measurement hands Engine::dispatch_measurement.
+# The plug's question and the capability's own.
+SENDER_CALLS = {"sender_question", "sender"}
 SENDER_ASKED = DISPATCH_ENTRIES | {
-    "car-policy plug/mod.rs Guarded::sender", "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
+    "car-policy plug/typed.rs Guarded::sender_question", "car-adv plug/hooks.rs AdvancedPlug::sender_question",
+    "car-adv runtime/ask/question.rs SenderQuestion::put", "car-adv measure.rs TriedPlug::sender_question",
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
@@ -399,7 +403,8 @@ def definers(tree: Tree, workspace: str) -> set[str]:
 
 
 def sender_asks(tree: Tree, workspace: str) -> set[str]:
-    return set(grep(workspace, tree, r"\.sender\(", lambda c, r, s: [where(c, r, q) for _i, _n, _k, q in s.calls({"sender"})]))
+    return set(grep(workspace, tree, r"\.sender(_question)?\(",
+                    lambda c, r, s: [where(c, r, q) for _i, _n, _k, q in s.calls(SENDER_CALLS)]))
 
 
 def dispatch_entries(tree: Tree) -> set[str]:
@@ -407,7 +412,7 @@ def dispatch_entries(tree: Tree) -> set[str]:
     DISPATCH_ENTRIES must be, both ways (`dispatch_lock`, a field's reader, asks nothing)."""
     out = set()
     for crate, rel, src in tree.product(STD, only={"car-engine"}, containing=re.compile(r"fn dispatch")):
-        asks = {src.holder[i] for i, _n, _k, _q in src.calls({"sender"})}
+        asks = {src.holder[i] for i, _n, _k, _q in src.calls(SENDER_CALLS)}
         out |= {where(crate, rel, "Engine::" + fn.name) for number, fn in enumerate(src.fns)
                 if fn.owner == "Engine" and (fn.name == "dispatch" or fn.name.startswith("dispatch_")) and number in asks}
     return out
@@ -495,11 +500,11 @@ def a1_findings(tree: Tree) -> list[str]:
             found.append("Engine::dispatch is %d functions in dispatch.rs" % len(fns))
             continue
         body = src.tokens[fns[0].body_start:fns[0].body_end + 1]
-        # `let sender = self.plug.sender(..)` (or `let mut sender`): once, and from the plug.
+        # `let sender = self.plug.sender_question(..)` (or `let mut sender`): once, and from the plug.
         lets = [i for i, t in enumerate(body[:-2]) if t.text == "let" and "sender" in (body[i + 1].text, body[i + 2].text)]
         bound = " ".join(t.text for t in body[lets[0]:lets[0] + 12]) if lets else ""
-        if len(lets) != 1 or "self . plug . sender (" not in bound:
-            found.append("Engine::dispatch binds `sender` %d times, or not from self.plug.sender(..): %r" % (len(lets), bound))
+        if len(lets) != 1 or "self . plug . sender_question (" not in bound:
+            found.append("Engine::dispatch binds `sender` %d times, or not from self.plug.sender_question(..): %r" % (len(lets), bound))
     if not seen:
         found.append("car-engine has no dispatch.rs")
     # The crate graph gives the control layer, the surfaces and everything below no way to the engine or the advanced crate.
@@ -1177,7 +1182,7 @@ class ShownToFail(unittest.TestCase):
 
     def test_a1_a_dispatch_entry_the_rule_does_not_name(self):
         tree = changed("src/rust/crates/car-engine/src/plugrecords.rs", "    fn dispatch_record(&mut self",
-                       "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender(r); }\n    fn dispatch_record(&mut self")
+                       "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender_question(r.into()); }\n    fn dispatch_record(&mut self")
         self.assertFinding(a1_findings(tree), "Engine::dispatch_other is a dispatch entry the rule does not name")
 
     def test_a1_an_edge_from_the_control_layer_to_the_engine(self):
@@ -1190,7 +1195,7 @@ class ShownToFail(unittest.TestCase):
         self.assertFinding(a1_findings(tree), "car-surface lib.rs", "turn/start")
 
     def test_a1_a_second_ask_of_the_plug(self):
-        tree = appended("src/rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender(record); }")
+        tree = appended("src/rust/crates/car-watcher/src/lib.rs", "fn again(plug: &Plug, record: &Value) { plug.sender_question(record.into()); }")
         self.assertFinding(a1_findings(tree), "the plug is asked for its sender")
 
     def test_a2_a_second_argv_for_the_queue(self):

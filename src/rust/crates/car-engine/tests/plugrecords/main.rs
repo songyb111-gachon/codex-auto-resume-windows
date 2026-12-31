@@ -7,7 +7,7 @@ use car_machine::{
     json::{Str, Value},
     pyval::Py,
 };
-use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, View};
+use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, RecordCandidates, RecordQuery};
 use r6_world::{NOW, World};
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
@@ -16,21 +16,23 @@ impl Plug for Records {
     fn edition(&self) -> Edition {
         Edition::Advanced
     }
-    fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+    fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
         let id = "b".repeat(64);
-        Ok(Answer::Is(vec![Value::Object(row(vec![
-            ("thread_id", "0a1b2c3d-0001-7000-8000-000000000001".into()),
-            ("record_id", id.as_str().into()),
-            (
-                "marker",
-                car_machine::domain::ids::short_marker(&id).as_str().into(),
-            ),
-            ("purpose", "message".into()),
-            ("ordinal", Value::Null),
-            ("state", "waiting".into()),
-            ("words", "hello".into()),
-            ("sent_at", Value::Null),
-        ]))]))
+        Ok(Answer::Is(RecordCandidates::new(vec![Value::Object(row(
+            vec![
+                ("thread_id", "0a1b2c3d-0001-7000-8000-000000000001".into()),
+                ("record_id", id.as_str().into()),
+                (
+                    "marker",
+                    car_machine::domain::ids::short_marker(&id).as_str().into(),
+                ),
+                ("purpose", "message".into()),
+                ("ordinal", Value::Null),
+                ("state", "waiting".into()),
+                ("words", "hello".into()),
+                ("sent_at", Value::Null),
+            ],
+        ))])))
     }
 }
 
