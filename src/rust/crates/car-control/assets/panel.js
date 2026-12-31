@@ -1069,6 +1069,10 @@ function numberField(entry, onChange) {
     edited(entry.name);
     if (onChange) onChange();
   });
+  // Once the number is typed the field shows what is saved of it.
+  input.addEventListener('change', function () {
+    if (ceiling !== null && Number(input.value) > ceiling) input.value = ceiling;
+  });
   EDITORS[entry.name] = held;
   var note = ceiling !== null ? fill('settings.managed_ceiling', 'Your administrator allows at most {n}.', {n: ceiling})
     : entry.managed ? t('settings.managed', 'Set by your administrator.') : '';
@@ -2318,7 +2322,7 @@ function limitHelp(name) {
   return '';
 }
 
-// A wait in the words the rest of the page uses: seconds, minutes and seconds, or hours and minutes.
+// A wait in the words the rest of the page uses: seconds, minutes and seconds, or hours, minutes and seconds.
 function duration(seconds) {
   var total = Math.max(0, Math.round(Number(seconds) || 0));
   if (total < 60) return fill('time.seconds', '{n}s', {n: total});
@@ -2327,7 +2331,8 @@ function duration(seconds) {
       + (total % 60 ? ' ' + fill('time.seconds', '{n}s', {n: total % 60}) : '');
   }
   return fill('time.hours', '{n}h', {n: Math.floor(total / 3600)})
-    + ((total % 3600) >= 60 ? ' ' + fill('time.minutes', '{n}m', {n: Math.floor((total % 3600) / 60)}) : '');
+    + ((total % 3600) >= 60 ? ' ' + fill('time.minutes', '{n}m', {n: Math.floor((total % 3600) / 60)}) : '')
+    + (total % 60 ? ' ' + fill('time.seconds', '{n}s', {n: total % 60}) : '');
 }
 
 // The waits before attempts 1 to 5 as the watcher keeps them (ladder.preview), as the page stands now:

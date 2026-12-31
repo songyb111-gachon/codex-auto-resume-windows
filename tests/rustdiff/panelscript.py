@@ -51,6 +51,8 @@ CHANGED = {
     "function lately": GIVEN_UP,
     "function callsOut": GIVEN_UP,
     "function callTool": GIVEN_UP,
+    "function numberField": "a number past the administrator's ceiling is shown as it is saved",
+    "function duration": "a wait over an hour is said whole",
     "function renderCompatibility": "J13 shows the grade the watcher acts on beside the overall grade",
     "function render": "; ".join((SAVE, KEYBOARD, UNREAD, NO_STATE, ROWS)),
 }

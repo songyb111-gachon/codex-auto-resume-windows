@@ -367,6 +367,22 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(seen, [first + ": first", first + ": first", first + ": second"])
 
 
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class NumberShownTests(unittest.TestCase):
+    def test_a_number_past_the_ceiling_is_shown_as_it_is_saved(self):
+        import test_managed_ceiling as ceiling
+        data = snapshot(max_recovery_attempts=2)
+        data["schema"] = ceiling.managed_schema(max_recovery_attempts=4)
+        seen = run_page(ELSEWHERE + """choose('car-max_recovery_attempts', '9'); byId('car-max_recovery_attempts').fire('change');
+            saveButton().onclick(); await settle();"""
+                        + say("{shows: Number(byId('car-max_recovery_attempts').value), sent: calls('update_settings')}"), data=data)
+        self.assertEqual(seen, {"shows": 4, "sent": [{"max_recovery_attempts": 4}]})
+
+    def test_a_wait_over_an_hour_is_said_to_the_second(self):
+        seen = run_page(say("[3600, 3601, 3659, 3661, 7200, 90000].map(duration)"))
+        self.assertEqual(seen, ["1h", "1h 1s", "1h 59s", "1h 1m 1s", "2h", "25h"])
+
+
 # --------------------------------------------------------------------------------------------------- the keyboard
 # The keyboard as a browser keeps it: a control that is taken off the page, or disabled, loses it.
 KEYBOARD = sidepanel.CONTROLS + r"""
