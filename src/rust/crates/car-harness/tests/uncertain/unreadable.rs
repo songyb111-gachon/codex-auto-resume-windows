@@ -9,7 +9,8 @@ fn listen(w: &mut World) -> Said {
     let said = Said::default();
     let kept = said.clone();
     w.engine.log_sink = Box::new(move |thread, event, _| {
-        kept.borrow_mut().push((thread.map(str::to_owned), event.into()));
+        kept.borrow_mut()
+            .push((thread.map(str::to_owned), event.into()));
     });
     said
 }
@@ -43,7 +44,11 @@ fn two(name: &str) -> (World, [(String, String); 2]) {
 
 #[test]
 fn a_damaged_record_does_not_hold_up_the_others() {
-    for damage in ["reset_at='soon'", "retry_count=-1", "last_error=CAST(x'ff' AS TEXT)"] {
+    for damage in [
+        "reset_at='soon'",
+        "retry_count=-1",
+        "last_error=CAST(x'ff' AS TEXT)",
+    ] {
         let (mut w, [(first, lost), (_, sound)]) = two("unreadable");
         change(&w, damage, &lost);
         let said = listen(&mut w);
@@ -52,14 +57,23 @@ fn a_damaged_record_does_not_hold_up_the_others() {
             w.engine.tick().unwrap();
             w.engine.watch().unwrap();
         }
-        assert_eq!(w.sim.sends.load(Ordering::SeqCst), 1, "{damage} {:?}", said.borrow());
+        assert_eq!(
+            w.sim.sends.load(Ordering::SeqCst),
+            1,
+            "{damage} {:?}",
+            said.borrow()
+        );
         assert!(w.store.get(&sound).unwrap().unwrap()["submitted_at"] != Value::Null);
-        assert_eq!(cell(&w, "submitted_at", &lost), rusqlite::types::Value::Null);
+        assert_eq!(
+            cell(&w, "submitted_at", &lost),
+            rusqlite::types::Value::Null
+        );
         let told = said.borrow();
         let about = |thread: &str| {
             told.iter()
                 .filter(|(at, event)| {
-                    at.as_deref() == Some(thread) && event == "eligibility_check_failed_no_submission"
+                    at.as_deref() == Some(thread)
+                        && event == "eligibility_check_failed_no_submission"
                 })
                 .count()
         };
@@ -72,7 +86,9 @@ fn a_damaged_record_does_not_let_the_others_go_after_a_sleep() {
     let (mut w, [(_, lost), (_, sound)]) = two("slept");
     change(&w, "reset_at='soon'", &lost);
     let after = Value::from("m30");
-    w.engine.policy_values.insert("ask_after_sleep_minutes".into(), after);
+    w.engine
+        .policy_values
+        .insert("ask_after_sleep_minutes".into(), after);
     let since = w.clock.now();
     w.clock.turn(9_000.0);
     let held = w.engine.after_sleep(since, 9_000.0, w.clock.now()).unwrap();

@@ -109,6 +109,20 @@ pub fn int_of(value: &Value) -> Py<i64> {
     }
 }
 
+/// A count as the store keeps one: a whole number from 0. A boolean and a float that is one still are.
+pub(crate) fn whole(value: &Value) -> Option<i64> {
+    let whole = match value {
+        Value::Float(number) => number.fract() == 0.0 && *number < i64::MAX as f64,
+        _ => true,
+    };
+    int_of(value).ok().filter(|count| whole && *count >= 0)
+}
+
+/// Whether a stored time says when something was: a number above 0.
+pub(crate) fn kept_time(at: f64) -> bool {
+    at.is_finite() && at > 0.0
+}
+
 /// A `dict` that keeps at most `limit` keys, the oldest let go first, never all at once (engine/detect.py `_keep`).
 #[derive(Debug, Default)]
 pub(crate) struct Kept(TextSet);

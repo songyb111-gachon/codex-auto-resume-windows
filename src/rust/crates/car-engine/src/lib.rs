@@ -58,6 +58,7 @@ pub mod routes;
 pub mod seam;
 pub mod storeview;
 pub mod tosession;
+mod waits;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};

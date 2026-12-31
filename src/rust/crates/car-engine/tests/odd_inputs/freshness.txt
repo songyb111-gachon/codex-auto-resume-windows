@@ -31,16 +31,16 @@ click: #1 missing null | #2 false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 reading: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 reading.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 answered: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #5 map
-answered.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #6 later | #7 inf huge | #8 word surrogate listed
-answered.category: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 | #15 -2 | #16 1.5 | #17 later | #18 nan | #19 inf | #20 huge | #21 empty | #22 word | #23 surrogate | #24 list | #25 listed | #26 map
-row.category: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #28 later inf huge
-row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #28 later inf huge
-row.reset_at: #29 missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | = later inf huge
-row.interruption_id: #30 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #31 word
-row.thread_id: #32 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #33 empty | #34 word
-session.enabled: #29 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
-session.observe_only: = missing null false 0 -0.0 empty list map | #35 true 7 -2 1.5 later nan inf huge word surrogate listed
+answered.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #6 later | #7 nan inf huge word surrogate listed
+answered.category: #8 missing null | #9 false | #10 true | #11 0 | #12 -0.0 | #13 7 | #14 -2 | #15 1.5 | #16 later | #17 nan | #18 inf | #19 huge | #20 empty | #21 word | #22 surrogate | #23 list | #24 listed | #25 map
+row.category: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #27 later inf huge
+row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #27 later inf huge
+row.reset_at: #28 missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | = later inf huge
+row.interruption_id: #29 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #30 word
+row.thread_id: #31 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #32 empty | #33 word
+session.enabled: #28 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #34 true 7 -2 1.5 later nan inf huge word surrogate listed
 
 #1
 @0 1
@@ -89,20 +89,10 @@ LOG Some("thread") waiting_reset "waiting_reset"
 #7
 @0 1
 <raised AttributeError> done
-@10 7
-@18 7
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@26 0
-clock
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-LOG Some("thread") waiting_reset "waiting_reset"
+@10 16
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #8
-@0 1
-raised <AttributeError> TypeError
-@10 16
-
-#9
 @0 1
 <raised AttributeError> done
 @18 7
@@ -115,7 +105,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": null, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#10
+#9
 @0 1
 <raised AttributeError> done
 @18 7
@@ -128,7 +118,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": false, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#11
+#10
 @0 1
 <raised AttributeError> done
 @18 7
@@ -141,7 +131,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": true, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#12
+#11
 @0 1
 <raised AttributeError> done
 @18 7
@@ -154,7 +144,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#13
+#12
 @0 1
 <raised AttributeError> done
 @18 7
@@ -167,7 +157,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -0.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#14
+#13
 @0 1
 <raised AttributeError> done
 @18 7
@@ -180,7 +170,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 7, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#15
+#14
 @0 1
 <raised AttributeError> done
 @18 7
@@ -193,7 +183,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": -2, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#16
+#15
 @0 1
 <raised AttributeError> done
 @18 7
@@ -206,7 +196,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1.5, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#17
+#16
 @0 1
 <raised AttributeError> done
 @18 7
@@ -219,7 +209,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 1790000500.0, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#18
+#17
 @0 1
 <raised AttributeError> done
 @18 7
@@ -232,7 +222,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "NaN", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#19
+#18
 @0 1
 <raised AttributeError> done
 @18 7
@@ -245,7 +235,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "inf", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#20
+#19
 @0 1
 <raised AttributeError> done
 @18 7
@@ -258,7 +248,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#21
+#20
 @0 1
 <raised AttributeError> done
 @18 7
@@ -271,7 +261,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#22
+#21
 @0 1
 <raised AttributeError> done
 @18 7
@@ -284,7 +274,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "odd", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#23
+#22
 @0 1
 <raised AttributeError> done
 @18 7
@@ -297,7 +287,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "\ud800", "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#24
+#23
 @0 1
 <raised AttributeError> done
 @18 7
@@ -310,7 +300,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#25
+#24
 @0 1
 <raised AttributeError> done
 @18 7
@@ -323,7 +313,7 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": [1], "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#26
+#25
 @0 1
 <raised AttributeError> done
 @18 7
@@ -336,13 +326,13 @@ UPDATE(KEY,{"state": "terminal_failure", "last_error": "not_recoverable", "outco
 LOG Some("thread") terminal_failure "not_recoverable"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": {}, "reset_at": null, "state": "terminal_failure", "reason": "not_recoverable"})
 
-#27
+#26
 @0 1
 <raised AttributeError> done
 @8 18
 USAGE_NOT_CHECKED(KEY,held)
 
-#28
+#27
 @0 1
 <raised AttributeError> done
 @9 1
@@ -388,12 +378,12 @@ LOG Some("thread") queued null
 LOG Some("thread") continuation_submitted null
 notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1790000900.0})
 
-#29
+#28
 @0 1
 <raised AttributeError> done
 @4 22
 
-#30
+#29
 @4 2
 usage_check_asked(<KEY> 
 get(<KEY> 
@@ -402,7 +392,7 @@ USAGE_ANSWERED(<KEY>
 @13 1
 others_in_flight(thread,<KEY>
 
-#31
+#30
 @4 2
 usage_check_asked(<KEY> odd
 get(<KEY> odd
@@ -411,13 +401,32 @@ USAGE_ANSWERED(<KEY> odd
 @13 1
 others_in_flight(thread,<KEY> odd
 
+#31
+@3 1
+thread_enabled(<thread> 
+@7 1
+thread_enabled(<thread> 
+@10 1
+LOG Some(<"thread"> ""
+@13 1
+others_in_flight(<thread> 
+@16 1
+projection(<thread> 
+@19 1
+loaded(<thread> 
+@21 4
+LOG Some(<"thread"> ""
+foreign_queued(<thread> 
+recent_claims(<thread> 
+recent_claim_count(<thread>
+
 #32
 @3 1
 thread_enabled(<thread> 
 @7 1
 thread_enabled(<thread> 
 @10 1
-LOG Some(<"thread"> ""
+LOG Some(<"thread"> <it>
 @13 1
 others_in_flight(<thread> 
 @16 1
@@ -425,31 +434,12 @@ projection(<thread>
 @19 1
 loaded(<thread> 
 @21 4
-LOG Some(<"thread"> ""
+LOG Some(<"thread"> <it>
 foreign_queued(<thread> 
 recent_claims(<thread> 
 recent_claim_count(<thread>
 
 #33
-@3 1
-thread_enabled(<thread> 
-@7 1
-thread_enabled(<thread> 
-@10 1
-LOG Some(<"thread"> <it>
-@13 1
-others_in_flight(<thread> 
-@16 1
-projection(<thread> 
-@19 1
-loaded(<thread> 
-@21 4
-LOG Some(<"thread"> <it>
-foreign_queued(<thread> 
-recent_claims(<thread> 
-recent_claim_count(<thread>
-
-#34
 @3 1
 thread_enabled(<thread> odd
 @7 1
@@ -468,7 +458,7 @@ foreign_queued(<thread> odd
 recent_claims(<thread> odd
 recent_claim_count(<thread> odd
 
-#35
+#34
 @0 1
 <raised AttributeError> done
 @8 18

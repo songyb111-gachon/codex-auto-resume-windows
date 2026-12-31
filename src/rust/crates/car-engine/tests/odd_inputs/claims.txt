@@ -70,7 +70,7 @@ claim.queue_id: = missing null | #25 false true 0 -0.0 7 -2 1.5 later nan inf hu
 claim.marker: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 claim.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
-claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #29 later inf huge
+claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #29 later nan inf huge word surrogate listed
 claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -482,7 +482,7 @@ claim.queue_id: = missing null | #26 false true 0 -0.0 7 -2 1.5 later nan inf hu
 claim.marker: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #28 word
 claim.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.cancel_requested: = missing null false 0 -0.0 empty list map | #29 true 7 -2 1.5 later nan inf huge word surrogate listed
-claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #30 later inf huge
+claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #30 later nan inf huge word surrogate listed
 claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -929,7 +929,7 @@ claim.queue_id: = missing null | #25 false true 0 -0.0 7 -2 1.5 later nan inf hu
 claim.marker: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 claim.recovery_client_id: #28 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.cancel_requested: = missing null false 0 -0.0 empty list map | #29 true 7 -2 1.5 later nan inf huge word surrogate listed
-claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #30 later inf huge
+claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #30 later nan inf huge word surrogate listed
 claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -1426,7 +1426,7 @@ claim.queue_id: = missing null | #25 false true 0 -0.0 7 -2 1.5 later nan inf hu
 claim.marker: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 claim.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
-claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #29 later inf huge
+claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #29 later nan inf huge word surrogate listed
 claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.gate_eval: #30 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -1858,7 +1858,7 @@ claim.queue_id: = missing null | #25 false true 0 -0.0 7 -2 1.5 later nan inf hu
 claim.marker: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 claim.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
-claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #29 later inf huge
+claim.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #29 later nan inf huge word surrogate listed
 claim.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 claim.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map

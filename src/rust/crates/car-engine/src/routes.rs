@@ -258,7 +258,9 @@ impl Engine {
                         && pyval::is(&self.backend.loaded(thread_id, app)?, "notLoaded"))
                 };
                 let first = !matches!(guard.held.get(), Held::Opened | Held::Acted);
-                guard.held.set(if first { Held::Opened } else { Held::Acted });
+                guard
+                    .held
+                    .set(if first { Held::Opened } else { Held::Acted });
                 look() == Ok(true) && authorized() == Ok(true)
             };
             let handed = message.as_ref().map(|message| {

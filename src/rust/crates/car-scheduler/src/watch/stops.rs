@@ -283,8 +283,12 @@ pub(super) fn guard<H: Host>(
             changes.insert(Str::lit("recovery_client_id"), client.to_cell());
         }
         if state_of(row) == Some(RecordState::Submitting) {
-            let first = if columns(row).timestamp(Timestamp::FirstQueued).is_set() {
-                columns(row).timestamp(Timestamp::FirstQueued).to_cell()
+            let first = columns(row).timestamp(Timestamp::FirstQueued);
+            let kept = first
+                .arithmetic()
+                .is_some_and(|at| at.is_finite() && at > 0.0);
+            let first = if kept {
+                first.to_cell()
             } else {
                 Value::Float(host.clock())
             };

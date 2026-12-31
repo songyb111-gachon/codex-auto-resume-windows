@@ -15,10 +15,10 @@ use crate::RecordState;
 use car_machine::domain::ids;
 use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
-use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::USAGE_LIMIT;
+use car_policy::classify::gates::to_come;
 use car_policy::plug::{Alternative, Answer};
 
 use crate::options::{LimitsMap, backoff_delay};
@@ -149,7 +149,7 @@ impl Engine {
         }
         let now = self.now();
         // schema 4's, and
-        let postponed = !forced && reserved.timestamp(Timestamp::NotBefore).or_zero() > now;
+        let postponed = !forced && to_come(get(claim, "not_before"), now);
         if !self.allowed(claim)? || postponed || self.quiet_until(now)?.is_some() {
             // quiet hours
             let state = self.waiting_state(claim)?;
@@ -366,7 +366,7 @@ impl Engine {
         if outcome == Outcome::Accepted {
             let now = self.now();
             let first = kept.timestamp(Timestamp::FirstQueued);
-            let first = if first.is_set() {
+            let first = if first.arithmetic().is_some_and(py::kept_time) {
                 first.to_cell()
             } else {
                 Value::Float(now)
@@ -411,15 +411,18 @@ impl Engine {
             if kept.cancel_requested().coerced() {
                 return self.release(key, Some(&reserved), "cancelled", "user_cancelled", 0.0);
             }
-            let retry = match kept.retry_count().required() {
-                Ok(count) => count
-                    .checked_add(1)
-                    .map(Value::from)
-                    .ok_or(FaultKind::NumberOverflow.class()),
-                Err(odd) => py::plus_one(odd),
-            }?;
-            let count = py::int_of(&retry)?;
-            if (count as f64) >= self.options.max_queue_retries {
+            let usage = kept.category_text().as_str() == Some(USAGE_LIMIT);
+            let counted = |name| py::whole(get(&reserved, name));
+            let retry = counted("retry_count").and_then(|_| {
+                let next = py::plus_one(get(&reserved, "retry_count")).ok()?;
+                Some((py::int_of(&next).ok()?, next))
+            });
+            let attempt = counted("recovery_attempts").filter(|_| !usage);
+            // A count that cannot be read gives no further try, and nothing left: it ends here.
+            let damaged = retry.is_none() || (attempt.is_none() && !usage);
+            let most = self.options.max_queue_retries;
+            let (count, retry) = retry.unwrap_or((most as i64, Value::from(most as i64)));
+            if damaged || (count as f64) >= most {
                 return self.transition(
                     &reserved,
                     "failed",
@@ -429,14 +432,9 @@ impl Engine {
                     row_pairs(vec![("retry_count", retry), ("submitted_at", Value::Null)]),
                 );
             }
-            let delay = if kept.category_text().as_str() != Some(USAGE_LIMIT) {
-                let attempt = match kept.recovery_attempts().required() {
-                    Ok(attempts) => attempts,
-                    Err(odd) => py::int_of(odd)?,
-                };
-                py::num(&self.delay_for(attempt))?
-            } else {
-                backoff_delay(count) as f64
+            let delay = match attempt {
+                Some(attempt) => py::num(&self.delay_for(attempt))?,
+                None => backoff_delay(count) as f64,
             };
             return self.transition(
                 &reserved,

@@ -397,13 +397,7 @@ impl Store {
 
     fn all_as<T>(&self, keep: impl Fn(Row) -> T) -> Result<Vec<T>> {
         self.read(|connection| {
-            self.sorted_as(
-                connection,
-                "",
-                OLDEST_FIRST,
-                &[],
-                |row| Some(keep(row)),
-            )
+            self.sorted_as(connection, "", OLDEST_FIRST, &[], |row| Some(keep(row)))
         })
     }
 
@@ -495,9 +489,7 @@ impl Store {
             return Ok(Vec::new());
         }
         let (filter, parameters) = selection(wanted, home_key, follow);
-        self.read(|connection| {
-            self.sorted_as(connection, &filter, OLDEST_FIRST, &parameters, keep)
-        })
+        self.read(|connection| self.sorted_as(connection, &filter, OLDEST_FIRST, &parameters, keep))
     }
 
     /// `failure_marks()`: {failed_at, started_at, unconfirmed_at} for the icon.

@@ -14,12 +14,12 @@ row.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty
 row.gate_eval: #3 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.interruption_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.thread_id: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #5 word
-row.first_queued_at: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 | #7 later nan inf huge | #8 word surrogate listed
-row.submitted_at: #9 missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 | #7 later nan inf huge | #8 word surrogate listed
-row.cancel_requested: = missing null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
-loaded: #11 missing | #12 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-session.enabled: #10 missing null 0 -0.0 empty list map | #13 false | = true 7 -2 1.5 later nan inf huge word surrogate listed
-session.observe_only: = missing null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.first_queued_at: = missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #6 true 7 1.5 | #7 later
+row.submitted_at: #8 missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #6 true 7 1.5 | #7 later
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
+loaded: #10 missing | #11 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+session.enabled: #9 missing null 0 -0.0 empty list map | #12 false | = true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
 
 #1
 @0 1
@@ -58,28 +58,23 @@ Ok(true) Ok(Some("window_ended")) Ok(()) Ok(false)
 notLoaded" queued_since=<1789999940.0> <it>
 
 #8
-@0 2
-Ok(true) Err("TypeError") Ok(()) Ok(false)
-@5 3
-
-#9
 @1 1
 notLoaded" queued_since=<1789999940.0> 1790000000.0
 
-#10
+#9
 @0 1
 rue) Ok(None) Ok(()) Ok(<true> false
 @7 1
 
-#11
+#10
 @1 1
 plug.unloaded(loaded=<"notLoaded"> null
 
-#12
+#11
 @1 1
 plug.unloaded(loaded=<"notLoaded"> <it>
 
-#13
+#12
 @0 1
 rue) Ok(None) Ok(()) Ok(<true> <it>
 @7 1

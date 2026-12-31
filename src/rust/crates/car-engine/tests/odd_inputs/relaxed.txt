@@ -72,7 +72,7 @@ row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 row.interruption_id: #22 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #23 word
 row.chain_origin_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
 row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.reset_at: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 nan empty list map | #28 later | #29 inf huge | #21 word surrogate listed
+row.reset_at: #26 missing | #27 null false true 0 -0.0 7 -2 1.5 empty list map | #28 later | #29 nan inf huge word surrogate listed
 origin.detected_at: #30 missing | #31 null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #32 later inf huge
 
 #1
@@ -375,14 +375,9 @@ plug.moved(waiting_reset)
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #29
-@4 53
+@4 61
 usage_check_asked(KEY)
-@58 0
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@60 5
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-plug.moved(waiting_reset)
-LOG Some("thread") waiting_reset "waiting_reset"
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #30
 @13 1
@@ -472,7 +467,7 @@ row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 row.interruption_id: #22 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #23 word
 row.chain_origin_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
 row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.reset_at: #26 missing | #27 null false true nan empty list map | #28 0 -0.0 7 -2 1.5 | #29 later | #30 inf huge | #21 word surrogate listed
+row.reset_at: #26 missing | #27 null false true empty list map | #28 0 -0.0 7 -2 1.5 | #29 later | #30 nan inf huge word surrogate listed
 origin.detected_at: #31 missing | #32 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -779,14 +774,9 @@ plug.moved(waiting_reset)
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #30
-@4 52
+@4 60
 usage_check_asked(KEY)
-@57 0
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@59 5
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-plug.moved(waiting_reset)
-LOG Some("thread") waiting_reset "waiting_reset"
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #31
 @13 1
@@ -868,7 +858,7 @@ row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge emp
 row.interruption_id: #22 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #23 word
 row.chain_origin_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
 row.detected_at: #26 missing null empty word surrogate list listed map | #27 false true 0 -0.0 7 -2 1.5 | = later nan inf huge
-row.reset_at: #28 missing | #29 null false true 0 -0.0 7 -2 1.5 nan empty list map | #30 later | #31 inf huge | #21 word surrogate listed
+row.reset_at: #28 missing | #29 null false true 0 -0.0 7 -2 1.5 empty list map | #30 later | #31 nan inf huge word surrogate listed
 origin.detected_at: #32 missing | #33 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -1220,14 +1210,9 @@ plug.moved(waiting_reset)
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #31
-@4 52
+@4 60
 usage_check_asked(KEY)
-@57 0
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@59 5
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-plug.moved(waiting_reset)
-LOG Some("thread") waiting_reset "waiting_reset"
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #32
 @13 1
@@ -1264,7 +1249,7 @@ row.last_error: = missing null | #22 false true 0 -0.0 7 -2 1.5 later nan inf hu
 row.interruption_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
 row.chain_origin_id: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #28 later | #29 inf huge | #21 word surrogate listed
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #28 later | #29 nan inf huge word surrogate listed
 origin.detected_at: #30 missing | #31 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -1565,14 +1550,9 @@ plug.moved(waiting_reset)
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #29
-@4 10
+@4 15
 usage_check_asked(KEY)
-@15 1
-TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
-@18 1
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-plug.moved(waiting_reset)
-LOG Some("thread") waiting_reset "waiting_reset"
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #30
 @13 1
@@ -1609,7 +1589,7 @@ row.last_error: = missing null | #22 false true 0 -0.0 7 -2 1.5 later nan inf hu
 row.interruption_id: #24 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #25 word
 row.chain_origin_id: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #27 word
 row.detected_at: #28 missing null empty word surrogate list listed map | #29 false true 0 -0.0 7 -2 1.5 | = later nan inf huge
-row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #30 later | #31 inf huge | #21 word surrogate listed
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #30 later | #31 nan inf huge word surrogate listed
 origin.detected_at: #32 missing | #33 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
@@ -1963,14 +1943,9 @@ plug.moved(waiting_reset)
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #31
-@4 10
+@4 15
 usage_check_asked(KEY)
-@15 1
-TES(KEY,consent/PASS/ok <schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/WAIT/held> schedule/WAIT/waiting_reset
-@18 1
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-plug.moved(waiting_reset)
-LOG Some("thread") waiting_reset "waiting_reset"
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #32
 @13 1
@@ -2104,7 +2079,7 @@ row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empt
 row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
 row.reset_at: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 nan empty list map | #6 later | #7 inf huge | #8 word surrogate listed
 row.next_retry_at: #9 missing null false true 0 -0.0 7 -2 1.5 later empty list map | #10 nan inf huge | #11 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #11 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge word surrogate listed
 row.hold: = missing null | #12 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -2198,9 +2173,9 @@ row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty w
 row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
 row.reset_at: #4 missing null | #5 false | #6 true | #7 0 | #8 -0.0 | #9 7 | #10 -2 | #11 1.5 | = later | #12 nan | #13 inf huge | #14 empty | #15 word surrogate listed | #16 list | #17 map
-row.next_retry_at: #18 missing null false true 0 -0.0 7 -2 1.5 empty list map | #19 later | #13 nan inf huge | #20 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #20 word surrogate listed
-row.hold: = missing null | #21 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: #18 missing null false true 0 -0.0 7 -2 1.5 empty list map | #19 later | #20 nan | #21 inf | #22 huge | #23 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge word surrogate listed
+row.hold: = missing null | #24 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -2714,65 +2689,6 @@ notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "u
 
 #12
 @4 1
-@7 0
-LOG Some("thread") checking_eligibility null
-engine_state
-home_lock
-others_in_flight(thread,KEY)
-latest(thread)
-detect()
-projection(thread)
-clock
-plug.gate(known_failure,1789999970.0)
-app_identity()
-loaded(thread,"app")
-session_holder()
-LOG Some("thread") loaded null
-foreign_queued(thread,[marker])
-recent_claims(thread,1789913600)
-recent_claim_count(thread)
-clock
-usage()
-clock
-get(KEY)
-settings()
-thread_enabled(thread)
-latest(thread)
-detect()
-app_identity()
-loaded(thread,"app")
-clock
-words(KEY)
-plug.delivery
-clock
-CLAIM(KEY,consent/PASS/ok schedule/PASS/send_now engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {Schedule} None None true (5.0, 900.0))
-plug.moved(submitting)
-get(KEY)
-clock
-settings()
-thread_enabled(thread)
-latest(thread)
-detect()
-projection(thread)
-clock
-foreign_queued(thread,[marker])
-marker_presence(thread,[marker])
-home_lock
-unchanged(KEY,null)
-LOG Some("thread") queue_submission_started null
-SEND(thread,[marker])
-guard(KEY)
-clock
-LAUNCH
-get(KEY)
-clock
-clock
-clock
-UPDATE(KEY,{"state": "queued", "last_error": null, "queue_id": "queue", "first_queued_at": 1790000000.0, "next_retry_at": 1790000001.0},Some(1790000000.0),Some("submitted"))
-plug.moved(queued)
-LOG Some("thread") queued null
-LOG Some("thread") continuation_submitted null
-notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": "NaN"})
 
 #13
 @6 1
@@ -2985,11 +2901,26 @@ LOG Some("thread") waiting_reset "waiting_reset"
 plug.schedule(<1790000930.0> 1790000900.0
 
 #20
+@6 1
+plug.schedule("NaN")
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#21
+@6 1
+plug.schedule("inf")
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#22
+@6 1
+plug.schedule(10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#23
 @0 1
 <done> raised TypeError
 @6 1
 
-#21
+#24
 @4 3
 
 == held at its schedule
@@ -3005,9 +2936,9 @@ row.state: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty w
 row.category: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.interruption_id: #2 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #3 word
 row.reset_at: #4 missing null false true 0 -0.0 7 -2 1.5 nan empty list map | = later | #5 inf huge | #6 word surrogate listed
-row.next_retry_at: #7 missing null false true 0 -0.0 7 -2 1.5 empty list map | #8 later | #5 nan inf huge | #9 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #1 later inf huge | #9 word surrogate listed
-row.hold: = missing null | #10 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: #7 missing null false true 0 -0.0 7 -2 1.5 empty list map | #8 later | #9 nan | #10 inf | #11 huge | #12 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later nan inf huge word surrogate listed
+row.hold: = missing null | #13 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -3051,11 +2982,26 @@ LOG Some("thread") waiting_reset "waiting_reset"
 plug.schedule(<1790000930.0> 1790000900.0
 
 #9
+@6 1
+plug.schedule("NaN")
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#10
+@6 1
+plug.schedule("inf")
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#11
+@6 1
+plug.schedule(10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#12
 @0 1
 <done> raised TypeError
 @6 1
 
-#10
+#13
 @4 3
 
 == a person's Send now
@@ -3125,13 +3071,13 @@ done
 row.state: #1 missing false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #2 null | #3 list listed map
 row.category: #4 missing null | #5 false | #6 true | #7 0 | #8 -0.0 | #9 7 | #10 -2 | #11 1.5 | #12 later | #13 nan | #14 inf | #15 huge | #16 empty | #17 word | #18 surrogate | #19 list | #20 listed | #21 map
 row.interruption_id: #22 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #23 word
-row.reset_at: = missing null | #24 false true 0 -0.0 7 -2 1.5 nan empty list map | #25 later inf huge | #3 word surrogate listed
+row.reset_at: = missing null | #24 false true 0 -0.0 7 -2 1.5 empty list map | #25 later inf huge | #3 nan word surrogate listed
 row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later empty list map | #26 nan inf huge | #27 word surrogate listed
 row.not_before: = missing null false true 0 -0.0 7 -2 1.5 later nan empty list map | #26 inf huge | #3 word surrogate listed
 row.hold: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.recovery_attempts: = missing null false true 0 -0.0 -2 1.5 empty list map | #28 7 later | #29 nan word surrogate listed | #30 inf | #31 huge
+row.recovery_attempts: = missing null false true 0 -0.0 | #28 7 -2 1.5 later empty list map | #29 nan inf word surrogate listed | #30 huge
 
 #1
 @4 1
@@ -3413,11 +3359,8 @@ usage_check_asked(KEY)
 plug.schedule(<1790000930.0> <it>
 
 #27
-@4 7
-@12 44
-GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
-@57 5
-UPDATE(KEY,{"state": "waiting_retry", "last_error": null},Some(1790000000.0),None)
+@4 58
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #28
 @34 1
@@ -3426,14 +3369,10 @@ ok chain_budget/PASS/ok <attempt_budget/PASS/ok> attempt_budget/PASS/send_now
 #29
 @31 0
 LOG Some("thread") continuation_text_fallback null
-
-#30
-@31 0
-LOG Some("thread") continuation_text_fallback null
 @34 1
 ok chain_budget/PASS/ok <attempt_budget/PASS/ok> attempt_budget/PASS/send_now
 
-#31
+#30
 @0 62
 PANIC
 

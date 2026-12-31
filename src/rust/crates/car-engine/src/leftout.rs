@@ -11,7 +11,8 @@ use crate::detect::SKIPS_KEPT;
 use crate::{Engine, RecordState, UNSENT};
 
 /// What was left out since the last tick ended: the event to say, the record's id and its conversation.
-pub(crate) type LeftOut = std::cell::RefCell<std::collections::BTreeSet<(&'static str, String, String)>>;
+pub(crate) type LeftOut =
+    std::cell::RefCell<std::collections::BTreeSet<(&'static str, String, String)>>;
 
 impl Engine {
     pub(crate) fn swept(

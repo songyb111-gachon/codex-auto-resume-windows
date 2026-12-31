@@ -64,10 +64,7 @@ fn change(store: &Store, set: &str, id: &str) {
     assert_eq!(db.execute(&sql, [id]).unwrap(), 1);
 }
 
-const WAITING: &[RecordState] = &[
-    RecordState::WaitingRetry,
-    RecordState::WaitingReset,
-];
+const WAITING: &[RecordState] = &[RecordState::WaitingRetry, RecordState::WaitingReset];
 
 #[test]
 fn a_damaged_record_is_named_and_the_others_are_read() {
@@ -109,10 +106,12 @@ fn sound_records_are_read_as_ever() {
     };
     assert_eq!(rows(swept.records), rows(listed));
     assert!(swept.left_out.is_empty());
-    let one = &mut |record: car_machine::domain::record::RecordRef<'_>| {
-        record.id().or_empty() == ids[2]
-    };
-    assert_eq!(store.swept(WAITING, None, None, one).unwrap().records.len(), 1);
+    let one =
+        &mut |record: car_machine::domain::record::RecordRef<'_>| record.id().or_empty() == ids[2];
+    assert_eq!(
+        store.swept(WAITING, None, None, one).unwrap().records.len(),
+        1
+    );
     let none = store.swept(&[], None, None, &mut |_| true).unwrap();
     assert!(none.records.is_empty());
 }

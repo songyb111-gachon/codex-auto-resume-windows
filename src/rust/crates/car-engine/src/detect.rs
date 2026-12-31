@@ -24,8 +24,8 @@ use crate::seam::{Register, ResetHint};
 use crate::{Detection, Engine, Rec, Row};
 
 mod passed;
-use passed::{UNJUDGED, turn_key};
 pub use passed::{PASSED_OVER_SECONDS, SKIPS_AT_ONCE, SKIPS_KEPT};
+use passed::{UNJUDGED, turn_key};
 
 /// `(reason, kind word)` of domain/skips.py.
 pub type Why = (String, Value);

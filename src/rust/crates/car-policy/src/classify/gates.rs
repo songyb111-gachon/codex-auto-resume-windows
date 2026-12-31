@@ -97,6 +97,20 @@ pub fn gate_consent(
     pass()
 }
 
+/// Whether a time that is kept is still to come. One that cannot be read is: nothing goes by a time nobody knows.
+pub fn to_come(time: &Value, now: f64) -> bool {
+    truthy(time) && !arithmetic(time).is_some_and(|at| at <= now)
+}
+
+/// A count against its budget. One that is no whole number from 0 is spent: it earns no further try.
+fn counted(count: &Value) -> f64 {
+    match (count, arithmetic(count)) {
+        (Value::Null, _) => 0.0,
+        (_, Some(count)) if count >= 0.0 && count.fract() == 0.0 => count,
+        _ => f64::INFINITY,
+    }
+}
+
 /// `gate_schedule(record, now, quiet_until=..., early=..., forced=...)`.
 pub fn gate_schedule(
     record: &Row,
@@ -105,15 +119,13 @@ pub fn gate_schedule(
     early: bool,
     forced: bool,
 ) -> Gate {
-    if !(early || forced) && or_zero(get(record, "next_retry_at")) > now {
+    if !(early || forced) && to_come(get(record, "next_retry_at"), now) {
         return gate(WAIT, "not_due");
     }
-    let reset = get(record, "reset_at");
-    if !early && !matches!(reset, Value::Null) && arithmetic(reset).is_some_and(|reset| reset > now)
-    {
+    if !early && to_come(get(record, "reset_at"), now) {
         return gate(WAIT, "waiting_reset");
     }
-    if !forced && or_zero(get(record, "not_before")) > now {
+    if !forced && to_come(get(record, "not_before"), now) {
         return gate(WAIT, POSTPONED);
     }
     if quiet_until.is_some_and(|until| until > now) {
@@ -138,7 +150,7 @@ pub fn gate_submission_safe(record: &Row, others_in_flight: i64) -> Gate {
 
 /// `own_budget_only(record, administrators)`.
 pub fn own_budget_only(record: &Row, administrators: Option<f64>) -> bool {
-    administrators.is_none_or(|limit| or_zero(get(record, "recovery_attempts")) < limit)
+    administrators.is_none_or(|limit| counted(get(record, "recovery_attempts")) < limit)
 }
 
 /// P14's word for a second send that core claimed and proved never left.
@@ -369,7 +381,7 @@ pub fn gate_budgets(
     limits: &Limits,
     usage_category: bool,
 ) -> Vec<(&'static str, Gate)> {
-    let at = |name: &str| arithmetic(get(record, name)).unwrap_or(0.0);
+    let at = |name: &str| counted(get(record, name));
     let chain = if at("chain_continuations") >= limits.max_chain_continuations {
         gate(BLOCK, "chain_cap")
     } else if over_ceiling(record, limits, usage_category) {

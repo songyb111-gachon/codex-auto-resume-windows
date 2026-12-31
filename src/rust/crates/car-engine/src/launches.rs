@@ -15,14 +15,14 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
+use car_policy::classify::gates::to_come;
 
 use crate::Engine;
 use crate::delivery::{Outcome, Receipt};
 use crate::lags::available;
-use crate::py::{field, row};
+use crate::py::{field, get, row};
 use crate::rec::columns;
 use crate::seam::{Consent, GuardBody, GuardReply, LaunchGuard};
 use car_machine::lax::Fault;
@@ -269,8 +269,7 @@ impl LaunchGuard for SubmissionGuard<'_> {
                 }
                 let now = self.engine.now();
                 // The clock may have gone back since the last look. A claim cannot be postponed: its own time stands.
-                let until = columns(self.claim).timestamp(Timestamp::NotBefore);
-                let postponed = !self.forced && until.or_zero() > now;
+                let postponed = !self.forced && to_come(get(self.claim, "not_before"), now);
                 if postponed || !self.engine.launch_at(now) {
                     self.local_refusal.set(true);
                     return body(false);
