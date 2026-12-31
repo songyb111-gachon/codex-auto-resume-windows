@@ -176,6 +176,7 @@ pub struct Data {
     pub(crate) recent: Option<Vec<PendingRow>>,
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
+    pub(crate) heard: heard::Heard,
     pub enabled: Option<bool>,
     pub results: HashMap<Read, Map>,
     pub live_compatibility: Option<(u64, Map)>,
@@ -223,22 +224,6 @@ impl Data {
     pub fn word(&self, locale: &str, key: &str) -> String {
         self.lookup(locale, key).unwrap_or_default()
     }
-    pub(crate) fn demo_tick(&mut self) -> bool {
-        let Some(demo) = &mut self.demo else {
-            return false;
-        };
-        if demo.pending.is_some() && self.now >= demo.until {
-            demo.pending = None;
-            self.snapshot_revision += 1;
-            let follow = self.page == "pending" && self.snapshot.is_some();
-            demo.select = follow.then_some(self.snapshot_revision);
-            return follow;
-        } else if demo.pending.is_none() && self.now >= demo.gone {
-            self.demo = None;
-            self.snapshot_revision += 1;
-        }
-        false
-    }
     /// RenderClock re-applies the already recorded snapshot at each new time.
     pub fn frame_time(&mut self, now: f64) {
         if self.now == now {
@@ -252,6 +237,7 @@ impl Data {
         {
             self.separate_status = false;
             self.status = StatusSnapshot::read(Value::Object(s.as_map().clone()));
+            self.heard.stated();
         }
         self.snapshot_revision += 1;
     }
@@ -302,6 +288,9 @@ impl Data {
         }
         if r == Read::Dashboard {
             self.dashboards += 1
+        }
+        if r == Read::Failure {
+            self.heard.asked += 1
         }
         let mut call = Call::read(r.command());
         if r == Read::Seen {
@@ -522,6 +511,7 @@ impl Data {
             self.flags(&status);
             self.separate_status = false;
             self.status = Some(status);
+            self.heard.stated();
             self.acknowledge(now)
         }
     }
@@ -640,7 +630,12 @@ impl Data {
                     self.start_hold = false;
                     self.start_detail = self.next_detail.take();
                     self.settings_error = None;
+                    if status.is_some() {
+                        self.heard.stated()
+                    }
                     self.status = status
+                } else if let Some(status) = status {
+                    self.heard.polled(status)
                 }
             }
             Read::Seen => {
@@ -697,4 +692,5 @@ impl Data {
     }
 }
 
+mod heard;
 mod preview;

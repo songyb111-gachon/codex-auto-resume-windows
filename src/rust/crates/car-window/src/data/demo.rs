@@ -11,6 +11,22 @@ pub struct Demo {
     pub(super) gone: f64,
 }
 impl Data {
+    pub(crate) fn demo_tick(&mut self) -> bool {
+        let Some(demo) = &mut self.demo else {
+            return false;
+        };
+        if demo.pending.is_some() && self.now >= demo.until {
+            demo.pending = None;
+            self.snapshot_revision += 1;
+            let follow = self.page == "pending" && self.snapshot.is_some();
+            demo.select = follow.then_some(self.snapshot_revision);
+            return follow;
+        } else if demo.pending.is_none() && self.now >= demo.gone {
+            self.demo = None;
+            self.snapshot_revision += 1;
+        }
+        false
+    }
     /// Whether History shows its rows, the edition's among them: it was read, or it stands for the demonstration's.
     pub fn shows_history(&self) -> bool {
         use car_surface::wire::Part;

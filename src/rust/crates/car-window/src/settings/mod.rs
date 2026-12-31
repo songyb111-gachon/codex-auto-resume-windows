@@ -30,6 +30,9 @@ mod continuation;
 mod dialogs;
 mod dropdown;
 mod general;
+mod heard;
+#[cfg(test)]
+mod heard_tests;
 #[cfg(test)]
 mod held_tests;
 mod homes;
@@ -113,7 +116,11 @@ struct Settings {
     rebuild: bool,
     /// Only the section's own card, General's power action or Advanced's Codex homes, is to be drawn anew.
     card: bool,
-    revision: Option<u64>,
+    /// The status the page goes by, and whether a model read since has to be told of it.
+    status: Option<u64>,
+    untold: bool,
+    /// The Settings page's own questions up to this one were asked before what the power card says now.
+    power_since: u64,
     power_generation: Option<u64>,
     homes_generation: Option<u64>,
     saving: Option<save::Saving>,
@@ -161,13 +168,13 @@ impl Settings {
                     data: d,
                 },
             ));
-            if !self.ready {
+            if self.status.is_none() {
                 self.power.status(&Map::new());
             }
             self.ready = true;
             self.restoring = false;
             self.rebuild = true;
-            self.revision = None;
+            self.untold = true;
             self.reload = None;
         }
         if !self.ready {
@@ -187,34 +194,7 @@ impl Settings {
                 }
             }
         }
-        if self.revision != Some(d.snapshot_revision) {
-            self.revision = Some(d.snapshot_revision);
-            if let Some(status) = d.status.as_ref().map(|s| s.as_map()) {
-                self.model.know(status);
-                let power = self.power.status(status);
-                let homes = self.homes.status(status);
-                self.card |=
-                    (power && d.section == "general") || (homes && d.section == "advanced");
-            }
-        }
-        // Failed visits retain the cached answer. Only a fresh success can
-        // supersede a newer arm/disarm reread, even if its bytes match the cache.
-        if !d.loading(Read::Power)
-            && self.power_generation != Some(d.power_generation)
-            && let Some(options) = d.results.get(&Read::Power)
-        {
-            self.power_generation = Some(d.power_generation);
-            self.power.options(options);
-            self.card |= d.section == "general"
-        }
-        // The same rule: what the card has taken since is newer than an answer that was kept.
-        if self.homes_generation != Some(d.homes_generation)
-            && let Some(suggestion) = d.results.get(&Read::Homes)
-        {
-            self.homes_generation = Some(d.homes_generation);
-            self.homes.suggest(suggestion);
-            self.card |= d.section == "advanced"
-        }
+        self.hear(d);
         if let Some(c) = &mut self.continuation
             && c.read.as_ref() != d.results.get(&Read::Preview(0))
         {
@@ -453,10 +433,12 @@ impl Settings {
             "defaults" | "restore.describe" => self.restored(k, &a, d, out),
             "power-arm" | "power-disarm" => {
                 self.power.finish(&w, &a, out);
+                self.power_since = d.heard.asked;
                 self.card = true;
             }
             "power-action" => {
                 self.power.reread(&a);
+                self.power_since = d.heard.asked;
                 self.card = true
             }
             "homes.write" | "homes.toggle" | "home-dismiss" | "home-suggestion" => {
