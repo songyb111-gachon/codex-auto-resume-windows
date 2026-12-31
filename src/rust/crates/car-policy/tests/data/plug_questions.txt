@@ -1,0 +1,184 @@
+== Present
+["edition"] -> Advanced, 0 failed
+["badge"] -> "badge", 0 failed
+["damaged"] -> Some(ApiMismatch), 0 failed
+["records 19"] -> Ok([Object({"record_id": Str("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "thread_id": Str("01234567-89ab-cdef-0123-456789abcdef"), "marker": Str("[codex-auto-resume:aaaaaaaaaaaaaaaa]"), "state": Str("waiting"), "words": Str("a"), "sent_at": Null, "purpose": Str("message"), "ordinal": Null, "queue_id": Null, "withdraw": Bool(false), "pause_keeps": Bool(false)})]), 0 failed
+["resumes a"] -> true, 0 failed
+["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Is(AsTimeout), 0 failed
+["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Is("changed"), 0 failed
+["sender {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}", "pools"] -> Some((true, Str("probe"))), 0 failed
+["outcome {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} ended"] -> Defer, 0 failed
+["schedule {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 123456789012345678901234567890"] -> Is(Resend), 0 failed
+["tick 19"] -> Is(Ok(Float(99.0))), 0 failed
+["start_route {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is(Str("test")), 0 failed
+["surface Status {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is("{\"z\": 2, \"a\": 0}"), 0 failed
+["claim Ok([[Float(2.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> (Is(Hold), false), 0 failed
+["claim Ok([[Float(3.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> Is(Hold), 0 failed
+["partition [\"{\\\"record_id\\\": \\\"r\\\", \\\"z\\\": 3, \\\"a\\\": \\\"a\\\"}\", \"{}\"]"] -> 5, 0 failed
+["supervise {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is(Restart), 0 failed
+["moved {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} session_withdrawn"] -> (), 0 failed
+["delivery {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is(Silent), 0 failed
+["unloaded {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}", "takes_words"] -> Some((true, Str("thread"))), 0 failed
+["admission {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is(Capacity), 0 failed
+["sessions"] -> ["cli", "ide"], 0 failed
+["eligibility"] -> ["every_desktop"], 0 failed
+["wants Notice", "notice {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> (), 0 failed
+["wants Power", "power {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Some("{\"tasks\": \"met\", \"threads\": [\"12345678-1234-1234-1234-123456789abc\", \"00000000-0000-0000-0000-000000000000\"]}"), 0 failed
+["resident 19"] -> Is(Ok(Float(99.0))), 0 failed
+["wants Verify", "verify {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\", \"now\": 22.5}"] -> Is(NotConfirmed), 0 failed
+["wants Gates"] -> true, 0 failed
+["edition_changed Standard"] -> Ok(()), 0 failed
+["codex exe home"] -> (), 0 failed
+["off thread"] -> (), 0 failed
+["start_held"] -> Some("first"), 0 failed
+["supervise_held"] -> Some("first"), 0 failed
+["start_held"] -> Some("later"), 0 failed
+["supervise_held"] -> Some("later"), 0 failed
+["elsewhere"] -> ["a"], 0 failed
+== Absent
+["edition"] -> Advanced, 0 failed
+["badge"] -> "badge", 0 failed
+["damaged"] -> Some(ApiMismatch), 0 failed
+["records 19"] -> Ok([]), 0 failed
+["resumes a"] -> false, 0 failed
+["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Defer, 0 failed
+["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Defer, 0 failed
+["sender {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 0 failed
+["outcome {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} ended"] -> Defer, 0 failed
+["schedule {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 123456789012345678901234567890"] -> Defer, 0 failed
+["tick 19"] -> Defer, 0 failed
+["start_route {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["surface Status {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["claim Ok([[Float(2.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> (Defer, false), 0 failed
+["claim Ok([[Float(3.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> Defer, 0 failed
+["partition [\"{\\\"record_id\\\": \\\"r\\\", \\\"z\\\": 3, \\\"a\\\": \\\"a\\\"}\", \"{}\"]"] -> 1, 0 failed
+["supervise {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["moved {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} session_withdrawn"] -> (), 0 failed
+["delivery {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["unloaded {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 0 failed
+["admission {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["sessions"] -> [], 0 failed
+["eligibility"] -> [], 0 failed
+["wants Notice", "notice {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> (), 0 failed
+["wants Power", "power {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 0 failed
+["resident 19"] -> Defer, 0 failed
+["wants Verify", "verify {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\", \"now\": 22.5}"] -> Defer, 0 failed
+["wants Gates"] -> false, 0 failed
+["edition_changed Standard"] -> Ok(()), 0 failed
+["codex exe home"] -> (), 0 failed
+["off thread"] -> (), 0 failed
+["start_held"] -> None, 0 failed
+["supervise_held"] -> None, 0 failed
+["start_held"] -> None, 0 failed
+["supervise_held"] -> None, 0 failed
+["elsewhere"] -> [], 0 failed
+== Odd
+["edition"] -> Advanced, 0 failed
+["badge"] -> "badge", 0 failed
+["damaged"] -> Some(ApiMismatch), 0 failed
+["records 19"] -> Ok([]), 0 failed
+["resumes a"] -> false, 0 failed
+["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Defer, 0 failed
+["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Is(""), 0 failed
+["sender {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}", "pools"] -> Some((false, Str("probe"))), 0 failed
+["outcome {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} ended"] -> Defer, 0 failed
+["schedule {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 123456789012345678901234567890"] -> Defer, 0 failed
+["tick 19"] -> Is(Ok(Float(99.0))), 0 failed
+["start_route {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Is(Str("test")), 0 failed
+["surface Status {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["claim Ok([[Float(2.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> (Defer, false), 0 failed
+["claim Ok([[Float(3.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> Defer, 0 failed
+["partition [\"{\\\"record_id\\\": \\\"r\\\", \\\"z\\\": 3, \\\"a\\\": \\\"a\\\"}\", \"{}\"]"] -> 1, 0 failed
+["supervise {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["moved {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} session_withdrawn"] -> (), 0 failed
+["delivery {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["unloaded {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}", "takes_words"] -> None, 0 failed
+["admission {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 0 failed
+["sessions"] -> [], 0 failed
+["eligibility"] -> [], 0 failed
+["wants Notice", "notice {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> (), 0 failed
+["wants Power", "power {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 0 failed
+["resident 19"] -> Is(Ok(Float(99.0))), 0 failed
+["wants Verify", "verify {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\", \"now\": 22.5}"] -> Defer, 0 failed
+["wants Gates"] -> false, 0 failed
+["edition_changed Standard"] -> Ok(()), 0 failed
+["codex exe home"] -> (), 0 failed
+["off thread"] -> (), 0 failed
+["start_held"] -> None, 0 failed
+["supervise_held"] -> None, 0 failed
+["start_held"] -> None, 0 failed
+["supervise_held"] -> None, 0 failed
+["elsewhere"] -> [""], 0 failed
+== Failed
+["edition"] -> Advanced, 0 failed
+["badge"] -> "badge", 0 failed
+["damaged"] -> Some(ApiMismatch), 0 failed
+["records 19"] -> Ok([]), 1 failed
+["resumes a"] -> false, 2 failed
+["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Defer, 3 failed
+["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Defer, 4 failed
+["sender {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 5 failed
+["outcome {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} ended"] -> Defer, 6 failed
+["schedule {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 123456789012345678901234567890"] -> Defer, 7 failed
+["tick 19"] -> Defer, 8 failed
+["start_route {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 9 failed
+["surface Status {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 10 failed
+["claim Ok([[Float(2.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> (Defer, true), 11 failed
+["claim Ok([[Float(3.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> Defer, 12 failed
+["partition [\"{\\\"record_id\\\": \\\"r\\\", \\\"z\\\": 3, \\\"a\\\": \\\"a\\\"}\", \"{}\"]"] -> 1, 13 failed
+["supervise {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 14 failed
+["moved {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} session_withdrawn"] -> (), 15 failed
+["delivery {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 16 failed
+["unloaded {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 17 failed
+["admission {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 18 failed
+["sessions"] -> [], 19 failed
+["eligibility"] -> [], 20 failed
+["wants Notice", "notice {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> (), 21 failed
+["wants Power", "power {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 22 failed
+["resident 19"] -> Defer, 23 failed
+["wants Verify", "verify {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\", \"now\": 22.5}"] -> Defer, 24 failed
+["wants Gates"] -> false, 25 failed
+["edition_changed Standard"] -> Err(HookFailed), 25 failed
+["codex exe home"] -> (), 26 failed
+["off thread"] -> (), 27 failed
+["start_held"] -> None, 28 failed
+["supervise_held"] -> None, 29 failed
+["start_held"] -> None, 30 failed
+["supervise_held"] -> None, 31 failed
+["elsewhere"] -> [], 31 failed
+== Panic
+["edition"] -> Advanced, 0 failed
+["badge"] -> "badge", 0 failed
+["damaged"] -> Some(ApiMismatch), 0 failed
+["records 19"] -> Ok([]), 1 failed
+["resumes a"] -> false, 2 failed
+["gate name {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} {\"z\": [\"PASS\", \"ok\"], \"a\": [\"WAIT\", \"other\"]}"] -> Defer, 3 failed
+["text {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} \"prompt\""] -> Defer, 4 failed
+["sender {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 5 failed
+["outcome {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} ended"] -> Defer, 6 failed
+["schedule {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 123456789012345678901234567890"] -> Defer, 7 failed
+["tick 19"] -> Defer, 8 failed
+["start_route {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 9 failed
+["surface Status {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 10 failed
+["claim Ok([[Float(2.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> (Defer, true), 11 failed
+["claim Ok([[Float(3.0)]]) {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} 33.5 [Schedule, Gates]"] -> Defer, 12 failed
+["partition [\"{\\\"record_id\\\": \\\"r\\\", \\\"z\\\": 3, \\\"a\\\": \\\"a\\\"}\", \"{}\"]"] -> 1, 13 failed
+["supervise {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 14 failed
+["moved {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"} session_withdrawn"] -> (), 15 failed
+["delivery {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 16 failed
+["unloaded {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 17 failed
+["admission {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> Defer, 18 failed
+["sessions"] -> [], 19 failed
+["eligibility"] -> [], 20 failed
+["wants Notice", "notice {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> (), 21 failed
+["wants Power", "power {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\"}"] -> None, 22 failed
+["resident 19"] -> Defer, 23 failed
+["wants Verify", "verify {\"record_id\": \"r\", \"z\": 3, \"a\": \"a\", \"now\": 22.5}"] -> Defer, 24 failed
+["wants Gates"] -> false, 25 failed
+["codex exe home"] -> (), 26 failed
+["off thread"] -> (), 27 failed
+["start_held"] -> None, 28 failed
+["supervise_held"] -> None, 29 failed
+["start_held"] -> None, 30 failed
+["supervise_held"] -> None, 31 failed
+["elsewhere"] -> [], 31 failed

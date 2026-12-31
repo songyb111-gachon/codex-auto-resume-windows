@@ -3,6 +3,7 @@ use car_machine::domain::{ids, record::RecordRef};
 use car_machine::json::{self, Str, Value};
 use car_machine::lax::Fault;
 use car_policy::plug::*;
+use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
 fn v(s: &str) -> Value {
@@ -547,6 +548,133 @@ fn same_questions_answers_and_counts() {
         ]);
         assert_eq!(names, expected);
     }
+}
+#[test]
+fn each_question_is_asked_once_and_answered_as_recorded() {
+    let row = v(r#"{"record_id":"r","z":3,"a":"a"}"#);
+    let r = RecordRef::from_value(&row).unwrap();
+    let gates = v(r#"{"z":["PASS","ok"],"a":["WAIT","other"]}"#);
+    let vector = GateQuestion::read_gates(&gates).unwrap();
+    let due = v("123456789012345678901234567890");
+    let text = Str::lit("prompt");
+    let rows = [row.clone(), v("{}")];
+    let refs = PartitionQuestion::read_records(&rows).unwrap();
+    let view = &World(19) as &dyn View;
+    let points = &[Point::Schedule, Point::Gates];
+    let mut seen = String::new();
+    for mode in [Present, Absent, Odd, Failed, Panic] {
+        let (new, calls) = plug(mode);
+        let mut known = 0;
+        writeln!(seen, "== {mode:?}").unwrap();
+        macro_rules! seen {
+            ($after:expr) => {{
+                let after = $after;
+                let calls = calls.lock().unwrap();
+                let asked = &calls[known..];
+                writeln!(seen, "{asked:?} -> {after:?}, {} failed", new.failures()).unwrap();
+                known = calls.len();
+            }};
+        }
+        seen!(new.edition());
+        seen!(new.badge());
+        seen!(new.held().damaged());
+        seen!(
+            new.record_candidates(view.into())
+                .map(|rs| rs.into_iter().map(Value::from).collect::<Vec<_>>())
+        );
+        seen!(new.resumes_after_pause("a"));
+        seen!(
+            new.gate_question(GateQuestion::new("name", r, &vector))
+                .map(Alternative::from)
+        );
+        seen!(new.text_question(TextQuestion::new(r, &text)));
+        seen!(sender(new.sender_question(r.into())));
+        seen!(
+            new.outcome_question(OutcomeQuestion::new(r, "ended"))
+                .map(Alternative::from)
+        );
+        seen!(
+            new.schedule_question(ScheduleQuestion::from_due(r, &due))
+                .map(Alternative::from)
+        );
+        seen!(run(new.tick_question(view.into())));
+        seen!(
+            new.start_request((&row).into())
+                .map(|s| s.start(&["test".into()]))
+        );
+        seen!(
+            new.surface_question(SurfaceFacts::new(Surface::Status, &row))
+                .map(|x| written(&x.into()))
+        );
+        let mut b = World(1);
+        seen!({
+            let (answer, broke) =
+                new.claim_question_checked(ClaimQuestion::new(&mut b, r, 33.5, points));
+            assert_eq!(broke, matches!(mode, Failed | Panic));
+            (answer.map(Alternative::from), broke)
+        });
+        seen!(
+            new.claim_question(ClaimQuestion::new(&mut b, r, 33.5, points))
+                .map(Alternative::from)
+        );
+        assert_eq!(b.0, 3);
+        seen!(new.partition_question(PartitionQuestion::new(&refs)));
+        seen!(
+            new.supervision_question((&row).into())
+                .map(Alternative::from)
+        );
+        seen!(new.movement(Movement::new(r, "session_withdrawn")));
+        seen!(new.delivery_question(r.into()).map(Alternative::from));
+        seen!(route(new.unloaded_question(r.into()).into()));
+        seen!(new.admission_question(r.into()).map(Alternative::from));
+        seen!(
+            new.session_kinds()
+                .into_iter()
+                .map(|k| k.as_str().to_owned())
+                .collect::<Vec<_>>()
+        );
+        seen!(
+            new.widenings()
+                .into_iter()
+                .map(|k| k.as_str().to_owned())
+                .collect::<Vec<_>>()
+        );
+        seen!(new.notice(&|| Some(row.clone())));
+        seen!(
+            new.power_question((&row).into())
+                .map(|x| written(&x.into_value()))
+        );
+        seen!(run(new.resident_question(view.into())));
+        seen!(
+            new.verify_question(VerifyQuestion::new(r, 22.5))
+                .map(Alternative::from)
+        );
+        seen!(new.wants(Point::Gates));
+        if mode != Panic {
+            seen!(new.held().edition_changed(Edition::Standard));
+        }
+        seen!(new.codex("exe", "home"));
+        seen!(new.conversation_off("thread"));
+        for _ in 0..2 {
+            seen!(new.read_start_held());
+            seen!(new.read_supervise_held());
+        }
+        let failures = new.failures();
+        seen!(new.served_elsewhere());
+        assert_eq!(new.failures(), failures);
+        if matches!(mode, Present | Absent | Odd) {
+            assert_eq!(failures, 0)
+        }
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/plug_questions.txt");
+    if std::env::var_os("CAR_WRITE_PLUG_QUESTIONS").is_some() {
+        std::fs::write(path, &seen).unwrap();
+    }
+    let recorded = std::fs::read_to_string(path).unwrap().replace("\r\n", "\n");
+    for (line, (now, then)) in seen.lines().zip(recorded.lines()).enumerate() {
+        assert_eq!(now, then, "line {}", line + 1);
+    }
+    assert_eq!(seen.lines().count(), recorded.lines().count());
 }
 struct Notices {
     wants: Mode,
