@@ -140,10 +140,7 @@ fn a_name_that_begins_as_an_escape_does_is_still_a_path() {
             "read <path>: denied",
         ),
         (r"Clients\backup\final.DOCX.zip", "<path>"),
-        (
-            r#"{"error":"open Clients\\notes.txt failed"}"#,
-            r#"{"error":"open <path> failed"}"#,
-        ),
+        (r#"{"file":"Clients\\notes.txt"}"#, r#"{"file":"<path>"}"#),
         // The words of a log, whose line breaks were written out.
         (r"failed\nretry", r"failed\nretry"),
         (r"open failed\nretry", r"open failed\nretry"),
