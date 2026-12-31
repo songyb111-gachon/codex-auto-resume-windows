@@ -16,6 +16,7 @@ use car_adv_policy::cloud_time::{Due, Owner, Usage};
 use car_codex::transport::Raised as Refused;
 use car_config::Paths;
 use car_machine::json::{NULL, Value};
+use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::plug::{Errand, Guards, View};
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
@@ -30,8 +31,10 @@ use crate::state::cloud::{Armed, Recovery, Stage};
 use crate::state::{AdvancedState, Result};
 
 mod beside;
+mod closing;
 mod hands;
 pub use beside::WORK_AT;
+pub use closing::{keep_closing, uses_a_credit};
 pub use hands::{Codex, Hands, Listed, Message};
 
 /// After a step the store refused.
@@ -77,6 +80,19 @@ struct Inner {
     stepping: AtomicBool,
     sending: AtomicBool,
     stopping: AtomicBool,
+}
+
+/// Whether core's records have this conversation too: it waits there, or had its message there since the limit was reached.
+/// It gets one message, the one of whoever was first.
+fn local(core: &Connection, due: &Due) -> Result<bool> {
+    let ended = TERMINAL.join("','");
+    let found = format!(
+        "SELECT 1 FROM interruptions WHERE thread_id=?1 AND (submitted_at>=?2 OR state NOT IN ('{ended}'))"
+    );
+    let stopped = due.stopped();
+    Ok(core
+        .prepare(&found)?
+        .exists((stopped.thread(), stopped.closed_at()))?)
 }
 
 /// Down again however its thread ends.
@@ -328,7 +344,13 @@ impl Inner {
     }
 
     /// The reservation, in core's own transaction, where recovery is still on.
-    fn reserve(&self, state: &AdvancedState, due: &Due, armed: &Armed, now: i64) -> Result<bool> {
+    fn reserve(
+        &self,
+        state: &AdvancedState,
+        (id, due): (&str, &Due),
+        armed: &Armed,
+        now: i64,
+    ) -> Result<bool> {
         let core = car_machine::pyfile::extended(&self.core);
         let mut db = Connection::open_with_flags(core, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
         db.busy_timeout(Duration::from_secs(5))?;
@@ -337,6 +359,10 @@ impl Inner {
             return Ok(false);
         }
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if local(&tx, due)? {
+            drop(tx);
+            return state.cancel_cloud(id, now).map(|_| false);
+        }
         let on = tx
             .prepare("SELECT 1 FROM settings WHERE singleton=1 AND enabled=1 AND observe_only=0")?
             .exists([])?;
@@ -361,7 +387,7 @@ impl Inner {
             return Ok(false);
         };
         state.observe_stopped(due.stopped(), now)?;
-        let done = self.reserve(state, due, &armed, now);
+        let done = self.reserve(state, (id, due), &armed, now);
         let thread = due.stopped().thread();
         let claimed = matches!(done, Ok(true));
         lock(&self.memory).course.claimed(id, thread, claimed);

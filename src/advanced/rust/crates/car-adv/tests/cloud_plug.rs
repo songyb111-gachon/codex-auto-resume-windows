@@ -4,6 +4,8 @@
 //!
 //! Run: `cargo test --locked -p car-adv --test cloud_plug` (in src/advanced/rust).
 
+#[path = "cloud_plug/credit.rs"]
+mod credit;
 #[path = "cloud_plug/pairs.rs"]
 mod pairs;
 #[path = "cloud_plug/power.rs"]

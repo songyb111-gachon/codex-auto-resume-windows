@@ -422,9 +422,15 @@ pub fn tick(shared: &Shared, store: &Store, mut asked: impl FnMut()) {
 fn tick_held(shared: &Shared, store: &Store, held: bool, asked: &mut dyn FnMut()) {
     let errand = shared.enter(|runtime| runtime.tick(&Nothing)).unwrap();
     if let Some(errand) = errand {
+        let mut guards = 0;
         errand
             .run(&Nothing, &mut |body| {
                 asked();
+                // As core gives them out.
+                guards += 1;
+                if guards > car_policy::plug::hands::ERRAND_GUARDS {
+                    return Ok(body(false));
+                }
                 let told = &mut || Ok(held);
                 store.errand_guard(Some(told), body).map_err(|_| HookFailed)
             })
@@ -448,8 +454,8 @@ impl Watcher {
         });
         let resting = Arc::new(OnceLock::new());
         let (codex, told) = (Arc::clone(&stand), Arc::clone(&resting));
-        let mut of = vec![definition()];
-        of.extend(others.iter().map(|other| other.0.clone()));
+        let mut of: Vec<_> = others.iter().map(|other| other.0.clone()).collect();
+        of.push(definition());
         let others = others.to_vec();
         let made = options(&clock, of, move |id, paths| {
             if let Some(other) = others.iter().find(|other| other.0.id == id) {

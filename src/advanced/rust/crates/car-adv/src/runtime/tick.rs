@@ -1,14 +1,20 @@
 //! `Runtime.tick` (P8), `Runtime.resident` (P22), `_auto_check` and `_Errands` (`runtime.py`).
 
+use std::cell::Cell;
 use std::sync::Weak;
 
+use car_adv_policy::cloud::ID as CLOUD;
 use car_machine::json::Value;
+use car_policy::plug::hands::ERRAND_GUARDS;
 use car_policy::plug::{Errand, Guards, HookFailed, Point, ResidentQuestion, TickQuestion, View};
 
 use super::{HookResult, Runtime, Shared, Swept, tended};
 use crate::capabilities::{Raised, Said};
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, TRIPWIRES};
 use car_adv_machine::raised::RuntimeResult;
+
+/// A message to Codex Cloud asks for one before its claim and for one as it leaves.
+const CLOUD_GUARDS: usize = 2;
 
 /// `_Errands`: the errands of every capability on at P8 (or P22), joined; core runs this once, last in the tick, and
 /// each errand runs in the registry's order. One that raises (or panics, D15) trips its own capability alone; one that
@@ -30,10 +36,19 @@ impl Errands {
 
 impl Errand for Errands {
     fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+        let asked = Cell::new(0);
+        let guards: &mut Guards<'_> = &mut |body| {
+            asked.set(asked.get() + 1);
+            guards(body)
+        };
         for (capability, errand) in &self.errands {
+            // A claim whose message core has no guard left for would be used up: it is made at the next tick.
+            if capability == CLOUD && asked.get() + CLOUD_GUARDS > ERRAND_GUARDS {
+                continue;
+            }
             // Run outside the runtime's lock: an errand waits on Codex, and the runtime's other callers need not wait.
             let _ = crate::capabilities::errand_raised();
-            let asked =
+            let ran =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| errand.run(view, guards)));
             // what it raised, where it said (`errand_failed`): the reference's log names the errand's own class
             let raised = crate::capabilities::errand_raised();
@@ -44,7 +59,7 @@ impl Errand for Errands {
                 let Some(definition) = runtime.registry.get(capability) else {
                     return Ok(());
                 };
-                let asked = match asked {
+                let asked = match ran {
                     Ok(Ok(asked)) => asked,
                     _ => {
                         let raised = raised.unwrap_or_else(|| Raised::new("Exception"));

@@ -21,7 +21,7 @@
   "src/advanced/rust/crates/car-adv-store/src/state/resets.rs": 1114,
   "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": 2274,
   "src/advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 850,
-  "src/advanced/rust/crates/car-adv/src/engine/credits.rs": 1051,
+  "src/advanced/rust/crates/car-adv/src/engine/credits.rs": 1041,
   "src/advanced/rust/crates/car-adv/src/engine/fleet.rs": 1416,
   "src/advanced/rust/crates/car-adv/src/engine/goal.rs": 811,
   "src/advanced/rust/crates/car-adv/src/engine/goaltry.rs": 915,
