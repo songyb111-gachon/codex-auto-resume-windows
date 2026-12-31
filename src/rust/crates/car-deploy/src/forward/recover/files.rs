@@ -25,7 +25,19 @@ fn hash(folder: &Folder, file: RootFile) -> Result<String> {
     Ok(contents(folder, file.name(), file)?.map_or_else(|| "-".into(), |bytes| digest(&bytes)))
 }
 
-type Move = (PathBuf, PathBuf, Evidence);
+pub(super) type Move = (PathBuf, PathBuf, Evidence);
+/// Said of the trees that are the installed version's own again.
+pub(super) fn trees_back(home: &Folder, moves: &[Move], out: &mut dyn Output) {
+    for (_, to, _) in moves {
+        if let Some(name) = to.to_str().filter(|n| TREES.iter().any(|t| t.name() == *n)) {
+            say(out, M::Restoring(Name(name)));
+            say(
+                out,
+                M::PutBack(Location(&home.path().join(to).to_string_lossy())),
+            );
+        }
+    }
+}
 pub(super) fn exchange(home: &Folder, steps: &[Move], out: &mut dyn Output) -> Result<()> {
     for (i, (from, to, id)) in steps.iter().enumerate() {
         if let Err(error) = home.move_sibling(from, to, id) {
@@ -149,7 +161,8 @@ impl Run<'_> {
             let original = &self.saved()?.trees[n];
             let current = fingerprint(self.home, name)?;
             let old = self.aside(Item::Tree(tree), Purpose::Original)?;
-            let displaced = self.aside(Item::Tree(tree), Purpose::Displaced)?;
+            // A name every sweep takes, for what is still held when this run would delete it.
+            let displaced = self.aside(Item::Tree(tree), Purpose::Sweep)?;
             let saved = fingerprint(self.home, &old)?;
             let spare = fingerprint(self.home, &displaced)?;
             if self.saved()?.rollback == Undo::Forward {
@@ -189,7 +202,7 @@ impl Run<'_> {
         steps.extend(back);
         Ok(steps)
     }
-    fn restore_roots(&self, apply: bool) -> Result<()> {
+    fn restore_roots(&self, apply: bool, out: &mut dyn Output) -> Result<()> {
         for (i, root) in ROOTS.into_iter().enumerate() {
             let name = root.name();
             let original = &self.saved()?.roots[i];
@@ -226,6 +239,7 @@ impl Run<'_> {
                     .retire_member(target, &self.home.evidence(target)?)?;
             } else {
                 let backup = Path::new(&copy);
+                let path = self.home.path().join(name);
                 let prior = current.map(|_| self.home.evidence(target)).transpose()?;
                 self.home.restore_backup(
                     backup,
@@ -234,22 +248,28 @@ impl Run<'_> {
                     prior.as_ref(),
                 )?;
                 require(hash(self.home, root)? == *original)?;
+                if self.goes_on {
+                    say(out, M::FileBack(Location(&path.to_string_lossy())));
+                }
             }
             #[cfg(test)]
             crate::points::at("root restored", name)?;
         }
         Ok(())
     }
-    pub(super) fn preflight(&self) -> Result<()> {
+    pub(super) fn preflight(&self, out: &mut dyn Output) -> Result<()> {
         self.moves()?;
-        self.restore_roots(false)?;
+        self.restore_roots(false, out)?;
         Ok(())
     }
     pub(super) fn reverse(&self, out: &mut dyn Output) -> Result<()> {
         let moves = self.moves()?;
         exchange(self.home, &moves, out)?;
+        if self.goes_on {
+            trees_back(self.home, &moves, out);
+        }
         self.restore_settings(out)?;
-        self.restore_roots(true)?;
+        self.restore_roots(true, out)?;
         self.confirm_snapshot()?;
         Ok(())
     }
@@ -278,11 +298,10 @@ impl Run<'_> {
     pub(super) fn tidy_undo(&self) -> Result<()> {
         self.confirm_snapshot()?;
         for tree in TREES {
-            let displaced = self.aside(Item::Tree(tree), Purpose::Displaced)?;
+            let displaced = self.aside(Item::Tree(tree), Purpose::Sweep)?;
             let path = Path::new(&displaced);
-            if self.home.inspect(path)?.is_some() {
-                let proof = self.check_partial(tree, path)?;
-                self.retire_tree(path, &proof)?;
+            if let Ok(proof @ Evidence::Folder(..)) = self.home.evidence(path) {
+                let _ = self.retire_tree(path, &proof);
             }
         }
         self.clean_backups()?;

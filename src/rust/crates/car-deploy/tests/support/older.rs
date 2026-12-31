@@ -125,13 +125,8 @@ fn interrupted_journal_restores_the_two_originals() {
             let mut later = scenario(false);
             later.problem = "later";
             later.run_install(&s, ARGS, false).unwrap();
-            let saved = fs::read_dir(s.path("home"))
-                .unwrap()
-                .flatten()
-                .map(|e| e.path().join("personal"))
-                .find(|p| p.exists())
-                .unwrap();
-            assert_eq!(fs::read(saved).unwrap(), b"unrelated");
+            // The half-copied tree goes with the next installation, as today's installer lets it go.
+            assert_eq!(super::recover::leftovers(&s), [""; 0]);
         }
     }
 }

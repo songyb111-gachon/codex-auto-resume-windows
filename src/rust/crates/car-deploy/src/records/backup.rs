@@ -107,8 +107,26 @@ impl Aside {
         };
         Self::new(item, Stamp::parse(stamp).ok()?, purpose).ok()
     }
+    /// A name every sweep takes, the watcher's too, for what is no installation's any more: nothing bears it yet.
+    pub(crate) fn unused(home: &dyn Records, item: Item, stamp: Stamp) -> Result<String> {
+        let purpose = match item {
+            Item::Tree(_) => Purpose::Sweep,
+            Item::File(_) => Purpose::Original,
+        };
+        for stamp in stamp.neighbours() {
+            let name = Self::new(item, stamp, purpose)?.name();
+            if kind(home, &name)?.is_none() {
+                return Ok(name);
+            }
+        }
+        Err(Fault::Damaged)
+    }
     pub(crate) fn stale(self, current: Stamp) -> Option<Item> {
         (self.stamp != current).then_some(self.item)
+    }
+
+    pub(crate) fn tree(self) -> bool {
+        matches!(self.item, Item::Tree(_))
     }
 
     pub fn claimed(self, journal: &Journal) -> bool {

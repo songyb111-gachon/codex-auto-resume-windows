@@ -94,7 +94,13 @@ fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pe
 
 /// Whether an installation has to go over what stands there now: the finished
 /// copy, or what was already half an installation before that copy began.
-fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) -> Result<bool> {
+fn trees(
+    home: &Folder,
+    journal: &Journal,
+    retry: bool,
+    goes_on: bool,
+    out: &mut dyn Output,
+) -> Result<bool> {
     let half = journal.trees().len() == 1;
     let mut spare = Vec::new();
     let mut restore = Vec::new();
@@ -114,9 +120,8 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
             Action::PreserveBoth => keep = true,
             Action::ReplacePartial | Action::Restore => {
                 if action == Action::ReplacePartial {
-                    // Quarantine rather than delete an interrupted, unverified tree.
-                    let name = Folder::retained_name(tree.name())?;
-                    require(home.inspect(Path::new(&name))?.is_none())?;
+                    // The sweep of the installation that follows takes it, or the watcher's.
+                    let name = Aside::unused(home, Item::Tree(tree), journal.stamp())?;
                     spare.push((target.into(), name.into(), home.evidence(target)?));
                 }
                 restore.push((
@@ -151,15 +156,10 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
             }
         }
     }
-    let retained = spare.len();
     spare.extend(restore);
     exchange(home, &spare, out)?;
-    for (_, path, _) in &spare[..retained] {
-        say(
-            out,
-            M::Path(Location(&home.path().join(path).to_string_lossy())),
-        );
-        say(out, M::AsideSafe);
+    if goes_on {
+        trees_back(home, &spare, out);
     }
     Ok(keep || half)
 }
@@ -216,29 +216,26 @@ fn migration(
             .inspect(path)?
             .map(|_| home.evidence(path))
             .transpose()?;
-        if retry && let Some(proof) = prior.as_ref() {
-            let dest = Folder::retained_name(root.name())?;
-            if home.inspect(Path::new(&dest))?.is_some() {
-                return Err(Fault::Damaged.into());
-            }
+        // A program that runs cannot be replaced, only renamed.
+        if retry
+            && root != RootFile::Uninstaller
+            && let Some(proof) = prior.as_ref()
+        {
+            let dest = Aside::unused(home, Item::File(root), stamp)?;
             exchange(
                 home,
                 &[
-                    (path.into(), dest.clone().into(), proof.clone()),
+                    (path.into(), dest.into(), proof.clone()),
                     (source.into(), path.into(), home.evidence(source)?),
                 ],
                 out,
             )?;
-            say(
-                out,
-                M::Path(Location(&home.path().join(dest).to_string_lossy())),
-            );
         } else {
             home.restore_backup(source, path, &home.evidence(source)?, prior.as_ref())?;
         }
         say(
             out,
-            M::PutBack(Location(&home.path().join(path).to_string_lossy())),
+            M::FileBack(Location(&home.path().join(path).to_string_lossy())),
         );
     }
     Ok(())
@@ -320,6 +317,7 @@ pub(super) fn recover(
     home: &Folder,
     store: &Store<'_>,
     stamp: Stamp,
+    goes_on: bool,
     io: &mut Services<'_, impl Environment, impl Transport>,
 ) -> Result<Option<Resolution>> {
     let journal = store.journal()?;
@@ -337,7 +335,9 @@ pub(super) fn recover(
         .flatten();
     if let Some(j) = &journal {
         let back = original.is_some() || picked.is_some() || returning(home, j)?;
-        if trees(home, j, back, io.out).inspect_err(|_| say(io.out, M::InstallArchiveAgain))? {
+        if trees(home, j, back, goes_on, io.out)
+            .inspect_err(|_| say(io.out, M::InstallArchiveAgain))?
+        {
             // No record of setup acceptance. Retire the copy interlock and repair.
             // Copies left beside a whole installation go with that repair.
             forget_receipts(home, j);
@@ -369,7 +369,12 @@ pub(super) fn recover(
         running |= record.was_running(&installed);
         pick(home, store, site, io.worker, &installed, io.out)?;
     }
-    let code = reader::register(site, &installed, running, skip, io.worker, io.out)?;
+    // The version that follows sets itself up in its place, and starts the watcher that is still owed.
+    let code = if goes_on {
+        2
+    } else {
+        reader::register(site, &installed, running, skip, io.worker, io.out)?
+    };
     let owed = code == 2 && running;
     if owed {
         store.save(
@@ -388,6 +393,9 @@ pub(super) fn recover(
     Records::retire(home, JOURNAL)?;
     if let Some(j) = &journal {
         forget_receipts(home, j);
+    }
+    if goes_on {
+        return Ok(None);
     }
     say(
         io.out,

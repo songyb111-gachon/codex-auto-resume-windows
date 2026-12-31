@@ -23,16 +23,33 @@ impl From<io::Error> for Stop {
 impl Run<'_> {
     // The journal gate ran on entry. Preserve any name selected by this
     // transaction and never sweep an only remaining copy.
+    /// Program trees a run of another place or another owner kept under a name that says no time. Beside a whole
+    /// installation nothing needs them.
+    fn sweep_kept(&self) {
+        let mut names = Vec::new();
+        let _ = self.home.visit(None, |name| {
+            if kept_tree(name) {
+                names.push(name.to_owned());
+            }
+            Ok(true)
+        });
+        for name in names {
+            let path = Path::new(&name);
+            if let Ok(proof @ Evidence::Folder(..)) = self.home.evidence(path) {
+                let _ = self.retire_tree(path, &proof);
+            }
+        }
+    }
+
     pub(super) fn sweep(&self, directories: bool) -> Result<()> {
         if directories && self.store.journal()?.is_some() {
             return Err(Fault::Damaged.into());
         }
-        if directories
-            && (self.intent().inventory.asides.is_empty()
-                || version(self.home).is_none()
-                || home::payload(self.home) != Ok(true))
-        {
-            return Ok(());
+        if directories {
+            if version(self.home).is_none() || home::payload(self.home) != Ok(true) {
+                return Ok(());
+            }
+            self.sweep_kept();
         }
         for aside in &self.intent().inventory.asides {
             let Some(item) = aside.stale(self.intent().stamp) else {

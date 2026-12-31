@@ -159,6 +159,7 @@ impl Call for Cli {
 struct Case {
     root: PathBuf,
     recover: bool,
+    goes_on: bool,
     restored: bool,
     kept: bool,
     reopen: Option<windows::Reopen>,
@@ -303,6 +304,8 @@ impl Case {
             .unwrap(),
             written: WHEN,
             reopen: self.reopen.take(),
+            goes_on: self.goes_on,
+            followed: None,
         };
         let recover = self.recover;
         let mut services = Services {

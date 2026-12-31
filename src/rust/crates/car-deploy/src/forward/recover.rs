@@ -147,6 +147,10 @@ impl Locked<'_> {
         linked(home, io.out)?;
         let flags = Request::switches(&input.origin, input.switches)
             .map_err(|e| end(io.out, Outcome::Refused(e)))?;
+        if input.goes_on {
+            title(io.out);
+            input.followed = Some(Followed::default());
+        }
         let root = home::canonical(home.path())?;
         let src = home::canonical(archive.path())?;
         require(
@@ -182,7 +186,13 @@ impl Locked<'_> {
             self.verify(home, Authority::Answer(token))?
         } else {
             match io.worker.claim(home)? {
-                ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path))?,
+                ClaimReply::Owned(path) => {
+                    let proof = self.verify(home, Authority::Core(&path))?;
+                    if let Some(followed) = &mut input.followed {
+                        followed.core = Some(path);
+                    }
+                    proof
+                }
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
                 ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
                 _ => return Err(unclaimed(home, &[], io.out)),
@@ -232,7 +242,7 @@ impl Locked<'_> {
             store.pick()?;
             let store = Store::new(&proof, home)?;
             retained(home, io.out);
-            return historical::recover(&site, home, &store, input.stamp, io);
+            return historical::recover(&site, home, &store, input.stamp, input.goes_on, io);
         };
         let target = record.intent.target.clone().ok_or(Fault::Damaged)?;
         require(
@@ -278,6 +288,7 @@ impl Locked<'_> {
             originals: Default::default(),
             uninstaller: input.uninstaller,
             reopen: input.reopen.take(),
+            goes_on: input.goes_on,
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
@@ -377,9 +388,10 @@ impl Run<'_> {
         let changed = matches!(phase, RootsReplacing | SetupStarting | SetupAccepted);
         let moved = changed || matches!(phase, TreesMoving | Copying | TreesCopied);
         // A watcher nobody has asked to stop runs on over files nobody has touched.
-        let must_end = moved || self.record.progress.stop_requested;
+        // The installation that follows asks it itself.
+        let must_end = moved || (self.record.progress.stop_requested && !self.goes_on);
         if self.saved()?.rollback == Undo::Forward {
-            self.preflight()?;
+            self.preflight(io.out)?;
             if launched {
                 let _ = io.worker.run(Source::Archive, Role::Stop, io.out);
             }
@@ -407,7 +419,7 @@ impl Run<'_> {
             }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
-            if moved && self.upgrade() {
+            if moved && self.upgrade() && !self.goes_on {
                 say(
                     io.out,
                     if self.legacy {
@@ -419,7 +431,9 @@ impl Run<'_> {
             }
         }
         if self.saved()?.rollback == Undo::Registering {
+            // The version that follows sets itself up in its place, and starts the watcher that is still owed.
             let code = if self.upgrade()
+                && !self.goes_on
                 && (changed
                     || self.record.progress.stop_requested
                     || self.record.progress.conversion_possible)
@@ -446,12 +460,13 @@ impl Run<'_> {
         }
         let unconfirmed = self.upgrade()
             && self.intent().running
-            && io.worker.run(
-                Source::Installed(self.site.proof),
-                Role::WatcherRunning,
-                io.out,
-            ) != Ok(0);
-        if unconfirmed && self.saved()?.rollback != Undo::Unconfirmed {
+            && (self.goes_on
+                || io.worker.run(
+                    Source::Installed(self.site.proof),
+                    Role::WatcherRunning,
+                    io.out,
+                ) != Ok(0));
+        if unconfirmed && !self.goes_on && self.saved()?.rollback != Undo::Unconfirmed {
             say(io.out, M::RestartUnconfirmed);
         }
         self.tidy_undo()?;
@@ -485,7 +500,7 @@ impl Run<'_> {
         }
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
-        if !self.upgrade() {
+        if !self.upgrade() || self.goes_on {
             return Ok(None);
         }
         if let Some(owed) = self.reopen.take() {
@@ -552,7 +567,7 @@ impl Run<'_> {
         let whole = self.whole()?;
         self.discard_originals(whole);
         Records::retire(self.home, PHASE)?;
-        if accepted || !self.upgrade() {
+        if accepted || !self.upgrade() || self.goes_on {
             return Ok(None);
         }
         end(out, Outcome::Failed(F::Rollback(Rollback::KeptNew)));
