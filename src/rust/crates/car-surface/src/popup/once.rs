@@ -77,7 +77,7 @@ mod tests {
         };
         let said = |text: &str, on: bool| (Value::from(text), Value::Bool(on));
         let add = said("Add words for this time...", true);
-        assert_eq!(menu(""), [add.clone()]);
+        assert_eq!(menu(""), std::slice::from_ref(&add));
         assert_eq!(menu(r#""once_words":false"#), [add]);
         assert_eq!(
             menu(r#""once_words":true"#),
