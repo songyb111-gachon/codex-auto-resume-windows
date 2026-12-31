@@ -63,14 +63,14 @@ fn classification_survives_a_clone_and_a_borrow_without_reformatting() {
         let view = copy.context();
         assert_eq!(borrowed.database_cause(), Some(cause));
         assert_eq!(owned.database_cause(), Some(cause));
-        assert_eq!(view.database_cause(), Some(cause));
+        assert_eq!(copy.database_cause(), Some(cause));
         assert_eq!(view.to_string(), "OperationalError: same");
         assert_eq!(
             format!("{view:?}"),
             format!("{:?}", Fault::of("OperationalError", "same").context())
         );
         assert!(std::ptr::eq(
-            view.source()
+            copy.source()
                 .unwrap()
                 .downcast_ref::<rusqlite::Error>()
                 .unwrap(),

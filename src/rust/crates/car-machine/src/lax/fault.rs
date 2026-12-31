@@ -173,7 +173,6 @@ impl Fault {
                 Class::External(class) => Class::External(Cow::Borrowed(class)),
             },
             message: Cow::Borrowed(&self.message),
-            database: self.database.as_ref(),
         }
     }
 }
@@ -213,7 +212,6 @@ impl Error for Fault {
 pub struct FaultContext<'a> {
     class: Class<Cow<'a, str>>,
     message: Cow<'a, str>,
-    database: Option<&'a DatabaseFailure>,
 }
 
 impl fmt::Debug for FaultContext<'_> {
@@ -226,22 +224,13 @@ impl fmt::Debug for FaultContext<'_> {
     }
 }
 
-impl Error for FaultContext<'_> {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.database.map(|db| db.source.as_ref() as &dyn Error)
-    }
-}
+impl Error for FaultContext<'_> {}
 
 impl<'a> FaultContext<'a> {
-    pub fn database_cause(&self) -> Option<DatabaseCause> {
-        self.database.map(|db| db.cause)
-    }
-
     pub fn new(kind: FaultKind, message: impl Into<Cow<'a, str>>) -> Self {
         Self {
             class: Class::Known(kind),
             message: message.into(),
-            database: None,
         }
     }
 
@@ -249,7 +238,6 @@ impl<'a> FaultContext<'a> {
         Self {
             class: Class::parse(class.into()),
             message: message.into(),
-            database: None,
         }
     }
 
