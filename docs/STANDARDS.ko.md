@@ -193,7 +193,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 *일부 테스트*: `test_power_action_windows.py`
 
 **B17** 계층은 정해져 있다. 엔진은 sqlite3, ctypes, subprocess를 import하지 않고(car-engine은 rusqlite, car-store, car-platform에 의존하지 않는다) 주입받은 어댑터로만 Codex에 닿는다(car-engine의 seam.rs에 있는 Store, Source, Backend). UI와 MCP는 Codex 읽기 모듈을 import하지 않는다(car-surface와 car-bin은 car-codex에 직접 의존하지 않는다). 도메인 계층은 순수한 표준 라이브러리다(car-machine은 우리 크레이트에 의존하지 않고 indexmap, serde_json, 그리고 serde_json이 기반으로 하는 serde에만 의존한다). subprocess는 목록에 있는 모듈만 import한다. Rust 코어에서 프로세스를 직접 만드는 곳은 car-platform의 spawn.rs뿐이다. 셸과 WMI를 통한 실행은 F6에 적었다. Rust 크레이트 그래프(src/rust/tools/check_groundwork.py가 검사한다)와 Python 계층이 둘 다 이를 지킨다. (2026-12-05, 2026-12-07 관리자가 고침) (2026-12-28 관리자가 고침)  
-*테스트*: `test_layers.py`, `test_structural_invariants.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
+*테스트*: `test_structural_invariants.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 ## C. 네트워크
 
@@ -360,7 +360,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 *테스트*: `test_installer.py`, `test_convergence.py`, `test_installer_ownership.py`
 
 **F13** 인터프리터는 들어 있지 않다: 제품은 코어도 창도 모두 Rust 프로그램이다. runtime\python.exe와 runtime\pythonw.exe는 car-legacy의 대역으로, 이전 버전들이 쓴 명령줄만 받아들이고 그 밖의 것은 아무것도 실행하지 않고 거부한다. 시스템 Python으로는 두 번째 설치를 만들지 않는다. (2026-12-05, 2026-12-22 관리자가 고침)  
-*일부 테스트*: `test_installer.py`, `test_layers.py`, `test_rust_structure.py`, `src/rust/crates/car-legacy/tests/published.rs`
+*일부 테스트*: `test_installer.py`, `test_rust_structure.py`, `src/rust/crates/car-legacy/tests/published.rs`
 
 **F14** 표준판은 Codex가 시작할 때 워처를 시작하는 것을 제공하지 않는다. Codex 안에서 시작한 워처는 Codex가 닫힐 때 끝나므로(Codex 26.915에서 측정), 설정은 있지만 제공하지 않는다. 고급판에서 Codex와 함께 시작할 때 워처를 끝내는 작업 개체가 이탈을 허용하지 않으면 WMI를 통해 그 밖에서 시작한다. 작업 개체를 알 수 없는 경우를 비롯해 그 밖의 경우에는 직접 시작할 수 있다. (2026-12-28 관리자가 고침)  
 *테스트*: `test_start_with_codex.py`, `test_settings.py`
@@ -498,7 +498,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 *문서; 모든 릴리스에서 지켜지지는 않았음*
 
 **I15** 안전 검사는 스캐너 하나로 패키지 전체를 읽고(src/는 srcscan.py, Rust 작업공간은 car-platform의 golden.rs가 모든 크레이트의 src/와 examples/를 한 번에 읽는다), import는 아래나 옆으로만 향하며(cargo는 순환을 거부하고, src/rust/tools/check_groundwork.py는 두 작업공간에서 정하지 않은 크레이트 간 의존을 거부한다), 모듈 크기 상한은 줄어들기만 한다(Python 모듈의 상한이다. Rust 크레이트에는 모듈 상한이 없고, 아카이브에는 크기 제한이 없다. 릴리스 실행마다 아카이브의 크기를 알린다). (2026-12-26 관리자가 고침)  
-*테스트*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
+*테스트*: `srcscan.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 **I16** 영어 글이 바뀌면 모든 카탈로그에 반영하거나 검토했다고 표시한다. 한국어 문서는 영어 문서가 말하지 않는 것을 주장하지 않는다. 모든 릴리스는 변경 이력의 자기 절을 유지한다.  
 *테스트*: `test_korean.py`, `test_privacy_claims.py`
@@ -527,7 +527,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 *문서*
 
 **J7** 상태를 부풀려 말하지 않는다. 공개 상태는 설정이 아니라 레코드의 순수 함수다. failed는 최종이며 "재시도 중"이 아니다. 덧씌우는 표시는 제출하지 않은 레코드에만 쓴다. 다만 취소를 기다리는 동안에는 이미 제출한 레코드에도 cancel_pending을 표시한다. 알 수 없음은 실행 중으로 읽히지 않는다. outcome_unverified는 성공이 아니다. "복구됨"은 우리 턴이 진행을 만들었을 때만 쓴다. (2026-12-28 관리자가 고침)  
-*테스트; SKILL.md 부분은 모델*: `test_labels_v3.py`, `test_outcomes.py`, `test_control.py`, `test_engine.py`
+*테스트; SKILL.md 부분은 모델*: `test_outcomes.py`, `test_control.py`, `test_engine.py`
 
 **J8** 통계는 레코드마다 최종 결과 하나를 세고, 숨긴 행을 포함하며, 결과가 다섯 개 미만이면 성공률을 보이지 않는다.  
 *테스트*: `test_store.py`

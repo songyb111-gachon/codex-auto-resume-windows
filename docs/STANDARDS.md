@@ -192,7 +192,7 @@ changed).
 *tested partly*: `test_power_action_windows.py`
 
 **B17** The layers are fixed. The engine imports no sqlite3, ctypes or subprocess (car-engine has no dependency on rusqlite, car-store or car-platform) and reaches Codex only through its injected adapters (the Store, Source and Backend of car-engine's seam.rs). The UI and MCP never import Codex's readers (car-surface and car-bin have no direct dependency on car-codex). The domain layer is pure standard library (car-machine depends on no crate of ours, only on indexmap, serde_json and serde, which serde_json is built on). Only listed modules import subprocess. In the Rust core only car-platform's spawn.rs creates a process directly. The shell and WMI launches are listed in F6. The Rust crate graph, which src/rust/tools/check_groundwork.py checks, and the Python layers both hold it. (amended by the maintainer on 2026-12-05 and 2026-12-07) (amended by the maintainer on 2026-12-28)  
-*tested*: `test_layers.py`, `test_structural_invariants.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
+*tested*: `test_structural_invariants.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 ## C. Network
 
@@ -359,7 +359,7 @@ changed).
 *tested*: `test_installer.py`, `test_convergence.py`, `test_installer_ownership.py`
 
 **F13** No interpreter ships: the product is Rust programs, the core and the windows alike. runtime\python.exe and runtime\pythonw.exe are car-legacy's stand-ins, which accept only the command lines published versions used and refuse any other with nothing run. A system Python never sets up a second installation. (amended by the maintainer on 2026-12-05 and 2026-12-22)  
-*tested partly*: `test_installer.py`, `test_layers.py`, `test_rust_structure.py`, `src/rust/crates/car-legacy/tests/published.rs`
+*tested partly*: `test_installer.py`, `test_rust_structure.py`, `src/rust/crates/car-legacy/tests/published.rs`
 
 **F14** The standard edition does not offer starting the watcher when Codex starts. A watcher started from inside Codex ends when Codex closes (measured on Codex 26.915), so the setting exists and is not offered. The advanced edition's start-with-Codex uses WMI to leave a job that would end it and does not allow breakaway. It can start directly in other cases, including when the job is unknown. (amended by the maintainer on 2026-12-28)  
 *tested*: `test_start_with_codex.py`, `test_settings.py`
@@ -497,7 +497,7 @@ changed).
 *docs; not met for every release*
 
 **I15** Safety scans read the whole package through one scanner (srcscan.py over src/; for the Rust workspace, one scan of every crate's src/ and examples/ in car-platform's golden.rs), imports point down or sideways (cargo refuses a cycle, and src/rust/tools/check_groundwork.py refuses any dependency between crates that was not decided, in both workspaces), and module size ceilings only shrink (the Python modules'; the Rust crates have no module ceiling, and the archives have no size limit: each release run says what they weigh). (amended by the maintainer on 2026-12-26)  
-*tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
+*tested*: `srcscan.py`, `test_sizes.py`, `test_rust_structure.py`, `src/rust/tools/check_groundwork.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 **I16** English text changes reach every catalog or are marked reviewed. The Korean docs claim nothing the English do not. Every release keeps its changelog section.  
 *tested*: `test_korean.py`, `test_privacy_claims.py`
@@ -526,7 +526,7 @@ changed).
 *docs*
 
 **J7** States are never overstated. A public status is a pure function of the record, never of a setting. failed is final, never "retrying". Overlays apply only to unsent records, except that cancel_pending also marks a submitted record while cancellation is pending. unknown never reads as running. outcome_unverified is not a success. "recovered" is used only when our own turn produced progress. (amended by the maintainer on 2026-12-28)  
-*tested; the SKILL.md parts are model*: `test_labels_v3.py`, `test_outcomes.py`, `test_control.py`, `test_engine.py`
+*tested; the SKILL.md parts are model*: `test_outcomes.py`, `test_control.py`, `test_engine.py`
 
 **J8** Statistics count one final outcome per record, include hidden rows, and show no success rate below five outcomes.  
 *tested*: `test_store.py`
