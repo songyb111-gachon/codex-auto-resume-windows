@@ -506,7 +506,12 @@ impl Poller {
             return Err(Failed::Raised("NotShown".to_owned()));
         }
         if command == "/cancel" {
-            remote_layer::cancel(self.layer.as_ref(), &Value::from(alias), &listed)?;
+            let done = remote_layer::cancel(self.layer.as_ref(), &Value::from(alias), &listed)?;
+            if !remote_layer::changed(&done) {
+                // it ended before the cancel reached it: core's words for that
+                let said = self.core_word("error.already_finished");
+                return Ok(format!("task {number}: {}", said.unwrap_or_default()));
+            }
             self.count_or_raise(TELEGRAM, "cancelled")?;
             return Ok(self.word(
                 "page.remote.answer.cancelled",
@@ -600,15 +605,15 @@ impl Poller {
 
     /// `_state_word(code)`: a public state code in the person's language, core's word for it, else the code.
     fn state_word(&self, code: &str) -> String {
-        let locale = self
-            .words
-            .locale
-            .clone()
-            .unwrap_or_else(|| (self.words.current)());
-        match car_words::l10n::text(&format!("code.{code}"), &locale, &[]) {
-            Some(said) if !said.is_empty() && said != format!("code.{code}") => said,
-            _ => code.to_owned(),
-        }
+        self.core_word(&format!("code.{code}"))
+            .unwrap_or_else(|| code.to_owned())
+    }
+
+    /// Core's own words for `key` in the person's language.
+    fn core_word(&self, key: &str) -> Option<String> {
+        let locale = self.words.locale.clone();
+        let locale = locale.unwrap_or_else(|| (self.words.current)());
+        car_words::l10n::text(key, &locale, &[]).filter(|said| !said.is_empty() && said != key)
     }
 }
 

@@ -343,12 +343,17 @@ pub fn pause(layer: &dyn Layer) -> Result<Value, Failed> {
 pub fn cancel(layer: &dyn Layer, alias: &Value, listed: &Value) -> Result<Value, Failed> {
     let record = resolve(layer, alias, listed)?;
     let found = layer.cancel_interruption(item(&record, "interruption_id")?, ACTOR)?;
-    let changed = car_machine::pyval::truthy(field(&found, "changed"));
+    let changed = changed(&found);
     Ok(object([
         ("done", Value::Bool(true)),
         ("task", alias.clone()),
         ("changed", Value::Bool(changed)),
     ]))
+}
+
+/// Whether a [`cancel`]'s answer says it changed anything: a task that had already ended is not one it cancelled.
+pub fn changed(answer: &Value) -> bool {
+    car_machine::pyval::truthy(field(answer, "changed"))
 }
 
 /// `release(layer, alias, listed)`.

@@ -434,7 +434,9 @@ fn cancel(service: &Service, path: &str, body: &[u8]) -> Result<Answer, Failed> 
     let alias = Value::from(format!("task {number}"));
     match remote_layer::cancel(service.layer.as_ref(), &alias, &listed) {
         Ok(found) => {
-            service.counted(API_ACTIONS, "cancelled")?;
+            if remote_layer::changed(&found) {
+                service.counted(API_ACTIONS, "cancelled")?;
+            }
             json_answer(&found)
         }
         Err(Failed::Stale) => {

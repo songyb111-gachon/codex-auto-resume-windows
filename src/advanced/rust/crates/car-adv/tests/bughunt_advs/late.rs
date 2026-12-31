@@ -279,6 +279,19 @@ fn nothing_is_done_where_the_place_in_the_messages_cannot_be_kept() {
     }
 }
 
+#[test]
+fn a_task_that_had_already_ended_is_not_called_cancelled() {
+    let core = Core::with(&["first"]);
+    let (_home, chat, mut poller) = listening("ended", &core);
+    chat.brings(&[says(1, 0, "/list")]);
+    poller.once(None).unwrap();
+    core.ended.store(true, Ordering::Relaxed);
+    assert_eq!(
+        poller.answer(&"/cancel task 1".into()),
+        "task 1: that recovery has already finished"
+    );
+}
+
 const UNWRITTEN: &str = "CREATE TRIGGER no_success BEFORE UPDATE OF state ON outbox WHEN NEW.state = 'sent' \
                          BEGIN SELECT RAISE(ABORT, 'not written'); END;";
 
