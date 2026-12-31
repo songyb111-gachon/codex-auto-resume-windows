@@ -261,7 +261,8 @@ impl Control {
         ))
     }
 
-    /// `dismiss_home_suggestion(path)`: Not now - `path` is never offered again - and what is offered next.
+    /// `dismiss_home_suggestion(path)`: Not now - `path` is set aside, until DISMISSED_MAX later ones
+    /// were - and what is offered next.
     pub fn dismiss_home_suggestion(&self, path: &Value) -> Res<Value> {
         let named = match path {
             Value::Str(text) => text
