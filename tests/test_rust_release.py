@@ -247,7 +247,7 @@ class LowestWindowsTests(unittest.TestCase):
 
     def test_the_lowest_windows_named_is_the_first_with_every_dll_the_setup_program_loads(self):
         import winget_manifests
-        late = (ROOT / "src/rust/crates/car-installer/build.rs").read_text(encoding="utf-8")
+        late = (ROOT / "src/rust/crates/car-setup/build.rs").read_text(encoding="utf-8")
         self.assertIn('"icuuc.dll"', late, "no longer loaded: the lowest Windows may be an earlier one")
         self.assertIn("icuuc.dll", rust_release.SYSTEM_DLLS)
         release = {"owner": "ExampleUser", "repo": "example", "setup": {}, "setup_asset": {}}
