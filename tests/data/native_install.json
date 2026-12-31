@@ -1,0 +1,698 @@
+{
+ "first installation, then the same version again": {
+  "why": "",
+  "differences": {}
+ },
+ "first installation that does not start at sign-in": {
+  "why": "",
+  "differences": {}
+ },
+ "update": {
+  "why": "",
+  "differences": {}
+ },
+ "update from the last Python version": {
+  "why": "",
+  "differences": {}
+ },
+ "update with the watcher stopped by the person": {
+  "why": "",
+  "differences": {}
+ },
+ "older version over a newer one": {
+  "why": "",
+  "differences": {}
+ },
+ "the other edition, not asked for, then asked for": {
+  "why": "",
+  "differences": {}
+ },
+ "back to the standard edition": {
+  "why": "",
+  "differences": {}
+ },
+ "a folder that is not ours": {
+  "why": "",
+  "differences": {}
+ },
+ "Codex is not there": {
+  "why": "",
+  "differences": {}
+ },
+ "a program file is held": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "lines": [
+     "-   [!]  Could not replace the installation: 파일이 다른 프로세스에서 사용되고 있으므로 프로세스에서 파일에 액세스할 수 없습니다.",
+     "+   [!]  Could not replace the installation: 액세스가 거부되었습니다",
+     "+   [ok] The previous program files were restored",
+     "+     watcher: running",
+     "+     state: <pc>\\profile\\.codex-auto-resume",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "+     watcher: running",
+     "-   Starting the watcher that was stopped for this update again",
+     "-     watcher: running",
+     "-     state: <pc>\\profile\\.codex-auto-resume",
+     "-   [ok] The watcher was started again"
+    ],
+    "files": [
+     "- .codex-auto-resume-install-journal.json {\n    \"copied\":  false,\n    \"moved\":  [\n                  {\n                      \"movedAside\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\app.old-<stamp>\",\n                      \"name\":  \"app\",\n                      \"target\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\app\"\n                  },\n                  {\n                      \"movedAside\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\runtime.old-<stamp>\",\n                      \"name\":  \"runtime\",\n                      \"target\":  \"<pc>\\\\profile\\\\.codex-auto-resume\\\\runtime\"\n                  }\n              ],\n    \"written\":  \"<time>\",\n    \"version\":  1,\n    \"home\":  \"<pc>\\\\profile\\\\.codex-auto-resume\"\n}",
+     "+ app/.mcp.json b3977dac29b1",
+     "- app.old-<stamp>/.codex-auto-resume-installing e3b0c44298fc",
+     "- app.old-<stamp>/.mcp.json b3977dac29b1"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ watcher-running",
+     "+ watcher-running",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "-   Clearing the half-copied app folder an interrupted installation left",
+     "-   [!]  Could not clear <pc>\\profile\\.codex-auto-resume\\app; it was left as it is, with the whole copy aside.",
+     "-   Keeping app.old-<stamp> until this installation is complete"
+    ]
+   }
+  }
+ },
+ "the watcher does not stop": {
+  "why": "",
+  "differences": {}
+ },
+ "setup fails in an update": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "lines": [
+     "+     watcher: running",
+     "+     watcher: running"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ watcher-running",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "setup fails in a first installation": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 610 e40f6c6760dbbf98381dbc544f4a05535326c662e54c52a2cc0f571ad3f2f986\n225014993925906268281458840952230286669 b8b8a2cd-010500000045c437 S-1-5-21-2275629554-2555781310-3722066651-1001 134431616405986263 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f install-standard - standard 0.6.31 Preserve false false false <stamp>\nfalse false false false - - - 0\nSetupAccepted Intent 19216 134431616800916516 -\nfalse false true false false true true true false\n- - - false\nproof - - - - - Forward false false false - false true false 55659215ebf5117d9d7507a5d34de4688022e47b6c183b7ef85660e075fb8c0c - a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "the health check fails": {
+  "why": "",
+  "differences": {}
+ },
+ "the other edition's preparation fails": {
+  "why": "",
+  "differences": {}
+ },
+ "a first installation cut after claim-home": {
+  "why": "",
+  "differences": {}
+ },
+ "a first installation cut before setup": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 608 9664fd30a81631420776a0bd7236d6c142ba5e44792fd485525fef49d3fb5133\n8287233844851438792282482976472269855 b8b8a2cd-004000000045deb5 S-1-5-21-2275629554-2555781310-3722066651-1001 134431618785476787 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f install-standard - standard 0.6.31 Preserve false false false <stamp>\nfalse false false false - - - 0\nSetupAccepted Intent 27448 134431619054815751 -\nfalse false true false false true true true false\n- - - false\nproof - - - - - Forward false false false - false true false 15255ee6e3e9e4b76a2d9e31f0d346d2957d4574c163252a00228edb52859808 - a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped"
+    ],
+    "core": [
+     "+ claim-home",
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "a first installation cut after setup": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 610 5b949d9bc09eb28fb848005826da529c72d0b3484d232e5bf8d11edcea3ab8c6\n177506162885591526928724981561730711891 b8b8a2cd-005100000045b2a1 S-1-5-21-2275629554-2555781310-3722066651-1001 134431619107324047 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f install-standard - standard 0.6.31 Preserve false false false <stamp>\nfalse false false false - - - 0\nSetupAccepted Intent 20956 134431619436074144 -\nfalse false true false false true true true false\n- - - false\nproof - - - - - Forward false false false - false true false be4bb7eeb8091340687db5863fd775c43d6696b4dd5c5dd3ab81ebde7d72dc20 - a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped",
+     "-   Stopping the running watcher so the new version takes over",
+     "-     watcher: stopped",
+     "-   [ok] The previous watcher stopped"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running",
+     "+ claim-home"
+    ]
+   }
+  }
+ },
+ "an update cut before stop": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 943 f5f0f30e82cc1c99531dd7b30680d74866ad10024a10f3baa45390fe82ec0f0c\n80643442221753071558480529700023905820 b8b8a2cd-00ae00000045c56e S-1-5-21-2275629554-2555781310-3722066651-1001 134431619670198976 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f update-standard standard 0.6.30 standard 0.6.31 Preserve false false true <stamp>\ntrue true false true 999444 12954 242026 0\nQuiescing Intent - -\ntrue true false false false false true true false\n- - - false\nproof b8b8a2cd-010f0000004555fc.134431619711053593 b8b8a2cd-014d000000455452.134431619711914831 8083b64e5de5471ab11bf8a3cae29f713bb4247fef7ec5e2bbc447718ddcff69 45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52 26ecaadb5f2265585efe124a95c94ebb99cea132aaafbb108b30d680352c4ae7 Forward false true false - false false false 786aab33e92101f58d97620c2ede6f5de17fb8cb18a598f54309e461546ae7b9 e779237da27005b9475f4fe7f8a1094b50b20d3d49e690a01a133a9ee36b5452 a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "code": [
+     "- 0",
+     "+ 1"
+    ],
+    "lines": [
+     "- ",
+     "- Codex Auto Resume",
+     "- ",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Stopping the running watcher so the new version takes over",
+     "-   [ok] The previous watcher stopped",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "+     watcher: running",
+     "+ Nothing was changed: the version that was installed is installed again.",
+     "+        Close the ChatGPT/Codex app and run this installer again.",
+     "-   [ok] Codex plugin installed",
+     "-   Checking the installation",
+     "-     health check     : ok",
+     "- ",
+     "- Updated. Your settings and pending recoveries were kept.",
+     "- Recommended settings are already on. Nothing else to do.",
+     "- ",
+     "- To change anything: open Codex and ask \"open auto resume settings\",",
+     "- or use Start Menu > Codex Auto Resume."
+    ],
+    "files": [
+     "- app/.codex-plugin/plugin.json 5e33a3bd613b",
+     "+ app/.codex-plugin/plugin.json e75eb9d2e281",
+     "- app/docs/CHANGELOG.md 35c51f2b6f61",
+     "+ app/docs/CHANGELOG.md 766f75e0a532",
+     "- app/held.txt 11507a0e2f5e",
+     "+ app/held.txt cba06b5736fa",
+     "- app/new-only.txt 11507a0e2f5e",
+     "- app/README.md 76c251b837e5",
+     "+ app/old-only.txt cba06b5736fa",
+     "+ app/README.md 1d999c68b8bc",
+     "- CodexAutoResumeSettings.exe 998576de353a",
+     "+ CodexAutoResumeSettings.exe 8083b64e5de5"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running",
+     "- doctor",
+     "+ watcher-running",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ]
+   },
+   "step 3": {
+    "lines": [
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ]
+   }
+  }
+ },
+ "an update cut after stop": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 944 68147e6a1558c935b2e5a10c2b3a6ef0ac983535c0de6110d5fe2c53860da92d\n183533325503633449503570023707626841303 b8b8a2cd-003a00000045d288 S-1-5-21-2275629554-2555781310-3722066651-1001 134431620151347560 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f update-standard standard 0.6.30 standard 0.6.31 Preserve false false true <stamp>\ntrue true false true 999444 12954 242026 0\nQuiescing Intent - -\ntrue true false false false false true true false\n- - - false\nproof b8b8a2cd-008b00000045984f.134431620170856990 b8b8a2cd-006a00000045d34b.134431620171590560 8083b64e5de5471ab11bf8a3cae29f713bb4247fef7ec5e2bbc447718ddcff69 45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52 cb199465a9dc1d85513df78114d2c4d3b827e9cb9a6482e46b3662198420f393 Forward false true false - false false false 09320345868fc5ba9cb6deeef6709f07998d7bdf484732937e8d1b1db2b3d212 e779237da27005b9475f4fe7f8a1094b50b20d3d49e690a01a133a9ee36b5452 a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "code": [
+     "- 0",
+     "+ 1"
+    ],
+    "lines": [
+     "- ",
+     "- Codex Auto Resume",
+     "- ",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "+     watcher: running",
+     "+ Nothing was changed: the version that was installed is installed again.",
+     "+        Close the ChatGPT/Codex app and run this installer again.",
+     "-   [ok] Codex plugin installed",
+     "-   Checking the installation",
+     "-     health check     : ok",
+     "- ",
+     "- Updated. Your settings and pending recoveries were kept.",
+     "- Recommended settings are already on. Nothing else to do.",
+     "- ",
+     "- To change anything: open Codex and ask \"open auto resume settings\",",
+     "- or use Start Menu > Codex Auto Resume."
+    ],
+    "files": [
+     "- app/.codex-plugin/plugin.json 5e33a3bd613b",
+     "+ app/.codex-plugin/plugin.json e75eb9d2e281",
+     "- app/docs/CHANGELOG.md 35c51f2b6f61",
+     "+ app/docs/CHANGELOG.md 766f75e0a532",
+     "- app/held.txt 11507a0e2f5e",
+     "+ app/held.txt cba06b5736fa",
+     "- app/new-only.txt 11507a0e2f5e",
+     "- app/README.md 76c251b837e5",
+     "+ app/old-only.txt cba06b5736fa",
+     "+ app/README.md 1d999c68b8bc",
+     "- CodexAutoResumeSettings.exe 998576de353a",
+     "+ CodexAutoResumeSettings.exe 8083b64e5de5"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running",
+     "- doctor",
+     "+ watcher-running",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ]
+   },
+   "step 3": {
+    "lines": [
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ]
+   }
+  }
+ },
+ "an update cut before setup": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 982 8d1ff440856c6431b003ea6f62acf12231e569d20ee40083f44c4225ea328cb1\n129186571239483425411695384020748403238 b8b8a2cd-007500000045e95c S-1-5-21-2275629554-2555781310-3722066651-1001 134431620540230371 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f update-standard standard 0.6.30 standard 0.6.31 Preserve false false true <stamp>\ntrue true false true 999444 12954 242026 0\nSetupAccepted Intent 14880 134431621194963603 -\ntrue true true true false true true true false\n999444 12954 242026 false\nproof b8b8a2cd-005800000045f6d1.134431620575095919 b8b8a2cd-002600000045f702.134431620576092365 8083b64e5de5471ab11bf8a3cae29f713bb4247fef7ec5e2bbc447718ddcff69 45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52 06adc8f0f3637436fdc879c53f9c46c44978f356af7a19c55f0dca78be896d1f Forward false true false - false false false 05d94293f16660917ebb135a9a59bac83707794aee52f08ce6061f660a45dd2b e779237da27005b9475f4fe7f8a1094b50b20d3d49e690a01a133a9ee36b5452 a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "code": [
+     "- 0",
+     "+ 1"
+    ],
+    "lines": [
+     "+     watcher: stopped",
+     "+   [ok] The previous program files were restored",
+     "- ",
+     "- Codex Auto Resume",
+     "- ",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Putting back the app folder an interrupted installation left aside",
+     "-   [ok] Restored <pc>\\profile\\.codex-auto-resume\\app",
+     "-   Putting back the runtime folder an interrupted installation left aside",
+     "-   [ok] Restored <pc>\\profile\\.codex-auto-resume\\runtime",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\CodexAutoResumeSettings.exe, which an interrupted update had replaced",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\uninstall\\install.ps1, which an interrupted update had replaced",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "+     watcher: running",
+     "+ Nothing was changed: the version that was installed is installed again.",
+     "+        Close the ChatGPT/Codex app and run this installer again.",
+     "-   [ok] Codex plugin installed",
+     "-   Checking the installation",
+     "-     health check     : ok",
+     "- ",
+     "- Updated. Your settings and pending recoveries were kept.",
+     "- Recommended settings are already on. Nothing else to do.",
+     "- ",
+     "- To change anything: open Codex and ask \"open auto resume settings\",",
+     "- or use Start Menu > Codex Auto Resume."
+    ],
+    "files": [
+     "- app/.codex-plugin/plugin.json 5e33a3bd613b",
+     "+ app/.codex-plugin/plugin.json e75eb9d2e281",
+     "- app/docs/CHANGELOG.md 35c51f2b6f61",
+     "+ app/docs/CHANGELOG.md 766f75e0a532",
+     "- app/held.txt 11507a0e2f5e",
+     "+ app/held.txt cba06b5736fa",
+     "- app/new-only.txt 11507a0e2f5e",
+     "- app/README.md 76c251b837e5",
+     "+ app/old-only.txt cba06b5736fa",
+     "+ app/README.md 1d999c68b8bc",
+     "- app.old-<stamp>-new/.agents/plugins/marketplace.json 92f84c65bde2",
+     "- app.old-<stamp>-new/.codex-auto-resume-installing e3b0c44298fc",
+     "- app.old-<stamp>-new/.codex-plugin/plugin.json 5e33a3bd613b",
+     "- app.old-<stamp>-new/.mcp.json b3977dac29b1",
+     "- app.old-<stamp>-new/assets/codex-auto-resume.ico 45c3f3a0d02d",
+     "- app.old-<stamp>-new/assets/icon.png d8608cff00a0",
+     "- app.old-<stamp>-new/assets/logo-dark.png ea9c37f609f7",
+     "- app.old-<stamp>-new/assets/logo.png c689f847f17a",
+     "- app.old-<stamp>-new/assets/screenshot-panel.png 851daa2579ac",
+     "- app.old-<stamp>-new/assets/screenshot-settings.png ed00a8f3f00b",
+     "- app.old-<stamp>-new/bin/car_core.dll be3844777723",
+     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe 42279b692793",
+     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe 8f02333bd1b3",
+     "- app.old-<stamp>-new/bin/codex-auto-resume.exe 10a244d41a92",
+     "- app.old-<stamp>-new/bin/CodexAutoResume.exe 146c01e5448a",
+     "- app.old-<stamp>-new/bin/python3.dll 76e7fd69a010",
+     "- app.old-<stamp>-new/bin/python313.dll e820bf024efd",
+     "- app.old-<stamp>-new/bin/vcruntime140.dll d1f4225df2cd",
+     "- app.old-<stamp>-new/bin/vcruntime140_1.dll a7146c08f89f",
+     "- app.old-<stamp>-new/docs/CHANGELOG.md 35c51f2b6f61",
+     "- app.old-<stamp>-new/docs/CONTRIBUTING.md bffaf4040690",
+     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md 64cff7c6b82c",
+     "- app.old-<stamp>-new/docs/PRIVACY.md 658b6c5f9dfb",
+     "- app.old-<stamp>-new/docs/SECURITY.md f2d9f54a74be",
+     "- app.old-<stamp>-new/docs/SUPPORT.md 046ac4b70006",
+     "- app.old-<stamp>-new/held.txt 11507a0e2f5e",
+     "- app.old-<stamp>-new/LICENSE 4f814bb9956d",
+     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe 94f91a0d7f17",
+     "- app.old-<stamp>-new/new-only.txt 11507a0e2f5e",
+     "- app.old-<stamp>-new/README.md 76c251b837e5",
+     "- app.old-<stamp>-new/scripts/bootstrap.ps1 b56ed5b20101",
+     "- app.old-<stamp>-new/scripts/plugin_setup.py eb1358933abf",
+     "- app.old-<stamp>-new/scripts/release.json a021ce79059e",
+     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md ca8658302b42",
+     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json bc6adba57980",
+     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json c85938367091",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json 5e3a17b7fdcb",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json 62f6cb47522a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json d7fdfaa59ceb",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json 50acd0ca21f5",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json 70e66fed65c6",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json fd92a8137462",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json 29c39522b14f",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json d46288ab1bb3",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json 5e40515ba23a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json 2a77e5fce901",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json 309d03229b78",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json 97365cb79cd7",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json 7002458cd5d9",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json 362159c32f58",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json a03bb3545f4a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json bb79e744a591",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json d7db6104680a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json 57b3353aa4e1",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json 0aae90378b54",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json a0b3760444a9",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json f6926cda45f5",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json 2ffe773571b2",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css 7f0621ab20fd",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js d7d879f0552d",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py 8803238c5979",
+     "- CodexAutoResumeSettings.exe 998576de353a",
+     "+ CodexAutoResumeSettings.exe 8083b64e5de5",
+     "- runtime.old-<stamp>-new/python.exe 94f91a0d7f17",
+     "- runtime.old-<stamp>-new/pythonw.exe eeb92aa538c1"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running",
+     "- doctor",
+     "+ watcher-running",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ]
+   },
+   "step 3": {
+    "lines": [
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ]
+   }
+  }
+ },
+ "an update cut after setup": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "lines": [
+     "+     watcher: running",
+     "+     state: <pc>\\profile\\.codex-auto-resume"
+    ],
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 981 21b0c8417d397dbcc46fcae04f67fc9f443627dac773042eb43d3b1eb2d221fd\n34784144555348640381392133498248214623 b8b8a2cd-001000000045fef9 S-1-5-21-2275629554-2555781310-3722066651-1001 134431620978663564 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f update-standard standard 0.6.30 standard 0.6.31 Preserve false false true <stamp>\ntrue true false true 999444 12954 242026 0\nSetupAccepted Intent 36736 134431621819337569 -\ntrue true true true false true true true false\n999444 12954 242026 false\nproof b8b8a2cd-001100000045ff4c.134431621003476657 b8b8a2cd-000f00000045ff6d.134431621004737252 8083b64e5de5471ab11bf8a3cae29f713bb4247fef7ec5e2bbc447718ddcff69 45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52 20eba0e7234c7ebd0bc441926818d3f20f94be188869987c567ec1efd768b003 Forward false true false - false false false 01d7da0f0f79fcaee8a6a82b80e6fa15a526e8ac76bf5fc8a438389dab39edcf e779237da27005b9475f4fe7f8a1094b50b20d3d49e690a01a133a9ee36b5452 a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "code": [
+     "- 0",
+     "+ 1"
+    ],
+    "lines": [
+     "- ",
+     "- Codex Auto Resume",
+     "- ",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Stopping the running watcher so the new version takes over",
+     "+   [ok] The previous program files were restored",
+     "-   [ok] The previous watcher stopped",
+     "-   Putting back the app folder an interrupted installation left aside",
+     "-   [ok] Restored <pc>\\profile\\.codex-auto-resume\\app",
+     "-   Putting back the runtime folder an interrupted installation left aside",
+     "-   [ok] Restored <pc>\\profile\\.codex-auto-resume\\runtime",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\CodexAutoResumeSettings.exe, which an interrupted update had replaced",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\uninstall\\install.ps1, which an interrupted update had replaced",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "+     watcher: running",
+     "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
+     "+   [ok] Its watcher was started again",
+     "+     watcher: running",
+     "+ Nothing was changed: the version that was installed is installed again.",
+     "+        Close the ChatGPT/Codex app and run this installer again.",
+     "-   [ok] Codex plugin installed",
+     "-   Checking the installation",
+     "-     health check     : ok",
+     "- ",
+     "- Updated. Your settings and pending recoveries were kept.",
+     "- Recommended settings are already on. Nothing else to do.",
+     "- ",
+     "- To change anything: open Codex and ask \"open auto resume settings\",",
+     "- or use Start Menu > Codex Auto Resume."
+    ],
+    "files": [
+     "- app/.codex-plugin/plugin.json 5e33a3bd613b",
+     "+ app/.codex-plugin/plugin.json e75eb9d2e281",
+     "- app/docs/CHANGELOG.md 35c51f2b6f61",
+     "+ app/docs/CHANGELOG.md 766f75e0a532",
+     "- app/held.txt 11507a0e2f5e",
+     "+ app/held.txt cba06b5736fa",
+     "- app/new-only.txt 11507a0e2f5e",
+     "- app/README.md 76c251b837e5",
+     "+ app/old-only.txt cba06b5736fa",
+     "+ app/README.md 1d999c68b8bc",
+     "- app.old-<stamp>-new/.agents/plugins/marketplace.json 92f84c65bde2",
+     "- app.old-<stamp>-new/.codex-auto-resume-installing e3b0c44298fc",
+     "- app.old-<stamp>-new/.codex-plugin/plugin.json 5e33a3bd613b",
+     "- app.old-<stamp>-new/.mcp.json b3977dac29b1",
+     "- app.old-<stamp>-new/assets/codex-auto-resume.ico 45c3f3a0d02d",
+     "- app.old-<stamp>-new/assets/icon.png d8608cff00a0",
+     "- app.old-<stamp>-new/assets/logo-dark.png ea9c37f609f7",
+     "- app.old-<stamp>-new/assets/logo.png c689f847f17a",
+     "- app.old-<stamp>-new/assets/screenshot-panel.png 851daa2579ac",
+     "- app.old-<stamp>-new/assets/screenshot-settings.png ed00a8f3f00b",
+     "- app.old-<stamp>-new/bin/car_core.dll be3844777723",
+     "- app.old-<stamp>-new/bin/codex-auto-resume-link.exe 42279b692793",
+     "- app.old-<stamp>-new/bin/codex-auto-resume-setup.exe 8f02333bd1b3",
+     "- app.old-<stamp>-new/bin/codex-auto-resume.exe 10a244d41a92",
+     "- app.old-<stamp>-new/bin/CodexAutoResume.exe 146c01e5448a",
+     "- app.old-<stamp>-new/bin/python3.dll 76e7fd69a010",
+     "- app.old-<stamp>-new/bin/python313.dll e820bf024efd",
+     "- app.old-<stamp>-new/bin/vcruntime140.dll d1f4225df2cd",
+     "- app.old-<stamp>-new/bin/vcruntime140_1.dll a7146c08f89f",
+     "- app.old-<stamp>-new/docs/CHANGELOG.md 35c51f2b6f61",
+     "- app.old-<stamp>-new/docs/CONTRIBUTING.md bffaf4040690",
+     "- app.old-<stamp>-new/docs/CONTRIBUTORS.md 64cff7c6b82c",
+     "- app.old-<stamp>-new/docs/PRIVACY.md 658b6c5f9dfb",
+     "- app.old-<stamp>-new/docs/SECURITY.md f2d9f54a74be",
+     "- app.old-<stamp>-new/docs/SUPPORT.md 046ac4b70006",
+     "- app.old-<stamp>-new/held.txt 11507a0e2f5e",
+     "- app.old-<stamp>-new/LICENSE 4f814bb9956d",
+     "- app.old-<stamp>-new/mcp/codex-auto-resume-mcp.exe 94f91a0d7f17",
+     "- app.old-<stamp>-new/new-only.txt 11507a0e2f5e",
+     "- app.old-<stamp>-new/README.md 76c251b837e5",
+     "- app.old-<stamp>-new/scripts/bootstrap.ps1 b56ed5b20101",
+     "- app.old-<stamp>-new/scripts/plugin_setup.py eb1358933abf",
+     "- app.old-<stamp>-new/scripts/release.json a021ce79059e",
+     "- app.old-<stamp>-new/skills/codex-auto-resume/SKILL.md ca8658302b42",
+     "- app.old-<stamp>-new/src/codex_auto_resume/data/codex_compat.json bc6adba57980",
+     "- app.old-<stamp>-new/src/codex_auto_resume/data/reported.json c85938367091",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ar.json 5e3a17b7fdcb",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/cs.json 62f6cb47522a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/de.json d7fdfaa59ceb",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/en.json 50acd0ca21f5",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/es.json 70e66fed65c6",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fa.json fd92a8137462",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/fr.json 29c39522b14f",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/he.json d46288ab1bb3",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/hu.json 5e40515ba23a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/id.json 2a77e5fce901",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/it.json 309d03229b78",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ja.json 97365cb79cd7",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ko.json 7002458cd5d9",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pl.json 362159c32f58",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/pt-BR.json a03bb3545f4a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/ru.json bb79e744a591",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/th.json d7db6104680a",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/tr.json 57b3353aa4e1",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/uk.json 0aae90378b54",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/vi.json a0b3760444a9",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-CN.json f6926cda45f5",
+     "- app.old-<stamp>-new/src/codex_auto_resume/locales/zh-TW.json 2ffe773571b2",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.css 7f0621ab20fd",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcp/assets/panel.js d7d879f0552d",
+     "- app.old-<stamp>-new/src/codex_auto_resume/mcpserver.py 8803238c5979",
+     "- CodexAutoResumeSettings.exe 998576de353a",
+     "+ CodexAutoResumeSettings.exe 8083b64e5de5",
+     "- runtime.old-<stamp>-new/python.exe 94f91a0d7f17",
+     "- runtime.old-<stamp>-new/pythonw.exe eeb92aa538c1"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running",
+     "- doctor",
+     "+ watcher-running",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ]
+   },
+   "step 3": {
+    "lines": [
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ]
+   }
+  }
+ },
+ "an update cut before doctor": {
+  "why": "",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy CAR 1 942 57879704ed16829d3eb688e27ddc0fc95d89a66e054045cb3741eeea7283c502\n235667515299825914694898770565658261335 b8b8a2cd-000e000000461296 S-1-5-21-2275629554-2555781310-3722066651-1001 134431621698057512 a3c4ca36a5d82936117f747d4dc571b93742ecff94f66ea5d3da78a413bb2d0f update-standard standard 0.6.30 standard 0.6.31 Preserve false false true <stamp>\ntrue true false true 999444 12954 242026 0\nChecking Intent - 0\ntrue true true false false false true true false\n- - - false\nproof b8b8a2cd-000b00000046136b.134431621724670946 b8b8a2cd-0016000000461074.134431621725391109 8083b64e5de5471ab11bf8a3cae29f713bb4247fef7ec5e2bbc447718ddcff69 45c3f3a0d02d78f9be0b80532eedc2f524cd7ebe1056007dacdb286ca743bd52 3a0591c2b69e97b680960798db3d77bce69beac6056a44f0193c49b31678d4d9 Forward false true false - false false false 5934dca2b530fcb89c1aab6c2a7c496c9694a6bbcfc17d10b701b04e90e1e25b e779237da27005b9475f4fe7f8a1094b50b20d3d49e690a01a133a9ee36b5452 a705a777a932c4574565d802cd832b8b5979282de77831c122a624281e078dd2"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "- ",
+     "- Codex Auto Resume",
+     "- ",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Stopping the running watcher so the new version takes over",
+     "-     watcher: stopped",
+     "-   [ok] The previous watcher stopped",
+     "-   Copying the program files into place",
+     "-   [ok] The program files are in place",
+     "-   Registering the Codex plugin",
+     "-   Setting up the watcher",
+     "-     watcher: running",
+     "-     state: <pc>\\profile\\.codex-auto-resume",
+     "-   [ok] Codex plugin installed",
+     "+     watcher: running",
+     "- Repaired. Your settings and pending recoveries were kept.",
+     "+ Updated. Your settings and pending recoveries were kept."
+    ],
+    "core": [
+     "- stop",
+     "- setup --keep-state",
+     "+ watcher-running"
+    ],
+    "codex": [
+     "- plugin --help",
+     "- plugin marketplace add <pc>\\profile\\.codex-auto-resume\\app",
+     "- plugin marketplace list --json",
+     "- plugin add codex-auto-resume@codex-auto-resume-windows"
+    ],
+    "watchers": [
+     "- rust stopped",
+     "- rust started"
+    ]
+   }
+  }
+ },
+ "a change of edition cut before its preparation": {
+  "why": "",
+  "differences": {}
+ },
+ "a change of edition cut after its preparation": {
+  "why": "",
+  "differences": {}
+ }
+}

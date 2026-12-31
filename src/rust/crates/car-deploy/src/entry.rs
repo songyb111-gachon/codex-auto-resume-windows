@@ -14,7 +14,7 @@ use crate::records::{Records, journal::Stamp, phase::Coordinator, phase::PHASE};
 use crate::request::{Answers, Edition, ExpectedHome, Origin};
 use crate::transaction::{EnterError, Installer};
 use crate::windows::Search;
-use car_machine::json::{Map, Value};
+use car_machine::pyval;
 use car_platform::deployment::Folder;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -89,21 +89,21 @@ struct Expected {
 impl Expected {
     fn read(bytes: &[u8]) -> Option<Self> {
         let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-        let fields = car_machine::json::from_slice_bounded(bytes, 100)
+        let mut fields = car_machine::json::from_slice_bounded(bytes, 100)
             .ok()?
             .into_object()
             .ok()?;
-        let text = |fields: &Map, name: &str| match fields.get(name) {
+        // A name without a word stands for nothing found, a missing name for nothing said.
+        let mut text = |name: &str| match fields.shift_remove(name) {
             None => Some(None),
-            Some(Value::Str(text)) => Some(Some(text.as_str()?.to_owned())),
-            Some(Value::Null) => Some(Some(String::new())),
-            Some(_) => None,
+            Some(word) if !pyval::truthy(&word) => Some(Some(String::new())),
+            Some(word) => pyval::text(&word).map(|word| Some(word.to_owned())),
         };
         Some(Self {
-            edition: text(&fields, "edition")?.unwrap_or_default(),
-            version: text(&fields, "version")?.unwrap_or_default(),
-            manifest: text(&fields, "manifest")?,
-            pending: text(&fields, "pending")?,
+            edition: text("edition")?.unwrap_or_default(),
+            version: text("version")?.unwrap_or_default(),
+            manifest: text("manifest")?,
+            pending: text("pending")?,
         })
     }
     fn home(&self) -> Option<ExpectedHome<'_>> {

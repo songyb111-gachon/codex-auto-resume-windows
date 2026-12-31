@@ -20,6 +20,8 @@ import install_double  # noqa: E402
 
 
 def codex(words: list) -> int:
+    while words[:1] == ["-c"]:
+        words = words[2:]
     said = " ".join(words)
     with open(os.environ["CAR_DOUBLE_CODEX_LOG"], "a", encoding="utf-8") as log:
         log.write(said + "\n")
@@ -48,6 +50,9 @@ def main(words: list) -> int:
         return codex(words)
     name = words[0] if words else ""
     stand_still(name + ":before")
+    # A setup that fails is the new version's: the one that is put back runs its own.
+    if name == "setup" and (install_double.home_path() / "app" / "old-only.txt").is_file():
+        os.environ.pop("CAR_DOUBLE_FAIL", None)
     if name == "prepare-change":
         # The double's own watcher and features have nothing to convert; what matters here is that it was asked.
         home = install_double.home_path()

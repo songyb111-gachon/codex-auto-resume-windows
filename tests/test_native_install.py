@@ -11,6 +11,7 @@ find it and start it their own way. The native side is car-harness's `car-instal
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 import difflib
 import hashlib
 import json
@@ -89,6 +90,14 @@ for moment in ("before", "after"):
     SCENARIOS["a change of edition cut %s its preparation" % moment] = (UPDATE, (
         ("other", "-Silent -AllowEditionChange", {"cut": "prepare-change:" + moment}),
         ("other", "-Silent -AllowEditionChange", {}), ("other", "-Silent -AllowEditionChange", {})))
+# One side begins and the other goes on: a cut of today's installer that the native one settles, and a cut of the native
+# one after which the older version's own installer is used, as Install another version may be.
+for moment in ("before", "after"):
+    SCENARIOS["an update today's installer began, cut %s setup" % moment] = (UPDATE, (
+        ("new", "-Silent", {"cut": "setup:" + moment, "by": "script"}), ("new", "-Silent", {}), ("new", "-Silent", {})))
+for command, moment in (("stop", "after"), ("setup", "before"), ("setup", "after"), ("doctor", "before")):
+    SCENARIOS["an update cut %s %s, the old installer used, then the new one" % (moment, command)] = (UPDATE, (
+        ("new", "-Silent", {"cut": command + ":" + moment}), ("old", "-Silent", {"by": "script"}), ("new", "-Silent", {})))
 
 
 PICK = r"""
@@ -160,7 +169,8 @@ class World(proofs.Scratch):
                 if self.mark.is_file():
                     running.kill()
                     running.wait(30)
-                    os.kill(int(self.mark.read_text(encoding="ascii")), 9)
+                    with contextlib.suppress(OSError):  # it may have ended with its installer
+                        os.kill(int(self.mark.read_text(encoding="ascii")), 9)
                     break
                 time.sleep(0.05)
             else:
@@ -182,6 +192,7 @@ class World(proofs.Scratch):
 
     def step(self, which: str, switches: str, special: dict) -> dict:
         stage = self.stage(which)
+        native, self.native = self.native, self.native and special.get("by") != "script"
         if special.get("stopped"):
             self.stop()
         if special.get("foreign"):
@@ -196,6 +207,7 @@ class World(proofs.Scratch):
         try:
             code, said = self.run(self.command(stage, switches), special)
         finally:
+            self.native = native
             if held:
                 held.close()
             if away.is_file():
@@ -213,11 +225,28 @@ def tree(home: Path, lock: str) -> list:
         if path.is_dir():
             if not any(path.iterdir()):
                 found.append(name + "/")
+        elif name == ".codex-auto-resume-deploy":
+            found.append(name)  # the native installer's own record of a run that is not finished
         elif name.endswith("-journal.json") or name.startswith(".codex-auto-resume") or name.endswith("runtime.json"):
             found.append(name + " " + path.read_text(encoding="utf-8-sig", errors="replace"))
         else:
-            found.append(name + " " + hashlib.sha256(path.read_bytes().replace(lock.encode(), b"")).hexdigest()[:12])
+            found.append(name + " " + digest(path, lock))
     return found
+
+
+def digest(path: Path, lock: str) -> str:
+    return hashlib.sha256(path.read_bytes().replace(lock.encode(), b"")).hexdigest()[:12]
+
+
+def origins(world: World) -> dict:
+    """{a file's digest: the archives that hold such a file}: what is written down names those, so no change of a text or
+    of a program changes the data."""
+    found = {}
+    for which, stage in world.stages.items():
+        for path in stage.rglob("*"):
+            if path.is_file():
+                found.setdefault(digest(path, world.lock), set()).add(which)
+    return {text: "(%s)" % ", ".join(sorted(names)) for text, names in found.items()}
 
 
 def make_stage(world: World, which: str) -> Path:
@@ -253,6 +282,7 @@ def plain(world: World, lines: list) -> list:
         line = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?([+-]\d\d:\d\d|Z)?", "<time>", line)
         line = re.sub(r"\b(20\d{12})\b", "<stamp>", line)
         line = re.sub(r"\b[0-9a-f]{32}\b", "<id>", line)
+        line = re.sub(r"(Could not replace the installation: ).+", r"\1<Windows' reason>", line)
         line = re.sub(r"(?i)(process |pid[\" :]+)\d+", r"\1<pid>", line)
         out.append(line.rstrip())
     return out
@@ -261,6 +291,7 @@ def plain(world: World, lines: list) -> list:
 def both(name: str, folder: Path) -> dict:
     """The differences of one scenario: {step: {aspect: [lines of the script's with -, of the native one's with +]}}."""
     prepared, steps = SCENARIOS[name]
+    known = {}
 
     def side(native: bool) -> list:
         world = World(folder / ("native" if native else "script"), native)
@@ -278,6 +309,7 @@ def both(name: str, folder: Path) -> dict:
             for step in steps:
                 seen = world.step(*step)
                 found.append({aspect: plain(world, seen[aspect]) for aspect in ASPECTS})
+            known.update(origins(world))
         finally:
             world.stop()
         return found
@@ -288,6 +320,9 @@ def both(name: str, folder: Path) -> dict:
     for number, (theirs, ours) in enumerate(zip(script, native), 1):
         for aspect in ASPECTS:
             differs = [line for line in difflib.ndiff(theirs[aspect], ours[aspect]) if line[:2] in ("- ", "+ ")]
+            if aspect == "files":
+                differs = [re.sub(r" ([0-9a-f]{12})$", lambda m: " " + known.get(m[1], "(written here)"), line)
+                           for line in differs]
             if differs:
                 out.setdefault("step %d" % number, {})[aspect] = differs
     return out
@@ -305,12 +340,15 @@ def patched():
 class NativeInstallation(unittest.TestCase):
     maxDiff = None
 
-    def same(self, name: str) -> None:
+    def test_the_two_differ_where_it_is_written_down_and_nowhere_else(self):
         known = json.loads(DATA.read_text(encoding="utf-8"))
-        with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder, patched():
-            found = both(name, Path(folder))
-        self.assertEqual(found, known[name]["differences"], name)
-
+        self.assertEqual(list(known), list(SCENARIOS))
+        for name, found, _took in compared(list(SCENARIOS)):
+            with self.subTest(name):
+                if isinstance(found, Exception):
+                    raise found
+                self.assertEqual(found, known[name]["differences"])
+                self.assertEqual(bool(known[name]["why"]), bool(found), "a difference has its reason")
 
     def test_a_script_that_holds_the_lock_calls_it_on_its_own_thread(self):
         """What an older version's Install another version meets: its script holds the installer's lock, and goes on
@@ -332,20 +370,8 @@ class NativeInstallation(unittest.TestCase):
             world.stop()
 
 
-def _add(number: int, name: str) -> None:
-    def test(self):
-        self.same(name)
-    test.__doc__ = name
-    setattr(NativeInstallation, "test_%02d_%s" % (number, re.sub(r"\W+", "_", name).strip("_").lower()), test)
-
-
-for _number, _name in enumerate(SCENARIOS, 1):
-    _add(_number, _name)
-
-
-def write(names: list) -> None:
-    known = json.loads(DATA.read_text(encoding="utf-8")) if DATA.is_file() else {}
-
+def compared(names: list):
+    """(name, its differences or what went wrong, seconds), three scenarios at a time."""
     def one(name: str) -> tuple:
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder:
@@ -355,14 +381,19 @@ def write(names: list) -> None:
                 return name, error, time.monotonic() - started
 
     with patched(), ThreadPoolExecutor(3) as pool:
-        for name, found, took in pool.map(one, names or SCENARIOS):
-            print("%5.0f s  %s: %s" % (took, name, found if isinstance(found, Exception) else sorted(found) or "the same"),
-                  flush=True)
-            if isinstance(found, Exception):
-                continue
-            known[name] = {"why": known.get(name, {}).get("why", "") if found else "", "differences": found}
-            DATA.write_text(json.dumps({key: known[key] for key in SCENARIOS if key in known}, indent=1, ensure_ascii=False)
-                            + "\n", encoding="utf-8", newline="\n")
+        yield from pool.map(one, names)
+
+
+def write(names: list) -> None:
+    known = json.loads(DATA.read_text(encoding="utf-8")) if DATA.is_file() else {}
+    for name, found, took in compared(names or list(SCENARIOS)):
+        print("%5.0f s  %s: %s" % (took, name, found if isinstance(found, Exception) else sorted(found) or "the same"),
+              flush=True)
+        if isinstance(found, Exception):
+            continue
+        known[name] = {"why": known.get(name, {}).get("why", "") if found else "", "differences": found}
+        DATA.write_text(json.dumps({key: known[key] for key in SCENARIOS if key in known}, indent=1, ensure_ascii=False)
+                        + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
