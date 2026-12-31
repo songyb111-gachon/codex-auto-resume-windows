@@ -1,9 +1,9 @@
-//! The Windows calls of the advanced edition's measurement hands (seat S7.3d2, D3): `measure.py`'s `_power_look` and
+//! The Windows calls of the advanced edition's measurement hands: `measure.py`'s `_power_look` and
 //! `_wake_after` (MWAKE), `_versions`' `sys.getwindowsversion()`, and the kernel calls `codex/wmi_escape.py`'s
 //! `_kernel()` hands MW's chain. MIPC's pipe look is [`crate::ipc_pipe::look`].
 //!
 //! Only the product's own measurement hands call these, and only when a person runs a
-//! measurement (the maintainer's Q2): no test calls them - a real wake timer set with resume wakes a sleeping PC, and the
+//! measurement: no test calls them - a real wake timer set with resume wakes a sleeping PC, and the
 //! chain starts processes. Nothing here writes a power setting.
 
 use windows::Win32::Foundation::HANDLE;

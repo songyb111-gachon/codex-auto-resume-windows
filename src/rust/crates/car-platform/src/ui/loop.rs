@@ -1,4 +1,4 @@
-//! The loop of a thread that has windows, and how another thread rings it (WINDOW-DESIGN.md 3.2; seat W0a).
+//! The loop of a thread that has windows, and how another thread rings it.
 //!
 //! It never looks to see whether something happened: it sleeps until a message, an answer from another thread, the time
 //! that was asked for, or a swap chain that takes its next frame.

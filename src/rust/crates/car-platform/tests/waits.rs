@@ -1,4 +1,4 @@
-//! Seat R2's properties of the blocking waits (RUSTIFY-DESIGN 3.3, "car-platform (R2)"): a child's end is seen
+//! Properties of the blocking waits: a child's end is seen
 //! within 20 ms by [`spawn::wait_child`], the wait spends no CPU while it waits, and a timeout answers as the old
 //! 10 ms poll did. The child is this test binary itself, started through the one starter with a variable that makes
 //! its `sleeper` test sleep and exit; nothing else is started. Like `tests/inherit.rs`, these start a real program on
