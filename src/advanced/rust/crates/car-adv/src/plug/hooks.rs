@@ -70,7 +70,11 @@ impl Plug for AdvancedPlug {
     fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
         let fields = self
             .runtime()
-            .enter(|runtime| crate::surfaces::answer(runtime, q.name, q.fields))
+            .enter(|runtime| {
+                // Shown as over, and over before the next choice of the person's: a state still busy is asked again.
+                let _ = runtime.end_owed();
+                crate::surfaces::answer(runtime, q.name, q.fields)
+            })
             .map_err(|_| HookFailed)?;
         Ok(fields
             .as_ref()
