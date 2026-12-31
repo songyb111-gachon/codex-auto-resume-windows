@@ -127,7 +127,7 @@ impl Engine {
         message: String,
         limits: &LimitsMap,
         resend: bool,
-    ) -> Py<Option<(String, Option<Value>)>> {
+    ) -> Res<Option<(String, Option<Value>)>> {
         let row = rec.row();
         let key = rec.key().to_owned();
         self.once_seen.remove(&key);
@@ -222,7 +222,7 @@ impl Engine {
         once: Option<Value>,
         message: T,
         plain: T,
-    ) -> Py<Option<T>> {
+    ) -> Res<Option<T>> {
         let key = columns(claim).id().or_empty().to_owned();
         let Some(seen) = self.once_seen.get(&key) else {
             return Ok(Some(plain));
@@ -295,7 +295,7 @@ impl Engine {
             return;
         }
         let store = self.store.as_ref();
-        let mut keep = |key: &str| -> Py<bool> {
+        let keep = |key: &str| -> Res<bool> {
             Ok(store
                 .get(key)?
                 .as_ref()
@@ -306,10 +306,9 @@ impl Engine {
             .0
             .borrow_mut()
             .retain(|key, _| keep(key).unwrap_or(true));
-        let pruned = self
-            .once_words
-            .as_ref()
-            .map_or(Ok(()), |once| once.prune(&mut keep));
+        let pruned = self.once_words.as_ref().map_or(Ok(()), |once| {
+            once.prune(&mut |key| keep(key).map_err(|fault| fault.class()))
+        });
         if pruned.is_err() {
             self.log(None, "once_words_unavailable", Value::Null);
         }

@@ -1,7 +1,7 @@
 //! What the watch makes of a continuation that may be in Codex: the receipt, the item in the queue, the withdrawal.
 use crate::records::{changed, ready, whole};
 use crate::world::{KEY, NOW, Script, object};
-use crate::{Odd, Table, told};
+use crate::{Odd, Table, classed, told};
 use car_engine::Row;
 use car_engine::py::row;
 use car_machine::json::Value::{self, Null};
@@ -577,11 +577,12 @@ fn an_uncertain_send_answers_odd_columns_as_before() {
             }
             script.set("thread_enabled", odd.whole("switch", true.into()));
             let mut engine = script.engine();
-            let needed = engine.watch_needed();
+            let needed = classed(engine.watch_needed());
             let answer = engine
                 .watch()
-                .and_then(|()| engine.between_polls().map_err(|e| e.class()));
-            (script, answer.map(|()| format!("{needed:?}")))
+                .and_then(|()| engine.between_polls())
+                .map(|()| format!("{needed:?}"));
+            (script, classed(answer))
         });
     }
     table.holds("uncertain.txt", include_str!("uncertain.txt"));

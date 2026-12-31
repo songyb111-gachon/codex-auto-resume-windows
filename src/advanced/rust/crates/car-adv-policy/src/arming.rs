@@ -1207,13 +1207,13 @@ impl<'a> Arming<'a> {
         let armed = |rows: &[(String, ArmRow)], id| {
             row_of(rows, id).is_some_and(|row| row.state == ArmingState::Armed)
         };
-        if self.registry.get(POWER_TASKS_CAPABILITY).is_some()
+        if self.registry.holds(POWER_TASKS_CAPABILITY)
             && let Some(rows) = StateFault::read(self.state.arming())?
         {
             self.edges
                 .power_tasks_follow(armed(&rows, POWER_TASKS_CAPABILITY));
         }
-        if self.registry.get(HOOK_CAPABILITY).is_none() {
+        if !self.registry.holds(HOOK_CAPABILITY) {
             if let Some(true) = StateFault::read(self.state.ever_moved(HOOK_CAPABILITY))? {
                 self.edges.hook_follow(false);
             }
@@ -1378,8 +1378,7 @@ impl<'a> Arming<'a> {
                 self.state
                     .end_prompts(PromptReason::TurnedOff, self.now())?;
             }
-            if self.registry.get(STEER_SEND).is_some()
-                && states.state_of(STEER_SEND) != ArmingState::Armed
+            if self.registry.holds(STEER_SEND) && states.state_of(STEER_SEND) != ArmingState::Armed
             {
                 self.state
                     .end_requested_steers(SteerReason::TurnedOff, self.now())?;
@@ -1406,7 +1405,7 @@ impl<'a> Arming<'a> {
 
     fn end_account(&self, states: &States) {
         if states.state_of(ACCOUNT_CAPABILITY) == ArmingState::Off
-            && self.registry.get(ACCOUNT_CAPABILITY).is_some()
+            && self.registry.holds(ACCOUNT_CAPABILITY)
         {
             self.edges.account_forget();
         }
@@ -2075,7 +2074,7 @@ impl<'a> Arming<'a> {
             let values = StateFault::read((|| {
                 let mut values: BTreeMap<String, BTreeMap<OptionKey, i64>> = BTreeMap::new();
                 for other in [METER, WRAP_UP, PAUSE] {
-                    if self.registry.get(other).is_some() {
+                    if self.registry.holds(other) {
                         values.insert(other.to_owned(), self.state.options(other)?);
                     }
                 }

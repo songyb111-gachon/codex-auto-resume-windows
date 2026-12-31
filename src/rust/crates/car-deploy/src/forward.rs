@@ -22,9 +22,9 @@ use std::path::Path;
 include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
-pub use recover::{Registration, Resolution};
-pub(crate) use recover::restore_pick;
 pub(crate) use inspect::{edition, version};
+pub(crate) use recover::restore_pick;
+pub use recover::{Registration, Resolution};
 mod inspect;
 mod install;
 mod replace;
