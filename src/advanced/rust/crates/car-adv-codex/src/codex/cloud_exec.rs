@@ -14,13 +14,14 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_adv_store::state::cloud::{Recovery, Stage};
-use car_codex::{pairing, system::System, transport::LaunchScope};
+use car_codex::{system::System, transport::LaunchScope};
 use car_machine::domain::ids;
 use car_machine::json::from_slice_bounded;
 use car_machine::pyval::text;
 use car_platform::job::{self, CREATE_SUSPENDED};
 use car_platform::spawn::{Child, Spawn, Stream};
 
+use super::cloud_apart::{self, Start};
 use super::cloud_list::{Confirmed, canonical, clock};
 use super::cloud_start::prepare;
 use super::credits::get;
@@ -91,6 +92,7 @@ pub struct Engine<'a> {
     pub system: &'a dyn System,
     pub program: &'a str,
     pub home: &'a Path,
+    pub start: Start<'a>,
     /// Whether the switch still stands as it stood for the claim (`AdvancedState::cloud_armed`).
     pub armed: &'a dyn Fn() -> bool,
     /// The wall clock, in seconds: a PC that slept since the claim must notice.
@@ -112,6 +114,7 @@ impl<'a> Engine<'a> {
             system,
             program,
             home,
+            start: &cloud_apart::start,
             armed,
             clock: &clock,
             admission: Duration::from_secs(120),
@@ -311,7 +314,7 @@ impl Drop for Running {
 }
 
 fn start(engine: &Engine<'_>, spawn: &Spawn) -> Option<Running> {
-    let mut child = pairing::start_engine(engine.system, spawn, cfg!(test)).ok()?;
+    let mut child = (engine.start)(engine.system, spawn).ok()?;
     let tree = job::own_tree(&mut child).ok()?;
     Some(Running {
         tree: Some(tree),

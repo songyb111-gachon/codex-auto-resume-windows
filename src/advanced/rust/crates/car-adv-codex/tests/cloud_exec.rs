@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use car_adv_codex::codex::cloud_apart::start;
 use car_adv_codex::codex::cloud_exec::{Answer, Claim, Engine, Refusal, Seen, send};
 use car_adv_codex::codex::cloud_list::{Confirmed, confirm};
 use car_adv_store::state::cloud::{Recovery, Stage};
@@ -92,9 +93,10 @@ fn exercise(root: &Path) {
     let system = car_codex::system::Platform::new();
 
     let absent = "33333333-2222-8333-a444-555555555555";
-    assert!(confirm(&system, program, &home, absent, &|| false).is_none());
-    assert!(confirm(&system, program, &home, THREAD, &|| true).is_none());
-    let confirmed = confirm(&system, program, &home, THREAD, &|| false).expect("one row names it");
+    assert!(confirm(&system, program, &home, absent, &start, &|| false).is_none());
+    assert!(confirm(&system, program, &home, THREAD, &start, &|| true).is_none());
+    let confirmed =
+        confirm(&system, program, &home, THREAD, &start, &|| false).expect("one row names it");
     assert_eq!(confirmed.id(), THREAD);
 
     let log = folder.join("accepted.log");

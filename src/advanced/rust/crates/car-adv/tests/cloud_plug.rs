@@ -234,6 +234,10 @@ impl Stand {
 struct Stood(Arc<Stand>);
 
 impl Hands for Stood {
+    fn stands(&self) -> bool {
+        true
+    }
+
     fn home(&self) -> Option<String> {
         Some("home".into())
     }

@@ -315,7 +315,9 @@ impl Inner {
             NULL.clone()
         });
         let armed = lock(&self.memory).armed;
-        let Some(armed) = armed.filter(|_| permitted && asked.is_ok()) else {
+        // Nor for an account that another one may have taken the place of since it was read.
+        let may = permitted && asked.is_ok() && self.hands.stands();
+        let Some(armed) = armed.filter(|_| may) else {
             return Ok(false);
         };
         state.observe_stopped(due.stopped(), now)?;

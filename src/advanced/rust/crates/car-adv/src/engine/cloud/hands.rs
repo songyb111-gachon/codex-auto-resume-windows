@@ -4,10 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use car_adv_policy::cloud::ID;
 use car_adv_policy::cloud_time::{LOOK_AGE, Look, Owner};
+use car_codex::system::System;
 use car_codex::transport::{Backend, LaunchScope};
 use car_config::Paths;
 use car_machine::json::Value;
+use car_platform::spawn::Spawn;
 
+use crate::codex::cloud_apart::Apart;
 use crate::codex::cloud_exec::{self, Answer, Claim, Engine, Refusal, Seen};
 use crate::codex::cloud_list::{Confirmed, Coverage, confirm, scan};
 use crate::codex::session::{Channel, Session};
@@ -21,8 +24,10 @@ pub type Listed<'a> = &'a [(&'a str, Option<Look<'a>>)];
 pub trait Hands: Send + Sync {
     /// The Codex home the watcher drives.
     fn home(&self) -> Option<String>;
-    /// The replies about the account and its usage, of one session.
+    /// The replies about the account and its usage, of one session. None too while the account is being switched.
     fn usage(&self) -> Option<(Value, Value)>;
+    /// Whether the account may still be the one of the last reading. No program begins where it is not.
+    fn stands(&self) -> bool;
     /// `take` is told once: whether the list is whole, and every conversation of it.
     fn list(
         &self,
@@ -58,6 +63,7 @@ pub type BackendOf = Arc<dyn Fn(&Paths) -> Option<Backend> + Send + Sync>;
 pub struct Codex {
     paths: Paths,
     backend: BackendOf,
+    apart: Apart,
     /// The conversations the picker named by its own search a moment ago. The sender takes the one of its claim.
     confirmed: Mutex<Vec<Confirmed>>,
 }
@@ -77,6 +83,7 @@ impl Codex {
         Codex {
             paths: paths.clone(),
             backend,
+            apart: Apart::new(Path::new(&paths.home)),
             confirmed: Mutex::default(),
         }
     }
@@ -93,15 +100,21 @@ impl Hands for Codex {
 
     fn usage(&self) -> Option<(Value, Value)> {
         let mut session = Session::new(self.found()?, None, Some(ID), Vec::new()).ok()?;
-        let asked = session.enter().and_then(|()| {
-            let account = session.call(account::READ, Some(credits::detailed()))?;
-            Ok((
-                account,
-                session.call(credits::READ, Some(credits::detailed()))?,
-            ))
-        });
-        session.exit();
-        asked.ok()
+        self.apart.reading(|| {
+            let asked = session.enter().and_then(|()| {
+                let account = session.call(account::READ, Some(credits::detailed()))?;
+                Ok((
+                    account,
+                    session.call(credits::READ, Some(credits::detailed()))?,
+                ))
+            });
+            session.exit();
+            asked.ok()
+        })
+    }
+
+    fn stands(&self) -> bool {
+        self.apart.stands()
     }
 
     fn list(
@@ -114,7 +127,14 @@ impl Hands for Codex {
             return take(false, &[]);
         };
         let home = Path::new(&codex.codex_home);
-        let census = scan(codex.system.as_ref(), &codex.codex_exe, home, stopped);
+        let begin = |system: &dyn System, spawn: &Spawn| self.apart.start(system, spawn);
+        let census = scan(
+            codex.system.as_ref(),
+            &codex.codex_exe,
+            home,
+            &begin,
+            stopped,
+        );
         take(census.coverage == Coverage::Complete, &census.seen(owner));
     }
 
@@ -125,6 +145,7 @@ impl Hands for Codex {
         stopped: &dyn Fn() -> bool,
         take: &mut dyn FnMut(Option<&Look<'_>>),
     ) {
+        let begin = |system: &dyn System, spawn: &Spawn| self.apart.start(system, spawn);
         let found = self.found().and_then(|codex| {
             let home = Path::new(&codex.codex_home);
             confirm(
@@ -132,6 +153,7 @@ impl Hands for Codex {
                 &codex.codex_exe,
                 home,
                 thread,
+                &begin,
                 stopped,
             )
         });
@@ -161,7 +183,11 @@ impl Hands for Codex {
             return Answer::Refused(Refusal::NotStarted);
         };
         let home = Path::new(&codex.codex_home);
-        let engine = Engine::new(codex.system.as_ref(), &codex.codex_exe, home, armed);
+        let begin = |system: &dyn System, spawn: &Spawn| self.apart.start(system, spawn);
+        let engine = Engine {
+            start: &begin,
+            ..Engine::new(codex.system.as_ref(), &codex.codex_exe, home, armed)
+        };
         cloud_exec::send(&engine, claim, guard, stopped, seen)
     }
 
