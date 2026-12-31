@@ -42,16 +42,16 @@ impl Context for Runtime {
         Runtime::now(self)
     }
 
-    fn states(&self, fresh: bool, live: &[&str]) -> States {
-        Runtime::states(self, fresh, live)
+    fn states(&self, fresh: bool, live: &[&str]) -> Result<States, Error> {
+        Ok(Runtime::states(self, fresh, live)?)
     }
 
     fn arming(&self) -> Arming<'_> {
         Runtime::arming(self)
     }
 
-    fn wants(&self, point: Point) -> bool {
-        Runtime::wants(self, point)
+    fn wants(&self, point: Point) -> Result<bool, Error> {
+        Ok(Runtime::wants(self, point)?)
     }
 
     fn owner(&self) -> Weak<dyn Owner> {

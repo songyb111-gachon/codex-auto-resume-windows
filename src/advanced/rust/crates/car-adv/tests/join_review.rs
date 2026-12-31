@@ -82,10 +82,11 @@ fn scratch_on(
                     keep_on: Value::Bool(keep_on),
                     actor: text("dashboard"),
                 })
+                .expect("the state read")
                 .expect("armed");
             done(&answer);
         }
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         check(runtime);
     });
     drop(shared);

@@ -5,7 +5,7 @@ use crate::codex::swap;
 
 /// `read(runtime, ...)`: advanced-accounts-read, Read usage.
 pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
-    if !kept_standing(runtime) {
+    if !kept_standing(runtime)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let store = saved(runtime.paths());

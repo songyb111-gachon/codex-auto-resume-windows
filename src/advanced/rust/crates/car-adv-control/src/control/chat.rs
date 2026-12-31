@@ -36,7 +36,7 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
     if !ids::is_uuid(thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
@@ -154,7 +154,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !ids::is_uuid(&thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, &thread) {

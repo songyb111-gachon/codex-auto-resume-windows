@@ -109,8 +109,8 @@ pub fn restarting(runtime: &dyn Context) -> Option<String> {
     held().restarts.get(&home(runtime)).cloned()
 }
 
-fn armed(runtime: &dyn Context) -> bool {
-    runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
+fn armed(runtime: &dyn Context) -> Result<bool> {
+    Ok(runtime.states(true, &[])?.state_of(CAPABILITY) == ArmingState::Armed)
 }
 
 /// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
@@ -118,7 +118,7 @@ fn armed(runtime: &dyn Context) -> bool {
 pub fn offered(runtime: &dyn Context) -> bool {
     // D15 (seat d15f): `try: ... except Exception: return False` - a panic is that raise.
     car_machine::caught::catch(|| {
-        armed(runtime)
+        armed(runtime).unwrap_or(false)
             && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
     })
     .unwrap_or(false)
@@ -249,7 +249,7 @@ pub fn card_read(runtime: &dyn Context, now: std::time::Instant) -> Value {
 
 /// `view(runtime)`: advanced-account.
 pub fn view(runtime: &dyn Context) -> Result<Value> {
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let state = switching(runtime);
@@ -277,11 +277,13 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
         shown_of(&read)
     };
     // D15 (seat d15f): the button is v0.6.26's `offered(runtime)`, whose `except Exception: return False` offers none.
-    let (tried, button) = car_machine::caught::catch(|| {
+    let (tried, button) = car_machine::caught::catch(|| -> Result<_> {
         let measured = verdict(runtime, Measurement::Malr) == Some("pass");
-        let tried = !measured && armed(runtime) && unmeasured(runtime);
-        (tried, armed(runtime) && (measured || tried))
+        let tried = !measured && armed(runtime)? && unmeasured(runtime);
+        Ok((tried, armed(runtime)? && (measured || tried)))
     })
+    .ok()
+    .and_then(Result::ok)
     .unwrap_or((false, false));
     let mut found = Map::new();
     found.insert(Str::new("done"), Value::Bool(true));
@@ -340,18 +342,18 @@ fn count(shared: &std::sync::Weak<dyn super::context::Owner>, code: &str) {
     }
 }
 
-fn not_offered(runtime: &dyn Context) -> Value {
-    if !armed(runtime) {
-        refusal(Refusal::NotOn)
+fn not_offered(runtime: &dyn Context) -> Result<Value> {
+    Ok(refusal(if armed(runtime)? {
+        Refusal::SwitchUnmeasured
     } else {
-        refusal(Refusal::SwitchUnmeasured)
-    }
+        Refusal::NotOn
+    }))
 }
 
 /// `switch(runtime)`: advanced-account-switch.
 pub fn switch(runtime: &dyn Context) -> Result<Value> {
     if !offered(runtime) {
-        return Ok(not_offered(runtime));
+        return not_offered(runtime);
     }
     let home = home(runtime);
     {
@@ -419,7 +421,7 @@ pub fn restart(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         return Ok(refusal(Refusal::InvalidRequest));
     };
     if !offered(runtime) {
-        return Ok(not_offered(runtime));
+        return not_offered(runtime);
     }
     let home = home(runtime);
     {

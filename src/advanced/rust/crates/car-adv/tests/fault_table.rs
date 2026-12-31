@@ -5,7 +5,7 @@
 use byvalue::ByValue;
 use car_adv::capabilities::{Code, Reply};
 use car_adv::plug::AdvancedPlug;
-use car_adv::runtime::{Options, Raise, claim::with_replaced_claim};
+use car_adv::runtime::{Options, claim::with_replaced_claim};
 use car_adv_machine::raised::{CapabilityFault, Raised, RuntimeFault};
 use car_adv_machine::vocabulary::{
     Actor, ArmingState, AutoResult, Measurement, OptionKey, Refusal,
@@ -415,14 +415,6 @@ fn the_same_fault_on_a_loan_and_inside_a_state_write() {
                     .map(|e| e.downcast_ref::<rusqlite::Error>().unwrap())
             );
             assert_eq!(StateFault::from(typed), port);
-            let escaped = car_machine::caught::catch(|| port.raise()).unwrap_err();
-            assert_eq!(
-                car_machine::caught::raised(&*escaped),
-                Some(&car_machine::caught::Raised {
-                    class,
-                    message: message.to_owned()
-                })
-            );
         }
         assert_eq!(state.read(|db| Ok(sample(db.unwrap()))).unwrap(), original);
         let calls = Rc::new(RefCell::new(Vec::new()));
@@ -440,8 +432,11 @@ fn the_same_fault_on_a_loan_and_inside_a_state_write() {
             }),
             || {
                 assert_eq!(
-                    shared.enter(|r| r.claim(&mut loan, &row, NOW, &[])),
-                    Err(Raise(class))
+                    shared
+                        .enter(|r| r.claim(&mut loan, &row, NOW, &[]))
+                        .unwrap_err()
+                        .class(),
+                    class
                 );
                 assert_eq!(
                     guarded.claim_ledger_checked(&mut loan, &row, NOW + 1.0, &[Point::Text]),

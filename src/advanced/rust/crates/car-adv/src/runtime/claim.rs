@@ -4,8 +4,10 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use car_adv_machine::raised::RuntimeFault;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_policy::plug::{
     Alternative, Answer as HookAnswer, ClaimDecision as LedgerDecision, ClaimQuestion, Ledger,
     Point,
@@ -13,7 +15,7 @@ use car_policy::plug::{
 use car_policy::plug::{PartitionQuestion, WorkerCount};
 use rusqlite::Connection;
 
-use super::{ANSWER_WORDS, HookResult, Raise, Runtime, key_of, vouched_by};
+use super::{ANSWER_WORDS, HookResult, Runtime, key_of, vouched_by};
 use crate::capabilities::{Code, Reply};
 use crate::ledger::Answer;
 use crate::vocabulary::{ArmingState, JournalCode};
@@ -179,8 +181,8 @@ impl Runtime {
                     .ledger()
                     .claim(connection, record, now, &acted, &verified, unvouched),
             }
-            .map_err(|error| Raise(error.class())),
-            None => Err(Raise("ProgrammingError")),
+            .map_err(|error| RuntimeFault::from(Fault::of(error.class(), error.message())).into()),
+            None => Err(RuntimeFault::from(Fault::from_class("ProgrammingError")).into()),
         };
         match answered {
             Ok(Answer::Defer) => {}
@@ -246,7 +248,7 @@ impl Runtime {
         if definitions.is_empty() {
             return Ok(None);
         }
-        let states = self.states(false, &[]);
+        let states = self.states(false, &[])?;
         for definition in definitions {
             let state = states.state_of(&definition.id);
             if state == ArmingState::Off {
@@ -256,7 +258,7 @@ impl Runtime {
                 Ok(HookAnswer::Is(workers)) => workers,
                 Ok(HookAnswer::Defer) => continue,
                 Err(raised) => {
-                    self.tripped(definition, None, &raised);
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };

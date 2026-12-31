@@ -156,13 +156,13 @@ fn pure(
         "wrapwords.window_words" => {
             let locale = car_store::value::text(&arg(1)).map(str::to_owned);
             wrapwords::window_words(&world.words(), &arg(0), locale.as_deref())
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "wrapwords.reset_words" => {
             let locale = car_store::value::text(&arg(2)).map(str::to_owned);
             wrapwords::reset_words(&world.words(), &arg(0), &arg(1), locale.as_deref())
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "wrapwords.render" => {
@@ -178,7 +178,7 @@ fn pure(
                 custom: &kw("custom"),
             };
             wrapwords::render(&world.words(), &ask)
-                .map_err(Raised::new)?
+                .map_err(|fault| Raised::new(fault.class()))?
                 .map_or(Value::Null, Value::from)
         }
         "resetwatch.blank" => Value::Object(resetwatch::blank(&arg(0), &arg(1))),
@@ -550,7 +550,10 @@ fn main() {
                 let answer = match hook.as_str().unwrap_or_default() {
                     "tick" => said(Asked(code.code()).tick(&view), &mut errand),
                     "records" => said(Asked(code.code()).records(&view), &mut errand),
-                    "gate" => said(Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)), &mut errand),
+                    "gate" => said(
+                        Asked(code.code()).gate(&arg(0), &arg(1), &arg(2)),
+                        &mut errand,
+                    ),
                     "schedule" => said(Asked(code.code()).schedule(&arg(0), &arg(1)), &mut errand),
                     "admission" => said(Asked(code.code()).admission(&arg(0)), &mut errand),
                     "holds" => match Asked(code.code()).holds(&arg(0)) {

@@ -48,7 +48,7 @@ impl Errand for Errands {
                     Ok(Ok(asked)) => asked,
                     _ => {
                         let raised = raised.unwrap_or_else(|| Raised::new("Exception"));
-                        return runtime.try_tripped(definition, None, &raised);
+                        return runtime.tripped(definition, None, &raised);
                     }
                 };
                 let reason = match &asked {
@@ -59,8 +59,8 @@ impl Errand for Errands {
                     _ => None,
                 };
                 if let Some(reason) = reason.filter(|reason| TRIPWIRES.contains(reason)) {
-                    let _ = runtime.arming().try_trip(&definition.id, reason)?;
-                    runtime.try_states(true, &[])?;
+                    let _ = runtime.arming().trip(&definition.id, reason)?;
+                    runtime.states(true, &[])?;
                 }
                 Ok(())
             });
@@ -83,8 +83,8 @@ impl Runtime {
             return Ok(None);
         }
         self.auto_check();
-        self.arming().try_sweep(&Swept(view))?;
-        let states = self.try_states(true, &[])?;
+        self.arming().sweep(&Swept(view))?;
+        let states = self.states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Tick) {
             let state = states.state_of(&definition.id);
@@ -111,7 +111,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.tick(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };
@@ -164,7 +164,7 @@ impl Runtime {
         if self.registry.is_empty() {
             return Ok(None);
         }
-        let states = self.try_states(true, &[])?;
+        let states = self.states(true, &[])?;
         let mut errands = Vec::new();
         for definition in self.registry.at(Point::Resident) {
             let state = states.state_of(&definition.id);
@@ -174,7 +174,7 @@ impl Runtime {
             let answer = match self.call(definition, |code| code.resident(view)) {
                 Ok(answer) => answer,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };

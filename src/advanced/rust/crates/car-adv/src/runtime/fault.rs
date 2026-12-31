@@ -3,7 +3,7 @@
 //! place stay here for whoever asks.
 
 use car_adv_machine::raised::{CapabilityFault, Raised, RuntimeFault};
-use car_machine::lax::Fault;
+use car_machine::lax::{Fault, FaultKind};
 
 use crate::state::Error as StateError;
 
@@ -17,8 +17,7 @@ pub type HookResult<T> = Result<T, HookFault>;
 
 impl HookFault {
     /// A failure of the runtime's own reading, with nothing more to say.
-    #[cfg(feature = "proxy-test")]
-    pub(crate) fn of(kind: car_machine::lax::FaultKind) -> HookFault {
+    pub(crate) fn of(kind: FaultKind) -> HookFault {
         RuntimeFault::from(Fault::new(kind, "")).into()
     }
 
@@ -41,16 +40,6 @@ impl From<Raised> for HookFault {
     fn from(raised: Raised) -> HookFault {
         HookFault::Capability(raised.into())
     }
-}
-
-/// The names the decision points, the claim and the plug still use for a [`HookFault`] and its result.
-pub type Raise = HookFault;
-pub type Py<T> = HookResult<T>;
-
-/// A failure known by its class alone.
-#[allow(non_snake_case)]
-pub fn Raise(class: &'static str) -> HookFault {
-    RuntimeFault::from(Fault::from_class(class)).into()
 }
 
 /// A refusal of the state is nothing here; any failure it does not refuse with goes on.

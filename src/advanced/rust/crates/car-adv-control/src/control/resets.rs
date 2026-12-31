@@ -122,16 +122,16 @@ pub fn stale(runtime: &dyn Context, asked: &Value) -> bool {
 }
 
 /// `_on(runtime, capability)`.
-pub fn on(runtime: &dyn Context, capability: &str) -> bool {
-    runtime.states(true, &[]).state_of(capability) == ArmingState::Armed
+pub fn on(runtime: &dyn Context, capability: &str) -> Result<bool> {
+    Ok(runtime.states(true, &[])?.state_of(capability) == ArmingState::Armed)
 }
 
 /// `_standing(runtime, capability)`: on or watched.
-pub fn standing(runtime: &dyn Context, capability: &str) -> bool {
-    matches!(
-        runtime.states(true, &[]).state_of(capability),
+pub fn standing(runtime: &dyn Context, capability: &str) -> Result<bool> {
+    Ok(matches!(
+        runtime.states(true, &[])?.state_of(capability),
         ArmingState::Armed | ArmingState::Shadow
-    )
+    ))
 }
 
 /// Core's state, opened for one read (`Store(runtime.paths.state_dir)`).
@@ -207,12 +207,12 @@ fn kind(word: &Value) -> Option<&'static str> {
 }
 
 /// `words_limit(runtime)`: A27's 2,000, or what one continuation carries while Longer reset messages stands on.
-pub fn words_limit(runtime: &dyn Context) -> usize {
-    if on(runtime, LONG) {
+pub fn words_limit(runtime: &dyn Context) -> Result<usize> {
+    Ok(if on(runtime, LONG)? {
         car_policy::classify::continuation::prompt_limit()
     } else {
         SHORT_LIMIT
-    }
+    })
 }
 
 /// `occasion_problem(bucket, minutes, ordinal)`.
@@ -250,7 +250,7 @@ fn window<'a>(
 }
 
 /// `view(runtime)`: advanced-resets.
-pub fn view(runtime: &dyn Context) -> Value {
+pub fn view(runtime: &dyn Context) -> Result<Value> {
     let read = || -> Result<_> {
         let rules = state(runtime, "reset_rules")?.reset_rules(&NULL, &NULL)?;
         let windows = state(runtime, "windows")?.windows()?;
@@ -264,7 +264,7 @@ pub fn view(runtime: &dyn Context) -> Value {
         Ok((rules, windows, reading, spends, generation, others))
     };
     let Ok((rules, windows, reading, spends, generation, others)) = read() else {
-        return refusal(Refusal::StateUnavailable);
+        return Ok(refusal(Refusal::StateUnavailable));
     };
     let now = runtime.now();
     let mut shown_rules = Vec::new();
@@ -357,7 +357,7 @@ pub fn view(runtime: &dyn Context) -> Value {
             ])
         })
         .collect();
-    let credit_on = on(runtime, CREDIT);
+    let credit_on = on(runtime, CREDIT)?;
     let last = spends
         .iter()
         .find(|spend| !matches!(get(spend, "outcome"), Value::Null));
@@ -368,7 +368,7 @@ pub fn view(runtime: &dyn Context) -> Value {
             Value::Null
         }
     };
-    object(vec![
+    Ok(object(vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("generation", generation),
@@ -413,12 +413,12 @@ pub fn view(runtime: &dyn Context) -> Value {
             object(vec![
                 ("messages", int(MESSAGES_LIMIT)),
                 ("credit_rules", int(CREDIT_RULES_LIMIT)),
-                ("words", int(words_limit(runtime) as i64)),
+                ("words", int(words_limit(runtime)? as i64)),
                 ("ordinals", int(9)),
                 ("use_now_minutes", int(USE_NOW as i64 / 60)),
             ]),
         ),
-    ])
+    ]))
 }
 
 static OFF: Value = Value::Bool(false);
@@ -456,7 +456,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, cell(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    if !standing(runtime, capability) {
+    if !standing(runtime, capability)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let (bucket, minutes, ordinal) = (
@@ -487,7 +487,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             return Ok(refused_here(Refusal::InvalidRequest, runtime));
         }
         if car_policy::classify::continuation::validate_prompt(words).is_err()
-            || length(words) > words_limit(runtime)
+            || length(words) > words_limit(runtime)?
         {
             return Ok(refused_here(Refusal::MessageRefused, runtime));
         }
@@ -570,7 +570,10 @@ pub fn go_on(runtime: &dyn Context, rule: &Value, asked: &Value) -> Result<Value
         Err(error) => return Err(error),
     };
     let on_now = match cell(&found, "capability") {
-        Value::Str(text) => text.as_str().is_some_and(|text| on(runtime, text)),
+        Value::Str(text) => match text.as_str() {
+            Some(text) => on(runtime, text)?,
+            None => false,
+        },
         _ => false,
     };
     if !on_now {
@@ -609,7 +612,7 @@ pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if stale(runtime, cell(argument, "generation")) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    if !on(runtime, CREDIT) {
+    if !on(runtime, CREDIT)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let (found, windows);

@@ -97,7 +97,7 @@ pub fn set_one(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !small(count).is_some_and(|count| KEEP_COUNTS.contains(&count)) {
         return Ok(refused_here(Refusal::KeepCountInvalid, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, thread) {

@@ -26,11 +26,11 @@ pub trait Context {
     /// `runtime.clock()`.
     fn now(&self) -> f64;
     /// `runtime.states(fresh=, live=)`: what every capability stands at.
-    fn states(&self, fresh: bool, live: &[&str]) -> States;
+    fn states(&self, fresh: bool, live: &[&str]) -> Result<States, Error>;
     /// `runtime.arming`, over the same state, faults, views and memo as the runtime's own.
     fn arming(&self) -> Arming<'_>;
     /// `runtime.wants(point)`: whether a capability that stands on answers there.
-    fn wants(&self, point: Point) -> bool;
+    fn wants(&self, point: Point) -> Result<bool, Error>;
     /// The runtime's owner, for a job that outlives this call. Weak: a job never keeps the runtime, nor its database.
     fn owner(&self) -> Weak<dyn Owner>;
     /// `fleet`'s calls on this PC's files.

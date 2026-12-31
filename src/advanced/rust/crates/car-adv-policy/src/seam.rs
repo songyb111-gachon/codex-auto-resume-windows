@@ -16,7 +16,6 @@
 use std::collections::BTreeMap;
 
 use car_adv_machine::raised::{RuntimeFault, RuntimeResult};
-use car_machine::caught::Raised as Escaped;
 use car_machine::json::Value;
 use car_machine::lax::Fault;
 
@@ -40,7 +39,7 @@ pub enum StateFault {
     },
 }
 
-/// The two comparison adapters still borrow the message as text.
+/// A failure's diagnostic, read as its message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Detail(Fault);
 
@@ -95,25 +94,6 @@ impl StateFault {
     /// Nothing where the state refuses, whichever of its refusals it gives.
     pub(crate) fn read<T>(result: StateResult<T>) -> RuntimeResult<Option<T>> {
         Ok(Self::attempt(result)?.ok())
-    }
-
-    /// For a caller that takes an answer alone.
-    pub fn finish<T>(answer: RuntimeResult<T>) -> T {
-        match answer {
-            Ok(value) => value,
-            Err(error) => Self::from(error).raise(),
-        }
-    }
-
-    /// Restore the exception payload at the consumer boundary. Only Other escapes.
-    pub fn raise(self) -> ! {
-        let Self::Other { class, message } = self else {
-            unreachable!("the state family stays in the result")
-        };
-        std::panic::panic_any(Escaped {
-            class,
-            message: message.to_string(),
-        })
     }
 }
 

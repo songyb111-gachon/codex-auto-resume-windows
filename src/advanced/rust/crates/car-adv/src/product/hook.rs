@@ -72,13 +72,13 @@ impl Hands for LiveHands {
             super::options(&self.paths, &self.project_root),
         );
         let state = shared.enter(|runtime| {
-            let found = runtime
-                .arming()
-                .current(None, None)
-                .get(crate::state::seam::hooks::HOOK_CAPABILITY);
+            let found = runtime.arming().current(None, None);
             runtime.state.close();
             found
         });
+        let state = state
+            .map_err(|fault| fault.class.to_owned())?
+            .get(crate::state::seam::hooks::HOOK_CAPABILITY);
         Ok(state == Some(ArmingState::Armed))
     }
 

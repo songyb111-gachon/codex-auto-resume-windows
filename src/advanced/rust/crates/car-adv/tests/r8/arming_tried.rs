@@ -1,95 +1,5 @@
-//! The same replay through the operations that return a failure: nothing unwinds, and every raw error of the state comes
-//! back whole.
+//! Each method of the state that can fail, asked alone, and what a raw failure of one leaves owed.
 use super::*;
-use car_adv_machine::raised::{RuntimeFault, RuntimeResult};
-use car_machine::lax::Fault;
-
-/// `exercise`, asked of the operation that returns. One that never reads the state is asked there.
-fn tried(name: &str, a: &Arming<'_>, def: &registry::CapabilityDef) -> RuntimeResult<char> {
-    let id = Value::from(ID);
-    let actor = Value::from("dashboard");
-    let one = Value::from(1_i64);
-    let row =
-        car_machine::json::from_str(r#"{"interruption_id":"row","state":"submission_unknown"}"#)
-            .unwrap();
-    let wrap = Value::from("usage_wrap_up");
-    let none = Value::Null;
-    Ok(match name {
-        "current" => value(a.try_current(None, None)?),
-        "read" if a.try_read(None, None, &[])?.failed => 'F',
-        "read" => 'V',
-        "trip" => result(a.try_trip(ID, OffReason::HookException)?),
-        "kept" => value(a.try_kept(ID)?),
-        "sweep" => value(a.try_sweep(&Duplicate)?),
-        "resender" => value(a.try_resender(&row, &States(vec![(ID.into(), ArmingState::Armed)]))?),
-        "moved" => value(a.try_moved(&row, "submission_unknown")?),
-        "arm" => {
-            let shown = a.warnings(def, None);
-            let warnings = shown.iter().map(|w| Value::from(w.as_str())).collect();
-            let answer = a.try_arm(&ArmRequest {
-                capability: id,
-                state: "armed".into(),
-                revision: def.revision.into(),
-                generation: one,
-                acknowledged_version: Value::Null,
-                warnings: Value::Array(warnings),
-                also: Value::Null,
-                keep_on: false.into(),
-                actor,
-            })?;
-            answer.map_or('E', card)
-        }
-        "disarm" => card(a.try_disarm(&id, &actor)?),
-        "all_off" => card(a.try_all_off(&actor)?),
-        "edition_entered" | "without_hook" => match a.try_edition_entered() {
-            Ok(_) => 'V',
-            Err(StateFault::State) => 'S',
-            Err(StateFault::Stale) => 'G',
-            Err(StateFault::Refused(_)) => 'R',
-            Err(other) => return Err(other.into_runtime().unwrap()),
-        },
-        "set_keep_on" => card(a.try_set_keep_on(&KeepRequest {
-            capability: id,
-            keep_on: false.into(),
-            send_again: false.into(),
-            generation: one,
-            confirmed: Value::Array(vec![]),
-            actor,
-        })?),
-        "set_global_hourly" => card(a.try_set_global_hourly(&one, &one, &actor)?),
-        "set_option" => card(a.try_set_option(&wrap, &"wrap_weekly".into(), &one, &one, &actor)?),
-        "wordings_view" => card(a.try_wordings_view(&wrap)?),
-        "set_wording" => {
-            card(a.try_set_wording(&wrap, &"wrap_custom_weekly".into(), &none, &one, &actor)?)
-        }
-        "add_rule" => {
-            card(a.try_add_rule(&"tag".into(), &none, &none, &"timeout".into(), &one, &actor)?)
-        }
-        "remove_rule" => card(a.try_remove_rule(&one, &one, &actor)?),
-        "rules_view" => card(a.try_rules_view()?),
-        "samples_view" => card(a.try_samples_view()?),
-        "listing" => value(a.try_listing()?),
-        _ => exercise(name, a, def),
-    })
-}
-
-#[test]
-fn every_operation_returns_what_it_raised() {
-    outcomes(|name, script, registry, catalogs| {
-        let ask = |a: &Arming<'_>| tried(name, a, registry.get(ID).unwrap());
-        match forwarded(script, registry, catalogs, ask) {
-            Ok(answer) => answer,
-            Err(fault) => {
-                let (class, letter) = match script.column {
-                    4 => ("TypeError", 'T'),
-                    _ => ("OperationalError", 'O'),
-                };
-                assert_eq!(fault, RuntimeFault::from(Fault::of(class, script.target)));
-                letter
-            }
-        }
-    });
-}
 
 type Method = (&'static str, fn(&dyn StatePort) -> StateResult<()>);
 
@@ -265,7 +175,7 @@ fn a_raw_failure_leaves_the_uncertain_send_owed() {
         let row = format!(r#"{{"interruption_id":"{id}","state":"submission_unknown"}}"#);
         let row = car_machine::json::from_str(&row).unwrap();
         let answer = Arming::over(&script, &NoEdges, &registry, &catalogs, lent, memo)
-            .try_moved(&row, "submission_unknown");
+            .moved(&row, "submission_unknown");
         (answer, script.calls.into_inner().contains("move_to"))
     };
     let raw = |method| Err(RuntimeFault::from(Fault::of("TypeError", method)));

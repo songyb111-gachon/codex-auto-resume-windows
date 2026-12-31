@@ -89,7 +89,7 @@ fn hidden_cloud_refuses_arming() {
         actor: Value::lit("dashboard"),
     };
     assert_eq!(
-        arming.arm(&arm).unwrap(),
+        arming.arm(&arm).unwrap().unwrap(),
         from_str(r#"{"done":false,"refusal":"unknown_capability","warnings":[],"generation":0}"#)
             .unwrap()
     );
@@ -119,7 +119,7 @@ fn forged_send_again_even_with_both_confirmations() {
         actor: Value::lit("dashboard"),
     };
     assert_eq!(
-        arming.set_keep_on(&request),
+        arming.set_keep_on(&request).unwrap(),
         from_str(r#"{"done":false,"refusal":"invalid_request","generation":0}"#).unwrap()
     );
     assert!(

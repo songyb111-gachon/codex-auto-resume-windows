@@ -163,7 +163,9 @@ impl Plug for AdvancedPlug {
     }
 
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
-        Ok(self.runtime().enter(|runtime| runtime.wants(point)))
+        self.runtime()
+            .enter(|runtime| runtime.wants(point))
+            .map_err(|_| HookFailed)
     }
 
     fn before_handover(&self) -> Result<(), HookFailed> {

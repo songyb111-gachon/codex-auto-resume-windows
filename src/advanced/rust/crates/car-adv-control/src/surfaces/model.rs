@@ -121,7 +121,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
     let actor = text(Actor::Mcp.as_str());
     Ok(Some(match tool {
         McpTool::ListAdvancedCapabilities => {
-            let listing = arming.listing();
+            let listing = arming.listing()?;
             let mut shown = Vec::new();
             for item in field(&listing, "capabilities")
                 .into_array()
@@ -176,7 +176,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
         }
         McpTool::DisarmAdvancedCapability => {
             let capability = arg(arguments, "capability");
-            let result = arming.disarm(&capability, &actor);
+            let result = arming.disarm(&capability, &actor)?;
             if !pyval::truthy(&field(&result, "done")) {
                 let refused = if is(
                     &field(&result, "refusal"),
@@ -211,7 +211,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
             ])
         }
         McpTool::DisarmAllAdvanced => {
-            let result = arming.all_off(&actor);
+            let result = arming.all_off(&actor)?;
             if !pyval::truthy(&field(&result, "done")) {
                 return Ok(Some(object(vec![(
                     "refused",

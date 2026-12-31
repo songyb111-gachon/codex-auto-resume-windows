@@ -209,9 +209,19 @@ impl From<car_adv_store::state::Error> for Fault {
     }
 }
 
-impl From<car_adv::runtime::Raise> for Fault {
-    fn from(raise: car_adv::runtime::Raise) -> Fault {
-        Fault::class(raise.class())
+impl From<car_adv::runtime::HookFault> for Fault {
+    fn from(fault: car_adv::runtime::HookFault) -> Fault {
+        Fault::class(fault.class())
+    }
+}
+
+impl From<car_adv_machine::raised::RuntimeFault> for Fault {
+    fn from(fault: car_adv_machine::raised::RuntimeFault) -> Fault {
+        Fault {
+            class: fault.class.to_owned(),
+            message: fault.diagnostic.message().to_owned(),
+            word: None,
+        }
     }
 }
 
@@ -792,38 +802,39 @@ fn runtime_call(
         session: session.id,
         id: field(line, "view").clone(),
     };
-    let errands =
-        |found: Result<Option<car_adv::runtime::tick::Errands>, car_adv::runtime::Raise>| {
-            Ok::<Value, Fault>(match found? {
-                Some(errands) => {
-                    // `_Errands.errands`' capabilities, which a test reads (seat proxy5b4)
-                    let ids = Value::Array(
-                        errands
-                            .capabilities()
-                            .iter()
-                            .map(|each| text(each))
-                            .collect(),
-                    );
-                    let mut kept = session.keep(Held::Errand(Box::new(errands)), "errands");
-                    if let Value::Object(map) = &mut kept {
-                        map.insert(Str::new("errands"), ids);
-                    }
-                    kept
+    let errands = |found: car_adv::runtime::HookResult<Option<car_adv::runtime::tick::Errands>>| {
+        Ok::<Value, Fault>(match found? {
+            Some(errands) => {
+                // `_Errands.errands`' capabilities, which a test reads (seat proxy5b4)
+                let ids = Value::Array(
+                    errands
+                        .capabilities()
+                        .iter()
+                        .map(|each| text(each))
+                        .collect(),
+                );
+                let mut kept = session.keep(Held::Errand(Box::new(errands)), "errands");
+                if let Value::Object(map) = &mut kept {
+                    map.insert(Str::new("errands"), ids);
                 }
-                None => object([("defer", Value::Bool(true))]),
-            })
-        };
+                kept
+            }
+            None => object([("defer", Value::Bool(true))]),
+        })
+    };
     let viewed = field(line, "view").clone();
     match method {
         "states" => {
             let fresh = car_machine::pyval::truthy(&c.or(None, "fresh", Value::Bool(false)));
             let live = words(&c.opt(None, "live"));
             let live: Vec<&str> = live.iter().map(String::as_str).collect();
-            Ok(shared.enter(|runtime| states_pairs(&runtime.states(fresh, &live))))
+            Ok(states_pairs(
+                &shared.enter(|runtime| runtime.states(fresh, &live))?,
+            ))
         }
         "wants" => {
             let point = point_of(&c.need(Some(0), "point")?)?;
-            Ok(Value::Bool(shared.enter(|runtime| runtime.wants(point))))
+            Ok(Value::Bool(shared.enter(|runtime| runtime.wants(point))?))
         }
         "ask" => {
             let point = point_of(&c.need(Some(0), "point")?)?;
@@ -908,17 +919,17 @@ fn runtime_call(
                         &c.opt(Some(2), "argument"),
                     )),
                     "mcp" => answer(surfaces::mcp(runtime, &c.opt(Some(1), "facts"))),
-                    "badge" => map(surfaces::badge(runtime)),
+                    "badge" => map(surfaces::badge(runtime)?),
                     "status" => map(surfaces::status(runtime)?),
                     "meter_view" => map(surfaces::meter_view(runtime)?),
-                    "notice_view" => map(surfaces::notice_view(runtime)),
-                    "update_view" => map(surfaces::update_view(runtime)),
-                    "account_view" => map(surfaces::account_view(runtime)),
-                    "autoswitch_view" => map(surfaces::autoswitch_view(runtime)),
-                    "diagnostics" => map(surfaces::diagnostics(runtime)),
-                    "feed_view" => map(surfaces::feed_view(runtime)),
-                    "fleet_view" => map(surfaces::fleet_view(runtime)),
-                    "rows" => map(surfaces::rows(runtime)),
+                    "notice_view" => map(surfaces::notice_view(runtime)?),
+                    "update_view" => map(surfaces::update_view(runtime)?),
+                    "account_view" => map(surfaces::account_view(runtime)?),
+                    "autoswitch_view" => map(surfaces::autoswitch_view(runtime)?),
+                    "diagnostics" => map(surfaces::diagnostics(runtime)?),
+                    "feed_view" => map(surfaces::feed_view(runtime)?),
+                    "fleet_view" => map(surfaces::fleet_view(runtime)?),
+                    "rows" => map(surfaces::rows(runtime)?),
                     "runs" => Ok(object([("value", Value::Array(surfaces::runs(runtime)))])),
                     other => Err(Fault::new(
                         "AttributeError",
@@ -1267,10 +1278,10 @@ fn arming_call(
                 also: c.opt(None, "also"),
                 keep_on: c.or(None, "keep_on", Value::Bool(false)),
                 actor: c.need(None, "actor")?,
-            })
+            })?
             .map_err(undecodable)?,
-        "disarm" => engine.disarm(&c.need(Some(0), "capability")?, &c.need(None, "actor")?),
-        "all_off" => engine.all_off(&c.need(None, "actor")?),
+        "disarm" => engine.disarm(&c.need(Some(0), "capability")?, &c.need(None, "actor")?)?,
+        "all_off" => engine.all_off(&c.need(None, "actor")?)?,
         "edition_entered" => int(engine.edition_entered()?),
         "resender" => ops_proxy5f::resender(runtime, args)?, // seat proxy5f2
         "set_keep_on" => engine.set_keep_on(&KeepRequest {
@@ -1280,27 +1291,27 @@ fn arming_call(
             generation: c.need(None, "generation")?,
             confirmed: c.opt(None, "confirmed"),
             actor: c.need(None, "actor")?,
-        }),
+        })?,
         "set_global_hourly" => engine.set_global_hourly(
             &c.need(Some(0), "value")?,
             &c.need(None, "generation")?,
             &c.need(None, "actor")?,
-        ),
+        )?,
         "set_option" => engine.set_option(
             &c.need(Some(0), "capability")?,
             &c.need(Some(1), "key")?,
             &c.need(Some(2), "value")?,
             &c.need(None, "generation")?,
             &c.need(None, "actor")?,
-        ),
-        "wordings_view" => engine.wordings_view(&c.need(Some(0), "capability")?),
+        )?,
+        "wordings_view" => engine.wordings_view(&c.need(Some(0), "capability")?)?,
         "set_wording" => engine.set_wording(
             &c.need(Some(0), "capability")?,
             &c.need(Some(1), "key")?,
             &c.need(Some(2), "words")?,
             &c.need(None, "generation")?,
             &c.need(None, "actor")?,
-        ),
+        )?,
         "add_rule" => engine.add_rule(
             &c.need(Some(0), "tag")?,
             &c.need(Some(1), "status_from")?,
@@ -1308,15 +1319,15 @@ fn arming_call(
             &c.need(Some(3), "category")?,
             &c.need(None, "generation")?,
             &c.need(None, "actor")?,
-        ),
+        )?,
         "remove_rule" => engine.remove_rule(
             &c.need(Some(0), "rule")?,
             &c.need(None, "generation")?,
             &c.need(None, "actor")?,
-        ),
-        "rules_view" => engine.rules_view(),
-        "samples_view" => engine.samples_view(),
-        "listing" => engine.listing(),
+        )?,
+        "rules_view" => engine.rules_view()?,
+        "samples_view" => engine.samples_view()?,
+        "listing" => engine.listing()?,
         "statement" => {
             let definition = definition_of(&runtime.registry, &c.need(Some(0), "definition")?)?;
             let locale = c.opt(Some(1), "locale");
@@ -1351,14 +1362,14 @@ fn arming_call(
         "current" => {
             let view = maybe(c.opt(None, "view"));
             let policy = maybe(c.opt(None, "policy")).map(|found| policy_of(&found));
-            states_pairs(&engine.current(view.as_ref(), policy.as_ref()))
+            states_pairs(&engine.current(view.as_ref(), policy.as_ref())?)
         }
         "read" => {
             let view = maybe(c.opt(None, "view"));
             let policy = maybe(c.opt(None, "policy")).map(|found| policy_of(&found));
             let live = words(&c.opt(None, "live"));
             let live: Vec<&str> = live.iter().map(String::as_str).collect();
-            let found = engine.read(view.as_ref(), policy.as_ref(), &live);
+            let found = engine.read(view.as_ref(), policy.as_ref(), &live)?;
             Value::Array(vec![
                 states_pairs(&found.states),
                 Value::Array(
@@ -1379,21 +1390,21 @@ fn arming_call(
             let reason = word(&reason)
                 .and_then(car_adv_machine::vocabulary::parse::<OffReason>)
                 .ok_or_else(|| Fault::class("ValueError"))?;
-            match engine.trip(word(&capability).unwrap_or_default(), reason) {
+            match engine.trip(word(&capability).unwrap_or_default(), reason)? {
                 Ok(done) => Value::Bool(done),
                 Err(_) => return Err(Fault::class("ValueError")),
             }
         }
         "kept" => {
             let capability = c.need(Some(0), "capability")?;
-            Value::Bool(engine.kept(word(&capability).unwrap_or_default()))
+            Value::Bool(engine.kept(word(&capability).unwrap_or_default())?)
         }
         "moved" => {
             let state = c.need(Some(1), "state")?;
             Value::Bool(engine.moved(
                 &c.need(Some(0), "record")?,
                 word(&state).unwrap_or_default(),
-            ))
+            )?)
         }
         "view" => engine.view(),
         "live_view" => engine.live_view(),

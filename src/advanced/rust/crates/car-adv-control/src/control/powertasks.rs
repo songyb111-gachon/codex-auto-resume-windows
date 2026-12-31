@@ -230,9 +230,9 @@ impl Plug for Bound {
     }
     fn wants(&self, point: Point) -> std::result::Result<bool, HookFailed> {
         let shared = self.0.upgrade().ok_or(HookFailed)?;
-        let mut wanted = false;
-        shared.enter(&mut |runtime| wanted = runtime.wants(point));
-        Ok(wanted)
+        let mut wanted = Err(HookFailed);
+        shared.enter(&mut |runtime| wanted = runtime.wants(point).map_err(|_| HookFailed));
+        wanted
     }
 }
 
@@ -299,7 +299,7 @@ pub fn arm(
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let Value::Array(threads) = threads else {
@@ -359,7 +359,7 @@ pub fn arm(
         ("grace_minutes", grace.clone()),
     ]);
     let written = publish(&runtime.paths().power_action_file, || {
-        if stale(runtime, asked) || !on(runtime, CAPABILITY) {
+        if stale(runtime, asked) || !on(runtime, CAPABILITY)? {
             return Ok(refused_here(Refusal::StaleGeneration, runtime));
         }
         match layer.arm_power_action(&choice, "dashboard", true) {
@@ -398,7 +398,7 @@ pub fn arm(
             return Ok(refused_here(Refusal::StateUnavailable, runtime));
         }
         // Turned off while this armed (v0.6.23 audit seatA:B-M8): an arming for tasks never outlives its capability.
-        if !on(runtime, CAPABILITY) {
+        if !on(runtime, CAPABILITY)? {
             disarm(&layer)?;
             list::remove(runtime.paths());
             return Ok(refused_here(Refusal::NotOn, runtime));

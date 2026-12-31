@@ -213,13 +213,13 @@ impl Context for Card {
         step("now");
         200.5
     }
-    fn states(&self, fresh: bool, live: &[&str]) -> States {
+    fn states(&self, fresh: bool, live: &[&str]) -> car_adv_store::state::Result<States> {
         assert!(fresh && live.is_empty());
         step("states");
-        States(vec![
+        Ok(States(vec![
             (resets::CREDIT.into(), ArmingState::Armed),
             (resets::MESSAGE.into(), ArmingState::Armed),
-        ])
+        ]))
     }
     fn arming(&self) -> Arming<'_> {
         Arming::over(
@@ -237,7 +237,7 @@ impl Context for Card {
             &self.memo,
         )
     }
-    fn wants(&self, _: Point) -> bool {
+    fn wants(&self, _: Point) -> car_adv_store::state::Result<bool> {
         unreachable!()
     }
     fn owner(&self) -> Weak<dyn Owner> {
@@ -297,7 +297,7 @@ const ADD_ORDER: &[&str] = &[
 fn ordinary_add_then_view_and_counts() {
     let c = Card::new();
     c.check(resets::add(&c, &args(CREDIT)).unwrap(), ADDED, ADD_ORDER);
-    c.check(resets::view(&c), r#"{
+    c.check(resets::view(&c).unwrap(), r#"{
         "done":true,"refusal":null,"generation":0,"rules":[
           {"rule_id":1,"capability":"reset_credit","bucket":"codex","minutes":300,"ordinal":1,
            "repeat":false,"ask_first":false,"state":"counting","reason":null,"gate":null,"gate_reason":null,
@@ -338,7 +338,7 @@ fn each_read_observes_its_own_snapshot() {
            INSERT INTO credit_spends VALUES (1,1,'codex',300,1,'11111111-1111-4111-8111-111111111111',110,1,'reset',115)"),
         ("meta",NEW_GENERATION)
     ]);
-    c.check(resets::view(&c), r#"{
+    c.check(resets::view(&c).unwrap(), r#"{
         "done":true,"refusal":null,"generation":7,"rules":[
           {"rule_id":1,"capability":"reset_credit","bucket":"premium","minutes":60,"ordinal":2,
            "repeat":true,"ask_first":false,"state":"cancelled","reason":null,"gate":null,"gate_reason":null,
@@ -410,7 +410,7 @@ fn read_and_add_failures_stop_at_the_fault() {
     let c = Card::new();
     c.before.set(&[("credit_spends", "unreadable")]);
     c.check(
-        resets::view(&c),
+        resets::view(&c).unwrap(),
         r#"{"done":false,"refusal":"state_unavailable"}"#,
         &VIEW_ORDER[..4],
     );

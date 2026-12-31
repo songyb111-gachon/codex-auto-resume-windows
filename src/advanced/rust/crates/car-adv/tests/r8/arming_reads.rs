@@ -1,8 +1,6 @@
 use super::*;
 use crate::capabilities::Said;
 use crate::runtime::Runtime;
-use car_adv_machine::raised::{RuntimeFault, RuntimeResult};
-use car_machine::lax::Fault;
 use rusqlite::Connection;
 
 fn off(r: &Runtime) -> States {
@@ -93,10 +91,10 @@ fn missing_unreadable_locked_partial_and_newer_files_keep_the_same_gate() {
                 None,
                 vec![],
             );
-            assert_eq!(r.states(true, &[]), off(r), "{case}");
+            assert_eq!(r.states(true, &[]), Ok(off(r)), "{case}");
             assert_eq!(snapshot(r), expected, "{case}");
             gate(r, failed);
-            assert_eq!(r.try_states(true, &[]), Ok(off(r)));
+            assert_eq!(r.states(true, &[]), Ok(off(r)));
             assert_eq!(snapshot(r), expected, "{case}");
             gate(r, failed);
             if !failed {
@@ -149,7 +147,7 @@ fn raw(method: &str) -> RuntimeFault {
 fn a_raw_read_is_neither_an_empty_answer_nor_a_completed_pass() {
     for (method, column) in [("note_kept", 6), ("arming", 4), ("follow", 7)] {
         scripted(method, column, |a| {
-            let answer: RuntimeResult<States> = a.try_current(None, None);
+            let answer: RuntimeResult<States> = a.current(None, None);
             assert_eq!(answer, Err(raw(method)));
         });
     }
@@ -168,22 +166,14 @@ fn a_forwarded_raw_failure_still_returns_the_original_diagnostic() {
     };
     over(&port, |a| {
         assert_eq!(
-            a.try_read(None, None, &[]),
+            a.read(None, None, &[]),
             Err(Fault::of("OperationalError", "arming").into())
-        );
-        let old = caught::catch(|| a.read(None, None, &[])).unwrap_err();
-        assert_eq!(
-            caught::raised(&*old),
-            Some(&caught::Raised {
-                class: "OperationalError",
-                message: "arming".into()
-            })
         );
     });
 }
 
 #[test]
-fn try_states_preserves_cache_at_zero_five_and_backwards_and_on_other() {
+fn the_states_preserve_the_cache_at_zero_five_and_backwards_and_on_other() {
     let home = Home::new("refresh");
     home.plain().runtime().enter(|r| {
         let empty = off(r);
@@ -205,7 +195,7 @@ fn try_states_preserves_cache_at_zero_five_and_backwards_and_on_other() {
             } else {
                 before
             };
-            assert_eq!(r.try_states(false, &[]), Ok(expected.0.clone()), "{age}");
+            assert_eq!(r.states(false, &[]), Ok(expected.0.clone()), "{age}");
             assert_eq!(snapshot(r), expected, "{age}");
         }
     });
@@ -216,13 +206,13 @@ fn a_stored_row_and_an_unreadable_refresh_match_the_original_pass() {
     let home = Home::new("stored-row");
     home.plain().runtime().enter(|r| {
         scripted("", 0, |a| {
-            let original = a.read(None, None, &[]);
+            let original = a.read(None, None, &[]).unwrap();
             let expected = original.states.clone();
             let since = vec![(ID.to_owned(), Some(NOW - 1.))];
             assert_eq!(original.since, since);
             assert_eq!(expected.state_of(ID), ArmingState::Off);
-            assert_eq!(a.try_read(None, None, &[]), Ok(original));
-            assert_eq!(r.try_states_with(true, &[], a), Ok(expected.clone()));
+            assert_eq!(a.read(None, None, &[]), Ok(original));
+            assert_eq!(r.states_with(true, &[], a), Ok(expected.clone()));
             let down = BTreeMap::from([(ID.to_owned(), NOW)]);
             assert_eq!(
                 snapshot(r),
@@ -237,14 +227,14 @@ fn a_stored_row_and_an_unreadable_refresh_match_the_original_pass() {
                 )
             );
             r.faults.set("arming", true);
-            assert_eq!(r.try_states(true, &[]), Ok(off(r)));
+            assert_eq!(r.states(true, &[]), Ok(off(r)));
             assert_eq!(
                 snapshot(r),
                 (off(r), vec![], true, Some(NOW), down, None, vec![])
             );
             gate(r, true);
             r.faults.set("arming", false);
-            assert_eq!(r.try_states(true, &[]), Ok(off(r)));
+            assert_eq!(r.states(true, &[]), Ok(off(r)));
             gate(r, false);
         });
     });
@@ -264,11 +254,11 @@ fn a_failed_refresh_leaves_all_previous_entries_for_the_next_call() {
         let before = snapshot(r);
         for (method, column) in [("arming", 4), ("note_kept", 6), ("follow", 7)] {
             scripted(method, column, |a| {
-                assert_eq!(r.try_states_with(false, &[], a), Err(raw(method)));
+                assert_eq!(r.states_with(false, &[], a), Err(raw(method)));
                 assert_eq!(snapshot(r), before);
             });
         }
-        assert_eq!(r.try_states(false, &[]), Ok(empty));
+        assert_eq!(r.states(false, &[]), Ok(empty));
         assert_eq!(
             snapshot(r),
             (off(r), vec![], false, Some(NOW), before.4, before.5, vec![])
@@ -297,9 +287,9 @@ fn both_writes_keep_the_whole_answer_or_return_the_original_error() {
                 };
                 let keep = method == "set_keep_on";
                 let answer = if keep {
-                    a.try_set_keep_on(&request)
+                    a.set_keep_on(&request)
                 } else {
-                    a.try_set_option(
+                    a.set_option(
                         &request.capability,
                         &"choice".into(),
                         &Value::Null,
@@ -307,28 +297,8 @@ fn both_writes_keep_the_whole_answer_or_return_the_original_error() {
                         &request.actor,
                     )
                 };
-                let old = caught::catch(|| {
-                    if keep {
-                        a.set_keep_on(&request)
-                    } else {
-                        a.set_option(
-                            &request.capability,
-                            &"choice".into(),
-                            &Value::Null,
-                            &request.generation,
-                            &request.actor,
-                        )
-                    }
-                });
                 if column == 4 {
                     assert_eq!(answer, Err(raw(method)));
-                    assert_eq!(
-                        caught::raised(&*old.unwrap_err()),
-                        Some(&caught::Raised {
-                            class: "TypeError",
-                            message: method.into()
-                        })
-                    );
                 } else {
                     let expected = match (column, keep) {
                         (0, true) => r#"{"done":true,"refusal":null,"generation":0}"#.to_owned(),
@@ -336,7 +306,6 @@ fn both_writes_keep_the_whole_answer_or_return_the_original_error() {
                         _ => format!(r#"{{"done":false,"refusal":"{refusal}","generation":1}}"#),
                     };
                     let expected = car_machine::json::from_str(&expected).unwrap();
-                    assert_eq!(old.unwrap(), expected);
                     assert_eq!(answer, Ok(expected));
                 }
             });

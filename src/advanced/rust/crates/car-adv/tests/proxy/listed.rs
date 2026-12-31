@@ -16,7 +16,7 @@ use crate::capabilities::anycode::{Asked, sends_again};
 use crate::capabilities::{Code, Raised, Reply, Said, Told};
 use crate::registry::sending;
 use crate::runtime::claim::first_loan;
-use crate::runtime::{HookResult, Py, field};
+use crate::runtime::{HookResult, field};
 
 impl Answered for Said {
     fn text(&self) -> Option<&str> {
@@ -140,7 +140,7 @@ impl Question for Listed<'_> {
 
 impl Runtime {
     /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
-    pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
+    pub fn ask(&self, point: Point, args: &[&Value]) -> HookResult<Said> {
         Ok(match self.asked(&Listed { point, args })? {
             Answer::Is(said) => said,
             Answer::Defer => Said::Defer,
@@ -148,7 +148,7 @@ impl Runtime {
     }
 
     /// `partition(records)` asked with anything.
-    pub fn partition(&self, records: &Value) -> Py<Option<Value>> {
+    pub fn partition(&self, records: &Value) -> HookResult<Option<Value>> {
         let Value::Array(items) = records else {
             return Ok(None);
         };

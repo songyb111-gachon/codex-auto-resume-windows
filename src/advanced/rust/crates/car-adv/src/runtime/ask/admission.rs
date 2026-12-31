@@ -1,4 +1,6 @@
 use super::*;
+use crate::runtime::HookFault;
+use car_machine::lax::FaultKind;
 
 impl Runtime {
     /// `_takes(definition, point, answer, arguments, admission)`: whether an answer is one to take at all.
@@ -8,7 +10,7 @@ impl Runtime {
         q: &Q,
         said: &Q::Answer,
         admission: Option<&Admission<'_>>,
-    ) -> Py<bool> {
+    ) -> HookResult<bool> {
         if !q.takes(said) {
             return Ok(false);
         }
@@ -64,7 +66,7 @@ impl Runtime {
     }
 
     /// `_unsure(record, admission)`: a record core never recovers alone that this runtime could not look at.
-    pub(super) fn unsure(&self, record: &Value, admission: &Admission<'_>) -> Py<bool> {
+    pub(super) fn unsure(&self, record: &Value, admission: &Admission<'_>) -> HookResult<bool> {
         let category = field(record, "category").as_str_value();
         if !category.is_some_and(|category| ADMISSIBLE.contains(&category)) {
             return Ok(false);
@@ -79,7 +81,7 @@ impl Runtime {
         definition: &CapabilityDef,
         q: &Q,
         answer: &Q::Answer,
-    ) -> Py<bool> {
+    ) -> HookResult<bool> {
         let facts = q.subject();
         let mut rule = Value::Null;
         match self.call_own(definition, |code| q.rule(code, answer)) {
@@ -89,13 +91,13 @@ impl Runtime {
                 }
             }
             Ok(Some(Err(raised))) | Err(raised) => {
-                self.tripped(definition, Some(facts), &raised);
+                self.tripped(definition, Some(facts), &raised)?;
                 return Ok(false);
             }
             Ok(None) => {}
         }
         let Some(map) = object(facts) else {
-            return Err(Raise("AttributeError"));
+            return Err(HookFault::of(FaultKind::MissingAttribute));
         };
         let shape = if definition.samples {
             let mut shape = car_machine::json::Map::new();

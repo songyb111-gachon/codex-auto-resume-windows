@@ -88,14 +88,14 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if !ids::is_uuid(&thread) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !on(runtime, CAPABILITY) {
+    if !on(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     if switched_off(runtime, &thread) {
         return Ok(refused_here(Refusal::ConversationOff, runtime));
     }
     if car_policy::classify::continuation::validate_prompt(&words).is_err()
-        || length(&words) > super::prompts::words_limit(runtime)
+        || length(&words) > super::prompts::words_limit(runtime)?
     {
         return Ok(refused_here(Refusal::PromptRefused, runtime));
     }
@@ -185,7 +185,7 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     };
     wake(runtime);
     Ok(with(
-        super::prompts::view(runtime),
+        super::prompts::view(runtime)?,
         vec![("done", Value::Bool(true)), ("steer", steer)],
     ))
 }

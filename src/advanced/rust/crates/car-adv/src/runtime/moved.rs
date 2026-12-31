@@ -70,7 +70,7 @@ impl Runtime {
             || self.not_dispatched_by_session(record, state)?
             || self.refused_by_codex()?
         {
-            self.try_states(true, &[])?;
+            self.states(true, &[])?;
         }
         if (state == "turn_started"
             || state == WITHDRAWN_UNCONFIRMED
@@ -83,8 +83,8 @@ impl Runtime {
         {
             self.host_end(record, false);
         }
-        if self.arming().try_moved(record, state)? {
-            self.try_states(true, &[])?;
+        if self.arming().moved(record, state)? {
+            self.states(true, &[])?;
         }
         self.verify_moved(record, state);
         Ok(())
@@ -237,7 +237,7 @@ impl Runtime {
         }
         Ok(self
             .arming()
-            .try_trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)?
+            .trip(QUEUE_FOR_OPEN, OffReason::NotDeliveredOnOpen)?
             .unwrap_or(false))
     }
 
@@ -267,7 +267,7 @@ impl Runtime {
         }
         Ok(self
             .arming()
-            .try_trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)?
+            .trip(OTHER_SESSIONS, OffReason::NotDispatchedBySession)?
             .unwrap_or(false))
     }
 
@@ -282,7 +282,7 @@ impl Runtime {
         self.refused_tripped.set(Some(self.now()));
         Ok(self
             .arming()
-            .try_trip(SILENT, OffReason::RefusedByCodex)?
+            .trip(SILENT, OffReason::RefusedByCodex)?
             .unwrap_or(false))
     }
 
@@ -385,8 +385,8 @@ impl Runtime {
         {
             let _ = self
                 .arming()
-                .try_trip(capability, OffReason::SubmissionUnknown)?;
-            self.try_states(true, &[])?;
+                .trip(capability, OffReason::SubmissionUnknown)?;
+            self.states(true, &[])?;
         }
         Ok(())
     }

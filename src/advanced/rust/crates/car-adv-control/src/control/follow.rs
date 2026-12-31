@@ -317,7 +317,7 @@ pub fn view(runtime: &dyn Context, prompt: &Value, reader: Option<Reader<'_>>) -
     if !is_int(prompt) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let row = match super::resets::state(runtime, "prompt").and_then(|state| state.prompt(prompt)) {

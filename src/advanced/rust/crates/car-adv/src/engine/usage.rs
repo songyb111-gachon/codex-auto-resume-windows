@@ -698,7 +698,7 @@ pub fn previews(
                 custom: &custom_words,
             },
         )
-        .map_err(Raised::new)?;
+        .map_err(|fault| Raised::new(fault.class()))?;
         found.push((minutes, words));
     }
     Ok(found)
@@ -1163,7 +1163,7 @@ impl UsageWrapUp {
                     custom: &custom_words,
                 },
             )
-            .map_err(Raised::new)?;
+            .map_err(|fault| Raised::new(fault.class()))?;
             if let Some(words) = words {
                 worded.push((row, words));
             }

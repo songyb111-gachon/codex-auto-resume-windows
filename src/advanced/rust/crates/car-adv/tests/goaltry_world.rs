@@ -500,6 +500,7 @@ fn arm(plug: &AdvancedPlug, capability: &str, state: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get_of(&answer, "done"), &Value::Bool(true), "{answer:?}");
@@ -1885,7 +1886,8 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
     made.runtime().enter(|runtime| {
         runtime
             .arming()
-            .disarm(&Value::from("other_sessions"), &Value::from("dashboard"));
+            .disarm(&Value::from("other_sessions"), &Value::from("dashboard"))
+            .unwrap();
     });
     arm(&made, "other_sessions", "armed");
     case.restart();

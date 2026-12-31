@@ -27,9 +27,6 @@ use crate::vocabulary::{
     PromptReason, Refusal, RuleReason, RuleState, SteerReason, WordingKey, parse,
 };
 
-/// The payload and reader used by hosts at their D15 boundaries.
-pub use car_machine::caught::{Raised, raised};
-
 /// An error of the state as `arming.py` meets it.
 impl From<Error> for StateFault {
     fn from(error: Error) -> Self {
@@ -585,23 +582,5 @@ mod tests {
                 diagnostic: Fault::database(DatabaseCause::Other, rusqlite::Error::InvalidQuery),
             }
         );
-    }
-
-    /// A host's boundary reads the exception a port panic carries, and nothing from any other panic.
-    #[test]
-    fn a_host_reads_the_raised_class() {
-        let carried = std::panic::catch_unwind(|| {
-            std::panic::panic_any(super::Raised {
-                class: "TypeError",
-                message: "unhashable type: 'list'".into(),
-            })
-        })
-        .expect_err("it panics");
-        assert_eq!(
-            super::raised(&*carried).map(|raised| raised.class),
-            Some("TypeError")
-        );
-        let other = std::panic::catch_unwind(|| panic!("the port's own")).expect_err("it panics");
-        assert!(super::raised(&*other).is_none());
     }
 }

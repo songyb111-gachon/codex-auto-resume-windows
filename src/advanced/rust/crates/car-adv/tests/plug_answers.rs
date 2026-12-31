@@ -284,7 +284,7 @@ fn step(runtime: &Runtime, op: &str, args: &Value) -> Value {
 impl World {
     fn stand(&self) -> String {
         self.shared.enter(|runtime| {
-            let states = runtime.states(true, &[]);
+            let states = runtime.states(true, &[]).unwrap();
             let stand = |id| states.state_of(id).as_str();
             format!("{} {}", stand(FIRST), stand(SECOND))
         })

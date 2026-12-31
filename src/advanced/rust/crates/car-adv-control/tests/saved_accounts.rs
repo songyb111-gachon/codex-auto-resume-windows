@@ -151,13 +151,13 @@ impl Context for Page {
     fn now(&self) -> f64 {
         NOW
     }
-    fn states(&self, _: bool, _: &[&str]) -> States {
+    fn states(&self, _: bool, _: &[&str]) -> Result<States, Error> {
         unreachable!()
     }
     fn arming(&self) -> Arming<'_> {
         unreachable!()
     }
-    fn wants(&self, _: Point) -> bool {
+    fn wants(&self, _: Point) -> Result<bool, Error> {
         unreachable!()
     }
     fn owner(&self) -> Weak<dyn Owner> {

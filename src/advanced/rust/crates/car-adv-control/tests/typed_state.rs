@@ -77,21 +77,21 @@ impl Context for Fixture {
     fn now(&self) -> f64 {
         1000.5
     }
-    fn states(&self, fresh: bool, live: &[&str]) -> States {
+    fn states(&self, fresh: bool, live: &[&str]) -> car_adv_store::state::Result<States> {
         assert!(fresh && live.is_empty());
-        States(
+        Ok(States(
             self.registry()
                 .ids()
                 .into_iter()
                 .filter(|id| *id != chat::CAPABILITY)
                 .map(|id| (id.to_owned(), ArmingState::Armed))
                 .collect(),
-        )
+        ))
     }
     fn arming(&self) -> Arming<'_> {
         unreachable!()
     }
-    fn wants(&self, _: Point) -> bool {
+    fn wants(&self, _: Point) -> car_adv_store::state::Result<bool> {
         unreachable!()
     }
     fn owner(&self) -> Weak<dyn Owner> {
@@ -281,7 +281,7 @@ fn failed_wake_removes_both_requests() {
     };
     assert!(core.register(&row, 900.0, &options).unwrap());
     assert_eq!(
-        earlycheck::check(&f),
+        earlycheck::check(&f).unwrap(),
         from_str(r#"{"done":true,"refusal":null,"check":"not_running"}"#).unwrap()
     );
     assert_eq!(

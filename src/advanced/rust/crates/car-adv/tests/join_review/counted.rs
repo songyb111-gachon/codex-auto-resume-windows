@@ -78,7 +78,7 @@ fn after_a_restart(runtime: &Runtime) -> usize {
     let mut options = car_adv::product::options(&paths, &root);
     options.clock = Arc::new(|| AT.get().unwrap());
     Shared::new(paths, options).enter(|runtime| {
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         offered(runtime)
     })
 }
@@ -182,7 +182,7 @@ fn one_left_at_its_launch_is_watched_though_the_feature_is_off() {
         state
             .move_capability(&text("reset_message"), &text("off"), &by_hand)
             .unwrap();
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         AT.set(Some(launch + 24.0 * HOUR));
         let watched = core_takes(runtime, &On).unwrap();
         assert_eq!(field(&watched[0], "state"), text("in_flight"));

@@ -37,7 +37,7 @@ impl Runtime {
         if definitions.is_empty() {
             return Ok(None);
         }
-        let states = self.try_states(false, &[])?;
+        let states = self.states(false, &[])?;
         let mut found = BTreeMap::new();
         for definition in definitions {
             let state = states.state_of(&definition.id);
@@ -48,7 +48,7 @@ impl Runtime {
                 Ok(Answer::Is(answer)) => answer,
                 Ok(Answer::Defer) => continue,
                 Err(raised) => {
-                    self.try_tripped(definition, None, &raised)?;
+                    self.tripped(definition, None, &raised)?;
                     continue;
                 }
             };

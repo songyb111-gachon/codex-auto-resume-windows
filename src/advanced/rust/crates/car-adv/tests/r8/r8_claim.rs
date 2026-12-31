@@ -1,6 +1,6 @@
 use super::*;
 use crate::ledger::Answer;
-use crate::runtime::{Raise, claim::with_replaced_claim, key_of};
+use crate::runtime::{claim::with_replaced_claim, key_of};
 use car_policy::plug::{Alternative, Guarded};
 use rusqlite::Connection;
 use std::cell::Cell;
@@ -58,8 +58,10 @@ fn a_claim_uses_the_first_callback_even_if_the_ledger_reports_otherwise() {
             r.moved(&row, crate::runtime::SUBMITTING).unwrap();
             assert!(r.pooled.borrow().is_empty() && r.texted.borrow().is_empty());
             assert_eq!(
-                r.claim(&mut Unreliable(None), &row, NOW, &[]),
-                Err(Raise("ProgrammingError"))
+                r.claim(&mut Unreliable(None), &row, NOW, &[])
+                    .unwrap_err()
+                    .class(),
+                "ProgrammingError"
             );
             assert_eq!(calls.get(), 1);
         })
@@ -88,8 +90,10 @@ fn unavailable(ledger: &mut dyn Ledger, name: &str) {
         assert!(r.acted_entries().is_empty());
         assert!(r.texted.borrow().is_empty() && r.pooled.borrow().is_empty());
         assert_eq!(
-            r.claim(ledger, &other, NOW, &[Point::Text]),
-            Err(Raise("ProgrammingError"))
+            r.claim(ledger, &other, NOW, &[Point::Text])
+                .unwrap_err()
+                .class(),
+            "ProgrammingError"
         );
     });
 }
@@ -262,7 +266,8 @@ fn acted_is_consumed_once_and_only_a_paid_claim_publishes_texted_and_pooled() {
             assert_eq!(calls.get(), 0);
             assert!(r.acted_entries().is_empty());
             act(&row, Point::Text);
-            assert_eq!(r.claim(&mut loan, &row, NOW, &[]), Err(Raise("TypeError")));
+            let failed = r.claim(&mut loan, &row, NOW, &[]).unwrap_err();
+            assert_eq!(failed.class(), "TypeError");
             assert!(r.acted_entries().is_empty());
             for step in 1..=3 {
                 for point in points {

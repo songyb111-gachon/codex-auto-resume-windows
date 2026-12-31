@@ -16,10 +16,10 @@ use car_policy::plug::answers::QueuedRoute;
 use car_policy::plug::{Alternative, Answer, Point};
 
 use super::{
-    Acted, KNOWN_FAILURE, Py, Raise, Runtime, SUBMISSION_UNKNOWN, caught, field, journal_word,
+    Acted, HookResult, KNOWN_FAILURE, Runtime, SUBMISSION_UNKNOWN, caught, field, journal_word,
     key_of, number, object, said_in, sending, vouched_by,
 };
-use crate::capabilities::{Carried, Raised};
+use crate::capabilities::Carried;
 use crate::registry::CapabilityDef;
 use crate::state::sql::Row;
 use crate::vocabulary::{ArmingState, ArmingWarning, JournalCode};
@@ -86,7 +86,7 @@ impl<'a> Admission<'a> {
         }
     }
 
-    fn get(&self, runtime: &Runtime) -> Py<&(Option<Row>, bool)> {
+    fn get(&self, runtime: &Runtime) -> HookResult<&(Option<Row>, bool)> {
         if let Some(found) = self.memo.get() {
             return Ok(found);
         }
@@ -105,7 +105,7 @@ impl<'a> Admission<'a> {
 impl Runtime {
     /// The answer to `q`: of the capabilities at its point in the registry's order, a restriction from the first that
     /// gives one, else the first answer core would take.
-    pub(crate) fn asked<Q: Question>(&self, q: &Q) -> Py<Answer<Q::Answer>> {
+    pub(crate) fn asked<Q: Question>(&self, q: &Q) -> HookResult<Answer<Q::Answer>> {
         let point = q.point();
         let definitions = self.registry.at(point);
         if super::own_record_point(point)
@@ -117,7 +117,7 @@ impl Runtime {
         if definitions.is_empty() {
             return Ok(q.unanswered());
         }
-        let states = self.states(false, &[]);
+        let states = self.states(false, &[])?;
         let record: Option<&Value> = sending(point).map(|_| q.subject());
         if point == Point::Schedule
             && let Some(record) = record
@@ -148,7 +148,7 @@ impl Runtime {
                 Ok(Answer::Is(answer)) => answer,
                 Ok(Answer::Defer) => continue,
                 Err(raised) => {
-                    self.tripped(definition, record, &raised);
+                    self.tripped(definition, record, &raised)?;
                     continue;
                 }
             };
@@ -231,7 +231,7 @@ impl Runtime {
         if point == Point::Schedule
             && let Some(record) = record
         {
-            self.not_taken(q, &definitions, chooser, record, &states);
+            self.not_taken(q, &definitions, chooser, record, &states)?;
         }
         if point == Point::Admission && !self.remember(chooser, q, &chosen)? {
             return Ok(q.unanswered());
@@ -275,7 +275,7 @@ impl Runtime {
             });
             match self.call_own(chooser, |code| code.acted_when_told(told)) {
                 Ok(Some(Ok(()))) => return Ok(Answer::Is(chosen)),
-                Ok(Some(Err(raised))) | Err(raised) => return Err(Raise(class_of(&raised))),
+                Ok(Some(Err(raised))) | Err(raised) => return Err(raised.into()),
                 Ok(None) => {}
             }
         }
@@ -290,7 +290,7 @@ impl Runtime {
         q: &Q,
         answer: &Q::Answer,
         admission: Option<&Admission<'_>>,
-    ) -> Py<bool> {
+    ) -> HookResult<bool> {
         let row = match admission {
             Some(admission) => admission.get(self)?.0.clone(),
             None => None,
@@ -306,7 +306,7 @@ impl Runtime {
                 Ok(None) => return Ok(true),
                 Ok(Some(Ok(kept))) => kept,
                 Ok(Some(Err(raised))) | Err(raised) => {
-                    self.tripped(definition, Some(q.subject()), &raised);
+                    self.tripped(definition, Some(q.subject()), &raised)?;
                     return Ok(false);
                 }
             };
@@ -327,7 +327,7 @@ impl Runtime {
         definition: &CapabilityDef,
         record: &Value,
         verified: bool,
-    ) -> Py<bool> {
+    ) -> HookResult<bool> {
         let Some(counts) = caught(self.state.spent(
             &Value::Str(definition.id.as_str().into()),
             field(record, "thread_id"),
@@ -401,7 +401,7 @@ impl Runtime {
         earlier: &[Acted],
         point: Point,
         said: &impl Answered,
-    ) -> Py<Option<(Acted, Option<ArmingWarning>)>> {
+    ) -> HookResult<Option<(Acted, Option<ArmingWarning>)>> {
         for entry in earlier {
             if !not_ordinary(point, said) {
                 continue;
@@ -414,7 +414,7 @@ impl Runtime {
                 Ok(Some(Ok(Carried::Together))) => continue,
                 Ok(Some(Ok(Carried::Apart(why)))) => why,
                 Ok(Some(Err(_)) | None) => None,
-                Err(raised) => return Err(Raise(class_of(&raised))),
+                Err(raised) => return Err(raised.into()),
             };
             return Ok(Some((entry.clone(), why)));
         }
@@ -430,7 +430,7 @@ impl Runtime {
         chooser: &CapabilityDef,
         record: &Value,
         states: &crate::arming::States,
-    ) {
+    ) -> HookResult<()> {
         for definition in definitions.iter().copied() {
             if std::ptr::eq(definition, chooser)
                 || states.state_of(&definition.id) != ArmingState::Armed
@@ -440,15 +440,16 @@ impl Runtime {
             match self.call_own(definition, |code| q.not_taken(code)) {
                 Ok(None) | Ok(Some(Ok(()))) => {}
                 Ok(Some(Err(raised))) | Err(raised) => {
-                    self.tripped(definition, Some(record), &raised)
+                    self.tripped(definition, Some(record), &raised)?;
                 }
             }
         }
+        Ok(())
     }
 
     /// `_send_again(record, states)`: whether Keep on's Send again answers RESEND at P7 for an uncertain submission.
-    pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<bool> {
-        let Some((capability, state)) = self.arming().resender(record, states) else {
+    pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> HookResult<bool> {
+        let Some((capability, state)) = self.arming().resender(record, states)? else {
             return Ok(false);
         };
         let Some(definition) = self.registry.get(&capability) else {
@@ -496,7 +497,12 @@ impl Runtime {
 
     /// `_alone(chooser, channel, record)` (v0.6.17, #47 P-7): where P12 answered for `record` this tick and the channel
     /// cannot wait beside others, the capability that answered P12 stood aside.
-    fn alone(&self, chooser: &CapabilityDef, chosen: &impl Answered, record: &Value) -> Py<()> {
+    fn alone(
+        &self,
+        chooser: &CapabilityDef,
+        chosen: &impl Answered,
+        record: &Value,
+    ) -> HookResult<()> {
         let entries: Vec<Acted> = self
             .acted
             .borrow()
@@ -567,19 +573,6 @@ fn preferred(
         && record
             .and_then(object)
             .is_some_and(|map| gate_schedule(map, now, None, false, true).0 == PASS)
-}
-
-/// The class a raise carries out of the runtime.
-pub(crate) fn class_of(raised: &Raised) -> &'static str {
-    match raised.class.as_str() {
-        "AttributeError" => "AttributeError",
-        "TypeError" => "TypeError",
-        "ValueError" => "ValueError",
-        "KeyError" => "KeyError",
-        "RuntimeError" => "RuntimeError",
-        "RecursionError" => "RecursionError",
-        _ => "Exception",
-    }
 }
 
 /// A text of a value (`isinstance(value, str)`).

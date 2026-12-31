@@ -249,7 +249,7 @@ pub fn save_csv(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     }) else {
         return Ok(save_failed());
     };
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refusal(Refusal::NotOn));
     }
     let Ok((written, rows)) = csv(runtime, days) else {

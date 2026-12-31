@@ -251,7 +251,7 @@ fn statement(shared: &Shared, id: &str) -> Value {
 }
 
 fn listed(shared: &Shared, id: &str) -> Value {
-    let listing = shared.enter(|runtime| runtime.arming().listing());
+    let listing = shared.enter(|runtime| runtime.arming().listing().unwrap());
     match get(&listing, "capabilities") {
         Some(Value::Array(items)) => items
             .iter()
@@ -497,6 +497,7 @@ fn arm(shared: &Shared) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -536,7 +537,7 @@ fn the_window_the_words_name_is_the_try_s() {
 }
 
 fn diagnostics(shared: &Shared) -> Map {
-    shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
+    shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap())
 }
 
 #[test]

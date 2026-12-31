@@ -447,6 +447,7 @@ impl Case {
                     keep_on: Value::Bool(false),
                     actor: text("dashboard"),
                 })
+                .expect("the state read")
                 .expect("armed");
             assert!(
                 matches!(&answer, Value::Object(map) if map.get("done") == Some(&Value::Bool(true))),

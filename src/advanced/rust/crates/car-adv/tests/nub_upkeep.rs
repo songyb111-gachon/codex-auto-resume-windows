@@ -294,7 +294,7 @@ fn definition(shared: &Shared, id: &str) -> CapabilityDef {
 }
 
 fn listed(shared: &Shared, id: &str) -> Value {
-    let listing = shared.enter(|runtime| runtime.arming().listing());
+    let listing = shared.enter(|runtime| runtime.arming().listing().unwrap());
     match get(&listing, "capabilities") {
         Some(Value::Array(items)) => items
             .iter()
@@ -336,6 +336,7 @@ fn arm(shared: &Shared, version: &str, keep_on: bool) {
                 keep_on: Value::Bool(keep_on),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -343,7 +344,7 @@ fn arm(shared: &Shared, version: &str, keep_on: bool) {
 
 fn read_states(shared: &Shared) {
     shared.enter(|runtime| {
-        let _ = runtime.arming().read(None, None, &[]);
+        runtime.arming().read(None, None, &[]).unwrap();
     });
 }
 
@@ -564,14 +565,14 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
     let base = home("diagnostics");
     let world = world(NEW, None);
     let shared = runtime(&base, &world);
-    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     assert_eq!(shown.get("compat_data"), None);
     let label = object(&[
         ("label", Value::from("old")),
         ("sequence", Value::from(5_i64)),
     ]);
     *lock(&world.old) = Some(label.clone());
-    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let shown = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     assert_eq!(shown.get("compat_data"), Some(&label));
     drop(shared);
     let tag = runtime_with(
@@ -580,7 +581,7 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
         Box::new(TagEdges(TestEdges(Arc::clone(&world)))),
     );
     assert_eq!(
-        tag.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime))
+        tag.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap())
             .get("compat_data"),
         None,
         "v0.6.26's world says nothing of it"

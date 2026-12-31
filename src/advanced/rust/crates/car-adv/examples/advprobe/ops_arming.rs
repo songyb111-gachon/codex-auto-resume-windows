@@ -1784,13 +1784,7 @@ fn scenario(sc: &Map) -> Out {
         results.push(match done {
             Ok(Ok(value)) => obj(vec![("ok", value)]),
             Ok(Err(failure)) => obj(vec![("error", text(&failure.class))]),
-            Err(payload) => obj(vec![(
-                "error",
-                text(
-                    car_adv_store::state::port::raised(&*payload)
-                        .map_or("Panic", |raised| raised.class),
-                ),
-            )]),
+            Err(_) => obj(vec![("error", text("Panic"))]),
         });
     }
     Ok(obj(vec![
@@ -1853,11 +1847,11 @@ fn step(
                     also: get(&body, "also").clone(),
                     keep_on: body.get("keep_on").cloned().unwrap_or(Value::Bool(false)),
                     actor: actor_default(&body, "actor"),
-                })
+                })?
                 .map_err(|error| Failure::new(error_class(error)))?
         }
-        "disarm" => engine.disarm(&a(0), &a(1)),
-        "all_off" => engine.all_off(&a(0)),
+        "disarm" => engine.disarm(&a(0), &a(1))?,
+        "all_off" => engine.all_off(&a(0))?,
         "edition_entered" => int(engine
             .edition_entered()
             .map_err(|fault| Failure::new(fault_class(&fault)))?),
@@ -1873,17 +1867,17 @@ fn step(
                 generation: get(&body, "generation").clone(),
                 confirmed: get(&body, "confirmed").clone(),
                 actor: actor_default(&body, "actor"),
-            })
+            })?
         }
-        "hourly" => engine.set_global_hourly(&a(0), &a(1), &a(2)),
-        "option" => engine.set_option(&a(0), &a(1), &a(2), &a(3), &a(4)),
-        "wordings_view" => engine.wordings_view(&a(0)),
-        "wording" => engine.set_wording(&a(0), &a(1), &a(2), &a(3), &a(4)),
-        "add_rule" => engine.add_rule(&a(0), &a(1), &a(2), &a(3), &a(4), &a(5)),
-        "remove_rule" => engine.remove_rule(&a(0), &a(1), &a(2)),
-        "rules_view" => engine.rules_view(),
-        "samples_view" => engine.samples_view(),
-        "listing" => engine.listing(),
+        "hourly" => engine.set_global_hourly(&a(0), &a(1), &a(2))?,
+        "option" => engine.set_option(&a(0), &a(1), &a(2), &a(3), &a(4))?,
+        "wordings_view" => engine.wordings_view(&a(0))?,
+        "wording" => engine.set_wording(&a(0), &a(1), &a(2), &a(3), &a(4))?,
+        "add_rule" => engine.add_rule(&a(0), &a(1), &a(2), &a(3), &a(4), &a(5))?,
+        "remove_rule" => engine.remove_rule(&a(0), &a(1), &a(2))?,
+        "rules_view" => engine.rules_view()?,
+        "samples_view" => engine.samples_view()?,
+        "listing" => engine.listing()?,
         "statement" => {
             let locale = match args.get(1) {
                 Some(Value::Str(word)) => word.as_str(),
@@ -1903,7 +1897,7 @@ fn step(
                 Err(_) => return Err(Failure::new("ValueError")),
             }
         }
-        "current" => states_json(&engine.current(None, None)),
+        "current" => states_json(&engine.current(None, None)?),
         "read" => {
             let body = first_map();
             let live: Vec<String> = match get(&body, "live") {
@@ -1921,7 +1915,7 @@ fn step(
                 Value::Null => None,
                 other => Some(other.clone()),
             };
-            let found = engine.read(view.as_ref(), None, &live_refs);
+            let found = engine.read(view.as_ref(), None, &live_refs)?;
             obj(vec![
                 ("states", states_json(&found.states)),
                 (
@@ -1942,17 +1936,17 @@ fn step(
             engine.sweep(&Core {
                 records,
                 log: Rc::clone(log),
-            });
+            })?;
             Value::Null
         }
         "moved" => {
             let (held, record) = (a(1), a(0));
             let state = as_text(&held)?;
-            Value::Bool(engine.moved(&record, state))
+            Value::Bool(engine.moved(&record, state)?)
         }
         "resender" => {
-            let states = engine.current(None, None);
-            match engine.resender(&a(0), &states) {
+            let states = engine.current(None, None)?;
+            match engine.resender(&a(0), &states)? {
                 Some((id, state)) => Value::Array(vec![text(&id), text(state.as_str())]),
                 None => Value::Null,
             }
@@ -1964,7 +1958,7 @@ fn step(
             };
             let reason =
                 parse::<OffReason>(as_text(&a(1))?).ok_or_else(|| Failure::new("ValueError"))?;
-            match engine.trip(&capability, reason) {
+            match engine.trip(&capability, reason)? {
                 Ok(done) => Value::Bool(done),
                 Err(_) => return Err(Failure::new("ValueError")),
             }
@@ -1974,7 +1968,7 @@ fn step(
                 Value::Str(word) => word.as_str().unwrap_or("").to_owned(),
                 _ => String::new(),
             };
-            Value::Bool(engine.kept(&capability))
+            Value::Bool(engine.kept(&capability)?)
         }
         "view" => engine.view(),
         "live_view" => engine.live_view(),

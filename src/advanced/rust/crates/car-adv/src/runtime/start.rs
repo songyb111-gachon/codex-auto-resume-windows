@@ -61,7 +61,7 @@ impl Runtime {
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
-        self.try_states(true, &live)?;
+        self.states(true, &live)?;
         let answer = self.asked(q)?;
         if matches!(answer, Answer::Defer) {
             *self.held.start.borrow_mut() = self.held_start(&definitions)?;
@@ -80,7 +80,7 @@ impl Runtime {
             .iter()
             .map(|definition| definition.id.as_str())
             .collect();
-        self.try_states(true, &live)?;
+        self.states(true, &live)?;
         let answer = self.asked(q)?;
         if matches!(answer, Answer::Defer)
             && field(q.subject(), "phase").as_str_value() == Some("start")

@@ -36,8 +36,9 @@ fn arm(plug: &AdvancedPlug) {
                 keep_on: Value::Bool(false),
                 actor: "dashboard".into(),
             })
+            .expect("the state read")
             .expect("armed");
-        runtime.states(true, &[]);
+        runtime.states(true, &[]).unwrap();
         answer
     });
     assert!(

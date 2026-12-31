@@ -60,12 +60,7 @@ fn main() {
         results.push(match done {
             Ok(Ok(value)) => object([("ok", value)]),
             Ok(Err(failure)) => object([("error", failure.class.into())]),
-            Err(payload) => object([(
-                "error",
-                car_adv_store::state::port::raised(&*payload)
-                    .map_or("Panic", |raised| raised.class)
-                    .into(),
-            )]),
+            Err(_) => object([("error", "Panic".into())]),
         });
     }
     let answer = object([("results", Value::Array(results))]);

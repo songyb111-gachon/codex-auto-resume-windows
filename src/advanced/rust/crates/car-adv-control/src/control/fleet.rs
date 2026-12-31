@@ -136,12 +136,12 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
 
 /// `view(runtime, now=now)`: advanced-fleet at the time a caller names (the runtime's clock where it names none).
 pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
+    let state = runtime.states(true, &[])?.state_of(CAPABILITY);
     let read = || -> Result<_> {
-        let state = runtime.states(true, &[]).state_of(CAPABILITY);
         let words = super::resets::state(runtime, "wordings")?.wordings(&text(CAPABILITY))?;
-        Ok((state, words, generation(runtime)?))
+        Ok((words, generation(runtime)?))
     };
-    let Ok((state, words, generation)) = read() else {
+    let Ok((words, generation)) = read() else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
     let (alias, folder) = (
@@ -203,7 +203,7 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    if !standing(runtime, CAPABILITY) {
+    if !standing(runtime, CAPABILITY)? {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
     let problem = if !alias_valid(alias) {

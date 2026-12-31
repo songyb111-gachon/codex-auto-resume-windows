@@ -36,7 +36,7 @@ use crate::arming::{Arming, CoreView, Lent, Memo, Read, States};
 use crate::capabilities::{Binding, Code, Maker, Raised};
 use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
-use crate::seam::{Edges, StateFault, Unavailable};
+use crate::seam::{Edges, Unavailable};
 use crate::state::scoped::Scoped;
 use crate::state::seam::Tokens;
 use crate::state::{AdvancedState, Error as StateError};
@@ -46,7 +46,7 @@ use car_adv_machine::raised::RuntimeResult;
 
 mod values;
 pub(crate) use fault::caught;
-pub use fault::{HookFault, HookResult, Py, Raise};
+pub use fault::{HookFault, HookResult};
 pub use values::*;
 
 /// `REFRESH_SECONDS`: how long what every capability stands at is taken as read, between ticks.
@@ -366,22 +366,18 @@ impl Runtime {
     }
 
     /// `states(fresh=False, live=())`: what every capability stands at, read again past REFRESH_SECONDS.
-    pub fn states(&self, fresh: bool, live: &[&str]) -> States {
-        StateFault::finish(self.try_states(fresh, live))
+    pub fn states(&self, fresh: bool, live: &[&str]) -> RuntimeResult<States> {
+        self.states_with(fresh, live, &self.arming())
     }
 
-    pub fn try_states(&self, fresh: bool, live: &[&str]) -> RuntimeResult<States> {
-        self.try_states_with(fresh, live, &self.arming())
-    }
-
-    fn try_states_with(
+    fn states_with(
         &self,
         fresh: bool,
         live: &[&str],
         arming: &Arming<'_>,
     ) -> RuntimeResult<States> {
         if let Some(now) = self.refresh_at(fresh) {
-            self.cache(now, arming.try_read(None, None, live)?);
+            self.cache(now, arming.read(None, None, live)?);
         }
         Ok(self.states.borrow().clone())
     }
@@ -496,7 +492,7 @@ impl Runtime {
 
     /// `_tripped(definition, record=None)`: a hook raised - off from here on, or, kept on (K8), passed over for
     /// `record` alone; a point with no record skips only the call it raised in.
-    pub(crate) fn try_tripped(
+    pub(crate) fn tripped(
         &self,
         definition: &CapabilityDef,
         record: Option<&Value>,
@@ -507,9 +503,9 @@ impl Runtime {
         }
         let turned = self
             .arming()
-            .try_trip(&definition.id, OffReason::HookException)?
+            .trip(&definition.id, OffReason::HookException)?
             .unwrap_or(false);
-        if turned || !self.arming().try_kept(&definition.id)? {
+        if turned || !self.arming().kept(&definition.id)? {
             let mut states = self.states.borrow_mut();
             match states.0.iter_mut().find(|(id, _)| id == &definition.id) {
                 Some(held) => held.1 = ArmingState::Off,
@@ -527,16 +523,6 @@ impl Runtime {
         Ok(())
     }
 
-    /// The same for a decision point or the claim, whose call it ends as a panic.
-    pub(crate) fn tripped(
-        &self,
-        definition: &CapabilityDef,
-        record: Option<&Value>,
-        raised: &Raised,
-    ) {
-        StateFault::finish(self.try_tripped(definition, record, raised));
-    }
-
     /// Whether `(capability, record)` is passed over (K8).
     pub(crate) fn is_skipped(&self, capability: &str, key: &str) -> bool {
         self.skipped
@@ -545,15 +531,15 @@ impl Runtime {
     }
 
     /// `wants(point)`: whether a capability registered at `point` is on or watched now.
-    pub fn wants(&self, point: Point) -> bool {
+    pub fn wants(&self, point: Point) -> RuntimeResult<bool> {
         let definitions = self.registry.at(point);
         if definitions.is_empty() {
-            return false;
+            return Ok(false);
         }
-        let states = self.states(false, &[]);
-        definitions
+        let states = self.states(false, &[])?;
+        Ok(definitions
             .iter()
-            .any(|definition| states.state_of(&definition.id) != ArmingState::Off)
+            .any(|definition| states.state_of(&definition.id) != ArmingState::Off))
     }
 
     fn noted_once(&self, key: String) -> bool {
@@ -576,7 +562,7 @@ impl Runtime {
         point: Point,
         word: &str,
         record: Option<&Value>,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let key = record.map_or_else(|| "None".to_owned(), key_of);
         let noted = format!(
             "o{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}",
@@ -610,7 +596,7 @@ impl Runtime {
         other: &str,
         record: &Value,
         reason: Option<&str>,
-    ) -> Py<()> {
+    ) -> HookResult<()> {
         let noted = format!(
             "p{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}",
             code.as_str(),

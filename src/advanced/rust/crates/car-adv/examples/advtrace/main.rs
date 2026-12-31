@@ -313,6 +313,7 @@ fn main() {
                         keep_on: pick("keep_on", Value::Bool(false)),
                         actor: pick("actor", text("dashboard")),
                     })
+                    .map_err(|fault| fault.class.to_owned())?
                     .map_err(|_| "UnicodeDecodeError".to_owned())
             }
             "ask" => {
@@ -372,12 +373,12 @@ fn main() {
                 .eligibility()
                 .map(words)
                 .map_err(|raise| raise.class().to_owned()),
-            "wants" => Ok(Value::Bool(
-                arg(0)
-                    .as_text()
-                    .and_then(Point::parse)
-                    .is_some_and(|point| runtime.wants(point)),
-            )),
+            "wants" => arg(0)
+                .as_text()
+                .and_then(Point::parse)
+                .map_or(Ok(false), |point| runtime.wants(point))
+                .map(Value::Bool)
+                .map_err(|fault| fault.class.to_owned()),
             "start_route" => runtime
                 .start_route(&arg(0))
                 .map(|found| said(&found))
@@ -393,7 +394,9 @@ fn main() {
                 .map(|()| value(Value::Null))
                 .map_err(|raise| raise.class().to_owned()),
             "states" => {
-                let found = runtime.states(car_machine::pyval::truthy(&arg(0)), &[]);
+                let found = runtime
+                    .states(car_machine::pyval::truthy(&arg(0)), &[])
+                    .map_err(|fault| fault.class.to_owned())?;
                 let mut pairs: Vec<(String, car_adv_machine::vocabulary::ArmingState)> =
                     found.0.clone();
                 pairs.sort_by(|a, b| a.0.cmp(&b.0));

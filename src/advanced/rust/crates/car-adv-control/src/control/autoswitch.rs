@@ -137,10 +137,10 @@ pub fn shown_address(runtime: &dyn Context, email: &Value) -> Value {
 }
 
 /// `_kept_standing(runtime)`.
-pub fn kept_standing(runtime: &dyn Context) -> bool {
+pub fn kept_standing(runtime: &dyn Context) -> Result<bool> {
     STANDING
         .iter()
-        .any(|capability| standing(runtime, capability))
+        .try_fold(false, |on, name| Ok(on || standing(runtime, name)?))
 }
 
 /// `_codex_home(runtime)`.
@@ -204,7 +204,7 @@ pub fn view(
             &made
         }
     };
-    let standing = kept_standing(runtime);
+    let standing = kept_standing(runtime)?;
     let word = if standing {
         // D15 (seat d15f): `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
         text(

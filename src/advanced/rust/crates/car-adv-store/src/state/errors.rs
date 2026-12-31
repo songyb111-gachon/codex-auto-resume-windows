@@ -8,6 +8,7 @@
 //! state")`, as the reference does; on core's connection (the claim's) it goes out as the class Python's sqlite3
 //! raises.
 
+use car_adv_machine::raised::RuntimeFault;
 use car_machine::lax::{Fault, FaultKind};
 use std::fmt;
 
@@ -151,6 +152,13 @@ impl From<Error> for Fault {
             }
             Error::Sqlite(source) => car_store::Error::Sqlite(source).into(),
         }
+    }
+}
+
+/// A failure of the runtime's that no refusal of the state stands for: its class and its message.
+impl From<RuntimeFault> for Error {
+    fn from(fault: RuntimeFault) -> Error {
+        Error::Python(fault.class, fault.diagnostic.message().to_owned())
     }
 }
 

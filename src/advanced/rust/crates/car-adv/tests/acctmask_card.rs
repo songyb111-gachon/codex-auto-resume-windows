@@ -236,6 +236,7 @@ fn arm(shared: &Shared, engine: Option<&str>) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get(&answer, "done"), Some(&Value::Bool(true)), "{answer:?}");
@@ -373,13 +374,16 @@ fn generation(shared: &Shared) -> Value {
 fn set_full(shared: &Shared, value: Value) -> Value {
     let generation = generation(shared);
     shared.enter(|runtime| {
-        runtime.arming().set_option(
-            &Value::from(ACCOUNTS),
-            &Value::from("full_email"),
-            &value,
-            &generation,
-            &Value::from("dashboard"),
-        )
+        runtime
+            .arming()
+            .set_option(
+                &Value::from(ACCOUNTS),
+                &Value::from("full_email"),
+                &value,
+                &generation,
+                &Value::from("dashboard"),
+            )
+            .unwrap()
     })
 }
 
@@ -572,7 +576,8 @@ fn acctmask_diagnostics_logs_and_the_state_stay_masked_whatever_the_setting() {
     assert_eq!(rows(&shared)[SAVED[1]], Value::from(SAVED[1]));
     assert_eq!(mask_of(&card(&shared)), Value::from(SAVED[0]));
     // ... and nothing the product writes or hands a diagnostics bundle carries one, nor the masks' extra letters.
-    let diagnostics = shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime));
+    let diagnostics =
+        shared.enter(|runtime| car_adv_control::surfaces::diagnostics(runtime).unwrap());
     let shown = car_machine::json::to_string(
         &Value::Object(diagnostics),
         &car_machine::json::Options::wire(),
@@ -630,7 +635,7 @@ fn accounts_answer(shared: &Shared) -> Value {
 fn fullemail2_an_automatic_switch_never_turned_on_does_not_block_it() {
     let _serial = lock(&SERIAL);
     let (_base, shared) = with_accounts("unarmed", SAVED[0]);
-    let state = shared.enter(|runtime| runtime.states(true, &[]).state_of(ACCOUNTS));
+    let state = shared.enter(|runtime| runtime.states(true, &[]).unwrap().state_of(ACCOUNTS));
     assert_ne!(
         state,
         car_adv_machine::vocabulary::ArmingState::Armed,

@@ -85,7 +85,7 @@ fn a_measurement_that_cannot_run_is_a_refusal_and_nothing_else() {
                 .expect("an answer")
         })
     };
-    let states = || shared.enter(|runtime| runtime.states(true, &[]));
+    let states = || shared.enter(|runtime| runtime.states(true, &[]).unwrap());
     let before = states();
     let none = ask();
     assert!(

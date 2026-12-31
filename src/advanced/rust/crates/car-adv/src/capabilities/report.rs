@@ -56,7 +56,9 @@ impl Runtime for Shared {
     }
 
     fn state_of(&self, id: &str) -> Result<Option<ArmingState>, Class> {
-        Ok(self.enter(|runtime| runtime.states(true, &[]).get(id)))
+        self.enter(|runtime| runtime.states(true, &[]))
+            .map(|states| states.get(id))
+            .map_err(|fault| fault.class.to_owned())
     }
 
     fn stored_state(&self, id: &str) -> Result<Option<ArmingState>, Class> {

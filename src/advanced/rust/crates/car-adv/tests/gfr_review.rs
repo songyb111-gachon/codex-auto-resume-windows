@@ -471,6 +471,7 @@ fn arm(plug: &AdvancedPlug, capability: &str, state: &str) {
                 keep_on: Value::Bool(false),
                 actor: Value::from("dashboard"),
             })
+            .expect("the state read")
             .expect("arm")
     });
     assert_eq!(get_of(&answer, "done"), &Value::Bool(true), "{answer:?}");

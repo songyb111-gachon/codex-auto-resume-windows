@@ -250,7 +250,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             });
             shared
                 .clone()
-                .enter(|runtime| runtime.arming().sweep(&core));
+                .enter(|runtime| runtime.arming().sweep(&core))?;
             Ok(Value::Null)
         }
         // `code.steer_waiting(view, guard)` of the runtime's steer_send code: [capability, view id, guard id]
