@@ -21,7 +21,7 @@ use car_machine::vocab_gen::domain_states::WAITING as CORE_WAITING;
 use car_policy::plug::{Answer, Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
+use crate::capabilities::{Binding, Code, Own, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 use crate::win::waketimer::WakeTimer;
@@ -103,9 +103,9 @@ struct Watch {
 }
 
 fn supervise(
-    mut look: impl FnMut() -> Result<bool, Raised>,
+    mut look: impl FnMut() -> Own<bool>,
     mut wait: impl FnMut(Duration) -> bool,
-) -> Result<(), Raised> {
+) -> Own<()> {
     while look()? && wait(Duration::from_secs_f64(WATCH_EVERY)) {}
     Ok(())
 }
@@ -149,7 +149,7 @@ impl WakeForReset {
         *lock(&self.inner.bound) = Some(bound);
     }
 
-    fn bound(&self) -> Result<Bound, Raised> {
+    fn bound(&self) -> Own<Bound> {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
@@ -178,7 +178,7 @@ impl WakeForReset {
     }
 
     /// The errand's run: `learn_poll`, `earliest` (what cannot be read wakes nothing), `apply`.
-    pub fn run(&self, view: &dyn View) -> Result<(), Raised> {
+    pub fn run(&self, view: &dyn View) -> Own<()> {
         self.learn_poll(view);
         // `except Exception: due = None` - a panic too (D15).
         let due = catch(|| self.earliest(view))
@@ -209,7 +209,7 @@ impl WakeForReset {
     }
 
     /// `earliest(view)`: the earliest time something waits for that is still to come, or None.
-    pub fn earliest(&self, view: &dyn View) -> Result<Option<f64>, Raised> {
+    pub fn earliest(&self, view: &dyn View) -> Own<Option<f64>> {
         let bound = self.bound()?;
         let now = bound.now()?;
         let mut found: Vec<Option<f64>> = Vec::new();
@@ -359,7 +359,7 @@ impl WakeForReset {
     }
 
     /// `lead()`: the minutes chosen, as a number of minutes (1, 2 or 5; 2 by default).
-    pub fn lead(&self) -> Result<f64, Raised> {
+    pub fn lead(&self) -> Own<f64> {
         let bound = self.bound()?;
         let options = bound.read(|scoped| scoped.options())?;
         let value = options
@@ -381,12 +381,12 @@ impl WakeForReset {
         })
     }
 
-    fn count(&self, bound: &Bound, code: &str) -> Result<(), Raised> {
+    fn count(&self, bound: &Bound, code: &str) -> Own<()> {
         bound.read(|scoped| scoped.count(&word(code))).map(|_| ())
     }
 
     /// `apply(due)`: the timer set for `due` less the lead, moved, or cancelled - and the watch started.
-    pub fn apply(&self, due: Option<f64>) -> Result<(), Raised> {
+    pub fn apply(&self, due: Option<f64>) -> Own<()> {
         let bound = self.bound()?;
         let now = bound.now()?;
         lock(&self.inner.watch).ticked = Some(now);
@@ -425,7 +425,7 @@ impl WakeForReset {
         Ok(())
     }
 
-    fn cancel(&self, bound: &Bound) -> Result<(), Raised> {
+    fn cancel(&self, bound: &Bound) -> Own<()> {
         if self.with_timer(|timer| timer.cancel())? {
             // One pending look suffices, including cancellation just before the wait.
             // A timer set again in the meantime still needs the same watch.
@@ -438,7 +438,7 @@ impl WakeForReset {
     }
 
     /// `_windows_allows(now)`: asked at most once in ASK_EVERY seconds; a change to not allowed counted once.
-    fn windows_allows(&self, bound: &Bound, now: f64) -> Result<bool, Raised> {
+    fn windows_allows(&self, bound: &Bound, now: f64) -> Own<bool> {
         let (allowed, asked) = *lock(&self.inner.asked);
         let stale = match asked {
             None => true,
@@ -490,7 +490,7 @@ impl WakeForReset {
 
     /// `look()`: one look of the watch - the timer cancelled where the capability no longer stands on or no tick came
     /// for STALE seconds. Whether to go on looking; the timer's raise on cancelling goes out, as the reference's.
-    pub fn look(&self) -> Result<bool, Raised> {
+    pub fn look(&self) -> Own<bool> {
         // Retire before releasing the timer so a concurrent set cannot miss its watch.
         if self.with_timer(|timer| {
             if timer.due().is_some() {

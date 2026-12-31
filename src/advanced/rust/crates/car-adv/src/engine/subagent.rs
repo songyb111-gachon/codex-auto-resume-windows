@@ -37,6 +37,7 @@ use crate::capabilities::{Binding, Code, Raised, Reply, Told};
 use crate::codex::lineage::Child;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
+use crate::runtime::field;
 use crate::state::errors::Result as StateResult;
 use crate::state::scoped::Scoped;
 use crate::vocabulary::{ContinuationKind, ContinuationReason, Measurement};
@@ -405,12 +406,7 @@ impl Code for SubagentParent {
     /// P4 (5a): core's own words and a line for each subagent that stopped - or DEFER.
     fn text(&mut self, q: TextQuestion<'_>) -> Reply<Str> {
         let record = q.record.as_value();
-        let thread = q
-            .record
-            .to_row()
-            .get("thread_id")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let thread = field(q.record.as_value(), "thread_id").clone();
         let Some(binding) = &self.binding else {
             return Ok(Answer::Defer);
         };
@@ -427,11 +423,7 @@ impl Code for SubagentParent {
 
     /// The claim that carried P4's lines for `record` committed: each child told.
     fn words_sent(&mut self, record: RecordRef<'_>) -> Told {
-        let key = record
-            .to_row()
-            .get("interruption_id")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let key = field(record.as_value(), "interruption_id").clone();
         let pending = self
             .memory
             .lock()

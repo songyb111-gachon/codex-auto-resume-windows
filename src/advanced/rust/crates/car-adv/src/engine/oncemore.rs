@@ -6,6 +6,7 @@ use car_machine::json::Value;
 use car_policy::plug::{Answer, ScheduleDecision, ScheduleQuestion};
 
 use crate::capabilities::{Binding, Code, Raised, Reply};
+use crate::runtime::field;
 
 pub const CAPABILITY: &str = "once_more_when_unsure";
 pub const UNKNOWN: &str = "submission_unknown";
@@ -69,12 +70,7 @@ impl Code for OnceMore {
             if !resendable(record, scoped.now()) {
                 return false;
             }
-            let key = q
-                .record
-                .to_row()
-                .get("interruption_id")
-                .cloned()
-                .unwrap_or(Value::Null);
+            let key = field(q.record.as_value(), "interruption_id").clone();
             match scoped.resent(&key) {
                 Ok(true) => return false,
                 Ok(false) => {}

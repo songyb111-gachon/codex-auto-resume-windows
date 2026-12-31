@@ -72,6 +72,9 @@ pub(crate) fn errand_raised() -> Option<Raised> {
 /// What a hook returns: DEFER or its point's answer, or what it raised.
 pub type Reply<T> = Result<Answer<T>, Raised>;
 
+/// What a capability got of its own state, or its failure.
+pub type Own<T> = Result<T, Raised>;
+
 /// What a capability keeps the first time core goes on with a record it took up: one of its own codes, and the shape
 /// of the failure where it samples them.
 #[derive(Debug, Default, PartialEq)]

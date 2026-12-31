@@ -10,6 +10,7 @@ use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, View};
 
 use super::{Binding, Code, Raised, Reply};
 use crate::engine::hookclaims::blocked_at;
+use crate::runtime::field;
 use crate::state::seam::hooks::HOLD_SECONDS;
 
 /// Where the Codex home this installation looks at is read (`codex/inuse.home(paths)`), as the entry point gives it.
@@ -50,12 +51,7 @@ impl Code for StopHook {
     /// P3: HOLD for a core record whose turn the hook blocked within HOLD_SECONDS; DEFER for every other record and
     /// gate.
     fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
-        let key = q
-            .record
-            .to_row()
-            .get("interruption_id")
-            .cloned()
-            .unwrap_or(Value::Null);
+        let key = field(q.record.as_value(), "interruption_id").clone();
         let Some(at) = blocked_at(&self.paths, &key) else {
             return Ok(Answer::Defer);
         };

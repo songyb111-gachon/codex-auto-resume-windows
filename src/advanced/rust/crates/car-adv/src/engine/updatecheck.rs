@@ -24,7 +24,7 @@ use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITI
 use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::supervise::{Bound, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Reply};
+use crate::capabilities::{Binding, Code, Own, Raised, Reply};
 use crate::vocabulary::OptionKey;
 
 mod versions;
@@ -569,7 +569,7 @@ impl IdleUpdateCheck {
         *lock(&self.inner.bound) = Some(bound);
     }
 
-    fn bound(&self) -> Result<Bound, Raised> {
+    fn bound(&self) -> Own<Bound> {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
@@ -609,7 +609,7 @@ impl IdleUpdateCheck {
     }
 
     /// `_due(view, now)`.
-    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Result<bool, Raised> {
+    fn due(&self, bound: &Bound, view: &dyn View, now: f64) -> Own<bool> {
         if lock(&self.inner.held).running {
             return Ok(false);
         }
@@ -631,7 +631,7 @@ impl IdleUpdateCheck {
     }
 
     /// The errand: the time of this check kept first, then the check started on a thread of its own.
-    pub fn start(&self, now: f64) -> Result<(), Raised> {
+    pub fn start(&self, now: f64) -> Own<()> {
         let bound = self.bound()?;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         let kept = bound.read(|scoped| {
@@ -673,7 +673,7 @@ impl IdleUpdateCheck {
                 (None, Some(run)) => run(&script, home),
             };
             #[cfg(not(feature = "proxy-test"))]
-            let answered: Result<_, Raised> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
+            let answered: Own<_> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
             answered.map(|answered| {
                 let found = answered
                     .as_ref()
@@ -709,7 +709,7 @@ impl IdleUpdateCheck {
 
     /// `_settle()`: a check that ended counted and what it found kept; the kept offer read once; dropped where the
     /// version installed reached it or it was found before the capability last stood on.
-    fn settle(&self, bound: &Bound) -> Result<(), Raised> {
+    fn settle(&self, bound: &Bound) -> Own<()> {
         let (said_word, found, line) = {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
@@ -773,7 +773,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Result<(), Raised> {
+    fn keep(&self, bound: &Bound, found: (String, bool), now: i64) -> Own<()> {
         let code = encode(&word(&found.0));
         {
             let mut held = lock(&self.inner.held);
@@ -797,7 +797,7 @@ impl IdleUpdateCheck {
         Ok(())
     }
 
-    fn drop_offer(&self, bound: &Bound) -> Result<(), Raised> {
+    fn drop_offer(&self, bound: &Bound) -> Own<()> {
         {
             let mut held = lock(&self.inner.held);
             held.offered = None;

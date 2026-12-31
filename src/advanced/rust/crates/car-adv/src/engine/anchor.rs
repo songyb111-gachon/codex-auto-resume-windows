@@ -13,7 +13,7 @@ use car_machine::pyval::Py;
 use car_policy::plug::{Answer, Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Code, Raised, Ran, Reply};
+use crate::capabilities::{Code, Own, Raised, Ran, Reply};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 
@@ -1393,9 +1393,6 @@ struct Inner {
 pub struct WindowAnchor {
     inner: std::sync::Arc<Inner>,
 }
-
-/// What the capability got of its own state, or its failure.
-type Own<T> = Result<T, Raised>;
 
 fn key(option: OptionKey) -> Value {
     word(option.as_str())
