@@ -2,15 +2,16 @@
 use super::model::{entry, tuple};
 use super::words::say;
 use car_machine::json::{Map, Value};
-use car_machine::pyval::{self, Py};
 
-/// True or false, or nothing where they cannot be read now, which is not to have none.
-pub(super) fn held(row: &Value) -> Py<Value> {
-    if matches!(row, Value::Object(row) if matches!(row.get("once_words"), Some(Value::Null))) {
-        return Ok(Value::Null);
+/// Whether there are any, or None where they cannot be read now, which is not to have none.
+pub(super) fn held(row: &Value) -> Option<bool> {
+    let Value::Object(row) = row else {
+        return Some(false);
+    };
+    match row.get("once_words") {
+        Some(Value::Null) => None,
+        found => Some(matches!(found, Some(Value::Bool(true)))),
     }
-    let found = pyval::get(row, "once_words")?;
-    Ok(Value::Bool(matches!(found, Value::Bool(true))))
 }
 
 /// Adding or changing them, and taking them off; neither while they cannot be read.
@@ -20,10 +21,10 @@ pub(super) fn entries(
     key: &Value,
     thread: &Value,
     waiting: bool,
-) -> Py<Vec<Value>> {
-    let held = held(task)?;
-    let unread = matches!(held, Value::Null);
-    let worded = matches!(held, Value::Bool(true));
+) -> Vec<Value> {
+    let held = held(task);
+    let unread = held.is_none();
+    let worded = held == Some(true);
     let label = if unread {
         format!(
             "{} · {}",
@@ -53,7 +54,7 @@ pub(super) fn entries(
             Value::Null,
         ));
     }
-    Ok(found)
+    found
 }
 
 #[cfg(test)]
@@ -67,7 +68,6 @@ mod tests {
         let menu = |held: &str| {
             let row = from_str(&format!("{{{held}}}")).unwrap();
             entries(&row, &Map::new(), &ids, &ids, true)
-                .unwrap()
                 .iter()
                 .map(|item| {
                     let Value::Object(item) = item else { panic!() };

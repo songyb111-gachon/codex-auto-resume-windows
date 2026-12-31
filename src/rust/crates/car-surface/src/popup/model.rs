@@ -406,7 +406,11 @@ pub fn task_item(
         "postponed",
         Value::Bool(pyval::greater(postponed, now)?),
     );
-    put(&mut item, "once_words", once::held(row)?);
+    put(
+        &mut item,
+        "once_words",
+        once::held(row).map_or(Value::Null, Value::Bool),
+    );
     Ok(item)
 }
 
@@ -490,7 +494,7 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
             Value::Null,
         ),
     ];
-    writing.extend(once::entries(task, strings, &key, &thread, waiting)?);
+    writing.extend(once::entries(task, strings, &key, &thread, waiting));
     let mut tiers = vec![entry(
         say(
             strings,
