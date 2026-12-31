@@ -118,14 +118,18 @@ impl Control {
         } else {
             "cancelled"
         };
-        let answer = object(vec![
+        let mut answer = vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", found.field("thread_id").clone()),
             ("state", found.field("state").clone()),
             ("changed", get(&result, "changed").clone()),
             ("effects", effects),
             ("message", Value::from(message)),
-        ]);
-        Ok((answer, withdrawing))
+        ];
+        // Told only where it is so, as the answer for every recovery does.
+        if withdrawing {
+            answer.push(("withdrawing", true.into()));
+        }
+        Ok((object(answer), withdrawing))
     }
 }

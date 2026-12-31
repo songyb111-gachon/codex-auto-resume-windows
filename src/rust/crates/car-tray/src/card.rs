@@ -56,7 +56,7 @@ fn accepted(reply: &Value) -> bool {
     flag(reply, "ok")
         && matches!(
             text(reply, "result"),
-            "cancelled" | "already_finished" | "stopped" | "ignored"
+            "cancelled" | "withdrawing" | "already_finished" | "stopped" | "ignored"
         )
 }
 

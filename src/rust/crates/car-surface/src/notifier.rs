@@ -852,20 +852,21 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
         }
     };
     let thread_id = py::get_or_empty(&result, "thread_id")?.clone();
-    let changed = if pyval::truthy(&result) {
-        match &result {
-            Value::Object(map) => map.get("changed").cloned().unwrap_or(Value::Bool(true)),
-            _ => return Err("AttributeError"),
-        }
-    } else {
-        Value::Bool(true)
+    let unchanged = match &result {
+        Value::Object(map) => matches!(map.get("changed"), Some(Value::Bool(false))),
+        found if pyval::truthy(found) => return Err("AttributeError"),
+        _ => false,
     };
-    if matches!(changed, Value::Bool(false)) {
+    if unchanged {
+        let (word, why) = match pyval::get(&result, "withdrawing") {
+            Ok(Value::Bool(true)) => ("withdrawing", "it is still being taken back"),
+            _ => ("already_finished", "it had already finished"),
+        };
+        let thread = display_value(&thread_id);
         say(&format!(
-            "thread {}: a notification card's cancel changed nothing; it had already finished",
-            display_value(&thread_id)
+            "thread {thread}: a notification card's cancel changed nothing; {why}"
         ));
-        return Ok("already_finished".into());
+        return Ok(word.into());
     }
     let requested = cancel_requested(pyval::get(&result, "effects").ok());
     let outcome = if requested {
