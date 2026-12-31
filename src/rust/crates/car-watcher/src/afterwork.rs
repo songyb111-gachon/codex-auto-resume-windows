@@ -222,6 +222,13 @@ impl AfterWork {
         }
     }
 
+    /// `elapsed`: the seconds since Windows started, which no change of the clock moves. Another clock than this PC's needs
+    /// its own.
+    pub fn elapsed_by(mut self, elapsed: Box<dyn Fn() -> Option<f64>>) -> AfterWork {
+        self.elapsed = elapsed;
+        self
+    }
+
     pub fn counting(&self) -> bool {
         self.countdown.is_some()
     }
