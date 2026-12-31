@@ -16,7 +16,7 @@ use car_ui::{
     tree::{Change, NodeId as Id},
 };
 use car_window::{
-    display::{items, text},
+    display::{items, object, text},
     page::{Effect, Key, Label, View},
 };
 use std::collections::HashMap;
@@ -231,6 +231,23 @@ fn values(o: &Map) -> Vec<i32> {
     values
 }
 impl Features {
+    /// What a person typed into a field of the page and has not sent, added or saved. A name and a word that only go with a
+    /// report are none: they stay in their fields for as long as the page is there.
+    pub fn unsent_words(&self) -> bool {
+        let saved = |key: &str| {
+            let card = self.c.cards.get("advanced-wordings");
+            card.and_then(|m| object(m, "wordings"))
+                .and_then(|m| text(m, key))
+                .unwrap_or_default()
+        };
+        self.fields.edits.iter().any(|(&key, e)| {
+            !key.starts_with("report.")
+                && match key.starts_with("wrap_custom_") {
+                    true => !e.value().lines().eq(saved(key).lines()),
+                    false => !e.value().trim().is_empty(),
+                }
+        })
+    }
     pub fn limits(&self, v: &mut View<'_>, p: Id) {
         let c = &self.c;
         let most = c.max_hourly();

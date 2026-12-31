@@ -98,9 +98,14 @@ impl Chat {
             None
         };
     }
+    /// A message is on its way, or what became of it is not read yet. A second one would be refused.
+    pub(crate) fn under_way(&self) -> bool {
+        self.owed || self.view.as_ref().and_then(saying).is_some()
+    }
     pub fn ready(&self) -> bool {
         armed(&self.warm.c)
             && self.pending.is_none()
+            && !self.under_way()
             && self.thread.is_some()
             && self.view.is_some()
             && !self.warm.fields.value("chat.words").trim().is_empty()
@@ -190,8 +195,7 @@ impl Chat {
                 self.warm.refresh(out)
             }
         }
-        if !d.busy.waiting()
-            && due(d.now, self.next, 2.)
+        if due(d.now, self.next, 2.)
             && (self.owed
                 || self.missed && d.page == "chat"
                 || self

@@ -60,7 +60,7 @@ fn hidden_chat_polls_only_until_the_sending_notice_ends() {
     d.page = "pending".into();
     p.update_saying();
     p.hidden();
-    assert!(p.working());
+    assert!(p.follows());
     d.now += 3.;
     assert!(
         calls(send(&mut p, &d, Message::Tick))
@@ -75,7 +75,7 @@ fn hidden_chat_polls_only_until_the_sending_notice_ends() {
             r#"{"done":true,"words_limit":200,"messages":[]}"#,
         ),
     );
-    assert!(!p.working());
+    assert!(!p.follows());
     assert!(p.shared.borrow().saying.is_none());
 }
 
@@ -106,7 +106,7 @@ fn a_hidden_chat_that_cannot_be_read_asks_no_more() {
     send(&mut p, &d, unread());
     d.page = "pending".into();
     p.hidden();
-    assert!(!p.working());
+    assert!(!p.follows());
     d.now += 3.;
     assert_eq!(reads(calls(send(&mut p, &d, Message::Tick))), 0);
 }

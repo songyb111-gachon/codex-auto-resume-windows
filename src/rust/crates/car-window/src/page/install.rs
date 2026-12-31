@@ -137,6 +137,10 @@ impl Book {
         self.pages.values().any(|p| p.dirty())
     }
 
+    pub(crate) fn unsent(&self) -> bool {
+        self.pages.values().any(|p| p.unsent())
+    }
+
     // An editor can submit beside other calls. Its preview reads never delay Close.
     pub(crate) fn writing_draft(&self) -> bool {
         self.saving()

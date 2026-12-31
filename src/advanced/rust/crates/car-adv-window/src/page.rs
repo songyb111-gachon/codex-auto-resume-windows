@@ -460,6 +460,9 @@ impl Page for Features {
             .as_ref()
             .is_some_and(crate::editor::Editor::dirty)
     }
+    fn unsent(&self) -> bool {
+        self.unsent_words()
+    }
     fn draft_tab(&self) -> Option<(Key, String)> {
         Some(("advanced", self.c.w("nav")))
     }

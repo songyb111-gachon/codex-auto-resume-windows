@@ -188,7 +188,15 @@ pub trait Page {
     fn working(&self) -> bool {
         false
     }
+    /// It waits for something it reads by itself: hidden it still receives Tick, and nothing else is held.
+    fn follows(&self) -> bool {
+        false
+    }
     fn dirty(&self) -> bool {
+        false
+    }
+    /// Words typed and not sent or added yet. They hold back a window that would replace this one, never a person's own close.
+    fn unsent(&self) -> bool {
         false
     }
     /// A draft in an extension belongs to the tab that hosts it.
@@ -552,7 +560,7 @@ impl Book {
                 .filter_map(|(&k, p)| {
                     (Some(k) != self.current
                         && self.extension.is_none_or(|(e, _)| e != k)
-                        && (p.working() || self.edition.tick(k)))
+                        && (p.working() || p.follows() || self.edition.tick(k)))
                     .then_some(k)
                 })
                 .collect();

@@ -460,6 +460,8 @@ impl Book {
 
 #[cfg(test)]
 mod closing;
+#[cfg(test)]
+mod unsent;
 
 #[test]
 fn a_failed_detached_build_is_logged_once_and_does_not_hold_later_pages() {

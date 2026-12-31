@@ -31,6 +31,7 @@ fn result(s: &str) -> Update {
 }
 fn chatting() -> (crate::chat::Chat, Advanced, Data) {
     let mut p = chat();
+    p.view.as_mut().unwrap().shift_remove("messages");
     p.warm.fields.edits.clear();
     let plug = Advanced::default();
     plug.lists.shared.borrow_mut().c.list = p.warm.c.list.clone();

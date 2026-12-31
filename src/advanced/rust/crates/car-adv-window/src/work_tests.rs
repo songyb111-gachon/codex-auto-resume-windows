@@ -406,6 +406,7 @@ fn chat() -> crate::chat::Chat {
 #[test]
 fn chat_waits_for_consent_and_rejects_an_old_consent() {
     let mut p = chat();
+    p.view.as_mut().unwrap().shift_remove("messages");
     let d = Data::default();
     let press = Message::Press("chat.send");
     assert!(matches!(
@@ -667,6 +668,7 @@ pub(crate) fn key(code: u16) -> car_platform::ui::window::Key {
 mod behavior;
 mod clearing;
 mod controls;
+mod holds;
 mod late;
 mod opening;
 mod slot;
