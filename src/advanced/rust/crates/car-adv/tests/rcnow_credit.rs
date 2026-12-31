@@ -1,12 +1,11 @@
-//! Seat rcnow (v0.6.27 beta.2; the maintainer's Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도", DECISIONS.md "The
-//! narrowed-capability questions asked again"): reset_credit's automatic spend is TRIED on a Codex where MR neither passed
-//! nor failed. Per engine three states (`localproof`'s `Gate::Tried`): UNTRIED (nothing recorded) - a due rule spends on
-//! its own exactly as on a PROVEN engine, the attempt begun in the evidence before the consume, the answer verified by the
-//! same read a person's click gets (one detailed reading, a second 30 s later where only the window lags); PROVEN (the
-//! last spend verified) - later due rules spend on their own; NARROWED (a contradiction or an unknown since) - Ask first,
-//! until a verified spend (a person's Use now) opens it again. RT1-RT11 below, one test each.
+//! v0.6.27 beta.2: reset_credit's automatic spend is TRIED on a Codex where MR neither passed nor failed. Per engine
+//! three states (`localproof`'s `Gate::Tried`): UNTRIED (nothing recorded) - a due rule spends on its own exactly as on
+//! a PROVEN engine, the attempt begun in the evidence before the consume, the answer verified by the same read a
+//! person's click gets (one detailed reading, a second 30 s later where only the window lags); PROVEN (the last spend
+//! verified) - later due rules spend on their own; NARROWED (a contradiction or an unknown since) - Ask first, until a
+//! verified spend (a person's Use now) opens it again. RT1-RT11 below, one test each.
 //!
-//! The world is the advusage probe's scripted one (nt-b's `narrowtry_credit` harness) over scratch homes under %TEMP%;
+//! The world is the advusage probe's scripted one (`narrowtry_credit`'s harness) over scratch homes under %TEMP%;
 //! nothing is started, no real Codex is asked, no credit is spent.
 //!
 //! Run: `cargo test --locked -p car-adv --test rcnow_credit` (in src/advanced/rust).
@@ -445,7 +444,7 @@ fn rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on() {
     );
 }
 
-/// Seat gate1fix: the watcher reaches a credit's code only through its tick (P8), and once the due rule has spent no rule
+/// The watcher reaches a credit's code only through its tick (P8), and once the due rule has spent no rule
 /// of this capability waits any more - so while a second reading is owed the tick still hands an errand from its due
 /// time on (before it, DEFER as ever), or the check 30 s on never reads the lagging window and the try stays in flight.
 #[test]
@@ -759,7 +758,7 @@ fn rt11_a_pending_attempt_blocks_every_other_automatic_spend() {
     }
 }
 
-/// b2fix (beta.2 review): a window that lags is read once more at a later check, never by holding up this one - the
+/// A window that lags is read once more at a later check, never by holding up this one - the
 /// errand runs inside the engine's check, and a 30 s wait there stalled the watcher's whole check. Until the second
 /// reading the attempt stays in flight (begun before the consume; a restart in between ends it unknown, RT4).
 #[test]

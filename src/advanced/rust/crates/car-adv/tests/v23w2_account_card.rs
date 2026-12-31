@@ -1,10 +1,10 @@
-//! Seat v23w2 (v0.6.27-beta.6 live acceptance V26, note 4): with account_switch's card on screen the Dashboard's bridge
-//! started a short codex.exe about every 5 s - the Advanced page reads the open card again with every read of the
-//! window's, and every card read asked Codex through an App Server of its own. Now the card shows the last read Codex
-//! answered again while what the account comes from is the same (`World::account_stamp`: the Codex home and the stamps
-//! of its sign-in file and config) and it is younger than `account::READ_KEPT_FOR`; anything else asks Codex, as each read
-//! did before. The harness is seat d15e's (`d15_account.rs`), copied whole so its private helpers serve; the cards'
-//! world is scripted and counts its reads. Scratch homes under %TEMP%; no Codex is asked.
+//! With account_switch's card on screen the Dashboard's bridge started a short codex.exe about every 5 s - the Advanced
+//! page reads the open card again with every read of the window's, and every card read asked Codex through an App
+//! Server of its own. Now the card shows the last read Codex answered again while what the account comes from is the
+//! same (`World::account_stamp`: the Codex home and the stamps of its sign-in file and config) and it is younger than
+//! `account::READ_KEPT_FOR`; anything else asks Codex, as each read did before. The harness is `d15_account.rs`'s,
+//! copied whole so its private helpers serve; the cards' world is scripted and counts its reads. Scratch homes under
+//! %TEMP%; no Codex is asked.
 //!
 //! Run: `cargo test --locked -p car-adv --test v23w2_account_card` (in src/advanced/rust).
 

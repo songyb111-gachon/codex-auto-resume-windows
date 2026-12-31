@@ -1,8 +1,8 @@
-//! Seat auditbugs (REVRACE-FINDINGS, inherited 2; v0.6.26 `engine/wake.py` `_loop`): the wake timer's watch is one
-//! thread at a time, held by `watching`. A look whose cancel of the timer raised (Windows refused `CancelWaitableTimer`)
-//! ended the watch's thread with `watching` still set - v0.6.26's `_loop` has no `finally` - so no watch was started again
-//! until the watcher restarted, and a wake set after that was never taken back when the capability was turned off or the
-//! watcher stopped ticking: the PC woke for nothing. (A panic there lets go of the watch since seat d15a; a raise did not.)
+//! As v0.6.26's `engine/wake.py` `_loop`: the wake timer's watch is one thread at a time, held by `watching`. A look
+//! whose cancel of the timer raised (Windows refused `CancelWaitableTimer`) ended the watch's thread with `watching`
+//! still set - v0.6.26's `_loop` has no `finally` - so no watch was started again until the watcher restarted, and a
+//! wake set after that was never taken back when the capability was turned off or the watcher stopped ticking: the PC
+//! woke for nothing. (A panic there lets go of the watch; a raise did not.)
 //!
 //! The case runs the watch's thread as the product does, on a thread of its own, joined - no wait is timed.
 

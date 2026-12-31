@@ -1,5 +1,5 @@
-//! v0.6.29 (bug hunt ADVE-10 and its review): how an automatic account switch ends - counted before the app is closed, put
-//! back whatever became of the waits, and not counted where nothing was closed.
+//! v0.6.29: how an automatic account switch ends - counted before the app is closed, put back whatever became of the
+//! waits, and not counted where nothing was closed.
 //!
 //! The real look and the real swap over a scratch home: a stand-in seal, restart, account read and process list. No
 //! account, sign-in, process or app of this PC is asked.
