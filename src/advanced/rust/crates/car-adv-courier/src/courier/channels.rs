@@ -377,6 +377,9 @@ pub enum Raised {
     Send(Failure),
 }
 
+/// How many notices one pass sent.
+pub type Drained = Result<i64, Raised>;
+
 impl From<crate::state::Error> for Raised {
     fn from(error: crate::state::Error) -> Raised {
         Raised::State(error)
@@ -405,7 +408,7 @@ pub fn drain(
     secrets: &Secrets<'_>,
     seams: &Seams<'_>,
     now: Option<f64>,
-) -> Result<i64, Raised> {
+) -> Drained {
     drain_while(runtime, secrets, seams, now, &|| true)
 }
 
@@ -417,7 +420,25 @@ pub fn drain_while(
     seams: &Seams<'_>,
     now: Option<f64>,
     go_on: &dyn Fn() -> bool,
-) -> Result<i64, Raised> {
+) -> Drained {
+    let state = runtime.state();
+    // what a service took and an earlier pass could not write down, before anything here counts or drops a row
+    let _ = outbox::write_taken(state);
+    let done = pass(runtime, secrets, seams, now, go_on);
+    // the last chance before this process ends: the next one knows only what is written
+    let written = outbox::write_taken(state);
+    let sent = done?;
+    written?;
+    Ok(sent)
+}
+
+fn pass(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &Seams<'_>,
+    now: Option<f64>,
+    go_on: &dyn Fn() -> bool,
+) -> Drained {
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
     // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
@@ -463,7 +484,9 @@ pub fn drain_while(
     };
     // counted once and from here on: the state keeps so many rows, and forgets sent ones before waiting ones
     let already = outbox::sent_lately(state, now)?;
-    let mut refusing: Vec<String> = Vec::new();
+    // the channels no more is sent on in this pass: refused too often, or not to be read now
+    let mut held: Vec<String> = Vec::new();
+    let mut unread = None;
     let mut sent = 0;
     for row in outbox::due(state, now)? {
         if !on() || !go_on() || already + sent >= outbox::HOURLY {
@@ -476,7 +499,13 @@ pub fn drain_while(
             drop_row(runtime, &row, &channel, now)?;
             continue;
         }
-        if refusing.contains(&channel) {
+        // the requests before it can have taken it past its last day
+        let at = moment();
+        if outbox::too_old(&row, at) {
+            drop_row(runtime, &row, &channel, at)?;
+            continue;
+        }
+        if held.contains(&channel) {
             continue;
         }
         let Some(tries) = outbox::try_now(state, &item)? else {
@@ -511,22 +540,27 @@ pub fn drain_while(
                 {
                     // tried again where another option was saved meanwhile; refused or not, it is sent no more now
                     let _ = (0..3).any(|_| switch_off(runtime, &channel).is_ok());
-                    refusing.push(channel);
+                    held.push(channel);
                 }
                 continue;
             }
-            Err(other) => {
-                if other == Failure::from(Cause::Secret) {
-                    outbox::untried(state, &item, sql::get(&row, "tries"))?;
-                }
-                return Err(other.into());
+            Err(other) if other == Failure::from(Cause::Secret) => {
+                // only this channel's own waits: its try is given back, and the pass says so at its end
+                outbox::untried(state, &item, sql::get(&row, "tries"))?;
+                held.push(channel);
+                unread.get_or_insert(other);
+                continue;
             }
+            Err(other) => return Err(other.into()),
         }
-        outbox::tried(state, &item, tries, true, at)?;
-        counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
+        outbox::took(state, &row, at);
         sent += 1;
+        counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
     }
-    Ok(sent)
+    match unread {
+        Some(failure) => Err(failure.into()),
+        None => Ok(sent),
+    }
 }
 
 /// A channel that refused too often today turned off.

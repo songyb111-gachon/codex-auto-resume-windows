@@ -9,6 +9,7 @@ pub mod http;
 pub mod idna;
 pub mod keep;
 pub mod launch;
+pub mod mailbox;
 pub mod main;
 mod nameprep_gen;
 pub mod outbox;

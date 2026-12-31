@@ -8,6 +8,9 @@
 //! seconds from when the notice was raised; dropped after the last, or at [`MAX_AGE`]. A notice raised before push_notices was
 //! last turned on is dropped unsent at the next pass ([`stale`]).
 
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use car_machine::json::Value;
 
 use crate::state::py;
@@ -138,6 +141,11 @@ fn at_of(row: &Row) -> f64 {
     py::as_f64(sql::get(row, "at")).unwrap_or(f64::NAN)
 }
 
+/// Whether `row` was raised so long before `now` that it is not sent any more.
+pub fn too_old(row: &Row, now: f64) -> bool {
+    now - at_of(row) >= MAX_AGE
+}
+
 fn tries_of(row: &Row) -> i64 {
     py::small(sql::get(row, "tries")).unwrap_or(0)
 }
@@ -162,21 +170,27 @@ pub fn due(state: &AdvancedState, now: f64) -> Result<Vec<Row>> {
         .into_iter()
         .filter(|row| {
             let (at, tries) = (at_of(row), tries_of(row));
-            tries < TRIES && now - at < MAX_AGE && now >= at + after(tries)
+            tries < TRIES && !too_old(row, now) && now >= at + after(tries) && !is_taken(state, row)
         })
         .collect())
 }
 
-/// How many notices went in the hour up to `now`, every channel's together.
+/// How many notices went in the hour up to `now`, every channel's together, the ones [`took`] could not write among
+/// them.
 pub fn sent_lately(state: &AdvancedState, now: f64) -> Result<i64> {
-    state.read(|connection| match connection {
+    let unwritten = taken()
+        .iter()
+        .filter(|each| each.path == state.path && each.at > now - 3600.0)
+        .count();
+    let written = state.read(|connection| match connection {
         None => Ok(0),
         Some(connection) => sql::number(
             connection,
             "SELECT count(*) FROM outbox WHERE state = ? AND finished_at > ?",
             &[string(OutboxState::Sent.as_str()), float(now - 3600.0)],
         ),
-    })
+    })?;
+    Ok(written + unwritten as i64)
 }
 
 /// `waiting(state, now)`: whether a row waits whose try is due - while the hour leaves room for one - or one has grown
@@ -190,7 +204,7 @@ pub fn waiting(state: &AdvancedState, now: f64) -> Result<bool> {
             &[waiting_word()],
         ),
     })?;
-    let old = |row: &Row| now - at_of(row) >= MAX_AGE;
+    let old = |row: &Row| too_old(row, now);
     let due = |row: &Row| now >= at_of(row) + after(tries_of(row).min(TRIES - 1));
     Ok(rows.iter().any(old) || rows.iter().any(due) && sent_lately(state, now)? < HOURLY)
 }
@@ -254,6 +268,66 @@ pub fn tried(
         )?;
         Ok(word)
     })
+}
+
+/// A row a service took at `at` whose success the state has not written down: the file it stands in, and its [`mark`].
+struct Taken {
+    path: PathBuf,
+    mark: (i64, f64),
+    at: f64,
+}
+
+/// Every such row of this process: never sent again, counted in its hour, and written as soon as the state takes it.
+static TAKEN: Mutex<Vec<Taken>> = Mutex::new(Vec::new());
+/// How often one success is tried to be written at a time, and the milliseconds between two tries.
+const WRITES: usize = 3;
+const WRITE_AGAIN: u64 = 200;
+
+fn taken() -> MutexGuard<'static, Vec<Taken>> {
+    TAKEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A row's number, always a whole one, and when it was raised: a new file's row of the same number is another.
+fn mark(row: &Row) -> (i64, f64) {
+    let item = py::small(sql::get(row, "item_id"));
+    (item.unwrap_or(0), at_of(row))
+}
+
+fn is_taken(state: &AdvancedState, row: &Row) -> bool {
+    taken()
+        .iter()
+        .any(|each| each.path == state.path && each.mark == mark(row))
+}
+
+/// A service took `row` at `now`: written down, or remembered until [`write_taken`] can.
+pub fn took(state: &AdvancedState, row: &Row, now: f64) {
+    taken().push(Taken {
+        path: state.path.clone(),
+        mark: mark(row),
+        at: now,
+    });
+    let _ = write_taken(state);
+}
+
+/// Every success of this state's not written yet, written now; the error where one still is not.
+pub fn write_taken(state: &AdvancedState) -> Result<()> {
+    let ours: Vec<(i64, f64)> = taken()
+        .iter()
+        .filter(|each| each.path == state.path)
+        .map(|each| (each.mark.0, each.at))
+        .collect();
+    for (item, at) in ours {
+        let mut left = WRITES;
+        while let Err(error) = tried(state, &int(item), TRIES, true, at) {
+            left -= 1;
+            if left == 0 {
+                return Err(error);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(WRITE_AGAIN));
+        }
+        taken().retain(|each| each.path != state.path || each.mark.0 != item);
+    }
+    Ok(())
 }
 
 /// `settle(state, item_id, sent, now)`: a try counted and what it came to in one, as the reference counts it after the

@@ -394,6 +394,10 @@ fn handle(
                 return None;
             }
             body = taken;
+            // a body can take its whole deadline to come: what was turned off meanwhile is not done
+            if !service.actions_on() {
+                return done(refuse(403, "not_on", Vec::new()));
+            }
         }
     }
     let answered = (|| -> Result<Answer, Failed> {
@@ -434,7 +438,9 @@ fn cancel(service: &Service, path: &str, body: &[u8]) -> Result<Answer, Failed> 
     let alias = Value::from(format!("task {number}"));
     match remote_layer::cancel(service.layer.as_ref(), &alias, &listed) {
         Ok(found) => {
-            service.counted(API_ACTIONS, "cancelled")?;
+            if remote_layer::changed(&found) {
+                service.counted(API_ACTIONS, "cancelled")?;
+            }
             json_answer(&found)
         }
         Err(Failed::Stale) => {

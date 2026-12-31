@@ -174,8 +174,9 @@ impl crate::courier::main::World for SystemWorld {
                     offered: None,
                     ignored_at: None,
                     name: None,
-                    alone: false,
-                    cut: 0,
+                    mailbox: crate::courier::mailbox::Mailbox::new(
+                        crate::courier::telegram::UPDATES,
+                    ),
                 };
                 crate::courier::telegram::run(poller, &stop);
             },

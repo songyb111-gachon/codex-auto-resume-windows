@@ -24,6 +24,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+#[path = "bughunt_advs/late.rs"]
+mod late;
+
 const NOW: u64 = 1_800_000_000;
 
 #[derive(Debug)]
@@ -118,6 +121,8 @@ struct Vault {
     /// Changes still taken before one is refused (0: the next one), and whether every later one is refused too.
     refuse: Mutex<Option<(usize, bool)>>,
     fail_read: AtomicBool,
+    /// The one entry that cannot be read, where only one cannot.
+    unread: Mutex<Option<&'static str>>,
     /// Changes still made before the process ends (a panic): None, it goes on.
     dies: Mutex<Option<usize>>,
     /// Run once, right after the entry of this name was written.
@@ -154,7 +159,10 @@ impl Vault {
 }
 impl Backend for Vault {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
-        if self.fail_read.load(Ordering::Relaxed) {
+        let unread = *self.unread.lock().unwrap();
+        if self.fail_read.load(Ordering::Relaxed)
+            || unread.is_some_and(|name| target.ends_with(name))
+        {
             return Err(CredError("unavailable"));
         }
         Ok(self.values.lock().unwrap().get(target).cloned())
@@ -365,8 +373,9 @@ fn resident(
         offered: None,
         ignored_at: None,
         name: None,
-        alone: false,
-        cut: 0,
+        mailbox: car_adv_courier::courier::mailbox::Mailbox::new(
+            car_adv_courier::courier::telegram::UPDATES,
+        ),
     }
 }
 
@@ -589,7 +598,7 @@ fn a_run_of_a_strangers_long_messages_does_not_hold_the_paired_chats_command() {
             assert!(waited <= 20.0, "{units}: {waited} seconds and not read yet");
         }
         assert_eq!(poller.once(None).unwrap(), 0.0, "nothing is left to read");
-        assert_eq!(poller.cut, 0);
+        assert_eq!(poller.mailbox.cut, 0);
     }
 }
 
@@ -1357,7 +1366,8 @@ fn only_the_status_says_whether_a_post_was_taken() {
 }
 
 /// ADVS-15 one step later: a courier that ended during the last try leaves no row that waits for a fourth, or for seven
-/// days; a try whose outcome alone cannot be written is still one of the three.
+/// days; a try whose outcome alone cannot be written is still one of the three. (One a service took is not tried
+/// again at all: `late`.)
 #[test]
 fn a_try_is_counted_before_it_is_made() {
     let home = Home::new("counted");
@@ -1367,7 +1377,10 @@ fn a_try_is_counted_before_it_is_made() {
     let posts = AtomicU64::new(0);
     let service = Service(|_: &http::Request| {
         posts.fetch_add(1, Ordering::Relaxed);
-        accepted("")
+        http::Answer {
+            status: Some(500),
+            ..accepted("")
+        }
     });
     let sql = |text: &str| {
         let connection = rusqlite::Connection::open(&home.0.path).unwrap();
