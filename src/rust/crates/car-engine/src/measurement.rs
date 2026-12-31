@@ -1,4 +1,4 @@
-//! A measurement's one send, handed on as every send is (STANDARDS A1, seat a1b17): the advanced edition's m2b-try asks the
+//! A measurement's one send, handed on as every send is (STANDARDS A1): the advanced edition's m2b-try asks the
 //! plug for its sender and hands the words to the channel it names here, beside `dispatch` (dispatch.rs) and
 //! `dispatch_record` (plugrecords.rs), the engine's other dispatch entries.
 
@@ -24,7 +24,7 @@ impl LaunchGuard for MeasurementGuard {
 }
 
 impl Engine {
-    /// A measurement's one send (A1, seat a1b17): the advanced edition's m2b-try tries the Goal channel on a throwaway
+    /// A measurement's one send (A1): the advanced edition's m2b-try tries the Goal channel on a throwaway
     /// conversation the person named, outside the watcher's records (v0.6.27 beta, GOAL-FALLBACK). It is handed on here
     /// as every send is: `plug` is asked once for its sender (P5) for `record`, and the words go to the channel it names
     /// through the same hand-over as a record's ([`guarded_send`](crate::plugrecords)), under a guard that refuses

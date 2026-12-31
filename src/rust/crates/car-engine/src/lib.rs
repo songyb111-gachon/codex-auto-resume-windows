@@ -207,9 +207,9 @@ pub struct Engine {
     pub options: Options,
     /// v0.6.26: whether this tick's detection could read Codex's history (None: it did not try).
     pub detection_failed: Option<bool>,
-    /// v0.6.26 (review V6): what each record the plug handed over this tick waits for, by conversation.
+    /// v0.6.26: what each record the plug handed over this tick waits for, by conversation.
     pub handed_waits: Map,
-    /// A test seam (S4.2's scenario proxy, seat proxy5j2; the product sets none): `presend_problem` as a test replaced
+    /// A test seam (the scenario proxy; the product sets none): `presend_problem` as a test replaced
     /// it on the engine (`engine.presend_problem = lambda claim: ...`), asked in car-engine's own last look's place at
     /// the two sends that make it (dispatch's and the route's).
     pub presend_problem_replaced: Option<PresendProblem>,
@@ -229,7 +229,7 @@ pub struct Engine {
     pub(crate) left_out: leftout::LeftOut,
     pub(crate) passed_known: py::Kept,
     pub(crate) seen_failed: Option<Value>,
-    /// A test seam (S4.2's scenario proxy, seat proxy5f2; the product sets none): the reference's private
+    /// A test seam (the scenario proxy; the product sets none): the reference's private
     /// `_record_problem(record, app)` as a test replaced it on the engine (`engine._record_problem = broken`),
     /// asked in car-engine's own last look's place before the one send of a record of the plug's.
     pub record_problem_replaced: Option<RecordProblem>,
@@ -237,7 +237,7 @@ pub struct Engine {
     pub(crate) off_told: bool,
     pub(crate) passed_since: Option<f64>,
     pub(crate) unadmitted: HashMap<String, f64>,
-    /// v0.6.27 beta (seat nu-a, NU6): the failures with an unknown error tag already looked at and not corroborated
+    /// v0.6.27 beta: the failures with an unknown error tag already looked at and not corroborated
     /// as a usage limit - each looked at once, so neither its rollout nor the live usage is read again for it.
     pub(crate) uncorroborated: HashSet<String>,
     /// Failures the store answered it knows under another identity: asked once a run, never at every tick.
@@ -326,7 +326,7 @@ impl Engine {
         let watching_since = clock();
         let mut options = Options::default();
         options.apply(&given.options);
-        // D15: a panic inside a seam is the exception the reference meets at that call (caught.rs).
+        // A panic inside a seam is the exception the reference meets at that call (caught.rs).
         Engine {
             store: Box::new(caught::Caught(store)),
             source: Box::new(caught::Caught(source)),
@@ -614,7 +614,7 @@ impl Engine {
 
     /// `_errand(errand)` (P8, v0.6.14): run once, last in the tick, handed a way to ask for the store's errand guards
     /// (`store.errand_guard(held=self.errand_held)`), each of which also asks what the engine knows and the store does
-    /// not (`errand_held`). One that raises - or panics (D15) - is logged from the fixed table and costs itself alone.
+    /// not (`errand_held`). One that raises - or panics - is logged from the fixed table and costs itself alone.
     fn errand(&mut self, errand: Box<dyn car_policy::plug::Errand>, now: f64) {
         let ran = {
             let engine = &*self;

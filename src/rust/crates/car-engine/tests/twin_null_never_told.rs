@@ -1,9 +1,8 @@
-//! Rust twin of what seat amend dropped from tests/test_plug_points.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): MovedTests `test_null_is_never_told` patches
-//! `Guarded.moved` to see which plug is told a move, and car-engine's NULL Guarded never asks the Python side (seat
-//! coreharness round 3: no honest forward). Held here on car-engine's own source and car-policy's Guarded: P14 is told
-//! from one place, `Engine::moved` (announce.rs), and only where the plug is not NULL and the state really changes;
-//! every other move the engine writes goes through it; and the NULL Guarded is NULL.
+//! Rust twin of what was dropped from tests/test_plug_points.py on the Rust core (tests/tag_amendments.json class W-d,
+//! 2026-12-01): MovedTests `test_null_is_never_told` patches `Guarded.moved` to see which plug is told a move, and
+//! car-engine's NULL Guarded never asks the Python side. Held here on car-engine's own source and car-policy's Guarded:
+//! P14 is told from one place, `Engine::moved` (announce.rs), and only where the plug is not NULL and the state really
+//! changes; every other move the engine writes goes through it; and the NULL Guarded is NULL.
 
 use car_policy::plug::Guarded;
 

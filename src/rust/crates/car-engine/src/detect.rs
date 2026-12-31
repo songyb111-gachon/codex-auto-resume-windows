@@ -177,12 +177,12 @@ impl Engine {
         let asking = self.plug.wants(Point::Admission)
             && !self.observing_now(&settings)
             && !self.managed.disable_auto_resume;
-        // Seat nufix (REVIEW-nu NUR-2): no live usage reading - in the product an app-server start - where v0.6.26 reads
-        // none: Observe only, the usage-limit category switched off, the administrator's disable.
+        // No live usage reading - in the product an app-server start - where v0.6.26 reads none: Observe only, the
+        // usage-limit category switched off, the administrator's disable.
         let quiet = self.observing_now(&settings)
             || !self.recovers(USAGE_LIMIT)
             || self.managed.disable_auto_resume;
-        // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
+        // Shapes as v0.6.26 asks them (while the plug wants P17), and for the corroboration where it can be made.
         let shapes = asking || corroborates;
         use crate::seam::History;
         let mut found = match self
@@ -216,8 +216,8 @@ impl Engine {
                 && let Some((found, corroborated)) =
                     self.corroborated(turn.as_ref(), &shape, quiet)?
             {
-                // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
-                // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
+                // A failure registered here is never also told as passed over - the history still calls its turn
+                // unknown (`say_passed_over`), as a usage limit Codex named is not.
                 let turn = turn_key(get(found.as_ref().to_row(), "turn_id"));
                 self.passed_known.keep(&turn, SKIPS_KEPT);
                 (record, hint) = (Some(found), Some(corroborated));
@@ -258,16 +258,15 @@ impl Engine {
         Ok(())
     }
 
-    /// v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions" Q6): a failure with
-    /// an error tag this version does not know (`failures::corroborable`), as the usage-limit record it is registered
-    /// as and its reset hint - where the usage at the failure's time shows a window spent: the rate-limit snapshot
-    /// Codex wrote before it (`snapshot_spent`), or - where that snapshot shows the codex window at 90 % or more and the
-    /// failure is under CORROBORATION_SECONDS old - the live usage reading (`reading_spent`, the 30 s reading
-    /// `usage()` keeps). None for everything else, which goes on exactly as in v0.6.26: a classified failure, an
-    /// untagged one, a conversation switched off, one already recorded, and one looked at before and not corroborated
-    /// (`uncorroborated`: each is looked at once). No message is read; the tag itself is never logged. Where `quiet`
-    /// (nothing would be sent: Observe only, the usage-limit category off, the administrator's disable - seat nufix,
-    /// REVIEW-nu NUR-2) the live usage is never read: the snapshot alone may still speak, as it starts nothing.
+    /// v0.6.27 beta: a failure with an error tag this version does not know (`failures::corroborable`), as the
+    /// usage-limit record it is registered as and its reset hint - where the usage at the failure's time shows a window
+    /// spent: the rate-limit snapshot Codex wrote before it (`snapshot_spent`), or - where that snapshot shows the
+    /// codex window at 90 % or more and the failure is under CORROBORATION_SECONDS old - the live usage reading
+    /// (`reading_spent`, the 30 s reading `usage()` keeps). None for everything else, which goes on exactly as in
+    /// v0.6.26: a classified failure, an untagged one, a conversation switched off, one already recorded, and one
+    /// looked at before and not corroborated (`uncorroborated`: each is looked at once). No message is read; the tag
+    /// itself is never logged. Where `quiet` (nothing would be sent: Observe only, the usage-limit category off, the
+    /// administrator's disable) the live usage is never read: the snapshot alone may still speak, as it starts nothing.
     fn corroborated(
         &mut self,
         failure: RecordRef<'_>,
@@ -616,8 +615,8 @@ impl Engine {
     }
 }
 
-/// Seat b2red: the kinds `collect` asks `latest_failures` for - the needs-you kinds that are on (v0.6.11), and `unknown`
-/// (NU6) only where the source can corroborate one; v0.6.26's `kinds` alone otherwise.
+/// The kinds `collect` asks `latest_failures` for - the needs-you kinds that are on (v0.6.11), and `unknown`
+/// only where the source can corroborate one; v0.6.26's `kinds` alone otherwise.
 fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str> {
     let mut wanted = kinds.to_vec();
     if corroborates && !wanted.contains(&UNKNOWN) {
