@@ -3026,6 +3026,9 @@ function stateAgain(kept, notice) {
     if (!panelState(payload) || made !== OWN_CALLS.made || callsOut() || kept()) return;
     var keep = keyboardAt();
     NOTICE = notice;
+    // What is stored is known again - but for a Save given up, which may still be carried out.
+    if (!SAVING) UNSURE = {};
+    SAVING = null;
     drawState(payload);
     keyboardBack(keep);
   }, function () {
@@ -3171,9 +3174,6 @@ function hostChanged(event) {
 // theme and language applied first, since it is what is true now, and the page drawn from it.
 function drawState(state) {
   DATA = state;
-  // What is stored is known again.
-  SAVING = null;
-  UNSURE = {};
   READ_AT = readAt(DATA, Date.now() / 1000);
   adopt(DATA.settings);
   render();
