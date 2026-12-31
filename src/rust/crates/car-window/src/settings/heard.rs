@@ -7,7 +7,8 @@ impl Settings {
             let news = self.status != Some(d.heard.status);
             if news || self.untold {
                 self.untold = false;
-                self.model.know(status);
+                let sent = self.saving.as_ref().is_some_and(|s| s.startup.is_some());
+                self.model.know(status, sent);
             }
             if news {
                 self.status = Some(d.heard.status);
