@@ -155,3 +155,20 @@ fn the_code_of_a_failure_is_found_in_the_part_it_is_in() {
     assert_eq!(code(A), Ok(Value::Null));
     assert_eq!(code(B), Ok(Value::Null));
 }
+
+fn numbered(number: usize) -> String {
+    format!("0a1b2c3d-0002-7000-8000-{number:012x}")
+}
+
+#[test]
+fn every_running_conversation_is_named_however_many_began_later() {
+    let home = Home::new("running");
+    for number in 0..60 {
+        let id = numbered(number);
+        let started = 1_788_627_900 - number as i64;
+        home.turn(&id, &id, "inProgress", None, started);
+    }
+    let found = home.turns().running(&Value::Null).unwrap();
+    assert_eq!(found.len(), 60);
+    assert_eq!(found[59], numbered(59));
+}

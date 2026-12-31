@@ -416,10 +416,10 @@ impl Turns {
     }
 
     /// `running(booted)`: the conversations whose latest turn is running now, one begun before Windows last started
-    /// left out.
+    /// left out. All of them: whose recovery is turned off is the caller's to say, and those take the place of no other.
     pub fn running(&self, booted: &Value) -> Read<Vec<String>> {
         let rows = self.read(|connection| {
-            sql::query(connection, RUNNING, &[Param::Int(RECENT_LIMIT)])
+            sql::query(connection, RUNNING, &[Param::Int(-1)])
                 .map_err(caught("the turn history cannot be read"))
         })?;
         let mut kept = Vec::new();
