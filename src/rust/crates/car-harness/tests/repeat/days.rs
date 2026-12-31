@@ -1683,7 +1683,7 @@ pub fn live(name: &str, days: usize, faults: bool, plug: &Plug) -> Lived {
         std::fs::write(file, line.repeat(room / line.len())).expect("a log");
     }
     let sizes: Sizes = Rc::default();
-    let events = Arc::new(Events::new());
+    let events = Arc::new(Events::for_host());
     events.tray_started(true);
     events.closed();
     events.attach_cards();

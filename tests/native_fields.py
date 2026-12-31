@@ -175,14 +175,16 @@ LOCAL = {
     ("app/preferences", "manifest"): {"version"},
     ("page/edition", "args"): {"text", "thread_id"},
     ("page/edition", "result"): {"thread_id", "words", "done"},
-    ("page/edition", "r"): {"done"},
+    ("page/edition", "r"): {"done", "refusal"},
+    # A test of its own beside the code.
+    ("data/heard", "shown"): {"app"},
 }
 
 # Only absent on the recorded inputs. Keep each exception tied to a
 # particular receiver, and fail if a new golden makes it unnecessary.
 ABSENT = {
     # Rows composed by the window and the edition.
-    "actions m row_kind", "actions/table m demo", "actions/table m row_key",
+    "actions r through", "actions m row_kind", "actions/table m demo", "actions/table m row_key",
     "history/model m row_kind", "pending/explain r row_said",
     # Live rescan results and their usage reading.
     "actions/notes c at", "actions/notes c read", "actions/notes c source",
@@ -200,6 +202,7 @@ ABSENT = {
 }
 EXTRA = {
     # Native extensions of Python's typed views.
+    "actions r through",
     "actions/table m demo", "actions/table m row_key", "history r demo",
     "history/model m demo", "history/model m row_kind", "pending m demo",
     "diagnostics/health check all_wait", "hero check all_wait",

@@ -673,7 +673,9 @@ class SetupStartTests(unittest.TestCase):
         # What it asks of the archive's core it asks itself, by a start no window can come of.
         answers = _read("src/rust/crates/car-platform/src/setup/answers.rs")
         self.assertIn("question.ask(&setup::closing)", install)
-        self.assertIn("SystemStarter.start_listed(&suspended)?", answers)
+        self.assertIn("run_tree_until(&spawn, ANSWER_LIMIT, stopped)", answers)
+        job = _read("src/rust/crates/car-platform/src/job.rs")
+        self.assertIn("SystemStarter.start_listed(&suspended)?", job)
         dashboard = _read("src/rust/crates/car-installer/src/dashboard.rs")
         self.assertIn("Spawn::new(args).with_program_quoted().with_cwd(home)", dashboard)
         self.assertRegex(dashboard, r"SystemStarter\s*\.launch\(start\)")

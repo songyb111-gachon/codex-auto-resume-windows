@@ -462,7 +462,7 @@ fn open(request: &Map) -> Result<Held, String> {
         inner: SystemHost::new(&root),
         managed: Mutex::new(crate::bridge::managed_of(request.get("managed"))),
     });
-    let events = Arc::new(Events::new());
+    let events = Arc::new(Events::for_host());
     let made: Calls = Rc::default();
     let applied: Calls = Rc::default();
     let announce = Rc::new(RefCell::new(None));
