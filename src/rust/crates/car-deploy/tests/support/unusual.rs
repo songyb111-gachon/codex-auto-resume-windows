@@ -319,7 +319,7 @@ fn another_session_that_works_on_the_same_folder_is_waited_for() {
 /// was. The installed core is asked where its version knows the question, the archive's otherwise.
 #[test]
 fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
-    for refused in [true, false] {
+    for (refused, itself) in [(true, false), (false, false), (true, true), (false, true)] {
         let s = Scratch::new();
         prepare(&s, "update");
         s.put(&format!(r"home\app\src\{ADVANCED_PACKAGE}\__init__.py"), []);
@@ -327,8 +327,20 @@ fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
             &format!(r"home\{}\advanced.sqlite", records::backup::SETTINGS),
             [],
         );
+        if itself {
+            // The installed version settles its own state where it knows how.
+            s.put(
+                r"home\app\scripts\bootstrap.ps1",
+                "$words = 'prepare-change', 'edition'",
+            );
+        }
         let mut case = Case {
-            problem: if refused { "unprepared" } else { "" },
+            problem: match (refused, itself) {
+                (true, true) => "refuses itself",
+                (false, true) => "asks itself",
+                (true, false) => "unprepared",
+                (false, false) => "",
+            },
             ..Default::default()
         };
         let answer = case.run_install(&s, &["-AllowEditionChange"], false);

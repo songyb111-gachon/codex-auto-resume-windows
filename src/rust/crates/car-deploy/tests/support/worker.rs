@@ -3,8 +3,14 @@ fn engine_line(out: &mut dyn Output, text: &str) -> Answer<()> {
     out.emit(Event::Line(M::Engine(Detail(text)).line()))
 }
 impl Engine for Case {
-    fn run(&mut self, _: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
+    fn run(&mut self, source: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
         self.calls.push(role);
+        if role == Role::PrepareChange {
+            assert_eq!(
+                matches!(source, EngineSource::Installed(_)),
+                self.problem == "asks itself" || self.problem == "refuses itself"
+            );
+        }
         match role {
             Role::Doctor if self.problem == "program gone" => Err(Unreadable::System(2)),
             Role::Doctor => {
@@ -47,7 +53,10 @@ impl Engine for Case {
                 self.register(skip_startup, stopped);
                 Ok(self.setup)
             }
-            Role::PrepareChange => Ok(i32::from(self.problem == "unprepared")),
+            Role::PrepareChange => Ok(i32::from(matches!(
+                self.problem,
+                "unprepared" | "refuses itself"
+            ))),
             Role::Stop if self.recover || self.interactive => {
                 let _ = fs::remove_file(self.root.join(WATCHING));
                 if self.problem != "held" {

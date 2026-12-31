@@ -126,19 +126,20 @@ impl Engines for Desk {
         panic!()
     }
 }
-struct Cli(String);
+struct Cli(String, &'static str);
 impl Transport for Cli {
     type Running = Self;
     fn start(&mut self, request: Spawn) -> Answer<Self> {
         if request.argv().iter().any(|word| word == "add") {
             crate::points::at("add", "plugin")?;
         }
-        Ok(Self(self.0.clone()))
+        let help = request.argv().last().is_some_and(|word| word == "--help");
+        Ok(Self(self.0.clone(), if help { self.1 } else { "" }))
     }
 }
 impl Call for Cli {
     fn wait(&mut self, _: Duration) -> Answer<Option<i32>> {
-        Ok(Some(0))
+        Ok(Some(i32::from(self.1 == "no plugins")))
     }
     fn end(&mut self) {
         panic!()
@@ -262,7 +263,8 @@ impl Case {
             collect_binding: matches!(switches, ["-Quiet"] | ["-Force"]),
             ..Default::default()
         };
-        let mut cli = Cli(s.path(r"home\app").display().to_string().replace('\\', "/"));
+        let app = s.path(r"home\app").display().to_string();
+        let mut cli = Cli(app.replace('\\', "/"), self.problem);
         let desk = Desk(
             s.0.clone(),
             Cell::new(self.interactive),

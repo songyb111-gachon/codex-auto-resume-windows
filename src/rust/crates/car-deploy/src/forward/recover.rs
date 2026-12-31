@@ -441,6 +441,8 @@ impl Run<'_> {
                 .map(Resolution::Installed)
                 .map(Some);
         }
+        // An update that found neither program folder has nothing to put back, and goes on as a first installation does.
+        let back = self.restore();
         let phase = self.record.progress.phase;
         let launched = matches!(phase, SetupStarting | SetupAccepted)
             && self.record.progress.conversion_possible;
@@ -483,7 +485,7 @@ impl Run<'_> {
             }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
-            if moved && self.upgrade() && !self.goes_on {
+            if moved && back && !self.goes_on {
                 say(
                     io.out,
                     if self.legacy {
@@ -496,7 +498,7 @@ impl Run<'_> {
         }
         if self.saved()?.rollback == Undo::Registering {
             // The version that follows sets itself up in its place, and starts the watcher that is still owed.
-            let code = if self.upgrade()
+            let code = if back
                 && !self.goes_on
                 && (changed
                     || self.record.progress.stop_requested
@@ -522,7 +524,7 @@ impl Run<'_> {
                 Undo::Registered
             })?;
         }
-        let unconfirmed = self.upgrade()
+        let unconfirmed = back
             && self.intent().running
             && (self.goes_on
                 || io.worker.run(
@@ -534,7 +536,7 @@ impl Run<'_> {
             say(io.out, M::RestartUnconfirmed);
         }
         self.tidy_undo()?;
-        if self.upgrade() {
+        if back {
             if unconfirmed && self.intent().running {
                 let source = self.intent().source.as_ref().ok_or(Fault::Damaged)?;
                 self.store.save(
@@ -551,12 +553,13 @@ impl Run<'_> {
             require(self.store.complete(unconfirmed && self.intent().running)?)?;
         } else {
             // The pending record must take over before retiring the only copy of the answer.
+            let source = self.intent().source.as_ref();
             self.store.save(
                 &Pending::new(
                     self.origin,
                     self.intent().running,
                     self.skip_startup(),
-                    "",
+                    source.map_or("", |release| &release.version),
                     Some(self.choice),
                 ),
                 self.choice,
@@ -564,17 +567,13 @@ impl Run<'_> {
         }
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
-        if self.goes_on || (!self.upgrade() && self.unstarted.is_none()) {
+        if self.goes_on || (!back && self.unstarted.is_none()) {
             return Ok(None);
         }
         if let Some(owed) = self.reopen.take() {
             lines(io.out, owed.open(self.home, io.environment, false));
         }
-        let stage = if self.upgrade() {
-            Stage::Existing
-        } else {
-            Stage::First
-        };
+        let stage = if back { Stage::Existing } else { Stage::First };
         end(
             io.out,
             Outcome::Failed(match self.unstarted {

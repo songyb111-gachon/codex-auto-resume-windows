@@ -87,7 +87,8 @@ fn a_core_that_goes_after_the_copy_brings_the_installed_version_back() {
             upgrade: true,
         });
         assert!(last[1].contains("is put back now"), "{last:?}");
-        assert!(case.lines.ends_with(&last), "{:?}", case.lines);
+        let told = case.lines.windows(last.len()).any(|lines| lines == last);
+        assert!(told, "{:?}", case.lines);
         assert!(!case.calls.iter().any(|r| matches!(r, Role::Setup { .. })));
         put_back(&s, legacy);
     }
@@ -117,7 +118,7 @@ fn a_core_that_goes_where_no_older_one_is_left_promises_nothing_back() {
         let mut case = again();
         case.goes_on = true;
         let answer = case.run_install(&s, &[], false);
-        assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+        assert!(answer.is_ok(), "{upgrade} {answer:?} {:?}", case.lines);
         assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
     }
 }

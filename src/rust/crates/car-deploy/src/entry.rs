@@ -221,7 +221,7 @@ fn moment() -> Option<(Stamp, String)> {
 }
 
 /// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
-/// ends. A cut found from before, a first installation and an accepted setup wait for the next run. A core that this PC
+/// ends. A cut found from before, one with nothing to put back and an accepted setup wait for the next run. A core that this PC
 /// does not run would not run then either: its files go back at once, a first installation's too.
 pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
     matches!(
@@ -233,8 +233,9 @@ pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
         .flatten()
         .and_then(|(bytes, _)| Coordinator::read(&bytes).ok())
         .is_some_and(|c| {
-            c.intent.transaction == transaction
-                && (c.intent.source.is_some() || stop.unstarted.is_some())
+            let there = &c.intent.inventory;
+            let back = c.intent.source.is_some() && (there.app || there.runtime);
+            c.intent.transaction == transaction && (back || stop.unstarted.is_some())
         })
 }
 
