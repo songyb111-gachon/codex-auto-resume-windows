@@ -16,7 +16,8 @@ struct Script {
 impl Script {
     fn call<T>(&self, name: &'static str, answer: T) -> Result<T, Raised> {
         self.calls.lock().unwrap().push(name);
-        if self.fails == Some(name) {
+        let fails = self.fails.unwrap_or_default();
+        if fails.split(' ').any(|each| each == name) {
             Err(Raised)
         } else {
             Ok(answer)
@@ -114,4 +115,25 @@ fn a_failure_at_any_call_is_a_no_and_the_calls_keep_their_order() {
         timer.close();
         assert_eq!(*calls.lock().unwrap(), asked, "{fails:?} {at}");
     }
+}
+
+/// A wake Windows did not take back goes with its handle. Where that is refused too, it is still set and still ours: the
+/// answer is no, and the next try finds it.
+#[test]
+fn a_timer_that_was_not_taken_back_is_not_forgotten() {
+    let (mut timer, calls) = scripted(Some("cancel"));
+    assert!(timer.set(1.0));
+    assert!(timer.cancel(), "its handle is closed");
+    assert_eq!(timer.due, None);
+    assert_eq!(*calls.lock().unwrap(), ["create", "set", "cancel", "close"]);
+    assert!(timer.set(2.0), "the next one is a new timer");
+    assert_eq!(calls.lock().unwrap()[4..], ["create", "set"]);
+
+    let (mut timer, calls) = scripted(Some("cancel close"));
+    assert!(timer.set(1.0));
+    assert!(!timer.cancel(), "the PC would wake all the same");
+    assert_eq!(timer.due, Some(1.0));
+    assert!(!timer.cancel());
+    let tried = ["create", "set", "cancel", "close", "cancel", "close"];
+    assert_eq!(*calls.lock().unwrap(), tried);
 }

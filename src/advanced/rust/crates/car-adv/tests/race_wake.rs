@@ -135,3 +135,51 @@ fn a_wake_watch_whose_cancel_raised_is_started_again_at_the_next_tick() {
     assert_eq!(code.due(), None, "the second watch took the timer back");
     made.close();
 }
+
+/// A timer Windows does not take back at the first try, and says so.
+struct StillSet {
+    due: Option<f64>,
+    tries: usize,
+}
+
+impl Timer for StillSet {
+    fn due(&self) -> Option<f64> {
+        self.due
+    }
+    fn set(&mut self, at: f64) -> Result<bool, Raised> {
+        self.due = Some(at);
+        Ok(true)
+    }
+    fn cancel(&mut self) -> Result<bool, Raised> {
+        self.tries += 1;
+        if self.tries == 1 {
+            return Ok(false);
+        }
+        Ok(self.due.take().is_some())
+    }
+    fn allowed(&mut self) -> Result<bool, Raised> {
+        Ok(true)
+    }
+}
+
+#[test]
+fn a_wake_that_is_still_set_is_watched_until_it_is_gone() {
+    let home = scratch("wake-still-set");
+    let made = case(&home, false);
+    let timer = StillSet {
+        due: None,
+        tries: 0,
+    };
+    let code = WakeForReset::new(
+        made.paths.clone(),
+        Some(Box::new(timer)),
+        Some(Box::new(|_| Ok(()))),
+    );
+    code.bind_to(made.bound());
+    code.apply(Some((NOW + 3600) as f64)).unwrap();
+    assert_eq!(code.look(), Ok(true), "the PC would wake all the same");
+    assert!(code.due().is_some());
+    assert_eq!(code.look(), Ok(false));
+    assert_eq!(code.due(), None);
+    made.close();
+}
