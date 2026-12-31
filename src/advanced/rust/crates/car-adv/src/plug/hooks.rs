@@ -1,13 +1,11 @@
 use super::*;
-use car_machine::domain::record::RecordRef;
 use car_policy::plug::{
     AdmissionDecision, ClaimDecision, ClaimQuestion, DeliveryDecision, DeliveryQuestion,
     FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
     OutcomeQuestion, PartitionQuestion, PowerAnswer, PowerFacts, RecordCandidates, RecordQuery,
     ResidentQuestion, ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind,
     StartRequest, SupervisionDecision, SupervisionFacts, SurfaceFacts, SurfaceFields, TextQuestion,
-    TickQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion, Widening, WorkerCount, answers,
-    held_value, session_values, widening_values,
+    TickQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion, Widening, WorkerCount,
 };
 
 impl Plug for AdvancedPlug {
@@ -16,7 +14,10 @@ impl Plug for AdvancedPlug {
     }
 
     fn record_candidates(&self, q: RecordQuery<'_>) -> Hook<RecordCandidates> {
-        let found = failed(self.runtime().enter(|runtime| runtime.record_candidates(q)))?;
+        let found = failed(
+            self.runtime()
+                .enter(|runtime| runtime.record_candidates(q.view)),
+        )?;
         Ok(if found.is_empty() {
             Answer::Defer
         } else {
@@ -48,7 +49,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn resident_question(&self, q: ResidentQuestion<'_>) -> Hook<Box<dyn Errand>> {
-        let errands = failed(self.runtime().enter(|runtime| runtime.resident_question(q)))?;
+        let errands = failed(self.runtime().enter(|runtime| runtime.resident(q.view)))?;
         Ok(match errands {
             Some(errands) => Answer::Is(Box::new(errands)),
             None => Answer::Defer,
@@ -56,7 +57,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn tick_question(&self, q: TickQuestion<'_>) -> Hook<Box<dyn Errand>> {
-        let errands = failed(self.runtime().enter(|runtime| runtime.tick_question(q)))?;
+        let errands = failed(self.runtime().enter(|runtime| runtime.tick(q.view)))?;
         Ok(match errands {
             Some(errands) => Answer::Is(Box::new(errands)),
             None => Answer::Defer,
@@ -119,10 +120,12 @@ impl Plug for AdvancedPlug {
         )
     }
 
-    fn unloaded_question(&self, q: UnloadedQuestion<'_>) -> Hook<answers::Unloaded> {
+    fn unloaded_question(&self, q: UnloadedQuestion<'_>) -> Hook<Unloaded> {
         failed(self.runtime().enter(|runtime| runtime.unloaded_question(q)))
     }
 
+    // P23 (v0.6.27 beta): core asks it only while this plug wants it (goal_continuation on or watched). The window, the
+    // goal's digest and the engine are the code's to judge.
     fn verify_question(&self, q: VerifyQuestion<'_>) -> Hook<VerifyDecision> {
         failed(self.runtime().enter(|runtime| runtime.verify_question(q)))
     }
@@ -159,157 +162,6 @@ impl Plug for AdvancedPlug {
         "Advanced"
     }
 
-    fn records(&self, view: &dyn View) -> Hook<Vec<Value>> {
-        Ok(self
-            .record_candidates(view.into())?
-            .map(RecordCandidates::into_values))
-    }
-
-    fn gate(&self, name: &str, record: &Value, facts: &Value) -> Hook<Alternative> {
-        let (Some(row), Some(gates)) = (
-            RecordRef::from_value(record),
-            GateQuestion::read_gates(facts),
-        ) else {
-            return Ok(Answer::Defer);
-        };
-        let q = GateQuestion::new(name, row, &gates);
-        Ok(self.gate_question(q)?.map(Into::into))
-    }
-
-    fn text(&self, record: &Value, text: &Str) -> Hook<Str> {
-        match RecordRef::from_value(record) {
-            Some(row) => self.text_question(TextQuestion::new(row, text)),
-            None => Ok(Answer::Defer),
-        }
-    }
-
-    fn sender(&self, record: &Value) -> Hook<Box<dyn Channel>> {
-        match RecordRef::from_value(record) {
-            Some(row) => self.sender_question(row.into()),
-            None => Ok(Answer::Defer),
-        }
-    }
-
-    fn outcome(&self, record: &Value, outcome: &str) -> Hook<Alternative> {
-        let Some(row) = RecordRef::from_value(record) else {
-            return Ok(Answer::Defer);
-        };
-        let q = OutcomeQuestion::new(row, outcome);
-        Ok(self.outcome_question(q)?.map(Into::into))
-    }
-
-    fn schedule(&self, record: &Value, due: &Value) -> Hook<Alternative> {
-        let Some(row) = RecordRef::from_value(record) else {
-            return Ok(Answer::Defer);
-        };
-        let q = ScheduleQuestion::from_due(row, due);
-        Ok(self.schedule_question(q)?.map(Into::into))
-    }
-
-    fn tick(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {
-        self.tick_question(view.into())
-    }
-
-    fn resident(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {
-        self.resident_question(view.into())
-    }
-
-    fn start_route(&self, request: &Value) -> Hook<Box<dyn StartRoute>> {
-        self.start_request(request.into())
-    }
-
-    fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
-        // `surfaces.answer(self.runtime, name, facts)` (seat S7.3a); what it lets out is a hook that raised.
-        match self.runtime().enter(|runtime| {
-            // Shown as over, and over before the next choice of the person's: a state still busy is asked again.
-            let _ = runtime.end_owed();
-            crate::surfaces::answer(runtime, name, facts)
-        }) {
-            Ok(Some(found)) => Ok(Answer::Is(found)),
-            Ok(None) => Ok(Answer::Defer),
-            Err(_) => Err(HookFailed),
-        }
-    }
-
-    fn claim_ledger(
-        &self,
-        connection: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> Hook<Alternative> {
-        let answer = failed(
-            self.runtime()
-                .enter(|runtime| runtime.claim(connection, record, now, carried)),
-        )?;
-        Ok(answer.map_or(Answer::Defer, Answer::Is))
-    }
-
-    fn partition(&self, records: &[Value]) -> Hook<Value> {
-        let records: Vec<RecordRef<'_>> =
-            records.iter().filter_map(RecordRef::from_value).collect();
-        Ok(self
-            .partition_question(PartitionQuestion::new(&records))?
-            .map(Into::into))
-    }
-
-    fn supervise(&self, facts: &Value) -> Hook<Alternative> {
-        Ok(self.supervision_question(facts.into())?.map(Into::into))
-    }
-
-    fn moved(&self, record: &Value, state: &str) -> Hook<()> {
-        failed(self.runtime().enter(|runtime| runtime.moved(record, state)))?;
-        Ok(Answer::Defer)
-    }
-
-    fn delivery(&self, record: &Value) -> Hook<Alternative> {
-        match RecordRef::from_value(record) {
-            Some(row) => Ok(self.delivery_question(row.into())?.map(Into::into)),
-            None => Ok(Answer::Defer),
-        }
-    }
-
-    fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
-        match RecordRef::from_value(record) {
-            Some(row) => Ok(self.unloaded_question(row.into())?.map(Into::into)),
-            None => Ok(Answer::Defer),
-        }
-    }
-
-    fn admission(&self, failure: &Value) -> Hook<Alternative> {
-        match RecordRef::from_value(failure) {
-            Some(facts) => Ok(self.admission_question(facts.into())?.map(Into::into)),
-            None => Ok(Answer::Defer),
-        }
-    }
-
-    fn sessions(&self) -> Hook<Vec<Value>> {
-        Ok(self.session_kinds()?.map(|words| session_values(&words)))
-    }
-
-    fn eligibility(&self) -> Hook<Vec<Value>> {
-        Ok(self.widenings()?.map(|words| widening_values(&words)))
-    }
-
-    fn notice(&self, facts: &Value) -> Hook<()> {
-        self.notice_question(facts.into())
-    }
-
-    fn power(&self, facts: &Value) -> Hook<Value> {
-        Ok(self
-            .power_question(facts.into())?
-            .map(PowerAnswer::into_value))
-    }
-
-    fn verify(&self, record: &Value) -> Hook<Alternative> {
-        // P23 (v0.6.27 beta, seat GF2): core asks it only while this plug wants it (goal_continuation on or watched).
-        // The record carries core's clock as `now`; the window, the goal's digest and the engine are the code's to judge.
-        match VerifyQuestion::from_told(record) {
-            Some(q) => Ok(self.verify_question(q)?.map(Into::into)),
-            None => Ok(Answer::Defer),
-        }
-    }
-
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {
         Ok(self.runtime().enter(|runtime| runtime.wants(point)))
     }
@@ -342,14 +194,6 @@ impl Plug for AdvancedPlug {
             self.runtime()
                 .enter(|runtime| runtime.conversation_off(&Value::Str(thread_id.into()))),
         )
-    }
-
-    fn start_held(&self) -> Result<Value, HookFailed> {
-        self.read_start_held().map(held_value)
-    }
-
-    fn supervise_held(&self) -> Result<Value, HookFailed> {
-        self.read_supervise_held().map(held_value)
     }
 
     fn served_elsewhere(&self) -> Result<Vec<String>, HookFailed> {

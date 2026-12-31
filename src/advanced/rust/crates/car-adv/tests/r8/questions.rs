@@ -56,7 +56,8 @@ fn early_supervision_does_not_even_open_the_runtime() {
     let plug = home.plain();
     for phase in ["runtime", "runtime_failed"] {
         let facts = Value::Object(Map::from([("phase".into(), phase.into())]));
-        assert_eq!(plug.supervise(&facts), Ok(Answer::Defer));
+        let asked = plug.supervision_question((&facts).into());
+        assert_eq!(asked, Ok(Answer::Defer));
         assert!(plug.made().is_none());
     }
     let plug = Guarded::new(Box::new(plug));

@@ -6,7 +6,7 @@ use std::rc::{Rc, Weak};
 use std::sync::{Arc, Mutex};
 
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 use car_policy::settings::managed::Managed;
 use car_store::session::Store;
 use car_watcher::app::{App, EngineMaker};
@@ -15,8 +15,8 @@ use car_watcher::watchloop::{self, Loop, TickEngine};
 
 struct Questions(Arc<Mutex<Vec<Surface>>>);
 impl Plug for Questions {
-    fn surface(&self, name: Surface, _: &Value) -> Hook<Value> {
-        self.0.lock().unwrap().push(name);
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        self.0.lock().unwrap().push(q.name);
         Ok(Answer::Defer)
     }
 }

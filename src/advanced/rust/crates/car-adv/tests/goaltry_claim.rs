@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use byvalue::ByValue;
 use car_adv::engine::goal;
 use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::GoalTries;
@@ -37,6 +38,9 @@ use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Answer, Guarded, Point, Sender};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const NOW: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.168.0-alpha.2";

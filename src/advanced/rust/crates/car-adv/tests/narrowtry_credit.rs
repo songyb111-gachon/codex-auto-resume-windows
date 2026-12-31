@@ -29,6 +29,8 @@ use car_adv_store::state::calls::Call;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_config::Paths;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
 
 const NOW: f64 = 1_764_000_000.0;
@@ -668,16 +670,17 @@ struct Going<'a> {
 }
 
 impl car_policy::plug::View for Going<'_> {
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, car_policy::plug::ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> car_policy::plug::Read<Vec<Record>> {
         let nth = self.asked.replace(self.asked.get() + 1);
         (self.after)(nth);
         Ok(if nth >= self.gone_at {
             Vec::new()
         } else {
-            vec![json(&format!(
+            let row = json(&format!(
                 r#"{{"category": "usage_limit", "state": "waiting_reset", "detected_at": {}}}"#,
                 1_764_000_000 - 50
-            ))]
+            ));
+            vec![Record::from_row(row.into_object().unwrap())]
         })
     }
 }

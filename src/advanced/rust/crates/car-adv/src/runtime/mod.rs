@@ -1,5 +1,4 @@
-//! `runtime.py` (seat S7.2a): the registry's capabilities, asked at the plug's points, each in the state a person put
-//! it in.
+//! The registry's capabilities, asked at the plug's points, each in the state a person put it in.
 //! At every point the plug is asked at, each capability whose code answers there is taken in the registry's order, and
 //! what it may do depends only on where it stands (`crate::arming`): off, it is not asked; watched, its answer is
 //! journalled as what it would have done and never taken; on, its answer is taken - a restriction (HOLD) at once, any
@@ -320,12 +319,13 @@ impl AsText for Value {
     }
 }
 
-/// The engine's view as `Arming.sweep` reads it: `view.get(key)`.
+/// The engine's view as `Arming.sweep` reads it.
 pub(crate) struct Swept<'a>(pub &'a dyn car_policy::plug::View);
 
 impl CoreView for Swept<'_> {
     fn get(&self, key: &str) -> Result<Value, Unavailable> {
-        self.0.get(key).map_err(|_| Unavailable)
+        let found = self.0.read_record(key).map_err(|_| Unavailable)?;
+        Ok(found.map_or(Value::Null, |row| Value::Object(row.into_row())))
     }
 }
 

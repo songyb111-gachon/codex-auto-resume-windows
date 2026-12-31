@@ -2,6 +2,7 @@
 //! notifier calls - each read from the settings in force when a notice is shown.
 
 use super::*;
+use car_policy::plug::{Surface, SurfaceFacts};
 
 impl App {
     /// What a notice's route needs: the settings in force, the plug, the state folder and the card inbox.
@@ -115,7 +116,8 @@ impl App {
             let snapshot = StoreTray(store).snapshot()?;
             let added = self
                 .plug
-                .surface(car_policy::plug::Surface::Tray, &snapshot);
+                .surface_question(SurfaceFacts::new(Surface::Tray, &snapshot))
+                .map(Value::from);
             self.edition_notices(&added)
         });
     }

@@ -13,6 +13,19 @@
 
 use car_policy::plug::Guarded;
 
+/// A call's chain on one line, however long it is: the scan looks for whole calls.
+fn joined(text: &str) -> String {
+    let mut whole = String::new();
+    for line in text.lines() {
+        let call = line.trim_start();
+        if !call.starts_with('.') {
+            whole.push('\n');
+        }
+        whole.push_str(if call.starts_with('.') { call } else { line });
+    }
+    whole
+}
+
 fn sources() -> Vec<(String, String)> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = Vec::new();
@@ -24,7 +37,7 @@ fn sources() -> Vec<(String, String)> {
                 stack.push(path);
             } else if path.extension().is_some_and(|each| each == "rs") {
                 let text = std::fs::read_to_string(&path).expect("a source file");
-                found.push((path.display().to_string(), text));
+                found.push((path.display().to_string(), joined(&text)));
             }
         }
     }
@@ -46,13 +59,13 @@ fn null_reads_no_consent_for_an_outcome() {
     let all = sources();
     let asked: Vec<&(String, String)> = all
         .iter()
-        .filter(|(_, text)| text.contains("self.plug.outcome("))
+        .filter(|(_, text)| text.contains("self.plug.outcome_question("))
         .collect();
     assert_eq!(asked.len(), 1, "P6 is asked from one place");
     let (path, text) = asked[0];
     assert!(path.ends_with("announce.rs"), "{path}");
-    assert_eq!(text.matches("self.plug.outcome(").count(), 1);
-    let at = text.find("self.plug.outcome(").unwrap();
+    assert_eq!(text.matches("self.plug.outcome_question(").count(), 1);
+    let at = text.find("self.plug.outcome_question(").unwrap();
     let chain = &text[..at];
     let chain = &chain[chain.rfind("if changed").expect("the P6 condition")..];
     let null = chain

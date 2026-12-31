@@ -16,7 +16,7 @@ use car_machine::chars;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Map, Str, Value};
 use car_machine::scalar;
-use car_policy::plug::{Answer, Surface};
+use car_policy::plug::{Answer, Surface, SurfaceFacts};
 use car_policy::settings::DASHBOARD_ONLY;
 
 use crate::bridge::{GENERIC_ERROR, encode, statistics_days};
@@ -488,10 +488,12 @@ impl<'a> Server<'a> {
             return Ok(Vec::new());
         }
         let facts = object([("request", string("tools"))]);
-        Ok(match plug.surface(Surface::Mcp, &facts) {
-            Answer::Is(added) => plugged_tools(field(&added, "tools")),
-            _ => plugged_tools(None),
-        })
+        Ok(
+            match plug.surface_question(SurfaceFacts::new(Surface::Mcp, &facts)) {
+                Answer::Is(added) => plugged_tools(added.into_map().get("tools")),
+                _ => plugged_tools(None),
+            },
+        )
     }
 
     /// `_plugged_call(name, arguments)`: a call to one of the plug's own tools, answered by the plug alone.
@@ -501,7 +503,9 @@ impl<'a> Server<'a> {
             ("tool", string(name)),
             ("arguments", arguments.clone()),
         ]);
-        if let Answer::Is(answer) = self.control.plug().surface(Surface::Mcp, &facts) {
+        let asked = SurfaceFacts::new(Surface::Mcp, &facts);
+        if let Answer::Is(answer) = self.control.plug().surface_question(asked) {
+            let answer = Value::from(answer);
             let refused = field(&answer, "refused");
             if let Some(Value::Str(refused)) = refused
                 && !chars::strip(&String::from_utf8_lossy(refused.as_bytes())).is_empty()

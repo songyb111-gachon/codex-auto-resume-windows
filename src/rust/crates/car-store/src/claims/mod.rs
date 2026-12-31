@@ -7,6 +7,7 @@
 
 use std::collections::BTreeSet;
 
+use car_machine::domain::record::Record;
 use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
 use car_policy::classify::failures::{ADMISSIBLE, reset_verified};
@@ -535,7 +536,7 @@ impl Store {
             connection,
             ledger,
             self.links.as_ref(),
-            &Value::Object(row.clone()),
+            Record::from_row(row.clone()).as_ref(),
             now,
             &carried,
         )

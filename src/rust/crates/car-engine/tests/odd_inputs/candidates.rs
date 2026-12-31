@@ -1,3 +1,4 @@
+use super::byvalue::{ByValue, Loose, Values};
 use super::world::{Script, object};
 use car_machine::json::Value;
 use car_policy::plug::*;
@@ -6,7 +7,7 @@ use std::sync::{Arc, Mutex};
 struct Empty;
 impl View for Empty {}
 struct Legacy(Value, Arc<Mutex<Vec<usize>>>);
-impl Plug for Legacy {
+impl Values for Legacy {
     fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
         Ok(Answer::Is(vec![self.0.clone()]))
     }
@@ -28,11 +29,10 @@ fn workers_require_an_integer_and_are_asked_before_engine_suppression() {
         (9.into(), 1),
     ] {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let plug = Guarded::new(Box::new(Legacy(answer, seen.clone())));
+        let plug = Guarded::new(Box::new(Loose(Legacy(answer, seen.clone()))));
         assert_eq!(plug.partition(&[object(vec![])]), workers);
-        assert_eq!(plug.partition(&[Value::Null]), workers);
         assert_eq!(plug.failures(), 0);
-        assert_eq!(*seen.lock().unwrap(), [1, 1]);
+        assert_eq!(*seen.lock().unwrap(), [1]);
     }
     let store = Script::default();
     store.set(
@@ -44,7 +44,10 @@ fn workers_require_an_integer_and_are_asked_before_engine_suppression() {
     );
     let mut engine = store.engine();
     let seen = Arc::new(Mutex::new(Vec::new()));
-    engine.plug = Arc::new(Guarded::new(Box::new(Legacy(8.into(), seen.clone()))));
+    engine.plug = Arc::new(Guarded::new(Box::new(Loose(Legacy(
+        8.into(),
+        seen.clone(),
+    )))));
     assert!(!engine.open_store);
     engine.tick().unwrap();
     assert_eq!(*seen.lock().unwrap(), [0], "{:?}", store.said);
@@ -68,7 +71,7 @@ fn overflow() -> Value {
 
 #[test]
 fn candidate_validation_errors_are_outside_hook_failure_accounting() {
-    let plug = Guarded::new(Box::new(Legacy(overflow(), Arc::default())));
+    let plug = Guarded::new(Box::new(Loose(Legacy(overflow(), Arc::default()))));
     assert_eq!(plug.records(&Empty), Err("OverflowError"));
     assert_eq!(plug.failures(), 0);
 }

@@ -7,6 +7,9 @@ pub mod acting;
 pub mod appserver;
 pub mod bench;
 pub mod bridge;
+/// A plug asked and answering with plain values, as the scripts the Python side writes do.
+#[path = "../../car-policy/tests/byvalue/mod.rs"]
+pub mod byvalue;
 pub mod classify;
 pub mod cli;
 pub mod codex;

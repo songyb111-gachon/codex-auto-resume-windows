@@ -3,7 +3,7 @@
 mod isolated;
 use car_control::Control;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 use car_store::{records::Register, session::connect};
 use car_watcher::{
     app::{App, NotJoined},
@@ -20,9 +20,9 @@ struct Questions {
     click: Mutex<Option<Click>>,
 }
 impl Plug for ArcQuestions {
-    fn surface(&self, name: Surface, _: &Value) -> Hook<Value> {
-        self.0.calls.lock().unwrap().push(name);
-        if name == Surface::Tray
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        self.0.calls.lock().unwrap().push(q.name);
+        if q.name == Surface::Tray
             && let Some(click) = self.0.click.lock().unwrap().take()
         {
             click();

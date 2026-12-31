@@ -154,11 +154,10 @@ impl Control {
     }
 
     pub(super) fn bundle_extra(&self, redact: &Redactor) -> Option<Value> {
-        if let Answer::Is(added) = self
-            .plug()
-            .surface(Surface::Diagnostics, &Value::Object(Map::new()))
-        {
-            Some(redact.redacted(&added))
+        let facts = Value::Object(Map::new());
+        let asked = SurfaceFacts::new(Surface::Diagnostics, &facts);
+        if let Answer::Is(added) = self.plug().surface_question(asked) {
+            Some(redact.redacted(&added.into()))
         } else {
             None
         }

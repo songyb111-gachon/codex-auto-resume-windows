@@ -30,6 +30,7 @@ mod times;
 use pick::{Pick, choose};
 use times::{set_number, still_wanted};
 
+use super::resetwatch::core_waiting;
 use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
@@ -266,11 +267,11 @@ fn restart_now(
 
 /// `waiting(view, now)`: core's records that have waited for a usage limit at least SETTLE seconds.
 pub fn waiting(view: &dyn View, now: f64) -> Result<Vec<Value>, Fault> {
-    let rows = view
-        .records_in(car_machine::vocab_gen::domain_states::WAITING)
-        .map_err(|failed| Fault::new(failed.0, "a view read failed"))?;
+    let rows =
+        core_waiting(view).map_err(|failed| Fault::new(failed.class(), "a view read failed"))?;
     Ok(rows
         .into_iter()
+        .map(|row| Value::Object(row.into_row()))
         .filter(|row| {
             get(row, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT))
                 && !get(row, "hold").is_some_and(pyval::truthy)
@@ -291,11 +292,7 @@ fn why_not(
     view: &dyn View,
     rows: &[Value],
 ) -> Result<Option<&'static str>, Fault> {
-    let settings = view.settings().unwrap_or(Value::Null);
-    if !matches!(settings, Value::Object(_))
-        || !matches!(get(&settings, "enabled"), Some(Value::Bool(true)))
-        || get(&settings, "observe_only").is_some_and(pyval::truthy)
-    {
+    if !view.read_settings().is_ok_and(|read| read.recovering()) {
         return Ok(Some("paused"));
     }
     if rows.is_empty() {

@@ -33,12 +33,9 @@ fn move_code(movement: &str) -> Option<&'static str> {
 }
 
 impl Runtime {
-    pub(crate) fn movement(&self, q: Movement<'_>) -> HookResult<()> {
-        self.moved(q.record.as_value(), q.state.as_str())
-    }
-
-    /// `moved(record, state)`: P14 - core has moved `record` to `state`.
-    pub fn moved(&self, record: &Value, state: &str) -> HookResult<()> {
+    /// `moved(record, state)`: P14 - core has moved the record to its state.
+    pub fn movement(&self, q: Movement<'_>) -> HookResult<()> {
+        let (record, state) = (q.record.as_value(), q.state.as_str());
         if self.registry.is_empty() {
             return Ok(());
         }
@@ -65,7 +62,7 @@ impl Runtime {
         if own_record(record) && RECORD_MOVES.contains(&state) {
             return self.record_moved(record, state);
         }
-        if state == SUBMITTING && object(record).is_some() {
+        if state == SUBMITTING {
             self.pooled_acted(record)?;
             self.words_sent(record);
         }

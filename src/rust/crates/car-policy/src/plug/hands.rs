@@ -11,19 +11,11 @@ use car_machine::json::{self, Options, Str};
 use car_machine::pyval::{self, Num, Py};
 
 use super::vocab_gen::domain_plughands as words;
-use super::{Guarded, PlugRecord, View, WorkerCount};
+use super::{Guarded, PlugRecord, WorkerCount};
 use car_machine::domain::record::{Record, RecordRef};
 use car_machine::lax::{Fault, FaultKind};
 
 impl Guarded {
-    /// P2: the records the plug hands over that core can carry out. The Python's exception class where its check
-    /// raises one (a time too large for a float).
-    pub fn records(&self, view: &dyn View) -> Result<Vec<Value>, &'static str> {
-        self.record_candidates(view.into())
-            .map(|rows| rows.into_iter().map(Into::into).collect())
-            .map_err(|fault| fault.class())
-    }
-
     pub fn resumes_after_pause(&self, id: &str) -> bool {
         self.quietly(|plug| plug.resumes_after_pause(id), false)
     }

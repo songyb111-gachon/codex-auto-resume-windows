@@ -2,7 +2,7 @@
 //!
 //! car-policy's [`View`] is the trait a hook is handed at P2, P8 and P22 (and an errand of P8's when it runs); NULL
 //! reads nothing through it. Each read is the store's own, made when it is used, on this engine's own home alone
-//! (`records_in` and `claimed_on_thread` with its home key), and `last_usage` is the engine's own last usage reading.
+//! (`read_records` and `read_claimed` with its home key), and `usage_reading` is the engine's own last usage reading.
 
 use car_machine::domain::ids;
 use car_machine::domain::newtypes::{HomeKey, InterruptionId};
@@ -103,19 +103,6 @@ pub(crate) fn admission(
     })
 }
 
-/// What a plug is shown of the store, at P2, P8 and P22.
-pub const VIEW_READS: &[&str] = &[
-    "get",
-    "records_in",
-    "settings",
-    "thread_enabled",
-    "others_in_flight",
-    "recent_claims",
-    "recent_claim_count",
-    "claimed_on_thread",
-    "last_usage",
-];
-
 /// The view a hook is handed: `StoreView(store, now, last_usage, home_key=home_key)`.
 pub struct StoreView<'a> {
     store: &'a dyn Store,
@@ -140,13 +127,6 @@ impl<'a> StoreView<'a> {
             home_key,
         }
     }
-}
-
-fn rows(records: Vec<Record>) -> Vec<Value> {
-    records
-        .into_iter()
-        .map(|r| Value::Object(r.into_row()))
-        .collect()
 }
 
 impl View for StoreView<'_> {
@@ -196,56 +176,5 @@ impl View for StoreView<'_> {
 
     fn usage_reading(&self) -> Option<LastUsage> {
         self.last_usage.clone()
-    }
-
-    fn get(&self, id: &str) -> Result<Value, ReadFailed> {
-        Ok(self
-            .read_record(id)?
-            .map_or(Value::Null, |r| Value::Object(r.into_row())))
-    }
-
-    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        // Older callers can ask for names outside the closed vocabulary.
-        self.store
-            .records_where(states, Some(self.home_key), &mut |_| true)
-            .map(|found| found.into_iter().map(Value::Object).collect())
-            .map_err(ReadFailed)
-    }
-
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        Ok(self.read_settings()?.into_value())
-    }
-
-    fn thread_enabled(&self, thread: &str) -> Result<bool, ReadFailed> {
-        Ok(self.read_thread_enabled(thread)?)
-    }
-
-    fn others_in_flight(&self, thread: &str, exclude: &str) -> Result<i64, ReadFailed> {
-        Ok(self.read_others_in_flight(thread, exclude)?)
-    }
-
-    fn recent_claims(&self, thread: &str, since: f64) -> Result<Vec<Value>, ReadFailed> {
-        Ok(self
-            .read_claims(thread, since)?
-            .iter()
-            .map(Lax::to_value)
-            .collect())
-    }
-
-    fn recent_claim_count(&self, thread: &str, since: f64) -> Result<i64, ReadFailed> {
-        Ok(self.read_claim_count(thread, since)?)
-    }
-
-    fn claimed_on_thread(&self, thread: &str) -> Result<Vec<Value>, ReadFailed> {
-        Ok(rows(self.read_claimed(thread)?))
-    }
-
-    fn last_usage(&self) -> Value {
-        self.usage_reading().map_or(Value::Null, |reading| {
-            Value::Array(vec![
-                Value::Float(reading.at),
-                Value::Array(reading.windows),
-            ])
-        })
     }
 }

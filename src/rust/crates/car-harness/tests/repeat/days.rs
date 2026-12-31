@@ -1537,7 +1537,7 @@ pub fn check(edition: &str, plug: &Plug, bound: &Most) {
 /// start with a small ledger file, so their readings alone cannot tell a capped cache from SQLite's default 2 MiB.
 /// Read the file again after the first claim has attached it and core has had its chance to cap it.
 fn filled_caches() -> Option<String> {
-    use car_policy::plug::{Alternative, Answer, Hook, Ledger, Plug, Point};
+    use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Hook, Plug};
 
     struct NoLinks;
     impl car_store::session::Links for NoLinks {
@@ -1548,13 +1548,8 @@ fn filled_caches() -> Option<String> {
 
     struct Attaches(String, Arc<std::sync::atomic::AtomicUsize>);
     impl Plug for Attaches {
-        fn claim_ledger(
-            &self,
-            connection: &mut dyn Ledger,
-            _record: &Value,
-            _now: f64,
-            _carried: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+            let connection = q.connection;
             let listed = connection
                 .execute("PRAGMA database_list", &[])
                 .expect("the list");

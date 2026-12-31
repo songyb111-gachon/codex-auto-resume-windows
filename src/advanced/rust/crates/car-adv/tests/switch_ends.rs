@@ -17,10 +17,16 @@ use car_adv_store::state::AdvancedState;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_adv_store::state::seam::accounts::{Failure, Host};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
-use car_policy::plug::{ReadFailed, View};
+use car_policy::plug::{Read, SessionSettings, View};
 
 const NOW: f64 = 1_800_000_000.0;
+
+fn record(text: &str) -> Record {
+    Record::from_row(json(text).into_object().unwrap())
+}
 
 fn json(text: &str) -> Value {
     car_machine::compat::loads(text).unwrap()
@@ -109,14 +115,14 @@ impl Opener for NoSession {
 /// One wait until `gone`.
 struct Waits(Arc<AtomicUsize>);
 impl View for Waits {
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        Ok(json(r#"{"enabled":true}"#))
+    fn read_settings(&self) -> Read<SessionSettings> {
+        Ok(SessionSettings::from_value(json(r#"{"enabled":true}"#)))
     }
-    fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
         let row = r#"{"category":"usage_limit","state":"waiting_reset","detected_at":1799999000,
             "interruption_id":"one"}"#;
         Ok(if self.0.load(Ordering::SeqCst) == 0 {
-            vec![json(row)]
+            vec![record(row)]
         } else {
             Vec::new()
         })
@@ -301,12 +307,12 @@ fn no_tenth_switch_without_a_durable_reservation() {
 fn a_cancelling_wait_is_not_a_reason_to_switch_accounts() {
     struct Cancelling;
     impl View for Cancelling {
-        fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+        fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
             Ok(vec![
-                json(
+                record(
                     r#"{"interruption_id":"kept","category":"usage_limit","detected_at":1799999000}"#,
                 ),
-                json(
+                record(
                     r#"{"interruption_id":"cancelled","category":"usage_limit","detected_at":1799999000,"cancel_requested":true}"#,
                 ),
             ])

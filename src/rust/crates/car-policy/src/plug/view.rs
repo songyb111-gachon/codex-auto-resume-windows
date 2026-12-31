@@ -1,13 +1,11 @@
 //! A hook borrows the view, but keeps its own copy of each answer.
-use super::{
-    ReadFailed,
-    questions::{field, number},
-};
+use super::questions::{field, number};
 use car_machine::domain::record::{Field, NumberRef, Record};
 use car_machine::domain::states::RecordState;
 use car_machine::domain::usage::LastUsage;
-use car_machine::json::Value::{self, Bool, Float, Int, Null};
+use car_machine::json::Value::{self, Bool, Int};
 use car_machine::lax::{Fault, FaultKind, Lax, Number};
+use car_machine::pyval;
 
 pub type Read<T> = Result<T, Fault>;
 
@@ -20,8 +18,17 @@ impl SessionSettings {
     pub fn from_value(answer: Value) -> Self {
         Self(answer)
     }
-    pub fn into_value(self) -> Value {
-        self.0
+    pub fn as_value(&self) -> &Value {
+        &self.0
+    }
+    /// Recovery is on, and not only observed.
+    pub fn recovering(&self) -> bool {
+        let watched = match self.observe_only() {
+            Field::Present(watched) => watched,
+            Field::Odd(odd) => pyval::truthy(odd),
+            Field::Missing | Field::Null => false,
+        };
+        self.enabled() == Field::Present(true) && !watched
     }
     fn switch(&self, key: &str) -> Field<'_, bool> {
         field(
@@ -48,10 +55,8 @@ impl SessionSettings {
     }
 }
 
-fn record(row: Value) -> Read<Record> {
-    row.into_object()
-        .map(Record::from_row)
-        .map_err(|_| Fault::new(FaultKind::WrongKind, ""))
+fn unread() -> Fault {
+    Fault::new(FaultKind::MissingAttribute, "")
 }
 
 /// The engine's read-only view. While paused P2 may restore records already in flight only.
@@ -62,91 +67,34 @@ pub trait View {
     fn now(&self) -> f64 {
         0.0
     }
-    fn get(&self, _interruption_id: &str) -> Result<Value, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
+    /// The record of one interruption, whatever home it is of.
+    fn read_record(&self, _id: &str) -> Read<Option<Record>> {
+        Err(unread())
     }
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
+        Err(unread())
     }
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.thread_enabled(thread_id)`.
-    fn thread_enabled(&self, _thread_id: &str) -> Result<bool, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.others_in_flight(thread_id, exclude)`.
-    fn others_in_flight(&self, _thread_id: &str, _exclude: &str) -> Result<i64, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.recent_claims(thread_id, since)`.
-    fn recent_claims(&self, _thread_id: &str, _since: f64) -> Result<Vec<Value>, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.recent_claim_count(thread_id, since)`.
-    fn recent_claim_count(&self, _thread_id: &str, _since: f64) -> Result<i64, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.claimed_on_thread(thread_id)`: this home's records that may have put a continuation there.
-    fn claimed_on_thread(&self, _thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
-        Err(ReadFailed(FaultKind::MissingAttribute.class()))
-    }
-    /// `view.last_usage()`: (when, the windows) of the engine's own last usage reading, or None.
-    fn last_usage(&self) -> Value {
-        Null
-    }
-
-    // During the overlap, a scripted provider still answers its original
-    // method once. The engine supplies these reads directly.
-    fn read_record(&self, id: &str) -> Read<Option<Record>> {
-        match self.get(id)? {
-            Null => Ok(None),
-            row => record(row).map(Some),
-        }
-    }
-
-    fn read_records(&self, states: &[RecordState]) -> Read<Vec<Record>> {
-        let names: Vec<_> = states.iter().map(|s| s.as_str()).collect();
-        self.records_in(&names)?.into_iter().map(record).collect()
-    }
-
     fn read_settings(&self) -> Read<SessionSettings> {
-        Ok(SessionSettings(self.settings()?))
+        Err(unread())
     }
-
-    fn read_thread_enabled(&self, thread: &str) -> Read<bool> {
-        self.thread_enabled(thread).map_err(Into::into)
+    fn read_thread_enabled(&self, _thread: &str) -> Read<bool> {
+        Err(unread())
     }
-
-    fn read_others_in_flight(&self, thread: &str, exclude: &str) -> Read<i64> {
-        self.others_in_flight(thread, exclude).map_err(Into::into)
+    fn read_others_in_flight(&self, _thread: &str, _exclude: &str) -> Read<i64> {
+        Err(unread())
     }
-
-    fn read_claims(&self, thread: &str, since: f64) -> Read<Vec<Lax<Number>>> {
-        Ok(self
-            .recent_claims(thread, since)?
-            .into_iter()
-            .map(Lax::decode)
-            .collect())
+    fn read_claims(&self, _thread: &str, _since: f64) -> Read<Vec<Lax<Number>>> {
+        Err(unread())
     }
-
-    fn read_claim_count(&self, thread: &str, since: f64) -> Read<i64> {
-        self.recent_claim_count(thread, since).map_err(Into::into)
+    fn read_claim_count(&self, _thread: &str, _since: f64) -> Read<i64> {
+        Err(unread())
     }
-
-    fn read_claimed(&self, thread: &str) -> Read<Vec<Record>> {
-        self.claimed_on_thread(thread)?
-            .into_iter()
-            .map(record)
-            .collect()
+    /// This home's records that may have put a continuation in that conversation.
+    fn read_claimed(&self, _thread: &str) -> Read<Vec<Record>> {
+        Err(unread())
     }
-
+    /// When, and the windows, of the engine's own last usage reading.
     fn usage_reading(&self) -> Option<LastUsage> {
-        let mut pair = self.last_usage().into_array().ok()?;
-        let windows = pair.pop()?.into_array().ok()?;
-        match pair.as_slice() {
-            [Float(at)] => Some(LastUsage { at: *at, windows }),
-            _ => None,
-        }
+        None
     }
 }

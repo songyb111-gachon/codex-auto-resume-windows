@@ -22,6 +22,7 @@ use car_policy::classify::gates::{PASS, UNKNOWN, WAIT, decode_gates};
 use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
 use super::emptyreply::{rebind, word};
+use super::resetwatch::core_records;
 use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
@@ -46,17 +47,6 @@ pub const APP_CLOSED: &str = "desktop_app_unavailable";
 pub const GATE: &str = "thread_available";
 pub const RESET_MESSAGE: &str = "reset_message";
 const NOT_CHECKED: &str = "not_checked";
-
-/// Core's records that may be candidates: waiting, and those a queue item holds (queue_for_open's).
-pub fn looked_at() -> Vec<&'static str> {
-    states::WAITING
-        .iter()
-        .chain(states::IN_FLIGHT)
-        .chain(states::OBSERVING)
-        .chain(states::CLAIMED)
-        .copied()
-        .collect()
-}
 
 /// `record_of(kind, identity)`: the 64-hex record id an open is kept under - the edition's own record id as it is, a
 /// digest of core's interruption id.
@@ -182,14 +172,19 @@ fn candidates(
 ) -> Vec<Candidate> {
     let mut found = Vec::new();
     memory.for_open.clear();
-    if let Ok(rows) = view.records_in(&looked_at()) {
+    use car_machine::domain::states::RecordState as At;
+    let looked_at = [
+        At::is_waiting,
+        At::is_in_flight,
+        At::is_observing,
+        At::is_claimed,
+    ];
+    if let Ok(rows) = core_records(view, &looked_at) {
         for row in rows {
-            let Some(kind) = core_candidate(&row, start) else {
+            let Some(kind) = core_candidate(row.as_value(), start) else {
                 continue;
             };
-            let Value::Object(map) = &row else {
-                continue;
-            };
+            let map = row.to_row();
             let key = sql::get(map, "interruption_id").clone();
             found.push((
                 "core".to_owned(),

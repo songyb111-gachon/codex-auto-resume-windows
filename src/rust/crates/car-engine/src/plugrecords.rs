@@ -10,12 +10,11 @@ use car_machine::pyval;
 use car_policy::classify::continuation;
 use car_policy::classify::gates::{HELD, OBSERVE_ONLY, QUIET_HOURS};
 use car_policy::classify::power;
-use car_policy::plug::{RecordMove, RecordPurpose, Sender};
+use car_policy::plug::{Movement, RecordMove, RecordPurpose, Sender, View};
 
 use crate::delivery::{Outcome, Receipt};
 use crate::lags::available;
 use crate::py::{WRONG_KIND, field, get, with};
-use crate::read_limit::conversation;
 use crate::rec::columns;
 use crate::recordchannel::Carrier;
 use crate::{Engine, Rec, Res};
@@ -73,22 +72,19 @@ impl Engine {
     pub fn plug_records(&mut self, now: f64) {
         let records = {
             let view = self.view(now);
-            self.plug.records(&view)
+            self.plug.record_candidates((&view as &dyn View).into())
         };
         let Ok(mut records) = records else {
             return;
         };
         self.in_turn(&mut records, |record| {
-            conversation(record).unwrap_or_default()
+            record.as_ref().thread_id().or_empty()
         });
         for record in records {
-            let thread = conversation(&record).map(str::to_owned);
-            let carried = match record.into_object() {
-                Ok(record) => self.plug_record(record),
-                _ => Err(Fault::from_class(WRONG_KIND)),
-            };
-            if carried.is_err() {
-                self.log(thread.as_deref(), "plug_record_check_failed", Value::Null);
+            let record = record.into_record().into_row();
+            let thread = columns(&record).thread_id().or_empty().to_owned();
+            if self.plug_record(record).is_err() {
+                self.log(Some(&thread), "plug_record_check_failed", Value::Null);
             }
         }
     }
@@ -206,7 +202,8 @@ impl Engine {
             self.words_sent.remove(id);
             self.back_refused.remove(id);
         }
-        self.plug.moved(record.whole(), movement.as_str());
+        self.plug
+            .movement(Movement::new(record.as_ref(), movement.as_str()));
         Ok(())
     }
 
@@ -385,7 +382,7 @@ impl Engine {
         let lock = self.dispatch_lock.clone();
         let held = lock.as_ref().map(|lock| lock.lock());
         let record = Rec::from_row(record);
-        let sender = self.plug.sender(record.whole());
+        let sender = self.plug.sender_question(record.as_ref().into());
         let carrier = match sender {
             Sender::Backend if !self.backend.queue_ready() => {
                 return self.record_waits(record.row(), "engine_compatible", "engine_incompatible");

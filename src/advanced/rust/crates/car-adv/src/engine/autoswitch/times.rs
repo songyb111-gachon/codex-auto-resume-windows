@@ -12,7 +12,7 @@ use car_policy::plug::View;
 
 #[cfg(feature = "proxy-test")]
 use super::replaced;
-use super::{CAPABILITY, DAY, Fault, PER_DAY, get, state_fault, text, waiting};
+use super::{CAPABILITY, DAY, Fault, PER_DAY, state_fault, text, waiting};
 use crate::profiles::{self, Profiles};
 use crate::state::scoped::Scoped;
 use crate::vocabulary::OptionKey;
@@ -165,11 +165,7 @@ pub fn set_number(episode: &[Value]) -> i64 {
 /// Whether a switch is still wanted: this switch on, recovery neither paused nor only observed, and a recovery still
 /// waiting for a usage limit. What cannot be read is no reason to close the app.
 pub fn still_wanted(scoped: &Scoped<'_>, view: &dyn View, now: f64) -> bool {
-    let running = view.settings().is_ok_and(|settings| {
-        matches!(get(&settings, "enabled"), Some(Value::Bool(true)))
-            && !get(&settings, "observe_only").is_some_and(pyval::truthy)
-    });
-    running
+    view.read_settings().is_ok_and(|read| read.recovering())
         && scoped.handle().is_on()
         && matches!(scoped.handle().turned_off(), Ok(false))
         && waiting(view, now).is_ok_and(|rows| !rows.is_empty())

@@ -252,9 +252,10 @@ pub(super) fn selected<'a>(
 
 mod choices;
 mod gaps;
-use choices::Cached;
+mod records;
 pub(super) use choices::{Counter, State};
 pub(super) use gaps::{early, unseen};
+pub(super) use records::{core_records, core_waiting, waits_for_usage};
 
 pub fn count(rule: &Row, row: &Row) -> Value {
     Counter::read(rule).count(row).clone()
@@ -483,11 +484,6 @@ impl Failed {
     }
 }
 
-/// `machine.WAITING`: the states a record waits in.
-pub fn waiting_states() -> &'static [&'static str] {
-    car_machine::vocab_gen::domain_states::WAITING
-}
-
 /// `Watch(state, clock, reader=, early=, light=, keep_credits=)`: the runner.
 pub struct Watch<'a> {
     pub resets: &'a Resets,
@@ -505,13 +501,13 @@ pub fn signal(
     let Some(view) = view else {
         return Ok(None);
     };
-    let Ok(waiting) = view.records_in(waiting_states()) else {
+    let Ok(waiting) = core_waiting(view) else {
         return Ok(None);
     };
     let mut newest: Option<Value> = None;
     for row in &waiting {
-        let detected = super::usage::get_of(row, "detected_at")?;
-        if !is_word(field(row, "category"), "usage_limit") || matches!(detected, Null) {
+        let detected = field(row.as_value(), "detected_at");
+        if !waits_for_usage(row) || matches!(detected, Null) {
             continue;
         }
         newest = match newest {
@@ -691,14 +687,13 @@ impl Watch<'_> {
             }
         }
         let reading = self.resets.reading().map_err(Failed::raised)?;
-        let core = view.map_or(Null, |view| view.last_usage());
-        if let Some(cached) = Cached::read(&core) {
-            let at = num(cached.at)?;
+        if let Some(cached) = view.and_then(|view| view.usage_reading()) {
+            let (at, windows) = (cached.at, Value::Array(cached.windows));
             let applied = get(&reading, "applied_at");
             if (matches!(applied, Null) || at > num(applied)?) && at <= now_f {
-                self.apply(&mut rows, &mut events, cached.windows, cached.at)?;
+                self.apply(&mut rows, &mut events, &windows, &Value::Float(at))?;
                 self.resets
-                    .set_reading(&[("applied_at".to_owned(), cached.at.clone())])
+                    .set_reading(&[("applied_at".to_owned(), Value::Float(at))])
                     .map_err(Failed::raised)?;
             }
         }

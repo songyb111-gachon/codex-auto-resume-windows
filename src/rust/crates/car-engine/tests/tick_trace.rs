@@ -3,7 +3,9 @@
 //! Here the refusal, log details, remaining work and cleanup share one trace.
 mod r6_world;
 use car_machine::json::{self, Value};
-use car_policy::plug::{Answer, Edition, Errand, Guarded, Hook, Plug, View};
+use car_policy::plug::{
+    Answer, Edition, Errand, Guarded, Hook, Plug, RecordCandidates, RecordQuery, TickQuestion,
+};
 use r6_world::{NOW, World, record};
 use std::{
     cell::{Cell, RefCell},
@@ -35,14 +37,14 @@ impl Plug for Questions {
     fn edition(&self) -> Edition {
         Edition::Advanced
     }
-    fn tick(&self, _: &dyn View) -> Hook<Box<dyn Errand>> {
+    fn tick_question(&self, _: TickQuestion<'_>) -> Hook<Box<dyn Errand>> {
         CALLS.with(|calls| calls.borrow_mut().push("plug.tick".into()));
         if self.0 == PlugPanic {
             panic!("offline")
         }
         Ok(Answer::Defer)
     }
-    fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+    fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
         CALLS.with(|calls| calls.borrow_mut().push("plug.records".into()));
         if self.0 == PlugPanic {
             return Ok(Answer::Defer);
@@ -66,7 +68,7 @@ impl Plug for Questions {
                 ("sent_at", Value::Null),
             ])));
         }
-        Ok(Answer::Is(rows))
+        Ok(Answer::Is(RecordCandidates::new(rows)))
     }
 }
 

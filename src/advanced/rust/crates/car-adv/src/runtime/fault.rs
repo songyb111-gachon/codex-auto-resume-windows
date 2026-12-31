@@ -3,7 +3,7 @@
 //! place stay here for whoever asks.
 
 use car_adv_machine::raised::{CapabilityFault, Raised, RuntimeFault};
-use car_machine::lax::{Fault, FaultKind};
+use car_machine::lax::Fault;
 
 use crate::state::Error as StateError;
 
@@ -17,7 +17,8 @@ pub type HookResult<T> = Result<T, HookFault>;
 
 impl HookFault {
     /// A failure of the runtime's own reading, with nothing more to say.
-    pub(crate) fn of(kind: FaultKind) -> HookFault {
+    #[cfg(feature = "proxy-test")]
+    pub(crate) fn of(kind: car_machine::lax::FaultKind) -> HookFault {
         RuntimeFault::from(Fault::new(kind, "")).into()
     }
 

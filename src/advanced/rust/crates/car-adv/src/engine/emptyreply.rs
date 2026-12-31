@@ -268,9 +268,9 @@ pub(crate) fn key_of(parts: &[String]) -> Value {
     word(&answer_key(parts))
 }
 
-/// `view.thread_enabled(thread)`: None where it raised.
+/// `view.read_thread_enabled(thread)`: None where it raised.
 pub(crate) fn enabled(view: &dyn View, thread: &Value) -> Option<bool> {
-    view.thread_enabled(&thread_key(thread)).ok()
+    view.read_thread_enabled(&thread_key(thread)).ok()
 }
 
 /// `self._scoped.count(code)`, its failure swallowed.

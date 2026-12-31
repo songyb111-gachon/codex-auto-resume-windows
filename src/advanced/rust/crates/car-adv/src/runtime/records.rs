@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Answer, Point, RecordCandidates, RecordQuery, View};
+use car_policy::plug::{Answer, Point, RecordCandidates, View};
 
 use super::ask::question::Question;
 use super::{HookResult, Runtime, caught, field, key_value, number};
@@ -43,13 +43,7 @@ fn raise_on(class: &'static str) -> crate::state::Error {
 impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
-    pub fn records(&self, view: &dyn View) -> HookResult<Vec<Value>> {
-        self.record_candidates(view.into())
-            .map(RecordCandidates::into_values)
-    }
-
-    pub(crate) fn record_candidates(&self, q: RecordQuery<'_>) -> HookResult<RecordCandidates> {
-        let view = q.view;
+    pub fn record_candidates(&self, view: &dyn View) -> HookResult<RecordCandidates> {
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
         // What an off could not end is over before anything is offered.

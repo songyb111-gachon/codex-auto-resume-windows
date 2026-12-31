@@ -1,10 +1,11 @@
 //! The one hand-over to a channel of the plug's, and what stands for one that was refused.
+use car_machine::domain::record::Record;
 use car_machine::json::{
     Map, Str,
     Value::{self, Bool},
 };
 use car_machine::pyval::Py;
-use car_policy::plug::{Edition, RecordPurpose};
+use car_policy::plug::{Edition, Movement, RecordPurpose};
 
 use super::{Engine, Handed, has_ended};
 use crate::Res;
@@ -34,7 +35,10 @@ impl RecordGuard<'_> {
         let mut record = self.record.clone();
         record.insert("gate".into(), "usage".into());
         record.insert("reason".into(), "usage_recheck_failed".into());
-        self.engine.plug.moved(&Value::Object(record), "waiting");
+        let record = Record::from_row(record);
+        self.engine
+            .plug
+            .movement(Movement::new(record.as_ref(), "waiting"));
     }
 }
 

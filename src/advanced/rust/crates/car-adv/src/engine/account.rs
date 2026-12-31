@@ -24,6 +24,7 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
+use super::resetwatch::{core_waiting, waits_for_usage};
 use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::account;
 use crate::codex::authfile::Fault;
@@ -238,15 +239,14 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
 
 /// `_hold_waiting(view, now)`: every recovery of core's still waiting for a usage limit, held for the person.
 fn hold_waiting(inner: &Inner, view: &dyn View, now: f64) -> Result<i64, Fault> {
-    let rows = view
-        .records_in(car_machine::vocab_gen::domain_states::WAITING)
-        .map_err(|failed| Fault::new(failed.0, "a view read failed"))?;
+    let rows =
+        core_waiting(view).map_err(|failed| Fault::new(failed.class(), "a view read failed"))?;
     let mut keys: Vec<String> = Vec::new();
     for row in &rows {
-        if !rule_get(row, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT)) {
+        if !waits_for_usage(row) {
             continue;
         }
-        let key = rule_get(row, "interruption_id")
+        let key = rule_get(row.as_value(), "interruption_id")
             .ok_or_else(|| Fault::new("KeyError", "interruption_id"))?;
         let key = match key {
             Value::Str(found) => found.as_str().unwrap_or_default().to_owned(),

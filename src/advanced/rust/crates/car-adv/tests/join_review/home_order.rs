@@ -117,7 +117,7 @@ fn foreign_waiting_and_ready_rows_expire_without_taking_a_local_turn() {
 fn switching_off_the_local_conversation_leaves_its_copy_alone() {
     struct Off;
     impl car_policy::plug::View for Off {
-        fn thread_enabled(&self, _: &str) -> Result<bool, car_policy::plug::ReadFailed> {
+        fn read_thread_enabled(&self, _: &str) -> car_policy::plug::Read<bool> {
             Ok(false)
         }
     }

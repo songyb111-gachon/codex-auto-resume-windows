@@ -9,6 +9,7 @@
 //! and quiet hours again and asks the plug's ledger (P11, [`crate::ledger`]), and launched inside
 //! [`Store::record_guard`], which reads consent again and asks the ledger once more.
 
+use car_machine::domain::record::Record;
 use car_machine::json::Str;
 use car_machine::json::{Map, Value};
 use car_machine::lax::FaultKind;
@@ -38,10 +39,10 @@ fn field<'a>(record: &'a Map, name: &str) -> Result<&'a Value> {
 }
 
 /// `dict(record, phase=phase)`.
-fn phased(record: &Map, phase: &str) -> Value {
+fn phased(record: &Map, phase: &str) -> Record {
     let mut told = record.clone();
     told.insert(Str::lit("phase"), Value::from(phase));
-    Value::Object(told)
+    Record::from_row(told)
 }
 
 /// The consent one record was claimed under: its id, when recovery was last turned on, and the last time a
@@ -132,7 +133,7 @@ impl Store {
                 connection,
                 ledger,
                 self.links.as_ref(),
-                &phased(record, "claim"),
+                phased(record, "claim").as_ref(),
                 now,
                 &[Point::Records],
             )? {
@@ -179,7 +180,7 @@ impl Store {
                     connection,
                     ledger,
                     self.links.as_ref(),
-                    &phased(record, phase),
+                    phased(record, phase).as_ref(),
                     now,
                     &[Point::Records],
                 )?;
@@ -283,8 +284,8 @@ mod consent {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
-    use car_machine::json::{Map, Value};
-    use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+    use car_machine::json::Map;
+    use car_policy::plug::{Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Plug};
 
     use crate::session::{Links, Store};
 
@@ -301,13 +302,7 @@ mod consent {
     /// A ledger that allows everything.
     struct Allows;
     impl Plug for Allows {
-        fn claim_ledger(
-            &self,
-            _: &mut dyn Ledger,
-            _: &Value,
-            _: f64,
-            _: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, _: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
             Ok(Answer::Defer)
         }
     }

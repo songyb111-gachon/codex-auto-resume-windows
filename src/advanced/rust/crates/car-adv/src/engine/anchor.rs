@@ -1819,14 +1819,8 @@ impl WindowAnchor {
     /// `_before(view, now)`: why no window may be started now, or None.
     fn before(&self, view: &dyn View, now: f64) -> Option<&'static str> {
         // Each read's `except Exception` arm, a panic too (D15).
-        let settings = car_machine::caught::catch(|| view.settings())
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or(Value::Null);
-        if !matches!(settings, Value::Object(_))
-            || !matches!(field(&settings, "enabled"), Value::Bool(true))
-            || car_machine::pyval::truthy(field(&settings, "observe_only"))
-        {
+        let settings = car_machine::caught::catch(|| view.read_settings());
+        if !matches!(settings, Ok(Ok(settings)) if settings.recovering()) {
             return Some("paused");
         }
         if (self.inner.told)().is_none() {

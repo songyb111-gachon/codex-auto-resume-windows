@@ -17,7 +17,6 @@ use car_machine::lax::{Fault, FaultKind};
 use car_machine::winpath;
 use car_policy::plug::{
     Answer, ClaimDecision as LedgerDecision, ClaimQuestion, Guarded, Ledger, LedgerRows, Point,
-    ReadFailed,
 };
 use rusqlite::{Connection, ffi};
 
@@ -380,15 +379,6 @@ impl Ledger for Handle<'_> {
         &mut self,
         statement: &str,
         parameters: &[Value],
-    ) -> std::result::Result<LedgerRows, ReadFailed> {
-        self.execute_fault(statement, parameters)
-            .map_err(Into::into)
-    }
-
-    fn execute_fault(
-        &mut self,
-        statement: &str,
-        parameters: &[Value],
     ) -> std::result::Result<LedgerRows, Fault> {
         let Some(connection) = self.live else {
             return Err(Fault::from_class("ProgrammingError"));
@@ -452,7 +442,7 @@ pub(crate) fn ledger_holds(
     connection: &Connection,
     ledger: &Guarded,
     links: &dyn Links,
-    row: &Value,
+    row: RecordRef<'_>,
     now: f64,
     carried: &[Point],
 ) -> Result<bool> {
@@ -469,13 +459,7 @@ pub(crate) fn ledger_holds(
         let authorizer = Authorizer::install(connection, &mut judge);
         let mut handle = authorizer.handle();
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if let Some(record) = RecordRef::from_value(row) {
-                ledger.claim_question_checked(ClaimQuestion::new(&mut handle, record, now, carried))
-            } else {
-                // Compatibility for a caller without a record object.
-                let (answer, broke) = ledger.claim_ledger_checked(&mut handle, row, now, carried);
-                (answer.decision(), broke)
-            }
+            ledger.claim_question_checked(ClaimQuestion::new(&mut handle, row, now, carried))
         }))
     }
     .unwrap_or((Answer::Defer, true));
@@ -496,7 +480,9 @@ mod attached_cache {
     use std::sync::Arc;
 
     use car_machine::json::{Map, Str, Value};
-    use car_policy::plug::{Alternative, Answer, Guarded, Hook, Ledger, Plug, Point};
+    use car_policy::plug::{
+        Answer, ClaimDecision, ClaimQuestion, Guarded, Hook, Ledger as _, Plug,
+    };
     use rusqlite::Connection;
 
     use crate::session::{CACHE_SIZE_KIB, Links, Store};
@@ -545,24 +531,19 @@ mod attached_cache {
     struct Attaches(String);
 
     impl Plug for Attaches {
-        fn claim_ledger(
-            &self,
-            connection: &mut dyn Ledger,
-            _record: &Value,
-            _now: f64,
-            _carried: &[Point],
-        ) -> Hook<Alternative> {
+        fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+            let connection = q.connection;
             let listed = connection
                 .execute("PRAGMA database_list", &[])
-                .unwrap_or_else(|failed| panic!("the list: {}", failed.0));
+                .unwrap_or_else(|failed| panic!("the list: {}", failed.class()));
             if !listed.iter().any(|row| row[1] == Value::from("plugged")) {
                 connection
                     .execute(&format!("ATTACH DATABASE '{}' AS plugged", self.0), &[])
-                    .unwrap_or_else(|failed| panic!("attached: {}", failed.0));
+                    .unwrap_or_else(|failed| panic!("attached: {}", failed.class()));
             }
             let read = connection
                 .execute("SELECT COUNT(*), SUM(LENGTH(body)) FROM plugged.big", &[])
-                .unwrap_or_else(|failed| panic!("read: {}", failed.0));
+                .unwrap_or_else(|failed| panic!("read: {}", failed.class()));
             assert_eq!(
                 read,
                 vec![vec![Value::from(1000), Value::from(3_000_000)]],

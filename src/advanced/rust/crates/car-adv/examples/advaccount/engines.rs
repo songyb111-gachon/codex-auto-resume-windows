@@ -15,8 +15,11 @@ use car_adv_store::state::calls::Call;
 use car_adv_store::state::scoped::Scoped;
 use car_adv_store::state::seam::Tokens;
 use car_adv_store::state::session::AdvancedState;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{ReadFailed, View};
+use car_machine::lax::{self, FaultKind};
+use car_policy::plug::{Read, SessionSettings, View};
 
 use crate::script::{Counter, Script, log, rel, text};
 use crate::{Out, arg, folder};
@@ -111,21 +114,26 @@ fn reads(state: &AdvancedState, reads: &Value) -> Result<Value, Fault> {
 struct ProbeView(RefCell<Script>);
 
 impl View for ProbeView {
-    fn records_in(&self, _states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _states: &[RecordState]) -> Read<Vec<Record>> {
         log(vec![text("records_in")]);
         self.0
             .borrow_mut()
             .take("records", Value::Array(Vec::new()))
             .ok()
             .and_then(|v| v.into_array().ok())
-            .ok_or(ReadFailed("RuntimeError"))
+            .ok_or(lax::Fault::from_class("RuntimeError"))?
+            .into_iter()
+            .map(|row| row.into_object().map(Record::from_row))
+            .collect::<Result<_, _>>()
+            .map_err(|_| lax::Fault::new(FaultKind::WrongKind, ""))
     }
-    fn settings(&self) -> Result<Value, ReadFailed> {
+    fn read_settings(&self) -> Read<SessionSettings> {
         log(vec![text("settings")]);
         self.0
             .borrow_mut()
             .take("settings", Value::Null)
-            .map_err(|_| ReadFailed("RuntimeError"))
+            .map(SessionSettings::from_value)
+            .map_err(|_| lax::Fault::from_class("RuntimeError"))
     }
 }
 

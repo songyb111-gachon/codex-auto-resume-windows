@@ -1,4 +1,6 @@
 use super::*;
+use car_machine::domain::record::RecordRef;
+use car_policy::plug::{ClaimQuestion, GateQuestion};
 use std::hint::black_box;
 use std::sync::Barrier;
 use std::time::Instant;
@@ -9,21 +11,22 @@ fn nanoseconds_per_plug_call() {
     const CALLS: u128 = 10_000;
     let home = Home::new("latency");
     let plug = home.plain();
-    let gates = Value::Object(Default::default());
+    let gates = GateQuestion::read_gates(&Value::Object(Default::default())).unwrap();
     let row = car_machine::json::from_str(r#"{"record_id":"own","phase":"claim"}"#).unwrap();
+    let row = RecordRef::from_value(&row).unwrap();
     type Call<'a> = (&'static str, &'a (dyn Fn() + Sync + 'a));
     let calls: [Call<'_>; 3] = [
         ("wants", &|| {
             black_box(plug.wants(Point::Gates).unwrap());
         }),
         ("gate", &|| {
-            black_box(plug.gate("consent", &row, &gates).unwrap());
+            let asked = GateQuestion::new("consent", row, &gates);
+            black_box(plug.gate_question(asked).unwrap());
         }),
         ("claim_ledger", &|| {
-            black_box(
-                plug.claim_ledger(&mut Absent, &row, NOW, &[Point::Records])
-                    .unwrap(),
-            );
+            let mut absent = Absent;
+            let asked = ClaimQuestion::new(&mut absent, row, NOW, &[Point::Records]);
+            black_box(plug.claim_question(asked).unwrap());
         }),
     ];
     for (name, call) in calls {

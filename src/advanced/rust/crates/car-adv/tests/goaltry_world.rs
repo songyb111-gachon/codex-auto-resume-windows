@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use byvalue::ByValue;
 use car_adv::engine::goal;
 use car_adv::engine::goal::{GoalSeen, GoalWorld};
 use car_adv::engine::goaltry::{self, GoalTries, MemoryFile, Tries, TriesFile};
@@ -31,9 +32,12 @@ use car_machine::json::{Map, NULL, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
 use car_policy::classify::value::{get, number, text_of};
-use car_policy::plug::{Alternative, Answer, Guarded, Point, Sender};
+use car_policy::plug::{Alternative, Answer, Guarded, Point, QueuedRoute, Sender};
 use car_scheduler::watch::{self, channel_reason_of};
 use car_scheduler::{Correlate, Host, Row, Source, Store, Withdrawn};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const T0: f64 = 1_788_628_000.0;
 const ENGINE: &str = "codex-cli 0.168.0-alpha.2";
@@ -1830,7 +1834,7 @@ fn goalback_a_goal_turn_after_the_ordinary_send_takes_the_ordinary_item_back() {
 
 #[test]
 fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
-    use car_policy::plug::{Alternative, UnloadedAnswer};
+    use car_policy::plug::UnloadedAnswer;
     let mut case = Case::with("agent-host", "off", &["other_sessions"]);
     let ask = |core: &Core, id: &str, sdk: Option<&str>| {
         let mut row = row_of(&[
@@ -1843,7 +1847,7 @@ fn a_host_miss_survives_restart_but_only_blocks_that_sdk_until_reset() {
         }
         matches!(
             core.plug.unloaded(&Value::Object(row)),
-            UnloadedAnswer::Queued(Alternative::ToSession)
+            UnloadedAnswer::Queued(QueuedRoute::ToSession)
         )
     };
     let miss = |core: &Core, id: &str, sdk: &str| {
@@ -1923,7 +1927,7 @@ fn offered(core: &Core, session: bool) -> bool {
         row.insert("agent_host_version".into(), Value::from("1.2.3"));
     }
     matches!(core.plug.unloaded(&Value::Object(row)), car_policy::plug::UnloadedAnswer::Queued(word)
-        if word == if session { Alternative::ToSession } else { Alternative::QueueForOpen })
+        if word == if session { QueuedRoute::ToSession } else { QueuedRoute::QueueForOpen })
 }
 
 #[test]

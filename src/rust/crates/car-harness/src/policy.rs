@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 
 use crate::facade::{self, Args, facts, row as as_map, word as text};
 
+use crate::byvalue::{ByValue, Loose, Values};
+use car_machine::domain::record::Record;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_policy::plug::{self, Alternative, Answer, Guarded, HookFailed, Plug, Point, hands};
@@ -413,7 +415,7 @@ impl Answering {
     }
 }
 
-impl Plug for Answering {
+impl Values for Answering {
     fn edition(&self) -> plug::Edition {
         plug::Edition::Advanced
     }
@@ -456,7 +458,7 @@ impl Plug for Answering {
 /// A plug that wants P21 and answers it with one value: `Guarded.power`'s check, end to end.
 struct Powered(Value);
 
-impl Plug for Powered {
+impl Values for Powered {
     fn edition(&self) -> plug::Edition {
         plug::Edition::Advanced
     }
@@ -487,7 +489,7 @@ fn consult(point: &str, word: &Value) -> Py<Value> {
         Value::Null => None,
         other => Some(Alternative::parse(text(other)).ok_or("ValueError")?),
     };
-    let guarded = Guarded::new(Box::new(Answering(answering)));
+    let guarded = Guarded::new(Box::new(Loose(Answering(answering))));
     let record = Value::Object(Map::new());
     let answer = match point {
         Point::Gates => guarded.gate("consent", &record, &record),
@@ -508,90 +510,115 @@ fn consult(point: &str, word: &Value) -> Py<Value> {
 
 /// What NULL answers at every hook, and what core takes of it through `Guarded` - in the reference's own words.
 fn null_answers() -> Value {
+    /// Whether NULL left it to core.
+    fn left<T>(answer: plug::Hook<T>, word: &str) -> Value {
+        Value::from(match answer {
+            Ok(Answer::Defer) => word,
+            _ => "?",
+        })
+    }
     let null = &plug::NULL;
-    let record = Value::Object(Map::new());
-    let defer = |found: bool| Value::from(if found { "DEFER" } else { "?" });
-    let is_defer = |answer: &Result<Answer<()>, HookFailed>| matches!(answer, Ok(Answer::Defer));
-    let decided = |answer: plug::Hook<Alternative>| matches!(answer, Ok(Answer::Defer));
+    let raw = Value::Object(Map::new());
+    let row = Record::from_row(Map::new());
+    let record = row.as_ref();
+    let none = plug::GateQuestion::read_gates(&raw).unwrap_or_default();
+    let view: &dyn plug::View = &NoView;
     let hooks = object(vec![
         (
             "records",
-            defer(matches!(null.records(&NoView), Ok(Answer::Defer))),
+            left(null.record_candidates(view.into()), "DEFER"),
         ),
         (
             "gate",
-            defer(decided(null.gate("consent", &record, &record))),
+            left(
+                null.gate_question(plug::GateQuestion::new("consent", record, &none)),
+                "DEFER",
+            ),
         ),
         (
             "text",
-            defer(matches!(
-                null.text(&record, &Str::from("x")),
-                Ok(Answer::Defer)
-            )),
+            left(
+                null.text_question(plug::TextQuestion::new(record, &Str::from("x"))),
+                "DEFER",
+            ),
         ),
         (
             "sender",
-            Value::from(if matches!(null.sender(&record), Ok(Answer::Defer)) {
-                "BACKEND"
-            } else {
-                "?"
-            }),
+            left(null.sender_question(record.into()), "BACKEND"),
         ),
         (
             "outcome",
-            defer(decided(null.outcome(&record, "recovered"))),
+            left(
+                null.outcome_question(plug::OutcomeQuestion::new(record, "recovered")),
+                "DEFER",
+            ),
         ),
         (
             "schedule",
-            defer(decided(null.schedule(&record, &Value::Float(0.0)))),
+            left(
+                null.schedule_question(plug::ScheduleQuestion::from_due(
+                    record,
+                    &Value::Float(0.0),
+                )),
+                "DEFER",
+            ),
         ),
-        (
-            "tick",
-            defer(matches!(null.tick(&NoView), Ok(Answer::Defer))),
-        ),
+        ("tick", left(null.tick_question(view.into()), "DEFER")),
         (
             "start_route",
-            defer(matches!(null.start_route(&record), Ok(Answer::Defer))),
+            left(null.start_request((&raw).into()), "DEFER"),
         ),
         (
             "surface",
-            defer(matches!(
-                null.surface(plug::Surface::Status, &record),
-                Ok(Answer::Defer)
-            )),
+            left(
+                null.surface_question(plug::SurfaceFacts::new(plug::Surface::Status, &raw)),
+                "DEFER",
+            ),
         ),
         (
             "claim_ledger",
-            defer(decided(null.claim_ledger(&mut NoLedger, &record, 0.0, &[]))),
+            left(
+                null.claim_question(plug::ClaimQuestion::new(&mut NoLedger, record, 0.0, &[])),
+                "DEFER",
+            ),
         ),
         (
             "partition",
-            defer(matches!(null.partition(&[]), Ok(Answer::Defer))),
+            left(
+                null.partition_question(plug::PartitionQuestion::new(&[])),
+                "DEFER",
+            ),
         ),
-        ("supervise", defer(decided(null.supervise(&record)))),
-        ("moved", defer(is_defer(&null.moved(&record, "recovered")))),
-        ("delivery", defer(decided(null.delivery(&record)))),
+        (
+            "supervise",
+            left(null.supervision_question((&raw).into()), "DEFER"),
+        ),
+        (
+            "moved",
+            left(
+                null.movement(plug::Movement::new(record, "recovered")),
+                "DEFER",
+            ),
+        ),
+        (
+            "delivery",
+            left(null.delivery_question(record.into()), "DEFER"),
+        ),
         (
             "unloaded",
-            defer(matches!(null.unloaded(&record), Ok(Answer::Defer))),
-        ),
-        ("admission", defer(decided(null.admission(&record)))),
-        (
-            "sessions",
-            defer(matches!(null.sessions(), Ok(Answer::Defer))),
+            left(null.unloaded_question(record.into()), "DEFER"),
         ),
         (
-            "eligibility",
-            defer(matches!(null.eligibility(), Ok(Answer::Defer))),
+            "admission",
+            left(null.admission_question(record.into()), "DEFER"),
         ),
-        ("notice", defer(is_defer(&null.notice(&record)))),
-        (
-            "power",
-            defer(matches!(null.power(&record), Ok(Answer::Defer))),
-        ),
+        ("sessions", left(null.session_kinds(), "DEFER")),
+        ("eligibility", left(null.widenings(), "DEFER")),
+        ("notice", left(null.notice_question((&raw).into()), "DEFER")),
+        ("power", left(null.power_question((&raw).into()), "DEFER")),
         (
             "resident",
-            defer(matches!(null.resident(&NoView), Ok(Answer::Defer))),
+            left(null.resident_question(view.into()), "DEFER"),
         ),
     ]);
     let points: Vec<&str> = Point::ALL.iter().map(|point| point.as_str()).collect();
@@ -601,6 +628,7 @@ fn null_answers() -> Value {
             .map(|point| Value::Bool(null.wants(*point).unwrap_or(true)))
             .collect(),
     );
+    let record = raw.clone();
     let guarded = Guarded::null();
     let told = std::cell::Cell::new(false);
     guarded.notice(&|| {
@@ -1037,7 +1065,7 @@ fn case(index: usize, name: &str, a: &Args) -> Value {
         "plug.kinds_of" => ok(strings(hands::kinds_of(a.tuple(0)))),
         "plug.widening_of" => ok(strings(hands::widening_of(a.tuple(0)))),
         "plug.power" => {
-            let guarded = Guarded::new(Box::new(Powered(a.get(0).clone())));
+            let guarded = Guarded::new(Box::new(Loose(Powered(a.get(0).clone()))));
             let facts = Value::Object(Map::new());
             ok(guarded.power(&facts).unwrap_or(Value::Null))
         }

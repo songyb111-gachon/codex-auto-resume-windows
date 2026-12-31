@@ -1,7 +1,7 @@
 //! Answers accepted at each point. Rejection is a decline, never a hook failure.
 use car_machine::domain::newtypes::ThreadId;
 use car_machine::domain::record::{Record, RecordRef};
-use car_machine::json::Value::{self, Array, Int, Null, Object, Str as Text};
+use car_machine::json::Value::{self, Array, Int, Object, Str as Text};
 use car_machine::json::{Map, Str};
 use car_machine::lax::Fault;
 
@@ -98,53 +98,17 @@ impl Answer<Alternative> {
     }
 }
 
+/// What P16 answers beside DEFER: a route, or one of the two queued answers core carries out as its ordinary send.
 pub enum Unloaded {
     Route(Box<dyn Route>),
     Queued(QueuedRoute),
 }
+/// What core takes of it.
 pub enum UnloadedAnswer {
     Defer,
     Queued(QueuedRoute),
     Route { route: Box<dyn Route>, words: bool },
 }
-impl TryFrom<super::Unloaded> for Unloaded {
-    type Error = Alternative;
-    fn try_from(value: super::Unloaded) -> Result<Self, Self::Error> {
-        match value {
-            super::Unloaded::Route(route) => Ok(Self::Route(route)),
-            super::Unloaded::Queued(word) => QueuedRoute::try_from(word).map(Self::Queued),
-        }
-    }
-}
-impl From<Unloaded> for super::Unloaded {
-    fn from(value: Unloaded) -> Self {
-        match value {
-            Unloaded::Route(route) => Self::Route(route),
-            Unloaded::Queued(word) => Self::Queued(word.into()),
-        }
-    }
-}
-impl From<super::UnloadedAnswer> for UnloadedAnswer {
-    fn from(value: super::UnloadedAnswer) -> Self {
-        match value {
-            super::UnloadedAnswer::Defer => Self::Defer,
-            super::UnloadedAnswer::Queued(word) => {
-                QueuedRoute::try_from(word).map_or(Self::Defer, Self::Queued)
-            }
-            super::UnloadedAnswer::Route { route, words } => Self::Route { route, words },
-        }
-    }
-}
-impl From<UnloadedAnswer> for super::UnloadedAnswer {
-    fn from(value: UnloadedAnswer) -> Self {
-        match value {
-            UnloadedAnswer::Defer => Self::Defer,
-            UnloadedAnswer::Queued(word) => Self::Queued(word.into()),
-            UnloadedAnswer::Route { route, words } => Self::Route { route, words },
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkerCount(u8);
 impl WorkerCount {
@@ -347,12 +311,4 @@ pub fn session_values(kinds: &[SessionKind]) -> Vec<Value> {
 }
 pub fn widening_values(words: &[Widening]) -> Vec<Value> {
     words.iter().map(|word| word.as_str().into()).collect()
-}
-
-pub fn held_reason(value: Value) -> Option<Str> {
-    value.into_text().ok()
-}
-
-pub fn held_value(reason: Option<Str>) -> Value {
-    reason.map_or(Null, Text)
 }

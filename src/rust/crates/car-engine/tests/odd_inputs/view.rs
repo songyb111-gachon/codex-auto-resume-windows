@@ -1,5 +1,7 @@
 use super::world::{NOW, Script, object};
 use car_engine::storeview::StoreView;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value::{self, Array, Null};
 use car_policy::plug::View;
 
@@ -9,13 +11,11 @@ fn a_view_reads_each_answer_once_in_its_own_home() {
     let view = StoreView::new(&store, NOW, Some((1.5, vec![Null])), "here");
     assert!(!view.watch_only());
     assert_eq!(view.now(), NOW);
-    assert_eq!(
-        view.last_usage(),
-        Array(vec![Value::Float(1.5), Array(vec![Null])])
-    );
-    assert_eq!(view.get("a").unwrap(), Null);
+    let read = view.usage_reading().unwrap();
+    assert_eq!((read.at, read.windows), (1.5, vec![Null]));
+    assert_eq!(view.read_record("a").unwrap(), None);
     store.set("get", Err("StoreError"));
-    assert_eq!(view.get("b").unwrap_err().0, "StoreError");
+    assert_eq!(view.read_record("b").unwrap_err().class(), "StoreError");
     let here = object(vec![("home_key", "here".into()), ("extra", Null)]);
     store.set(
         "claimed",
@@ -25,20 +25,25 @@ fn a_view_reads_each_answer_once_in_its_own_home() {
             here.clone(),
         ])),
     );
-    assert_eq!(view.claimed_on_thread("t").unwrap(), vec![here]);
-    assert_eq!(view.records_in(&["queued"]).unwrap(), vec![]);
+    let claimed = view.read_claimed("t").unwrap();
+    let claimed: Vec<_> = claimed.iter().map(Record::as_value).collect();
+    assert_eq!(claimed, [&here]);
+    assert_eq!(view.read_records(&[RecordState::Queued]).unwrap(), []);
     let settings = object(vec![("enabled", Null), ("poll_seconds", "odd".into())]);
     store.set("settings", Ok(settings.clone()));
-    assert_eq!(view.settings().unwrap(), settings);
+    assert_eq!(view.read_settings().unwrap().as_value(), &settings);
     let claims = vec![Null, true.into(), 0.into(), Value::Float(2.5)];
     store.set("recent_claims", Ok(Array(claims.clone())));
-    assert_eq!(view.recent_claims("t", 3.0).unwrap(), claims);
-    assert_eq!(view.recent_claim_count("t", 3.0).unwrap(), 0);
-    assert_eq!(view.others_in_flight("t", "k").unwrap(), 0);
+    let found = view.read_claims("t", 3.0).unwrap();
+    let found: Vec<_> = found.iter().map(|claim| claim.to_value()).collect();
+    assert_eq!(found, claims);
+    assert_eq!(view.read_claim_count("t", 3.0).unwrap(), 0);
+    assert_eq!(view.read_others_in_flight("t", "k").unwrap(), 0);
     store.set("thread_enabled", Ok(false.into()));
-    assert!(!view.thread_enabled("t").unwrap());
+    assert!(!view.read_thread_enabled("t").unwrap());
     store.set("thread_enabled", Err("PermissionError"));
-    assert_eq!(view.thread_enabled("t").unwrap_err().0, "PermissionError");
+    let refused = view.read_thread_enabled("t").unwrap_err();
+    assert_eq!(refused.class(), "PermissionError");
     assert_eq!(
         *store.said.lock().unwrap(),
         [
@@ -58,7 +63,6 @@ fn a_view_reads_each_answer_once_in_its_own_home() {
 
 #[test]
 fn view_types_preserve_missing_odd_refused_and_failed_reads() {
-    use car_machine::domain::states::RecordState;
     use car_machine::lax::FaultKind;
     struct Empty;
     impl View for Empty {}

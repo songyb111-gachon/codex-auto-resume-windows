@@ -342,14 +342,14 @@ fn a_pause_leaves_a_message_that_keeps_its_place_after_a_restart_too() {
 /// How often a watcher started while recovery is paused asks Codex to delete the one message the plug has in its queue.
 fn paused_restart_deletes(keeps: bool) -> usize {
     use car_machine::json::Value;
-    use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, View};
+    use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, RecordCandidates, RecordQuery};
     const QUEUE: &str = "0a1b2c3d-0001-7000-8000-000000000002";
     struct Stored(bool);
     impl Plug for Stored {
         fn edition(&self) -> Edition {
             Edition::Advanced
         }
-        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+        fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
             let key = "b".repeat(64);
             let record = car_engine::py::row(vec![
                 (
@@ -368,7 +368,8 @@ fn paused_restart_deletes(keeps: bool) -> usize {
                 ("pause_keeps", Value::Bool(self.0)),
                 ("withdraw", Value::Bool(self.0)),
             ]);
-            Ok(Answer::Is(vec![Value::Object(record)]))
+            let rows = vec![Value::Object(record)];
+            Ok(Answer::Is(RecordCandidates::new(rows)))
         }
     }
     let world = World {
@@ -386,7 +387,10 @@ fn paused_restart_deletes(keeps: bool) -> usize {
 
 #[test]
 fn opening_a_channel_checks_consent_twice_but_launches_once() {
-    use car_policy::plug::{Alternative, Answer, Channel, Guarded, Hook, Plug, Still, View};
+    use car_policy::plug::{
+        Answer, Channel, DeliveryDecision, DeliveryQuestion, Guarded, Hook, Plug, RecordCandidates,
+        RecordQuery, SenderQuestion, Still,
+    };
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -410,7 +414,7 @@ fn opening_a_channel_checks_consent_twice_but_launches_once() {
         fn edition(&self) -> car_policy::plug::Edition {
             car_policy::plug::Edition::Advanced
         }
-        fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+        fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
             let key = "b".repeat(64);
             let record = car_engine::py::row(vec![
                 (
@@ -426,13 +430,14 @@ fn opening_a_channel_checks_consent_twice_but_launches_once() {
                 ("words", Value::from("hello")),
                 ("sent_at", Value::Null),
             ]);
-            Ok(Answer::Is(vec![Value::Object(record)]))
+            let rows = vec![Value::Object(record)];
+            Ok(Answer::Is(RecordCandidates::new(rows)))
         }
-        fn sender(&self, _: &Value) -> Hook<Box<dyn Channel>> {
+        fn sender_question(&self, _: SenderQuestion<'_>) -> Hook<Box<dyn Channel>> {
             Ok(Answer::Is(Box::new(Messages(self.0.clone()))))
         }
-        fn delivery(&self, _: &Value) -> Hook<Alternative> {
-            Ok(Answer::Is(Alternative::ClientId))
+        fn delivery_question(&self, _: DeliveryQuestion<'_>) -> Hook<DeliveryDecision> {
+            Ok(Answer::Is(DeliveryDecision::ClientId))
         }
     }
     let world = World {

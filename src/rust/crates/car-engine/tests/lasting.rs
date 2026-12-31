@@ -1,6 +1,6 @@
 mod r6_world;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, Plug};
+use car_policy::plug::{Answer, Guarded, Hook, Movement, Plug, ScheduleDecision, ScheduleQuestion};
 use r6_world::{NOW, World, record};
 use std::sync::{
     Arc,
@@ -9,12 +9,12 @@ use std::sync::{
 #[derive(Default, Clone)]
 struct Requests(Arc<AtomicUsize>, Arc<std::sync::Mutex<Vec<String>>>);
 impl Plug for Requests {
-    fn schedule(&self, _: &Value, _: &Value) -> Hook<Alternative> {
+    fn schedule_question(&self, _: ScheduleQuestion<'_>) -> Hook<ScheduleDecision> {
         self.0.fetch_add(1, Ordering::Relaxed);
-        Ok(Answer::Is(Alternative::Resend))
+        Ok(Answer::Is(ScheduleDecision::Resend))
     }
-    fn moved(&self, _: &Value, state: &str) -> Hook<()> {
-        self.1.lock().unwrap().push(state.into());
+    fn movement(&self, q: Movement<'_>) -> Hook<()> {
+        self.1.lock().unwrap().push(q.state.as_str().into());
         Ok(Answer::Defer)
     }
 }

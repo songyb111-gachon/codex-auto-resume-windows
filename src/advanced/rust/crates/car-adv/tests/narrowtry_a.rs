@@ -26,8 +26,10 @@ use car_adv_policy::proof::{Outcome, Route};
 use car_adv_policy::registry::{CapabilityDef, Registry};
 use car_adv_policy::seam::{Edges, Unavailable};
 use car_adv_policy::statement::Catalogs;
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Point, ReadFailed, View};
+use car_policy::plug::{Point, Read, View};
 
 const T0: f64 = 1_800_000_000.0;
 const ENGINE: &str = "0.155.0";
@@ -225,13 +227,13 @@ impl View for TheView {
     fn now(&self) -> f64 {
         self.0
     }
-    fn get(&self, _: &str) -> Result<Value, ReadFailed> {
-        Ok(Value::Null)
+    fn read_record(&self, _: &str) -> Read<Option<Record>> {
+        Ok(None)
     }
-    fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
         Ok(Vec::new())
     }
-    fn thread_enabled(&self, _: &str) -> Result<bool, ReadFailed> {
+    fn read_thread_enabled(&self, _: &str) -> Read<bool> {
         Ok(true)
     }
 }

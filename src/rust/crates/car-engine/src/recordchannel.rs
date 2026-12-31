@@ -11,7 +11,7 @@ use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
 use car_machine::lax::{Fault, FaultKind};
 use car_machine::pyval;
-use car_policy::plug::{Alternative, Answer, RecordMove};
+use car_policy::plug::{Answer, DeliveryDecision, RecordMove, View};
 
 use crate::Engine;
 use crate::Rec;
@@ -77,7 +77,7 @@ fn deletion_key(record: &Map) -> Option<String> {
     Some(format!("deleted/{id}/at/{:x}", at.to_bits()))
 }
 
-impl car_policy::plug::View for Paused {
+impl View for Paused {
     fn watch_only(&self) -> bool {
         true
     }
@@ -101,7 +101,12 @@ impl Engine {
                 return false;
             }
         }
-        self.flying().is_empty() && self.plug.records(&Paused).is_ok_and(|rows| rows.is_empty())
+        let paused: &dyn View = &Paused;
+        self.flying().is_empty()
+            && self
+                .plug
+                .record_candidates(paused.into())
+                .is_ok_and(|rows| rows.is_empty())
     }
 
     /// The records in flight this watcher has not seen itself, from the plug: a watcher started while recovery is paused
@@ -112,13 +117,12 @@ impl Engine {
         if self.plug.edition() != car_policy::plug::Edition::Advanced {
             return;
         }
-        let Ok(rows) = self.plug.records(&Paused) else {
+        let paused: &dyn View = &Paused;
+        let Ok(rows) = self.plug.record_candidates(paused.into()) else {
             return;
         };
         for item in rows {
-            let Ok(record) = item.into_object() else {
-                continue;
-            };
+            let record = item.into_record().into_row();
             if columns(&record).state_text().as_str() != Some(crate::plugrecords::IN_FLIGHT_RECORD)
             {
                 continue;
@@ -147,8 +151,8 @@ impl Engine {
             return false;
         }
         matches!(
-            self.plug.delivery(record.whole()),
-            Answer::Is(Alternative::ClientId)
+            self.plug.delivery_question(record.as_ref().into()),
+            Answer::Is(DeliveryDecision::ClientId)
         )
     }
 

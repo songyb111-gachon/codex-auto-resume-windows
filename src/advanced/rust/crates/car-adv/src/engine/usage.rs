@@ -1049,7 +1049,7 @@ impl Source {
     }
 }
 
-/// `view.thread_enabled(thread) is not True or source.latest(thread) is None`, then `turns.latest(thread)`: None where
+/// `view.read_thread_enabled(thread) is not True or source.latest(thread) is None`, then `turns.latest(thread)`: None where
 /// the conversation is off or not one core would take up, else its latest turn; an `Err` where a read raised.
 pub fn enabled_latest(
     world: &World,
@@ -1058,8 +1058,8 @@ pub fn enabled_latest(
     thread: &str,
 ) -> Result<Option<Option<TurnSeen>>, Raised> {
     let enabled = view
-        .thread_enabled(thread)
-        .map_err(|failed| Raised::new(failed.0))?;
+        .read_thread_enabled(thread)
+        .map_err(|failed| Raised::new(failed.class()))?;
     if !enabled || source.latest(world, thread)?.is_none() {
         return Ok(None);
     }

@@ -8,7 +8,7 @@ mod twin_common;
 use answers::{Answers, key, open, record, state_file, thread};
 use car_control::host::Raised;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface};
+use car_policy::plug::{Answer, Guarded, Hook, Plug, Surface, SurfaceFacts, SurfaceFields};
 
 /// Text no report may hold, whatever wrote it.
 const PRIVATE: &[&str] = &[
@@ -186,9 +186,11 @@ fn settings_that_name_somebody_are_counted_or_marked() {
 struct Extra(Value);
 
 impl Plug for Extra {
-    fn surface(&self, surface: Surface, _facts: &Value) -> Hook<Value> {
-        Ok(match surface {
-            Surface::Diagnostics => Answer::Is(self.0.clone()),
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        Ok(match q.name {
+            Surface::Diagnostics => {
+                SurfaceFields::checked(&self.0).map_or(Answer::Defer, Answer::Is)
+            }
             _ => Answer::Defer,
         })
     }

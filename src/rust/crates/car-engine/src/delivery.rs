@@ -14,12 +14,12 @@ pub use words::WordWait;
 use crate::RecordState;
 use car_machine::domain::ids;
 use car_machine::domain::record::Timestamp;
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 use car_machine::lax::Fault;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::classify::gates::to_come;
-use car_policy::plug::{Alternative, Answer};
+use car_policy::plug::{Answer, DeliveryDecision, PartitionQuestion, TextQuestion};
 
 use crate::options::{LimitsMap, backoff_delay};
 use crate::py::{self, WRONG_KIND, get, kept_time, row, whole, with};
@@ -55,11 +55,11 @@ impl Engine {
         resend: bool,
     ) -> Res<Option<Option<String>>> {
         let row = rec.row();
-        let answer = self.plug.delivery(rec.whole());
+        let answer = self.plug.delivery_question(rec.as_ref().into());
         let key = rec.key();
         let derived = ids::continuation_client_id(key);
         let client =
-            (answer == Answer::Is(Alternative::ClientId) && channel).then(|| derived.clone());
+            (answer == Answer::Is(DeliveryDecision::ClientId) && channel).then(|| derived.clone());
         if resend {
             let marker_free = self.proof(row) != rec.as_ref().marker().or_empty();
             return Ok(if client.is_some() == marker_free {
@@ -193,7 +193,10 @@ impl Engine {
         if self.plug.is_null() {
             return (message, false);
         }
-        let said = self.plug.text(rec.whole(), &message.as_str().into());
+        let own = Str::from(message.as_str());
+        let said = self
+            .plug
+            .text_question(TextQuestion::new(rec.as_ref(), &own));
         let Answer::Is(words) = said else {
             return (message, false);
         };
@@ -496,8 +499,10 @@ impl Engine {
         if self.plug.is_null() {
             return 1;
         }
-        let records: Vec<Value> = due.iter().map(|rec| rec.whole().clone()).collect();
-        let workers = self.plug.partition(&records);
+        let records: Vec<_> = due.iter().map(|rec| rec.as_ref()).collect();
+        let workers = self
+            .plug
+            .partition_question(PartitionQuestion::new(&records));
         if !self.home_key.is_empty() || self.retiring || !self.open_store || self.opener.is_none() {
             1
         } else {

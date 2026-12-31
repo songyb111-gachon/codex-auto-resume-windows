@@ -11,9 +11,14 @@ use car_adv::capabilities::{Binding, Raised, Said, Spoke};
 use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, parse};
 use car_adv_policy::measured::Table;
 use car_adv_policy::seam::{Edges, Unavailable};
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
+use car_machine::domain::usage::LastUsage;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Fault, FaultKind, Lax, Number};
 use car_policy::plug::{
-    Alternative, Channel, Errand, Guards, HookFailed, Point, ReadFailed, Route, StartRoute, View,
+    Alternative, Channel, Errand, Guards, HookFailed, Point, Read, Route, SessionSettings,
+    StartRoute, View,
 };
 
 use crate::wire::{self, field, text, word};
@@ -487,7 +492,7 @@ pub struct ProxyView {
 }
 
 impl ProxyView {
-    fn ask(&self, method: &str, args: Vec<Value>) -> Result<Value, ReadFailed> {
+    fn ask(&self, method: &str, args: Vec<Value>) -> Read<Value> {
         wire::ask(
             "view",
             vec![
@@ -498,8 +503,15 @@ impl ProxyView {
             ],
         )
         .map(|answer| plain_of(&answer))
-        .map_err(|raised| ReadFailed(static_class(&raised.class)))
+        .map_err(|raised| Fault::from_class(static_class(&raised.class)))
     }
+}
+
+fn records(rows: Vec<Value>) -> Read<Vec<Record>> {
+    rows.into_iter()
+        .map(|row| row.into_object().map(Record::from_row))
+        .collect::<Result<_, _>>()
+        .map_err(|_| Fault::new(FaultKind::WrongKind, ""))
 }
 
 fn number(value: &Value) -> f64 {
@@ -529,41 +541,47 @@ impl View for ProxyView {
             .map(|now| number(&now))
             .unwrap_or(0.0)
     }
-    fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
-        self.ask("get", vec![text(interruption_id)])
+    fn read_record(&self, id: &str) -> Read<Option<Record>> {
+        match self.ask("get", vec![text(id)])? {
+            Value::Null => Ok(None),
+            row => records(vec![row]).map(|mut rows| rows.pop()),
+        }
     }
-    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        let states = Value::Array(states.iter().map(|each| text(each)).collect());
-        self.ask("records_in", vec![states]).map(rows)
+    fn read_records(&self, states: &[RecordState]) -> Read<Vec<Record>> {
+        let states = states.iter().map(|state| text(state.as_str())).collect();
+        records(rows(self.ask("records_in", vec![Value::Array(states)])?))
     }
-    fn settings(&self) -> Result<Value, ReadFailed> {
+    fn read_settings(&self) -> Read<SessionSettings> {
         self.ask("settings", Vec::new())
+            .map(SessionSettings::from_value)
     }
-    fn thread_enabled(&self, thread_id: &str) -> Result<bool, ReadFailed> {
+    fn read_thread_enabled(&self, thread_id: &str) -> Read<bool> {
         self.ask("thread_enabled", vec![text(thread_id)])
             .map(|found| car_machine::pyval::truthy(&found))
     }
-    fn others_in_flight(&self, thread_id: &str, exclude: &str) -> Result<i64, ReadFailed> {
+    fn read_others_in_flight(&self, thread_id: &str, exclude: &str) -> Read<i64> {
         self.ask("others_in_flight", vec![text(thread_id), text(exclude)])
             .map(|found| count(&found))
     }
-    fn recent_claims(&self, thread_id: &str, since: f64) -> Result<Vec<Value>, ReadFailed> {
-        self.ask("recent_claims", vec![text(thread_id), Value::Float(since)])
-            .map(rows)
+    fn read_claims(&self, thread_id: &str, since: f64) -> Read<Vec<Lax<Number>>> {
+        let claims = self.ask("recent_claims", vec![text(thread_id), Value::Float(since)])?;
+        Ok(rows(claims).into_iter().map(Lax::decode).collect())
     }
-    fn recent_claim_count(&self, thread_id: &str, since: f64) -> Result<i64, ReadFailed> {
+    fn read_claim_count(&self, thread_id: &str, since: f64) -> Read<i64> {
         self.ask(
             "recent_claim_count",
             vec![text(thread_id), Value::Float(since)],
         )
         .map(|found| count(&found))
     }
-    fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
-        self.ask("claimed_on_thread", vec![text(thread_id)])
-            .map(rows)
+    fn read_claimed(&self, thread_id: &str) -> Read<Vec<Record>> {
+        records(rows(self.ask("claimed_on_thread", vec![text(thread_id)])?))
     }
-    fn last_usage(&self) -> Value {
-        self.ask("last_usage", Vec::new()).unwrap_or(Value::Null)
+    fn usage_reading(&self) -> Option<LastUsage> {
+        let mut pair = rows(self.ask("last_usage", Vec::new()).ok()?);
+        let windows = pair.pop()?.into_array().ok()?;
+        let at = car_machine::pyval::Num::of(&pair.pop()?)?.as_f64();
+        Some(LastUsage { at, windows })
     }
 }
 

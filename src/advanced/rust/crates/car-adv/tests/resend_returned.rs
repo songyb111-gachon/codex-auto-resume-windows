@@ -2,12 +2,16 @@
 //! once more, once. In a scratch home; no Codex, account or network of this PC is reached.
 use std::sync::{Arc, Mutex};
 
+use byvalue::ByValue;
 use car_adv::plug::AdvancedPlug;
 use car_adv_policy::arming::ArmRequest;
 use car_machine::json::{Map, Value};
 use car_policy::classify::gates::{Limits, PASS, RESEND, RESEND_RETURNED, Vector, gate};
 use car_policy::plug::{Alternative, Answer, Guarded, Point};
 use car_store::claims::Claim;
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const NOW: f64 = 1_788_628_000.0;
 const ID: &str = "once_more_when_unsure";

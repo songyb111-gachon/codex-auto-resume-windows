@@ -26,7 +26,9 @@ use car_machine::json::{Map, Value};
 use car_policy::plug::{Answer, Errand, Guards, ScheduleDecision, ScheduleQuestion, View};
 
 use super::narrowed::Narrowing;
-use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
+use super::resetwatch::{
+    self, Failed, Family, Resets, Row, Watch, core_waiting, num, waits_for_usage,
+};
 use super::usage::{Bound, field, is_word};
 use crate::capabilities::{Binding, Code, Raised, Ran, Reply};
 use crate::codex::credits;
@@ -140,16 +142,9 @@ fn is_adapter(error: &SessionError) -> bool {
 }
 
 /// `awaits_usage(view)`: whether a recovery waits for usage now.
-pub fn awaits_usage(view: &dyn View) -> Result<bool, Raised> {
-    let Ok(rows) = view.records_in(resetwatch::waiting_states()) else {
-        return Ok(false);
-    };
-    for row in &rows {
-        if is_word(super::usage::get_of(row, "category")?, "usage_limit") {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+pub fn awaits_usage(view: &dyn View) -> bool {
+    let rows = core_waiting(view);
+    rows.is_ok_and(|rows| rows.iter().any(waits_for_usage))
 }
 
 use super::usage::cell as get;
@@ -449,7 +444,7 @@ impl Inner {
                 // An older version made it in two writes, and the second was refused.
                 return Ok(None);
             }
-            if !awaits_usage(view)? {
+            if !awaits_usage(view) {
                 self.ready(handle, &rule, "nothing_waiting")?;
                 return Ok(None);
             }
@@ -479,7 +474,7 @@ impl Inner {
         if WAITS_FOR_A_PERSON.iter().any(|word| is_word(reason, word)) {
             return Ok(None);
         }
-        if !awaits_usage(view)? {
+        if !awaits_usage(view) {
             self.ready(handle, &rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -658,7 +653,7 @@ impl Inner {
         if !handle.stands(rule_id).map_err(Failed::raised)? {
             return Ok(None);
         }
-        if !awaits_usage(view)? {
+        if !awaits_usage(view) {
             self.ready(handle, rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -929,7 +924,7 @@ impl Inner {
                 && get(row, "hits") == get(&spend, "occasion")
                 && (num(rule.counter.ordinal)? != 0.0 || now - num(rule.created)? < USE_NOW)
                 && seen::retry_allowed(&family, row, looked, session)
-                && awaits_usage(view)?
+                && awaits_usage(view)
                 && handle.retry_credit_spend(id).map_err(Failed::raised)?
             {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));

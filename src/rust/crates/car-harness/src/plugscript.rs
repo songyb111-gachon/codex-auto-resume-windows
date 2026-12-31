@@ -14,11 +14,10 @@
 //! P2 and P8 are asked and DEFER, which is what NULL does and what the traces then hold equal. P23 (`verify`, v0.6.27
 //! beta) is scripted as the decision points are, and asked only of a script that wants it.
 
+use crate::byvalue::{Values, queued};
 use car_machine::json::{Str, Value};
 use car_machine::pyval::Py;
-use car_policy::plug::{
-    Alternative, Answer, Channel, Edition, Hook, HookFailed, Plug, Point, Unloaded,
-};
+use car_policy::plug::{Alternative, Answer, Channel, Edition, Hook, HookFailed, Point, Unloaded};
 
 /// How a hook asks the script: the hook's name and arguments, the script's answer (or the class that raised).
 pub type Asker = Box<dyn Fn(&str, Vec<Value>) -> Py<Value> + Send + Sync>;
@@ -67,7 +66,7 @@ impl Scripted {
     }
 }
 
-impl Plug for Scripted {
+impl Values for Scripted {
     fn edition(&self) -> Edition {
         Edition::Standard
     }
@@ -111,7 +110,7 @@ impl Plug for Scripted {
 
     fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
         Ok(match self.word("unloaded", vec![record.clone()])? {
-            Answer::Is(word) => Answer::Is(Unloaded::Queued(word)),
+            Answer::Is(word) => queued(word),
             Answer::Defer => Answer::Defer,
         })
     }

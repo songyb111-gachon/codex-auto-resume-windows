@@ -1,7 +1,9 @@
 //! The backend must check a handed-over record just as late as a core record.
 mod r6_world;
 use car_machine::json::Value;
-use car_policy::plug::{Answer, Edition, Guarded, Hook, Plug, View};
+use car_policy::plug::{
+    Answer, Edition, Guarded, Hook, Plug, RecordCandidates, RecordQuery, SenderQuestion,
+};
 use r6_world::{NOW, World};
 use std::sync::Arc;
 
@@ -10,9 +12,9 @@ impl Plug for Records {
     fn edition(&self) -> Edition {
         Edition::Advanced
     }
-    fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
+    fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
         let id = "b".repeat(64);
-        Ok(Answer::Is(vec![Value::Object(car_engine::py::row(vec![
+        let row = Value::Object(car_engine::py::row(vec![
             ("thread_id", "0a1b2c3d-0001-7000-8000-000000000001".into()),
             ("record_id", id.as_str().into()),
             (
@@ -22,7 +24,8 @@ impl Plug for Records {
             ("state", "waiting".into()),
             ("words", "hello".into()),
             ("sent_at", Value::Null),
-        ]))]))
+        ]));
+        Ok(Answer::Is(RecordCandidates::new(vec![row])))
     }
 }
 
@@ -90,7 +93,7 @@ fn the_shared_channel_rechecks_after_opening_even_for_an_ordinary_claim() {
         fn edition(&self) -> Edition {
             Edition::Advanced
         }
-        fn sender(&self, _: &Value) -> Hook<Box<dyn Channel>> {
+        fn sender_question(&self, _: SenderQuestion<'_>) -> Hook<Box<dyn Channel>> {
             Ok(Answer::Is(Box::new(Forward)))
         }
     }

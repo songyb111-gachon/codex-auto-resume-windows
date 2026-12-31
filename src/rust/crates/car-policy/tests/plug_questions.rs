@@ -1,8 +1,12 @@
-//! Compare each complete answer and the ordered calls that produced it.
+//! Each complete answer, and the ordered calls that produced it, as they were when every question had an older twin.
 use car_machine::domain::{ids, record::RecordRef};
 use car_machine::json::{self, Str, Value};
 use car_machine::lax::Fault;
 use car_policy::plug::*;
+
+#[path = "byvalue/mod.rs"]
+mod byvalue;
+use byvalue::{Loose, Values};
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
@@ -80,7 +84,7 @@ impl View for World {
     }
 }
 impl Ledger for World {
-    fn execute(&mut self, _: &str, _: &[Value]) -> Result<Vec<Vec<Value>>, ReadFailed> {
+    fn execute(&mut self, _: &str, _: &[Value]) -> Result<Vec<Vec<Value>>, Fault> {
         self.0 += 1;
         Ok(vec![vec![Value::Float(self.0 as f64)]])
     }
@@ -128,7 +132,7 @@ impl Errand for Probe {
     }
 }
 
-impl Plug for Probe {
+impl Values for Probe {
     fn edition(&self) -> Edition {
         self.mark("edition");
         Edition::Advanced
@@ -299,7 +303,7 @@ fn sender(s: Sender) -> Option<(bool, Value)> {
 fn route(r: UnloadedAnswer) -> Option<(bool, Value)> {
     match r {
         UnloadedAnswer::Defer => None,
-        UnloadedAnswer::Queued(q) => Some((false, q.as_str().into())),
+        UnloadedAnswer::Queued(q) => Some((false, Alternative::from(q).as_str().into())),
         UnloadedAnswer::Route { route, words } => {
             Some((words, route.resume("thread", None, None, None)))
         }
@@ -312,243 +316,14 @@ fn run(e: Answer<Box<dyn Errand>>) -> Answer<Result<Value, HookFailed>> {
 fn plug(mode: Mode) -> (Guarded, Trace) {
     let calls = Trace::default();
     (
-        Guarded::new(Box::new(Probe {
+        Guarded::new(Box::new(Loose(Probe {
             mode,
             calls: calls.clone(),
-        })),
+        }))),
         calls,
     )
 }
 
-#[test]
-fn same_questions_answers_and_counts() {
-    let row = v(r#"{"record_id":"r","z":3,"a":"a"}"#);
-    let r = RecordRef::from_value(&row).unwrap();
-    let gates = v(r#"{"z":["PASS","ok"],"a":["WAIT","other"]}"#);
-    let vector = GateQuestion::read_gates(&gates).unwrap();
-    let due = v("123456789012345678901234567890");
-    let text = Str::lit("prompt");
-    let rows = [row.clone(), v("{}")];
-    let refs = PartitionQuestion::read_records(&rows).unwrap();
-    let view = &World(19) as &dyn View;
-    let points = &[Point::Schedule, Point::Gates];
-    let told = v(r#"{"record_id":"r","z":3,"a":"a","now":22.5}"#);
-    for mode in [Present, Absent, Odd, Failed, Panic] {
-        let (old, left) = plug(mode);
-        let (new, right) = plug(mode);
-        macro_rules! same {
-            ($before:expr,$after:expr) => {{
-                let before = $before;
-                let after = $after;
-                assert_eq!(before, after, "{mode:?} {}", stringify!($after));
-                assert_eq!(
-                    old.failures(),
-                    new.failures(),
-                    "{mode:?} {}",
-                    stringify!($after)
-                );
-                assert_eq!(
-                    *left.lock().unwrap(),
-                    *right.lock().unwrap(),
-                    "{mode:?} {}",
-                    stringify!($after)
-                );
-            }};
-        }
-        same!(old.edition(), new.edition());
-        same!(old.badge(), new.badge());
-        same!(old.held().damaged(), new.held().damaged());
-        same!(
-            old.records(view).map_err(Fault::from_class),
-            new.record_candidates(view.into())
-                .map(|rs| rs.into_iter().map(Value::from).collect::<Vec<_>>())
-        );
-        same!(old.resumes_after_pause("a"), new.resumes_after_pause("a"));
-        same!(
-            old.gate("name", &row, &gates),
-            new.gate_question(GateQuestion::new("name", r, &vector))
-                .map(Alternative::from)
-        );
-        same!(
-            old.text(&row, &text),
-            new.text_question(TextQuestion::new(r, &text))
-        );
-        same!(
-            sender(old.sender(&row)),
-            sender(new.sender_question(r.into()))
-        );
-        same!(
-            old.outcome(&row, "ended"),
-            new.outcome_question(OutcomeQuestion::new(r, "ended"))
-                .map(Alternative::from)
-        );
-        same!(
-            old.schedule(&row, &due),
-            new.schedule_question(ScheduleQuestion::from_due(r, &due))
-                .map(Alternative::from)
-        );
-        same!(run(old.tick(view)), run(new.tick_question(view.into())));
-        same!(
-            old.start_route(&row).map(|s| s.start(&["test".into()])),
-            new.start_request((&row).into())
-                .map(|s| s.start(&["test".into()]))
-        );
-        same!(
-            old.surface(Surface::Status, &row).map(|x| written(&x)),
-            new.surface_question(SurfaceFacts::new(Surface::Status, &row))
-                .map(|x| written(&x.into()))
-        );
-        let (mut a, mut b) = (World(1), World(1));
-        same!(old.claim_ledger_checked(&mut a, &row, 33.5, points), {
-            let (answer, broke) =
-                new.claim_question_checked(ClaimQuestion::new(&mut b, r, 33.5, points));
-            assert_eq!(broke, matches!(mode, Failed | Panic));
-            (answer.map(Alternative::from), broke)
-        });
-        same!(
-            old.claim_ledger(&mut a, &row, 33.5, points),
-            new.claim_question(ClaimQuestion::new(&mut b, r, 33.5, points))
-                .map(Alternative::from)
-        );
-        assert_eq!((a.0, b.0), (3, 3));
-        same!(
-            old.partition(&rows),
-            new.partition_question(PartitionQuestion::new(&refs))
-        );
-        same!(
-            old.supervise(&row),
-            new.supervision_question((&row).into())
-                .map(Alternative::from)
-        );
-        same!(
-            old.moved(&row, "session_withdrawn"),
-            new.movement(Movement::new(r, "session_withdrawn"))
-        );
-        same!(
-            old.delivery(&row),
-            new.delivery_question(r.into()).map(Alternative::from)
-        );
-        same!(
-            route(old.unloaded(&row)),
-            route(new.unloaded_question(r.into()).into())
-        );
-        same!(
-            old.admission(&row),
-            new.admission_question(r.into()).map(Alternative::from)
-        );
-        same!(
-            old.sessions(),
-            new.session_kinds()
-                .into_iter()
-                .map(|k| k.as_str().to_owned())
-                .collect::<Vec<_>>()
-        );
-        same!(
-            old.eligibility(),
-            new.widenings()
-                .into_iter()
-                .map(|k| k.as_str().to_owned())
-                .collect::<Vec<_>>()
-        );
-        same!(
-            old.notice(&|| Some(row.clone())),
-            new.notice_question(&|| Some(row.clone()))
-        );
-        same!(
-            old.power(&row).as_ref().map(written),
-            new.power_question((&row).into())
-                .map(|x| written(&x.into_value()))
-        );
-        same!(
-            run(old.resident(view)),
-            run(new.resident_question(view.into()))
-        );
-        same!(
-            old.verify(&told),
-            new.verify_question(VerifyQuestion::new(r, 22.5))
-                .map(Alternative::from)
-        );
-        same!(old.wants(Point::Gates), new.wants(Point::Gates));
-        if mode != Panic {
-            same!(
-                old.held().edition_changed(Edition::Standard),
-                new.held().edition_changed(Edition::Standard)
-            );
-        }
-        same!(old.codex("exe", "home"), new.codex("exe", "home"));
-        same!(
-            old.conversation_off("thread"),
-            new.conversation_off("thread")
-        );
-        for _ in 0..2 {
-            same!(old.start_held().into_text().ok(), new.read_start_held());
-            same!(
-                old.supervise_held().into_text().ok(),
-                new.read_supervise_held()
-            );
-        }
-        let failures = new.failures();
-        same!(old.served_elsewhere(), new.served_elsewhere());
-        assert_eq!(new.failures(), failures);
-        if matches!(mode, Present | Absent | Odd) {
-            assert_eq!(failures, 0)
-        }
-        let calls = right.lock().unwrap();
-        let names: Vec<_> = calls
-            .iter()
-            .map(|s| s.split_whitespace().next().unwrap())
-            .collect();
-        let mut expected = vec![
-            "edition", "badge", "damaged", "records", "resumes", "gate", "text", "sender",
-        ];
-        if matches!(mode, Present | Odd) {
-            expected.push("pools")
-        }
-        expected.extend([
-            "outcome",
-            "schedule",
-            "tick",
-            "start_route",
-            "surface",
-            "claim",
-            "claim",
-            "partition",
-            "supervise",
-            "moved",
-            "delivery",
-            "unloaded",
-        ]);
-        if matches!(mode, Present | Odd) {
-            expected.push("takes_words")
-        }
-        expected.extend([
-            "admission",
-            "sessions",
-            "eligibility",
-            "wants",
-            "notice",
-            "wants",
-            "power",
-            "resident",
-            "wants",
-            "verify",
-            "wants",
-        ]);
-        if mode != Panic {
-            expected.push("edition_changed")
-        }
-        expected.extend([
-            "codex",
-            "off",
-            "start_held",
-            "supervise_held",
-            "start_held",
-            "supervise_held",
-            "elsewhere",
-        ]);
-        assert_eq!(names, expected);
-    }
-}
 #[test]
 fn each_question_is_asked_once_and_answered_as_recorded() {
     let row = v(r#"{"record_id":"r","z":3,"a":"a"}"#);
@@ -558,7 +333,9 @@ fn each_question_is_asked_once_and_answered_as_recorded() {
     let due = v("123456789012345678901234567890");
     let text = Str::lit("prompt");
     let rows = [row.clone(), v("{}")];
-    let refs = PartitionQuestion::read_records(&rows).unwrap();
+    let refs = rows
+        .each_ref()
+        .map(|row| RecordRef::from_value(row).unwrap());
     let view = &World(19) as &dyn View;
     let points = &[Point::Schedule, Point::Gates];
     let mut seen = String::new();
@@ -622,7 +399,7 @@ fn each_question_is_asked_once_and_answered_as_recorded() {
         );
         seen!(new.movement(Movement::new(r, "session_withdrawn")));
         seen!(new.delivery_question(r.into()).map(Alternative::from));
-        seen!(route(new.unloaded_question(r.into()).into()));
+        seen!(route(new.unloaded_question(r.into())));
         seen!(new.admission_question(r.into()).map(Alternative::from));
         seen!(
             new.session_kinds()
@@ -688,8 +465,8 @@ impl Plug for Notices {
             _ => Ok(false),
         }
     }
-    fn notice(&self, r: &Value) -> Hook<()> {
-        self.calls.lock().unwrap().push(written(r));
+    fn notice_question(&self, q: NoticeFacts<'_>) -> Hook<()> {
+        self.calls.lock().unwrap().push(written(q.fields));
         match self.hook {
             Failed => Err(HookFailed),
             Panic => panic!("notice"),
@@ -701,7 +478,7 @@ impl Plug for Notices {
 fn notice_counts_wants_maker_hook_and_failures_independently() {
     let null = Guarded::null();
     let called = std::cell::Cell::new(false);
-    null.notice_question(&|| {
+    null.notice(&|| {
         called.set(true);
         None
     });
@@ -722,7 +499,7 @@ fn notice_counts_wants_maker_hook_and_failures_independently() {
             hook,
             calls: calls.clone(),
         }));
-        g.notice_question(&|| {
+        g.notice(&|| {
             calls.lock().unwrap().push("make".into());
             match maker {
                 Panic => panic!("make"),
@@ -736,8 +513,8 @@ fn notice_counts_wants_maker_hook_and_failures_independently() {
 }
 struct Candidates(Vec<Value>);
 impl Plug for Candidates {
-    fn records(&self, _: &dyn View) -> Hook<Vec<Value>> {
-        Ok(Answer::Is(self.0.clone()))
+    fn record_candidates(&self, _: RecordQuery<'_>) -> Hook<RecordCandidates> {
+        Ok(Answer::Is(RecordCandidates::new(self.0.clone())))
     }
 }
 

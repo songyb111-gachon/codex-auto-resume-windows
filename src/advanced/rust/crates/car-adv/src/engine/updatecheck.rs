@@ -19,10 +19,11 @@ use std::sync::{Arc, Mutex};
 
 use car_config::Paths;
 use car_machine::caught::catch;
+use car_machine::domain::states::RecordState;
 use car_machine::json::Value;
-use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITING};
 use car_policy::plug::{Answer, Errand, Guards, HookFailed, View};
 
+use super::resetwatch::core_records;
 use super::supervise::{Bound, lock, word};
 use crate::capabilities::{Binding, Code, Own, Raised, Reply};
 use crate::vocabulary::OptionKey;
@@ -817,15 +818,15 @@ impl IdleUpdateCheck {
 
 /// `_busy(view)`: whether core holds a recovery that is waiting, being sent or watched - or its records cannot be read.
 fn busy(view: &dyn View) -> bool {
-    let wanted: Vec<&str> = WAITING
-        .iter()
-        .chain(CLAIMED)
-        .chain(IN_FLIGHT)
-        .chain(OBSERVING)
-        .copied()
-        .collect();
+    use RecordState as At;
+    let wanted = [
+        At::is_waiting,
+        At::is_claimed,
+        At::is_in_flight,
+        At::is_observing,
+    ];
     // `except Exception: return True` - a panic too (D15).
-    match catch(|| view.records_in(&wanted)) {
+    match catch(|| core_records(view, &wanted)) {
         Ok(Ok(rows)) => !rows.is_empty(),
         _ => true,
     }

@@ -4,6 +4,8 @@
 //! The answers in the text files were written by the engine before its records were typed. A case starts with what it says
 //! of a sound record. Then each column names the values with that same answer (`=`) and those with another, by number:
 //! where it differs, `<was> is`, with `<it>` for the odd value itself.
+#[path = "../../../car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 mod candidates;
 mod carried;
 mod changes;

@@ -321,7 +321,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
         })
     }
     fn partition(&mut self, q: PartitionQuestion<'_>) -> Reply<WorkerCount> {
-        let said = self.0.partition(&Value::Array(q.into_values()))?;
+        let rows = q.records.iter().map(|row| row.as_value().clone());
+        let said = self.0.partition(&Value::Array(rows.collect()))?;
         Ok(said
             .as_value()
             .and_then(WorkerCount::checked)

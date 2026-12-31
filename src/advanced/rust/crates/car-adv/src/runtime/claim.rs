@@ -21,7 +21,7 @@ use crate::vocabulary::{ArmingState, JournalCode};
 type Claim = HookResult<HookAnswer<LedgerDecision>>;
 
 /// Ignore the reported loan status. The first callback decides, even for a foreign handle.
-fn first_loan(
+pub(super) fn first_loan(
     ledger: &mut dyn Ledger,
     mut claim: impl FnMut(Option<&Connection>) -> Claim,
 ) -> Claim {
@@ -66,24 +66,7 @@ impl Runtime {
     /// `claim(connection, record, now, carried)`: P11 - the ledger, told which capabilities' answers this claim
     /// carries. A ledger that breaks costs its answer on a claim of core's own and holds a claim that carries one of
     /// the plug's.
-    pub fn claim(
-        &self,
-        ledger: &mut dyn Ledger,
-        record: &Value,
-        now: f64,
-        carried: &[Point],
-    ) -> HookResult<Option<Alternative>> {
-        let answer = match RecordRef::from_value(record) {
-            Some(row) => self.claim_question(ClaimQuestion::new(ledger, row, now, carried)),
-            None => first_loan(ledger, |db| self.ordinary_claim(db, record, now, carried)),
-        }?;
-        Ok(match answer {
-            HookAnswer::Is(choice) => Some(choice.into()),
-            HookAnswer::Defer => None,
-        })
-    }
-
-    pub(crate) fn claim_question(&self, q: ClaimQuestion<'_>) -> Claim {
+    pub fn claim_question(&self, q: ClaimQuestion<'_>) -> Claim {
         first_loan(q.connection, |db| {
             self.claim_on(db, q.record, q.now, q.carried)
         })
@@ -114,7 +97,7 @@ impl Runtime {
         self.ordinary_claim(connection, record.as_value(), now, carried)
     }
 
-    fn ordinary_claim(
+    pub(super) fn ordinary_claim(
         &self,
         connection: Option<&Connection>,
         record: &Value,

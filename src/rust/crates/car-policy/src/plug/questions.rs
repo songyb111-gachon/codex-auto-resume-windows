@@ -197,13 +197,6 @@ impl<'a> PartitionQuestion<'a> {
     pub fn new(records: &'a [RecordRef<'a>]) -> Self {
         Self { records }
     }
-    pub fn read_records(rows: &'a [Value]) -> Option<Vec<RecordRef<'a>>> {
-        rows.iter().map(RecordRef::from_value).collect()
-    }
-    /// The old hook needs one contiguous slice, even across unrelated owners.
-    pub fn into_values(self) -> Vec<Value> {
-        self.records.iter().map(|r| r.as_value().clone()).collect()
-    }
 }
 
 #[derive(Clone, Copy)]

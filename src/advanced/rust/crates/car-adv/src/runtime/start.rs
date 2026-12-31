@@ -2,7 +2,7 @@
 
 use car_machine::json::{Str, Value};
 use car_policy::plug::{
-    Answer, Point, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, held_value,
+    Answer, Point, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts,
 };
 
 use super::ask::StrValue;
@@ -69,11 +69,6 @@ impl Runtime {
         Ok(answer)
     }
 
-    /// `start_held()`.
-    pub fn start_held(&self) -> Value {
-        held_value(self.read_start_held())
-    }
-
     /// `supervise(facts)`: P13, asked by the launcher before it runs the watcher and once a watcher it ran has ended.
     pub(super) fn supervised<Q: Question>(&self, q: &Q) -> HookResult<Answer<Q::Answer>> {
         let definitions = self.registry.at(Point::Supervision);
@@ -93,11 +88,6 @@ impl Runtime {
             *self.held.supervise.borrow_mut() = self.held_start(&definitions)?;
         }
         Ok(answer)
-    }
-
-    /// `supervise_held()`.
-    pub fn supervise_held(&self) -> Value {
-        held_value(self.read_supervise_held())
     }
 
     /// `_held_start(definitions)`: why no capability named a route, as one word, for the first stored on or watched at

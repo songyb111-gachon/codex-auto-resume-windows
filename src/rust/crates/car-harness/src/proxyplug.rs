@@ -7,12 +7,17 @@
 
 use std::cell::RefCell;
 
+use car_machine::domain::record::Record;
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::Lax;
 use car_machine::pyval::Py;
 use car_policy::plug::{
-    Alternative, Answer, Channel, Edition, Errand, Guards, Hook, HookFailed, Plug, Point,
-    ReadFailed, Route, StartRoute, Still, Surface, Unloaded, View,
+    Alternative, Answer, Channel, Edition, Errand, Guards, Hook, HookFailed, Point, Read, Route,
+    StartRoute, Still, Surface, Unloaded, View,
 };
+
+use crate::byvalue::{Values, queued};
 
 use super::{answered, read_value, write_line};
 
@@ -41,10 +46,6 @@ fn word(value: &Value) -> Option<&str> {
     }
 }
 
-fn read_failed(failed: ReadFailed) -> &'static str {
-    failed.0
-}
-
 /// `view.<method>(*args)` on the innermost view handed in.
 fn view_call(method: &str, args: &[Value]) -> Py<Value> {
     let pointer = VIEWS.with(|views| views.borrow().last().copied());
@@ -64,40 +65,47 @@ fn view_call(method: &str, args: &[Value]) -> Py<Value> {
         Some(Value::Float(each)) => *each,
         _ => 0.0,
     };
-    Ok(match method {
-        "now" => Value::Float(view.now()),
-        "get" => view.get(&text_at(0)).map_err(read_failed)?,
-        "records_in" => {
-            let states: Vec<String> = match args.first() {
-                Some(Value::Array(items)) => items
-                    .iter()
-                    .filter_map(|each| word(each).map(str::to_owned))
-                    .collect(),
-                _ => Vec::new(),
-            };
-            let states: Vec<&str> = states.iter().map(String::as_str).collect();
-            Value::Array(view.records_in(&states).map_err(read_failed)?)
-        }
-        "settings" => view.settings().map_err(read_failed)?,
-        "thread_enabled" => Value::Bool(view.thread_enabled(&text_at(0)).map_err(read_failed)?),
-        "others_in_flight" => Value::from(
-            view.others_in_flight(&text_at(0), &text_at(1))
-                .map_err(read_failed)?,
-        ),
-        "recent_claims" => Value::Array(
-            view.recent_claims(&text_at(0), number_at(1))
-                .map_err(read_failed)?,
-        ),
-        "recent_claim_count" => Value::from(
-            view.recent_claim_count(&text_at(0), number_at(1))
-                .map_err(read_failed)?,
-        ),
-        "claimed_on_thread" => {
-            Value::Array(view.claimed_on_thread(&text_at(0)).map_err(read_failed)?)
-        }
-        "last_usage" => view.last_usage(),
-        _ => return Err("AttributeError"),
-    })
+    let rows = |found: Vec<Record>| {
+        let rows = found.into_iter().map(|row| Value::Object(row.into_row()));
+        Value::Array(rows.collect())
+    };
+    let read = || -> Read<Option<Value>> {
+        Ok(Some(match method {
+            "now" => Value::Float(view.now()),
+            "get" => view
+                .read_record(&text_at(0))?
+                .map_or(Value::Null, |row| Value::Object(row.into_row())),
+            "records_in" => {
+                let states: Vec<RecordState> = match args.first() {
+                    Some(Value::Array(items)) => items
+                        .iter()
+                        .filter_map(|each| RecordState::parse(word(each)?))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                rows(view.read_records(&states)?)
+            }
+            "settings" => view.read_settings()?.as_value().clone(),
+            "thread_enabled" => view.read_thread_enabled(&text_at(0))?.into(),
+            "others_in_flight" => view.read_others_in_flight(&text_at(0), &text_at(1))?.into(),
+            "recent_claims" => {
+                let claims = view.read_claims(&text_at(0), number_at(1))?;
+                Value::Array(claims.iter().map(Lax::to_value).collect())
+            }
+            "recent_claim_count" => view.read_claim_count(&text_at(0), number_at(1))?.into(),
+            "claimed_on_thread" => rows(view.read_claimed(&text_at(0))?),
+            "last_usage" => view.usage_reading().map_or(Value::Null, |reading| {
+                Value::Array(vec![
+                    Value::Float(reading.at),
+                    Value::Array(reading.windows),
+                ])
+            }),
+            _ => return Ok(None),
+        }))
+    };
+    read()
+        .map_err(|fault| fault.class())?
+        .ok_or("AttributeError")
 }
 
 /// One question to the Python side for the plug, answering its callbacks meanwhile: the view's reads, core's errand
@@ -409,7 +417,7 @@ fn viewed(name: &str, view: &dyn View, args: Vec<Value>) -> Py<Value> {
     with_view(view, || hook(name, args))
 }
 
-impl Plug for AskPlug {
+impl Values for AskPlug {
     fn edition(&self) -> Edition {
         self.edition
     }
@@ -485,7 +493,7 @@ impl Plug for AskPlug {
             return Ok(Answer::Is(Unloaded::Route(Box::new(Held { number, has }))));
         }
         Ok(match alternative(Ok(found))? {
-            Answer::Is(word) => Answer::Is(Unloaded::Queued(word)),
+            Answer::Is(word) => queued(word),
             Answer::Defer => Answer::Defer,
         })
     }

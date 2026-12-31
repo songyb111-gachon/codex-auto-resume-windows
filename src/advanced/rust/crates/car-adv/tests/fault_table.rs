@@ -2,6 +2,7 @@
 //! cover absent and foreign loans and private bookkeeping. The arming tests cover scripted
 //! port failures. Here real state writes meet the public runtime and guarded claim boundaries.
 
+use byvalue::ByValue;
 use car_adv::capabilities::{Code, Reply};
 use car_adv::plug::AdvancedPlug;
 use car_adv::runtime::{Options, Raise, claim::with_replaced_claim};
@@ -30,6 +31,9 @@ use std::error::Error as _;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
+
+#[path = "../../../../../rust/crates/car-policy/tests/byvalue/mod.rs"]
+mod byvalue;
 
 const NOW: f64 = 1_800_000_000.25;
 const ID: &str = "parallel_dispatch";
