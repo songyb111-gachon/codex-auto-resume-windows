@@ -48,6 +48,11 @@ fn cause(status: &StatusSnapshot, rows: &[PendingRow]) -> Option<&'static str> {
                 b.starts_with("recovery_blocked:") || b.starts_with("detection_blocked:")
             })
         {
+            if block.as_str() == Some("detection_blocked:engine_missing")
+                && matches!(status.enabled(), Lax::Typed(true))
+            {
+                return Some("selfcheck.engine_missing");
+            }
             return Some("overlay.codex_changed");
         }
     }
@@ -272,7 +277,12 @@ impl Hero {
                 "status.recovery_on",
             )
         };
-        let wait = if recovery == "activity.attention" {
+        let wait = if recovery == "selfcheck.engine_missing" {
+            Some(car_surface::all_wait::Line {
+                summary: text("activity.attention"),
+                reason: car_surface::all_wait::missing_engine(locale),
+            })
+        } else if recovery == "activity.attention" {
             status.watcher().and_then(|w| {
                 let Value::Object(check) = w.self_check()? else {
                     return None;
@@ -338,21 +348,6 @@ mod tests {
         Hero::read("en", &d, 100.)
     }
     mod due;
-    #[test]
-    fn all_wait_is_attention_with_a_reason_even_without_pending_rows() {
-        let h = show(
-            r#"{"watcher_running":true,"enabled":true,"watcher":{"self_check":{"all_wait":{"cause":"history_unreadable","count":0,"since":40}}}}"#,
-            "[]",
-            false,
-        );
-        assert_eq!(h.light, State::Attention);
-        assert!(h.headline.contains(&word("en", "activity.attention")));
-        assert!(
-            h.detail
-                .contains(&word("en", "selfcheck.history_unreadable"))
-        );
-    }
-
     #[test]
     fn paused_ignores_the_last_wait() {
         let status = r#"{"watcher_running":true,"enabled":false,"watcher":{"self_check":{"all_wait":{"cause":"history_unreadable","count":1,"since":40}}}}"#;

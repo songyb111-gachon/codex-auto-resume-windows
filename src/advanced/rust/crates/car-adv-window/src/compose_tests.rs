@@ -223,6 +223,35 @@ fn what_the_input_method_and_the_edit_menu_write_is_what_is_sent() {
     assert_eq!(b.draft.words, "글");
 }
 #[test]
+fn a_scheduled_time_can_include_minutes() {
+    use car_machine::localclock::LocalClock;
+    use car_platform::localclock::Crt;
+    let mut b = Bench::new();
+    let when = b.part(|c| c.combos[1].0);
+    let time = b.part(|c| c.combos[2].0);
+    let field = |b: &Bench, id| {
+        b.dialog
+            .tree
+            .get::<dropdown::Field>(id)
+            .unwrap()
+            .combo
+            .clone()
+    };
+    field(&b, when).borrow_mut().select(Some(1));
+    b.turn(None);
+    let picker = field(&b, time);
+    assert_eq!(picker.borrow().value(), "09:00");
+    b.focus(time);
+    b.key(40);
+    assert_eq!(picker.borrow().value(), "09:01", "minute choice");
+    b.draft.words = "hello".into();
+    let now = Crt.mktime(2026, 12, 31, 8, 0, 0).unwrap();
+    let (_, args) = b.draft.command(now, 11.into()).unwrap();
+    let sent = Crt.localtime(number(&args, "at")).unwrap();
+    assert_eq!((sent.hour, sent.min), (9, 1));
+}
+
+#[test]
 fn what_a_choice_brings_on_has_its_room_at_once() {
     for (index, part) in [
         (1, (|c| c.modes.unwrap()) as fn(&Controls) -> Id),

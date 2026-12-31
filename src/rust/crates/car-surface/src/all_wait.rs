@@ -16,6 +16,13 @@ impl Line {
     }
 }
 
+/// Only the default home's engine was checked. Other homes can still be working.
+pub fn missing_engine(locale: &str) -> String {
+    ["check.home_default", "diag.engine", "check.not_found"]
+        .map(|key| l10n::text(key, locale, &[]).unwrap_or_default())
+        .join(" · ")
+}
+
 pub fn line(locale: &str, cell: &Map, now: i64) -> Option<Line> {
     let cause = pyval::text(cell.get("cause")?)?;
     let key = car_policy::classify::selfcheck::wait_key(cause)?;
@@ -49,8 +56,38 @@ pub fn line(locale: &str, cell: &Map, now: i64) -> Option<Line> {
     };
     Some(Line {
         summary: format!("{waiting} \u{b7} {duration}"),
-        reason: l10n::text(&key, locale, &[])?,
+        reason: if cause == "engine_missing" {
+            missing_engine(locale)
+        } else {
+            l10n::text(&key, locale, &[])?
+        },
     })
+}
+
+#[test]
+fn the_notice_limits_a_missing_engine_to_the_default_home() {
+    let cell = Map::from([
+        ("cause".into(), "engine_missing".into()),
+        ("count".into(), 0.into()),
+        ("since".into(), 10.into()),
+    ]);
+    for locale in ["en", "ko"] {
+        let text = line(locale, &cell, 3610).unwrap().joined();
+        assert!(
+            text.contains(&l10n::text("check.home_default", locale, &[]).unwrap()),
+            "missing home in notice: {text}"
+        );
+        assert!(
+            text.contains(
+                &l10n::text(
+                    "time.hours",
+                    locale,
+                    &[("n", l10n::embedded_text("1", locale))]
+                )
+                .unwrap()
+            )
+        );
+    }
 }
 
 pub(crate) fn content(
