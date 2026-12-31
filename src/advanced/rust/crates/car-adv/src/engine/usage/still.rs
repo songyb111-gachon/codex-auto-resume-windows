@@ -21,13 +21,14 @@ impl UsageWrapUp {
         let mut kept = Vec::new();
         for row in waiting {
             let thread = cell(&row, "thread_id").clone();
-            let latest = match source.latest(&self.world, &car_machine::scalar::scalar_text(&thread)) {
-                Ok(latest) => latest,
-                Err(_) => {
-                    kept.push(row);
-                    continue;
-                }
-            };
+            let latest =
+                match source.latest(&self.world, &car_machine::scalar::scalar_text(&thread)) {
+                    Ok(latest) => latest,
+                    Err(_) => {
+                        kept.push(row);
+                        continue;
+                    }
+                };
             let running = latest.as_ref().is_some_and(|latest| {
                 pyval::eq(field(latest, "ordinal"), cell(&row, "ordinal"))
                     && is_word(field(latest, "status"), "inProgress")
