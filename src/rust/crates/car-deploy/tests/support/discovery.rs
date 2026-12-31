@@ -232,6 +232,62 @@ fn a_resource_holder_must_still_have_the_observed_birth_time() {
     assert!(scan.file_holders(Path::new(r"..\outside"), &empty).is_err());
 }
 
+/// A program that is just ending is in the list and has no image to tell.
+#[test]
+fn a_program_on_its_way_out_is_looked_at_again() {
+    use std::cell::Cell;
+    struct Ending(Program, Cell<u32>);
+    impl crate::windows::Catalog for Ending {
+        fn programs(&self) -> Answer<Vec<Program>> {
+            let left = self.1.get();
+            self.1.set(left.saturating_sub(1));
+            Ok(if left > 0 {
+                vec![self.0.clone()]
+            } else {
+                vec![]
+            })
+        }
+    }
+    struct Paused(Cell<std::time::Duration>);
+    impl crate::windows::Wait for Paused {
+        fn now(&self) -> std::time::Duration {
+            self.0.get()
+        }
+        fn pause(&self, delay: std::time::Duration) {
+            self.0.set(self.0.get() + delay);
+        }
+    }
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let core = r"app\bin\codex-auto-resume.exe";
+    let mut program = row(&tmp, core, 2, 0);
+    program.image = None;
+    for (looks, answer) in [(3, Ok(vec![])), (u32::MAX, Err(Unreadable::Denied))] {
+        let catalog = Ending(program.clone(), Cell::new(looks));
+        let clock = Paused(Cell::default());
+        let site = crate::windows::Installation {
+            proof: &proof,
+            catalog: &catalog,
+            search: Search {
+                installer: 1,
+                starter: None,
+                cache: None,
+            },
+            clock: &clock,
+        };
+        tmp.put(core, b"core");
+        let scan = site.settled().unwrap();
+        assert_eq!(scan.running_from(&tmp.path(core)), answer);
+        assert!(clock.0.get() <= std::time::Duration::from_secs(2));
+    }
+}
+
 /// Between the list and the look at a program its number may be another's, and a file is moved aside while it runs.
 /// Neither ends an installation; what runs in the home counts as what its image says.
 #[test]

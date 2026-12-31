@@ -22,6 +22,7 @@ pub use dashboard::*;
 pub use holders::*;
 
 const HOST: &str = "CodexAutoResume.exe";
+const PROGRAM: &str = "codex-auto-resume.exe";
 const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
 const LAUNCHER: &str = "codex-auto-resume-mcp.exe";
 
@@ -210,6 +211,14 @@ pub fn observe<'a>(
 }
 
 impl Observation<'_> {
+    fn hides(&self) -> bool {
+        self.rows.iter().any(|row| {
+            row.image.is_none()
+                && !row.withheld
+                && (ours(&row.name) || row.name.eq_ignore_ascii_case(PROGRAM))
+        })
+    }
+
     pub fn still_running(&self, who: Identity) -> Answer<bool> {
         match self.rows.iter().find(|r| r.pid == who.pid) {
             None => Ok(false),
