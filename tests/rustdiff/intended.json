@@ -917701,5 +917701,3431 @@
    }
   },
   "summary": "A scheduled message keeps a note of the Codex home it was written for, so that it never goes out in another home; v0.6.26 keeps none. Every other row is equal, and older versions pass the note over."
+ },
+ {
+  "id": "save-reads-under-the-lock",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advaccount_swap",
+  "test": "ReadAndSaveDiff.test_save_current_and_add_by_login",
+  "cases": {
+   "save-add#566372e1f362": {
+    "reference": {
+     "log": [
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       5.0
+      ]
+     ],
+     "ok": null
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       5.0
+      ]
+     ],
+     "ok": null
+    }
+   },
+   "save-add#7b59591fa479": {
+    "reference": {
+     "log": [
+      [
+       "read"
+      ]
+     ],
+     "ok": null
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": null
+    }
+   },
+   "save-add#ae5896c3f988": {
+    "reference": {
+     "log": [
+      [
+       "read"
+      ]
+     ],
+     "ok": null
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": null
+    }
+   },
+   "save-add#bfd38f7944a0": {
+    "reference": {
+     "log": [
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": "0000000000000001"
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": "0000000000000001"
+    }
+   },
+   "save-add#cbf7d136c4e0": {
+    "reference": {
+     "log": [
+      [
+       "read"
+      ],
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": "0000000000000003"
+    },
+    "rust": {
+     "log": [
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ],
+     "ok": "0000000000000003"
+    }
+   },
+   "save-add#ccc3c8fb164a": {
+    "reference": {
+     "error": "AttributeError",
+     "log": [
+      [
+       "read"
+      ]
+     ]
+    },
+    "rust": {
+     "error": "AttributeError",
+     "log": [
+      [
+       "lock?",
+       5.0
+      ],
+      [
+       "lock"
+      ],
+      [
+       "read"
+      ],
+      [
+       "unlock"
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "Save reads who is signed in and the sign-in file under the lock that writes the account, so the two belong together; v0.6.26 read the account before it took the lock."
+ },
+ {
+  "id": "close-asked-and-declined-gets-its-time",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advaccount_pure",
+  "test": "RestartDiff.test_the_restart",
+  "cases": {
+   "restart#05bc6b7685e4": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#0c366fe2e35b": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   },
+   "restart#122859209ec2": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "ended"
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   },
+   "restart#2364ae2e5d77": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#40f0ea9be5d1": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#8173edafe7dc": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#9031b7c83f5b": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#ae79f958ff6f": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   },
+   "restart#b9877ed17483": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "ended"
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   },
+   "restart#c8f19d839bc6": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    }
+   },
+   "restart#dd8b61a30870": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "ended"
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "between"
+      ],
+      [
+       "newest"
+      ],
+      [
+       "open",
+       "codex://threads/11111111-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   },
+   "restart#e3859ff36bdd": {
+    "reference": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "end_process",
+       100,
+       1000
+      ]
+     ],
+     "ok": [
+      "not_ended",
+      null
+     ]
+    },
+    "rust": {
+     "log": [
+      [
+       "inventory"
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "ask_close",
+       100,
+       1000
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "created",
+       100
+      ],
+      [
+       "newest"
+      ]
+     ],
+     "ok": [
+      "not_started",
+      "closed"
+     ]
+    }
+   }
+  },
+  "summary": "A Codex app that was asked to close and did not agree at once is ended only when its 30 seconds since the asking are over; v0.6.26 ended it at once. The logs carry the looks in between."
+ },
+ {
+  "id": "stop-broken-after-the-write",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advcodex_ipc",
+  "test": "IpcDiff.test_calls",
+  "cases": {
+   "calls#32c15b6e82ee": {
+    "reference": {
+     "ok": {
+      "gate": [
+       "enter",
+       "exit"
+      ],
+      "word": "broken"
+     }
+    },
+    "rust": {
+     "ok": {
+      "gate": [
+       "enter",
+       "exit"
+      ],
+      "word": "unconfirmed"
+     }
+    }
+   }
+  },
+  "summary": "A pipe to the app that breaks after the interrupt was written leaves the stop not known, as it does for a steer; v0.6.26 called it broken, as if nothing had been written."
+ },
+ {
+  "id": "probe-held-since-first-seen",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advcodex_wmi",
+  "test": "WmiDiff.test_probe",
+  "cases": {
+   "probe, source 0#00b175133c8a": {
+    "reference": {"$sha256": "f24d3cd49741bb8bfc6bde92fbc4aa19ccf995e1597f053fc2155d38fb1ee604"},
+    "rust": {"$sha256": "494767df26fd8bd228e50c3d197dd5f3437e7f557e0c9758a0a53be2c710ff31"}
+   },
+   "probe, source 0#0b20b085d2ee": {
+    "reference": {"$sha256": "fad7590d64fb5e903f1355020bb34131964cc3de65e866bc1fa317e3a80ac9ef"},
+    "rust": {"$sha256": "cc68218b0c4b5dd80fc8d6a156c035fe0dec463dd917efc2802a70badff01204"}
+   },
+   "probe, source 0#1d9c110a0795": {
+    "reference": {"$sha256": "20d15ee1fca04a1e1ba9c8bd6bffc2c75ebfb98986bb419fe471d649be6a3f98"},
+    "rust": {"$sha256": "3fd55f4c1341cc4a2b10550524d9dd9ace2c66f7dfad55fec82e0ce8e15ea1c7"}
+   },
+   "probe, source 0#1ee0f68e0745": {
+    "reference": {"$sha256": "a285113f461f08661df1ac343b9e36412d841b4353598670b045096fedf0a84c"},
+    "rust": {"$sha256": "54e19ffbd0b2a84aa8f81f81d2df66590bd4ee8d8fd78cb24a45d814e334306d"}
+   },
+   "probe, source 0#2098582fb024": {
+    "reference": {"$sha256": "3dcc9acfbb8939e9fcca73a7277793000e00711948d621cd04d3d1f0564f9d26"},
+    "rust": {"$sha256": "06eadc0a6e10fde9505763d284ab72ecd031467f4d9b8c5a05df030ede06a5ad"}
+   },
+   "probe, source 0#2b4476a645e7": {
+    "reference": {"$sha256": "1c914d1bf7adb9cbe2f898bc3ea1d23478a4fd160048b012debeff610df4d1ab"},
+    "rust": {"$sha256": "b7e0164b3b66e723798775188b70a613b3a301b316da2757c53b135c36d4f461"}
+   },
+   "probe, source 0#2bc5b7b34b93": {
+    "reference": {"$sha256": "5a46b3366cc2ffa8485977d15b3d20656a974cbcb1fc94dec0d461ed0abbddc0"},
+    "rust": {"$sha256": "ed1206e2047a8696555335f54d2d705ca3dc82f66e55fd73b6c711c610ab404e"}
+   },
+   "probe, source 0#335bf3bf8bbb": {
+    "reference": {"$sha256": "2241d1601d7c63b126f3530c365c761263ba3562943341509bd0f4a12c25309c"},
+    "rust": {"$sha256": "965884089c284b4be7168801269dac82671bea93ff747d834a239fac116fcb39"}
+   },
+   "probe, source 0#42510481c491": {
+    "reference": {"$sha256": "45cf1e515f670cbc333382a9e9fd190dab22c161a5b5ddb01fb9796ad6c34601"},
+    "rust": {"$sha256": "459f5f99d5572dc3de2f8f91ce4d6f5051eed86f4ff75527db7d3e079df5534d"}
+   },
+   "probe, source 0#45ee56cef01a": {
+    "reference": {"$sha256": "c7697c862c18c944396af025a3fcba0f856e7f43675af310be0090bb6aea5f16"},
+    "rust": {"$sha256": "4303fccdf69cc44c0ea7518fd07fc1308e3f8510ebb98c7d61087a4f90f48553"}
+   },
+   "probe, source 0#49e9cde3f790": {
+    "reference": {"$sha256": "eb87411fcbfe3564802f6fb037daa906c6bf4c95dd6380476208358581be0684"},
+    "rust": {"$sha256": "15eec268220a1278768864bb6791efe6fae4c81fc87b96cfa9d30c7766439171"}
+   },
+   "probe, source 0#4a702a26e878": {
+    "reference": {"$sha256": "8a8a7bea5fd1458d75462d6c7ae1144b8763a633434dac49f069e4d8c3531c0c"},
+    "rust": {"$sha256": "a41c5780a5284d7bf9350615f2568d74a86c632a69154481db23c2998e78367a"}
+   },
+   "probe, source 0#4c370cd78300": {
+    "reference": {"$sha256": "2a7f5c26de6b5e3cef0ab2c22464b5fa6f7c813fab2c49ec97f8e71331eb085d"},
+    "rust": {"$sha256": "82996fabfa7c27bf10e333e71e27de13925aaa5011bf4460ddb08f16e402757c"}
+   },
+   "probe, source 0#4f18134a385b": {
+    "reference": {"$sha256": "e08d7ebb5a700402a8f5ee3dd68b5ec40a2446663ca4b957a119c4e3105f3161"},
+    "rust": {"$sha256": "418c8a3efdedcf6edd59fdb654eadaee4784cf88bcd3301d165f6174f99ebfd7"}
+   },
+   "probe, source 0#58e909b64a7c": {
+    "reference": {"$sha256": "c29dffc339be2969b853a5f38379a6c7db6fe8a2f6a83f1b7cf17bd0fad99bb8"},
+    "rust": {"$sha256": "ddbf5f566190426ae6814ec0baa86c3c60642abe486538640c3b0424699a8baa"}
+   },
+   "probe, source 0#5b6718dbc17d": {
+    "reference": {"$sha256": "f070be2deb279255088b475d13db662aa3a2ac4b0733048664c11807c42b41c5"},
+    "rust": {"$sha256": "7a12fa32373a3a9076fbfc0b228d0b12424f0f7c59cf65ceba19a8e7a094e1bb"}
+   },
+   "probe, source 0#62e83efa4136": {
+    "reference": {"$sha256": "45cf1e515f670cbc333382a9e9fd190dab22c161a5b5ddb01fb9796ad6c34601"},
+    "rust": {"$sha256": "459f5f99d5572dc3de2f8f91ce4d6f5051eed86f4ff75527db7d3e079df5534d"}
+   },
+   "probe, source 0#709537f6cbcb": {
+    "reference": {"$sha256": "0ad5e69b87de688e05294f40d99fa7910aaa77cf36840f86d0d066df27edcf79"},
+    "rust": {"$sha256": "cfb1ae09e5c387c3a945bfa3e72cb3fe6da57050e903e43a2a546c0ad841519d"}
+   },
+   "probe, source 0#70d82cf73362": {
+    "reference": {"$sha256": "dfbbb997b5c8bacef3025ba10ed46d55d4729a53b990e7b88eabdf37e29f0ca9"},
+    "rust": {"$sha256": "dd88d35f87e1f4329a45b7d789da0a634693d9a99434dd9378180da6e5ec2f8d"}
+   },
+   "probe, source 0#7398bf9a9922": {
+    "reference": {"$sha256": "6f5e0e686dd3dcb24c7cd0b9848c2a8538e127a41efd36ac5abfc51b24871758"},
+    "rust": {"$sha256": "bb269fbc917a5277e1ac470c07365402f561d2da2ed3e844c73056794d66cbf7"}
+   },
+   "probe, source 0#73e0fbfe9e09": {
+    "reference": {"$sha256": "e4492932fb35e6a709aefc83e7685891fc0b469069a3553c9651d3ca8255b67b"},
+    "rust": {"$sha256": "c47e664396e47e677ba810ffb516666f64a156b84dad911c833299eef87583d4"}
+   },
+   "probe, source 0#7ba3d2e76ae0": {
+    "reference": {"$sha256": "59aa1cd2eb0015b3ad3e637cd815902174ad4cdf6033e9a74d771bb158451460"},
+    "rust": {"$sha256": "8c5bb59cb3ccdb4c27d3698a2ddfce9ad656149c1d4a674e383d0d5f3dc5e63b"}
+   },
+   "probe, source 0#7f12e3c73355": {
+    "reference": {"$sha256": "11379194be99e6e53435328602c5d6e7f714c159e42694195d425794d592d879"},
+    "rust": {"$sha256": "6f3bf06c5f9e231491de81c14f90cbb539a2d01f2018828fedb9d33524c8cc0b"}
+   },
+   "probe, source 0#870d060eab21": {
+    "reference": {"$sha256": "14e173e8f8c7ee250fb1c7b1662b28ebdb7235694f4496946a10acf8fb33d60a"},
+    "rust": {"$sha256": "9ce5f067e8e0a0c654df88f4bac1e87850bcaa3e5a1c2e882e3df98001f75527"}
+   },
+   "probe, source 0#8d847a42fd08": {
+    "reference": {"$sha256": "2a7f5c26de6b5e3cef0ab2c22464b5fa6f7c813fab2c49ec97f8e71331eb085d"},
+    "rust": {"$sha256": "82996fabfa7c27bf10e333e71e27de13925aaa5011bf4460ddb08f16e402757c"}
+   },
+   "probe, source 0#aa9a126479fc": {
+    "reference": {"$sha256": "a285113f461f08661df1ac343b9e36412d841b4353598670b045096fedf0a84c"},
+    "rust": {"$sha256": "54e19ffbd0b2a84aa8f81f81d2df66590bd4ee8d8fd78cb24a45d814e334306d"}
+   },
+   "probe, source 0#b74ee4e370a1": {
+    "reference": {"$sha256": "45cf1e515f670cbc333382a9e9fd190dab22c161a5b5ddb01fb9796ad6c34601"},
+    "rust": {"$sha256": "459f5f99d5572dc3de2f8f91ce4d6f5051eed86f4ff75527db7d3e079df5534d"}
+   },
+   "probe, source 0#b93835a7befd": {
+    "reference": {"$sha256": "82f188a41d1e8f230cf803ac7b6bc64fc695839160f06e0a11c9ce90348fd96b"},
+    "rust": {"$sha256": "23b706a61c7958f7f680929565ffb8acfb4ec44d4cef9d51b07b34bbfc900620"}
+   },
+   "probe, source 0#c3cf621e2283": {
+    "reference": {"$sha256": "a285113f461f08661df1ac343b9e36412d841b4353598670b045096fedf0a84c"},
+    "rust": {"$sha256": "54e19ffbd0b2a84aa8f81f81d2df66590bd4ee8d8fd78cb24a45d814e334306d"}
+   },
+   "probe, source 0#c5ce8664dc4b": {
+    "reference": {"$sha256": "594da34a06b0838dc674b72aaafb7bc6e8afa20655e2e3f1f5e7843eff8f8a6b"},
+    "rust": {"$sha256": "600144148e093e4e8079282fad4d639e3e03753ed13babcb78a83eefd2217c26"}
+   },
+   "probe, source 0#cb60d5357a10": {
+    "reference": {"$sha256": "93a9da32c3772efc1960b83fc10567647c2f04746ee11cdab7000abfb179ddeb"},
+    "rust": {"$sha256": "68e6ad3a1725bf91c91a161e75539b797106dedac81527d8396b9efc3d318805"}
+   },
+   "probe, source 0#e920cfc62a11": {
+    "reference": {"$sha256": "45cf1e515f670cbc333382a9e9fd190dab22c161a5b5ddb01fb9796ad6c34601"},
+    "rust": {"$sha256": "459f5f99d5572dc3de2f8f91ce4d6f5051eed86f4ff75527db7d3e079df5534d"}
+   },
+   "probe, source 0#ed6af0427174": {
+    "reference": {"$sha256": "746244dad3396488b598d9265bf52759d215f737b99bbe2215c4a09f12aeb039"},
+    "rust": {"$sha256": "135c9d1b9ff511ffa30c4fe25e8011dc1ce55b1ec846551e464bb66342d4b67c"}
+   },
+   "probe, source 0#f4f18bd33c1c": {
+    "reference": {"$sha256": "f40f405ce3eabdd739f491fbb3cf4eb34d746ef710f157a76f5f087a8a813092"},
+    "rust": {"$sha256": "dc983b062fe31c04565e2590ae6e3aac27479ed7cbc8df5868fd43ec552dbfe6"}
+   },
+   "probe, source 0#f81ea1e9e60f": {
+    "reference": {"$sha256": "c491b0ffeb3e00bb5f58c1ca5a5d43d418dfac6ac4492c977447491a96936a72"},
+    "rust": {"$sha256": "a029c182c03e9104481df1bdbc3206483bfb766c30474be2c9cbe6431eacb735"}
+   },
+   "probe, source 0#ff098fc55dd5": {
+    "reference": {"$sha256": "a285113f461f08661df1ac343b9e36412d841b4353598670b045096fedf0a84c"},
+    "rust": {"$sha256": "54e19ffbd0b2a84aa8f81f81d2df66590bd4ee8d8fd78cb24a45d814e334306d"}
+   },
+   "probe, source 1#02fe14daedfb": {
+    "reference": {"$sha256": "d5c824d78e0280a07837b93d889ffefa55fa1c82de7849ec3b084fec9eb9f782"},
+    "rust": {"$sha256": "468ec6e5f346cbd5dc320c288e3902994079bc4d79ea6ba384258cdd9610546d"}
+   },
+   "probe, source 1#0d402b17841e": {
+    "reference": {"$sha256": "7e74ae8e00065c89f7adee4edc856018bb4d9fa11db72e0c636baf7316cc76ed"},
+    "rust": {"$sha256": "cff00ba8e3167478c639e344e7990c6778b4196029c800d8319f412b47bcff30"}
+   },
+   "probe, source 1#0f5851e279a3": {
+    "reference": {"$sha256": "c3beac0054e0a9b05c8c3e3ee41a6e57b6c680ae50746268d8607e5bf175dfb3"},
+    "rust": {"$sha256": "c1dfdea3fd2735e07576b60af042f49c6897fdffb9f26f83b933bd7c176af5b7"}
+   },
+   "probe, source 1#10e09c48f655": {
+    "reference": {"$sha256": "c8e6a41484c1a7b412a1273d352556f4b6c9a7d2c21a9c12b02a3551ec78ac80"},
+    "rust": {"$sha256": "40eee164f537dcc8a272dd3b91337d5f40565899af60992eb6f09086bf6df02b"}
+   },
+   "probe, source 1#23b6b1627ac1": {
+    "reference": {"$sha256": "6aaed7b34d9a4b8b1380daf9fda54d62fca0303175df05e7e651403011e2ff58"},
+    "rust": {"$sha256": "e0af5432b572e0528f582fbe6c331647eb6ab452b8ed27f2db6fef091a62f2e5"}
+   },
+   "probe, source 1#26937ee861d2": {
+    "reference": {"$sha256": "e05cb269ad596bd53a970361bd55f217da6d7c97b797f408e4225c42af37ab4a"},
+    "rust": {"$sha256": "e65a80fcc34a2ff2e7d92339a2f0361735509f559d3128ac72a64d3e63e5b498"}
+   },
+   "probe, source 1#26ae5a8a06dd": {
+    "reference": {"$sha256": "746bc34fd96385aa5e0d33216ed6de33c5fa647fdab5776ef68d13f79bee60c4"},
+    "rust": {"$sha256": "7678c5804047ec59ed18162ab27b99c73adf77094db6b4d02a4074bb8cac3dad"}
+   },
+   "probe, source 1#2ad899da934f": {
+    "reference": {"$sha256": "535e3f3774e506f744affb67d7f27b8d892dda2d015f86039f085bf3bf03690a"},
+    "rust": {"$sha256": "72bc898914a06a3c9e9ea1a453cea815629ec32de251bd075bfbee182fbca26b"}
+   },
+   "probe, source 1#2bc1f7e9c58f": {
+    "reference": {"$sha256": "0aa3b81ff3362a13336dfb699339cddc63028103cc5fd9cc81c51ea1ec38d2cc"},
+    "rust": {"$sha256": "4b649d07524dbc1291314336dc728000fd5cd4639bd284213746a1c4103891a4"}
+   },
+   "probe, source 1#2e67ddae8709": {
+    "reference": {"$sha256": "d28ad40ae3e10db3d6502131cc0733d40d76f915f0081a264b206e5868fbcc37"},
+    "rust": {"$sha256": "5748fdd32eae446330cb85661cd7d620c436ec56d17b1c11df6789a2df29bb6a"}
+   },
+   "probe, source 1#33b5ef250868": {
+    "reference": {"$sha256": "a41880c9690ca8024826c9802b0a588a8c50c2ab98663cac4574c2d29202e3b1"},
+    "rust": {"$sha256": "5748fdd32eae446330cb85661cd7d620c436ec56d17b1c11df6789a2df29bb6a"}
+   },
+   "probe, source 1#35d2e41ea564": {
+    "reference": {"$sha256": "d9fb9d5f3b1254a72924daaf7e4bd0e8b38988da0793e5a4baf260549e6cb784"},
+    "rust": {"$sha256": "ec0927e3888ff379aa58ebe7f1e5907543b7139c113f4f11bf29b85a6e01817b"}
+   },
+   "probe, source 1#3c43d42b6035": {
+    "reference": {"$sha256": "3157e4a0a168e723041f1e6740bf7474bc7e4b8fc4920ab5cca63b564c2e759d"},
+    "rust": {"$sha256": "9655bf2043b713edabacf0ead86027921f1dab4ff9a6e0f1d7ca23792ddc1f6e"}
+   },
+   "probe, source 1#4f87b46ada99": {
+    "reference": {"$sha256": "6aaed7b34d9a4b8b1380daf9fda54d62fca0303175df05e7e651403011e2ff58"},
+    "rust": {"$sha256": "e0af5432b572e0528f582fbe6c331647eb6ab452b8ed27f2db6fef091a62f2e5"}
+   },
+   "probe, source 1#534bb63480e8": {
+    "reference": {"$sha256": "0adf217cb265333855ccd51e25c500bc53f1c547e4bf89ffe2a91b126e963788"},
+    "rust": {"$sha256": "09a07b8a517a25714e55bf2bf139f0131b2c1de6f56a2e481c90d1eabab6988c"}
+   },
+   "probe, source 1#5993aef7cc48": {
+    "reference": {"$sha256": "88c9f53f429722c95482140f90ffc3086adafe72eb5b9685a6d0d35604b4db16"},
+    "rust": {"$sha256": "8a30de7accd3bd5e551e78ed50262bc7c57574c3fe1ad41aa1d1356886008c09"}
+   },
+   "probe, source 1#61ed52f33bab": {
+    "reference": {"$sha256": "a06dd81d0974d724c1fdec1403d881c013587da4b7da49f30aa465f934b2241f"},
+    "rust": {"$sha256": "6422dd99e86a9737e61459940fb28666b63371bda38f6f280bb106e789e3a676"}
+   },
+   "probe, source 1#68638d566f73": {
+    "reference": {"$sha256": "7e6317e61e557b915d1751e819f766c46b780d95b943e5fa3033ace5d6f55c9e"},
+    "rust": {"$sha256": "d18adb6d01294352712881c293b9a259756facc051faab53abecce81dee9f771"}
+   },
+   "probe, source 1#68c6aa5e345d": {
+    "reference": {"$sha256": "e05cb269ad596bd53a970361bd55f217da6d7c97b797f408e4225c42af37ab4a"},
+    "rust": {"$sha256": "e65a80fcc34a2ff2e7d92339a2f0361735509f559d3128ac72a64d3e63e5b498"}
+   },
+   "probe, source 1#699a5c2eb7f7": {
+    "reference": {"$sha256": "7f3017e81b60a25c7eaefc9b21b00acff19b59ae0f12178372f260edfde86acc"},
+    "rust": {"$sha256": "c6c2cb7098881aa882c7249069647606b1ef80d0be57847acbcde448d6a3e761"}
+   },
+   "probe, source 1#6feb4db1b6fa": {
+    "reference": {"$sha256": "5bb547d86f6e0b6b24acb9e27bea49ebf9c45f908fb4ff623483fb54f7a5f9e2"},
+    "rust": {"$sha256": "9a9f4f3901b9e7614d11c7611ed16ab0c25bd90d9c3c53617594e2be61a736eb"}
+   },
+   "probe, source 1#77aab765b103": {
+    "reference": {"$sha256": "d28ad40ae3e10db3d6502131cc0733d40d76f915f0081a264b206e5868fbcc37"},
+    "rust": {"$sha256": "5748fdd32eae446330cb85661cd7d620c436ec56d17b1c11df6789a2df29bb6a"}
+   },
+   "probe, source 1#93b6b87a7bf2": {
+    "reference": {"$sha256": "3c6f09c05b3bc80b9341694b5e24a497a5e8701cdfc9896d6ba5fb7c60809c3e"},
+    "rust": {"$sha256": "f4994a858885262def9531c47e5c43aa919711fc3faf1ffcbd08021eb3884681"}
+   },
+   "probe, source 1#960d2a562e35": {
+    "reference": {"$sha256": "b37ad69a99602723729f2231f284368cc099252fbe6756fe5d9ab0821b924c98"},
+    "rust": {"$sha256": "c4e2002cc1594d20c46bb740d3348e2fcd7b0994c1489af30d32a3c60232bf99"}
+   },
+   "probe, source 1#9882c2cba956": {
+    "reference": {"$sha256": "b7263da361814e488d93bc264a502c5feb5341cce352a583264c71f77c1cc1ee"},
+    "rust": {"$sha256": "00393da1f568e1adb3dce9e1587be13418431f4db0b38f709e313a8f8ea46cc4"}
+   },
+   "probe, source 1#a3664909e1d6": {
+    "reference": {"$sha256": "e59ea536c42f197af4351b993f55f631591c805cf8bc28b9389dc576b2665269"},
+    "rust": {"$sha256": "3ce3eb19843c0636c52ea866aa915a49c6d0ba359d1bdf3d61f7322b5dfa41a0"}
+   },
+   "probe, source 1#adea772a07bf": {
+    "reference": {"$sha256": "d9fb9d5f3b1254a72924daaf7e4bd0e8b38988da0793e5a4baf260549e6cb784"},
+    "rust": {"$sha256": "ec0927e3888ff379aa58ebe7f1e5907543b7139c113f4f11bf29b85a6e01817b"}
+   },
+   "probe, source 1#ae143193a187": {
+    "reference": {"$sha256": "4423120a589d4a8c1736542e807a78785d92e3869c37d389b170f78f1416cbc9"},
+    "rust": {"$sha256": "59eb2559ed12028b1ee74b90eabeddd1fe6f6c89430c07349009253efebb7b0c"}
+   },
+   "probe, source 1#baa1bff47cb7": {
+    "reference": {"$sha256": "2a63021204e5b01f121011ed08e140fe254ba8d9ad7c2f8d6c1e2b0b1a97c1ae"},
+    "rust": {"$sha256": "7748baf49209acd44caf1bb9e75b76ede6f8c86dcffa249fa40a4c3e031ccfc2"}
+   },
+   "probe, source 1#cb60e874ea68": {
+    "reference": {"$sha256": "40d2e12c2d9a3da9feef0ab8a1fff0f88171fd8cb8903515ac3f4d9092d3e7ad"},
+    "rust": {"$sha256": "8443a382c86f3a7511f7ea4ff48607f3f9fe6808a67bca2bd19d97c624c9fd06"}
+   },
+   "probe, source 1#cc055eb46e7e": {
+    "reference": {"$sha256": "b40e9eed6bd45431db329cfdbba9931427e577040956da7930b7b09eb751dc96"},
+    "rust": {"$sha256": "83bec79a9054da6418f6a4ab91c456fcfc58ca8a973b9556e61e31fe4e44d437"}
+   },
+   "probe, source 1#d958e11efe82": {
+    "reference": {"$sha256": "61d2efd6bef5d7530dc7c4a9bc3bffed5051703da4ea55aec189bb0451c95687"},
+    "rust": {"$sha256": "2e086b37f683d8a1e24cf8dcafb31c258d429907830106d175fcb0b814075943"}
+   },
+   "probe, source 1#ddca9f40d5bc": {
+    "reference": {"$sha256": "598ed14ee5215a30e3bada17fb5d9c3c9bb5f98947c99d72233caf7824da28e9"},
+    "rust": {"$sha256": "5905c3fe2c1bd661f77824d18f4fe4f36b2a30828b39ab497c88c5ef2f583775"}
+   },
+   "probe, source 1#df282ebe6c44": {
+    "reference": {"$sha256": "746bc34fd96385aa5e0d33216ed6de33c5fa647fdab5776ef68d13f79bee60c4"},
+    "rust": {"$sha256": "7678c5804047ec59ed18162ab27b99c73adf77094db6b4d02a4074bb8cac3dad"}
+   },
+   "probe, source 1#e0403684ff39": {
+    "reference": {"$sha256": "e05cb269ad596bd53a970361bd55f217da6d7c97b797f408e4225c42af37ab4a"},
+    "rust": {"$sha256": "e65a80fcc34a2ff2e7d92339a2f0361735509f559d3128ac72a64d3e63e5b498"}
+   },
+   "probe, source 1#e48786306093": {
+    "reference": {"$sha256": "924ed7b99b5b39019fa0784b3df872ab22c742ee5879d1e731ae056af378ed27"},
+    "rust": {"$sha256": "50990ca289dde8996a8a8f177102ed7fb64af3efb4ed2394cade4548b65f35f9"}
+   },
+   "probe, source 1#e82ac6218a2e": {
+    "reference": {"$sha256": "1c1695238fa82a972b6ec5a170227eab11e8f58d70a3453c8506c230119bf65d"},
+    "rust": {"$sha256": "8fdf23afd4e142a855318acb3212b75e8594222b0dc3aab2978445c4c2272857"}
+   },
+   "probe, source 1#f023e0edccea": {
+    "reference": {"$sha256": "3f3b153c226358e8efd5f4f44d01a82e72194cfc5e613b880939c64f35d7b49f"},
+    "rust": {"$sha256": "874e8eb29e2f17ca7d9171730b422b65093c0d9ab4414ecf9d69c9f9faae0e5c"}
+   },
+   "probe, source 1#f7f687ef9b80": {
+    "reference": {"$sha256": "7e74ae8e00065c89f7adee4edc856018bb4d9fa11db72e0c636baf7316cc76ed"},
+    "rust": {"$sha256": "cff00ba8e3167478c639e344e7990c6778b4196029c800d8319f412b47bcff30"}
+   },
+   "probe, source 1#f889275087d6": {
+    "reference": {"$sha256": "e05cb269ad596bd53a970361bd55f217da6d7c97b797f408e4225c42af37ab4a"},
+    "rust": {"$sha256": "e65a80fcc34a2ff2e7d92339a2f0361735509f559d3128ac72a64d3e63e5b498"}
+   },
+   "probe, source 2#1036cbe26a09": {
+    "reference": {"$sha256": "61005ad396ccc0475e9845e6bacb6e00df84ed9be1c6dc1443cb19ab3c1124ef"},
+    "rust": {"$sha256": "54757903a806095a38cc403b9c59ada66159a473ab3f9a3b185d050603f31701"}
+   },
+   "probe, source 2#1736c9e4090b": {
+    "reference": {"$sha256": "ff65ac9d9ab87d294a6c4f87ffc8f3005dd5eb20cae891edc3d1bd3e198e68c5"},
+    "rust": {"$sha256": "716fbc916c4eb268da3920d8b5877d9255756a8cdaf4df61a808c3d729a4abb6"}
+   },
+   "probe, source 2#1a31bc673249": {
+    "reference": {"$sha256": "508d679cecbc53f9abd80c921eed54103afedd426411f5e47323ce09d7b313d4"},
+    "rust": {"$sha256": "32cd1c32de6837300a746b92bfa692ffc507bce68453ae0093a05aa080805532"}
+   },
+   "probe, source 2#1b89727bd6d0": {
+    "reference": {"$sha256": "c1ae291ad985dfa0f95516b3f0834a4aedec390198a3dee3544e843516b2b73c"},
+    "rust": {"$sha256": "dac523c9aee5434a569c952e50a87ed5b03e3dd91207bbd708be66cae4ddfebf"}
+   },
+   "probe, source 2#26a83c8b457e": {
+    "reference": {"$sha256": "7947effbea49d65f806757d7614e8ad846e12eed459f270144da61ce0e59ee83"},
+    "rust": {"$sha256": "54f9db588ed3e8fb6c06d6a87392257b34096ce886a9a28a0c80e03dbc3d34b9"}
+   },
+   "probe, source 2#2879a613878c": {
+    "reference": {"$sha256": "908b6f023365a927e199f91a692c8cceca915dd0ee684ed0f345fcb6cc9bb6cd"},
+    "rust": {"$sha256": "cd9154d01a254f41e05483465858bf8cd183e8ef18aaf43e61b4a64ac20150aa"}
+   },
+   "probe, source 2#2c2f5bbba818": {
+    "reference": {"$sha256": "6d2ef28fea5b1f4994486f3cb040be4d2281f8e6d74ffe42765ee3b0749cd2a5"},
+    "rust": {"$sha256": "7e56b9f8db44397cd1d70a12c522ae9568c2dd499e3fefe2155adefeccdd9268"}
+   },
+   "probe, source 2#38290a6f9680": {
+    "reference": {"$sha256": "a702b2baf90be23969288cff2d1b2ee66b9fc269bd15e1a52e1eafd3f690c158"},
+    "rust": {"$sha256": "8363e20f7cf7aa7e6dbe3560384ef4ea531b58e74da367b00a9806199be0e735"}
+   },
+   "probe, source 2#38b1ee849f0b": {
+    "reference": {"$sha256": "1331b0790bb5e53da7386e7b6fd07c7b37dcb202898b7d3c25400d4f968e7ff1"},
+    "rust": {"$sha256": "abfc4f9a3d4284cffcb9fc0b8cec3dee1ad5457e4db65fe74ec52b83b21974b6"}
+   },
+   "probe, source 2#432b0d74d44f": {
+    "reference": {"$sha256": "dcac491fda858724c6813ee8b8d3225353ae9e1bd18828dec78632664525275a"},
+    "rust": {"$sha256": "ccc53dbf72536e2ea52f70a3dd521535469ffa372fbcf2f08baedef88af27d8d"}
+   },
+   "probe, source 2#46fba6fae4cb": {
+    "reference": {"$sha256": "1c5ab7c17bbd95bea3978e73d584e7dee055d809d3ef40545933f15a91709378"},
+    "rust": {"$sha256": "3e00fe8c20b1a724d33155f7bbd6d2dce757962c7795e580874c406c3e2c17cc"}
+   },
+   "probe, source 2#4f6261acd328": {
+    "reference": {"$sha256": "7e105c18d2685e7046da54b9dcee1bc2e7566fb8f061fc9454585c2bc7b878fc"},
+    "rust": {"$sha256": "3eb4ab0f85a7e2e81d371fddc7feb0ec87061b1db61d170df0691fbf38244891"}
+   },
+   "probe, source 2#506ffb543a80": {
+    "reference": {"$sha256": "e2b01fb42ad22b5d095bc637e2964132e61b13cb8f2f72cd6b47a166d28e688b"},
+    "rust": {"$sha256": "89b6b7d6dbe36712dbe8744db3083e34116c71a9dd3425d316777906200e6f46"}
+   },
+   "probe, source 2#50ad5b720b44": {
+    "reference": {"$sha256": "c1ae291ad985dfa0f95516b3f0834a4aedec390198a3dee3544e843516b2b73c"},
+    "rust": {"$sha256": "dac523c9aee5434a569c952e50a87ed5b03e3dd91207bbd708be66cae4ddfebf"}
+   },
+   "probe, source 2#50ce9d38075d": {
+    "reference": {"$sha256": "79fa85b37f5638fd682567b6b5f02c14a3863fdb9d186aedabade183c2cfb2b5"},
+    "rust": {"$sha256": "88c0221a8ac654d6323541b775c8061ab33df4d38f4a8573f550bbe6283f7f0c"}
+   },
+   "probe, source 2#5171b0178f47": {
+    "reference": {"$sha256": "3d7767f014bf939862d8ec1e4f580bce50a97d2ff03f37ca32ca7006e6578cef"},
+    "rust": {"$sha256": "7318d95df018498bd05d6360e05ce66c7e052e5d4c40632319aff69419a53d1b"}
+   },
+   "probe, source 2#5e0c39d85b8d": {
+    "reference": {"$sha256": "42264f93bcbef86d68c3298a31a813551d01a0f2c19292d4565962e67bd2449a"},
+    "rust": {"$sha256": "d66f7ef8c715897463d282aa5488e93a2c406266174808c99312953160f4f991"}
+   },
+   "probe, source 2#62c05264ddbe": {
+    "reference": {"$sha256": "2db8fc2589d07c1b5f646241103307f9578e2dd8ba9bf50daa86a37e3c7e5b67"},
+    "rust": {"$sha256": "6da5ee99baec3b51936ae0edf320a504f9f45cc5de7347a16aa5d998cb1bed17"}
+   },
+   "probe, source 2#702be387f2a0": {
+    "reference": {"$sha256": "3febf35cf712d9e5c7dcd4a88b4665700589b82dd11efdda645e97c77d2ff8e4"},
+    "rust": {"$sha256": "2a6e71801bbf7fa6e7f92df9e930245b848abfbd55bbc6d794a26074b4b139b2"}
+   },
+   "probe, source 2#728c853b675e": {
+    "reference": {"$sha256": "b11e542b1685b2002c26240eaf90643fc57721e5479ce744fb1bc3629da12bab"},
+    "rust": {"$sha256": "9c90fcf3e40aac768e94cc5c5c83ff987061c21a3968e16ad4633605f93c08cd"}
+   },
+   "probe, source 2#7b9d13a5054d": {
+    "reference": {"$sha256": "471696915e17a2ed6c3e5751fffb262f9edec4cec179f52e5d1a7c20c0f58175"},
+    "rust": {"$sha256": "6843179df02be43e8cdce88b81cc2900cc498dc9db550784e58068cb50adec8a"}
+   },
+   "probe, source 2#7e9cbd1ad23e": {
+    "reference": {"$sha256": "f8c1dbc6d6b1d80ac22eb619cfd4a2ae00059228f9113a65a2f253c3dda3eefd"},
+    "rust": {"$sha256": "0ba31a3d4b52bd3b46ef2f893c494159091db7340350dee209058309aa3f2e36"}
+   },
+   "probe, source 2#83d3013c8261": {
+    "reference": {"$sha256": "471696915e17a2ed6c3e5751fffb262f9edec4cec179f52e5d1a7c20c0f58175"},
+    "rust": {"$sha256": "6843179df02be43e8cdce88b81cc2900cc498dc9db550784e58068cb50adec8a"}
+   },
+   "probe, source 2#8492f0afe035": {
+    "reference": {"$sha256": "7e105c18d2685e7046da54b9dcee1bc2e7566fb8f061fc9454585c2bc7b878fc"},
+    "rust": {"$sha256": "3eb4ab0f85a7e2e81d371fddc7feb0ec87061b1db61d170df0691fbf38244891"}
+   },
+   "probe, source 2#853b9d4abefd": {
+    "reference": {"$sha256": "6c22dfb21bbb0c81b0cf9debc27cea5e955972d0e52a3aff33935f888783f488"},
+    "rust": {"$sha256": "3eca1c65300b27b7e85c66f5df17d9ae2d5f34ec25bdc6b90072747970aa9a4e"}
+   },
+   "probe, source 2#88da6744390e": {
+    "reference": {"$sha256": "90fef73ff36929216f1e445445945d4b6a1eb8ff3eafabf83b9828aec1da8405"},
+    "rust": {"$sha256": "d9747dbbae8503f0859097692f62da669de9c968864ef48c0c6b5d67193e4fac"}
+   },
+   "probe, source 2#92caa312b289": {
+    "reference": {"$sha256": "61005ad396ccc0475e9845e6bacb6e00df84ed9be1c6dc1443cb19ab3c1124ef"},
+    "rust": {"$sha256": "54757903a806095a38cc403b9c59ada66159a473ab3f9a3b185d050603f31701"}
+   },
+   "probe, source 2#952cbe3c2ae8": {
+    "reference": {"$sha256": "b0d379e60edd8273b34bdf586bd2c088d2c1ada1b70dd2542f0aa2e48a846eea"},
+    "rust": {"$sha256": "ececbfc355bfd41ac034cfca09a2b84625412c9b6d5138c5fba4ef5e22ceb764"}
+   },
+   "probe, source 2#9a376c631371": {
+    "reference": {"$sha256": "cd4f2b80b13d5919e399c3eec1225858b4dc40697989c400b5b7192d8f0fec89"},
+    "rust": {"$sha256": "3228286551d545ac430ce4201ef8b4dac1e5c7bbea8d0cfebb02547c5df7c1c0"}
+   },
+   "probe, source 2#a0a956eddaf2": {
+    "reference": {"$sha256": "b9d42216e06fe6237b43115f193f0c68c7b7bf17ff46f25fd673e83a002e8da6"},
+    "rust": {"$sha256": "64c31fc1c1304d97deb1c667d036cbdb6be57936386d1112dd3aa3bb2b452f7c"}
+   },
+   "probe, source 2#a9eec5e24c9b": {
+    "reference": {"$sha256": "cd4f2b80b13d5919e399c3eec1225858b4dc40697989c400b5b7192d8f0fec89"},
+    "rust": {"$sha256": "3228286551d545ac430ce4201ef8b4dac1e5c7bbea8d0cfebb02547c5df7c1c0"}
+   },
+   "probe, source 2#aa9a126479fc": {
+    "reference": {"$sha256": "6eebf4ec8f477445f82a33e3549efad00513e6928b80b7d7a6ce728e146888da"},
+    "rust": {"$sha256": "a465317d138a3f235e2d8df66c16cca6768d3a1d1c7ba32c194e852dba462c24"}
+   },
+   "probe, source 2#b101f64af0c3": {
+    "reference": {"$sha256": "ec6179e63c0d10ae059a3423ec9f39940e0d6150b6b9f78dd2b09b8a258a41b3"},
+    "rust": {"$sha256": "9d751f33405230a049655c8be5a6e6380666e8b6204cc031dd98678080d9f0ad"}
+   },
+   "probe, source 2#b36d6ba69acf": {
+    "reference": {"$sha256": "96be267345ef9522fbcdd3a062b47d6fff580a70a6364e20f523f100a98e3d67"},
+    "rust": {"$sha256": "18ae93eb04321947147910fab7e37e7b74d874742228ce8d3d097bf55491101d"}
+   },
+   "probe, source 2#b41de72ead65": {
+    "reference": {"$sha256": "41c938376c658c27c3baa422fb374eeeff6c2f2487fc71ca82b36292c1118af1"},
+    "rust": {"$sha256": "8748493624cbd3260ae5981ebf65e9ce39e8b0a2385770b01c608f198f4974b3"}
+   },
+   "probe, source 2#b41fb91eb05c": {
+    "reference": {"$sha256": "f671d6c3694de8b5b6b86a7f46994b60c7c0b533546295937802abc6b1e2507d"},
+    "rust": {"$sha256": "e0da963dc543536fb2aa510e013aef11746420e3aa7a741a5c13635d22691d90"}
+   },
+   "probe, source 2#b8d9ab7eef61": {
+    "reference": {"$sha256": "76aae0b30e8f1952c7e5abc0176b917c01eb4af25e175b3cc4a80a6f7550362a"},
+    "rust": {"$sha256": "7d2a2435be863e826545fcd9b0a966ff20717bbc15940e83136bbff96190ccab"}
+   },
+   "probe, source 2#ba5314ef53b6": {
+    "reference": {"$sha256": "471696915e17a2ed6c3e5751fffb262f9edec4cec179f52e5d1a7c20c0f58175"},
+    "rust": {"$sha256": "6843179df02be43e8cdce88b81cc2900cc498dc9db550784e58068cb50adec8a"}
+   },
+   "probe, source 2#bf64a579f4e7": {
+    "reference": {"$sha256": "24bfe6ae1d3dc3ada9b5f755da48e5f1185bb7e419376283fe62cd1965c1d6ac"},
+    "rust": {"$sha256": "3a714b01f04bda13b656996a858e430c649a28269f0a90b855d5584fb8dbdb68"}
+   },
+   "probe, source 2#caa809d227ef": {
+    "reference": {"$sha256": "6d2ef28fea5b1f4994486f3cb040be4d2281f8e6d74ffe42765ee3b0749cd2a5"},
+    "rust": {"$sha256": "7e56b9f8db44397cd1d70a12c522ae9568c2dd499e3fefe2155adefeccdd9268"}
+   },
+   "probe, source 2#e39e193bbca3": {
+    "reference": {"$sha256": "ee4e64ac9f1e81d3174edb6fcdaba39d1e142a2f1b520688352108ef13792236"},
+    "rust": {"$sha256": "3cc80b257a46e6118b8f5b4bca5cc868d66ccbf0065b7c69dd66c375c2495833"}
+   },
+   "probe, source 2#e53f2268c3a4": {
+    "reference": {"$sha256": "a67454921445057a1d8e34c957ebbf1bc50d0edfa28c8c8ac27350103020adb0"},
+    "rust": {"$sha256": "5c664188e6703857c2e7eb044fda56d18a42646a927cebf65b79256bea022513"}
+   },
+   "probe, source 2#e57eb376ab1c": {
+    "reference": {"$sha256": "920dfa32e75db406cf46acac6c0bfe1c352f24a5c0795faa7b4730e10e2e0820"},
+    "rust": {"$sha256": "29bbac3dee19953c16cc1c53602020ffa8f14b0dbdbca75a7f7a3ae177e6bc05"}
+   },
+   "probe, source 2#e7c5950bf67b": {
+    "reference": {"$sha256": "b9d42216e06fe6237b43115f193f0c68c7b7bf17ff46f25fd673e83a002e8da6"},
+    "rust": {"$sha256": "64c31fc1c1304d97deb1c667d036cbdb6be57936386d1112dd3aa3bb2b452f7c"}
+   },
+   "probe, source 2#e8eb29819e6a": {
+    "reference": {"$sha256": "02b2baef94470580a3aae8545d20d20ab79b00178c03af4b13292e8c6f963f58"},
+    "rust": {"$sha256": "ab78cc886730074903bc55453d24fc27fe3c69501e610d46d542980cc5fac53d"}
+   },
+   "probe, source 2#e920cfc62a11": {
+    "reference": {"$sha256": "2c6954b1a4eaa7b0c7176d4e1c48fd1c25f922eafb4bbae162d81ef99fedddbc"},
+    "rust": {"$sha256": "687fa5d4b9c14e71e5e036e302e3c875a8309a95d4e5f6f97e596e8656d43320"}
+   },
+   "probe, source 2#ead8dd7d741e": {
+    "reference": {"$sha256": "a67454921445057a1d8e34c957ebbf1bc50d0edfa28c8c8ac27350103020adb0"},
+    "rust": {"$sha256": "5c664188e6703857c2e7eb044fda56d18a42646a927cebf65b79256bea022513"}
+   },
+   "probe, source 2#eafde3c5caec": {
+    "reference": {"$sha256": "2fe809702add5b8aabbae917f17a5a894d9e5ce40a650b902cc0dac9d0907538"},
+    "rust": {"$sha256": "fc16e6d070d7526e4c82694b64879efe5bcb75f81f70b55685dc723a2cdfc3a2"}
+   },
+   "probe, source 2#eb17358a80ff": {
+    "reference": {"$sha256": "b9d42216e06fe6237b43115f193f0c68c7b7bf17ff46f25fd673e83a002e8da6"},
+    "rust": {"$sha256": "64c31fc1c1304d97deb1c667d036cbdb6be57936386d1112dd3aa3bb2b452f7c"}
+   },
+   "probe, source 2#eb9a320a276b": {
+    "reference": {"$sha256": "190427a883a071c4a0ea0c5272cda75493ad10e4336bafd1da17eb7286d8d280"},
+    "rust": {"$sha256": "7ebf4e3c2e2441b75e6429f9d7f27c37aa36ba0cda2b328fff99b825e390fc85"}
+   },
+   "probe, source 2#ecb5631f76d3": {
+    "reference": {"$sha256": "471696915e17a2ed6c3e5751fffb262f9edec4cec179f52e5d1a7c20c0f58175"},
+    "rust": {"$sha256": "6843179df02be43e8cdce88b81cc2900cc498dc9db550784e58068cb50adec8a"}
+   },
+   "probe, source 2#f3e0e0af1a24": {
+    "reference": {"$sha256": "5cc81f3d116c035603166994114bab4c8ded0d83501e297c31fe12b0c38a0d00"},
+    "rust": {"$sha256": "23d7fa6d19e30c71952cbe764c502478af9e1c07082a0ef28061bf7ad3745bfb"}
+   },
+   "probe, source 2#f47c56080c08": {
+    "reference": {"$sha256": "918dc705c9568512db61583446967854ecb33277f09374120df69bbee18b7386"},
+    "rust": {"$sha256": "fff8509355e30516a1176d31fcc1b33c3298b33994a752c103bcc6276c83ed4a"}
+   },
+   "probe, source 3#05873f5e57ca": {
+    "reference": {"$sha256": "48695d6e3a0a7d9aa63b35d736373dce807e0c4c7fc110ce4b435a61ae5b383c"},
+    "rust": {"$sha256": "e5d5d654930c0dc12af427e691e273d45d9562242d64d1faa5c66d7c5af5a7ef"}
+   },
+   "probe, source 3#0b4b0302fc0d": {
+    "reference": {"$sha256": "99ff715f7b2789b4527c80a8082e60731dd243ebf5ccac17aab5bb70d9cbf364"},
+    "rust": {"$sha256": "edb1e998c3e08f8a3314cb045e899c9b727a026291dda642182f906cbcddf2e5"}
+   },
+   "probe, source 3#303c41bce1dd": {
+    "reference": {"$sha256": "40f1a239c36be627e8651a72454d6ef7c6a43a5a18f2648cdc168830ad16f303"},
+    "rust": {"$sha256": "26f3c9d4e561d09d9c7d316e9d7fdcb14812c5c7cbfa634350a1c16651ca95c5"}
+   },
+   "probe, source 3#31fe642d8f29": {
+    "reference": {"$sha256": "8e87c78d3b23ad42c1d535e3f5833c49cd3efbae2fab118446b11373075fe36d"},
+    "rust": {"$sha256": "a881e1fd4c8d327e45386bff16d7693e19a9f92bda7842f7f7193bba7cab75c2"}
+   },
+   "probe, source 3#32dfd1531c05": {
+    "reference": {"$sha256": "918816871943e479915460f01ca680d7132ad6f5b609b1d2446a82958d1ee163"},
+    "rust": {"$sha256": "dc420e1faec794a15e1fa1687b7b041483b78ba2fa73d9f03e846762893b5e14"}
+   },
+   "probe, source 3#335bf3bf8bbb": {
+    "reference": {"$sha256": "3c6781d51fed5c24687eb131d3d0d5669bddd9af5faf95ec4bcae67f5fad5507"},
+    "rust": {"$sha256": "e10f8282d034f950023cbdfe72eb58008e26f19cc16fadc1c33f42562ed86a18"}
+   },
+   "probe, source 3#3a72c954feac": {
+    "reference": {"$sha256": "fa8788bd56da918cb204815eac9ff10b4c016458cfbcf8ffbb2109f246154970"},
+    "rust": {"$sha256": "0e664aef429f5637d3166dea1bde98239a95e6a0daa63bf9c47562fb0adecfb4"}
+   },
+   "probe, source 3#3a8d18cfa16c": {
+    "reference": {"$sha256": "5f8b2db6a59e13dbe17705f201a52331e771c80c4dd9cff461cc6d7233c02bb8"},
+    "rust": {"$sha256": "6b237f8d0762d03d3e9d94d44fe689fac7c985cb0eb0c5404114edd671da16cf"}
+   },
+   "probe, source 3#4118978183e5": {
+    "reference": {"$sha256": "f0ee8cd44c98abcbc59eb400151a6696bc8e9fb8e7b65529279faab137367aa7"},
+    "rust": {"$sha256": "b6db921af44b52b04a7993718bdbcc9c8b42dca97cddf326e1b4b7837bac165d"}
+   },
+   "probe, source 3#44e2c85ba63b": {
+    "reference": {"$sha256": "581e2f2891481a1a40881533dc65007d7006f781430598aa4856247945d72ac2"},
+    "rust": {"$sha256": "4757241b82390722d40a8c3d58948a9dafd568161cd685c6e9f3a7b19d6f190d"}
+   },
+   "probe, source 3#52ea4e2dafa5": {
+    "reference": {"$sha256": "1e43ae54e1e898608b612078647e68fb077b0de15b63b504d0672b87c446c874"},
+    "rust": {"$sha256": "347761322affd71fa69ae71b477e68a3f44795f4060d52450c8de3047d72e69d"}
+   },
+   "probe, source 3#557f98576e96": {
+    "reference": {"$sha256": "4fb991987e18c18d8cb83f19f51148bdbec520ffc255576db222d85ee2a708f1"},
+    "rust": {"$sha256": "10619620326876d68a40a7c78117841ac2e99a6160a8a91afe2845da7b0cad54"}
+   },
+   "probe, source 3#6055b0c9cfd9": {
+    "reference": {"$sha256": "32310a4164788ffa919053946761e2239847c0c8b2224c4de4a6112bc7bc5c3c"},
+    "rust": {"$sha256": "380a625f7517feea88f797437ef820b2bbe758839f990ef109231fbe378cd1c5"}
+   },
+   "probe, source 3#69c66c83ae4d": {
+    "reference": {"$sha256": "4fb991987e18c18d8cb83f19f51148bdbec520ffc255576db222d85ee2a708f1"},
+    "rust": {"$sha256": "10619620326876d68a40a7c78117841ac2e99a6160a8a91afe2845da7b0cad54"}
+   },
+   "probe, source 3#6c53c9f10be8": {
+    "reference": {"$sha256": "1987b2c9eff9e7f6e9785d565607381f6b914ee1d3c129c6b167d649afec689c"},
+    "rust": {"$sha256": "7a5190f4545992ddc80b8c3e2b3f6cb2894989ab7e60b1cd506fccef370b3c08"}
+   },
+   "probe, source 3#6dee783807df": {
+    "reference": {"$sha256": "de0accdc4fd5362b9e8653a19aab6d05643c02dce97c27b810c9ddd881612ec8"},
+    "rust": {"$sha256": "f4f5c2bf3f796161dbdcfccecdcb56f0b55f213ff78c9bff1b9e332c7412ab96"}
+   },
+   "probe, source 3#70fadfc7057f": {
+    "reference": {"$sha256": "fa8788bd56da918cb204815eac9ff10b4c016458cfbcf8ffbb2109f246154970"},
+    "rust": {"$sha256": "780d6052737bef7e94133f8bbb9d0ff9739ab63f6feb057e947642468301acea"}
+   },
+   "probe, source 3#88c9dea0a4df": {
+    "reference": {"$sha256": "105a84a22ab2fa31c0e4dc970b90582f06c8b3286edf8443a7e92728d9e7c6c3"},
+    "rust": {"$sha256": "8038561fd1a1ac6ada9c7d9f3eda6b9a6eb882ff73ff07717d33d6931e18c835"}
+   },
+   "probe, source 3#8dfaa1116de9": {
+    "reference": {"$sha256": "105a84a22ab2fa31c0e4dc970b90582f06c8b3286edf8443a7e92728d9e7c6c3"},
+    "rust": {"$sha256": "8038561fd1a1ac6ada9c7d9f3eda6b9a6eb882ff73ff07717d33d6931e18c835"}
+   },
+   "probe, source 3#9a1e6fa0a257": {
+    "reference": {"$sha256": "af32522a0f1dcd5b567e075ac1ef35a5a9da8d0b7c21437c49241bef433df043"},
+    "rust": {"$sha256": "e523883b08921590bf9b454aaf5e3323c36b2e29883becb2de4fa4467ea30924"}
+   },
+   "probe, source 3#a3663802bd1d": {
+    "reference": {"$sha256": "329b4494b2f5158391e512a4316673be3fbf31bdfa69517b53bb5cfbff250659"},
+    "rust": {"$sha256": "49a2bdc3aa5fcc92dbd560d4de6f7c57ee3fd6e59ded0514520a3b14753a06eb"}
+   },
+   "probe, source 3#ab7f9d9c3355": {
+    "reference": {"$sha256": "f0ee8cd44c98abcbc59eb400151a6696bc8e9fb8e7b65529279faab137367aa7"},
+    "rust": {"$sha256": "b6db921af44b52b04a7993718bdbcc9c8b42dca97cddf326e1b4b7837bac165d"}
+   },
+   "probe, source 3#b87849fcdff1": {
+    "reference": {"$sha256": "abde8c18b01c3e53ee86c566d2c1a274e3c286d1e379060a205b4c1fcd62fdd5"},
+    "rust": {"$sha256": "1338b8d0124019baeb486face46423fc3af1bb8110402dc3709fda7c737b1140"}
+   },
+   "probe, source 3#d1553fe80777": {
+    "reference": {"$sha256": "f17e12c3f86cb52b478a118d6e2f006dfa17828c8c0a005f8ec8d12ab6624a11"},
+    "rust": {"$sha256": "473d49dee55c4cdfc736fdae8ee4277cd32567a361bd07edf095a2ac33766abf"}
+   },
+   "probe, source 3#d2e3887bf265": {
+    "reference": {"$sha256": "82591c43621ce551b5ccd8451c957f780476496af1d9e7f86a3dc7316a613ed0"},
+    "rust": {"$sha256": "ba3f8765f91dd6cdfac210533d5e0074aec037d911aa6a7412f6c791b99c573d"}
+   },
+   "probe, source 3#e510f37b2bf9": {
+    "reference": {"$sha256": "24e261f14b5469ab5a97947ccb24cf80f17abe708156adc61ec32009eac674c2"},
+    "rust": {"$sha256": "fa0d680011f24058fc6b88f46061ae8f51b1e4678d2b0d473e9584cd99d64f4a"}
+   },
+   "probe, source 3#e67b95ae74a2": {
+    "reference": {"$sha256": "cb64bf39f6f2512fbaf01e41e22e52c9531b1d4516ceb7218d9f378671dacd96"},
+    "rust": {"$sha256": "122344a5ad46d9912a8b039e7935eefe5562c1f7e52298c832694236a8578faa"}
+   },
+   "probe, source 3#e7c5950bf67b": {
+    "reference": {"$sha256": "3c6781d51fed5c24687eb131d3d0d5669bddd9af5faf95ec4bcae67f5fad5507"},
+    "rust": {"$sha256": "e10f8282d034f950023cbdfe72eb58008e26f19cc16fadc1c33f42562ed86a18"}
+   },
+   "probe, source 3#ea89a6a8f465": {
+    "reference": {"$sha256": "ab6c502b7ecea3d42c57ad25dbcf9f4ef40572542ccf13912b20e1750358800c"},
+    "rust": {"$sha256": "f54a9ad40632e8df98c51a5f60780b003e4d8d1e599375db70d70c106a5ad67b"}
+   },
+   "probe, source 3#ebde9b853c70": {
+    "reference": {"$sha256": "2c6d4bb260045a6dfc32a6ad71abc84c362e4efa7cfbee4a888f7dc9fab905b4"},
+    "rust": {"$sha256": "56ba514b83bb04ac5f288c71c51c39646da5a500783ebe34e91bb43842cba624"}
+   },
+   "probe, source 3#f81ea1e9e60f": {
+    "reference": {"$sha256": "f0ee8cd44c98abcbc59eb400151a6696bc8e9fb8e7b65529279faab137367aa7"},
+    "rust": {"$sha256": "b6db921af44b52b04a7993718bdbcc9c8b42dca97cddf326e1b4b7837bac165d"}
+   },
+   "probe, source 3#fa06545e22ad": {
+    "reference": {"$sha256": "93e2317bcebdf3f8e3dd01f45e8ad1b045cfd791e95db4e754f819927f5b1448"},
+    "rust": {"$sha256": "9136677e40c32281d215c76e7d0fc07cee7800abb821a44d0d2aa31b7441b55d"}
+   },
+   "probe, source 3#fd059215a146": {
+    "reference": {"$sha256": "8667efce61287baa1e15dd23543b7cdaccfc67405cac4f50e66b1bcc40141121"},
+    "rust": {"$sha256": "84283d69842dade190916a3e7df5eee1420af7fca21c7a9e2e1a411ce185abff"}
+   },
+   "probe, source 4#019aac72001e": {
+    "reference": {"$sha256": "b9619ce1167a9063713169a260c371948779021362f90154df2204eb2c40f02c"},
+    "rust": {"$sha256": "c41288a04544fb44bc5ce99e3f49d32f7680c274bd7c71a6c8f06cc0ecefa95b"}
+   },
+   "probe, source 4#0689cfc1ee7b": {
+    "reference": {"$sha256": "dc7c197c107d170abb17d0ac0c8869ea30cc490ba10c3fa06dc6eb983aa52df9"},
+    "rust": {"$sha256": "5437d2b22fbca505e9f4ae6b2256f84362dca6e8fa125de5956d35701d22b5c6"}
+   },
+   "probe, source 4#0ab0fb9619b4": {
+    "reference": {"$sha256": "d3d6d58dfb867b303f9ae1023f2f6ca247cb54b413d17594b09ae18e3cdfebe9"},
+    "rust": {"$sha256": "a2f7e4e2913cd33c22affc2a5114189b10816d03c83d6974faeb3b2a68caf3bf"}
+   },
+   "probe, source 4#0cfdd2036832": {
+    "reference": {"$sha256": "efece5d29a5d00c40b2a91d5418763fc036a967fd71c4acf799e2a3701a73964"},
+    "rust": {"$sha256": "1b82a23e6c26815e20bdbcf33a5802340307c1017576405a2bcf0d195f32a017"}
+   },
+   "probe, source 4#16950f65ef1b": {
+    "reference": {"$sha256": "a5515ec129d326145083a5fcd4e7371e8038694c3f7153985801d1fe8d9e9140"},
+    "rust": {"$sha256": "aae3c9b9e537e763c992a29f6fcead9bd75ad9ace7630fbb81e9d01161f885e3"}
+   },
+   "probe, source 4#17eeeb4cdef5": {
+    "reference": {"$sha256": "a71a797f313f6b8939836ad92f6eab78a6f61a4944b0f92edf778da6ef95f877"},
+    "rust": {"$sha256": "04cff4502f4039ab5f6bdf9b939b5a868f5e1614c70056453474e161eeb7ba2b"}
+   },
+   "probe, source 4#181f0dc7b213": {
+    "reference": {"$sha256": "bab2d53945423e2f84ced7e4d147df3987743d738491eb59211fa514c217f912"},
+    "rust": {"$sha256": "9f842afa2b83460b3149ba1a7fd9ac2e8e52e20adeb1c21c56a3195e77b10ebc"}
+   },
+   "probe, source 4#186aaed13fc8": {
+    "reference": {"$sha256": "efc2adacf47b9fc7f70e1529364c5c8764f9d63077a003749c532cbd58f781d5"},
+    "rust": {"$sha256": "d911908bd139f8e0ccc280a6caa04337c66c9217519e6420dee59e927c0d9801"}
+   },
+   "probe, source 4#1c434bdb031c": {
+    "reference": {"$sha256": "909e24151b14d166fbfe52340072dd58a4f17d36cecc7255edd4b5e0f997fdac"},
+    "rust": {"$sha256": "1832ce9b0a5f1f907ddb5922a14c29ee2c2d86ccf20585e66c7d7fc6c01ab853"}
+   },
+   "probe, source 4#1d1282940461": {
+    "reference": {"$sha256": "888e789f746a25fe14d4986b37988bb4b05c8076b8de11d521c50db2ea20a231"},
+    "rust": {"$sha256": "a94f063b37f08930fe63835dffe18a4088d65ba0cd342540ae47cb72161936c4"}
+   },
+   "probe, source 4#1eda8383689b": {
+    "reference": {"$sha256": "ce5d8c1108fbd4a4f25140b2827dced3c391d8d28f71881b2924ee4e3476b50d"},
+    "rust": {"$sha256": "efb192cde72e8fd9ec247e4c6d908e9ad3ef68b877f47896cad195ba1fc83b3c"}
+   },
+   "probe, source 4#414ccfe9cefe": {
+    "reference": {"$sha256": "2d83007b08d14872e7bfe7c2547b2417eeb1ffd361c5a2d97233edf347decb91"},
+    "rust": {"$sha256": "aea447a14fdc88264a8bfda64dd253717ec8e2d74b2e48ced30eabd9cead1294"}
+   },
+   "probe, source 4#5230ad0e49eb": {
+    "reference": {"$sha256": "e0bb71a02a6042a4bb5304d5559cbaa8f5ae176beb9c9ec2182b0a8c593ad518"},
+    "rust": {"$sha256": "fbc64c98c12dcfa2cf319338996a4fcfa49b2914a39060780e6c94a7fbf15c4c"}
+   },
+   "probe, source 4#53a585285b07": {
+    "reference": {"$sha256": "4f40966af8d6bd0b473e93ac638fb15aa2662b0168ea68c09355591212766bd6"},
+    "rust": {"$sha256": "84cce72a7018acd12a3d71c286c19fa7d5728c485a1340d1f2f30e729e401210"}
+   },
+   "probe, source 4#5582be93be53": {
+    "reference": {"$sha256": "b01e222824e065fb602c8ea4c865fe5689164acbb04c8db62efb8e0891ad1afc"},
+    "rust": {"$sha256": "8686544933096d5f55319797d62ea32b9b5412369b0c6fc210fb807df4aae5aa"}
+   },
+   "probe, source 4#613c713493cd": {
+    "reference": {"$sha256": "70da91daceddd6e1977a0544c70224816b24fe961d639854318aa29149fcfc5b"},
+    "rust": {"$sha256": "3f5141e6258d8c5b2aacc45f706193a7cf515c897bcbe753ccdd0472cfd350f1"}
+   },
+   "probe, source 4#67d6643c6966": {
+    "reference": {"$sha256": "47e9153a35668c626522e6ca4daf1e64eb6c8791f2aeb49676f256da2f60748f"},
+    "rust": {"$sha256": "71318dddcd133d7c43058b7c0306144ef16643f1b7bd8ab3fd575017751abfa3"}
+   },
+   "probe, source 4#69f0130d8007": {
+    "reference": {"$sha256": "04619751421b554a719f8def712dadda0e7c9e54ba752988f5c200ac0468af10"},
+    "rust": {"$sha256": "4c7450efb87c2a67ea6c90b96777118038fff3d4a99a9fcc88b50d6efb1ec54f"}
+   },
+   "probe, source 4#6e0cf0dc9137": {
+    "reference": {"$sha256": "40ed8bcda45b0cfc72f232d13c86610c828e2acb3bc7e1135c71aa8b7ff673ad"},
+    "rust": {"$sha256": "8e6f0b13ca63def62aa4af343a362bb3d6b4d54b916d13c2c8d1de71b722dd91"}
+   },
+   "probe, source 4#74f2f7fad66b": {
+    "reference": {"$sha256": "68c9228454abd3c64fdee6895ca859c948ce6f12979bfdf89dc96eaeff3d2000"},
+    "rust": {"$sha256": "6c0c7bfe8d44fa80e2ab340b968bbf17aa528795d06475819d029581a3c64919"}
+   },
+   "probe, source 4#77b0c524cec4": {
+    "reference": {"$sha256": "6e4ed0455a87e88abda679aa89ed49b3164ca4a59d27e532fd64fda892b98a4a"},
+    "rust": {"$sha256": "a86da14e75608b1bed0d315ebd651dd7c466d4d1034246bd2d64897faaaeabab"}
+   },
+   "probe, source 4#7a28de608dd2": {
+    "reference": {"$sha256": "e227037e698b8e85404f17740ecc21833fb8d4ebc97d3edc35ac9f5666f7ac53"},
+    "rust": {"$sha256": "94ab37c4a43e3e5a89d9e073d595efbb3461cf834c4b702f14a0a2fe8a5fa5ad"}
+   },
+   "probe, source 4#7c9d50233eeb": {
+    "reference": {"$sha256": "990ae15e136573e2ab8472933a7925dfca2de11d9b51df843ef591065f79741b"},
+    "rust": {"$sha256": "c0bea143821fd69bae6cab2dc3749f8ff54cc3b1cc6ec4fc2acda68313b01ef0"}
+   },
+   "probe, source 4#84d749995dde": {
+    "reference": {"$sha256": "6c46c21512d3820e46539296deca5d0a95504f88b60ecba44fb7612ac3636347"},
+    "rust": {"$sha256": "5001d2b58c4a6d4956e3725c544bfc79df8d9081825de5afede582df668de826"}
+   },
+   "probe, source 4#8774d0ea9541": {
+    "reference": {"$sha256": "516748b0f81f52f1afabe9beaf2d88e727ecfeea4b5b8d576e4fa9eaf3c065fe"},
+    "rust": {"$sha256": "6efe3707a5dd7ad8ea8e85da5af26c6839f3d1858a7297ac5fa3cba4d3559ec8"}
+   },
+   "probe, source 4#889cf0551d1d": {
+    "reference": {"$sha256": "1107ffa4eab9653fb8c0b52a8bd84b491f675d5f6be265d1e01f8f7dca12309b"},
+    "rust": {"$sha256": "4092833ea430da82bf4a72854777a5a32d5092bb2ad83ddae51f44c51da3e899"}
+   },
+   "probe, source 4#895769f5dff4": {
+    "reference": {"$sha256": "a5515ec129d326145083a5fcd4e7371e8038694c3f7153985801d1fe8d9e9140"},
+    "rust": {"$sha256": "aae3c9b9e537e763c992a29f6fcead9bd75ad9ace7630fbb81e9d01161f885e3"}
+   },
+   "probe, source 4#8b873bd31b24": {
+    "reference": {"$sha256": "a057ac2096a5ab0170f56af81085c3a86aca0d383ff445ef29c43b8af19a12a1"},
+    "rust": {"$sha256": "8fe8488794c2ade22c5f2a25b48d391509acfaf87876449fcf4235753b3191c8"}
+   },
+   "probe, source 4#8f077879f63b": {
+    "reference": {"$sha256": "bab2d53945423e2f84ced7e4d147df3987743d738491eb59211fa514c217f912"},
+    "rust": {"$sha256": "9f842afa2b83460b3149ba1a7fd9ac2e8e52e20adeb1c21c56a3195e77b10ebc"}
+   },
+   "probe, source 4#91e57424dee6": {
+    "reference": {"$sha256": "7906e1c3c8d63c9ef66f7171f173adaa9a34ce1b032eeb7fb3f925f168252408"},
+    "rust": {"$sha256": "308fe1f684a9e5499d05d935f04f3133bc8535b543cea3ef68dabf1c9217c04f"}
+   },
+   "probe, source 4#9e068273361f": {
+    "reference": {"$sha256": "7dd678cac51e4876ae5bf9d71fd7e46f1111b9ec9a77b44f3bd1e1556c618e96"},
+    "rust": {"$sha256": "4d03a87b63d8e9bb47c40a2de948f1292c190d7786778d1216977889241ac880"}
+   },
+   "probe, source 4#a999fa9ea0fe": {
+    "reference": {"$sha256": "123ce49a0cb56f81bb3a90172ab03e225f4b11104c0970724a2e0b779c0b5ae6"},
+    "rust": {"$sha256": "e2d1ff5f7ef9da695a204fcfea45b1a35de36b5efeda32c0fda7f9eb1046e5ad"}
+   },
+   "probe, source 4#adf6afb11bb5": {
+    "reference": {"$sha256": "f074afa19dfd6dbd42ac99bc534f255ca2639964ba8fc3627af23ab0d1cff073"},
+    "rust": {"$sha256": "b29457154932f7b67ff4005753ec16baf7c24ad302dfd57ec70939f7b1237211"}
+   },
+   "probe, source 4#aef5c04c6d6e": {
+    "reference": {"$sha256": "a71a797f313f6b8939836ad92f6eab78a6f61a4944b0f92edf778da6ef95f877"},
+    "rust": {"$sha256": "04cff4502f4039ab5f6bdf9b939b5a868f5e1614c70056453474e161eeb7ba2b"}
+   },
+   "probe, source 4#b38b1dbb7043": {
+    "reference": {"$sha256": "6c46c21512d3820e46539296deca5d0a95504f88b60ecba44fb7612ac3636347"},
+    "rust": {"$sha256": "5001d2b58c4a6d4956e3725c544bfc79df8d9081825de5afede582df668de826"}
+   },
+   "probe, source 4#b39bd6520929": {
+    "reference": {"$sha256": "07338444e4f10d2dc897761b3fd0d30cb2087bc044c6608387235ad5e198a697"},
+    "rust": {"$sha256": "d8b111fdba614a045f70749bea323c0e7e29a7d3a7f4713455f2a10fc5b7a527"}
+   },
+   "probe, source 4#b3b68cc1e6a0": {
+    "reference": {"$sha256": "12e52b989136e9d509237cfcd42506cc92334b5c1c5f4b14cf32de4dc95f133f"},
+    "rust": {"$sha256": "dc622095ad2e42b6ef2bbcd52a712f9ba558cf7d9ebd964a81e282e37f6c3125"}
+   },
+   "probe, source 4#b9722d056c4b": {
+    "reference": {"$sha256": "2b3f9a627dbb5d201c291e9384ab90eb5c271895c35cfd346eb08ec9b002cf0a"},
+    "rust": {"$sha256": "36288a2dab8627727ba3204690534b9c6d5b75e1e5bab7bc834ecbccf8454305"}
+   },
+   "probe, source 4#bc00991c3346": {
+    "reference": {"$sha256": "15f22fe6eb9ccc099fbc07a39e46bdecc4e61574ce3cb36e607db5bc706bf9dc"},
+    "rust": {"$sha256": "4ad654c21f3d42d254634e5f0c3cc5bdcb259129b6f74ae58fc2160c6c3fa896"}
+   },
+   "probe, source 4#bfd2fd01c211": {
+    "reference": {"$sha256": "c51486e7e34cfd6891b9346c400860302cbb45167c149d8fbbf32964c59b9597"},
+    "rust": {"$sha256": "3cafde0d20c531015bdc42d832c675fdc89de45f8eac7211dda7ae1cf552287f"}
+   },
+   "probe, source 4#cd98c56a7536": {
+    "reference": {"$sha256": "6c46c21512d3820e46539296deca5d0a95504f88b60ecba44fb7612ac3636347"},
+    "rust": {"$sha256": "5001d2b58c4a6d4956e3725c544bfc79df8d9081825de5afede582df668de826"}
+   },
+   "probe, source 4#d186eae6ff91": {
+    "reference": {"$sha256": "7c007c79532ade907be069063d1fe1ef228517c96bacd114d6b78e2b28eb8ab1"},
+    "rust": {"$sha256": "3523e6e2f52476e56e3ebbba57b7acd384a0f05ad97b84517ed63bf7dba16e6a"}
+   },
+   "probe, source 4#d192bf0c1716": {
+    "reference": {"$sha256": "0f3e197b598bb7a7584349e62ccf91bed7b5b87de3f678f9c26b69a0c93e7735"},
+    "rust": {"$sha256": "a8c2a25b440570f36a1392b211f6f9dee15a681db0222e138e65777101b25435"}
+   },
+   "probe, source 4#d87dc07fcc5c": {
+    "reference": {"$sha256": "5d76da47759d0a78b67d37eb2ae33a6acdf5b59a4788c0e2ffa2d6b133c5562f"},
+    "rust": {"$sha256": "2937f89ff63f979eb1db9239c822ec67e16c18a8f4a737c9f7933b98a2f79609"}
+   },
+   "probe, source 4#dbbf45daee59": {
+    "reference": {"$sha256": "0f3e197b598bb7a7584349e62ccf91bed7b5b87de3f678f9c26b69a0c93e7735"},
+    "rust": {"$sha256": "2135cb24eb79d9c772271e6e40b924d011b83adb28ce57111128a63bed38ebef"}
+   },
+   "probe, source 4#dfd81fee5462": {
+    "reference": {"$sha256": "f2e392f669226dff5905384d78f9f2a23248a3625f887a5107dbd3f7d283440e"},
+    "rust": {"$sha256": "6aed216f4665ed40f7d70361bd3de960fd68f670bd16d494caba7fdc5c106c35"}
+   },
+   "probe, source 4#e0ade7e3fe86": {
+    "reference": {"$sha256": "22162eee5af5b812b875ddf922c3b7675da9d0e581484b494ab22e5406f0fc3e"},
+    "rust": {"$sha256": "0498e120b28ae78c2a8d6d75f010264f827db5fd8a1caa6ebb7ba078009cdaec"}
+   },
+   "probe, source 4#e5b4136f6142": {
+    "reference": {"$sha256": "a5515ec129d326145083a5fcd4e7371e8038694c3f7153985801d1fe8d9e9140"},
+    "rust": {"$sha256": "aae3c9b9e537e763c992a29f6fcead9bd75ad9ace7630fbb81e9d01161f885e3"}
+   },
+   "probe, source 4#e6204787cf5b": {
+    "reference": {"$sha256": "4d60adce901f17ab2c7335f12e03d86447540dafdd220924f1ba07a97c8d2389"},
+    "rust": {"$sha256": "d1b8d4f89c4c72d928e86178d572c2973af80cca2d7c673e025552bbb57c501b"}
+   }
+  },
+  "summary": "The clean-up after the background check ends only the process it has held since it first saw it, and only that one counts as surviving; v0.6.26 opened whatever carried the number later. The logs carry the one early opening in place of the later ones."
  }
 ]
