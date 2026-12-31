@@ -1,6 +1,6 @@
 //! car-config: paths, the product version, the one official codex.exe, and the log.
 //!
-//! Replaces `config.py` (without its three settings loaders, which read `settings` and so are car-policy's, cut C2),
+//! Replaces `config.py` (without its three settings loaders, which read `settings` and so are car-policy's),
 //! `logbook.py` and the package root's `__version__` (a manifest read, `codex::version`). What only the platform can
 //! ask - the registry's long-path switch, the local time zone, whether a build passes the engine checks, which
 //! images the app runs - is handed in. Held to the reference tag by `tests/rustdiff/diffs_leaves_config.py`.

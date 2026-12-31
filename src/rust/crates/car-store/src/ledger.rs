@@ -399,7 +399,7 @@ impl Ledger for Handle<'_> {
 }
 
 /// The class of the `sqlite3` exception a failed statement raises: SQLite's own failures by their code as CPython maps
-/// them ([`statement_fault`]; seat nu-c: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
+/// them ([`statement_fault`]: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
 /// `OperationalError`), the wrong number of parameters `ProgrammingError`, and a value that cannot be read (text that
 /// is not UTF-8) `OperationalError`.
 fn sqlite_fault(error: rusqlite::Error) -> Fault {
