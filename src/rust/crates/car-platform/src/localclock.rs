@@ -1,5 +1,5 @@
-//! The product's local clock: `time.localtime` and `time.mktime` as CPython calls them on Windows (fix5's note 3,
-//! moved here from car-policy by Integration 6: D3, the C runtime's reading of Windows' zone is a Windows call).
+//! The product's local clock: `time.localtime` and `time.mktime` as CPython calls them on Windows (moved here from
+//! car-policy: the C runtime's reading of Windows' zone is a Windows call).
 //!
 //! car-machine holds the trait ([`LocalClock`]); car-policy's quiet hours and postponements, car-engine's `Given::local`
 //! and car-control's `Host::local_clock` take it as a parameter, and the binaries hand them [`Crt`].

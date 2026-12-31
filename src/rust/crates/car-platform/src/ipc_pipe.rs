@@ -1,4 +1,4 @@
-//! The Windows calls of the advanced edition's `codex/ipc.py` (seat adv72d, D3): one connection to a named pipe, opened
+//! The Windows calls of the advanced edition's `codex/ipc.py`: one connection to a named pipe, opened
 //! read-write and overlapped at SECURITY_IDENTIFICATION, refused where its server is not this account's own
 //! ([`server_trusted`]), and one overlapped read or write at a time with its own deadline ([`Pipe::io`]); and the
 //! random request ids (`uuid.uuid4()`, [`uuid4`]).
@@ -123,7 +123,7 @@ pub fn open(name: &str) -> Result<Pipe, PipeError> {
 }
 
 /// [`open`] with the check of the pipe's server as the caller has it (the reference reads `server_trusted` from its
-/// module at the call, so a test's replacement is the one asked - seat proxy5d, the advanced proxy): `trusted` is
+/// module at the call, so a test's replacement is the one asked - the advanced proxy): `trusted` is
 /// handed the server's pid (None where it cannot be read) before anything is written.
 pub fn open_with(
     name: &str,
@@ -156,7 +156,7 @@ fn server_pid(pipe: HANDLE) -> Option<u32> {
 }
 
 /// `information(token, kind)`: the token's information of that class, or None. The SIDs it holds point into it, so
-/// it is kept for as long as they are read (seat R2: it was copied out and dropped before, the SIDs then read from
+/// it is kept for as long as they are read (it was copied out and dropped before, the SIDs then read from
 /// freed memory).
 fn information(token: &Handle, kind: i32) -> Option<Vec<u64>> {
     win::token_information(token.raw(), kind, 1..=65536)

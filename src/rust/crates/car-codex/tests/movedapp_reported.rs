@@ -1,4 +1,4 @@
-//! #75 (seat movedapp): the Codex app moved to another drive is recognized, through the WindowsApps folder Windows
+//! #75: the Codex app moved to another drive is recognized, through the WindowsApps folder Windows
 //! itself reports - tests/test_moved_app_drive.py's cases, on car-codex's pairing.
 //!
 //! Windows moves a Store app to another drive (Settings > Apps > Move) as `D:\WindowsApps\<package>`, keeps a junction

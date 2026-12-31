@@ -596,7 +596,7 @@ impl AfterWork {
         line_to(look.log, look.clock, code, reason, detail);
     }
 
-    /// `_paused(store, settings, managed)`: step 5 - recovery paused, or Observe only.
+    /// `_paused(store, settings, managed)`: recovery paused, or Observe only.
     fn paused(store: &Store, settings: &Value, managed: &Managed) -> Res<bool> {
         let stored = store.settings_facts()?;
         Ok(!stored.enabled

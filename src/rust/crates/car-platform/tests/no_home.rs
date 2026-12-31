@@ -1,4 +1,4 @@
-//! portfixc: where `Path.home()` has no answer (USERPROFILE and HOMEPATH both unset) every name win/sync.py makes, the home
+//! Where `Path.home()` has no answer (USERPROFILE and HOMEPATH both unset) every name win/sync.py makes, the home
 //! lock's folder (`LOCALAPPDATA` unset too) and the Start menu folder (`APPDATA` unset too) raise RuntimeError("Could not
 //! determine home directory."), outside any `except AdapterError` of a caller, as the reference does. Held in a child of
 //! this test binary whose environment is made here, so no other test of the process sees a variable missing; nothing of

@@ -1,4 +1,4 @@
-//! The registry, behind a seam (brief rule 3: nothing of ours writes the real per-user registry from a test).
+//! The registry, behind a seam (nothing of ours writes the real per-user registry from a test).
 //!
 //! Every module that reads or writes a key - `startup`, `addremove`, `policykeys`, `userenv`, `textsize` - asks a
 //! [`Registry`], never Windows. There are two of them:
@@ -56,7 +56,7 @@ impl Root {
 }
 
 /// A value as `winreg.QueryValueEx` hands it back: text, a number, or the bytes of a type nothing here reads.
-/// A REG_QWORD is a number too (winreg gives an int), which the administrator's policy keys honour (S2.2).
+/// A REG_QWORD is a number too (winreg gives an int), which the administrator's policy keys honour.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     Str(String),
@@ -321,7 +321,7 @@ impl Registry for FakeRegistry {
     fn set_value(&self, key: KeyId, name: &str, value: &Value) -> Result<(), RegError> {
         let mut store = self.store.borrow_mut();
         let path = store.open.get(&key.0).cloned().unwrap_or_default();
-        // The type WinRegistry::set_value writes each kind of value as (review 4, note 3).
+        // The type WinRegistry::set_value writes each kind of value as.
         let kind = match value {
             Value::Int(_) => TYPE_DWORD,
             Value::Qword(_) => TYPE_QWORD,
@@ -488,7 +488,7 @@ impl Registry for WinRegistry {
                 return Err(failure(code));
             }
             // winreg's QueryValueEx: a value that grew since the size was asked (ERROR_MORE_DATA) is asked again with
-            // more room, until it fits (review 4, note 2).
+            // more room, until it fits.
             let mut room = size as usize + 2;
             loop {
                 let mut data = vec![0u8; room];
@@ -527,7 +527,7 @@ impl Registry for WinRegistry {
                 Value::Str(String::from_utf16_lossy(&units[..end]))
             }
             // winreg reads a REG_DWORD or REG_QWORD of any length as the number its first 4 or 8 bytes make: none
-            // is 0, and a short one is read past its end (whatever winreg's buffer holds there; zero here, AUDIT).
+            // is 0, and a short one is read past its end (whatever winreg's buffer holds there; zero here).
             REG_DWORD => Value::Int(u32::from_le_bytes(padded::<4>(&data))),
             REG_QWORD => Value::Qword(u64::from_le_bytes(padded::<8>(&data))),
             _ => Value::Bytes(data),
@@ -588,11 +588,11 @@ impl Registry for WinRegistry {
 
 // ------------------------------------------------------------------------------------------ the proof core's registry
 
-/// The proof core's registry (seat instfix, review install2 H1): the real `setup`, `install` and the bridge's
+/// The proof core's registry: the real `setup`, `install` and the bridge's
 /// `startup` run under an installer on a scratch home, and every value they write lands in a scratch hive file the
 /// test reads back. The feature compiles only where the build says it is the proof build
 /// (`CAR_PROOF_REGISTRY_BUILD=1` in the build's environment), and a program built with it carries [`proof::MARK`],
-/// which the release's binary check is to refuse (named for Integration 15).
+/// which the release's binary check is to refuse.
 #[cfg(feature = "proof-registry")]
 pub mod proof {
     use windows::Win32::System::Registry::HKEY;
@@ -672,11 +672,11 @@ fn close_owned_key(handle: HKEY) {
 
 // ----------------------------------------------------------------------------------- the Rust lane's own registry
 
-/// The Rust lane's registry guard (seat corefix): set to an absolute folder, it makes [`private_for_this_process`] put
+/// The Rust lane's registry guard: set to an absolute folder, it makes [`private_for_this_process`] put
 /// this process's HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE on hives of its own made there. The Python lane's tests hand
 /// the product a `winreg` of their own (a patch); a Rust process the suite starts (tests/rustdiff/shim.py's
 /// car-core-stub) cannot see that patch, and without this its startup, protocol, identity and Apps writers would write
-/// the real per-user registry (brief rule 3). Only the stub calls it; no product entry point does.
+/// the real per-user registry. Only the stub calls it; no product entry point does.
 pub const NO_REAL_REGISTRY: &str = "CAR_NO_REAL_REGISTRY";
 
 /// Where [`NO_REAL_REGISTRY`] is set: HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE of this process become two private hives

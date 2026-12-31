@@ -1,4 +1,4 @@
-//! Seat popfix (2026-12-04): the installed v0.6.27-alpha's popup said "needs your attention" with a grey light while its
+//! 2026-12-04: the installed v0.6.27-alpha's popup said "needs your attention" with a grey light while its
 //! watcher ran. The watcher draws the popup's view in its own watch loop (`App::update_tray`: the popup's read through
 //! car-control's status), on the thread that holds the watcher's mutex; a Windows mutex is recursive there, so the
 //! status's mutex probe took it again and said the watcher was not running. The reference read on the popup's worker

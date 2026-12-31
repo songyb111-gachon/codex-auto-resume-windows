@@ -1,4 +1,4 @@
-//! Seat guardfix (REVIEW-gate2 NOTE 1): the command line's `run` handed to the home's host starts it through
+//! The command line's `run` handed to the home's host starts it through
 //! car-platform's detached start, so the Rust lane's launch guard (`CAR_NO_REAL_LAUNCH`) keeps it from a test: refused,
 //! recorded, and the run goes on in its own process (`run_through_host` answers None). One test in a file of its own:
 //! the variable is this process's.

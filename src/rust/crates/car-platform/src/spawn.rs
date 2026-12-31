@@ -1,4 +1,4 @@
-//! The one place the Rust core starts a process (PLAN 6.7).
+//! The one place the Rust core starts a process.
 //!
 //! Every start keeps `CREATE_NO_WINDOW` except one carrying `PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE`,
 //! whose headless host provides the console and loses the child if that flag is set.
@@ -8,7 +8,7 @@
 //! The command line a child sees is the whole list as `list2cmdline` writes it (`crate::cmdline`), as Python's
 //! `subprocess` writes it - or, for a start that replaces a C# launcher's, the program always quoted as .NET's
 //! `Process.Start` writes it ([`Spawn::with_program_quoted`]) - and no start names its program to `CreateProcessW`:
-//! Windows finds it from the command line, as it does for `Popen` and `Process.Start` (seat spawnfix2).
+//! Windows finds it from the command line, as it does for `Popen` and `Process.Start`.
 
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -116,7 +116,7 @@ impl Spawn {
     /// .NET Framework's `Process.Start` hands its child every inheritable handle of this process (`CreateProcess` with
     /// `bInheritHandles` TRUE and no handle list), for a start that replaces a C# launcher's (gui/McpLauncher.cs,
     /// gui/HookLauncher.cs at v0.6.26): the core it starts holds what the launcher was handed, Codex's pipes among
-    /// them, as the reference's did (an odd reference behaviour kept, seat spawnfix2).
+    /// them, as the reference's did (an odd reference behaviour kept).
     pub fn with_every_handle_inherited(mut self) -> Self {
         self.every_handle = true;
         self
@@ -235,7 +235,7 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
-        // The Rust lane's guard (seat coreport2): nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
+        // The Rust lane's guard: nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
         // answered as a started program (pid 0), as a test's `subprocess.Popen` stand-in answers.
         if crate::realworld::launch_refused(&spawn.argv) {
             return Ok(0);
@@ -286,7 +286,7 @@ impl SystemStarter {
     /// application name and the whole list as `list2cmdline` writes it, `STARTF_USESTDHANDLES` with the three
     /// streams on NUL - three inheritable duplicates of one NUL handle, as `Popen._make_inheritable` makes them - and
     /// `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only those three, so the child inherits **nothing else** this
-    /// process holds: not the pipes its own caller handed it (review install2 B1: an installer reading this
+    /// process holds: not the pipes its own caller handed it (an installer reading this
     /// process's output would otherwise wait until the child ends). The request's environment where it has one
     /// (sorted without regard to case, as Windows asks), else this process's; its flags (with `CREATE_NO_WINDOW`)
     /// and working folder. A request whose streams are not all NUL is refused: a stream this process reads is not a
@@ -313,7 +313,7 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
-        // The Rust lane's launch guard (seat guardfix, REVIEW-gate2 FIX 1): every start that outlives its caller is a
+        // The Rust lane's launch guard: every start that outlives its caller is a
         // program of ours - the watcher (car-control's `SystemHost::launch`: `start-watcher`, the Dashboard's Start,
         // setup's watcher start), the Dashboard after setup, the launcher's child and relaunch, the link handler's
         // core, MW's helper - none started where `CAR_NO_REAL_LAUNCH` is set; refused and recorded.
@@ -378,7 +378,7 @@ fn launch_guard(argv: &[String]) -> Result<(), SpawnError> {
 }
 
 /// Waits for `child` to end, up to `timeout`, on its process handle - no polling, no wake-up before it ends or the
-/// time is up (seat R2, RUSTIFY-DESIGN 1.6): whether it ended. The time is rounded up to whole milliseconds; one
+/// time is up: whether it ended. The time is rounded up to whole milliseconds; one
 /// past what a wait can take waits without end.
 pub fn wait_child(child: &Child, timeout: Duration) -> std::io::Result<bool> {
     use std::os::windows::io::AsRawHandle;
@@ -400,7 +400,7 @@ pub fn wait_child(child: &Child, timeout: Duration) -> std::io::Result<bool> {
 /// `os.environ.pop(name)`: the variable's value, and the variable gone from this process's environment, so no child
 /// this process starts from now on - through std's `Command` or either `CreateProcessW` start, which hand on this
 /// process's environment where a request gives none, or a request whose environment was read from it - sees it, as
-/// none of the reference's did (the launcher's AFTER_STOP mark; seat R2 moved it here from car-watcher, the one place
+/// none of the reference's did (the launcher's AFTER_STOP mark; this is the one place
 /// the core removes a variable).
 pub fn take_from_environment(name: &str) -> Option<String> {
     let found = std::env::var(name).ok();
@@ -422,7 +422,7 @@ fn os_refusal(error: &windows::core::Error) -> std::io::Error {
 
 /// Two names as `_winapi.CreateProcess` compares them (3.14.10's `normalize_environment`): `CompareStringOrdinal`
 /// with `bIgnoreCase` TRUE, which folds by Windows' own upper-case table - every letter it has a capital for, not
-/// only a-z (a-z alone was the fold before seat spawnfix2, REVIEW-int15a n2).
+/// only a-z.
 fn name_order(left: &[u16], right: &[u16]) -> std::cmp::Ordering {
     use windows::Win32::Globalization::{CSTR_EQUAL, CSTR_LESS_THAN, CompareStringOrdinal};
     // SAFETY: two slices read for the call only.
@@ -537,7 +537,7 @@ impl Starter for SystemStarter {
 }
 
 impl Child {
-    /// Seat R2: the child's own handle is waited on until it ends or the time is up - no 10 ms polling: its code once it
+    /// The child's own handle is waited on until it ends or the time is up - no 10 ms polling: its code once it
     /// ended (a code that cannot be read is -1, as `status.code()`'s None was), an error where the handle cannot be
     /// waited on, and past the timeout a kill, a wait for the end and a timeout.
     pub fn ended_within(mut self, timeout: Duration) -> Result<i32, SpawnError> {
@@ -564,7 +564,7 @@ impl Child {
 
 // ------------------------------------------------------------------------------------------------ the listed start
 //
-// Seat spawnfix (AUDIT-v0628 :419, AUDIT-CLASSIFY-2 P6): every v0.6.26 `subprocess.Popen` on Windows (close_fds=True,
+// Every v0.6.26 `subprocess.Popen` on Windows (close_fds=True,
 // 3.14.10's default) hands its child a PROC_THREAD_ATTRIBUTE_HANDLE_LIST naming only the three standard streams, so no
 // other inheritable handle of the parent reaches it. std's `Command` inherits every inheritable handle
 // (`bInheritHandles` TRUE, no list), and its `Child` cannot be made from a handle, so the start below is std's own -
@@ -764,7 +764,7 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// The command line `CreateProcessW` is handed, NUL-ended: [`Spawn::command_line`], with no application name - so
+/// The command line `CreateProcessW` is handed: [`Spawn::command_line`], with no application name - so
 /// Windows finds the program as it does for `Popen` and `Process.Start`: a name with no folder in the folder of this
 /// program, the current folder (unless `NoDefaultCurrentDirectoryInExePath` is set), the system folders and this
 /// process's PATH - never the child's - with `.exe` added only where the name has no extension; a path with a folder
@@ -861,7 +861,7 @@ fn pipe_folder() -> std::io::Result<windows::Win32::Foundation::HANDLE> {
 }
 
 /// A pipe for one standard stream with no name, so nothing else can open it (Popen's `_winapi.CreatePipe(None, 0)` is
-/// unnamed too; seat spawnfix2): made as std 1.100's `child_pipe` makes it - this process's end created in
+/// unnamed too): made as std 1.100's `child_pipe` makes it - this process's end created in
 /// `\Device\NamedPipe\` with an empty name, overlapped (what std's `ChildStdin`/`ChildStdout`/`ChildStderr` read and
 /// write with), 64 KiB each way, one instance; the child's end opened relative to it, synchronous, inheritable.
 /// Answers (ours, theirs).
@@ -1303,7 +1303,7 @@ impl SystemStarter {
 }
 
 /// An inheritable marker a child can look for: the proof that a start hands its child a handle of this process that is
-/// not one of its streams, or does not (seat spawnfix2: the .NET launchers' start against Popen's). Tests use it; no
+/// not one of its streams, or does not (the .NET launchers' start against Popen's). Tests use it; no
 /// product code makes one.
 pub mod marker {
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};

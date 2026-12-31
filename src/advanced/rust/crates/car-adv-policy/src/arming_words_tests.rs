@@ -1,4 +1,4 @@
-//! O1's words (seat auditleft): a statement's "measurement failed" warning says when only expired data keeps the fail.
+//! A statement's "measurement failed" warning says when only expired data keeps the fail.
 use super::*;
 
 fn locales() -> std::path::PathBuf {

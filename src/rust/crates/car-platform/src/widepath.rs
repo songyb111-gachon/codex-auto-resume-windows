@@ -1,4 +1,4 @@
-//! `os.path.normcase` and `os.path.abspath`'s `GetFullPathNameW` over UTF-16 text (S2.2), for car-policy's `Os`.
+//! `os.path.normcase` and `os.path.abspath`'s `GetFullPathNameW` over UTF-16 text, for car-policy's `Os`.
 //!
 //! The settings hold paths a person or a hand-edited file wrote, which may hold half of a surrogate pair; Python hands
 //! such a text to Windows unit for unit, and so do these. `paths::normcase` is the same question over UTF-8 text.

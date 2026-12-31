@@ -27,9 +27,9 @@ pub fn shows(capability: &str, engine: Option<&str>, proofs: Option<&Proofs>) ->
     })
 }
 
-/// The statement's `local` field for `capability` (NARROW-TRY-DESIGN section 3: "a `local` block per capability under
-/// the check line"): None where the capability has no route here, or the evidence holds no record of any of its routes on
-/// `engine` and is readable - so a statement where nothing was ever seen is v0.6.26's, key for key. Otherwise
+/// The statement's `local` field for `capability` (a `local` block per capability under
+/// the check line): None where the capability has no route here, or the evidence holds no record of any of its routes
+/// on `engine` and is readable - so a statement where nothing was ever seen is v0.6.26's, key for key. Otherwise
 /// `{"engine", "readable", "routes": [{"route", "measurement", "standing", "wide", "because", "needed", "verified",
 /// "contradicted", "unknown", "streak", "last", "last_at"}]}`. `proofs` None: the file is there but unreadable.
 /// Content-free: an engine's version, route names, counts, words and a time.
@@ -91,7 +91,7 @@ pub fn statement_field(
     ]))
 }
 
-/// Diagnostics' `local_proof` (v0.6.27 beta.6, seat localproof; NARROW-TRY-DESIGN section 3: "Diagnostics: one
+/// Diagnostics' `local_proof` (v0.6.27 beta.6: "Diagnostics: one
 /// `local_proof` row per capability; the export carries the counts"): what this PC proved of each narrowed capability on
 /// the Codex in force, as the status carries it to the Dashboard's Diagnostics page and the export carries it to a
 /// report - `{"engine", "readable", "capabilities": [{"capability", "route", "measurement", "standing", "wide", "because",
@@ -107,7 +107,7 @@ pub fn statement_field(
 /// * Goal continuation's Goal channel keeps its tries in `goaltries.json`, which has a card of its own on Diagnostics
 ///   (`goal_tries`); it has an entry here only if this file ever holds a record of it on the engine in force.
 /// * A route nothing records ([`RECORDING`] does not name it: the account switch, parallel workers) has no entry: its
-///   counts would say "none yet" however often it worked (seat b6fix, "hide what cannot work").
+///   counts would say "none yet" however often it worked ("hide what cannot work").
 /// * Every recording capability has its entry whether or not it was used on this engine: its counts nought and `last`
 ///   null are "none yet", which a live check reads as plainly as a count.
 ///

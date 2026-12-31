@@ -1,4 +1,4 @@
-//! The product's ids as types of their own (seat R1, RUSTIFY-DESIGN 1.3 and 2): a thread id, an interruption id, a
+//! The product's ids as types of their own: a thread id, an interruption id, a
 //! turn id and a Codex home's key are all texts, and a process id a number, but none can be passed where another is
 //! wanted. Each holds its text exactly as read (a [`Str`]: any code points), writes back as the same JSON value, and
 //! decodes through [`crate::lax::Lax`] when it comes from outside. What makes an id well formed stays in

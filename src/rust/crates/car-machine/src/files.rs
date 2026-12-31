@@ -91,8 +91,8 @@ const PLAIN_NAME: usize = 239;
 /// A file's name for a call that is not std's (std does this by itself): one that Windows' own limit of 260 characters
 /// would refuse in its extended form, `\\?\C:\...` or `\\?\UNC\server\share\...`, made whole first because Windows takes
 /// an extended name to the letter; any other as it is. The programs' manifests lift the limit too, but only where the
-/// PC allows it (LongPathsEnabled, off by default), so a home under a long folder works on every PC (FLOW-7, PLAT-7,
-/// PLAT-8). For opening a file only: a name that is shown, kept or compared is the plain one.
+/// PC allows it (LongPathsEnabled, off by default), so a home under a long folder works on every PC.
+/// For opening a file only: a name that is shown, kept or compared is the plain one.
 #[cfg(windows)]
 pub fn extended(path: &Path) -> Cow<'_, Path> {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};

@@ -1,6 +1,5 @@
 //! `SystemHost::launch` - the start of the watcher by `setup`, the Dashboard's Start and the start with Codex - hands
-//! the watcher none of its caller's pipes, as `subprocess.Popen(..., close_fds=True, every stream DEVNULL)` does
-//! (seat instfix, review install2 B1).
+//! the watcher none of its caller's pipes, as `subprocess.Popen(..., close_fds=True, every stream DEVNULL)` does.
 //!
 //! The shape the installers have: a caller reads this program's output until it ends (install.ps1's
 //! `& $Core setup | ForEach-Object`, the setup program's readers). Here the caller is this test, the program is this

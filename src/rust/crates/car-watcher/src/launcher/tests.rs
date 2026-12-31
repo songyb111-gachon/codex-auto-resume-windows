@@ -145,7 +145,7 @@ fn log(world: &Stopped) -> String {
     std::fs::read_to_string(world.here.join("logs").join(LAUNCH_LOG)).unwrap_or_default()
 }
 
-/// REVRACE F1: a stop asked while the launcher follows another watcher's stop ends that wait, and nothing starts.
+/// A stop asked while the launcher follows another watcher's stop ends that wait, and nothing starts.
 #[test]
 fn a_stop_asked_while_following_a_stop_starts_nothing() {
     let mut world = Stopped::new("follow", Some(3));

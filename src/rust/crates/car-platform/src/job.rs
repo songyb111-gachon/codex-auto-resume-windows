@@ -1,4 +1,4 @@
-//! The advanced edition's job object (seat S7.3b): `courier/launch.py`'s `_job` and `adopt`, which
+//! The advanced edition's job object: `courier/launch.py`'s `_job` and `adopt`, which
 //! `report/github.py` and `codex/wmi_escape.py` share.
 //!
 //! One job object for this process, made `KILL_ON_JOB_CLOSE` the first time it is needed and never closed here, so
@@ -97,7 +97,7 @@ pub fn made() -> bool {
         .is_some()
 }
 
-/// A job object of one start's own (v0.6.28-beta.2, review finding 4): `KILL_ON_JOB_CLOSE`, held by nobody else, so
+/// A job object of one start's own (v0.6.28-beta.2): `KILL_ON_JOB_CLOSE`, held by nobody else, so
 /// dropping it ends the process it was given and every process that one started - a child is in its parent's job unless
 /// it breaks away - where [`crate::spawn::Child::kill`] ends the one.
 pub struct Tree {

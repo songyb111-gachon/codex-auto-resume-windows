@@ -11,8 +11,8 @@
 //! where [`TEST_CORE`] names a program the stub hands every command to it (the test double of `tests/install_double.py`)
 //! and ends with its code. The proofs - the installer proofs and `rust_legacy_bootstraps.check_entry` - put the stub at
 //! `app\bin\codex-auto-resume.exe` of their scratch installations, never the real core: the real core's `setup` writes
-//! the Run value, the AUMID and the link handler through car-platform, and no scratch home redirects HKCU (Integration
-//! 8 kept the stub as the core for that reason). The stub is never shipped (rust_release.py copies only the core, and
+//! the Run value, the AUMID and the link handler through car-platform, and no scratch home redirects HKCU.
+//! The stub is never shipped (rust_release.py copies only the core, and
 //! refuses a core that carries the test forward and is not the stub).
 //!
 //! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to
@@ -340,8 +340,8 @@ fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> V
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
 /// in the installation, with no argument. A Dashboard that cannot be opened is no failure of the install.
 /// The page the Dashboard that started the update stood on (src/gui/DashboardMaintenance.cs, PageArgument and
-/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4, beta.3's live
-/// acceptance). An update started by v0.6.26 or older names none.
+/// UpdatingPageVariable), handed to this program through the bootstrap's environment (v0.6.27-beta.4).
+/// An update started by v0.6.26 or older names none.
 pub const UPDATING_PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 
 /// The Dashboard's pages a new window may be opened on - install.ps1's Open-ClosedDashboard words, the advanced

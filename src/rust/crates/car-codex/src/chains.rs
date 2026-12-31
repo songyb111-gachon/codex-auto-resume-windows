@@ -444,7 +444,7 @@ pub fn memory(path: Option<&Path>, writable: bool) -> Arc<Mutex<ChainMemory>> {
     )
 }
 
-/// The soak probe's look (seat soakmem, feature `soak-probe`): how many chain memories this process holds.
+/// The soak probe's look (feature `soak-probe`): how many chain memories this process holds.
 #[cfg(feature = "soak-probe")]
 pub fn probe_memories() -> usize {
     MEMORIES

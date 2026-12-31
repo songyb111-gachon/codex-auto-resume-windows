@@ -225,7 +225,7 @@ pub fn self_check_note(
     self_check_note_with_label(started_at, word, unknown, layout, updated_from, &NULL)
 }
 
-/// v0.6.27 beta.2 (NU5): `self_check_note` and, where `label` is not null, the newest label of Codex's this version does
+/// v0.6.27 beta.2: `self_check_note` and, where `label` is not null, the newest label of Codex's this version does
 /// not know - `{kind, word, count, engine, pointer}` - as the note's last key. With none, the note is v0.6.26's, byte
 /// for byte.
 pub fn self_check_note_with_label(

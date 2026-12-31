@@ -2,7 +2,7 @@
 //! is drawn.
 //!
 //! Frames handed over without it stand in line behind the screen, 37 of them at 60 a second, and each place given back
-//! for one stays over: from then on whatever moves follows the hand a quarter to half a second late (the maintainer's
+//! for one stays over: from then on whatever moves follows the hand a quarter to half a second late (a
 //! recording of v0.6.29-beta.4, 2026-12-28).
 
 use std::cell::Cell;

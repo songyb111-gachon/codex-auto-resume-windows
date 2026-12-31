@@ -1,4 +1,4 @@
-//! The scratch installation seat amend's Rust twins run car-control on (tests/tag_amendments.json, class W-d): a home and
+//! The scratch installation the Rust twins run car-control on (tests/tag_amendments.json, class W-d): a home and
 //! a Codex home under %TEMP%, a host that reads and writes files through SystemHost but answers every question about
 //! this PC itself (the registry, the watcher's mutex probe, the clock, the environment) and starts nothing: a start
 //! asked of it is recorded and answered as a program that ended at once.
@@ -28,7 +28,7 @@ pub struct Scratch {
     registry: Mutex<FakeRegistry>,
     /// Every start asked of this host (argv, folder, flags): recorded, never made.
     pub launched: Mutex<Vec<(Vec<String>, PathBuf, u32)>>,
-    /// The compatibility view this host answers (NU13's tests give it one; Null, as before, for every other twin).
+    /// The compatibility view this host answers (the "worked here" tests give it one; Null for every other twin).
     pub view: Mutex<Value>,
     /// What `process_context` answers (Windows' job of this process); Null: the refusal of a host that has none.
     pub context: Mutex<Value>,

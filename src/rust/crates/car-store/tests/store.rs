@@ -457,7 +457,7 @@ impl Links for JunctionEverywhere {
     }
 }
 
-/// F1 (AUDIT-v0628): a state folder that is a junction is refused as a symbolic link is - v0.6.26 opened it and wrote
+/// A state folder that is a junction is refused as a symbolic link is - v0.6.26 opened it and wrote
 /// the state through it - and nothing is made there.
 #[test]
 fn a_state_folder_that_is_a_junction_is_refused() {

@@ -20,7 +20,7 @@ fn a_busy_retry_lookup_defers_the_wake_decision() {
     let first = wake();
     assert!(called(&w, "retried_at"));
     assert!(!called(&w, "hold_waiting"));
-    assert_eq!(first, Err("StoreError"));
+    assert_eq!(first, Err("StoreError".into()));
     assert_eq!(wake(), Ok(0));
     assert!(!called(&w, "hold_waiting"));
 }

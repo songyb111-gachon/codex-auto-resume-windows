@@ -1,4 +1,4 @@
-//! The drawing layer the Rust windows stand on (v0.6.29, WINDOW-DESIGN.md 3.4 and 3.5; seat winbase, step W0b).
+//! The drawing layer the Rust windows stand on (v0.6.29).
 //!
 //! Direct2D draws, DirectWrite sets the words, and one painter does it for every surface: the Dashboard's swap chain,
 //! and a bitmap in memory for pictures, tests and the layered windows of the notification area. Built from the working
@@ -13,7 +13,7 @@
 //! | [`png`] | picture files, for the render jobs and what compares them |
 //! | [`thumb`] | a small picture of somebody else's picture file |
 //! | [`device`] | the D3D11 device and its flip-model swap chain, in one struct that is dropped and rebuilt when lost |
-//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in (W0a): start at [`window`] |
+//! | [`window`] [`loop`](r#loop) [`frame`] [`edge`] [`screen`] [`peer`] [`dpi`] | the frame every window stands in: start at [`window`] |
 //! | [`taskbar`] | the icons a window gives the taskbar, and who owns which |
 //!
 //! No `windows` type leaves this module: what comes out is a number, a rectangle, bytes, or a type of ours that owns

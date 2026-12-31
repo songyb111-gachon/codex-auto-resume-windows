@@ -1,6 +1,5 @@
 //! The Windows resources this crate opens, each owned by a type that gives it back in `Drop`, and the calls on them
-//! more than one module makes, each behind one small safe function (seat R2, RUSTIFY-DESIGN 1.4, 1.7 and 2
-//! "car-platform").
+//! more than one module makes, each behind one small safe function.
 //!
 //! * [`Handle`]: a kernel handle (a process, a token, an event, a mutex, a file, a pipe, a snapshot), closed once when
 //!   it is dropped - on every path, an early return, a `?` or a caught panic included. Where the reference keeps a

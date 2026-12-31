@@ -15,7 +15,7 @@ pub const MAX_INT_DIGITS: usize = 4300;
 // 3.14.10's C encoder: a stack budget that lists and dicts spend differently, `depth.rs` (DUMPS_LIST_LEVELS,
 // DUMPS_OBJECT_LEVELS). `json.dump` to a stream runs the pure-Python encoder, whose limit is the interpreter's frame
 // count (994-995 levels on 3.14.10, both kinds): nothing the product writes nests past ten, so this one writer takes the
-// C encoder's (AUDIT-v0628).
+// C encoder's.
 
 /// How a value is written: the keyword arguments of `json.dumps`, with `allow_nan=False`
 /// always. [`Options::new`] is `json.dumps`'s defaults; each place's options are in the table

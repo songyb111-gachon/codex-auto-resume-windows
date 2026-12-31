@@ -1,7 +1,7 @@
-//! `courier/api.py` (seat S7.3b): the loopback API and web view (local_api) - the one listening socket of this product,
+//! `courier/api.py`: the loopback API and web view (local_api) - the one listening socket of this product,
 //! in the resident courier alone and only while local_api stands on.
 //!
-//! The maintainer's Q5 (a): a small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
+//! A small HTTP/1.1 server on `std::net`, equal to the tag's `http.server` subclass for every request
 //! the Gate can see. It binds 127.0.0.1 and the port chosen (every network only while local_api_lan stands on too).
 //! Every route is in [`ROUTES`]. Each request, in this order: closed for five minutes to a client after LOCK_AFTER wrong
 //! tokens from it in LOCK_WINDOW seconds (503); exactly one Host header naming this server (421); an unknown path 404,
@@ -213,12 +213,12 @@ pub struct Service {
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     /// `page()`: the web view in the process's language (`page.render(CATALOGS.catalog(locale), locale)`).
     pub page: Arc<dyn Fn() -> Result<Vec<u8>, ()> + Send + Sync>,
-    /// **Test seam** (seat proxy5b4): what a test patched of the reference module, asked where a request reads it.
+    /// **Test seam**: what a test patched of the reference module, asked where a request reads it.
     /// None in the product: the module's own DEADLINE, `client_of` and constant-time comparison.
     pub replaced: Option<Arc<dyn Replaced>>,
 }
 
-/// **Test seam** (seat proxy5b4; the product sets none): the reference module's names as a test patched them, read
+/// **Test seam** (the product sets none): the reference module's names as a test patched them, read
 /// where `Handler` reads them - each None where the test left it as it is.
 pub trait Replaced: Send + Sync {
     /// `DEADLINE` as the module holds it when a connection is set up (`threading.Timer(DEADLINE, ...)`).
@@ -463,7 +463,7 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
         .map_or(Duration::from_secs(DEADLINE), Duration::from_secs_f64);
     if let Ok(watched) = stream.try_clone() {
         std::thread::spawn(move || {
-            // D15: the timer's thread ends quietly whatever happens in it, as a `threading.Timer` whose call raised
+            // The timer's thread ends quietly whatever happens in it, as a `threading.Timer` whose call raised
             let _ = car_machine::caught::catch(|| {
                 if cancelled.recv_timeout(deadline) == Err(mpsc::RecvTimeoutError::Timeout) {
                     let _ = watched.shutdown(Shutdown::Both);
@@ -483,7 +483,7 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
     let mut writer = &stream;
     if let Some((answer, version_0_9, head)) = answer {
         // `send_response`'s Date: `date_time_string()`, `time.time()` when the answer is sent - never the service's
-        // clock, and never a reading from before the request was read (REVIEW-adv N4).
+        // clock, and never a reading from before the request was read.
         let now = crate::state::session::wall_clock();
         let _ = writer.write_all(&written(&answer, version_0_9, head, now));
         let _ = writer.flush();
@@ -517,7 +517,7 @@ impl Drop for Slot {
 }
 
 /// `serve_forever`: `once` (one look for a connection, and its hand-over) until `stop`. A panic costs only what `once`
-/// was doing - the connection it held is dropped, so closed - never the server (D15: `_handle_request_noblock` hands a
+/// was doing - the connection it held is dropped, so closed - never the server (`_handle_request_noblock` hands a
 /// request's raise to `handle_error` and goes on).
 fn serve_until(stop: &ListenerStop, mut once: impl FnMut()) {
     while !stop.stopped(0) {
@@ -542,7 +542,7 @@ impl Served for Running {
     fn close(&mut self) {
         if let Some((stop, thread)) = self.worker.take() {
             stop.signal();
-            // waited for outside the runtime's Gil (seat advgil): a request still served may need it to end
+            // waited for outside the runtime's Gil: a request still served may need it to end
             car_adv_machine::outside_the_gil(move || {
                 #[cfg(test)]
                 waits::SHUTDOWN_WAKES.set(waits::SHUTDOWN_WAKES.get() + 1);
@@ -564,17 +564,17 @@ impl Drop for Running {
 
 /// `lan_addresses()`: this PC's own IPv4 addresses on its networks as Windows resolves its own name (no request leaves
 /// the PC), loopback, link-local, multicast and unspecified ones left out, at most four. The name is
-/// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` (REVIEW-adv N3) - and the lookup
+/// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` - and the lookup
 /// `getaddrinfo(name, None, AF_INET)`'s, in Windows' order.
 pub fn lan_addresses() -> Vec<String> {
     lan_addresses_with(car_platform::network::host_name(), &|name| {
-        // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
+        // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it
         car_adv_machine::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
     })
 }
 
 /// [`lan_addresses`] of `name` (`socket.gethostname()`'s; None where it raised) through `lookup` (getaddrinfo's: the
-/// IPv4 addresses of the name it is handed, None where it fails) - a **test seam** (seat advhost), the product's
+/// IPv4 addresses of the name it is handed, None where it fails) - a **test seam**, the product's
 /// `lookup` being Windows'. The name is handed over as `getaddrinfo` hands it, encoded with the `idna` codec
 /// ([`super::idna::encode`]); a name the codec refuses is never looked up (the reference's UnicodeError: no addresses).
 pub fn lan_addresses_with(
@@ -653,13 +653,13 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
             }
             let slot = Slot(slots.clone());
             let (service, gate) = (service.clone(), gate.clone());
-            // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep stack,
+            // named, so a harness can tell the request's thread from its own; on the deep stack,
             // as every thread that can hold a parsed document; a request no thread could be had for frees its
             // slot (the closure, and the slot with it, is dropped)
             let _ = car_machine::stack::try_spawn_deep("local-api-request", move || {
                 let closing = stream.try_clone().ok();
                 // `process_request_thread`: a handler's raise goes to `handle_error`, which logs nothing, and
-                // `shutdown_request` ends the connection (D15)
+                // `shutdown_request` ends the connection
                 if car_machine::caught::catch(|| serve_one(&service, &gate, stream)).is_err()
                     && let Some(closing) = closing
                 {

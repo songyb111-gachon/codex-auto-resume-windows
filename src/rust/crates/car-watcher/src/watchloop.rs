@@ -1,6 +1,6 @@
 //! What the watcher does every few seconds, and how long it waits before doing it again.
 //!
-//! D15: the span each `try:` of the reference covers is also where a panic is caught (`fail::guarded`), so a panic
+//! The span each `try:` of the reference covers is also where a panic is caught (`fail::guarded`), so a panic
 //! in one tick costs that tick and nothing more; the newer-version errors stay typed (`Fault::is_newer`).
 
 use std::collections::BTreeMap;
@@ -93,7 +93,7 @@ pub trait World: crate::homes::HomesApp {
     fn state_dir(&self) -> String;
     /// The edition's badge, for a plug that is not NULL (None for the standard edition, which writes no line).
     fn edition_badge(&self) -> Option<String>;
-    /// O4: CAR_NO_POWER_ACTION is set for this watcher (car-platform `powerdown::turned_off`); a stand-in world says no.
+    /// CAR_NO_POWER_ACTION is set for this watcher (car-platform `powerdown::turned_off`); a stand-in world says no.
     fn power_turned_off(&self) -> bool {
         false
     }
@@ -608,7 +608,7 @@ fn tick_body(
     })
 }
 
-/// O4: the one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).
+/// The one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).
 pub const POWER_TURNED_OFF_LINE: &str = "power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC to sleep, hibernates it or shuts it down";
 
 /// `_loop(mutex, stop, wake, once=, poll=)`.

@@ -6,7 +6,8 @@ use crate::output::Message as M;
 use car_platform::{
     addremove,
     cmdline::parse_command,
-    registry::{Registry, Value},
+    pwsh::{self, FileForm},
+    registry::Registry,
     startup::{self, StartupError},
 };
 use std::path::Path;
@@ -33,7 +34,7 @@ fn launches(command: &str, home: &Path, quiet: bool) -> bool {
     {
         return same(exe, &home.join(addremove::WINDOW)) && same(file, &script);
     }
-    if !exe.eq_ignore_ascii_case("powershell.exe") && !same(exe, &addremove::powershell()) {
+    if !pwsh::is_bare(exe) && !same(exe, &addremove::powershell()) {
         return false;
     }
     let args = match args {
@@ -48,34 +49,50 @@ fn launches(command: &str, home: &Path, quiet: bool) -> bool {
     let Some((file, switches)) = args.split_last() else {
         return false;
     };
-    let expected: &[&str] = match (uninstall, switches.len()) {
-        (false, 1) if !quiet => &["-File"],
-        (true, 2) => &["-NoLogo", "-File"],
-        (true, 5) => &[
-            "-NoLogo",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-        ],
-        _ => return false,
+    let known = match pwsh::file_form(switches) {
+        Some(FileForm::Plain) => !uninstall && !quiet,
+        Some(FileForm::Quiet) => uninstall,
+        None => false,
     };
-    switches
-        .iter()
-        .zip(expected)
-        .all(|(a, b)| a.eq_ignore_ascii_case(b))
-        && same(file, &script)
+    known && same(file, &script)
 }
 
-fn ours(values: &[(String, Value)], home: &Path) -> bool {
-    let get = |name: &str| values.iter().find(|(key, _)| key == name).map(|(_, v)| v);
-    matches!(get("InstallLocation"), Some(Value::Str(path)) if same(path, home))
-        && matches!(get("UninstallString"), Some(Value::Str(command)) if launches(command,home,false))
-        && match get("QuietUninstallString") {
-            None => true,
-            Some(Value::Str(command)) => launches(command, home, true),
-            _ => false,
+/// What the entry of an edition says about its installation. A value of another kind than text is no answer.
+struct Written {
+    location: Option<String>,
+    window: Option<String>,
+    /// `Some(None)`: written, but not as text.
+    silent: Option<Option<String>>,
+}
+
+impl Written {
+    fn ours(&self, home: &Path) -> bool {
+        let text = |each: &Option<String>, means: &dyn Fn(&str) -> bool| {
+            each.as_deref().is_some_and(means)
+        };
+        text(&self.location, &|path| same(path, home))
+            && text(&self.window, &|command| launches(command, home, false))
+            && self
+                .silent
+                .as_ref()
+                .is_none_or(|command| text(command, &|command| launches(command, home, true)))
+    }
+}
+
+fn written(registry: &dyn Registry, key: &str) -> Result<Option<Written>, StartupError> {
+    const NAMES: [&str; 3] = ["InstallLocation", "UninstallString", "QuietUninstallString"];
+    let values = startup::read_key(registry, key, &NAMES)?;
+    Ok(values.map(|values| {
+        let [location, window, silent] = NAMES.map(|name| {
+            let found = values.iter().find(|(key, _)| key == name);
+            found.map(|(_, value)| value.text().map(str::to_owned))
+        });
+        Written {
+            location: location.flatten(),
+            window: window.flatten(),
+            silent,
         }
+    }))
 }
 
 pub fn unregister(
@@ -89,18 +106,12 @@ pub fn unregister(
     let home = folder.root();
     for edition in ["standard", "advanced"] {
         let key = addremove::key_path(edition);
-        let read = || {
-            startup::read_key(
-                registry,
-                &key,
-                &["InstallLocation", "UninstallString", "QuietUninstallString"],
-            )
-        };
-        let Some(values) = read()? else { continue };
-        if ours(&values, home) {
+        let read = || written(registry, &key);
+        let Some(written) = read()? else { continue };
+        if written.ours(home) {
             let _ = out.emit(Event::Line(M::RemoveEntry.line()));
             if let Some(current) = read()?
-                && ours(&current, home)
+                && current.ours(home)
             {
                 startup::delete_key(registry, &key)?;
             }

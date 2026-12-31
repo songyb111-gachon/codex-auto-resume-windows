@@ -1,5 +1,5 @@
 //! The claim's ledger (P11): the edition's plug asked inside a claim, and what it may do there (`store/ledger.py`
-//! `_ledger_holds`, `_ledger_authorizer`, `_attachable`, `_same_file`, `_LedgerConnection`; seat S7.2a2).
+//! `_ledger_holds`, `_ledger_authorizer`, `_attachable`, `_same_file`, `_LedgerConnection`).
 //!
 //! A claim asks the plug's ledger last, once every check of core's has granted it, on the claim's own connection and
 //! inside its transaction - so what the ledger counts is counted under the same lock as core's rows. It is asked under
@@ -200,7 +200,7 @@ unsafe extern "C" fn authorizer(
     schema: *const c_char,
     _trigger: *const c_char,
 ) -> c_int {
-    // A panic must not cross into SQLite: one is a refusal (D15).
+    // A panic must not cross into SQLite: one is a refusal.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // SAFETY: `data` is the `Judge` `ledger_holds` keeps alive while the authorizer is set.
         let judge = unsafe { &mut *data.cast::<Judge<'_>>() };
@@ -255,7 +255,7 @@ fn normcase(path: &str) -> String {
 struct Handle<'a> {
     live: Option<&'a Connection>,
     /// The authorizer's list of attached files (`ledger_holds`' `judge.attached`), reached only between SQLite calls:
-    /// the files a probe's ATTACH let on are taken off again (seat nu-c, [`one_statement`]).
+    /// the files a probe's ATTACH let on are taken off again ([`one_statement`]).
     attached: *mut Vec<String>,
 }
 
@@ -291,7 +291,7 @@ fn lstrip_sql(rest: &[u8]) -> Option<usize> {
     None
 }
 
-/// Seat nu-c (COVERAGE T2 #1, found by diffs_store_ledger): the one statement `sqlite3.Connection.execute` runs, as
+/// The one statement `sqlite3.Connection.execute` runs, as
 /// CPython's `pysqlite_statement_create` judges it - a NUL in it is `ProgrammingError`; the text is prepared ONCE
 /// (under the authorizer), a failure being the class of SQLite's code; no statement at all (empty, a comment) is no rows;
 /// and anything but white space and comments after the first statement is `ProgrammingError` ("You can only execute one
@@ -422,7 +422,7 @@ fn sqlite_fault(error: rusqlite::Error) -> Fault {
     }
 }
 
-/// Seat advmem: every file a ledger attached to core's connection keeps core's own cap on its page cache
+/// Every file a ledger attached to core's connection keeps core's own cap on its page cache
 /// (`session::cap_page_cache`: the size and the spill point). Both are each file's, not the connection's, and an ATTACHed one starts at SQLite's
 /// 2 MiB - which the advanced edition's advanced.sqlite, attached at the first claim, kept for the rest of the process. Set
 /// by core once the ledger has answered, for the ledger's own statements may set no pragma; as on `main`, it changes no row and
@@ -492,7 +492,7 @@ mod savepoint_properties;
 
 #[cfg(test)]
 mod attached_cache {
-    //! Seat advmem: the file a plug's ledger attached to core's connection, and left attached, is held to core's cap too.
+    //! The file a plug's ledger attached to core's connection, and left attached, is held to core's cap too.
     use std::sync::Arc;
 
     use car_machine::json::{Map, Str, Value};

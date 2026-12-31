@@ -1,4 +1,4 @@
-//! `courier/http.py` (seat S7.3b): the courier's one way to an HTTPS service - [`request`], and [`post`] and [`get`]
+//! `courier/http.py`: the courier's one way to an HTTPS service - [`request`], and [`post`] and [`get`]
 //! on top of it.
 //!
 //! Every request is checked first (`address::checked_url`: https only, no user name or password, no IP literal and no
@@ -13,7 +13,7 @@
 //! opener is WinHTTP's ([`SystemOpener`], car-platform `winhttp`: the system's TLS, the certificate store, TLS 1.2 or
 //! later, no redirect, each read's timeout and the time in all, `WHOLE_MORE`); every test hands its own.
 //!
-//! Not ported: `stream`, whose one caller (`courier/pythonorg.py`) is retired with the Python picker (D8).
+//! Not ported: `stream`, whose one caller (`courier/pythonorg.py`) is retired with the Python picker.
 
 use car_machine::lax::{FaultContext, FaultKind};
 
@@ -56,7 +56,7 @@ pub enum Fault {
 /// What an opener answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
-    /// `reply.status`, None where it has none that is a number (a failed request: the audit's F17).
+    /// `reply.status`, None where it has none that is a number (a failed request).
     pub status: Option<i64>,
     /// `reply.read(most)`: the bytes, or how the read failed.
     pub body: Result<Vec<u8>, Fault>,
@@ -296,8 +296,8 @@ fn opened(
     if body.is_some_and(|body| body.len() > MAX_BODY) {
         return Err(FaultKind::InvalidValue.into());
     }
-    // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go (seat
-    // advgil): a capability's push never holds another capability's hook behind the network.
+    // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go:
+    // a capability's push never holds another capability's hook behind the network.
     let request = made(url, body, headers, method, timeout);
     match car_adv_machine::outside_the_gil(|| opener.open(&request, most)) {
         Ok(answer) => Ok(answer),
@@ -326,7 +326,7 @@ fn accepted(
     most: usize,
 ) -> Result<Answer, Failure> {
     let answer = opened(url, body, headers, method, timeout, opener, most)?;
-    // The audit's F17 (seat fixb): a reply whose status is no number is no answer, never a 200 - the reference read it
+    // A reply whose status is no number is no answer, never a 200 - the reference read it
     // as 200, so a broken reply counted as delivered and the row left the outbox. It fails as http.client's own
     // unreadable status line does (BadStatusLine, an HTTPException: "timeout"), so the row is kept and counted failed.
     let Some(status) = answer.status else {

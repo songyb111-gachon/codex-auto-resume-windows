@@ -1,5 +1,5 @@
 //! `notice_presence.py`'s probes: what Windows says about drawing a notification card now (car-surface's
-//! `seam::Presence`, D3).
+//! `seam::Presence`).
 //!
 //! Every probe only reads: nothing is written, registered or shown, no window is touched and focus is never moved.
 //! Each answers one of the closed values `notice_presence` lists, or `None` for "cannot tell" (which keeps the card

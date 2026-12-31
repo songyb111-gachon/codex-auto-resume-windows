@@ -1,6 +1,6 @@
-//! The Rust lane's registry guard (seat corefix): `registry::private_for_this_process`, which car-core-stub calls first,
+//! The Rust lane's registry guard: `registry::private_for_this_process`, which car-core-stub calls first,
 //! puts this process's HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE on private hives, so the product's real writers land
-//! there and never in this PC's registry (brief rule 3).
+//! there and never in this PC's registry.
 //!
 //! One test in a file of its own, so the process is its own: the override is the whole process's from the call on. It
 //! proves the override before it writes anything: a key every real profile has (`Software\Microsoft\Windows\

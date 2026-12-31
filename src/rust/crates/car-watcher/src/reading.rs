@@ -1,4 +1,4 @@
-//! The engines Diagnostics' check and Rescan ask (S6.2b4): `Engine(store, source, None, clock=lambda: now)` for
+//! The engines Diagnostics' check and Rescan ask: `Engine(store, source, None, clock=lambda: now)` for
 //! `checkup.run`, `Engine(None, source, None, clock=lambda: now, home_key=key)` for `rescan.judge_for` - engines that
 //! read and do nothing else.
 //!
@@ -233,7 +233,9 @@ impl RescanEngine for Reading {
         Ok(self.engine.fresh_throughout(text(thread)?, now))
     }
     fn valid_interruption(&mut self, row: &Map) -> Res<bool> {
-        self.engine.valid_interruption(row).map_err(py)
+        self.engine
+            .valid_interruption(row)
+            .map_err(|fault| py(fault.class()))
     }
     fn rescan_evidence(&mut self, thread: &Value, turn_id: &Value) -> Res<Value> {
         let thread = text(thread)?;

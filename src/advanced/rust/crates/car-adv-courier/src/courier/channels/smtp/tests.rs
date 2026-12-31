@@ -1,8 +1,8 @@
 //! The mail client's own tests: its conversation, its times and what it refuses.
 
-//! The time in all after STARTTLS and at QUIT (audit4 J2), as test_advanced_courier_mail_tls_time's server holds
+//! The time in all after STARTTLS and at QUIT, as test_advanced_courier_mail_tls_time's server holds
 //! it: a loopback server that answers at once but trickles one reply - the second EHLO or QUIT - a line every 0.1 s
-//! for 6 s. Each case runs ten times: a cut that holds only most of the time (proxy5b step 0: the timer's shutdown
+//! for 6 s. Each case runs ten times: a cut that holds only most of the time (the timer's shutdown
 //! of a duplicated socket let the trickle run its whole 6 s in about one run of five) fails here.
 use super::*;
 use std::net::TcpListener;
@@ -256,7 +256,7 @@ fn a_resolver_that_does_not_answer_is_left_at_the_time_in_all() {
 }
 
 /// A feature line with a letter beyond ASCII inside its first five bytes is passed over as `smtplib` passes over it
-/// (bug hunt CTL-04: it was a panic), and what follows is read.
+/// (it was a panic), and what follows is read.
 #[test]
 fn a_greeting_beyond_ascii_is_read_to_its_end() {
     let mut data = b"ehlo example.test\r\n".to_vec(); // the command, written over this

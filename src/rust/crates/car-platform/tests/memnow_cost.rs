@@ -1,4 +1,4 @@
-//! Seat memnow: what one read of the watcher's memory costs - the allocations it makes (counted by this binary's own
+//! What one read of the watcher's memory costs - the allocations it makes (counted by this binary's own
 //! allocator) and the time it takes, over 10,000 reads of this process. Printed with `--nocapture`; the allocation
 //! bound is asserted, the time is not (a loaded PC would fail it falsely).
 

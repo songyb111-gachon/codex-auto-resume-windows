@@ -1,4 +1,4 @@
-//! `courier/address.py` (seat S7.3b): what an address a person types must be before the courier keeps it or sends to it -
+//! `courier/address.py`: what an address a person types must be before the courier keeps it or sends to it -
 //! pure string checks, no network.
 //!
 //! A push goes only to an `https` address of a named host: never `http`, never a user name or password in the address,

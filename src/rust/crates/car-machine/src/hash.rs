@@ -1,5 +1,5 @@
 //! SHA-1 and SHA-256, written here: the product hashes identifiers (an interruption's id, a project's key, a
-//! name-based UUID) and hands nothing secret to either, so there is no crate for it (D6, D7), and no Windows
+//! name-based UUID) and hands nothing secret to either, so there is no crate for it, and no Windows
 //! call either - this crate is pure. Held to Python's `hashlib` by `tests/rustdiff/diffs_leaves_machine.py`
 //! and to the standard vectors below.
 
