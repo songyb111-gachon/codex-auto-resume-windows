@@ -1,4 +1,4 @@
-//! The cards' live world (`surfaces::World`, seat S7.3d): what the courier's, the remote's and the accounts' cards
+//! The cards' live world (`surfaces::World`): what the courier's, the remote's and the accounts' cards
 //! reach of Windows in an installed edition, for the home the process runs (the reference's module defaults, each
 //! read off `runtime.paths`, which in one process is always this home).
 //!
@@ -10,7 +10,7 @@
 //! person's switch, another engine's look, the measurements' seams (`product::measuring`), the job thread and
 //! Windows' preferred UI languages (`product::windows_languages`, the reader the entry point installs). Where the reference lets an
 //! exception out of the switch, the restart or another engine's look, these answer the failed word (`failed`,
-//! `restart_failed`, another engine running): the cards say the same thing they say for a failure (AUDIT "S7.3d2").
+//! `restart_failed`, another engine running): the cards say the same thing they say for a failure.
 
 use std::path::Path;
 use std::sync::Arc;

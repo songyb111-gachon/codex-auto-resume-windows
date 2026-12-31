@@ -1,4 +1,4 @@
-//! Seat S7.4b: `measure.py`'s probes that read what a Codex home kept - ME, MS, MK, MO, MX, MXA, MC2 (`_Watch`), M3B,
+//! `measure.py`'s probes that read what a Codex home kept - ME, MS, MK, MO, MX, MXA, MC2 (`_Watch`), M3B,
 //! MTOK, MGAVE - and their helpers (`_latest_kinds`, `_item_kind`, `_turn_in_history`, `_turns_after`, `_holder`,
 //! `_token_events`, `_tokens_used`, `_code_word`, `_turn_retries`, `_scan_turn`), a child of [`crate::measure`].
 //!
@@ -44,9 +44,8 @@ pub const MGAVE_DAYS: i64 = 90;
 pub const MGAVE_TURNS: i64 = 2000;
 pub const MGAVE_SCAN_BYTES: u64 = 4 * 1024 * 1024;
 pub const MGAVE_FAILED: &str = "SELECT thread_id, turn_id, error_json, rollout_end_byte_offset FROM thread_turns WHERE status='failed' AND completed_at >= ? ORDER BY completed_at DESC LIMIT ?";
-/// The columns MGAVE needs (seat nufix2, after NU12a - NU11-13-DESIGN 2.3): the byte bound is not one of them - where
-/// the history has no such column every turn is read as one whose bound is missing (`offsets_missing`), up to its file's
-/// end, as a row without a bound always was.
+/// The columns MGAVE needs : the byte bound is not one of them - where the history has no such column every turn is
+/// read as one whose bound is missing (`offsets_missing`), up to its file's end, as a row without a bound always was.
 pub const MGAVE_COLUMNS: [&str; 5] = [
     "thread_id",
     "turn_id",
@@ -951,7 +950,7 @@ pub(super) fn mgave(ctx: &mut Context<'_>) -> Res<Found> {
         return Err(ProbeFault::of(FaultKind::NumberOverflow));
     }
     let since = (now.trunc() as i64).saturating_sub(MGAVE_DAYS * 86_400);
-    // A history without the byte-bound column: `NULL AS` it, as core's reader does (NU12a).
+    // A history without the byte-bound column: `NULL AS` it, as core's reader does.
     let failed = match car_codex::sql::columns(&connection, "thread_turns") {
         Ok(found) if found.iter().any(|each| each == MGAVE_END) => MGAVE_FAILED.to_owned(),
         Ok(_) => MGAVE_FAILED.replacen(

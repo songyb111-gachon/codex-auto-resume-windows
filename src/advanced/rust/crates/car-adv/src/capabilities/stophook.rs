@@ -1,5 +1,5 @@
-//! The code of `stop_hook_continuation` (seat S7.2a; `engine/hookclaims.py`'s `StopHook`): P3's hold on a record the
-//! hook blocked (`hookclaims::blocked_at`, S7.3c), and P8's upkeep of the declaration (`hookplugin::follow_real`, S7.3c).
+//! The code of `stop_hook_continuation` (`engine/hookclaims.py`'s `StopHook`): P3's hold on a record the
+//! hook blocked (`hookclaims::blocked_at`), and P8's upkeep of the declaration (`hookplugin::follow_real`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ pub fn make_with(paths: &Paths, home_of: HomeOf) -> Option<Box<dyn Code>> {
     Some(Box::new(StopHook::new(paths.clone(), home_of)))
 }
 
-/// `make(paths)` as the skeleton's table names it: the Codex home the watcher told (`inuse.told`), else none - the
+/// `make(paths)` as `capabilities::make` calls it: the Codex home the watcher told (`inuse.told`), else none - the
 /// entry points hand the full `inuse.home` through [`make_with`] (`capabilities::World`).
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     make_with(

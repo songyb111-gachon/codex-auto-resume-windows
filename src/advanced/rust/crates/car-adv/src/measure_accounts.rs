@@ -1,9 +1,9 @@
-//! Seat S7.4b: `measure.py`'s probes of the account and the automatic check - MAL, MALR (the restart through the
+//! `measure.py`'s probes of the account and the automatic check - MAL, MALR (the restart through the
 //! run's `codex_restart` hand), MPROFILE, MSWAP (the `profile_read` and `account_swap` hands), MAUTO (the
 //! `auto_check` hand) - and their helpers (`_account`, `_mal_read`, `_closed`), a child of [`crate::measure`].
 //!
 //! The account is read only through sessions the run's factory opens; the restart, the profile read and the swap are
-//! hands the caller wires (S7.3d's live ones; a diff's fakes). Nothing here signals a process or reads a sign-in.
+//! hands the caller wires (the live ones; a diff's fakes). Nothing here signals a process or reads a sign-in.
 
 use car_machine::json::{Map, Value};
 use car_machine::lax::FaultKind;

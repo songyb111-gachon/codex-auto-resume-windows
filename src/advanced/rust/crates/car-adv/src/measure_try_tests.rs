@@ -1,4 +1,4 @@
-//! Seat GF5 (v0.6.27 beta, #70): m2b-try over a scratch fake Codex only - the goal, its database, the queue and
+//! v0.6.27 beta, #70: m2b-try over a scratch fake Codex only - the goal, its database, the queue and
 //! scripted deletes - never a real Codex and never the installation's `goaltries.json` (the tries are in memory).
 
 #![cfg(test)]
@@ -26,7 +26,7 @@ struct Codex {
     calls: Vec<(String, f64)>,
     /// What was asked of Codex beside the reads: each call that writes, with its parameters.
     written: Vec<String>,
-    /// The conversation's latest turn in the home's history (seat goalback): "turn-0" before the try's add, then each
+    /// The conversation's latest turn in the home's history: "turn-0" before the try's add, then each
     /// (seconds after the add, the latest turn then; None: the history cannot be read) once its moment came.
     history: Vec<(f64, Option<&'static str>)>,
 }
@@ -213,7 +213,7 @@ impl World for Clock {
     fn uuid4(&mut self) -> String {
         "00000000-0000-4000-8000-0000000000ee".to_owned()
     }
-    /// The history's latest turn as the fake has it (`Turns.latest`, read by m2b-try's release since seat goalback).
+    /// The history's latest turn as the fake has it (`Turns.latest`, read by m2b-try's release).
     fn patched(&self, helper: &str, _: &[Value]) -> Option<Res<Value>> {
         let codex = lock(self.1.as_ref().filter(|_| helper == "Turns.latest")?);
         let since = codex.added_at.map(|added| codex.now() - added);
@@ -425,7 +425,7 @@ fn taken_in_time_worked_and_nothing_is_taken_back() {
         "the goal set before the add"
     );
     case.record_is_content_free(&["goal-one"]);
-    // O3: the try taken with the same goal active after it - a person's PASS is taken.
+    // The try taken with the same goal active after it - a person's PASS is taken.
     assert!(case.complete(Verdict::Pass).is_ok());
 }
 
@@ -456,7 +456,7 @@ fn not_taken_is_taken_back_at_150_seconds_then_the_ordinary_continuation_goes_on
         "the ordinary continuation only after core's delivery window"
     );
     case.record_is_content_free(&["goal-one"]);
-    // O3: the try's turn was not taken - a PASS is refused, a FAIL taken.
+    // The try's turn was not taken - a PASS is refused, a FAIL taken.
     assert!(case.complete(Verdict::Pass).is_err());
     assert!(case.complete(Verdict::Fail).is_ok());
 }
@@ -559,8 +559,8 @@ fn no_goal_or_a_goal_not_paused_makes_no_try() {
     assert!(running.complete(Verdict::Pass).is_err());
 }
 
-/// Seat a1b17's pin (A1: the try's send moves into car-engine's dispatch): every case's whole run - each Codex call
-/// with its moment, everything observed and the record as written - is exactly what it was before the move.
+/// Every case's whole run - each Codex call with its moment, everything observed and the record as written - is exactly
+/// what it was before the move.
 #[test]
 fn every_case_is_pinned_call_by_call() {
     let mut cases: Vec<(&str, Case)> = Vec::new();
@@ -624,11 +624,11 @@ fn every_case_is_pinned_call_by_call() {
 }
 
 /// The runs as they were on origin/dev 192e56166, before the move: what each call asked of Codex and when, what
-/// was observed, and a digest of the record written. Seat goalback changed them once, on purpose: every confirmed
+/// was observed, and a digest of the record written. They changed once, on purpose: every confirmed
 /// take-back observes `turn_after_try`, and the completion's note names a turn after the try; no call moved.
 const PINNED_RUNS: &str = include_str!("../tests/data/m2b_try_pinned.txt");
 
-// Seat goalback's cases (beta.2's L2, finding A), in a test-only file of their own: I15 holds this one under 700 lines.
+// The release's cases, in a test-only file of their own: I15 holds this one under 700 lines.
 #[path = "measure_try_goalback_tests.rs"]
 mod goalback;
 
@@ -651,7 +651,7 @@ fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {
     ] {
         assert!(allowed.contains(method), "{method}");
     }
-    // The tag's members first, in the tag's order, then the beta's alone (`m2b-try` of GF5, `mqr` of seat nu11p).
+    // The tag's members first, in the tag's order, then the beta's alone (`m2b-try`, `mqr`).
     let tag: Vec<&str> = crate::vocabulary_gen::Measurement::ALL
         .iter()
         .map(|each| each.as_str())

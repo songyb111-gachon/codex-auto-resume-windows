@@ -1,4 +1,4 @@
-//! Seat S7.4: `measure.py`'s MP1-MP3 (the side panel) and MU, MN, MR (the usage read and the reset credit), a child
+//! `measure.py`'s MP1-MP3 (the side panel) and MU, MN, MR (the usage read and the reset credit), a child
 //! of [`crate::measure`] (declared there with `#[path]`, so no `mod.rs` or `lib.rs` changes).
 
 use super::{

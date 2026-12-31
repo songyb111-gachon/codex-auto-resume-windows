@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// Whether Codex answered with one of the errors of design 1.3's row. Core takes -32601 and -32602 as refused before
+/// Whether Codex answered with one of the error row's errors. Core takes -32601 and -32602 as refused before
 /// acting; -32600 it does not since v0.6.30, because the handler gives it too. What it leaves behind is still measured.
 fn in_the_row(answer: &AddAnswer) -> bool {
     let AddAnswer::Error(error) = answer else {
@@ -13,7 +13,7 @@ fn in_the_row(answer: &AddAnswer) -> bool {
 
 // ------------------------------------------------------------------------------------------------ R4 - an add refused
 /// R4: an add to a conversation no one has, by the helper's own request so the refusal's number is seen, its answer
-/// read by core's own rule (`add_receipt`). Decides only design 1.3's error row.
+/// read by core's own rule (`add_receipt`). Decides only the error row.
 pub(super) fn refused(
     ctx: &mut Context<'_>,
     backend: &mut Backend,

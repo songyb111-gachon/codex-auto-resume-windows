@@ -1,11 +1,11 @@
-//! Seat S7.4: `evidence.py` - one content-free record per measurement, in the live-acceptance envelope, in
+//! `evidence.py` - one content-free record per measurement, in the live-acceptance envelope, in
 //! `docs/evidence/live/`.
 //!
 //! A record holds booleans, counts, the engine's own closed words, verdicts, and ids only as the aliases the
 //! diagnostics export writes; anything else is refused before a byte is written. The files are written as the
 //! reference's `Path.write_text` writes them: `json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False)` and a
 //! newline, in text mode (each `\n` written `\r\n`), UTF-8. A lone surrogate is refused before the file is touched, and
-//! each record is written beside its file and moved over it (the audit's F18: the reference emptied the file first).
+//! each record is written beside its file and moved over it (the reference emptied the file first).
 //!
 //! The one change of place: the reference's default directory is four parents above its own source file. A Rust
 //! binary has no source file at run time and must not carry its build path (check_rebuild), so [`default_directory`]
@@ -32,7 +32,7 @@ pub use content::*;
 
 /// The tag `scripts/live_evidence.py` skips these files by.
 pub const MEASUREMENT_FORMAT: &str = "codex-auto-resume-measurement/1";
-/// codex/authfile's four words (`USABLE`, `NOT_FILE`, `NO_FILE`, `UNREADABLE`): S7.2b's module is not on this base.
+/// codex/authfile's four words (`USABLE`, `NOT_FILE`, `NO_FILE`, `UNREADABLE`).
 pub const AUTHFILE_WORDS: [&str; 4] = ["usable", "not_file", "no_file", "unreadable"];
 
 /// What a record or a completion was refused with.
@@ -240,10 +240,10 @@ fn dumps(record: &Map) -> Result<Option<String>, Fault> {
 static TEMPORARY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// `Path.write_text(text, encoding="utf-8")`'s bytes as text mode writes them on Windows (each `\n` written `\r\n`),
-/// whole or not at all. The audit's F18 (seat fixb): the reference opened (emptied) the record first, so a text
-/// holding a lone surrogate (None) lost the evidence before its UnicodeEncodeError; here such a text is refused before
-/// anything is touched, and the rest is written beside the record and then moved over it (`write_json_atomic`'s way:
-/// car-platform's MoveFileExW), so the old record stays byte for byte until the new one is whole.
+/// whole or not at all. The reference opened (emptied) the record first, so a text holding a lone surrogate (None) lost
+/// the evidence before its UnicodeEncodeError; here such a text is refused before anything is touched, and the rest is
+/// written beside the record and then moved over it (`write_json_atomic`'s way: car-platform's MoveFileExW), so the old
+/// record stays byte for byte until the new one is whole.
 fn write_text(target: &Path, text: Option<&str>) -> Result<(), Fault> {
     let os = |error: std::io::Error| Fault::Raised(os_class(&error));
     let Some(text) = text else {
@@ -296,9 +296,8 @@ pub fn os_class(error: &std::io::Error) -> &'static str {
     }
 }
 
-/// O3 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
-/// before a person's PASS can complete it. The person confirms what the probe cannot see; a PASS never overrides what
-/// it saw.
+/// An intended difference from v0.6.26: one thing a probe's record must show before a person's PASS can complete it.
+/// The person confirms what the probe cannot see; a PASS never overrides what it saw.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Want {
     /// The field is there and is this boolean.
@@ -336,7 +335,7 @@ pub const PERSON_ONLY: [Measurement; 7] = [
     Measurement::M6b,
 ];
 
-/// O3: what the probe itself must have seen before a person's PASS can complete its blocked record - each observed field
+/// What the probe itself must have seen before a person's PASS can complete its blocked record - each observed field
 /// and what it must hold. A probe that settles its own verdict (MW, M3, ...) wants everything its own PASS wants, so a
 /// blocked record of it ("run it again") is never passed by hand; a probe that asks the person wants what its asking
 /// branch wants. A measurement in [`PERSON_ONLY`] wants nothing.
@@ -346,8 +345,8 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
     match measurement {
         M::M1 => &[("loaded_listed", Is(true)), ("queue_listed", Is(true))],
         M::M2 => &[("goal_read", Is(true)), ("goal_set", Is(true))],
-        // m2b-try (v0.6.27 beta, seat GF5) shares M2b's row: a PASS of the try is the try's queued turn taken with the
-        // same goal active after it, as M2b's is (O3); its record is never M2b's.
+        // m2b-try (v0.6.27 beta) shares M2b's row: a PASS of the try is the try's queued turn taken with the
+        // same goal active after it, as M2b's is; its record is never M2b's.
         M::M2b | M::M2bTry => &[
             ("goal_found", Is(true)),
             ("goal_set_active", Is(true)),
@@ -355,7 +354,7 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("queued_turn_taken", Is(true)),
             ("goal_active_after", Is(true)),
         ],
-        // mqr (v0.6.27 beta.3, seat nu11p; measure_route.rs) settles its own verdict: its PASS is the schema listing the
+        // mqr (v0.6.27 beta.3; measure_route.rs) settles its own verdict: its PASS is the schema listing the
         // route and the three conversation steps each held (one run does one, carrying the others'), so a blocked record
         // of it is passed by hand only where all four are there. R4 (the refused add) decides no verdict.
         M::Mqr => &[
@@ -652,7 +651,7 @@ pub fn contradicts_pass(measurement: Measurement, record: &Map) -> bool {
     })
 }
 
-/// The refusal of a PASS the record's own observations contradict (O3).
+/// The refusal of a PASS the record's own observations contradict.
 pub const PASS_CONTRADICTED: &str =
     "the record's own observations contradict a pass; record a fail or measure again";
 
@@ -753,7 +752,7 @@ pub fn outcome(record: &Value) -> Option<(Verdict, String)> {
     let completed =
         matches!(get("verdict"), Some(Value::Str(found)) if found.as_bytes() == b"blocked");
     let verdict = match &verdict {
-        // O3: a person's pass (one written before the rule, too) never settles against what the probe saw.
+        // A person's pass (one written before the rule, too) never settles against what the probe saw.
         Value::Str(found)
             if found.as_bytes() == b"pass"
                 && completed
@@ -805,7 +804,7 @@ mod o3_rows;
 
 #[cfg(test)]
 mod o3_tests {
-    //! O3: a person's PASS is refused where the record's own observations contradict it.
+    //! A person's PASS is refused where the record's own observations contradict it.
     use super::*;
 
     fn folder(name: &str) -> PathBuf {

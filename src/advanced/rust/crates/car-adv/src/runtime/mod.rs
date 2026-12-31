@@ -124,7 +124,7 @@ pub struct Options {
     pub tokens: Arc<dyn Tokens>,
     /// The watcher's log (core's logbook at INFO), for `_said_raised`; None writes nothing, as a process with no log.
     pub log: Option<LogSink>,
-    /// `autocheck.tend(paths, clock=...)`, the tick's; None asks nothing (a runtime of the tests', S7.2c's seam).
+    /// `autocheck.tend(paths, clock=...)`, the tick's; None asks nothing (a runtime of the tests').
     pub auto_check: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
@@ -274,7 +274,7 @@ impl Shared {
 }
 
 /// `f(state.scoped(capability, on=..., verdict=self.arming.verdict, armed=...))` for a code's [`Binding`]. Public as a
-/// **test seam** (seat proxy5a3): the advanced proxy reaches a shipped code's own `Scoped` by it (`code._scoped`, advserve
+/// **test seam**: the advanced proxy reaches a shipped code's own `Scoped` by it (`code._scoped`, advserve
 /// `code_scoped`); the product calls it through `Binding::with` alone.
 pub fn scoped_for<R>(shared: &Shared, capability: &str, f: impl FnOnce(&Scoped<'_>) -> R) -> R {
     shared.enter(|runtime| {

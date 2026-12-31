@@ -41,7 +41,7 @@ pub type ActedEntry = (String, String, Option<String>);
 
 /// `self.ledger.claim(connection, record, now, acted, verified=..., unvouched=...)` where a test replaced the
 /// runtime's ledger's `claim` (`runtime.ledger.claim = holding_once`, test_advanced_subagent_told_at_send; a
-/// `patch.object(runtime.ledger, "claim", side_effect=...)`): the advanced proxy's test seam (seat proxy5j). The
+/// `patch.object(runtime.ledger, "claim", side_effect=...)`): the advanced proxy's test seam. The
 /// product installs none, and `claim` asks its own ledger.
 pub type ReplacedClaim =
     dyn Fn(&Connection, &Value, f64, &Value, &Value, bool) -> crate::state::Result<Answer>;
@@ -210,7 +210,7 @@ impl Runtime {
     }
 
     /// `_acted` as the reference keeps it - {record key: (point, capability, word) of each answer acted on} - for the
-    /// advanced proxy, which hands it to a test that reads it (seat proxy3's test seam; nothing in the product reads it
+    /// advanced proxy, which hands it to a test that reads it (the test seam; nothing in the product reads it
     /// this way).
     pub fn acted_entries(&self) -> Vec<(String, Vec<ActedEntry>)> {
         self.acted

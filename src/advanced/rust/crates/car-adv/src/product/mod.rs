@@ -1,4 +1,4 @@
-//! The product's own world (seat S7.3d): what the advanced binaries hand the plug and the entry points where the
+//! The product's own world: what the advanced binaries hand the plug and the entry points where the
 //! reference's modules took their defaults from the running installation.
 //!
 //! | here | the reference |
@@ -73,9 +73,9 @@ pub fn locales(project_root: &Path) -> PathBuf {
 /// `registry.on_an_installation()`'s look, in the Rust build: never a bundled runtime. v0.6.26 found its bundled
 /// Python at `<home>\runtime\python.exe` and offered python_choice, the one installation-only capability; a Rust
 /// installation ships no Python - the `runtime\python.exe` there is car-legacy's stand-in, which runs only the command
-/// lines earlier versions published - so python_choice keeps its definition and is never offered (P7 Q1 (a); DECISIONS.md
-/// "The product's words say what is true of the Rust build (maintainer, 2026-12-05)"). The look answers here rather than in
-/// `registry::on_an_installation`, which keeps the reference's meaning for a caller that says there is a runtime.
+/// lines earlier versions published - so python_choice keeps its definition and is never offered. The look
+/// answers here rather than in `registry::on_an_installation`, which keeps the reference's meaning for a caller that
+/// says there is a runtime.
 pub fn installed(_project_root: &Path) -> bool {
     false
 }
@@ -135,7 +135,7 @@ fn create(paths: &Paths, project_root: &Path) -> Box<dyn car_policy::plug::Plug>
 }
 
 /// What reads the Windows user's preferred UI languages (`l10n._windows_preferred`, GetUserPreferredUILanguages):
-/// the seam an entry point fills with car-platform's reader (Integration 14: car-v0627-portfixb's function).
+/// the seam an entry point fills with car-platform's reader.
 pub type LanguagesFn = fn() -> Vec<String>;
 
 fn languages_cell() -> &'static std::sync::Mutex<Option<LanguagesFn>> {
@@ -181,11 +181,10 @@ pub fn now() -> f64 {
 }
 
 /// `Runtime(paths)` with every default the reference takes: the shipped registry at the beta's statement revisions
-/// (`registry::product`, seat rcnow; with the installation's own
-/// capabilities where a bundled runtime stands beside `app`), `time.time`, `policy.read` over Windows' policy keys,
-/// no view, measurements or live view handed in (the edges' defaults are read), the package's catalogs in the
-/// language core renders in, the product's edges, the shipped `make` table with the entry points' live worlds,
-/// Windows' random tokens, and `autocheck.tend` over this PC.
+/// (`registry::product`; with the installation's own capabilities where a bundled runtime stands beside `app`),
+/// `time.time`, `policy.read` over Windows' policy keys, no view, measurements or live view handed in (the edges'
+/// defaults are read), the package's catalogs in the language core renders in, the product's edges, the shipped `make`
+/// table with the entry points' live worlds, Windows' random tokens, and `autocheck.tend` over this PC.
 pub fn options(paths: &Paths, project_root: &Path) -> Options {
     let registry = Arc::new(
         crate::registry::product(installed(project_root)).unwrap_or_else(|_| {
@@ -290,7 +289,7 @@ pub fn policy_reader(
 }
 
 /// winreg's REG_MULTI_SZ: the UTF-16 strings up to the first empty one (a lone surrogate is replaced: Rust's text
-/// cannot hold one, where Python's can; AUDIT-v0628 "S7.3d").
+/// cannot hold one, where Python's can).
 pub fn multi_sz(bytes: &[u8]) -> Vec<String> {
     let units: Vec<u16> = bytes
         .as_chunks::<2>()
@@ -408,9 +407,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// P7 Q1 (a) and DECISIONS.md "The product's words say what is true of the Rust build (maintainer, 2026-12-05)": on a
-    /// Rust installation, whose `runtime\python.exe` and `pythonw.exe` are car-legacy's stand-ins, the registry the
-    /// runtime and the hook run - and so the listing the Advanced page draws (`registry::shown`) - has no
+    /// On a Rust installation, whose `runtime\python.exe` and `pythonw.exe` are car-legacy's stand-ins, the registry
+    /// the runtime and the hook run - and so the listing the Advanced page draws (`registry::shown`) - has no
     /// python_choice. Its definition stays (`installed_only`).
     #[test]
     fn a_rust_installation_lists_no_python_choice() {
@@ -452,8 +450,8 @@ mod tests {
 
     #[test]
     fn the_products_runtime_holds_reset_credit_at_its_beta_statement_revision() {
-        // Seat rcnow ("다시 확인받기", 2026-12-04): the runtime the watcher, the Dashboard and the Stop hook take reads a
-        // stored reset_credit row against revision 2, as the statement the person says yes to names it.
+        // The runtime the watcher, the Dashboard and the Stop hook take reads a stored reset_credit row against
+        // revision 2, as the statement the person says yes to names it.
         let base =
             std::env::temp_dir().join(format!("car-adv-rcnow-revision-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);

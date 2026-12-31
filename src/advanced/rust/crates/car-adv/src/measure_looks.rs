@@ -1,6 +1,6 @@
-//! Seat S7.4: `measure.py`'s read-only probes of v0.6.16-beta.3 - MIPC (a look at the Desktop's pipe, never written
+//! `measure.py`'s read-only probes of v0.6.16-beta.3 - MIPC (a look at the Desktop's pipe, never written
 //! to), MAWS and MCLOUD (the engine's own CLI help, read for words and never recorded) - a child of
-//! [`crate::measure`]. Since seat goalback (v0.6.27 beta.3) also m2b-try's release: the look at the throwaway's
+//! [`crate::measure`]. Since v0.6.27 beta.3 also m2b-try's release: the look at the throwaway's
 //! history core's release takes, and the ordinary continuation that follows it.
 
 use super::{
@@ -132,11 +132,11 @@ pub(super) fn mcloud(ctx: &mut Context<'_>) -> Res<Found> {
 }
 
 // ------------------------------------------------------------------------------------------------ m2b-try's release
-// Seat goalback (v0.6.27-beta.2's live check L2, finding A): the try's take-back leaves the goal it set active, and Codex
-// ran that goal by itself once the conversation was free; the probe then sent the ordinary continuation on top of the
-// goal's turns. Core never does: its settle refuses the release where a later turn exists (`watch.rs`, `later_turn`), and
-// its dispatch supersedes a record that is no longer the conversation's latest failure (`valid_interruption`). The probe
-// has no interruption of its own, so the latest turn when the try was sent stands in for it.
+// v0.6.27-beta.2: the try's take-back leaves the goal it set active, and Codex ran that goal by itself once the
+// conversation was free; the probe then sent the ordinary continuation on top of the goal's turns. Core never does: its
+// settle refuses the release where a later turn exists (`watch.rs`, `later_turn`), and its dispatch supersedes a record
+// that is no longer the conversation's latest failure (`valid_interruption`). The probe has no interruption of its own,
+// so the latest turn when the try was sent stands in for it.
 
 /// The throwaway conversation's latest turn in the Codex home's history (read only): Some(its id, or None where it has
 /// none), None where the history cannot be read.

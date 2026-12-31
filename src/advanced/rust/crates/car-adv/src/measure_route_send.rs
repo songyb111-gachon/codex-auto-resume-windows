@@ -1,4 +1,4 @@
-//! MQR's add (seat mqrdisp, 2026-12-10): handed on by car-engine's `Engine::dispatch_measurement` as every send is (A1),
+//! MQR's add (2026-12-10): handed on by car-engine's `Engine::dispatch_measurement` as every send is (A1),
 //! as m2b-try's is - through a one-channel plug whose channel is core's Backend on the second route the probe measures.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -35,7 +35,7 @@ impl car_policy::plug::Channel for RouteChannel {
     }
 }
 
-/// The plug MQR hands car-engine's dispatch (A1, seat mqrdisp: the add is handed on by `Engine::dispatch_measurement`,
+/// The plug MQR hands car-engine's dispatch (A1: the add is handed on by `Engine::dispatch_measurement`,
 /// as m2b-try's is): it names the one channel, core's Backend on the route the probe measures, for any record.
 struct RoutePlug(Shared);
 

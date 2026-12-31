@@ -1,13 +1,13 @@
-//! A capability's code, and the table that makes it (seat S7.2a; `registry.py`'s `make=` of every definition).
+//! A capability's code, and the table that makes it (`registry.py`'s `make=` of every definition).
 //!
 //! The registry (`crate::registry`) says what each capability is; its code is what answers at the plug's points. In
 //! Python a definition carries `make(paths)`, and the runtime calls the code's hooks by name (`getattr(code,
 //! HOOKS[point])`), its optional ones only where the class defines them (`runtime._own`: `bind`, `rule_for`, `taken`,
 //! `carries`, `not_taken`, `holds`, `watched_due`, `words_sent`, `acted_when_told`, `tend`, `pictured`). Here a code is a
 //! [`Code`]: every hook at a point has a default that is what Python's missing attribute is - a raise, which trips the
-//! capability (`Raised`) - and every optional hook's default is `None`, "the class has none". [`make`] maps a registry id
-//! to the function of the module that owns it (each module file is its seat's, P7-DESIGN 2.2); a function not yet
-//! ported answers `None`, which the runtime takes as a `make` that raised.
+//! capability (`Raised`) - and every optional hook's default is `None`, "the class has none". [`make`] maps a registry
+//! id to the function of the module that owns it; a function not yet ported answers `None`, which the runtime takes as
+//! a `make` that raised.
 //!
 //! A hook is asked in the types of its point and answers DEFER, an answer of the point's own type, or what it raised
 //! ([`Reply`]). The runtime checks every answer as core would before it counts it.
@@ -102,7 +102,7 @@ pub type Ran = Result<Value, HookFailed>;
 pub struct Binding {
     pub(crate) runtime: Weak<crate::runtime::Shared>,
     pub(crate) capability: String,
-    /// A scope a harness hands in place of the runtime's (test seam, seat proxy4a: the advanced proxy binds a code a
+    /// A scope a harness hands in place of the runtime's (test seam: the advanced proxy binds a code a
     /// test made itself, `Code(None).bind(scoped)`, to the test's `Scoped`). None in the product.
     #[cfg(feature = "proxy-test")]
     pub(crate) scope: Option<Arc<crate::engine::usage::ScopeFn>>,
@@ -112,7 +112,7 @@ pub struct Binding {
 }
 
 impl Binding {
-    /// A binding to a scope of a harness's own (test seam, seat proxy4a): every `with` is `scope`'s, no runtime's.
+    /// A binding to a scope of a harness's own (test seam): every `with` is `scope`'s, no runtime's.
     /// The product never makes one.
     #[cfg(feature = "proxy-test")]
     pub fn scope(capability: &str, scope: Arc<crate::engine::usage::ScopeFn>) -> Binding {
@@ -292,7 +292,7 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `moved(record, state)` (v0.6.27 beta, no reference): P14 handed on to a code that answers at P23 - core has moved
-    /// `record` to `state` (the Goal try's E5-E8). What it answers is not read and never trips it.
+    /// `record` to `state` (what the Goal try came to). What it answers is not read and never trips it.
     fn moved(&mut self, _q: Movement<'_>) -> Told {
         None
     }
@@ -323,7 +323,7 @@ pub trait Code: std::any::Any + Send {
         None
     }
 
-    /// The code itself, for the surface that reaches an action's own type (the report's flow, S7.3a).
+    /// The code itself, for the surface that reaches an action's own type (the report's flow).
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         None
     }
@@ -333,7 +333,7 @@ pub trait Code: std::any::Any + Send {
 pub type Maker = dyn Fn(&CapabilityDef, &Paths) -> Option<Box<dyn Code>> + Send + Sync;
 
 /// `definition.make(paths)` for every capability the edition ships, by its registry id; `None` for an id this edition
-/// has no code for - `python_choice` (D8, the maintainer's Q1 (a): kept, never offered, no code) and any id not listed.
+/// has no code for - `python_choice` (kept, never offered, no code) and any id not listed.
 pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> {
     use crate::engine;
     let id = definition.id.as_str();
@@ -391,13 +391,13 @@ pub fn make(definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> 
         "stop_hook_continuation" => stophook::make(paths),
         "compat_report" => report::make(paths),
         "cloud_continue" => engine::cloud::make(paths),
-        // D8 / Q1 (a): the definition stays (hidden, waiting), its code is gone.
+        // The definition stays (hidden, waiting), its code is gone.
         "python_choice" => None,
         _ => None,
     }
 }
 
-/// Every id [`make`] names, in the registry's order of `registry.py` (the proxy's coverage list, P7-DESIGN 3.4).
+/// Every id [`make`] names, in the registry's order of `registry.py` (the proxy's coverage list).
 pub const MADE: &[&str] = &[
     "start_with_codex",
     "crash_restart",

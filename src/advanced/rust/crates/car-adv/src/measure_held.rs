@@ -1,4 +1,4 @@
-//! Seat S7.4b: `measure.py`'s probes that look at who holds a conversation and follow a queue or a turn - M4, MQO,
+//! `measure.py`'s probes that look at who holds a conversation and follow a queue or a turn - M4, MQO,
 //! MQP (its adds on threads of their own), MQG, MC1, MOPEN, MSTEER, MSTEER2 - and their helpers (`_lock_users`,
 //! `_look`, `_holds`, `_held`, `_queued_ids`, `_recorded_in`, `_client_recorded`, `_fresh_client_ids`, `_seconds`,
 //! `_loaded_bucket`, `_plugin_stop_hooks`, `_stop_runs`, `_letters`), a child of [`crate::measure`].

@@ -1,28 +1,29 @@
-//! Seat nu11p (v0.6.27 beta.3, NU11-13-DESIGN 1.6): `measure.py` has no counterpart - MQR, the probe of the queue route:
-//! does CORE's own App Server send (`Backend::send_within` on the second route) and its own `delete_queue` do what the
-//! route's design rests on, on the Codex in force. A child of [`crate::measure`].
+//! v0.6.27 beta.3: `measure.py` has no counterpart - MQR, the probe of the queue route: does CORE's own App Server send
+//! (`Backend::send_within` on the second route) and its own `delete_queue` do what the route's design rests on, on the
+//! Codex in force. A child of [`crate::measure`].
 //!
 //! Release evidence made once, never a runtime switch: nothing reads the record at run time and no capability rests on
 //! it (`registry` holds no `mqr`; `autocheck::CHECKS` and `measured` are the tag's), so no UNMEASURED or
 //! MEASUREMENT_FAILED warning can come of it. What it drives is core's, not a copy: the Backend the run's `route` seam
 //! makes (the probe sets the second route and the probe-only forced route on it), `send_within` inside a stub launch
-//! guard that permits - handed on by `Engine::dispatch_measurement` as every send is (A1, seat mqrdisp) -, `delete_queue`, and the helper's own add for R4's numeric code; what it reads is core's readers
-//! (`LocalSource::queue_row`, `queued_rows`, `marker_rows`) and the schema as `schema::ask_schema_with` reads it.
+//! guard that permits - handed on by `Engine::dispatch_measurement` as every send is (A1) -, `delete_queue`, and the
+//! helper's own add for R4's numeric code; what it reads is core's readers (`LocalSource::queue_row`, `queued_rows`,
+//! `marker_rows`) and the schema as `schema::ask_schema_with` reads it.
 //!
 //! One run does R5 (the schema), R4 (an add refused) and ONE conversation step, chosen by what the run finds: nothing
 //! holds the throwaway conversation (R2), the app holds it idle (R1), the app holds it and a turn of the person's runs
 //! (R3). The three need three different states of the app, so a run carries the other steps' passes from the record
 //! of the same Codex it finds in the evidence directory; the run that completes the set is the PASS. A step that did
 //! not hold, an add that was not accepted or an item not taken in time is blocked (nothing is concluded); a FAIL is
-//! only what the design names: a double delivery, a missing marker, a queue id that is not the row's, a delete not
-//! confirmed, the schema not listing the add. R4 decides only design 1.3's error row (`error_row_holds`), never the
+//! only one of these: a double delivery, a missing marker, a queue id that is not the row's, a delete not
+//! confirmed, the schema not listing the add. R4 decides only the error row (`error_row_holds`), never the
 //! verdict; so does R4b (`r4b_error_row_holds`: an add refused in the throwaway conversation itself, run before the
 //! step in R2's and R3's states, where nothing takes the queue at once). No item of the probe's own is left queued
 //! where a step ends early: it is withdrawn by core's `delete_queue`, and a run that could not see it go is not a pass.
 //!
-//! A home that is not under the temporary folder is a real one: it is driven only with the maintainer's yes (the run's
-//! `may_spend`, the maintainer's yes for the throwaway conversation's small turns - never a credit). The record is
-//! content-free: booleans, counts, a bucket and the refusal's number.
+//! A home that is not under the temporary folder is a real one: it is driven only with the person's yes (the run's
+//! `may_spend`, a yes for the throwaway conversation's small turns - never a credit). The record is content-free:
+//! booleans, counts, a bucket and the refusal's number.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -85,7 +86,7 @@ fn scratch_home(home: &str) -> bool {
 /// What a step ended in.
 enum End {
     Ok,
-    /// A condition the design names as a FAIL, with the note saying which.
+    /// A condition that is a FAIL, with the note saying which.
     Fail(&'static str),
     /// Nothing concluded: what the person does, then runs it again.
     Blocked(&'static str),
@@ -600,7 +601,7 @@ pub(super) fn mqr(ctx: &mut Context<'_>) -> Res<Found> {
     }
 
     let thread = ctx.probe_thread.clone();
-    // R4: an add to a conversation nobody has; it decides only design 1.3's error row.
+    // R4: an add to a conversation nobody has; it decides only the error row.
     let r4 = refused(ctx, &mut backend, source.as_ref(), &thread);
     seen.extend(r4);
 

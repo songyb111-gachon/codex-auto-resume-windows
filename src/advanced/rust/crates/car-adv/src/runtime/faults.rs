@@ -1,4 +1,4 @@
-//! What a test made a state method raise, for the advanced proxy (seat S7.2a3): `patch.object(runtime.state, "arming",
+//! What a test made a state method raise, for the advanced proxy: `patch.object(runtime.state, "arming",
 //! side_effect=StateError(...))` reaches car-adv's runtime as a name in [`Faults`], and every call the runtime and its
 //! `Arming` make of that method raises the state's fault instead (`StateError`) - what the reference meets when the
 //! test's mock raises. Every other failure of the state, in the product and in a test, is returned with its own class and

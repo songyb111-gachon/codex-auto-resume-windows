@@ -1,9 +1,9 @@
-//! The product's `seam::Edges` (S7.3d): each function `arming.py` imports inside a method, called as the reference
-//! calls it over this installation (`Edges` names each; Integration 10 names the owners).
+//! The product's `seam::Edges`: each function `arming.py` imports inside a method, called as the reference
+//! calls it over this installation (`Edges` names each).
 //!
 //! `account.forget(self.state)` and `usage.previews(self.state, now)` take the runtime's state in the reference; here
 //! the edges open an `AdvancedState` of their own over the same home, registry and clock (the same file, opened and
-//! closed per call as every state call is). AUDIT-v0628 "S7.3d" records it.
+//! closed per call as every state call is).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -107,7 +107,7 @@ impl Edges for SystemEdges {
 
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable> {
         let version = self.version();
-        // v0.6.27 beta.2 (seat nu-b, NU7): the product keeps an expired, newer download as an old document
+        // v0.6.27 beta.2: the product keeps an expired, newer download as an old document
         // (`compatdata::adopt_beta`); every reference world adopts as v0.6.26.
         Ok(crate::compatdata::table_for_beta(
             Some(Path::new(&self.paths.state_dir)),

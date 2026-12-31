@@ -1,4 +1,4 @@
-//! The measurements' live builders (seat S7.3d2): `measure.py`'s `live_backend`, `live_session_factory`,
+//! The measurements' live builders: `measure.py`'s `live_backend`, `live_session_factory`,
 //! `live_launcher`, `live_cli`, `live_ipc` and `live_hands`, as `runtime::measurement::Live` asks for them.
 //!
 //! | here | the reference |
@@ -10,12 +10,12 @@
 //! | [`SystemLive::hands`] | `live_hands`: open_link, power, wake_after, scratch_cli, anchor_request, stop_hook, steer_ipc, m4_hook_note, profile_read, account_swap, auto_check |
 //! | [`SystemLive::restart`] | `live_hands`' `codex_restart` (MALR) |
 //!
-//! A measurement is a person's (the maintainer's Q2): nothing here is run by a seat or a test. Every hand reaches this PC
-//! (the engine, Windows' power settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests
-//! prove the pure parts only - what a hand makes of what Windows or the engine answered ([`wake_after_with`],
-//! [`power_look_with`], [`facts_value`], [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over
-//! stand-ins that record their calls. The engine is started only through car-platform's guarded starter, which
-//! refuses this PC's Codex wherever `CAR_NO_REAL_ENGINE` is set.
+//! A measurement is a person's: nothing here is run by a test. Every hand reaches this PC (the engine, Windows' power
+//! settings, a wake timer, the Desktop's pipe, the person's Codex home), so the tests prove the pure parts only - what
+//! a hand makes of what Windows or the engine answered ([`wake_after_with`], [`power_look_with`], [`facts_value`],
+//! [`finished_value`], [`stdout_text`], [`hook_notes`], [`raised_of`]) - over stand-ins that record their calls. The
+//! engine is started only through car-platform's guarded starter, which refuses this PC's Codex wherever
+//! `CAR_NO_REAL_ENGINE` is set.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -370,7 +370,7 @@ pub fn facts_value(facts: &crate::codex::wmi_escape::Facts) -> Value {
 }
 
 /// `_kernel()` and the process calls MW's chain makes, on this PC: car-platform's kernel calls, the helper started
-/// through the guarded starter (windowless, with the chain's flags). The Rust route (seat mwhelper): where the
+/// through the guarded starter (windowless, with the chain's flags). The Rust route: where the
 /// reference started `startup.python_launcher()`'s pythonw on its bootstrap, this starts the installation's own
 /// windowless measurement program ([`role_program`]: `<app>\bin\codex-auto-resume-measure.exe`) on its `helper` role,
 /// and the helper starts the same program's `heartbeat` through WMI; where the program is not there, nothing is started
@@ -381,7 +381,7 @@ pub struct SystemChain {
 }
 
 /// The installation's windowless measurement program: `<project_root>\bin\codex-auto-resume-measure.exe`, beside the
-/// core (PLAN 1.7).
+/// core.
 pub fn role_program(project_root: &Path) -> PathBuf {
     project_root
         .join("bin")
@@ -462,8 +462,8 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
             Stream::Null,
             Stream::Null,
         );
-        // Detached: the helper inherits only its three NUL streams, never its caller's pipes (seat instfix's audit of
-        // every start that outlives its caller; the reference's Popen(close_fds=True)).
+        // Detached: the helper inherits only its three NUL streams, never its caller's pipes (as the reference's
+        // Popen(close_fds=True)).
         let child = SystemStarter
             .start_detached(&spawn, cfg!(test))
             .map_err(|_| crate::codex::wmi_escape::Raised("OSError"))?;
@@ -1735,7 +1735,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// REVIEW-adv2 P1: an account read that raised inside MSWAP's switch is carried out as it was raised (its class and
+    /// An account read that raised inside MSWAP's switch is carried out as it was raised (its class and
     /// code), never read as the unknown account.
     #[test]
     fn a_read_that_raised_leaves_the_switch_as_it_was_raised() {
@@ -1764,7 +1764,7 @@ mod tests {
         );
     }
 
-    /// REVIEW-adv2: `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
+    /// `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
     /// answers by what is in it where it can.
     #[test]
     fn the_anchor_folder_that_cannot_be_listed_is_a_raise_not_a_folder_with_something_in_it() {

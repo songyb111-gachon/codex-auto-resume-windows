@@ -1,4 +1,4 @@
-//! The courier's product world (`courier/__main__.py`'s defaults, seat S7.3d): what `codex-auto-resume.exe courier
+//! The courier's product world (`courier/__main__.py`'s defaults): what `codex-auto-resume.exe courier
 //! --home <home> ...` runs over, and core's control layer as the remote reach sees it (`control/remote.py` `control`).
 //!
 //! | `courier::main::World` | the reference's default |
@@ -143,7 +143,7 @@ impl crate::courier::main::World for SystemWorld {
                         .collect();
                     crate::courier::page::render(&catalog, &Value::from(locale.as_str()))
                 }),
-                // the product replaces nothing (a test seam, seat proxy5b4)
+                // the product replaces nothing (a test seam)
                 replaced: None,
             };
             crate::courier::api::start_on(service, crate::courier::api::bind_address(lan), port)
