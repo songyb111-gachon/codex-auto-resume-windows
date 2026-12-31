@@ -54,6 +54,8 @@ pub struct Input<'a> {
     pub goes_on: bool,
     /// Why this very run stopped, where the new core did not run at its place: said once everything is put back.
     pub unstarted: Option<Unstarted>,
+    /// The copy of this very run failed and that has been said. A first installation's files only go again.
+    pub said: bool,
     pub(crate) followed: Option<Followed>,
 }
 
@@ -227,6 +229,7 @@ struct Run<'a> {
     reopen: Option<windows::Reopen>,
     goes_on: bool,
     unstarted: Option<Unstarted>,
+    said: bool,
     /// Whether to skip the start at sign-in, where a run that goes on from a cut was told otherwise than the first.
     other_startup: Option<bool>,
 }

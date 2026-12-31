@@ -178,6 +178,7 @@ impl Locked<'_> {
             reopen,
             goes_on: _,
             unstarted: _,
+            said: _,
             followed,
         } = input;
         let mut flags =
@@ -436,6 +437,7 @@ impl Locked<'_> {
             reopen,
             goes_on: false,
             unstarted: None,
+            said: false,
             other_startup: None,
         };
         let committed =

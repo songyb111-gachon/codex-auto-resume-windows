@@ -307,6 +307,7 @@ impl Case {
             reopen: self.reopen.take(),
             goes_on: self.goes_on,
             unstarted: if self.recover { self.unstarted } else { None },
+            said: self.problem == "said",
             followed: None,
         };
         let recover = self.recover;

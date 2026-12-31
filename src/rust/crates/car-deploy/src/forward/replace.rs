@@ -228,7 +228,7 @@ impl Run<'_> {
 
     fn copy_error(&self, out: &mut dyn Output, reason: &str) -> Stop {
         say(out, M::ReplaceError(Detail(reason)));
-        if !self.upgrade() {
+        if !self.restore() {
             return failed(out, F::CopyFirst);
         }
         Stop::new(Some(Recovery::UndoCopy), None)

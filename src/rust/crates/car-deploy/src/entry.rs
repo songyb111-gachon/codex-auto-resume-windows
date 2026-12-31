@@ -221,8 +221,9 @@ fn moment() -> Option<(Stamp, String)> {
 }
 
 /// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
-/// ends. A cut found from before, one with nothing to put back and an accepted setup wait for the next run. A core that this PC
-/// does not run would not run then either: its files go back at once, a first installation's too.
+/// ends. A cut found from before, a first setup that failed and an accepted one wait for the next run. A core that this PC
+/// does not run would not run then either: its files go back at once, a first installation's too. So do those of a first
+/// copy that failed, which would pass for an installation.
 pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
     matches!(
         stop.recovery,
@@ -235,7 +236,8 @@ pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
         .is_some_and(|c| {
             let there = &c.intent.inventory;
             let back = c.intent.source.is_some() && (there.app || there.runtime);
-            c.intent.transaction == transaction && (back || stop.unstarted.is_some())
+            c.intent.transaction == transaction
+                && (back || stop.unstarted.is_some() || stop.recovery == Some(Recovery::UndoCopy))
         })
 }
 
@@ -419,6 +421,7 @@ impl Run<'_> {
         let mut reopen = None;
         let mut settling = false;
         let mut unstarted = None;
+        let mut said = false;
         loop {
             // One use: what follows a run that has stopped asks the core again.
             let answered = reply.take();
@@ -447,6 +450,7 @@ impl Run<'_> {
                 // A cut found from before is put back and installed over; a failure of this run's own ends it.
                 goes_on: !settling,
                 unstarted,
+                said,
                 followed: None,
             };
             let mut services = Services {
@@ -480,6 +484,7 @@ impl Run<'_> {
                     }
                     settling = true;
                     unstarted = stopped.unstarted;
+                    said = stopped.recovery == Some(Recovery::UndoCopy);
                     reopen = stopped.reopen.take();
                 }
             }

@@ -360,3 +360,32 @@ fn reopening_preserves_unidentified_siblings() {
     let tree = retained(&tmp.path("config"), "advanced.migrating.writing");
     assert_eq!(fs::read(tree.join("personal")).unwrap(), b"private");
 }
+
+/// A finished installation stands over a line that an earlier one left. A new line that cannot be written marks nothing,
+/// so the old one does not come true again.
+#[test]
+fn a_line_that_cannot_be_written_never_makes_a_stale_one_true() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let tmp = Scratch::new();
+    tmp.put(OWNER, "");
+    tmp.put(PENDING, "first stopped off 0.6.27");
+    tmp.put(r"app\.codex-plugin\plugin.json", "{}");
+    let folder = tmp.folder();
+    assert_eq!(pending(&folder, ""), Ok(State::Clear));
+    let lock = tmp.lock();
+    let locked = lock.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let store = Store::new(&proof, &folder).unwrap();
+    let record = Pending::read(b"standard running on 0.6.28").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(tmp.path(PENDING))
+        .unwrap();
+    assert!(store.save(&record, Choice::Set).is_err());
+    drop(held);
+    assert!(!tmp.path(TAG).exists());
+    assert_eq!(pending(&folder, ""), Ok(State::Clear));
+}

@@ -325,6 +325,7 @@ impl Locked<'_> {
             reopen: input.reopen.take(),
             goes_on: input.goes_on,
             unstarted: input.unstarted,
+            said: input.said,
             other_startup,
         };
         io.worker.counted_steps(input.answers.progress);
@@ -568,7 +569,8 @@ impl Run<'_> {
         Records::retire(self.home, JOURNAL)?;
         Records::retire(self.home, PHASE)?;
         if self.goes_on || (!back && self.unstarted.is_none()) {
-            return Ok(None);
+            let gone = !self.goes_on && self.said;
+            return Ok(gone.then_some(Resolution::Restored(Registration::Unchanged)));
         }
         if let Some(owed) = self.reopen.take() {
             lines(io.out, owed.open(self.home, io.environment, false));

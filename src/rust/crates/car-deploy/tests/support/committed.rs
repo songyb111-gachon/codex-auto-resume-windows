@@ -1,6 +1,6 @@
 //! What an installation cannot take back waits until the new setup has been accepted, and a file that cannot be written or
 //! put back is never told as done.
-use super::recover::{interrupt, recovered};
+use super::recover::{consistent, interrupt, recovered};
 use super::*;
 use std::cell::Cell;
 
@@ -143,5 +143,37 @@ fn a_codex_without_plugins_stops_it_before_anything_is_touched() {
         );
         assert!(case.calls.is_empty() && case.phases.is_empty());
         assert_eq!(collect(&s.path("home")), before);
+    }
+}
+
+/// Half a program is no installation, and the next run finds none.
+#[test]
+fn a_first_copy_that_fails_leaves_no_half_program() {
+    for event in ["directory", "file", "copied"] {
+        let s = seed(true);
+        let _hook = crate::points::observe(move |action, _| {
+            if action == event {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        let mut case = again();
+        let stop = case.run_install(&s, flags(true), false).unwrap_err();
+        drop(_hook);
+        assert_eq!(stop.recovery, Some(Recovery::UndoCopy), "{event}");
+        let mut settling = Case {
+            problem: "said",
+            ..again()
+        };
+        settling.run_install(&s, flags(true), false).unwrap_err();
+        for tree in ["app", "runtime"] {
+            assert!(!mapped(&s, "home", tree).exists(), "{event} {tree}");
+        }
+        let words = |case: &Case| case.lines.iter().any(|line| line.contains("[x]"));
+        assert!(words(&case) && !words(&settling), "{:?}", settling.lines);
+        let mut next = again();
+        next.goes_on = true;
+        next.run_install(&s, flags(true), false).unwrap();
+        consistent(&s, true, false);
     }
 }
