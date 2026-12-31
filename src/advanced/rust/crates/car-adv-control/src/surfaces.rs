@@ -611,18 +611,17 @@ pub fn update_view(runtime: &dyn Live) -> Result<Map> {
     Ok(answer)
 }
 
-/// `{name: {"notices": [dict(found)]}}` for a code's notice, while its capability stands on.
+/// `{name: {"notices": [dict(found)]}}` for a code's notice, read only while its capability stands on.
 fn notices_of(
     runtime: &dyn Live,
     capability: &str,
     name: &str,
-    found: Option<Value>,
+    read: impl Fn(&dyn Live) -> Option<Value>,
 ) -> Result<Map> {
     let mut answer = Map::new();
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability)? {
-        return Ok(answer);
-    }
-    if let Some(found @ Value::Object(_)) = found
+    if runtime.registry().get(capability).is_some()
+        && armed(runtime, capability)?
+        && let Some(found @ Value::Object(_)) = read(runtime)
         && pyval::truthy(&found)
     {
         answer.insert(
@@ -636,21 +635,13 @@ fn notices_of(
 /// `autoswitch_view(runtime)`.
 pub fn autoswitch_view(runtime: &dyn Live) -> Result<Map> {
     let capability = crate::control::autoswitch::CAPABILITY;
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability)? {
-        return Ok(Map::new());
-    }
-    let found = runtime.autoswitch_notice();
-    notices_of(runtime, capability, "autoswitch", found)
+    notices_of(runtime, capability, "autoswitch", |r| r.autoswitch_notice())
 }
 
 /// `account_view(runtime)`.
 pub fn account_view(runtime: &dyn Live) -> Result<Map> {
     let capability = crate::control::account::CAPABILITY;
-    if runtime.registry().get(capability).is_none() || !armed(runtime, capability)? {
-        return Ok(Map::new());
-    }
-    let found = runtime.account_notice();
-    notices_of(runtime, capability, "account", found)
+    notices_of(runtime, capability, "account", |r| r.account_notice())
 }
 
 /// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
