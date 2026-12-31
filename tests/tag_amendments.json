@@ -751,10 +751,11 @@
         "300d4ca36",
         "ba00d3f32",
         "97c4a90e2",
-        "e5782a806"
+        "e5782a806",
+        "686a34de3"
       ],
-      "sha256": "139e630d190c71644a4f0b53fc586618941f965ad066a1532878e21e3c26ce0f",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page).",
+      "sha256": "7fc077d27a05e5ebcf10456ae1842ba4037264bf17df3e0b8116eb6ae347443c",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page). RUST_NAMES carries pending.work, a field the edition page reads; every host rule unchanged.",
       "also": [
         "maintainerword"
       ],
@@ -810,10 +811,11 @@
       "commits": [
         "b7edb2d51",
         "cb264c5ef",
-        "ba00d3f32"
+        "ba00d3f32",
+        "686a34de3"
       ],
-      "sha256": "e4140a12b479cceabff5ca5e13b176b0071138da2439d286aa879df634e9f7cf",
-      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs), and so do the three manifests of the Rust windows, host and setup program that took the C# ones' place (v0.6.29) csharp1228: GUID exceptions shrink and the hygiene checks follow native sources. Resolve test references within their crate as well.",
+      "sha256": "22195ef861425cb0e9f114aca01b4eae24f7ab8596bbffa858379ba4138c58c5",
+      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs), and so do the three manifests of the Rust windows, host and setup program that took the C# ones' place (v0.6.29) csharp1228: GUID exceptions shrink and the hygiene checks follow native sources. Resolve test references within their crate as well. The ids in the tables of odd inputs are version 5 of made-up keys: each is worked out from its key in its own file, and any other value there still fails.",
       "moved": "Checks source references against the same named tests, outside generated build output. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_reproducible.py": {
@@ -1144,10 +1146,11 @@
       "decision": "csharp1228",
       "commits": [
         "457e7d451",
-        "d0da80e95"
+        "d0da80e95",
+        "686a34de3"
       ],
-      "sha256": "d11f82401961c45afd20108c5069673b4e25dea9652fb9cda54ffc02f26023ee",
-      "keeps": "csharp1228: Native page, dialog, arrow and list comparisons at five scales and source checks for painter direction and numerical embedding replace the reflected forms.",
+      "sha256": "2fa92d90f317d339297051ff872cfda867ffa3865dcdee02979ca9fdd9b83db5",
+      "keeps": "csharp1228: Native page, dialog, arrow and list comparisons at five scales and source checks for painter direction and numerical embedding replace the reflected forms. The two number checks name l10n::embedded_text, the call that isolates them now.",
       "also": [
         "maintainerword"
       ]
@@ -1556,10 +1559,11 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "d2b070f38"
       ],
-      "sha256": "fa0de18fd202b160e62e2ffbe89004756dbf52e0bd78e862b1bd2f57343a4a57",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "c8a082dd36204268c6a8f27e8ffa7d80dd8051980b3d5079b48dda984e18b2d6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner A message is superseded by the look before its own launch, so that case claims it through the state; reason, words and no trip are asserted as before."
     },
     "advanced/tests/test_advanced_meter_engine_elsewhere.py": {
       "class": "W-i",
@@ -2627,10 +2631,11 @@
       ],
       "commits": [
         "d0da80e95",
-        "ba00d3f32"
+        "ba00d3f32",
+        "686a34de3"
       ],
-      "sha256": "1570d73b1f06ebe12c7964af8071a0612e79aade088fb3f2c3e4dda6a098e6c5",
-      "keeps": "maintainerword: every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: First-frame timings stay beside native card, action, veil and owner assertions. csharp1228: Retain the native assertions and pin the former desktop observations in window_screen_cases."
+      "sha256": "2424208790763bcca9cbc21efedee76c7189fab0f28058f2fcd70df47921ba06",
+      "keeps": "maintainerword: every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: First-frame timings stay beside native card, action, veil and owner assertions. csharp1228: Retain the native assertions and pin the former desktop observations in window_screen_cases. Close cancels still, and over words not kept yet it asks first (v0.6.30): held in the orders and in the dialog's session."
     },
     "tests/test_gui_v0624_dialog_corner.py": {
       "class": "W-i",
@@ -3365,10 +3370,11 @@
         "maintainerword"
       ],
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "686a34de3"
       ],
-      "sha256": "2aa00dc0e0e191634e09a3e6ba8f9cb9d9566aaccb61cca75091502c92e9ef63",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. csharp1228: Keep the pictures, capture script, generator and envelope contracts and check native job isolation, queued reads, page readiness, pointer state and pinned clocks.",
+      "sha256": "8c70e8f802d92bf75d0db8dda95bd76a7a7e635c93061ae14f0e3427fabb26e5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. csharp1228: Keep the pictures, capture script, generator and envelope contracts and check native job isolation, queued reads, page readiness, pointer state and pinned clocks. The lifted colour is mix_checked's, of the same two tokens.",
       "moved": "Keeps the window source and bridge input checks in their original source scopes and stats the same published files around an audit render. Keeps the test cases and their assertions on the same source inputs in the new layout. Uses the current tools directory for the digest and scheduling fixtures. Their assertions are unchanged."
     },
     "tests/test_send_command_line.py": {
@@ -3715,10 +3721,11 @@
       "commits": [
         "6587077ac",
         "dfc93365f",
-        "97c4a90e2"
+        "97c4a90e2",
+        "686a34de3"
       ],
-      "sha256": "bc9c88fb364bf0da2e12420859059718aa10ff06c303359e4bebb43beb253a9b",
-      "keeps": "csharp1228: Keep process tables, PowerShell gates, relay, bootstrap and catalog assertions while native startup, maintenance and foreground tests exercise the windows."
+      "sha256": "35783cb5a0f8767f7f07d2348f0b33543f5e694e91688e60292996b56dc74e33",
+      "keeps": "csharp1228: Keep process tables, PowerShell gates, relay, bootstrap and catalog assertions while native startup, maintenance and foreground tests exercise the windows. Coming forward is followed to car-platform's window calls: restore, activate, and raise where Windows refuses."
     },
     "tests/test_signed_engine.py": {
       "class": "W-i",
@@ -3911,10 +3918,11 @@
       "decision": "csharp1228",
       "commits": [
         "2acbb7cd1",
-        "69a260277"
+        "69a260277",
+        "686a34de3"
       ],
-      "sha256": "ffde8d6bf9ee47652731d344d711b40de50a3b94b6d531f46d017f0bd1db0971",
-      "keeps": "csharp1228: Follow native first-show filtering, deferred activation and shared handover constants, with all page acceptances and refusals exercised in car-window reopen tests."
+      "sha256": "48b4eee4336efaaafc6513198edb3f2e6d3620a41f00eee44a793914aac04563",
+      "keeps": "csharp1228: Follow native first-show filtering, deferred activation and shared handover constants, with all page acceptances and refusals exercised in car-window reopen tests. Restore and activate are followed to car-platform's window calls."
     },
     "tests/test_edition_audit.py": {
       "class": "W-i",
@@ -4434,8 +4442,8 @@
         "keeps": "paths"
       },
       "advanced/tests/test_advanced_report_records.py": {
-        "sha256": "099c5137369f3817433c8adb02fa433df82bc619cafe6bd89d8883c8f50ad344",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+        "sha256": "40838335d1035200c7a44abfa0f665038c3d22422c048b6b38b5ba480de7eea9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. One more read is allowed, by its whole text: how many units the ledger gave back, which were never pruned."
       },
       "advanced/tests/test_advanced_reset_message_counting_held.py": {
         "sha256": "d419dc21f0a98edc650abd58ebb6e243ec15e787db1e2194420755c34b779237",
@@ -4757,8 +4765,8 @@
       },
       "tests/test_gui_reopen_behind_finish.py": {
         "decision": "csharp1228",
-        "sha256": "350cffdd53e07921c545248b9b713ef83329e887e981a98dbf632ea4544adb67",
-        "keeps": "csharp1228: A window reopened by setup stays behind the active window without taking its keyboard or becoming topmost."
+        "sha256": "110f1a34ddd90482624cbf4c691c6f76f82ca49762774e383897869ca40c6c71",
+        "keeps": "csharp1228: A window reopened by setup stays behind the active window without taking its keyboard or becoming topmost. Each question and the placing are followed to car-platform's window calls."
       },
       "tests/test_gui_reopen_hand_over.py": {
         "decision": "csharp1228",
