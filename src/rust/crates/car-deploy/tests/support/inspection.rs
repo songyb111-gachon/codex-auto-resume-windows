@@ -50,6 +50,9 @@ impl Records for Trace {
     fn remark(&self, _: &Path, _: &(String, u64)) -> Check<()> {
         unreachable!()
     }
+    fn listed(&self, _: &Path) -> Check<bool> {
+        unreachable!()
+    }
     fn stamp(&self, _: &Path) -> Check<(u64, u64)> {
         unreachable!()
     }

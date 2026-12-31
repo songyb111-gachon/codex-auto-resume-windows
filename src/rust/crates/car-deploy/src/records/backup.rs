@@ -256,6 +256,10 @@ impl Store<'_> {
                 return Ok(None);
             }
             let path = Path::new("config").join(name);
+            // The list a pick was made against has no hidden one: it would pass for the copy that pick made.
+            if !self.home.listed(&path)? {
+                return Ok(None);
+            }
             let (stamp, size) = self.home.stamp(&path)?;
             // FILETIME starts in 1601, DateTime.Ticks in year 1.
             let ticks = stamp

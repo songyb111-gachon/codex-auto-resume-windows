@@ -222,6 +222,8 @@ pub trait Records: Home {
     fn directory_id(&self, child: &Path) -> Result<(String, u64)>;
     fn remark(&self, child: &Path, expected: &(String, u64)) -> Result<()>;
     fn stamp(&self, child: &Path) -> Result<(u64, u64)>;
+    /// Neither hidden nor a system file, as `Get-ChildItem` lists them.
+    fn listed(&self, child: &Path) -> Result<bool>;
     fn ensure_uninstall(&self) -> Result<()>;
     fn backup_settings(&self) -> Result<()>;
     fn discard_settings(&self) -> Result<()>;
@@ -254,6 +256,10 @@ impl Records for Folder {
                 .map_err(|e| Fault::Unreadable(unreadable(e))),
             _ => Err(Fault::Damaged),
         }
+    }
+    fn listed(&self, child: &Path) -> Result<bool> {
+        self.visible_file(child)
+            .map_err(|e| Fault::Unreadable(unreadable(e)))
     }
     fn prefix(&self, child: &Path) -> Result<(Vec<u8>, u64)> {
         self.prefix(child)

@@ -315,6 +315,15 @@ fn inventory_includes_only_recognized_names_and_original_lengths() {
     assert!(!original.uninstall_folder);
     store.keep_uninstaller(b"script").unwrap();
     assert_eq!(store.kept(false).unwrap().unwrap(), b"script");
+    // A pick's own list has no hidden file, so a later one never takes a hidden file for its copy.
+    let hidden = r"config\state.v5-backup-20991231T000000Z.sqlite";
+    tmp.put(hidden, "older");
+    let mark = std::process::Command::new(r"C:\Windows\System32\attrib.exe")
+        .arg("+h")
+        .arg(tmp.path(hidden))
+        .creation_flags(0x0800_0000)
+        .status();
+    assert!(mark.unwrap().success());
     let copies = store.state_backups().unwrap();
     assert_eq!(copies.len(), 1);
     let key = tmp.script(&format!(
