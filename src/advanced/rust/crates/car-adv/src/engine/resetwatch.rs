@@ -143,8 +143,7 @@ pub fn advance(
     early: bool,
 ) -> Result<(Row, Vec<&'static str>), Raised> {
     let mut events = Vec::new();
-    let seen = get(row, "seen_at");
-    if !matches!(seen, Null) && num(now)? - num(seen)? > num(get(row, "minutes"))? * 60.0 {
+    if gaps::gap(row, now)? {
         events.push("gap");
     }
     let (mut row, reset) = by_time(row, now)?;
@@ -252,8 +251,10 @@ pub(super) fn selected<'a>(
 }
 
 mod choices;
+mod gaps;
 use choices::Cached;
 pub(super) use choices::{Counter, State};
+pub(super) use gaps::unseen;
 
 pub fn count(rule: &Row, row: &Row) -> Value {
     Counter::read(rule).count(row).clone()
@@ -550,7 +551,8 @@ impl Watch<'_> {
         Ok(rows)
     }
 
-    /// `by_time()`: step 1 for every family a pending rule names, with no reading - what P2 asks first.
+    /// `by_time()`: step 1 for every family a pending rule names, with no reading - what P2 asks first. A family last
+    /// seen longer ago than its window lasts holds what counted its resets before anything of it is counted as due.
     pub fn by_time(&self) -> Result<Vec<(Family, Row)>, Raised> {
         let rules = self
             .resets
@@ -559,7 +561,11 @@ impl Watch<'_> {
         let now = Value::from(self.resets.now());
         let mut rows = Vec::new();
         for (family, row) in self.rows(&rules)? {
-            rows.push((family, by_time(&row, &now)?.0));
+            let after = by_time(&row, &now)?.0;
+            if gaps::gap(&row, &now)? {
+                self.unseen(&rules, &family, &after)?;
+            }
+            rows.push((family, after));
         }
         self.resets
             .save_windows(rows.iter().map(|(_, row)| row.clone()).collect())
@@ -719,10 +725,11 @@ impl Watch<'_> {
             }
             self.resets.set_reading(&written).map_err(Failed::raised)?;
         }
+        // The rules first: a look cut off between the two finds the same gap again in the windows it did not save.
+        self.rules(&rules, &rows, &events, own.is_some(), &now)?;
         self.resets
             .save_windows(rows.iter().map(|(_, row)| row.clone()).collect())
             .map_err(Failed::raised)?;
-        self.rules(&rules, &rows, &events, own.is_some(), &now)?;
         Ok(Looked {
             rows,
             events,
@@ -757,36 +764,14 @@ impl Watch<'_> {
             }
             let held = if seen.contains(&"gone") {
                 Some("window_gone")
-            } else if seen.contains(&"gap") {
+            } else if seen.contains(&"gap") && !matches!(counter.base, Null) {
                 Some("count_gap")
             } else {
                 None
             };
             let rule_id = get(rule, "rule_id");
             let outcome = if let Some(reason) = held.filter(|_| counter.state == State::Counting) {
-                let counted = if matches!(counter.base, Null) {
-                    0.0
-                } else {
-                    num(counter.count(row))? - num(counter.base)?
-                };
-                let ordinal = num(counter.ordinal)? - counted.max(0.0);
-                let ordinal = if ordinal >= 1.0 { ordinal } else { 1.0 };
-                let ordinal = if ordinal.fract() == 0.0 && ordinal.abs() < 9.0e15 {
-                    Value::from(ordinal as i64)
-                } else {
-                    Value::Float(ordinal)
-                };
-                self.resets.change_rule(
-                    rule_id,
-                    &Value::from("counting"),
-                    &[
-                        ("state", Value::from("held")),
-                        ("reason", Value::from(reason)),
-                        ("ordinal", ordinal),
-                        ("base", Null),
-                        ("adopted_at", Null),
-                    ],
-                )
+                self.hold(rule, row, reason)
             } else if adopt
                 && counter.state == State::Counting
                 && matches!(get(rule, "adopted_at"), Null)
@@ -803,6 +788,7 @@ impl Watch<'_> {
                 continue;
             };
             match outcome {
+                Err(Failed::State(raised)) if held.is_some() => return Err(raised),
                 Ok(_) | Err(Failed::State(_)) => {}
                 Err(Failed::Other(raised)) => return Err(raised),
             }

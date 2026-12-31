@@ -1,0 +1,68 @@
+//! Resets that went by unseen: a family not read for longer than its window lasts may have reset more than once, or been
+//! reset by a person, so what counts its resets waits for a person to say go on.
+
+use super::*;
+
+/// Whether the family of `row` was last seen longer ago than its window lasts.
+pub(super) fn gap(row: &Row, now: &Value) -> Result<bool, Raised> {
+    let seen = get(row, "seen_at");
+    Ok(!matches!(seen, Null) && num(now)? - num(seen)? > num(get(row, "minutes"))? * 60.0)
+}
+
+/// Whether `rule` is one a look at `now` would hold: `row` is its family's, as it was last seen.
+pub(in crate::engine) fn unseen(
+    rule: &Row,
+    row: Option<&Row>,
+    now: &Value,
+) -> Result<bool, Raised> {
+    row.filter(|_| counts(rule))
+        .map_or(Ok(false), |row| gap(row, now))
+}
+
+/// Whether `rule` counts resets of time and has begun to.
+fn counts(rule: &Row) -> bool {
+    let counter = Counter::read(rule);
+    counter.state == State::Counting && !counter.fills && !matches!(counter.base, Null)
+}
+
+impl Watch<'_> {
+    /// A counting rule held for `reason`, with what `row` leaves it to count, at least one.
+    pub(super) fn hold(&self, rule: &Row, row: &Row, reason: &str) -> Result<bool, Failed> {
+        let left = || -> Result<Value, Raised> {
+            let counter = Counter::read(rule);
+            let counted = match counter.base {
+                Null => 0.0,
+                base => num(counter.count(row))? - num(base)?,
+            };
+            let left = (num(counter.ordinal)? - counted.max(0.0)).max(1.0);
+            Ok(match left.fract() == 0.0 && left < 9.0e15 {
+                true => Value::from(left as i64),
+                false => Value::Float(left),
+            })
+        };
+        self.resets.change_rule(
+            get(rule, "rule_id"),
+            &Value::from("counting"),
+            &[
+                ("state", Value::from("held")),
+                ("reason", Value::from(reason)),
+                ("ordinal", left().map_err(Failed::Other)?),
+                ("base", Null),
+                ("adopted_at", Null),
+            ],
+        )
+    }
+
+    /// The rules of `family` that count its resets, held: `row` is what is known of it now.
+    pub(super) fn unseen(&self, rules: &[Row], family: &Family, row: &Row) -> Result<(), Raised> {
+        for rule in rules.iter().filter(|rule| counts(rule)) {
+            let (bucket, minutes) = family_of(rule);
+            if car_machine::pyval::eq(&bucket, &family.0)
+                && car_machine::pyval::eq(&minutes, &family.1)
+            {
+                self.hold(rule, row, "count_gap").map_err(Failed::raised)?;
+            }
+        }
+        Ok(())
+    }
+}

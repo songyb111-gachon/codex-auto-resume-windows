@@ -453,7 +453,8 @@ impl Inner {
                 field(&rule, "bucket").clone(),
                 field(&rule, "minutes").clone(),
             );
-            if resetwatch::due(&rule, resetwatch::find(&rows, &family))? {
+            let row = resetwatch::find(&rows, &family);
+            if resetwatch::due(&rule, row)? {
                 handle
                     .change_rule(
                         field(&rule, "rule_id"),
@@ -519,8 +520,9 @@ impl Inner {
                 field(&rule, "bucket").clone(),
                 field(&rule, "minutes").clone(),
             );
+            let row = resetwatch::find(&rows, &family);
             if is_word(field(&rule, "state"), "ready")
-                || resetwatch::due(&rule, resetwatch::find(&rows, &family))?
+                || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, &now)?)
             {
                 let id = field(&rule, "rule_id");
                 let Value::Int(id) = id else {

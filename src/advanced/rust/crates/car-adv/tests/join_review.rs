@@ -519,3 +519,6 @@ mod legacy_picture;
 
 #[path = "join_review/overdue.rs"]
 mod overdue;
+
+#[path = "join_review/counted.rs"]
+mod counted;
