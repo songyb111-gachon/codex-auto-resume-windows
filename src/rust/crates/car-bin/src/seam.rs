@@ -1,5 +1,5 @@
 //! What the command line asks of the machine beyond car-control's Host, behind one trait, so that a test stands in
-//! for every answer and nothing here writes the registry, a shortcut or the real installation (brief rule 3).
+//! for every answer and nothing here writes the registry, a shortcut or the real installation.
 //!
 //! Two kinds of method:
 //!
@@ -183,7 +183,7 @@ pub trait Outside: Send + Sync {
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
         let _ = (app, thread_id, open_codex);
     }
-    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`: whether a window took it or was
+    /// `tray.open_dashboard(home, page)` and `tray.open_chat(home, thread)`: whether a window took it or was
     /// started, or what they raised (which ends the reference's command).
     fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         let _ = (home, page);
