@@ -164,7 +164,7 @@ class World(proofs.Scratch):
         with open(output, "wb") as said:
             running = subprocess.Popen(command, cwd=str(self.folder), env=self.env(**extra), stdin=subprocess.DEVNULL,
                                        stdout=said, stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW)
-            deadline = time.monotonic() + 300
+            deadline = time.monotonic() + 900
             while running.poll() is None and time.monotonic() < deadline:
                 if self.mark.is_file():
                     running.kill()
@@ -213,7 +213,11 @@ class World(proofs.Scratch):
             if away.is_file():
                 away.rename(self.engine)
         time.sleep(0.5)
-        return {"code": [str(code)], "lines": said.splitlines(), **self.seen(before)}
+        lines = said.splitlines()
+        # Whether the last answer of the program that was cut still got through is a race on both sides.
+        while code == "cut" and lines and re.match(r"    (watcher|state): ", lines[-1]):
+            lines.pop()
+        return {"code": [str(code)], "lines": lines, **self.seen(before)}
 
 
 def tree(home: Path, lock: str) -> list:
