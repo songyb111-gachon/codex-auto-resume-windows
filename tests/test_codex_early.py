@@ -213,6 +213,27 @@ class Packages(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     early.unpack(bad, digest, Path(tmp))
 
+    def test_the_program_is_found_in_each_folder_it_was_shipped_in(self):
+        vendor = "package/vendor/x86_64-pc-windows-msvc/"
+
+        def packed(*names):
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w:gz") as tar:
+                for name in names:
+                    info = tarfile.TarInfo(vendor + name)
+                    info.size = 2
+                    tar.addfile(info, io.BytesIO(b"MZ"))
+            blob = data.getvalue()
+            return blob, "sha512-" + base64.b64encode(hashlib.sha512(blob).digest()).decode()
+
+        beside = ["bin/codex-code-mode-host.exe", "codex-resources/codex-command-runner.exe", "codex-path/rg.exe"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for place in ["codex.exe", "codex/codex.exe", "bin/codex.exe"]:
+                with self.subTest(place):
+                    self.assertEqual(early.unpack(*packed(*beside, place), Path(tmp)).name, "codex.exe")
+            with self.assertRaisesRegex(ValueError, "no Windows executable"):
+                early.unpack(*packed(*beside, "codex-resources/codex.exe"), Path(tmp))
+
     def test_tags(self):
         index = {"dist-tags": {"latest": VERSION, "alpha": "2.0.0-alpha.9"},
                  "versions": {v: {} for v in [VERSION, "2.0.0-alpha.9", "2.0.0-alpha.10", "3.0.0-linux"]}}

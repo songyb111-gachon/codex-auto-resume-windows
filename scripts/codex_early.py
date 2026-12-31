@@ -232,7 +232,7 @@ def unpack(blob, integrity, folder):
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r|gz") as archive:
         for i, item in enumerate(archive):
             require(i < 500 and item.offset < 1024 * MIB)
-            if re.fullmatch(r"package/vendor/x86_64-pc-windows-msvc/(?:codex/)?codex\.exe", item.name):
+            if re.fullmatch(r"package/vendor/x86_64-pc-windows-msvc/(?:bin/|codex/)?codex\.exe", item.name):
                 require(item.isfile() and 0 < item.size <= 512 * MIB)
                 data = read_limit(archive.extractfile(item), item.size)
                 require(len(data) == item.size and data.startswith(b"MZ"))
