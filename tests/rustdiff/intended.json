@@ -917701,5 +917701,31 @@
    }
   },
   "summary": "A scheduled message keeps a note of the Codex home it was written for, so that it never goes out in another home; v0.6.26 keeps none. Every other row is equal, and older versions pass the note over."
+ },
+ {
+  "id": "mail-greeting-names-no-pc",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The mail greeting names no PC (main session, 2026-12-31)"
+  },
+  "family": "diffs_advcourier_mailtime",
+  "test": "CourierMailTimeDiff.test_the_greeting_names_no_pc",
+  "cases": {
+   "mailgreeting#c36585330180": {
+    "reference": {
+     "ok": [
+      "ehlo pc.example.test",
+      "ehlo pc.example.test"
+     ]
+    },
+    "rust": {
+     "ok": [
+      "ehlo [127.0.0.1]",
+      "ehlo [127.0.0.1]"
+     ]
+    }
+   }
+  },
+  "summary": "A notice sent by e-mail greets the mail server as [127.0.0.1] every time; v0.6.26 told it this PC's name."
  }
 ]

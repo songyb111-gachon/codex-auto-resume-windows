@@ -334,9 +334,6 @@ impl smtp::Wire for NoWire {
     ) -> Result<Box<dyn smtp::Stream>, smtp::Handshake> {
         unreachable!()
     }
-    fn local_hostname(&self) -> String {
-        unreachable!()
-    }
 }
 
 #[test]

@@ -7,15 +7,25 @@
 use super::*;
 use std::net::TcpListener;
 
+type Heard = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
 fn serve(slow: &'static str) -> u16 {
+    heard_on(slow).0
+}
+
+/// The server's port, and every EHLO and HELO line it was sent.
+fn heard_on(slow: &'static str) -> (u16, Heard) {
+    let heard = Heard::default();
+    let hearing = heard.clone();
     let server = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = server.local_addr().unwrap().port();
     std::thread::spawn(move || {
         for client in server.incoming().flatten() {
-            std::thread::spawn(move || answer(client, slow));
+            let hearing = hearing.clone();
+            std::thread::spawn(move || answer(client, slow, &hearing));
         }
     });
-    port
+    (port, heard)
 }
 
 fn trickle(client: &mut TcpStream, code: u32) {
@@ -31,7 +41,7 @@ fn trickle(client: &mut TcpStream, code: u32) {
     }
 }
 
-fn answer(mut client: TcpStream, slow: &str) {
+fn answer(mut client: TcpStream, slow: &str, heard: &std::sync::Mutex<Vec<String>>) {
     let mut reader = BufReader::new(client.try_clone().unwrap());
     let mut tls = false;
     if slow == "refuse" {
@@ -59,6 +69,12 @@ fn answer(mut client: TcpStream, slow: &str) {
             .to_ascii_uppercase();
         let said: &[u8] = match verb.as_str() {
             "EHLO" | "HELO" => {
+                let line = String::from_utf8_lossy(&line).trim().to_owned();
+                heard.lock().unwrap().push(line);
+                if slow == "helo" && verb == "EHLO" {
+                    let _ = client.write_all(b"502 not known\r\n");
+                    continue;
+                }
                 if tls && slow == "ehlo_after_tls" {
                     trickle(&mut client, 250);
                 }
@@ -114,7 +130,7 @@ fn mail_on(
     Duration,
 ) {
     let port = serve(slow);
-    let wire = TcpWire::new("pc.example.test".into(), Some(port), Duration::from_secs(1));
+    let wire = TcpWire::new(Some(port), Duration::from_secs(1));
     let started = Instant::now();
     let said = crate::courier::channels::mail(&settings(), "test", "words", &wire);
     (said, started.elapsed())
@@ -157,49 +173,25 @@ fn a_quit_that_never_ends_is_cut_at_the_time_in_all() {
     }
 }
 
-/// The wire's `local_hostname` asked, counted: car-adv's TcpWire under it.
-struct Named {
-    inner: TcpWire,
-    asked: std::sync::atomic::AtomicUsize,
-}
-
-impl Wire for Named {
-    fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>> {
-        self.inner.connect(host, port, timeout)
-    }
-    fn secure(&self, stream: Box<dyn Stream>, host: &str) -> Result<Box<dyn Stream>, Handshake> {
-        self.inner.secure(stream, host)
-    }
-    fn local_hostname(&self) -> String {
-        self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        self.inner.local_hostname()
-    }
-}
-
-fn named_on(slow: &'static str) -> (Result<&'static str, crate::courier::http::Failure>, usize) {
-    let port = serve(slow);
-    let wire = Named {
-        inner: TcpWire::new("pc.example.test".into(), Some(port), Duration::from_secs(1)),
-        asked: std::sync::atomic::AtomicUsize::new(0),
-    };
-    let said = crate::courier::channels::mail(&settings(), "test", "words", &wire);
-    (said, wire.asked.load(std::sync::atomic::Ordering::SeqCst))
-}
-
-/// smtplib names this PC (`socket.getfqdn()`, slow on some networks) only once `connect` has read a 220: a
-/// greeting that refuses asks no name (fails with the name read as the session is made, before the greeting).
+/// Every greeting that reaches the server, before TLS and after it, and HELO where EHLO is refused.
 #[test]
-fn the_name_is_asked_only_after_the_greeting() {
-    let (said, asked) = named_on("refuse");
-    assert_eq!(
-        said.err()
-            .and_then(|failure| failure.word().map(str::to_owned)),
-        Some("4xx".to_owned())
-    );
-    assert_eq!(asked, 0);
-    let (said, asked) = named_on("quit");
-    assert_eq!(said.ok(), Some("2xx"));
-    assert!(asked >= 1, "{asked}");
+fn the_server_is_told_no_name_of_this_pc() {
+    for slow in ["quit", "helo"] {
+        let (port, heard) = heard_on(slow);
+        let wire = TcpWire::new(Some(port), Duration::from_secs(1));
+        let _ = crate::courier::channels::mail(&settings(), "test", "words", &wire);
+        let heard = heard.lock().unwrap().clone();
+        let verbs = heard.iter().map(|line| line.split(' ').next().unwrap());
+        let expected = if slow == "helo" {
+            ["ehlo", "helo"]
+        } else {
+            ["ehlo", "ehlo"]
+        };
+        assert_eq!(verbs.collect::<Vec<_>>(), expected);
+        for line in heard {
+            assert_eq!(line.split_once(' ').unwrap().1, "[127.0.0.1]");
+        }
+    }
 }
 
 /// Five addresses that never answer, each waiting as long as it is let: all of them end at the time in all, and an
@@ -259,12 +251,11 @@ fn a_resolver_that_does_not_answer_is_left_at_the_time_in_all() {
 /// (it was a panic), and what follows is read.
 #[test]
 fn a_greeting_beyond_ascii_is_read_to_its_end() {
-    let mut data = b"ehlo example.test\r\n".to_vec(); // the command, written over this
+    let mut data = b"ehlo [127.0.0.1]\r\n".to_vec(); // the command, written over this
     data.extend_from_slice(b"250-mail.example.test\r\n250-X-A \xe9\r\n250-\xe9\xe9\xe9\r\n");
     data.extend_from_slice(b"250-AUTH=LOGIN\r\n250-auth PLAIN\r\n250 SIZE 1000\r\n");
     let mut session = Session {
         stream: BufReader::new(Box::new(std::io::Cursor::new(data))),
-        local_hostname: "example.test".into(),
         esmtp: None,
         helo_done: false,
         challenges: 0,

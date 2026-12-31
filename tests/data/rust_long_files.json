@@ -9,7 +9,7 @@
   "src/advanced/rust/crates/car-adv-control/src/report/flow.rs": 825,
   "src/advanced/rust/crates/car-adv-control/src/report/github.rs": 811,
   "src/advanced/rust/crates/car-adv-control/src/surfaces.rs": 1412,
-  "src/advanced/rust/crates/car-adv-courier/src/courier/channels/smtp.rs": 718,
+  "src/advanced/rust/crates/car-adv-courier/src/courier/channels/smtp.rs": 705,
   "src/advanced/rust/crates/car-adv-courier/src/courier/nameprep_gen.rs": 1845,
   "src/advanced/rust/crates/car-adv-courier/src/courier/telegram.rs": 703,
   "src/advanced/rust/crates/car-adv-machine/src/vocabulary_gen.rs": 960,
