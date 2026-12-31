@@ -116,7 +116,7 @@ GREEN = {
     "test_advanced_start_with_codex.py": "proxy3 (an asked world: the test's pwsh; the route of the reference's class; a patched hook raising, hooked.rs; `_acted`)",
     "test_advanced_credits.py": "proxy3 (codex.credits: parse, details_listed, outcome, full - advserve op credits.*)",
     "test_advanced_examples.py": "proxy3 (statement.Catalogs forwarded: advserve op statement.*)",
-    "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
+    "test_advanced_word_keys.py": "proxy3 (this tree's catalogs and images' two constants, read as data: NO_CODE)",
     "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
     # Module functions forwarded through advserve's `p4b` (ops_proxy4b.rs,
@@ -536,6 +536,7 @@ NO_CODE = {
     "test_advanced_statement_programs.py": "statement.DIRECTORY's files, read as data",
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
     "test_advanced_second_round_words.py": "the C# page's source and every catalog's words, read as data (proxy4b)",
+    "test_advanced_word_keys.py": "the window's sources against this tree's catalogs, read as data",
     "test_advanced_rule_copies.py": "engine.anchor's two constants against the C# window's copy, read as text",
     # The C# page's files that ask no bridge of this edition (the window's sources, its own probes and stand-ins)
     "test_advanced_busy_light.py": "the window's AdvancedCall against busycase's stand-in core; no reply of this edition",
