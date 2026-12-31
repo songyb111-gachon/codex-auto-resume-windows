@@ -452,7 +452,7 @@ impl Inner {
                 field(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
-            if resetwatch::early(row, &Value::from(now))? {
+            if resetwatch::early(row, now) {
                 continue;
             }
             if resetwatch::due(&rule, row)? {
@@ -493,10 +493,10 @@ impl Inner {
         let Some(handle) = self.resets() else {
             return Ok(Said::Value(Value::Array(Vec::new())));
         };
-        let now = Value::from(handle.now());
+        let now = handle.now();
         let mut rows: Vec<(Family, Row)> = Vec::new();
         for (family, row) in handle.windows().map_err(failed)? {
-            rows.push((family, resetwatch::by_time(&row, &now)?.0));
+            rows.push((family, resetwatch::by_time(&row, &now.into())?.0));
         }
         let mut found = Vec::new();
         for rule in handle
@@ -517,11 +517,11 @@ impl Inner {
                 field(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
-            if resetwatch::early(row, &now)? {
+            if resetwatch::early(row, now) {
                 continue;
             }
             if is_word(field(&rule, "state"), "ready")
-                || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, &now)?)
+                || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, now))
             {
                 let id = field(&rule, "rule_id");
                 let Value::Int(id) = id else {

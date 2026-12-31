@@ -70,7 +70,7 @@ control control::analytics::rules codex::home codex::tokens proof
 control control::autoswitch codex::account codex::authfile codex::live_profiles codex::swap profiles state state::seam::accounts state::session vocabulary
 control control::autoswitch::choice codex::authfile codex::swap profiles
 control control::autoswitch::commands codex::swap
-control control::chat codex::conversation codex::home codex::turns state state::py vocabulary
+control control::chat codex::conversation codex::home codex::turns state state::py state::sql vocabulary
 control control::codexstart
 control control::context arming courier::main registry state state::sql vocabulary
 control control::conversations codex::home codex::threads codex::turns state vocabulary
@@ -89,6 +89,7 @@ control control::powertasks::list
 control control::prompts images proof state state::prompts state::py state::sql vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state::py state::sql vocabulary
 control control::resets codex::home state state::calls state::resets state::schema state::sql vocabulary
+control control::resets::counts
 control control::sendnow state::freshness vocabulary
 control control::steer codex::home codex::turns state vocabulary
 courier courier
@@ -132,7 +133,7 @@ engine engine::autoswitch codex::account codex::authfile codex::inuse codex::liv
 engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
-engine engine::chat control::chat control::meter state::sql vocabulary
+engine engine::chat codex::home control::chat control::meter state state::scoped state::sql vocabulary
 engine engine::compact codex::headless surfaces
 engine engine::continued
 engine engine::credits codex::credits codex::session control::resets proof vocabulary
@@ -165,12 +166,14 @@ engine engine::opentarget state::scoped state::sql vocabulary
 engine engine::parallel proof state::sql vocabulary
 engine engine::powertasks codex::home codex::turns control::powertasks control::powertasks::list state::sql
 engine engine::promptqueue codex::home control::prompts control::resets images proof state::errors state::prompts state::scoped state::sql vocabulary
+engine engine::promptqueue::late state::prompts state::sql vocabulary
 engine engine::promptqueue::ntc_tests proof state::sql
 engine engine::push control::courier courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
 engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
 engine engine::resetmessage codex::credits codex::session control::resets
-engine engine::resetwatch codex::credits state state::py state::scoped state::session
+engine engine::resetwatch codex::credits state state::py state::resets state::scoped state::session
 engine engine::resetwatch::choices
+engine engine::resetwatch::gaps
 engine engine::resetwatch::last state::resets
 engine engine::retries codex::account codex::headless vocabulary
 engine engine::sessions
@@ -186,7 +189,9 @@ engine engine::usage codex::credits codex::inuse codex::kept codex::live_profile
 engine engine::usage::choices control::meter vocabulary
 engine engine::usage::reader codex::turns
 engine engine::usage::restart
+engine engine::usage::still
 engine engine::usagestop codex::ipc control::meter
+engine engine::usagestop::counts
 engine engine::usagestop::notices control::meter state::session
 engine engine::usagestop::owed state::session
 engine engine::usagestop::start codex::ipc
@@ -271,7 +276,9 @@ engine runtime::faults seam state vocabulary
 engine runtime::lists vocabulary
 engine runtime::measurement measure vocabulary
 engine runtime::moved codex::headless control::resets proof state state::sql vocabulary
-engine runtime::records arming codex::home registry state state::prompts state::resets state::sql vocabulary
+engine runtime::records arming codex::home kept registry state state::prompts state::resets state::sql vocabulary
+engine runtime::records::homes state state::sql
+engine runtime::records::off state vocabulary
 engine runtime::start registry vocabulary
 engine runtime::tick raised vocabulary
 engine runtime::values
@@ -295,6 +302,7 @@ store state::continuations::pending vocabulary
 store state::errors
 store state::fleet vocabulary
 store state::freshness vocabulary
+store state::homes
 store state::journal vocabulary
 store state::launch_tests
 store state::marks vocabulary

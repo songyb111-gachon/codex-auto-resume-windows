@@ -51,7 +51,7 @@ fn started(name: &str, meanwhile: impl FnOnce(&Case, &Arc<Shared>) -> Meanwhile)
             .unwrap();
         shared.merge(&turns("interrupted"));
         *common::lock(&made.clock) = 1800003700.0;
-        let mut slow = stop(made, shared);
+        let slow = stop(made, shared);
         slow.with(|inner| {
             let act = Mutex::new(Some(meanwhile(made, shared)));
             inner.core.world.ipc = Arc::new(Slow(inner.core.world.ipc.clone(), act));

@@ -27,6 +27,7 @@ use super::usage::{
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::ipc::Gate;
 use crate::control::meter::WRAP_UP;
+use crate::runtime::AsText;
 
 mod counts;
 mod notices;
@@ -634,7 +635,7 @@ impl StopInner {
                 car_machine::pytext::py_str(words)
             ));
             let ipc = self.world().ipc.clone();
-            let mark = |at: Option<f64>, seen: &Value| {
+            let mark = |at: Option<f64>, seen: Option<f64>| {
                 bound.call(|scoped| {
                     scoped.handle().continuations_writing()?;
                     scoped.state.launch_continuation(
@@ -645,8 +646,7 @@ impl StopInner {
                     )
                 })
             };
-            let ours = Value::Float(now);
-            let write = || matches!(mark(Some(now), &doubted), Ok(true));
+            let write = || matches!(mark(Some(now), super::usage::number(&doubted)), Ok(true));
             let still = || self.still_ended(&home, &row);
             let word = match guarded(guards, |permitted| {
                 let mut gate = Launch {
@@ -665,11 +665,11 @@ impl StopInner {
                 continue;
             }
             if REFUSED_STARTS.contains(&word.as_str()) {
-                let _ = mark(None, &ours);
+                let _ = mark(None, Some(now));
             }
             if word == UNCONFIRMED {
                 let again = self.backoff_after(&record, failures, now);
-                let _ = mark(Some(again - BACKOFF_SECONDS), &ours); // the same wait for a watcher started anew
+                let _ = mark(Some(again - BACKOFF_SECONDS), Some(now)); // the same wait for a watcher started anew
                 continue;
             }
             if word == STARTED {
@@ -688,8 +688,8 @@ impl StopInner {
     /// Whether the turn continuation `row` follows is still the conversation's last and has ended: asked right before
     /// the one request, for the app is found and answers in its own time. A read that fails is no yes.
     fn still_ended(&self, home: &str, row: &Row) -> bool {
-        let thread = car_machine::pytext::py_str(cell(row, "thread_id"));
-        matches!(self.world().codex.latest(home, &thread), Ok(Some(latest))
+        let thread = cell(row, "thread_id").as_text().unwrap_or_default();
+        matches!(self.world().codex.latest(home, thread), Ok(Some(latest))
             if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str()))
     }
 

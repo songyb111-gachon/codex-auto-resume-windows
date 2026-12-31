@@ -414,7 +414,7 @@ impl PromptQueue {
                 && scoped.failed(&word(Measurement::Mimg.as_str()))
         };
         if state_in(row, &[PromptState::Ready]) {
-            if late::early(row, now)? {
+            if late::early(row, now) {
                 return Ok(None);
             }
             if !matches!(sql::get(row, "due_at"), Value::Null)
@@ -475,7 +475,7 @@ impl PromptQueue {
                 None => return Ok(None),
             }
         }
-        if late::a_day_late(row, queue, &due, now)? {
+        if late::a_day_late(row, queue, number(&due)?, now)? {
             return self.expired(scoped, row, now, Some((&due, used)));
         }
         let key = word(&scoped.state.tokens.hex(32));
@@ -703,7 +703,7 @@ impl Code for PromptQueue {
                     found => number(found).map_err(|()| Raised::new("TypeError"))?,
                 };
                 if now >= due
-                    && late::a_day_late(row, queue, &late::last(row, now), now) != Ok(true)
+                    && late::a_day_late(row, queue, late::last(row, due, now), now) != Ok(true)
                     && !self.holds_for_turn(row)
                 {
                     found.push(word(&format!(

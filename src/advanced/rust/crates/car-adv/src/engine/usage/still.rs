@@ -42,26 +42,22 @@ impl UsageWrapUp {
     }
 
     /// Of those, the ones still in the very window they were made for, by a reading that would make them now: the rest
-    /// ends, or waits for a reading. An `Err`: nothing is known now.
-    pub(super) fn in_their_window(
-        &self,
-        bound: &Bound,
-        waiting: Vec<Row>,
-    ) -> Result<Vec<Row>, Raised> {
-        let options = bound.call(|scoped| scoped.options())?;
+    /// ends, or waits for a reading. None: nothing is known now.
+    pub(super) fn in_their_window(&self, bound: &Bound, waiting: Vec<Row>) -> Option<Vec<Row>> {
+        let options = bound.call(|scoped| scoped.options()).ok()?;
         let wrap = Wrap::read(&options);
         let on = acting(&options);
-        let rows = bound.call(meter_rows)?;
-        let read = of_account(&self.world, &rows, &self.paths, Some(bound))?;
+        let rows = bound.call(meter_rows).ok()?;
+        let read = of_account(&self.world, &rows, &self.paths, Some(bound)).ok()?;
         let mut kept = Vec::new();
         for row in waiting {
-            match window_now(&row, &read, &wrap, &on, bound.now())? {
+            match window_now(&row, &read, &wrap, &on, bound.now()) {
                 Now::Due => kept.push(row),
                 Now::Unknown => {}
                 Now::Over => end(bound, &row),
             }
         }
-        Ok(kept)
+        Some(kept)
     }
 }
 
@@ -75,37 +71,36 @@ fn end(bound: &Bound, row: &Row) {
     });
 }
 
-fn window_now(
-    row: &Row,
-    read: &[Row],
-    wrap: &Wrap<'_>,
-    on: &[i64],
-    now: f64,
-) -> Result<Now, Raised> {
+fn window_now(row: &Row, read: &[Row], wrap: &Wrap<'_>, on: &[i64], now: f64) -> Now {
     let mut over = false;
     for window in read {
         let minutes = cell(window, "minutes");
-        if !eq(minutes, cell(row, "chain")) || now - num(cell(window, "read_at"))? > FRESH {
+        let lately = number(cell(window, "read_at")).is_some_and(|at| now - at <= FRESH);
+        if !lately || !eq(minutes, cell(row, "chain")) {
             continue;
         }
-        let made = made_for(cell(row, "thread_id"), window);
-        if eq(&made, cell(row, "answer_id")) {
-            let due =
-                acts_on(on, minutes) && reached(window, wrap.thresholds.threshold(minutes), now)?;
-            return Ok(if due { Now::Due } else { Now::Unknown });
+        if is_word(
+            cell(row, "answer_id"),
+            &made_for(cell(row, "thread_id"), window),
+        ) {
+            let reached = reached(window, wrap.thresholds.threshold(minutes), now);
+            return match acts_on(on, minutes) && reached.unwrap_or(false) {
+                true => Now::Due,
+                false => Now::Unknown,
+            };
         }
         over = true;
     }
-    Ok(if over { Now::Over } else { Now::Unknown })
+    if over { Now::Over } else { Now::Unknown }
 }
 
 /// The one wrap-up a conversation gets in a window.
-pub(super) fn made_for(thread: &Value, window: &Row) -> Value {
-    Value::from(answer_key(&[
-        Value::from(WRAP_UP),
+pub(super) fn made_for(thread: &Value, window: &Row) -> String {
+    answer_key(&[
+        WRAP_UP.into(),
         thread.clone(),
         cell(window, "bucket").clone(),
         cell(window, "minutes").clone(),
         cell(window, "reset_at").clone(),
-    ]))
+    ])
 }

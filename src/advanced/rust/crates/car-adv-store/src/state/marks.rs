@@ -112,7 +112,7 @@ impl AdvancedState {
         answer_id: &Value,
         capability: &Value,
         at: Option<f64>,
-        seen: &Value,
+        seen: Option<f64>,
     ) -> Result<bool> {
         py::key(answer_id, "answer id")?;
         self.transaction(false, |connection| match connection {
@@ -125,7 +125,7 @@ impl AdvancedState {
                     at.map_or(Value::Null, Value::Float),
                     answer_id.clone(),
                     capability_of(capability)?,
-                    seen.clone(),
+                    car_store::value::float_or_null(seen),
                 ],
             )? == 1),
         })

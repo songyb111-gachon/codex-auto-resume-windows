@@ -133,7 +133,7 @@ fn one_found_to_have_gone_is_counted_as_one() {
             .unwrap();
         assert!(add(state, &key, "keep_going", ContinuationKind::KeepGoing));
         state
-            .launch_continuation(&key, &"keep_going".into(), Some(NOW as f64), &Value::Null)
+            .launch_continuation(&key, &"keep_going".into(), Some(NOW as f64), None)
             .unwrap();
         // The turn it started has ended well, and the next one was decided on before this one was looked for.
         assert!(add(state, &next, "keep_going", ContinuationKind::KeepGoing));

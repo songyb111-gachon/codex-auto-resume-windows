@@ -258,8 +258,8 @@ pub fn view(runtime: &dyn Context) -> Value {
         let spends = state(runtime, "credit_spends")?.credit_spends(&NULL)?;
         let generation = generation(runtime)?;
         let others = match codex_home(runtime) {
-            Ok(home) => state(runtime, "reset_rules")?.elsewhere(MESSAGE, &home)?,
-            Err(_) => Vec::new(),
+            Ok(home) => runtime.state().elsewhere(MESSAGE, &home)?,
+            Err(_) => Default::default(),
         };
         Ok((rules, windows, reading, spends, generation, others))
     };
@@ -302,7 +302,7 @@ pub fn view(runtime: &dyn Context) -> Value {
             row.map_or(Value::Null, |row| get(row, "open_reset_at")),
         );
         item.insert(Str::new("words"), get(rule, "words"));
-        if pending && others.contains(&get(rule, "rule_id")) {
+        if pending && others.has(rule) {
             item.insert(Str::new("gate_reason"), text("other_home"));
             item.insert(Str::new("reason_key"), text("homes.state.other_home"));
         }

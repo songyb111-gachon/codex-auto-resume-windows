@@ -143,7 +143,7 @@ pub fn advance(
     early: bool,
 ) -> Result<(Row, Vec<&'static str>), Raised> {
     let mut events = Vec::new();
-    if gaps::gap(row, now)? {
+    if gaps::gap(row, num(now)?) {
         events.push("gap");
     }
     let (mut row, reset) = by_time(row, now)?;
@@ -566,12 +566,13 @@ impl Watch<'_> {
             .resets
             .reset_rules(None, &Value::Bool(true))
             .map_err(Failed::raised)?;
-        let now = Value::from(self.resets.now());
+        let now = self.resets.now();
         let mut rows = Vec::new();
         for (family, row) in self.rows(&rules)? {
-            let after = by_time(&row, &now)?.0;
-            if gaps::gap(&row, &now)? {
-                self.unseen(&rules, &family, &after)?;
+            let after = by_time(&row, &now.into())?.0;
+            if gaps::gap(&row, now) {
+                self.unseen(&rules, &family, &after)
+                    .map_err(Failed::raised)?;
             }
             rows.push((family, after));
         }

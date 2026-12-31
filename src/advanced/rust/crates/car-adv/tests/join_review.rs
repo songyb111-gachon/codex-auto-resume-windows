@@ -316,6 +316,7 @@ fn a_choice_over_an_older_state_is_said_as_that() {
                 &text(&"a".repeat(64)),
                 &Value::Null,
                 &Value::from(-1),
+                None,
             )
             .unwrap_err();
         assert_eq!(unwritten(&add).as_str(), "stale_generation");

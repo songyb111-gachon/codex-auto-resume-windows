@@ -12,12 +12,29 @@ use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
 use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
+use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
 use car_machine::lax::FaultKind;
 
 mod homes;
 mod off;
+
+/// What the looks at the records keep between them: how many looks there were, and which records handed to core are
+/// the chat's.
+pub(super) struct Handed {
+    turn: Kept<usize>,
+    chats: Kept<BTreeSet<String>>,
+}
+
+impl Default for Handed {
+    fn default() -> Handed {
+        Handed {
+            turn: Kept::new(0),
+            chats: Kept::new(BTreeSet::new()),
+        }
+    }
+}
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
 /// `records`, as the reference's `except StateError` lets it.
@@ -71,11 +88,10 @@ impl Runtime {
                     .clone()
             };
             let rules = read("messages_in_flight", &|| self.state.messages_in_flight())?;
-            let mut rules = self.at_home(MESSAGE, "rule_id", rules, current(), &mut over)?;
+            let mut rules = self.at_home(MESSAGE, rules, current(), &mut over)?;
             let at_launch = |rule: &crate::state::sql::Row| {
-                let none = |name: &str| matches!(crate::state::sql::get(rule, name), Value::Null);
-                (none("sent_at") && !none("launching_at"))
-                    .then(|| crate::state::sql::get(rule, "launching_at").clone())
+                let at = |name: &str| number(crate::state::sql::get(rule, name));
+                at("launching_at").filter(|_| at("sent_at").is_none())
             };
             if rules.iter().any(|rule| at_launch(rule).is_some()) {
                 // Also with reset messages off: from its launch on, one a watcher that ended left there is watched.
@@ -83,7 +99,7 @@ impl Runtime {
             }
             for rule in &mut rules {
                 if let Some(launched) = at_launch(rule) {
-                    rule.insert("sent_at".into(), launched);
+                    rule.insert("sent_at".into(), launched.into());
                 }
             }
             for rule in rules {
@@ -121,13 +137,11 @@ impl Runtime {
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
             let chats = read("chats_in_flight", &|| self.state.chats_in_flight())?;
-            self.chats.borrow_mut().clear();
-            self.chats_handed(
-                chats
-                    .iter()
-                    .map(|row| crate::state::sql::get(row, "record_id")),
-            );
-            for row in self.at_home(CHAT, "chat_id", chats, current(), &mut over)? {
+            *self.records.chats.borrow_mut() = chats
+                .iter()
+                .map(|row| key_value(crate::state::sql::get(row, "record_id")))
+                .collect();
+            for row in self.at_home(CHAT, chats, current(), &mut over)? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
                     .state
@@ -157,7 +171,7 @@ impl Runtime {
             self.follow_move(&row, "unproven")?;
         }
         for record in over {
-            self.record_moved(&record, "unproven")?;
+            self.record_moved(&record.into(), "unproven")?;
         }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core
@@ -173,11 +187,12 @@ impl Runtime {
                 .partial_cmp(&sent_at(b))
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
+        let turn = self.records.turn.get();
         if flying.len() > RECORDS_LIMIT {
-            let start = (self.records_turn.get() * RECORDS_LIMIT) % flying.len();
+            let start = (turn * RECORDS_LIMIT) % flying.len();
             flying.rotate_left(start);
         }
-        self.records_turn.set(self.records_turn.get() + 1);
+        self.records.turn.set(turn + 1);
         if view.watch_only() || owing {
             flying.truncate(RECORDS_LIMIT);
             return Ok(RecordCandidates::new(flying));
@@ -207,14 +222,15 @@ impl Runtime {
             };
             if definition.id == CHAT {
                 let ids = found.iter().flatten();
-                self.chats_handed(ids.map(|record| field(record, "record_id")));
+                let ids = ids.map(|record| key_value(field(record, "record_id")));
+                self.records.chats.borrow_mut().extend(ids);
             }
             due.extend(found);
         }
         // More than core takes: each answer from one place on every look, so none waits behind others that cannot go.
         if flying.len() + due.iter().map(Vec::len).sum::<usize>() > RECORDS_LIMIT {
             for answer in due.iter_mut().filter(|answer| !answer.is_empty()) {
-                let start = self.records_turn.get() % answer.len();
+                let start = (turn + 1) % answer.len();
                 answer.rotate_left(start);
             }
         }
@@ -269,11 +285,6 @@ impl Runtime {
                 )
             })
         })
-    }
-
-    /// The records with these ids are the chat's.
-    fn chats_handed<'a>(&self, ids: impl Iterator<Item = &'a Value>) {
-        self.chats.borrow_mut().extend(ids.map(key_value));
     }
 
     /// `_watched_records(definition, view)`: P2 for a watched capability - each row it would hand core now, as its
@@ -349,7 +360,7 @@ impl Runtime {
             // would seem somebody else's, and be over while Codex still holds it.
             let id = field(record.as_value(), "record_id");
             let owned = definition.is_some()
-                && (self.chats.borrow().contains(&key_value(id))
+                && (self.records.chats.borrow().contains(&key_value(id))
                     || matches!(caught(self.state.chat_by_record(id)), Ok(Some(Some(_)))));
             if let (true, Some(definition)) = (owned, definition) {
                 return Ok(self.call(definition, |code| hook(code, point, &[record.as_value()]))?);

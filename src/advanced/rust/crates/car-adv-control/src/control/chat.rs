@@ -99,8 +99,8 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
 
 /// Takes from `rows` what was written for this conversation id in another Codex home: it is no word of this one's.
 fn elsewhere(runtime: &dyn Context, home: &str, rows: &mut Vec<Row>) -> Result<()> {
-    let others = state(runtime, "chats")?.elsewhere(CAPABILITY, home)?;
-    rows.retain(|row| !others.contains(&get(row, "chat_id")));
+    let others = runtime.state().elsewhere(CAPABILITY, home)?;
+    rows.retain(|row| !others.has(row));
     Ok(())
 }
 
@@ -167,7 +167,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     }
     let wrote = (|| -> Result<i64> {
         let record = text(&runtime.state().tokens.hex(32));
-        super::resets::state(runtime, "add_chat")?.add_chat_at(
+        super::resets::state(runtime, "add_chat")?.add_current_chat(
             &thread,
             &words,
             &record,

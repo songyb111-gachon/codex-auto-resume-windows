@@ -1179,7 +1179,7 @@ impl UsageWrapUp {
             }
             let thread_value = Value::from(thread.as_str());
             for (row, words) in &worded {
-                let key = still::made_for(&thread_value, row);
+                let key = still::made_for(&thread_value, row).into();
                 if bound
                     .call(|scoped| scoped.handle().continuation(&key))?
                     .is_some()
