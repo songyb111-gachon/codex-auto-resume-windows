@@ -689,11 +689,10 @@ pub fn view_model(
     let observe = !matches!(status, Value::Null)
         && matches!(pyval::get(status, "observe_only")?, Value::Bool(true))
         && !pyval::truthy(&paused);
-    let reading = newest_reading(status)?;
+    let reading = super::words::current_resets(newest_reading(status)?, now);
     let say_line = |key: &str, fields: &[(&str, String)]| say(strings, key, fields);
-    let clock = ctx.clock;
     let local = |at: f64| {
-        clock
+        ctx.clock
             .localtime(at)
             .map(|tm| (tm.year, tm.mon, tm.mday, tm.hour, tm.min))
             .unwrap_or((1970, 1, 1, 0, 0))

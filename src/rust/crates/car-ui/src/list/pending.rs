@@ -14,16 +14,23 @@ pub enum Context {
 }
 impl List {
     pub fn secondary_down(&mut self, at: Where<'_>, p: Point) -> Option<Event> {
-        let i = self.view(at).hit(self, p).0?;
-        self.choose(at, i)
+        let hit = self.view(at).hit(self, p).0;
+        self.secondary = Some(hit.map(|i| self.rows[i].key.clone()));
+        self.choose(at, hit?)
     }
     pub fn context(&mut self, at: Where<'_>, command: Context) -> Option<Event> {
+        let pressed = self.secondary.take();
         self.menu = None;
         if self.wait.waiting() || !self.touch.is_ready() {
             return None;
         }
         let i = match command {
             Context::Menu | Context::ShiftF10 => self.selected?,
+            Context::Right(_) if pressed.is_some() => {
+                let i = *self.index.get(&pressed??)?;
+                self.choose(at, i);
+                i
+            }
             Context::Double(p) | Context::Right(p) => {
                 let v = self.view(at);
                 let i = v.hit(self, p).0?;

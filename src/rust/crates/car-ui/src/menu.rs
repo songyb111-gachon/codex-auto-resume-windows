@@ -338,6 +338,7 @@ impl Menu {
             [] => Reply::Pass,
             [only] => self.choose(clock, *only),
             _ => {
+                self.hover = None;
                 self.current = Some(
                     hits.iter()
                         .copied()

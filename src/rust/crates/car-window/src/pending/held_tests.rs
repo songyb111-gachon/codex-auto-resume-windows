@@ -112,3 +112,6 @@ fn the_checks_are_turned_down_inside_their_card_to_the_last_and_no_further() {
         assert_eq!(turned(0).0, 0);
     })
 }
+
+#[path = "held_tests/usage.rs"]
+mod usage;
