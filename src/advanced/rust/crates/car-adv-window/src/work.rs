@@ -78,15 +78,14 @@ impl Draft {
         }
         // PickDraft selects the first offered choice if there is no draft.
         let mut away = self.away.borrow_mut();
-        if let Some(kept) = away.get(k) {
-            chosen.clone_from(&kept.0)
+        let kept = away.remove(k);
+        if let Some((id, _)) = &kept {
+            chosen.clone_from(id)
         }
         let found = opts.iter().find(|p| p.0 == chosen);
         let gone = found.is_none() && !chosen.is_empty() && k.ends_with(".conversation");
-        if !gone {
-            away.remove(k);
-        } else if !away.contains_key(k) {
-            away.insert(k, (chosen, self.label(k)));
+        if gone {
+            away.insert(k, kept.unwrap_or_else(|| (chosen, self.label(k))));
         }
         let selected = found
             .or_else(|| opts.first().filter(|_| !gone))

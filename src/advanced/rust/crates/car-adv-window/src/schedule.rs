@@ -71,7 +71,7 @@ pub struct Bar {
     attempt: u64,
     deadline: f64,
     /// The messages the open question is about, and the recoveries.
-    clear: Option<(Map, Vec<Value>)>,
+    clear: Option<(Map, Vec<String>)>,
 }
 impl Bar {
     pub fn new(pending: bool) -> Self {
@@ -203,16 +203,15 @@ impl Bar {
             return;
         }
         // The number said is the number hidden: these alone, whatever else has ended by the time of the answer.
-        let recoveries: Vec<Value> = match d.snapshot.as_ref().map(|s| &s.history) {
+        let recoveries: Vec<String> = match d.snapshot.as_ref().map(|s| &s.history) {
             Some(Part::Got(rows)) => rows
                 .iter()
                 .map(|r| r.record().to_row())
                 .filter(|m| {
                     !yes(m, "demo") && get(m, "row_kind").is_empty() && number(m, "outcome_at") > 0.
                 })
-                .map(|m| get(m, "interruption_id"))
+                .map(|m| get(m, "interruption_id").to_owned())
                 .filter(|id| !id.is_empty())
-                .map(Value::from)
                 .collect(),
             _ => vec![],
         };
@@ -625,7 +624,8 @@ impl Page for Bar {
                 if !d.busy.waiting() && matches!(r, ResultOf::Dialog(Outcome::Accept, _)) {
                     let hide = self.clear.as_mut().map(|p| std::mem::take(&mut p.1));
                     if let Some(ids) = hide.filter(|ids| !ids.is_empty()) {
-                        let args = fields([("recoveries", Value::Array(ids))]);
+                        let ids: Vec<_> = ids.into_iter().map(Into::into).collect();
+                        let args = fields([("recoveries", ids.into())]);
                         out.push(call("clear-history", args, true))
                     } else {
                         self.clear_messages(out)

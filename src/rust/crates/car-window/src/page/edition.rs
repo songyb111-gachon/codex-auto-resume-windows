@@ -393,8 +393,9 @@ impl Book {
         };
         let refused = match &a {
             // The edition says no within an answer that arrived.
-            Ok(Reply::Ok(m)) => crate::display::object(m, "result")
-                .is_some_and(|r| r.get("done") == Some(&Value::Bool(false))),
+            Ok(Reply::Ok(m)) => crate::display::object(m, "result").is_some_and(|r| {
+                crate::display::text(r, "refusal").is_some() && !crate::display::yes(r, "done")
+            }),
             _ => true,
         };
         if p.stopping && refused {

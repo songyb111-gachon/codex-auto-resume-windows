@@ -46,16 +46,16 @@ impl Order {
         r
     }
     /// What an answer is to, and the number of its question.
-    pub fn answered(&self, r: Read) -> (Read, u64) {
+    pub fn answered(&mut self, r: Read) -> (Read, u64) {
         match r {
             Read::PluginAt(n) => (Read::Plugin, n),
             Read::AccessAt(n) => (Read::Access, n),
             Read::HostAt(n) => (Read::Host, n),
-            _ => (r, self.first.get(&r).copied().unwrap_or_default()),
+            _ => (r, *self.first.entry(r).or_default()),
         }
     }
-    pub fn old(&self, r: Read, number: u64) -> bool {
-        self.shown.get(&r).is_some_and(|shown| number < *shown)
+    pub fn old(&mut self, r: Read, number: u64) -> bool {
+        number < *self.shown.entry(r).or_default()
     }
     pub fn show(&mut self, r: Read, number: u64) {
         if number > 0 {

@@ -88,7 +88,7 @@ fn words_not_sent_yet_are_unsent_and_no_open_question() {
     assert!(set(&mut f, "message.words", "words") && !f.dirty());
     assert!(!set(&mut f, "message.words", " "));
     f.c.cards.insert(
-        "advanced-wordings".into(),
+        "advanced-wordings",
         map(r#"{"wordings":{"wrap_custom_weekly":"a\nb"}}"#),
     );
     assert!(!set(&mut f, "wrap_custom_weekly", "a\r\nb"), "as saved");

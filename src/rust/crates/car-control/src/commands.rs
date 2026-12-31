@@ -4,14 +4,38 @@
 //! Machine actions go through [Host](crate::host::Host).
 
 use car_machine::json::{Map, Str, Value};
+use car_store::actions::Question;
+use car_store::value::{get as field, number};
 
 use crate::bridge::{Command, GENERIC_ERROR, Given, Reply, flag, given, statistics_days};
-use crate::error::{ControlError, Failure, Res};
+use crate::error::{ControlError, Failure, Res, interruption_id};
 use crate::layer::Control;
 
-fn field<'a>(payload: &'a Map, name: &str) -> &'a Value {
-    static NULL: Value = Value::Null;
-    payload.get(name).unwrap_or(&NULL)
+/// The Dashboard says what its question was about: `recoveries`, or `through`, when it was put. Without either, all.
+fn asked(payload: &Map) -> Res<Question> {
+    let invalid = |what| {
+        let why = format!("clear-history: invalid {what}");
+        Err(Failure::Control(ControlError::plain(why)))
+    };
+    let recoveries = match given(payload, "recoveries") {
+        Given::Absent => None,
+        Given::Is(Value::Array(ids)) => {
+            let ids = ids
+                .iter()
+                .map(|id| Ok(interruption_id(id)?.as_str().to_owned()));
+            Some(ids.collect::<Res<Vec<_>>>()?)
+        }
+        _ => return invalid("recoveries"),
+    };
+    let through = match given(payload, "through") {
+        Given::Absent => None,
+        Given::Is(at) if number(at).is_some_and(f64::is_finite) => number(at),
+        _ => return invalid("through"),
+    };
+    Ok(Question {
+        recoveries,
+        through,
+    })
 }
 
 pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
@@ -140,7 +164,9 @@ pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
         Command::StartWatcher => Reply::named("result", control.start_watcher()?),
         // It asks; it never kills, and it reports what the single-instance mutex said.
         Command::StopWatcher => Reply::named("result", control.stop_watcher()?),
-        Command::ClearHistory => Reply::named("result", control.clear_asked(payload, "gui")?),
+        Command::ClearHistory => {
+            Reply::named("result", control.clear_history(&asked(payload)?, "gui")?)
+        }
         Command::CancelAll => Reply::named("result", control.cancel_all_pending("gui")?),
         Command::Rescan => Reply::named("result", control.rescan("gui", true)?),
         Command::Demo => Reply::named("result", control.show_demo()?),

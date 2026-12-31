@@ -16,13 +16,12 @@ use car_machine::pyval;
 use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 use car_policy::classify::{gates, power, quiet};
 use car_store::Store;
+use car_store::actions::Question;
 use car_store::errors::Error as StoreError;
 use car_store::schedule::USAGE_BY_RETRY;
 use car_store::value::{get, number};
 
-use crate::error::{
-    Asked, ControlError, Failure, Refused, Res, interruption_id, refuse, thread_id,
-};
+use crate::error::{Asked, Failure, Refused, Res, interruption_id, refuse, thread_id};
 use crate::host::Event;
 use crate::layer::{Control, State, from_store};
 use crate::records::{home_text, id_text, in_state, thread_text};
@@ -614,40 +613,10 @@ impl Control {
     }
 
     /// Finished recoveries hidden from History; nothing deleted.
-    pub fn clear_history(&self, actor: &str) -> Res<Value> {
-        self.clear_asked(&Map::new(), actor)
-    }
-
-    /// The Dashboard says what its question was about: `recoveries`, or `through`, when it was put. Without either, all.
-    pub(crate) fn clear_asked(&self, asked: &Map, actor: &str) -> Res<Value> {
-        let invalid = |what| {
-            Failure::Control(ControlError::plain(format!(
-                "clear-history: invalid {what}"
-            )))
-        };
-        let recoveries = match asked.get("recoveries") {
-            None => None,
-            Some(Value::Array(ids)) => Some(
-                ids.iter()
-                    .map(|id| Ok(interruption_id(id)?.as_str().to_owned()))
-                    .collect::<Res<Vec<_>>>()?,
-            ),
-            Some(_) => return Err(invalid("recoveries")),
-        };
-        let through = match asked.get("through") {
-            None => None,
-            Some(at) => match number(at).filter(|at| at.is_finite()) {
-                Some(at) => Some(at),
-                None => return Err(invalid("through")),
-            },
-        };
-        let question = car_store::actions::Question {
-            recoveries,
-            through,
-        };
+    pub fn clear_history(&self, asked: &Question, actor: &str) -> Res<Value> {
         let store = self.open_current()?;
         let hidden = store
-            .hide_asked(self.host.now(), actor, &question)
+            .hide_asked(self.host.now(), actor, asked)
             .map_err(from_store)?;
         Ok(Value::Object(hidden))
     }
