@@ -2,7 +2,7 @@
   "src/advanced/rust/crates/car-adv-codex/src/autocheck.rs": 1243,
   "src/advanced/rust/crates/car-adv-codex/src/codex/authfile/toml.rs": 971,
   "src/advanced/rust/crates/car-adv-codex/src/codex/headless.rs": 771,
-  "src/advanced/rust/crates/car-adv-codex/src/codex/swap.rs": 1350,
+  "src/advanced/rust/crates/car-adv-codex/src/codex/swap.rs": 992,
   "src/advanced/rust/crates/car-adv-codex/src/codex/wmi_escape.rs": 795,
   "src/advanced/rust/crates/car-adv-codex/src/compatdata.rs": 863,
   "src/advanced/rust/crates/car-adv-control/src/control/resets.rs": 708,
