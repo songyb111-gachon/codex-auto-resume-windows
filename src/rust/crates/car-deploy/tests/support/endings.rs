@@ -598,20 +598,20 @@ fn a_package_lost_after_setup_is_installed_again() {
 fn half_a_copy_of_the_settings_does_not_take_their_place() {
     let s = seed(false);
     fs::remove_file(mapped(&s, "home", REQUIRED[0])).unwrap();
-    s.put(r"home\config\advanced\second", b"two");
-    s.put(r"home\config\advanced.migrating\advanced.sqlite", b"half");
+    let database = settings_db(&s);
+    let settings = database.parent().unwrap();
+    let name = database.file_name().unwrap().to_str().unwrap();
+    let copy = records::backup::SETTINGS_BACKUP;
+    fs::write(settings.join("second"), b"two").unwrap();
+    s.put(&format!(r"home\{copy}\{name}"), b"half");
     let mut case = again();
     let _ = case.run_install(&s, ARGS, false);
-    let settings = s.path(r"home\config\advanced");
     assert_eq!(fs::read(settings.join("second")).unwrap(), b"two");
-    assert_eq!(
-        fs::read(settings.join("advanced.sqlite")).unwrap(),
-        b"history"
-    );
+    assert_eq!(fs::read(&database).unwrap(), b"history");
     let copy = fs::read_dir(s.path(r"home\config"))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .find(|p| p.to_string_lossy().contains("advanced.migrating.retained-"))
+        .find(|p| p.to_string_lossy().contains(".migrating.retained-"))
         .unwrap();
-    assert_eq!(fs::read(copy.join("advanced.sqlite")).unwrap(), b"half");
+    assert_eq!(fs::read(copy.join(name)).unwrap(), b"half");
 }
