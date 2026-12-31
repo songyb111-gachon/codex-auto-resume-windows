@@ -11,7 +11,8 @@ use std::process::{Command, Output, Stdio};
 use car_bin::answers::{ANSWERED, CLAIMED_CORE, CLAIMED_HOME, CLAIMED_TOKEN, TOKEN_FILE};
 
 const NO_WINDOW: u32 = 0x0800_0000;
-const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
+/// The setup program with this test's own install.ps1 in the installation's place (src/bin/setup_proof.rs).
+const SETUP: &str = env!("CARGO_BIN_EXE_car-setup-proof");
 const CORE: &str = env!("CARGO_BIN_EXE_codex-auto-resume");
 const MARKER: &str = ".owned-by-codex-auto-resume";
 const BLOCKED: &str =

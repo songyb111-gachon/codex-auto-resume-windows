@@ -6,7 +6,7 @@ use crate::event::{
 };
 use crate::forward::{ClaimReply, Launch, Worker};
 use crate::home::{self, unreadable};
-use crate::output::{Detail, Line, Message as M, Name, refusal};
+use crate::output::{Detail, Line, Message as M, Name, Stream as Said, refusal};
 use crate::plugin;
 use crate::request::Removal;
 use crate::windows::{self, Catalog, Desktop, Release, System, Timer, Wait};
@@ -20,7 +20,7 @@ use car_platform::startup::NO_REMOTE_DEBUG;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -259,30 +259,44 @@ impl<'a> Cores<'a> {
     fn start(&self, line: Vec<String>, role: Role, negotiated: bool) -> Result<Child, SpawnError> {
         let request = Spawn::new(line.into_iter().chain(words(role)))
             .with_env(self.places.environment(role, self.counted, negotiated))
-            .with_streams(Stream::Own, Stream::Piped, Stream::Own);
+            .with_streams(Stream::Own, Stream::Piped, Stream::Piped);
         SystemStarter.start_listed(&request)
     }
 }
 
-/// Each line as it comes, indented as the script's own relay does it. A broken reader of ours never holds or ends a setup.
-fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
-    let pipe = child.stdout.take().ok_or(Unreadable::Invalid)?;
-    let (send, lines) = mpsc::channel::<String>();
+fn read(pipe: impl Read + Send + 'static, stream: Said, send: mpsc::Sender<(Said, String)>) {
     std::thread::spawn(move || {
         let _ = car_machine::caught::catch(|| {
             for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
                 let text = String::from_utf8_lossy(&line);
-                if send.send(text.trim_end_matches('\r').to_owned()).is_err() {
+                if send
+                    .send((stream, text.trim_end_matches('\r').to_owned()))
+                    .is_err()
+                {
                     return;
                 }
             }
         });
     });
+}
+
+/// Each line as it comes, indented as the script's own relay does it, and what the program says of its errors as it is.
+/// A broken reader of ours never holds or ends a setup.
+fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
+    let (send, lines) = mpsc::channel();
+    let pipe = child.stdout.take().ok_or(Unreadable::Invalid)?;
+    if let Some(errors) = child.stderr.take() {
+        read(errors, Said::Error, send.clone());
+    }
+    read(pipe, Said::Out, send);
     let mut ended: Option<Instant> = None;
     loop {
         match lines.recv_timeout(Duration::from_millis(200)) {
-            Ok(line) => {
+            Ok((Said::Out, line)) => {
                 let _ = out.emit(Event::Line(M::Engine(Detail(&line)).line()));
+            }
+            Ok((stream, text)) => {
+                let _ = out.emit(Event::Line(Line { stream, text }));
             }
             Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {

@@ -109,6 +109,7 @@ struct Conversion {
 impl Output for Conversion {
     fn emit(&mut self, event: Event) -> Answer<()> {
         if let Event::Line(line) = event
+            && line.stream == crate::output::Stream::Out
             && let Some(text) = line.text.trim_start().strip_prefix("downgrade: ")
         {
             self.duplicate |= self

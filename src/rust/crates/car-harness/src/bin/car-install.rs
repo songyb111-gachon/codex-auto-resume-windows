@@ -10,8 +10,7 @@ fn main() {
     }
     let code = car_bin::deploy::contained(
         &car_bin::deploy::Installer::apart(&lock),
-        script.into(),
-        words.collect(),
+        &car_bin::deploy::Call::here(script.into(), words.collect()),
         &mut car_bin::deploy::print,
     );
     std::process::exit(code);

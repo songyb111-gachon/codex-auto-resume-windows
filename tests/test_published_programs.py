@@ -27,6 +27,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -149,6 +150,9 @@ class World(unittest.TestCase):
             old = Program(self.folder / "published", published[1], edition, published[0])
             new = Program(self.folder / "tree", pub.release.OUT / pub.release.archive_name(edition, tree), edition, tree)
             new.newest = True
+            # This tree's setup program installs in its own process. Its proof build runs the stand-in in its place.
+            import test_rust_install as proofs
+            shutil.copyfile(proofs.RELEASE["standard"] / proofs.PROOF_SETUP, new.root / "payload/app/bin/codex-auto-resume-setup.exe")
             self.tree, self.watching = new, None
             first, second = (new, old) if down else (old, new)
             self.label = f"{edition} v{old.version}: {first} writes, {second} goes on"
@@ -391,7 +395,7 @@ class World(unittest.TestCase):
             subprocess.run([str(CSC), "/nologo", f"/out:{codex}", str(codex.parent / "codex.cs")], check=True,
                            capture_output=True, creationflags=smoke.NO_WINDOW, timeout=120)
         env = dict(self.env, LOCALAPPDATA=str(engines), CODEX_AUTO_RESUME_PLUGIN_HOME=str(home or self.home),
-                   CAR_NO_REAL_LAUNCH=str(self.folder / "refused-starts.txt"))
+                   CAR_NO_REAL_LAUNCH=str(self.folder / "refused-starts.txt"), CAR_PROOF_EDITION=self.edition)
         del env[smoke.CODEX_EXE]  # setup looks for Codex where install.ps1 does, and finds the stand-in alone
         done = self.start([target.root / "payload/app/bin/codex-auto-resume-setup.exe", *words], env=env)
         return done.returncode, done.stdout.splitlines(), handed.read_text("utf-8-sig").splitlines() if handed.is_file() else None

@@ -37,6 +37,11 @@ path = "src/bin/link.rs"
 name = "car-core-proof"
 path = "src/bin/proof.rs"
 
+# The setup program with another installation in the product's place, for tests alone (src/bin/setup_proof.rs).
+[[bin]]
+name = "car-setup-proof"
+path = "src/bin/setup_proof.rs"
+
 [dependencies]
 car-control = { path = "../car-control" }
 car-deploy = { path = "../car-deploy" }

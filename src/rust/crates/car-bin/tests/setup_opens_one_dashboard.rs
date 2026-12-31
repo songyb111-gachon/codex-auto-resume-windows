@@ -23,7 +23,8 @@ use std::time::{Duration, Instant};
 use car_bin::{DashboardOpen, dashboard_runs, open_dashboard_in};
 
 const NO_WINDOW: u32 = 0x0800_0000;
-const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
+/// The setup program with this test's own install.ps1 in the installation's place (src/bin/setup_proof.rs).
+const SETUP: &str = env!("CARGO_BIN_EXE_car-setup-proof");
 const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
 /// What the closed Dashboard wrote for its reopen (WindowReopen.ReopenArguments).
 const REOPEN: &str = "--page=diagnostics --section=general --bounds=10,20,800,600";

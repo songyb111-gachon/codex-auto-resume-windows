@@ -41,6 +41,21 @@ pub struct Call {
     pub switches: Vec<String>,
     pub environment: Vec<(OsString, OsString)>,
 }
+impl Call {
+    /// Asked with this process's own variables.
+    pub fn here(script: PathBuf, switches: Vec<String>) -> Self {
+        Self {
+            script,
+            switches,
+            environment: std::env::vars_os().collect(),
+        }
+    }
+}
+
+/// The line of a run that Windows takes for a part of `app`, an app installed as a package, and that could not get out.
+pub fn inside(app: &str) -> Line {
+    M::Outside(crate::output::Name(app)).line()
+}
 
 /// What this crate is given because its owners stand above it: car-store's read-only look at a database, the start of an
 /// engine that holds its image until the process is there, and the registry.

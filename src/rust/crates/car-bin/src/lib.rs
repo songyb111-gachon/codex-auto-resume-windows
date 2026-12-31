@@ -16,15 +16,13 @@
 //! refuses a core that carries the test forward and is not the stub).
 //!
 //! `codex-auto-resume-setup.exe` is the setup program v0.6.26's bootstrap hands a Rust archive over to
-//! ([`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), runs the
-//! archive's `install\install.ps1` - the installer every route ends in - with no window of any kind, waits for it, keeps
-//! what it printed in a log, and ends with its code.
+//! ([`setup_main`]): it starts the archive's own core once, for the home's claim ([`answers`]), installs the archive in
+//! its own process ([`deploy`]) as `install\install.ps1` would, keeps what that says in a log, and ends with its code.
 
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod answers;
@@ -127,7 +125,7 @@ fn test_double(words: &[String]) -> Option<i32> {
 pub const EDITION_REFUSED: i32 = 14;
 /// Words the setup program does not take (argparse's code: "no such command" to whoever reads it).
 pub const USAGE: i32 = 2;
-/// Nothing could be run: no installer beside the program, no Windows PowerShell, a start Windows refused.
+/// Nothing could be done: no installer beside the program, a start Windows refused, an installation that failed.
 pub const FAILED: i32 = 1;
 /// The log the setup program keeps of what the installer printed, in the user's temporary folder: the folder it runs
 /// from is deleted by the bootstrap once it ends.
@@ -196,8 +194,7 @@ pub fn parse_setup(words: &[String]) -> Result<Handover, String> {
     Ok(handover)
 }
 
-/// install.ps1's arguments for `handover`, after `-File <install.ps1>`: install.ps1's own switches, as today's setup
-/// program passes them to Install.cmd, and `-Silent`, since nothing here can answer a question.
+/// install.ps1's own switches for `handover`, and `-Silent`, since nothing here can answer a question.
 pub fn installer_switches(handover: &Handover) -> Vec<String> {
     let mut switches = vec!["-Silent".to_string()];
     if handover.skip_startup {
@@ -222,15 +219,6 @@ pub fn archive_root(program: &Path) -> Option<PathBuf> {
         .then(|| root.to_path_buf())
 }
 
-/// Windows PowerShell 5.1, by the system folder: never a `powershell` found on PATH.
-fn powershell() -> Option<PathBuf> {
-    let system = std::env::var_os("SystemRoot")
-        .or_else(|| std::env::var_os("windir"))
-        .filter(|value| !value.is_empty())?;
-    let path = pwsh::under(PathBuf::from(system));
-    path.is_file().then_some(path)
-}
-
 /// The installation home, as install.ps1 reads it: CODEX_AUTO_RESUME_PLUGIN_HOME where it is set, else
 /// `.codex-auto-resume` in the profile.
 fn install_home() -> Option<PathBuf> {
@@ -244,29 +232,67 @@ fn install_home() -> Option<PathBuf> {
         .map(|profile| PathBuf::from(profile).join(".codex-auto-resume"))
 }
 
+/// What installs: the archive's `install\install.ps1` as it would be called, and where each line goes; the code.
+pub type Installs = fn(&deploy::Call, &mut dyn FnMut(&str)) -> i32;
+
+/// The installation in this process, on this thread, under the installer's lock ([`deploy::contained`]).
+fn installs(call: &deploy::Call, said: &mut dyn FnMut(&str)) -> i32 {
+    deploy::contained(&deploy::Installer::default(), call, &mut |line| {
+        said(&line.text)
+    })
+}
+
 /// `codex-auto-resume-setup.exe <words>`, for `edition`, the edition this program was built for.
 ///
-/// Handed over (`-Handover`), it takes the person's yes as given and runs the archive's own installer,
-/// `install\install.ps1`, with install.ps1's switches: the installer takes the install lock
-/// (`Local\CodexAutoResume.Install`) itself, stops the watcher, closes this installation's Dashboards but the one
-/// CODEX_AUTO_RESUME_UPDATING_DASHBOARD names, keeps the state, refuses an edition change without -AllowEditionChange
-/// (14), and ends with 0 only when it installed. This program waits for it - so nothing it leaves running runs from
-/// the folder the bootstrap deletes - and ends with its code; at the end of an install that succeeded it opens the
-/// new Dashboard, as today's setup window does. An `-Edition` other than its own ends with 14 before anything is run.
-/// Without `-Handover` nothing is run (the window that would ask first is P6's). While it installs, the archive's window
-/// program shows how far it is (v0.6.27-beta.4, [`progress_argv`], [`run_handed`]); `-Silent` shows none.
+/// Handed over (`-Handover`), it takes the person's yes as given and installs the archive it came in, itself and with
+/// install.ps1's own switches: the installation takes the install lock (`Local\CodexAutoResume.Install`), stops the
+/// watcher, closes this installation's Dashboards but the one CODEX_AUTO_RESUME_UPDATING_DASHBOARD names, keeps the state,
+/// refuses an edition change without -AllowEditionChange (14), and ends with 0 only when it installed. No program is
+/// started for it: not a second setup program, and no PowerShell. What the installation leaves running does not run from
+/// the folder the bootstrap deletes. At the end of an install that succeeded this program opens the new Dashboard, as
+/// today's setup window does. An `-Edition` other than its own ends with 14 before anything is done. Without `-Handover`
+/// nothing is done (the window that would ask first is P6's). While it installs, the archive's window program shows how
+/// far it is (v0.6.27-beta.4, [`progress_argv`], [`run_handed`]); `-Silent` shows none.
 ///
-/// Before install.ps1 starts, the archive's own core is started once, by this program, for the home's claim
+/// Before that, the archive's own core is started once, by this program, for the home's claim
 /// ([`answers::ask`], v0.6.28-beta.2): a core a security program stops ends the run there, with nothing changed. With
 /// `-Answers` that is all it does.
 pub fn setup_main(edition: &str, words: &[String]) -> i32 {
-    std::panic::set_hook(Box::new(|_| {}));
-    let (edition, words) = (edition.to_owned(), words.to_vec());
-    std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, &words)))
-        .unwrap_or(FAILED)
+    setup_by(edition, words, installs)
 }
 
-fn setup(edition: &str, words: &[String]) -> i32 {
+/// [`setup_main`] with another `install` in the installation's place, for the proofs of what stands around it.
+pub fn setup_by(edition: &str, words: &[String], install: Installs) -> i32 {
+    std::panic::set_hook(Box::new(|_| {}));
+    let (edition, words) = (edition.to_owned(), words.to_vec());
+    std::panic::catch_unwind(|| {
+        car_machine::stack::run_deep(move || setup(&edition, &words, install))
+    })
+    .unwrap_or(FAILED)
+}
+
+/// What a run that left an app's package marks its follower with (install.ps1's Resolve-OutsideRun, the bootstrap's).
+const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
+
+/// Whether Windows takes this run for a part of an app installed as a package - a parent of it is one - and so keeps
+/// what it registers inside that app. The bootstrap has tried to get out by now, so what is left is to say it, once.
+/// The mark goes no further than this run.
+fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> {
+    use car_platform::kernel::{HostState, host_app};
+    let mark = |name: &OsString| name.eq_ignore_ascii_case(OUTSIDE);
+    let marked = environment
+        .iter()
+        .any(|(name, value)| mark(name) && value == "1");
+    environment.retain(|(name, _)| !mark(name));
+    if marked {
+        return None;
+    }
+    let found = host_app(None, None);
+    (found.state == HostState::Inside)
+        .then(|| found.app.unwrap_or_else(|| "another app".to_owned()))
+}
+
+fn setup(edition: &str, words: &[String], install: Installs) -> i32 {
     let handover = match parse_setup(words) {
         Ok(handover) => handover,
         Err(_) => return USAGE,
@@ -290,10 +316,6 @@ fn setup(edition: &str, words: &[String]) -> i32 {
     if handover.answers {
         return answers::say_answers(&root, install_home().as_deref());
     }
-    let Some(powershell) = powershell() else {
-        return FAILED;
-    };
-    let installer = root.join("install").join("install.ps1");
     let log = std::env::temp_dir().join(SETUP_LOG);
     let window = progress_argv(&root, &handover);
     let code = run_handed_after(
@@ -309,7 +331,17 @@ fn setup(edition: &str, words: &[String]) -> i32 {
             }
             Ok(answers)
         },
-        installer_argv(&powershell, &installer, &handover),
+        &|mut environment, said| {
+            if let Some(app) = inside_an_app(&mut environment) {
+                said(&deploy::inside(&app).text);
+            }
+            let call = deploy::Call {
+                script: root.join("install").join("install.ps1"),
+                switches: installer_switches(&handover),
+                environment,
+            };
+            install(&call, said)
+        },
         &root,
         &log,
         window,
@@ -319,21 +351,6 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         open_dashboard();
     }
     code
-}
-
-/// The installer's line: Windows PowerShell by its full path, `-File <install.ps1>` and install.ps1's switches.
-fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {
-    let switches = installer_switches(handover);
-    let arguments: Vec<&str> = switches.iter().map(String::as_str).collect();
-    let line = pwsh::Switches {
-        no_logo: true,
-        non_interactive: true,
-    };
-    pwsh::argv(
-        &powershell.to_string_lossy(),
-        line,
-        pwsh::Run::File(&installer.to_string_lossy(), &arguments),
-    )
 }
 
 /// The Dashboard of the installation just made, opened as today's setup window opens it at its end: by its own file
@@ -593,59 +610,6 @@ mod tests {
         assert_eq!(installer_switches(&plain), words("-Silent"));
     }
 
-    /// STANDARDS F6: the setup program's line, pinned as it was before the one builder took it over.
-    #[test]
-    fn the_installer_line_is_the_one_it_was() {
-        let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-        let installer = Path::new(r"C:\Example Archive\install\install.ps1");
-        let handover = parse_setup(&words(
-            "-Handover update -Edition standard -SkipStartup -DeleteSavedAccounts",
-        ))
-        .unwrap();
-        assert_eq!(
-            installer_argv(shell, installer, &handover),
-            [
-                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                r"C:\Example Archive\install\install.ps1",
-                "-Silent",
-                "-SkipStartup",
-                "-DeleteSavedAccounts",
-            ]
-        );
-        let plain = parse_setup(&words("-Handover install")).unwrap();
-        assert_eq!(
-            installer_argv(shell, installer, &plain)[1..],
-            [
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                r"C:\Example Archive\install\install.ps1",
-                "-Silent",
-            ]
-        );
-    }
-
-    /// The setup program's PowerShell: under SystemRoot where it is set, and only a file that is there.
-    #[test]
-    fn the_setup_shell_is_under_the_system_folder() {
-        let root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
-        let want = PathBuf::from(root)
-            .join("System32")
-            .join("WindowsPowerShell")
-            .join("v1.0")
-            .join("powershell.exe");
-        assert_eq!(powershell(), want.is_file().then_some(want));
-    }
-
     #[test]
     fn anything_else_is_refused() {
         for given in [
@@ -664,11 +628,18 @@ mod tests {
     #[test]
     fn another_edition_ends_with_fourteen_and_no_handover_with_two_before_anything_runs() {
         assert_eq!(
-            setup("standard", &words("-Handover update -Edition advanced")),
+            setup(
+                "standard",
+                &words("-Handover update -Edition advanced"),
+                installs
+            ),
             EDITION_REFUSED
         );
-        assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
-        assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
+        assert_eq!(
+            setup("advanced", &words("-Edition advanced"), installs),
+            USAGE
+        );
+        assert_eq!(setup("standard", &words("-Handover nope"), installs), USAGE);
     }
 
     #[test]

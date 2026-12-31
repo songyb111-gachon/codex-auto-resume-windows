@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use car_bin::deploy::{Installer, Line, Stream, contained, print};
+use car_bin::deploy::{Call, Installer, Line, Stream, contained, print};
 
 pub type Said = extern "C" fn(stream: i32, text: *const u16);
 
@@ -25,7 +25,8 @@ pub fn answer(installer: &Installer, request: &[u8], said: Option<Said>) -> i32 
     let Some((script, switches)) = words(request) else {
         return car_bin::USAGE;
     };
-    contained(installer, script, switches, &mut |line: &Line| match said {
+    let call = Call::here(script, switches);
+    contained(installer, &call, &mut |line: &Line| match said {
         None => print(line),
         Some(said) => {
             let wide: Vec<u16> = line.text.encode_utf16().chain([0]).collect();
