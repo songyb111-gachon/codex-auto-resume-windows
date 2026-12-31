@@ -257,10 +257,22 @@ fn run(mode: &'static str) -> bool {
             homes.sync(&mut app, &store).unwrap();
         }
         use std::io::Write;
-        fs::OpenOptions::new()
-            .append(true)
-            .open(&app.exe)
-            .unwrap()
+        let began = std::time::Instant::now();
+        let file = loop {
+            match fs::OpenOptions::new().append(true).open(&app.exe) {
+                Ok(file) => break file,
+                Err(error) => {
+                    let users = car_platform::inventory::resource_users(&[&app.exe]).map(|l| {
+                        l.iter().map(|h| h.pid).collect::<Vec<_>>()
+                    });
+                    eprintln!("HELD {:?} {error:?} self {} by {users:?}", began.elapsed(), std::process::id());
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            }
+            assert!(began.elapsed().as_secs() < 60);
+        };
+        let mut file = file;
+        file
             .write_all(&[0])
             .unwrap();
         if mode == "cache" {
