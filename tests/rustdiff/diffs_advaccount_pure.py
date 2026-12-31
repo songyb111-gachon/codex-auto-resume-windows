@@ -1,4 +1,4 @@
-"""S7.2b: the pure halves of `codex/account.py`, `codex/authfile.py`'s checks and names, `codex/swap.py`'s readings, the
+"""The pure halves of `codex/account.py`, `codex/authfile.py`'s checks and names, `codex/swap.py`'s readings, the
 Restart Manager and kernel32 calls of `win/appclose.py`, and `codex/restart.py`'s restart and busy rule, each held equal
 to the v0.6.26 final on the same inputs - and `authfile.store_mode` over a corpus of config.toml files that holds the
 port of Python 3.14's tomllib to the reference's (every rule, every refusal, the recursion limit).

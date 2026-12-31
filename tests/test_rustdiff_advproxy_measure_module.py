@@ -1,8 +1,8 @@
-"""The advanced proxy finds the reference's `measure` module before the reference has loaded it (Integration 16).
+"""The advanced proxy finds the reference's `measure` module before the reference has loaded it.
 
 The reference imports `codex_auto_resume_advanced.measure` only where a measurement runs (`runtime.run_measurement`'s
-`from . import measure`), after `surfaces.measure` has refused a bad request. The proxy's bridge commands (proxy5d2) and
-car-adv's `run_measurement` (proxy4b3) read that module first - its timing constants, what a test replaced - so in
+`from . import measure`), after `surfaces.measure` has refused a bad request. The proxy's bridge commands and
+car-adv's `run_measurement` read that module first - its timing constants, what a test replaced - so in
 `run.py`'s AdvSurfaceDiff the bridge's `measure {"measurement": "MZ"}`, the scenario's first measurement, raised
 KeyError on Rust where the reference answers `invalid_request`. `proxy4b2_measure._module()` imports it then.
 """

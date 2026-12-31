@@ -1,4 +1,4 @@
-//! What tests/test_failure_seen.py and test_motion_time_flows.py held of the C# window's data (ledger LED4).
+//! What tests/test_failure_seen.py and test_motion_time_flows.py held of the C# window's data.
 use super::{
     tests::{golden, good},
     *,

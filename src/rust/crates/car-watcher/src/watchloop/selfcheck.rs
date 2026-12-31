@@ -1,11 +1,13 @@
 //! The loop's self-check between ticks and the layout it says (`_self_check`, `_layout_said`).
 
 use super::*;
+use car_codex::unknown::Counted;
 use car_machine::domain::public::note::{
     Blocked, Field, LayoutVersion, SelfCheckNote, StoredNote, UnknownError, UnknownLabel,
     UpdatedFrom,
 };
-use car_machine::json::NULL;
+use car_machine::json::{Int, Str};
+use car_machine::lax::Decode;
 use std::collections::BTreeSet;
 
 // The tray and headless surfaces offer notices after the minute note.
@@ -111,7 +113,8 @@ pub(super) fn self_check(
                             .find(|key| facts.get(key) == Some(&Some(true)));
                     }
                     judge.look(now, runs == Some(true), &facts);
-                    state.unknown_error = unknown_errors(&mut ***engine, now, &state.unknown_error);
+                    state.unknown_error =
+                        unknown_errors(&mut ***engine, now, state.unknown_error.take());
                     if let Ok(main) = guarded(|| unknown_labels(&mut ***engine, store, now, "")) {
                         samples.push(main);
                     }
@@ -138,13 +141,10 @@ pub(super) fn self_check(
         world.record_failure("the self-check", &failed);
         judge.look(now, false, &BTreeMap::new());
     }
-    let (untested, updated, engine_word) = match guarded(|| layout_said(world)) {
-        Ok(found) => found,
-        Err(failed) => {
-            world.record_failure("the self-check", &failed);
-            (Value::Null, Value::Null, Value::Null)
-        }
-    };
+    let layout = guarded(|| layout_said(world)).unwrap_or_else(|failed| {
+        world.record_failure("the self-check", &failed);
+        LayoutSaid::default()
+    });
     let word = judge.word(now).as_deref().and_then(Blocked::parse);
     state.judge = Some(judge);
     let first = state.self_check_written.is_none();
@@ -162,13 +162,11 @@ pub(super) fn self_check(
         let mut latest = Labels::default();
         let mut offered = BTreeSet::new();
         for sample in samples {
-            if !sample.covered && sample.newest != Value::Null {
-                let label = labelled(
-                    &sample.newest,
-                    sample.version.as_ref().unwrap_or(&engine_word),
-                    pointer,
-                );
-                told_label(world, state, &label, &mut offered);
+            if !sample.covered
+                && let Some(newest) = &sample.newest
+            {
+                let engine = sample.engine(&layout);
+                told_label(world, state, (newest, engine, pointer), &mut offered);
             }
             if sample.at > latest.at {
                 latest = sample;
@@ -178,25 +176,28 @@ pub(super) fn self_check(
         state.labels = latest;
         look.checked_labels = true;
     }
-    let label = labelled(
-        &state.labels.newest,
-        state.labels.version.as_ref().unwrap_or(&engine_word),
-        pointer,
-    );
+    let label = state
+        .labels
+        .newest
+        .as_ref()
+        .map(|newest| Value::Object(labelled(newest, state.labels.engine(&layout), pointer)));
+    let unknown = state.unknown_error.as_ref().map(UnknownCode::cell);
+    let untested = layout.untested.as_deref().map(Value::from);
+    let updated = layout.updated_from.clone().map(Value::Str);
     let mut fresh = SelfCheckNote::new(started);
     if let Some(blocked) = word {
         fresh = fresh.blocked(blocked);
     }
-    if let Some(error) = UnknownError::new(&state.unknown_error) {
+    if let Some(error) = unknown.as_ref().and_then(UnknownError::new) {
         fresh = fresh.unknown_error(error);
     }
-    if let Some(layout) = LayoutVersion::new(&untested) {
+    if let Some(layout) = untested.as_ref().and_then(LayoutVersion::new) {
         fresh = fresh.layout_untested(layout);
     }
-    if let Some(version) = UpdatedFrom::new(&updated) {
+    if let Some(version) = updated.as_ref().and_then(UpdatedFrom::new) {
         fresh = fresh.updated_from(version);
     }
-    if let Some(detail) = UnknownLabel::new(&label) {
+    if let Some(detail) = label.as_ref().and_then(UnknownLabel::new) {
         fresh = fresh.unknown_label(detail);
     }
     let mut written = fresh.to_value();
@@ -220,7 +221,7 @@ pub(super) fn self_check(
                 state,
                 engine.as_ref().map(|e| &***e),
                 note,
-                (now, &engine_word),
+                (now, layout.engine.as_deref()),
             )
         }) {
             Ok(Some((detail, key))) => {
@@ -253,7 +254,7 @@ pub(super) fn self_check(
         && state
             .self_check_written
             .as_ref()
-            .is_some_and(|before| car_machine::pyval::eq(before, &written))
+            .is_some_and(|before| *before == written)
     {
         return;
     }
@@ -272,60 +273,64 @@ pub(super) fn self_check(
     state.self_check_written = Some(written);
 }
 
-/// `_layout_said()`: (Codex's version where the app runs in a layout this version has not been tested on, the
-/// version of this product it was updated from where no look since has paired a server), each None; and, v0.6.27
-/// beta.2, the Codex engine's version as the same look says it (the engine a label was seen on), or null.
-fn layout_said(world: &mut dyn World) -> Res<(Value, Value, Value)> {
-    let kept = world.layout()?;
-    let Value::Object(kept) = &kept else {
-        return Ok((Value::Null, Value::Null, Value::Null));
+/// What the last look at Codex's layout says to the note, each absent where it says nothing.
+#[derive(Default)]
+struct LayoutSaid {
+    /// Codex's version where the app runs in a layout this version has not been tested on.
+    untested: Option<String>,
+    /// The version of this product it was updated from where no look since has paired a server, as it was stored.
+    updated_from: Option<Str>,
+    /// v0.6.27 beta.2: the Codex engine's version, the engine a label was seen on.
+    engine: Option<String>,
+}
+
+/// `_layout_said()`.
+fn layout_said(world: &mut dyn World) -> Res<LayoutSaid> {
+    use car_machine::domain::public::version_word;
+    let Ok(kept) = world.layout()?.into_object() else {
+        return Ok(LayoutSaid::default());
     };
-    let engine =
-        car_machine::domain::public::version_word(kept.get("engine_version").unwrap_or(&NULL))
-            .map_or(Value::Null, Value::from);
-    let found = match kept.get("layout") {
-        Some(Value::Object(found)) => found.clone(),
-        _ => Map::new(),
+    let is = |name: &str, on: bool| kept.get(name).and_then(bool::decode) == Some(on);
+    let engine = kept.get("engine_version").and_then(version_word);
+    // `type(found.get(name)) is int and found[name] > 0`: a bool is not an int here, and one of any size counts.
+    let some = |count: &Int| {
+        count
+            .as_i64()
+            .map_or_else(|| !count.to_string().starts_with('-'), |count| count > 0)
     };
-    // `type(found.get(name)) is int and found[name] > 0`: a bool is not an int here.
-    let app_open = ["mains", "helpers"]
-        .iter()
-        .any(|name| match found.get(*name) {
-            Some(count @ Value::Int(_)) => {
-                car_machine::pyval::greater(count, &Value::from(0)).unwrap_or(false)
-            }
-            _ => false,
-        });
-    let untested = if app_open && matches!(kept.get("catalogued"), Some(Value::Bool(false))) {
-        car_machine::domain::public::version_word(kept.get("app_version").unwrap_or(&NULL))
-            .or_else(|| {
-                car_machine::domain::public::version_word(
-                    kept.get("engine_version").unwrap_or(&NULL),
-                )
-            })
-            .map_or(Value::Null, Value::from)
+    let app_open = match kept.get("layout") {
+        Some(Value::Object(found)) => ["mains", "helpers"]
+            .iter()
+            .any(|name| matches!(found.get(*name), Some(Value::Int(count)) if some(count))),
+        _ => false,
+    };
+    let untested = if app_open && is("catalogued", false) {
+        kept.get("app_version")
+            .and_then(version_word)
+            .or_else(|| engine.clone())
     } else {
-        Value::Null
+        None
     };
-    let updated = if matches!(kept.get("unpaired_after_update"), Some(Value::Bool(true))) {
-        kept.get("updated_from").cloned().unwrap_or(Value::Null)
+    let updated_from = if is("unpaired_after_update", true) {
+        kept.get("updated_from").and_then(Str::decode)
     } else {
-        Value::Null
+        None
     };
-    let text = |value: Value| match value {
-        Value::Str(_) => value,
-        _ => Value::Null,
-    };
-    Ok((text(untested), text(updated), engine))
+    Ok(LayoutSaid {
+        untested,
+        updated_from,
+        engine,
+    })
 }
 
 /// NU5 (v0.6.27 beta.2): `_unknown_labels(engine, now)`: the newest label of Codex's (a `thread_source` or an
 /// originator) that no list of this version knows, among the conversations passed over for their kind in the last day,
 /// with how many conversations carry it - `{kind, word, count}` - or null. A look that fails keeps what was kept.
 pub(super) struct Labels {
-    newest: Value,
+    newest: Option<Counted>,
     at: f64,
-    version: Option<Value>,
+    /// The version of an extra home's own engine, which can be known to say none. The default home has the layout's.
+    version: Option<Option<String>>,
     pub(super) changed: i64,
     covered: bool,
 }
@@ -333,12 +338,18 @@ pub(super) struct Labels {
 impl Default for Labels {
     fn default() -> Self {
         Self {
-            newest: Value::Null,
+            newest: None,
             at: f64::NEG_INFINITY,
             version: None,
             changed: 0,
             covered: false,
         }
+    }
+}
+
+impl Labels {
+    fn engine<'a>(&'a self, layout: &'a LayoutSaid) -> Option<&'a str> {
+        self.version.as_ref().unwrap_or(&layout.engine).as_deref()
     }
 }
 
@@ -394,26 +405,23 @@ fn unknown_labels(engine: &mut dyn TickEngine, store: &Store, now: f64, home: &s
     }
     Ok(Labels {
         at,
-        version: (!home.is_empty() && newest.is_some()).then(|| {
-            car_machine::domain::public::version_word(&engine.version_seen())
-                .map_or(Value::Null, Value::from)
-        }),
-        newest: newest.as_ref().map_or(Value::Null, unknown::cell),
+        version: (!home.is_empty() && newest.is_some())
+            .then(|| car_machine::domain::public::version_word(&engine.version_seen())),
+        newest,
         changed: candidates.values().filter(|v| **v).count() as i64,
         covered,
     })
 }
 
 /// NU5: the note's `unknown_label` - the count's `{kind, word, count}` with the Codex version it was seen on and whether
-/// the edition has a way to take such a conversation up - or null.
-fn labelled(counted: &Value, engine: &Value, pointer: bool) -> Value {
-    let Value::Object(cell) = counted else {
-        return Value::Null;
-    };
-    let mut label = cell.clone();
-    label.insert("engine".into(), engine.clone());
+/// the edition has a way to take such a conversation up.
+fn labelled(counted: &Counted, engine: Option<&str>, pointer: bool) -> Map {
+    let mut label = car_codex::unknown::cell(counted)
+        .into_object()
+        .unwrap_or_default();
+    label.insert("engine".into(), engine.map_or(Value::Null, Value::from));
     label.insert("pointer".into(), Value::Bool(pointer));
-    Value::Object(label)
+    label
 }
 
 /// How many labels' notices a watcher remembers (the plug's notices are held to 64 as well).
@@ -424,17 +432,15 @@ const TOLD_LABELS: usize = 64;
 fn told_label(
     world: &mut dyn World,
     state: &mut Loop,
-    label: &Value,
+    (counted, engine, pointer): (&Counted, Option<&str>, bool),
     offered: &mut BTreeSet<String>,
 ) {
-    let Value::Object(cell) = label else {
-        return;
-    };
-    let word = |name: &str| match cell.get(name) {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
-    let key = format!("label|{}|{}|{}", word("engine"), word("kind"), word("word"));
+    let key = format!(
+        "label|{}|{}|{}",
+        engine.unwrap_or_default(),
+        counted.label.kind,
+        counted.label.word
+    );
     if !offered.insert(key.clone())
         || state.told_labels.contains(&key)
         || world.warning_memory().is_some_and(|m| m.label_seen(&key))
@@ -446,7 +452,7 @@ fn told_label(
     {
         return;
     }
-    match guarded(|| world.queue_warning("unknown_label", cell.clone())) {
+    match guarded(|| world.queue_warning("unknown_label", labelled(counted, engine, pointer))) {
         Ok(true) => {
             if let Some(memory) = world.warning_memory() {
                 memory.accepted_label(&key);
@@ -461,89 +467,81 @@ fn told_label(
     }
 }
 
-/// `_unknown_errors(engine, now)`: the newest error code Codex reported in the last day that this version does not
-/// know, with how many of the latest turns failed with it, or None.
-fn unknown_errors(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value {
+/// An error code of Codex's that this version does not know, and how many of the latest turns failed with it.
+pub(super) struct UnknownCode {
+    code: Str,
+    count: usize,
+}
+
+impl UnknownCode {
+    fn cell(&self) -> Value {
+        Value::Object(Map::from([
+            ("code".into(), Value::Str(self.code.clone())),
+            ("count".into(), Value::from(self.count as i64)),
+        ]))
+    }
+}
+
+/// `_unknown_errors(engine, now)`: the newest unknown code of the last day. A look that fails keeps what was kept.
+fn unknown_errors(
+    engine: &mut dyn TickEngine,
+    now: f64,
+    kept: Option<UnknownCode>,
+) -> Option<UnknownCode> {
+    use car_machine::pyval::{eq, greater, truthy};
     let Ok(read) = guarded(|| engine.latest_failures((now - 86_400.0).max(0.0))) else {
-        return kept.clone();
+        return kept;
     };
-    let mut found: Vec<(Value, Value)> = Vec::new();
+    // When a turn ended is Codex's own cell, of whatever kind it wrote: compared as it stands, nothing as zero.
+    let zero = Value::from(0);
+    let mut found: Vec<(&Value, Str)> = Vec::new();
     for entry in &read {
-        let Ok(code) = car_policy::classify::failures::unknown_code(entry) else {
-            continue;
-        };
-        if matches!(code, Value::Null) {
-            continue;
-        }
-        let at = match entry {
-            Value::Object(map) => map.get("completed_at").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let at = if car_machine::pyval::truthy(&at) {
-            at
-        } else {
-            Value::from(0)
-        };
-        found.push((at, code));
-    }
-    if found.is_empty() {
-        return Value::Null;
-    }
-    // max(found): by time, then by code.
-    let mut newest = 0;
-    for (index, each) in found.iter().enumerate().skip(1) {
-        let best = &found[newest];
-        let later = car_machine::pyval::greater(&each.0, &best.0).unwrap_or(false)
-            || (car_machine::pyval::eq(&each.0, &best.0)
-                && car_machine::pyval::greater(&each.1, &best.1).unwrap_or(false));
-        if later {
-            newest = index;
+        if let Value::Object(row) = entry
+            && let Ok(code) = car_policy::classify::failures::unknown_code(entry)
+            && let Some(code) = Str::decode(&code)
+        {
+            let at = row.get("completed_at").filter(|at| truthy(at));
+            found.push((at.unwrap_or(&zero), code));
         }
     }
-    let code = found[newest].1.clone();
-    let count = found
-        .iter()
-        .filter(|(_, each)| car_machine::pyval::eq(each, &code))
-        .count();
-    let mut map = Map::new();
-    map.insert("code".into(), code);
-    map.insert("count".into(), Value::from(count as i64));
-    Value::Object(map)
+    // max(found): by time, then by code. Times that cannot be compared leave the first.
+    let mut newest = found.first()?;
+    for each in &found[1..] {
+        if greater(each.0, newest.0).unwrap_or(false) || (eq(each.0, newest.0) && each.1 > newest.1)
+        {
+            newest = each;
+        }
+    }
+    Some(UnknownCode {
+        code: newest.1.clone(),
+        count: found.iter().filter(|(_, code)| *code == newest.1).count(),
+    })
 }
 
 #[cfg(test)]
 mod nu5_tests {
     use super::*;
 
-    fn counted() -> Value {
-        let mut cell = Map::new();
-        cell.insert("kind".into(), Value::from("thread_source"));
-        cell.insert("word".into(), Value::from("brand_new"));
-        cell.insert("count".into(), Value::from(3_i64));
-        Value::Object(cell)
+    fn counted() -> Counted {
+        Counted {
+            label: car_codex::unknown::Label {
+                kind: "thread_source",
+                word: "brand_new".into(),
+            },
+            count: 3,
+        }
     }
 
     #[test]
     fn nu5_a_counted_label_carries_its_engine_and_the_editions_pointer() {
-        let said = labelled(&counted(), &Value::from("26.1.2"), true);
-        let Value::Object(cell) = &said else {
-            panic!("a counted label is an object");
-        };
+        let cell = labelled(&counted(), Some("26.1.2"), true);
         assert_eq!(cell.get("kind"), Some(&Value::from("thread_source")));
         assert_eq!(cell.get("word"), Some(&Value::from("brand_new")));
         assert_eq!(cell.get("count"), Some(&Value::from(3_i64)));
         assert_eq!(cell.get("engine"), Some(&Value::from("26.1.2")));
         assert_eq!(cell.get("pointer"), Some(&Value::Bool(true)));
-        let plain = labelled(&counted(), &NULL, false);
-        let Value::Object(cell) = &plain else {
-            panic!("a counted label is an object");
-        };
-        assert_eq!(cell.get("engine"), Some(&NULL));
+        let cell = labelled(&counted(), None, false);
+        assert_eq!(cell.get("engine"), Some(&Value::Null));
         assert_eq!(cell.get("pointer"), Some(&Value::Bool(false)));
-    }
-
-    #[test]
-    fn nu5_nothing_counted_is_no_label() {
-        assert_eq!(labelled(&NULL, &Value::from("26.1.2"), true), Value::Null);
     }
 }

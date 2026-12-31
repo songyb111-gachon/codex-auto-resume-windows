@@ -134,6 +134,10 @@ fn a_reset_alone_cannot_spend() {
             ..proof(&item)
         },
         ClaimAdmission {
+            failure: Decision::LimitByTime,
+            ..proof(&item)
+        },
+        ClaimAdmission {
             returned_at: None,
             ..proof(&item)
         },

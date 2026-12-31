@@ -84,7 +84,7 @@ RUST_INPUTS = (
     )),
 )
 # The captured stills of the real setup window the drawing is held to, by language: its Welcome page on a first
-# installation, light, as the main session captures it or `--still` draws it. Whichever exist are held; each plan is
+# installation, light, as captured or `--still` draws it. Whichever exist are held; each plan is
 # framed by its own language's (`window.still`), so both languages are held before their pictures are made.
 FIDELITY = (("en", "assets/screenshot-setup.png"), ("ko", "assets/screenshot-setup-ko.png"))
 # The installation every frame shows: the fixtures' user (nothing personal in a picture).
@@ -298,7 +298,7 @@ def job(plan: dict, frames: list, out: Path, root: Path = ROOT) -> dict:
     states = []
     for index, frame in enumerate(frames):
         state = {key: value for key, value in motion_plan.thawed(frame.window).items() if key in STATE_KEYS}
-        # v0.6.26 (audit-apng M6): and the frame's moment, which every glide of the window is drawn at - the button's hover
+        # v0.6.26: and the frame's moment, which every glide of the window is drawn at - the button's hover
         # and press, the light's colour, the bar on its way and its fill at the run's end (Transition.RenderMs).
         state.update(index=index, light=frame.t, moment=frame.t)
         states.append(state)
@@ -392,7 +392,7 @@ def framed_still(still: tuple, caption: int, client: tuple) -> tuple:
     if not caption:
         # v0.6.24: no title bar above the client area - the window's caption is its own - so the still's top rows are
         # the window's own too, its top corners cut as its bottom ones are. Before, they came with the caption rows;
-        # without this the motion's window had square top corners (the maintainer saw it on the README, 2026-11-16).
+        # without this the motion's window had square top corners.
         top = min(corner_rows(still, top=True), client_h)
         if top:
             out_alpha[:top * width] = alpha[:top * width]
@@ -403,7 +403,7 @@ def framed_still(still: tuple, caption: int, client: tuple) -> tuple:
 
 def plan_still(plan: dict, root: Path = ROOT) -> tuple:
     """(locale, path) of the still that frames `plan`'s picture and holds its window: its `window.still`, which is the
-    still of the plan's own language among FIDELITY - or PlanError (v0.6.26, audit-apng M9)."""
+    still of the plan's own language among FIDELITY - or PlanError (v0.6.26)."""
     named = (plan.get("window") or {}).get("still")
     wanted = dict(FIDELITY).get(plan.get("locale"))
     if wanted is None:
@@ -603,7 +603,7 @@ def make(plan: dict, exe: Path, work: Path, still: tuple | None, caption: int, o
         return bytes(picture)
 
     def run():
-        # v0.6.26 (audit M1): a frame that changes the window's state - a page, a line of the run, a face - is one
+        # v0.6.26: a frame that changes the window's state - a page, a line of the run, a face - is one
         # repaint of the window, written as one rectangle (motion_plan.is_cut, motion_apng.assemble's `whole`).
         previous, before = None, None
         for index, (frame, delay) in enumerate(zip(frames, held)):

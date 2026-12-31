@@ -1,11 +1,11 @@
-"""The advanced tests of seat S7.2e1's modules and what each waits for (P7-DESIGN 3.1, the maintainer's Q3 (c)).
+"""The advanced tests of turn handling and what each waits for.
 
     python -X utf8 tests/rustdiff/advledger_s72e1.py [--tag v0.6.26]
 
-For every `advanced/tests` file that imports one of S7.2e1's twenty `engine/` modules (directly or through the tests'
-own helpers, `advledger_s72a.imported`): the S7.2e1 modules it reaches, which of them are ported here, and what it waits
-for before it can run unedited on Rust - the advanced proxy (S7.2a3, being built in car-v0627-s72a), S7.2e1 modules
-not yet ported, and the other seats it also reaches. Until the proxy lands every file waits; each module's behaviour
+For every `advanced/tests` file that imports one of the twenty `engine/` modules (directly or through the tests'
+own helpers, `advledger_s72a.imported`): the enginemodules it reaches, which of them are ported here, and what it waits
+for before it can run unedited on Rust - the advanced proxy, engine modules
+not yet ported, and the other module groups it also reaches. Until the proxy lands every file waits; each module's behaviour
 is held meanwhile by `diffs_advturns_*.py` against the tag. The list only shrinks.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from rustdiff import advledger_s72a as base
 
 MINE = ("headless compact fallback silent retries emptyreply keepgoing goal subagent markerfree foropen opentarget "
         "steer promptqueue chat oncemore everyconversation parallel sessions admitted").split()
-# Ported and diffed in this seat (diffs_advturns_small.py, diffs_advturns_runs.py; S7.2e1b: diffs_advturns_cont.py).
+# Ported and diffed (diffs_advturns_small.py, diffs_advturns_runs.py, diffs_advturns_cont.py).
 PORTED = {"silent", "everyconversation", "parallel", "sessions", "oncemore", "headless", "compact", "fallback",
           "retries", "emptyreply", "keepgoing", "goal", "subagent", "markerfree", "foropen", "opentarget", "steer",
           "promptqueue", "chat", "admitted"}

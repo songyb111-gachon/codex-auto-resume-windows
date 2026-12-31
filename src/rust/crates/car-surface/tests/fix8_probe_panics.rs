@@ -1,4 +1,4 @@
-//! fix8 (REVIEW-surface.md S2): a presence probe that panics is `answers = {}` in `deliver` and `show_demo`, as the
+//! A presence probe that panics is `answers = {}` in `deliver` and `show_demo`, as the
 //! reference's `except Exception` has it; the notice is not lost (the toast is still raised).
 
 use car_machine::json::Value;

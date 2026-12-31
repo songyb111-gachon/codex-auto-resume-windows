@@ -1,17 +1,15 @@
 //! A new owner may repair complete files but cannot inherit approval to delete.
 use super::*;
 
-pub(super) fn location(home: &Folder) -> String {
-    hex(&sha256(home.path().as_os_str().as_encoded_bytes()))
+/// The folder itself, however its path was typed.
+pub(super) fn location(home: &Folder) -> Result<String> {
+    Ok(hex(&sha256(home::canonical(home.path())?.as_bytes())))
 }
 
 pub(super) fn changed(home: &Folder, record: &Coordinator) -> Result<bool> {
     let intent = &record.intent;
-    if record
-        .progress
-        .evidence
-        .as_ref()
-        .is_some_and(|e| e.root != location(home))
+    if let Some(saved) = &record.progress.evidence
+        && saved.root != location(home)?
     {
         return Ok(true);
     }
@@ -45,9 +43,6 @@ pub(in crate::forward) fn manifest(home: &Folder) -> Result<String> {
 pub(super) fn complete(home: &Folder, record: &Coordinator) -> Result<bool> {
     if record.progress.phase == Verified {
         return Ok(home.inspect(Path::new(JOURNAL))?.is_none());
-    }
-    if home.inspect(Path::new(PICK))?.is_some() {
-        return Ok(false);
     }
     for required in home::REQUIRED[..4].iter().chain(home::WATCHER.iter()) {
         require(file(home, required)?)?;
@@ -90,6 +85,68 @@ pub(in crate::forward) fn detach(
         records::PENDING,
         records::CHOICE,
         records::TAG,
+        PICK,
+        JOURNAL,
+        PHASE,
+    ]) {
+        let path = Path::new(name);
+        if home.inspect(path)?.is_some() {
+            home.preserve(path)?;
+        }
+    }
+    Ok(())
+}
+
+/// Neither version is whole here. Set aside, under names that nothing sweeps, all
+/// that the interrupted run left, and leave the next setup only the public line
+/// that says what was installed. The approvals stay behind with the record.
+pub(super) fn take_over(
+    home: &Folder,
+    record: &Coordinator,
+    proof: &VerifiedHome<'_>,
+) -> Result<()> {
+    let store = Store::inspect_only(proof, home)?;
+    let (bytes, _) = home.read(PHASE, 2 * 1024 * 1024)?.ok_or(Fault::Damaged)?;
+    require(Coordinator::read(&bytes)? == *record)?;
+    let (i, p) = (&record.intent, &record.progress);
+    let saved = p.evidence.as_ref().ok_or(Fault::Damaged)?;
+    let copied = match p.phase {
+        TreesCopied => p.checkpoint == Checkpoint::Completed,
+        RootsReplacing | SetupStarting | SetupAccepted | Committing | Checking | Complete => true,
+        _ => false,
+    };
+    let choice = if saved.fresh {
+        Choice::New
+    } else if saved.keep {
+        Choice::Keep
+    } else {
+        Choice::Set
+    };
+    let pending = if let Some(source) = &i.source {
+        let release = i.target.as_ref().filter(|_| copied).unwrap_or(source);
+        let origin = Origin::Existing(release.edition);
+        Pending::new(origin, i.running, i.skip_startup, &release.version, None)
+    } else {
+        let origin = if saved.returning {
+            Origin::Returning
+        } else {
+            Origin::First
+        };
+        Pending::new(origin, i.running, i.skip_startup, "", Some(choice))
+    };
+    for tree in ["app", "runtime"] {
+        let path = Path::new(tree);
+        if home.inspect(path)?.is_some() {
+            home.preserve(path)?;
+        }
+    }
+    store.save(&pending, choice)?;
+    for aside in store.inventory()?.asides {
+        home.preserve(Path::new(&aside.name()))?;
+    }
+    for name in ROOTS.map(|r| r.backup()).iter().map(String::as_str).chain([
+        SETTINGS_BACKUP,
+        PICK,
         JOURNAL,
         PHASE,
     ]) {

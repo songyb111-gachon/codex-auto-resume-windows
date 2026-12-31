@@ -1,4 +1,4 @@
-"""The pure module functions forwarded by seat proxy3 (step 5): answers car-adv decides, reached through advserve's
+"""The pure module functions forwarded: answers car-adv decides, reached through advserve's
 `op` (examples/advserve/ops_proxy3.rs), each with the reference's signature and its answer given back its Python
 shape.
 

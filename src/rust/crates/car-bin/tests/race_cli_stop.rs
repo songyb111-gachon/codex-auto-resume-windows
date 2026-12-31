@@ -1,6 +1,6 @@
-//! Seat stopfix (plans/v0627-rust/REVIEW-b6.md, finding 1; REVRACE inherited 3 beyond Stop watcher): a watcher in its
+//! A watcher in its
 //! first moments holds its mutex before it makes its stop event (car-watcher `watchloop::run`: `enter_mutex`, then
-//! `with_stop`'s `enter_stop`), so a stop asked then finds no event to open. Seat auditbugs had Stop watcher ask again
+//! `with_stop`'s `enter_stop`), so a stop asked then finds no event to open. Stop watcher asks again
 //! while the mutex is held; the command line's three stops signalled once: `stop` (an update's stop of the old watcher
 //! through it) said "no running watcher found", `uninstall` said "a watcher is still running" and removed nothing, and
 //! `downgrade-state --stop-watcher` waited for a mutex the watcher kept - and the watcher never got the stop. All three

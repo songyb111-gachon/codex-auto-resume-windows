@@ -10,7 +10,9 @@ use car_machine::json::Value;
 use car_machine::pyval;
 use car_policy::plug::View;
 
-use super::{CAPABILITY, DAY, Fault, PER_DAY, get, replaced, state_fault, text, waiting};
+#[cfg(feature = "proxy-test")]
+use super::replaced;
+use super::{CAPABILITY, DAY, Fault, PER_DAY, get, state_fault, text, waiting};
 use crate::profiles::{self, Profiles};
 use crate::state::scoped::Scoped;
 use crate::vocabulary::OptionKey;
@@ -20,6 +22,9 @@ const AHEAD: &str = "ahead:since";
 
 /// The switch times kept, oldest first; None where there is no such file; Err(true) where it cannot be read.
 fn file(store: &Profiles) -> Result<Option<Vec<i64>>, bool> {
+    #[cfg(not(feature = "proxy-test"))]
+    let attempts = store.attempts().map_err(Fault::from);
+    #[cfg(feature = "proxy-test")]
     let attempts = match replaced("store.attempts", &[]) {
         Some(found) => found,
         None => store.attempts().map_err(Fault::from),
@@ -73,11 +78,14 @@ fn kept(store: &Profiles, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i6
 }
 
 fn keep(store: &Profiles, times: &[i64]) -> bool {
-    let kept: Vec<Value> = times.iter().map(|at| Value::from(*at)).collect();
-    match replaced("store.note_attempts", &[Value::Array(kept)]) {
-        Some(result) => result.is_ok(),
-        None => store.note_attempts(times).is_ok(),
+    #[cfg(feature = "proxy-test")]
+    {
+        let kept = times.iter().copied().map(Value::from).collect();
+        if let Some(result) = replaced("store.note_attempts", &[Value::Array(kept)]) {
+            return result.is_ok();
+        }
     }
+    store.note_attempts(times).is_ok()
 }
 
 /// `_today(now)`: how many switches in the last DAY seconds, and whether the times kept could not be read - PER_DAY then.
@@ -137,6 +145,7 @@ pub fn take_back(store: &Profiles, before: Before) {
         Some(times) => {
             keep(store, &times);
         }
+        #[cfg(feature = "proxy-test")]
         None if replaced("store.note_attempts", &[Value::Array(Vec::new())]).is_some() => {}
         None => {
             let _ = std::fs::remove_file(store.directory.join(profiles::TIMES));

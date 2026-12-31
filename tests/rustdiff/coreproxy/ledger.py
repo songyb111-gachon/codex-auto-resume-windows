@@ -1,4 +1,4 @@
-"""The core proxy's proof (TESTS-RUST-DESIGN 6): a test file, run on the reference lane and on the Rust lane through the
+"""The core proxy's proof: a test file, run on the reference lane and on the Rust lane through the
 core proxy, test by test, as advproxy/ledger.py proves the advanced files.
 
     python -X utf8 tests/rustdiff/coreproxy/ledger.py                       every CORE-LEDGER row, checked against the tree
@@ -56,26 +56,26 @@ table = _load("rustdiff_coreproxy_table", HERE / "table.py")
 # A test that passes on the reference and not on Rust, with why (ledger --run names them): kept here so CORE-LEDGER's
 # `differ` count is explained id by id. "limit": the test reaches into the reference's internals in a way no forward can
 # carry (it replaces the store's connection, or patches the reference's sqlite3 module); "differ": a real difference of
-# the Rust core, for the main session (file:line of the Python side, both answers).
+# the Rust core (file:line of the Python side, both answers).
 DIFFERS: dict = {
-    # seat coreproxy-store (run 2026-12-06, standard and advanced editions, Python 3.13.15: the same ids)
+    # (run 2026-12-06, standard and advanced editions, Python 3.13.15: the same ids)
     "test_store.CrashInjectionTests.test_T19_register_with_a_parent_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
     "test_store.CrashInjectionTests.test_T19_reserve_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
     "test_store.MigrationTests.test_T19_T37_a_crash_during_migration_leaves_the_old_schema_or_the_new": (
         "limit", "patches the reference's `store.sqlite3.connect` (tests/test_store.py:1649, 1662) to count and crash its "
                  "connections: car-store's are Rust's, so none is counted (IndexError on the empty list)"),
-    # seat 3a2 (run 2026-12-06): LegacyStore and the downgrades
+    # (run 2026-12-06): LegacyStore and the downgrades
     "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in src/rust/crates/car-bin/tests'),
     "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in src/rust/crates/car-bin/tests'),
     "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it": ("limit", "patches the reference's private `Store._read_settings` (tests/test_state_readable_from.py:144) to raise: car-store reads its settings itself, so the open succeeds"),
-    # seat 3a2 (run 2026-12-06): test_plug_points, three of whose tests read the reference's side connection
+    # (run 2026-12-06): test_plug_points, three of whose tests read the reference's side connection
     "test_plug_points.LedgerTests.test_a_ledger_attaches_no_file_the_connection_has_already": ("limit", "reads `PRAGMA database_list` on the store's `_connection` (tests/test_plug_points.py:1111) for the ledger's ATTACH: the proxy's `_connection` is a side connection of the test's, and the ledger attached on car-store's own in car-harness (the attaches the test refuses are refused there too: `done` stays empty)"),
     "test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1261) for the claim's SAVEPOINT: car-store's statements run on its own connection in car-harness, so the side connection traces none"),
     "test_plug_points.TickTests.test_the_standard_edition_reads_no_consent_for_an_outcome_it_asks_nobody_about": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1346) to count consent reads: car-store's reads are on its own connection in car-harness, so the side connection counts none"),
     "test_plug_points.MovedTests.test_null_is_never_told": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy (its twin: src/rust/crates/car-engine/tests/twin_null_never_told.rs)"),
-    # seat cpcodex (run 2026-12-06, standard edition, Python 3.13.15)
+    # (run 2026-12-06, standard edition, Python 3.13.15)
     "test_source.LocalSourceTests.test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_be_stated_is_unknown": (
         "limit", "patches the reference's `Path.stat` to raise PermissionError for the rollout (tests/test_source.py:764): "
                  "car-codex states the file with Rust's own std::fs, which the patch does not reach, so `activity` reads "
@@ -84,7 +84,7 @@ DIFFERS: dict = {
         "limit", "patches the reference's `values.OWN_THREAD_SOURCES` to {'user'} (tests/test_checkup.py:82): car-codex's "
                  "eligibility reads its own `OWN_THREAD_SOURCES` (src/rust/crates/car-codex/src/values.rs:19), which the patch "
                  "does not reach, so the chatgpt_handoff conversation is still brought, not skipped as another kind"),
-    # seat coreproxy-platform (run 2026-12-06, standard edition, Python 3.13)
+    # (run 2026-12-06, standard edition, Python 3.13)
     "test_power_action.DocumentTests.test_anything_else_is_refused": (
         "limit", "hands read_document an arming whose `carried` is a tuple (tests/test_power_action.py:123): the "
                  "reference refuses it (src/codex_auto_resume/poweraction.py:164, `isinstance(carried, list)`), but JSON "
@@ -93,8 +93,8 @@ DIFFERS: dict = {
     "test_tray_cards.AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast": (
         "limit", "patches the reference's private `notify._local_time` (tests/test_tray_cards.py:100) to build its "
                  "expected notice: the forwarded content's time is car-surface's own clock, which the patch cannot reach"),
-    # seat cpint (the four areas merged, run 2026-12-07, both editions, Python 3.13): a file one seat proved, now reached
-    # by another seat's forwards too - each a limit of that forward, none a difference of the Rust core
+    # (the four areas merged, run 2026-12-07, both editions, Python 3.13): a file tested in one area, now reached
+    # by another area's forwards too - each a limit of that forward, none a difference of the Rust core
     "test_domain_vectors.InterruptionIdTests.test_detection_gives_each_failure_its_recorded_id": (
         "limit", "patches the reference's `codex.values.epoch` to open Codex's 2000-2100 window for the vectors outside it "
                  "(tests/test_domain_vectors.py:94): `codex.detect` is forwarded whole to car-codex (seat cpcodex), whose "
@@ -129,11 +129,11 @@ DIFFERS: dict = {
 }
 
 
-# The mutation kills (`--faults`, seat coreproxy-store, 2026-12-06, the 9 store files of CORE-LEDGER's first rows): each
+# The mutation kills (`--faults`, 2026-12-06, the 9 store files of the first ledger rows): each
 # forwarded method whose fault (CAR_COREPROXY_FAULT) killed a test here, with up to two of the ids it killed. A forwarded
 # method not here is not counted as held: NOT KILLED by the files that call it (schema_version, usage_checks_asked,
 # usage_checks_shown: the 9 files never look at their answer), or called by none of them yet (the 19 other FORWARDED).
-# Seat 3a2 (2026-12-06, the 10 files that call its forwards): submission_guard, downgrade_state, LegacyStore.settings and
+# (2026-12-06, the 10 files that call its forwards): submission_guard, downgrade_state, LegacyStore.settings and
 # LegacyStore.disabled_threads killed; NOT KILLED by the 7 files that call them: LegacyStore.set_enabled, .cancel_thread
 # (their answer is None: not run) and .status_counts. Over test_plug_records, test_plug_points, test_paused_residents:
 # errand_guard, record_guard and reserve_record killed; LegacyStore.thread_enabled, .set_thread_enabled and .thread_of are
@@ -188,7 +188,7 @@ KILLS = {
     'unpostpone': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.ControlTests.test_it_refuses_in_its_own_words'],
     'update': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
     'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
-    # seat cpcodex (--faults 2026-12-06 over 18 of its 23 files, --methods its 80 switches: codex.py, classify.py, compat.py
+    # (--faults 2026-12-06 over 18 of its 23 files, --methods its 80 switches: codex.py, classify.py, compat.py
     # FAULTS): 52 killed, every one these files call; the 28 others were called by none of them, so none is counted
     # held.
     'codex.call.activity': ['test_source.LocalSourceTests.test_a_count_that_cannot_be_read_is_none', 'test_source.LocalSourceTests.test_a_crashed_turn_left_in_progress_holds_it_whatever_its_age'],
@@ -243,7 +243,7 @@ KILLS = {
     'codex.fn.failures.shape': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
     'codex.fn.failures.takes': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
     'codex.open': ['test_failures.IdentitySourceTests.test_a_multiline_name_is_dropped_rather_than_shown', 'test_failures.IdentitySourceTests.test_an_unknown_thread_yields_no_labels'],
-    # seat coreproxy-platform (2026-12-06, 19 of its ledger files): a module function's forward, named module.function.
+    # (2026-12-06, 19 of its ledger files): a module function's forward, named module.function.
     # NOT KILLED (not counted held): poweraction.newest and notify.headline (called only inside car-policy's and
     # car-surface's own answers, never from Python here), notify.objection_content and restart_gave_up_content (no
     # ledger file calls them), objection_message, needs_you_label and needs_you_message (their files never look at
@@ -289,11 +289,11 @@ KILLS = {
     'poweraction.view': ['test_tray.PowerMenuTests.test_the_item_is_there_only_while_armed', 'test_tray.PowerMenuTests.test_the_item_speaks_the_language_stored'],
 }
 
-# Seat coreproxy-settings: its own DIFFERS and kills, in the file beside this one (merged here, so `--run` explains them).
+# Its own DIFFERS and kills, in the file beside this one (merged here, so `--run` explains them).
 _settings_ledger = _load("rustdiff_coreproxy_settings_ledger", HERE / "settings_ledger.py")
 DIFFERS.update(_settings_ledger.DIFFERS)
 SETTINGS_KILLS = _settings_ledger.KILLS
-# Seat watchproxy: the watcher side - the catalogs, the control layer's other mixins (watch_ledger.py), merged the same way.
+# The watcher side - the catalogs, the control layer's other mixins (watch_ledger.py), merged the same way.
 _watch_ledger = _load("rustdiff_coreproxy_watch_ledger", HERE / "watch_ledger.py")
 DIFFERS.update(_watch_ledger.DIFFERS)
 WATCH_KILLS = _watch_ledger.KILLS

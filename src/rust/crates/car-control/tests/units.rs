@@ -5,9 +5,7 @@ use car_control::aside::stamp;
 use car_control::bridge::{
     Command, DAYS, GENERIC_ERROR, encode, flag, payload, rejected, statistics_days,
 };
-use car_control::error::{
-    Failure, MAX_BUDGET_RESETS, REFUSALS_RESTORE, interruption_id, refusal, thread_id,
-};
+use car_control::error::{Asked, Failure, MAX_BUDGET_RESETS, Refused, interruption_id, thread_id};
 use car_control::tools::splitlines;
 use car_machine::json::{Map, Str, Value};
 
@@ -162,20 +160,28 @@ fn identities_are_read_as_the_reference_reads_them() {
 }
 
 #[test]
-fn a_refusal_is_its_sentence_or_the_tables_last_resort() {
-    assert_eq!(
-        refusal(REFUSALS_RESTORE, Some("finished")).1,
-        "already_finished"
+fn an_action_words_only_the_reasons_it_can_meet() {
+    let code = |asked: Asked, word: &str| match asked.refused(Refused::read(&Value::from(word))) {
+        Failure::Control(error) => (error.message.as_str().unwrap().to_owned(), error.code),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(code(Asked::Restore, "reset_limit").1, "reset_limit");
+    assert!(
+        code(Asked::Restore, "reset_limit")
+            .0
+            .contains(&format!("already reset {MAX_BUDGET_RESETS} times"))
     );
-    assert_eq!(
-        refusal(REFUSALS_RESTORE, Some("something new")).1,
-        "cannot_continue"
-    );
-    assert_eq!(refusal(REFUSALS_RESTORE, None).1, "cannot_continue");
-    assert_eq!(
-        refusal(REFUSALS_RESTORE, Some("reset_limit")).0,
-        format!(
-            "its budget was already reset {MAX_BUDGET_RESETS} times; continue this task in Codex yourself"
-        )
-    );
+    for (asked, word, last) in [
+        (Asked::Restore, "claimed", "cannot_continue"),
+        (Asked::Retry, "thread_mismatch", "cannot_check_now"),
+        (Asked::Postpone, "not_held", "request_failed"),
+        (Asked::Unpostpone, "too_far", "request_failed"),
+        (Asked::Release, "in_flight", "cannot_continue"),
+        (Asked::Release, "", "cannot_continue"),
+        (Asked::Retry, "never a reason", "cannot_check_now"),
+    ] {
+        assert_eq!(code(asked, word).1, last, "{asked:?} {word}");
+    }
+    assert_eq!(Refused::read(&Value::Null), None);
+    assert_eq!(Refused::read(&Value::from(1)), None);
 }

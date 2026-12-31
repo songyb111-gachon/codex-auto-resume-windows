@@ -1,4 +1,4 @@
-//! The unsaved period choice. Both field and last paint use one W1 Combo.
+//! The unsaved period choice. Both field and last paint use one Combo.
 use super::rows;
 use crate::page::{Effect, Label, View};
 use car_platform::ui::{

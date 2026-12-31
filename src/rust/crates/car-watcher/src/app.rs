@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 use car_config::{Paths, Which};
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
+use car_policy::settings::keys;
 use car_policy::settings::managed::{self, Managed};
 use car_policy::settings::os::Os;
 use car_store::Store;
@@ -54,7 +56,7 @@ pub trait EngineMaker {
         None
     }
     fn app_identity(&mut self) -> Res<Value> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
     /// `_recovery_facts(store, engine)`.
     fn recovery_facts(
@@ -65,7 +67,7 @@ pub trait EngineMaker {
         Ok((None, BTreeMap::new()))
     }
     fn home_backend(&mut self, _path: &str, _exe: &str) -> Res<Box<dyn HomeBackend>> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
     #[allow(clippy::too_many_arguments)]
     fn home_engine(
@@ -78,7 +80,7 @@ pub trait EngineMaker {
         _values: &Map,
         _managed: &Managed,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Fault::named("EngineNotJoined", ""))
+        Err(Fault::new(FaultKind::EngineNotJoined, ""))
     }
 }
 
@@ -93,8 +95,8 @@ impl EngineMaker for NotJoined {
         _managed: &Managed,
         _plug: Arc<car_policy::plug::Guarded>,
     ) -> Res<Box<dyn TickEngine>> {
-        Err(Fault::named(
-            "EngineNotJoined",
+        Err(Fault::new(
+            FaultKind::EngineNotJoined,
             "car-engine is joined to the watcher by the integration",
         ))
     }
@@ -434,7 +436,7 @@ fn car_watcher_stamp(_clock: &crate::clock::LogClock) -> String {
     }
 }
 
-use switches::{adapter, codex_exe_setting};
+use switches::{Switches, adapter, codex_exe_setting};
 
 impl World for App {
     fn enter_mutex(&mut self) -> Result<bool, Adapter> {
@@ -563,10 +565,9 @@ impl World for App {
         self.refresh_settings(None);
         self.managed_pause(store);
         if self.settings_good
-            && store.settings_facts().is_ok_and(|s| {
-                s.observe_only
-                    != matches!(self.settings.get("observe_only"), Some(Value::Bool(true)))
-            })
+            && store
+                .settings_facts()
+                .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
         {
             self.observe_only(store);
         }
@@ -578,7 +579,7 @@ impl World for App {
         self.refresh_settings(None);
         self.managed_pause(store);
         if !self.settings_good {
-            return Err(Fault::named("Unreadable", "not read yet"));
+            return Err(Fault::new(FaultKind::Unreadable, "not read yet"));
         }
         let named = self
             .codex_exe_arg
@@ -587,7 +588,7 @@ impl World for App {
         self.maker.refresh_codex_exe(named);
         let held = &self.home_lock;
         if !held.borrow_mut().as_mut().is_some_and(|lock| lock.ready()) {
-            return Err(Fault::named("AdapterError", "home_unavailable"));
+            return Err(Fault::new(FaultKind::Adapter, "home_unavailable"));
         }
         self.observe_only(store);
         let mut engine =
@@ -608,10 +609,10 @@ impl World for App {
         if !reread && held == self.managed {
             if let Some(store) = engine.and_then(|reload| reload.store) {
                 self.managed_pause(store);
-                if store.settings_facts().is_ok_and(|s| {
-                    s.observe_only
-                        != matches!(self.settings.get("observe_only"), Some(Value::Bool(true)))
-                }) {
+                if store
+                    .settings_facts()
+                    .is_ok_and(|s| s.observe_only != Switches::of(&self.settings).observes_only)
+                {
                     self.observe_only(store);
                 }
             }
@@ -627,9 +628,7 @@ impl World for App {
         let mut quiet_changed = false;
         if reread && let Some(stored) = self.read_settings() {
             // clamp shows only the first managed window. The engines also enforce the personal one.
-            quiet_changed = ["quiet_hours_start", "quiet_hours_end", "quiet_hours_days"]
-                .iter()
-                .any(|name| self.stored.get(*name) != stored.get(*name));
+            quiet_changed = switches::quiet_hours(&self.stored) != switches::quiet_hours(&stored);
             self.stored = stored;
             self.settings_good = true;
         }
@@ -637,7 +636,7 @@ impl World for App {
         if values == self.settings && !keys_changed && !quiet_changed {
             return;
         }
-        let previous = self.settings.get("interface_language").cloned();
+        let previous = keys::interface_language().lookup(&self.settings).cloned();
         self.settings = values;
         *self
             .shared_settings
@@ -658,7 +657,7 @@ impl World for App {
         }
         let settings = Value::Object(self.settings.clone());
         self.events.queue_settings(&settings);
-        if self.settings.get("interface_language") != previous.as_ref() && self.tray {
+        if keys::interface_language().lookup(&self.settings) != previous.as_ref() && self.tray {
             self.pending_words = Some(crate::surface::catalog_for(&self.settings));
             crate::surface::refresh_words(&self.popup, &mut self.pending_words, &self.events);
         }
@@ -760,7 +759,7 @@ impl World for App {
             .map(|numbers| numbers.look(now, crate::clock::wall()))
     }
     fn start_tray(&mut self) -> bool {
-        if self.settings.get("show_tray") == Some(&Value::Bool(false)) {
+        if Switches::of(&self.settings).hides_icon {
             return self.events.hosted;
         }
         let icon = if self.paths.path(Which::IconFile).is_file() {
@@ -845,7 +844,7 @@ impl World for App {
     fn write_self_check(&mut self, written: &Value) -> Res<()> {
         let path = &self.paths.self_check_file;
         car_codex::compat::files::write_json_atomic(path, written, "selfcheck.")
-            .map_err(|_| Fault::named("OSError", ""))
+            .map_err(|_| Fault::new(FaultKind::Io, ""))
     }
 }
 

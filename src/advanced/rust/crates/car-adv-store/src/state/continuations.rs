@@ -310,6 +310,9 @@ impl AdvancedState {
                 return Ok(None);
             }
             let movement = py::py_str(movement);
+            if self.of_another(connection, record_id, &movement)? {
+                return Ok(None);
+            }
             if movement == "sent" {
                 // Clearing the words is also the receipt. Replaying the move costs nothing.
                 if py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])

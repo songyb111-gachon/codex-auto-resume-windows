@@ -22,26 +22,30 @@ pub const REQUESTED: &str = "requested";
 pub fn wake(paths: &Paths) -> Result<bool, ()> {
     // A test's patch of the reference's `sendnow.wake` answers first (crate::asked; never in the product): its value
     // as the reference's callers read it, or its raise.
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = crate::asked::ask("control.sendnow.wake", &[]) {
         return found
             .map(|value| car_machine::pyval::truthy(&value))
             .map_err(|_| ());
     }
-    if let Some(wake) = WAKE.get() {
-        return wake(paths);
+    car_adv_store::proxy_only! {
+        if let Some(wake) = WAKE.get() {
+            return wake(paths);
+        }
     }
     event_wake(paths)
 }
 
-/// A wake that answers [`wake`] instead of the watcher's named event.
-pub type Wake = dyn Fn(&Paths) -> Result<bool, ()> + Send + Sync;
+car_adv_store::proxy_only! {
+    pub type Wake = dyn Fn(&Paths) -> Result<bool, ()> + Send + Sync;
 
-static WAKE: std::sync::OnceLock<Box<Wake>> = std::sync::OnceLock::new();
+    static WAKE: std::sync::OnceLock<Box<Wake>> = std::sync::OnceLock::new();
 
-/// A test seam, given once: the advanced proxy (advserve `ops_proxy4b`) answers [`wake`] with the test's patch of
-/// `control.sendnow.wake`, else [`event_wake`]. The product installs none.
-pub fn install_wake(wake: Box<Wake>) {
-    let _ = WAKE.set(wake);
+    /// A test seam, given once: the advanced proxy (advserve `ops_proxy4b`) answers [`wake`] with the test's patch of
+    /// `control.sendnow.wake`, else [`event_wake`]. The product installs none.
+    pub fn install_wake(wake: Box<Wake>) {
+        let _ = WAKE.set(wake);
+    }
 }
 
 /// [`wake`] by the watcher's named event of `paths`' state folder.

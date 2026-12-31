@@ -4,18 +4,34 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
-use car_policy::plug::hands::workers;
-use car_policy::plug::{Alternative, Ledger, Point};
+use car_policy::plug::{
+    Alternative, Answer as HookAnswer, ClaimDecision as LedgerDecision, ClaimQuestion, Ledger,
+    Point,
+};
+use car_policy::plug::{PartitionQuestion, WorkerCount};
 use rusqlite::Connection;
 
-use super::ask::own_record;
-use super::{ANSWER_WORDS, Py, Raise, Runtime, key_of, object, vouched_by};
-use crate::capabilities::Said;
+use super::{ANSWER_WORDS, HookResult, Py, Raise, Runtime, key_of, object, vouched_by};
 use crate::ledger::Answer;
 use crate::vocabulary::{ArmingState, JournalCode};
 
-type Claim = Py<Option<Alternative>>;
+type Claim = HookResult<HookAnswer<LedgerDecision>>;
+
+/// Ignore the reported loan status. The first callback decides, even for a foreign handle.
+fn first_loan(
+    ledger: &mut dyn Ledger,
+    mut claim: impl FnMut(Option<&Connection>) -> Claim,
+) -> Claim {
+    let mut answer = None;
+    ledger.lend(&mut |lent| {
+        if answer.is_none() {
+            answer = Some(claim(lent.downcast_ref::<Connection>()));
+        }
+    });
+    answer.unwrap_or_else(|| claim(None))
+}
 
 /// One entry of `_acted` as words: (point, capability, word).
 pub type ActedEntry = (String, String, Option<String>);
@@ -55,42 +71,55 @@ impl Runtime {
         record: &Value,
         now: f64,
         carried: &[Point],
-    ) -> Claim {
-        let mut answer = None;
-        ledger.lend(&mut |lent| {
-            if answer.is_none() {
-                answer =
-                    Some(self.claim_on(lent.downcast_ref::<Connection>(), record, now, carried));
-            }
-        });
-        // A foreign ledger may misreport the loan. Only the first callback counts.
-        answer.unwrap_or_else(|| self.claim_on(None, record, now, carried))
+    ) -> HookResult<Option<Alternative>> {
+        let answer = match RecordRef::from_value(record) {
+            Some(row) => self.claim_question(ClaimQuestion::new(ledger, row, now, carried)),
+            None => first_loan(ledger, |db| self.ordinary_claim(db, record, now, carried)),
+        }?;
+        Ok(match answer {
+            HookAnswer::Is(choice) => Some(choice.into()),
+            HookAnswer::Defer => None,
+        })
+    }
+
+    pub(crate) fn claim_question(&self, q: ClaimQuestion<'_>) -> Claim {
+        first_loan(q.connection, |db| {
+            self.claim_on(db, q.record, q.now, q.carried)
+        })
     }
 
     fn claim_on(
         &self,
         connection: Option<&Connection>,
-        record: &Value,
+        record: RecordRef<'_>,
         now: f64,
         carried: &[Point],
     ) -> Claim {
-        if own_record(record)
-            && let Some(fields) = object(record).filter(|map| map.contains_key("phase"))
-        {
+        if record.owns_claim() {
             let answered = match connection {
                 Some(connection) => self
                     .ledger()
-                    .record_in(connection, fields, now, || {
+                    .record_in(connection, record.to_row(), now, || {
                         crate::codex::home::codex_home(&self.paths).ok()
                     })
                     .ok(),
                 None => None,
             };
             return Ok(match answered {
-                Some(Answer::Defer) => None,
-                _ => Some(Alternative::Hold), // a record that cannot be paid for is not sent
+                Some(Answer::Defer) => HookAnswer::Defer,
+                _ => HookAnswer::Is(LedgerDecision::Hold), // a record that cannot be paid for is not sent
             });
         }
+        self.ordinary_claim(connection, record.as_value(), now, carried)
+    }
+
+    fn ordinary_claim(
+        &self,
+        connection: Option<&Connection>,
+        record: &Value,
+        now: f64,
+        carried: &[Point],
+    ) -> Claim {
         let key = key_of(record);
         let entries: Vec<super::Acted> = self
             .acted
@@ -101,7 +130,7 @@ impl Runtime {
         if carried.contains(&Point::Concurrency)
             && !entries.iter().any(|entry| entry.0 == Point::Concurrency)
         {
-            return Ok(Some(Alternative::Hold)); // pooled, and nothing left to pay for it: one poll
+            return Ok(HookAnswer::Is(LedgerDecision::Hold)); // pooled, and nothing left to pay for it: one poll
         }
         let verified_word = Alternative::VerifiedReset.as_str();
         let vouched: Vec<&String> = entries
@@ -155,40 +184,26 @@ impl Runtime {
                 .collect()
         };
         let unvouched = vouched.iter().any(|each| !carrying.contains(each));
+        let has_actions = !acted_value.is_empty();
+        let acted = Value::Object(acted_value);
+        let verified = Value::Array(verified);
         let replaced = REPLACED_CLAIM.with(|held| held.borrow().clone());
         let answered = match connection {
             Some(connection) => match replaced {
-                Some(replaced) => replaced(
-                    connection,
-                    record,
-                    now,
-                    &Value::Object(acted_value.clone()),
-                    &Value::Array(verified),
-                    unvouched,
-                ),
-                None => self.ledger().claim(
-                    connection,
-                    record,
-                    now,
-                    &Value::Object(acted_value.clone()),
-                    &Value::Array(verified),
-                    unvouched,
-                ),
+                Some(replaced) => replaced(connection, record, now, &acted, &verified, unvouched),
+                None => self
+                    .ledger()
+                    .claim(connection, record, now, &acted, &verified, unvouched),
             }
-            .map_err(|error| error.class()),
-            None => Err("ProgrammingError"),
+            .map_err(|error| Raise(error.class())),
+            None => Err(Raise("ProgrammingError")),
         };
-        let held = match answered {
-            Ok(Answer::Hold) => true,
-            Ok(Answer::Defer) => false,
-            Err(class) => {
-                if !acted_value.is_empty() {
-                    return Ok(Some(Alternative::Hold));
-                }
-                return Err(Raise(class));
-            }
-        };
-        if carried.contains(&Point::Text) && !held {
+        match answered {
+            Ok(Answer::Defer) => {}
+            Err(error) if !has_actions => return Err(error),
+            Ok(Answer::Hold) | Err(_) => return Ok(HookAnswer::Is(LedgerDecision::Hold)),
+        }
+        if carried.contains(&Point::Text) {
             let texted: Vec<String> = entries
                 .iter()
                 .filter(|entry| entry.0 == Point::Text)
@@ -196,7 +211,7 @@ impl Runtime {
                 .collect();
             self.texted.borrow_mut().insert(key.clone(), texted);
         }
-        if carried.contains(&Point::Concurrency) && !held {
+        if carried.contains(&Point::Concurrency) {
             // Journalled once the claim committed (`moved`): this runs inside its transaction.
             let pooled: Vec<String> = entries
                 .iter()
@@ -205,7 +220,7 @@ impl Runtime {
                 .collect();
             self.pooled.borrow_mut().insert(key, pooled);
         }
-        Ok(held.then_some(Alternative::Hold))
+        Ok(HookAnswer::Defer)
     }
 
     /// `_acted` as the reference keeps it - {record key: (point, capability, word) of each answer acted on} - for the
@@ -232,6 +247,17 @@ impl Runtime {
     /// `partition(records)`: P12 - how many sends may wait for their receipts at once: an armed capability's whole
     /// number, or DEFER (None). Each due record its ceilings leave a unit for is remembered as acted at CONCURRENCY.
     pub fn partition(&self, records: &Value) -> Py<Option<Value>> {
+        Ok(self.worker_count(records)?.map(Into::into))
+    }
+
+    pub(crate) fn partition_question(
+        &self,
+        q: PartitionQuestion<'_>,
+    ) -> super::HookResult<Option<WorkerCount>> {
+        self.worker_count(&Value::Array(q.into_values()))
+    }
+
+    fn worker_count(&self, records: &Value) -> super::HookResult<Option<WorkerCount>> {
         let definitions = self.registry.at(Point::Concurrency);
         let Value::Array(items) = records else {
             return Ok(None);
@@ -252,13 +278,9 @@ impl Runtime {
                     continue;
                 }
             };
-            let value = match &answer {
-                Said::Value(value) => Some(value.clone()),
-                _ => None,
-            };
-            if workers(value.as_ref()) == 1 {
+            let Some(workers) = answer.as_value().and_then(WorkerCount::checked) else {
                 continue;
-            }
+            };
             let word = Point::Concurrency.as_str();
             if state == ArmingState::Shadow {
                 self.once(
@@ -296,7 +318,7 @@ impl Runtime {
                     None,
                 ));
             }
-            return Ok(value);
+            return Ok(Some(workers));
         }
         Ok(None)
     }

@@ -926,7 +926,7 @@ pub fn update_offered_content(
     )))
 }
 
-/// v0.6.27 beta.2 (NU5): the watcher's notice that Codex marks some conversations in a way this version does not know -
+/// v0.6.27 beta.2: the watcher's notice that Codex marks some conversations in a way this version does not know -
 /// `detail` is `{kind, word, count, pointer}` as the watcher's self-check found them. The title is the Diagnostics page's
 /// own name. Only a kind and plain word can be shown here.
 pub fn unknown_label_content(speech: &Speech, detail: &Value) -> Py<Map> {

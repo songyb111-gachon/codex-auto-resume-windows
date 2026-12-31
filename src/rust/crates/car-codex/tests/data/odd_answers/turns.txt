@@ -1,0 +1,1926 @@
+whole normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+whole detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+whole needing none
+whole admissible none
+whole judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+whole shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=missing normalize none
+thread_id=missing detect none
+thread_id=missing needing none
+thread_id=missing admissible none
+thread_id=missing judge none
+thread_id=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=null normalize none
+thread_id=null detect none
+thread_id=null needing none
+thread_id=null admissible none
+thread_id=null judge none
+thread_id=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=true normalize none
+thread_id=true detect none
+thread_id=true needing none
+thread_id=true admissible none
+thread_id=true judge none
+thread_id=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=0 normalize none
+thread_id=0 detect none
+thread_id=0 needing none
+thread_id=0 admissible none
+thread_id=0 judge none
+thread_id=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=-1 normalize none
+thread_id=-1 detect none
+thread_id=-1 needing none
+thread_id=-1 admissible none
+thread_id=-1 judge none
+thread_id=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=5 normalize none
+thread_id=5 detect none
+thread_id=5 needing none
+thread_id=5 admissible none
+thread_id=5 judge none
+thread_id=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=5.5 normalize none
+thread_id=5.5 detect none
+thread_id=5.5 needing none
+thread_id=5.5 admissible none
+thread_id=5.5 judge none
+thread_id=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=1790000000 normalize none
+thread_id=1790000000 detect none
+thread_id=1790000000 needing none
+thread_id=1790000000 admissible none
+thread_id=1790000000 judge none
+thread_id=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=1790000000.5 normalize none
+thread_id=1790000000.5 detect none
+thread_id=1790000000.5 needing none
+thread_id=1790000000.5 admissible none
+thread_id=1790000000.5 judge none
+thread_id=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=4102444801 normalize none
+thread_id=4102444801 detect none
+thread_id=4102444801 needing none
+thread_id=4102444801 admissible none
+thread_id=4102444801 judge none
+thread_id=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=99999999999999999999 normalize none
+thread_id=99999999999999999999 detect none
+thread_id=99999999999999999999 needing none
+thread_id=99999999999999999999 admissible none
+thread_id=99999999999999999999 judge none
+thread_id=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="" normalize none
+thread_id="" detect none
+thread_id="" needing none
+thread_id="" admissible none
+thread_id="" judge none
+thread_id="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="failed" normalize none
+thread_id="failed" detect none
+thread_id="failed" needing none
+thread_id="failed" admissible none
+thread_id="failed" judge none
+thread_id="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="inProgress" normalize none
+thread_id="inProgress" detect none
+thread_id="inProgress" needing none
+thread_id="inProgress" admissible none
+thread_id="inProgress" judge none
+thread_id="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="paused" normalize none
+thread_id="paused" detect none
+thread_id="paused" needing none
+thread_id="paused" admissible none
+thread_id="paused" judge none
+thread_id="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="usage_limit" normalize none
+thread_id="usage_limit" detect none
+thread_id="usage_limit" needing none
+thread_id="usage_limit" admissible none
+thread_id="usage_limit" judge none
+thread_id="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="\ud800" normalize none
+thread_id="\ud800" detect none
+thread_id="\ud800" needing none
+thread_id="\ud800" admissible none
+thread_id="\ud800" judge none
+thread_id="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-0000000000c9", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" detect category="server_5xx" interruption_id="e071242ed7d960dfe0af48706dc0f9f75d640d75b2d0ba551e4361f0c8fe9642"
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="server_5xx" interruption_id="e071242ed7d960dfe0af48706dc0f9f75d640d75b2d0ba551e4361f0c8fe9642" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=[] normalize none
+thread_id=[] detect none
+thread_id=[] needing none
+thread_id=[] admissible none
+thread_id=[] judge none
+thread_id=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id={} normalize none
+thread_id={} detect none
+thread_id={} needing none
+thread_id={} admissible none
+thread_id={} judge none
+thread_id={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=[1] normalize none
+thread_id=[1] detect none
+thread_id=[1] needing none
+thread_id=[1] admissible none
+thread_id=[1] judge none
+thread_id=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id={"type":"text"} normalize none
+thread_id={"type":"text"} detect none
+thread_id={"type":"text"} needing none
+thread_id={"type":"text"} admissible none
+thread_id={"type":"text"} judge none
+thread_id={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=10**400 normalize none
+thread_id=10**400 detect none
+thread_id=10**400 needing none
+thread_id=10**400 admissible none
+thread_id=10**400 judge none
+thread_id=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+thread_id=blob normalize none
+thread_id=blob detect none
+thread_id=blob needing none
+thread_id=blob admissible none
+thread_id=blob judge none
+thread_id=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=missing normalize none
+turn_id=missing detect none
+turn_id=missing needing none
+turn_id=missing admissible none
+turn_id=missing judge none
+turn_id=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=null normalize none
+turn_id=null detect none
+turn_id=null needing none
+turn_id=null admissible none
+turn_id=null judge none
+turn_id=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=true normalize none
+turn_id=true detect none
+turn_id=true needing none
+turn_id=true admissible none
+turn_id=true judge none
+turn_id=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=0 normalize none
+turn_id=0 detect none
+turn_id=0 needing none
+turn_id=0 admissible none
+turn_id=0 judge none
+turn_id=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=-1 normalize none
+turn_id=-1 detect none
+turn_id=-1 needing none
+turn_id=-1 admissible none
+turn_id=-1 judge none
+turn_id=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=5 normalize none
+turn_id=5 detect none
+turn_id=5 needing none
+turn_id=5 admissible none
+turn_id=5 judge none
+turn_id=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=5.5 normalize none
+turn_id=5.5 detect none
+turn_id=5.5 needing none
+turn_id=5.5 admissible none
+turn_id=5.5 judge none
+turn_id=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=1790000000 normalize none
+turn_id=1790000000 detect none
+turn_id=1790000000 needing none
+turn_id=1790000000 admissible none
+turn_id=1790000000 judge none
+turn_id=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=1790000000.5 normalize none
+turn_id=1790000000.5 detect none
+turn_id=1790000000.5 needing none
+turn_id=1790000000.5 admissible none
+turn_id=1790000000.5 judge none
+turn_id=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=4102444801 normalize none
+turn_id=4102444801 detect none
+turn_id=4102444801 needing none
+turn_id=4102444801 admissible none
+turn_id=4102444801 judge none
+turn_id=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=99999999999999999999 normalize none
+turn_id=99999999999999999999 detect none
+turn_id=99999999999999999999 needing none
+turn_id=99999999999999999999 admissible none
+turn_id=99999999999999999999 judge none
+turn_id=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="" normalize none
+turn_id="" detect none
+turn_id="" needing none
+turn_id="" admissible none
+turn_id="" judge none
+turn_id="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="failed" normalize none
+turn_id="failed" detect none
+turn_id="failed" needing none
+turn_id="failed" admissible none
+turn_id="failed" judge none
+turn_id="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="inProgress" normalize none
+turn_id="inProgress" detect none
+turn_id="inProgress" needing none
+turn_id="inProgress" admissible none
+turn_id="inProgress" judge none
+turn_id="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="paused" normalize none
+turn_id="paused" detect none
+turn_id="paused" needing none
+turn_id="paused" admissible none
+turn_id="paused" judge none
+turn_id="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="usage_limit" normalize none
+turn_id="usage_limit" detect none
+turn_id="usage_limit" needing none
+turn_id="usage_limit" admissible none
+turn_id="usage_limit" judge none
+turn_id="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="\ud800" normalize none
+turn_id="\ud800" detect none
+turn_id="\ud800" needing none
+turn_id="\ud800" admissible none
+turn_id="\ud800" judge none
+turn_id="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c9", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" detect category="server_5xx" interruption_id="9fa64ad86f0297bcac664c7982d325cbd3a1d83094a832d9fbcf18bf41396444"
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="server_5xx" interruption_id="9fa64ad86f0297bcac664c7982d325cbd3a1d83094a832d9fbcf18bf41396444" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=[] normalize none
+turn_id=[] detect none
+turn_id=[] needing none
+turn_id=[] admissible none
+turn_id=[] judge none
+turn_id=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id={} normalize none
+turn_id={} detect none
+turn_id={} needing none
+turn_id={} admissible none
+turn_id={} judge none
+turn_id={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=[1] normalize none
+turn_id=[1] detect none
+turn_id=[1] needing none
+turn_id=[1] admissible none
+turn_id=[1] judge none
+turn_id=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id={"type":"text"} normalize none
+turn_id={"type":"text"} detect none
+turn_id={"type":"text"} needing none
+turn_id={"type":"text"} admissible none
+turn_id={"type":"text"} judge none
+turn_id={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=10**400 normalize none
+turn_id=10**400 detect none
+turn_id=10**400 needing none
+turn_id=10**400 admissible none
+turn_id=10**400 judge none
+turn_id=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+turn_id=blob normalize none
+turn_id=blob detect none
+turn_id=blob needing none
+turn_id=blob admissible none
+turn_id=blob judge none
+turn_id=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=missing normalize none
+status=missing detect none
+status=missing needing none
+status=missing admissible none
+status=missing judge none
+status=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=null normalize none
+status=null detect none
+status=null needing none
+status=null admissible none
+status=null judge none
+status=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=true normalize none
+status=true detect none
+status=true needing none
+status=true admissible none
+status=true judge none
+status=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=0 normalize none
+status=0 detect none
+status=0 needing none
+status=0 admissible none
+status=0 judge none
+status=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=-1 normalize none
+status=-1 detect none
+status=-1 needing none
+status=-1 admissible none
+status=-1 judge none
+status=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=5 normalize none
+status=5 detect none
+status=5 needing none
+status=5 admissible none
+status=5 judge none
+status=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=5.5 normalize none
+status=5.5 detect none
+status=5.5 needing none
+status=5.5 admissible none
+status=5.5 judge none
+status=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=1790000000 normalize none
+status=1790000000 detect none
+status=1790000000 needing none
+status=1790000000 admissible none
+status=1790000000 judge none
+status=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=1790000000.5 normalize none
+status=1790000000.5 detect none
+status=1790000000.5 needing none
+status=1790000000.5 admissible none
+status=1790000000.5 judge none
+status=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=4102444801 normalize none
+status=4102444801 detect none
+status=4102444801 needing none
+status=4102444801 admissible none
+status=4102444801 judge none
+status=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=99999999999999999999 normalize none
+status=99999999999999999999 detect none
+status=99999999999999999999 needing none
+status=99999999999999999999 admissible none
+status=99999999999999999999 judge none
+status=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="" normalize none
+status="" detect none
+status="" needing none
+status="" admissible none
+status="" judge none
+status="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+status="failed" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+status="failed" needing none
+status="failed" admissible none
+status="failed" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "inProgress", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+status="inProgress" detect none
+status="inProgress" needing none
+status="inProgress" admissible none
+status="inProgress" judge none
+status="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="paused" normalize none
+status="paused" detect none
+status="paused" needing none
+status="paused" admissible none
+status="paused" judge none
+status="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="usage_limit" normalize none
+status="usage_limit" detect none
+status="usage_limit" needing none
+status="usage_limit" admissible none
+status="usage_limit" judge none
+status="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="\ud800" normalize none
+status="\ud800" detect none
+status="\ud800" needing none
+status="\ud800" admissible none
+status="\ud800" judge none
+status="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status="0a1b2c3d-0001-7000-8000-0000000000c9" normalize none
+status="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+status="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+status="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+status="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+status="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=[] normalize none
+status=[] detect none
+status=[] needing none
+status=[] admissible none
+status=[] judge none
+status=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status={} normalize none
+status={} detect none
+status={} needing none
+status={} admissible none
+status={} judge none
+status={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=[1] normalize none
+status=[1] detect none
+status=[1] needing none
+status=[1] admissible none
+status=[1] judge none
+status=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status={"type":"text"} normalize none
+status={"type":"text"} detect none
+status={"type":"text"} needing none
+status={"type":"text"} admissible none
+status={"type":"text"} judge none
+status={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=10**400 normalize none
+status=10**400 detect none
+status=10**400 needing none
+status=10**400 admissible none
+status=10**400 judge none
+status=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+status=blob normalize none
+status=blob detect none
+status=blob needing none
+status=blob admissible none
+status=blob judge none
+status=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=missing normalize none
+started_at=missing detect none
+started_at=missing needing none
+started_at=missing admissible none
+started_at=missing judge none
+started_at=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=null normalize none
+started_at=null detect none
+started_at=null needing none
+started_at=null admissible none
+started_at=null judge none
+started_at=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=true normalize none
+started_at=true detect none
+started_at=true needing none
+started_at=true admissible none
+started_at=true judge none
+started_at=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=0 normalize none
+started_at=0 detect none
+started_at=0 needing none
+started_at=0 admissible none
+started_at=0 judge none
+started_at=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=-1 normalize none
+started_at=-1 detect none
+started_at=-1 needing none
+started_at=-1 admissible none
+started_at=-1 judge none
+started_at=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=5 normalize none
+started_at=5 detect none
+started_at=5 needing none
+started_at=5 admissible none
+started_at=5 judge none
+started_at=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=5.5 normalize none
+started_at=5.5 detect none
+started_at=5.5 needing none
+started_at=5.5 admissible none
+started_at=5.5 judge none
+started_at=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+started_at=1790000000 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+started_at=1790000000 needing none
+started_at=1790000000 admissible none
+started_at=1790000000 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000.5, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+started_at=1790000000.5 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+started_at=1790000000.5 needing none
+started_at=1790000000.5 admissible none
+started_at=1790000000.5 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=4102444801 normalize none
+started_at=4102444801 detect none
+started_at=4102444801 needing none
+started_at=4102444801 admissible none
+started_at=4102444801 judge none
+started_at=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=99999999999999999999 normalize none
+started_at=99999999999999999999 detect none
+started_at=99999999999999999999 needing none
+started_at=99999999999999999999 admissible none
+started_at=99999999999999999999 judge none
+started_at=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="" normalize none
+started_at="" detect none
+started_at="" needing none
+started_at="" admissible none
+started_at="" judge none
+started_at="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="failed" normalize none
+started_at="failed" detect none
+started_at="failed" needing none
+started_at="failed" admissible none
+started_at="failed" judge none
+started_at="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="inProgress" normalize none
+started_at="inProgress" detect none
+started_at="inProgress" needing none
+started_at="inProgress" admissible none
+started_at="inProgress" judge none
+started_at="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="paused" normalize none
+started_at="paused" detect none
+started_at="paused" needing none
+started_at="paused" admissible none
+started_at="paused" judge none
+started_at="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="usage_limit" normalize none
+started_at="usage_limit" detect none
+started_at="usage_limit" needing none
+started_at="usage_limit" admissible none
+started_at="usage_limit" judge none
+started_at="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="\ud800" normalize none
+started_at="\ud800" detect none
+started_at="\ud800" needing none
+started_at="\ud800" admissible none
+started_at="\ud800" judge none
+started_at="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" normalize none
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+started_at="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=[] normalize none
+started_at=[] detect none
+started_at=[] needing none
+started_at=[] admissible none
+started_at=[] judge none
+started_at=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at={} normalize none
+started_at={} detect none
+started_at={} needing none
+started_at={} admissible none
+started_at={} judge none
+started_at={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=[1] normalize none
+started_at=[1] detect none
+started_at=[1] needing none
+started_at=[1] admissible none
+started_at=[1] judge none
+started_at=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at={"type":"text"} normalize none
+started_at={"type":"text"} detect none
+started_at={"type":"text"} needing none
+started_at={"type":"text"} admissible none
+started_at={"type":"text"} judge none
+started_at={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=10**400 normalize !OverflowError
+started_at=10**400 detect !OverflowError
+started_at=10**400 needing !OverflowError
+started_at=10**400 admissible !OverflowError
+started_at=10**400 judge !OverflowError
+started_at=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+started_at=blob normalize none
+started_at=blob detect none
+started_at=blob needing none
+started_at=blob admissible none
+started_at=blob judge none
+started_at=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": null, "ordinal": 7, "category": "server_5xx"}
+completed_at=missing detect none
+completed_at=missing needing none
+completed_at=missing admissible none
+completed_at=missing judge none
+completed_at=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": null, "ordinal": 7, "category": "server_5xx"}
+completed_at=null detect none
+completed_at=null needing none
+completed_at=null admissible none
+completed_at=null judge none
+completed_at=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=true normalize none
+completed_at=true detect none
+completed_at=true needing none
+completed_at=true admissible none
+completed_at=true judge none
+completed_at=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=0 normalize none
+completed_at=0 detect none
+completed_at=0 needing none
+completed_at=0 admissible none
+completed_at=0 judge none
+completed_at=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=-1 normalize none
+completed_at=-1 detect none
+completed_at=-1 needing none
+completed_at=-1 admissible none
+completed_at=-1 judge none
+completed_at=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=5 normalize none
+completed_at=5 detect none
+completed_at=5 needing none
+completed_at=5 admissible none
+completed_at=5 judge none
+completed_at=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=5.5 normalize none
+completed_at=5.5 detect none
+completed_at=5.5 needing none
+completed_at=5.5 admissible none
+completed_at=5.5 judge none
+completed_at=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000000, "ordinal": 7, "category": "server_5xx"}
+completed_at=1790000000 detect category="server_5xx" interruption_id="ae3193d97056774116517fe7705e678d3a6293839484dcaf1ef37f71e587a5f0"
+completed_at=1790000000 needing none
+completed_at=1790000000 admissible none
+completed_at=1790000000 judge category="server_5xx" interruption_id="ae3193d97056774116517fe7705e678d3a6293839484dcaf1ef37f71e587a5f0" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000000.5, "ordinal": 7, "category": "server_5xx"}
+completed_at=1790000000.5 detect category="server_5xx" interruption_id="ba3eacb5e7877c76b1bc16179226d492e4d0c7b234b73cdc1c2cabf4971e696e"
+completed_at=1790000000.5 needing none
+completed_at=1790000000.5 admissible none
+completed_at=1790000000.5 judge category="server_5xx" interruption_id="ba3eacb5e7877c76b1bc16179226d492e4d0c7b234b73cdc1c2cabf4971e696e" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=4102444801 normalize none
+completed_at=4102444801 detect none
+completed_at=4102444801 needing none
+completed_at=4102444801 admissible none
+completed_at=4102444801 judge none
+completed_at=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=99999999999999999999 normalize none
+completed_at=99999999999999999999 detect none
+completed_at=99999999999999999999 needing none
+completed_at=99999999999999999999 admissible none
+completed_at=99999999999999999999 judge none
+completed_at=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="" normalize none
+completed_at="" detect none
+completed_at="" needing none
+completed_at="" admissible none
+completed_at="" judge none
+completed_at="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="failed" normalize none
+completed_at="failed" detect none
+completed_at="failed" needing none
+completed_at="failed" admissible none
+completed_at="failed" judge none
+completed_at="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="inProgress" normalize none
+completed_at="inProgress" detect none
+completed_at="inProgress" needing none
+completed_at="inProgress" admissible none
+completed_at="inProgress" judge none
+completed_at="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="paused" normalize none
+completed_at="paused" detect none
+completed_at="paused" needing none
+completed_at="paused" admissible none
+completed_at="paused" judge none
+completed_at="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="usage_limit" normalize none
+completed_at="usage_limit" detect none
+completed_at="usage_limit" needing none
+completed_at="usage_limit" admissible none
+completed_at="usage_limit" judge none
+completed_at="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="\ud800" normalize none
+completed_at="\ud800" detect none
+completed_at="\ud800" needing none
+completed_at="\ud800" admissible none
+completed_at="\ud800" judge none
+completed_at="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" normalize none
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+completed_at="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=[] normalize none
+completed_at=[] detect none
+completed_at=[] needing none
+completed_at=[] admissible none
+completed_at=[] judge none
+completed_at=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at={} normalize none
+completed_at={} detect none
+completed_at={} needing none
+completed_at={} admissible none
+completed_at={} judge none
+completed_at={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=[1] normalize none
+completed_at=[1] detect none
+completed_at=[1] needing none
+completed_at=[1] admissible none
+completed_at=[1] judge none
+completed_at=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at={"type":"text"} normalize none
+completed_at={"type":"text"} detect none
+completed_at={"type":"text"} needing none
+completed_at={"type":"text"} admissible none
+completed_at={"type":"text"} judge none
+completed_at={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=10**400 normalize !OverflowError
+completed_at=10**400 detect !OverflowError
+completed_at=10**400 needing !OverflowError
+completed_at=10**400 admissible !OverflowError
+completed_at=10**400 judge !OverflowError
+completed_at=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+completed_at=blob normalize none
+completed_at=blob detect none
+completed_at=blob needing none
+completed_at=blob admissible none
+completed_at=blob judge none
+completed_at=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=missing normalize none
+rollout_ordinal=missing detect none
+rollout_ordinal=missing needing none
+rollout_ordinal=missing admissible none
+rollout_ordinal=missing judge none
+rollout_ordinal=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=null normalize none
+rollout_ordinal=null detect none
+rollout_ordinal=null needing none
+rollout_ordinal=null admissible none
+rollout_ordinal=null judge none
+rollout_ordinal=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=true normalize none
+rollout_ordinal=true detect none
+rollout_ordinal=true needing none
+rollout_ordinal=true admissible none
+rollout_ordinal=true judge none
+rollout_ordinal=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 0, "category": "server_5xx"}
+rollout_ordinal=0 detect category="server_5xx" interruption_id="5aa3834f029d7806c5d45afff086ac042b4c644adbc36a3bfb289b4bd59cce5b"
+rollout_ordinal=0 needing none
+rollout_ordinal=0 admissible none
+rollout_ordinal=0 judge category="server_5xx" interruption_id="5aa3834f029d7806c5d45afff086ac042b4c644adbc36a3bfb289b4bd59cce5b" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=-1 normalize none
+rollout_ordinal=-1 detect none
+rollout_ordinal=-1 needing none
+rollout_ordinal=-1 admissible none
+rollout_ordinal=-1 judge none
+rollout_ordinal=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 5, "category": "server_5xx"}
+rollout_ordinal=5 detect category="server_5xx" interruption_id="fd7d52b588f501da006a5b50e1c84f2ff0a69d304e26cef463c2fd4c3b962252"
+rollout_ordinal=5 needing none
+rollout_ordinal=5 admissible none
+rollout_ordinal=5 judge category="server_5xx" interruption_id="fd7d52b588f501da006a5b50e1c84f2ff0a69d304e26cef463c2fd4c3b962252" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=5.5 normalize none
+rollout_ordinal=5.5 detect none
+rollout_ordinal=5.5 needing none
+rollout_ordinal=5.5 admissible none
+rollout_ordinal=5.5 judge none
+rollout_ordinal=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 1790000000, "category": "server_5xx"}
+rollout_ordinal=1790000000 detect category="server_5xx" interruption_id="708b3f2f36810f9c1eb58c8f4035ee0dee061af6b1677e7da03a5ba851a90df8"
+rollout_ordinal=1790000000 needing none
+rollout_ordinal=1790000000 admissible none
+rollout_ordinal=1790000000 judge category="server_5xx" interruption_id="708b3f2f36810f9c1eb58c8f4035ee0dee061af6b1677e7da03a5ba851a90df8" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=1790000000.5 normalize none
+rollout_ordinal=1790000000.5 detect none
+rollout_ordinal=1790000000.5 needing none
+rollout_ordinal=1790000000.5 admissible none
+rollout_ordinal=1790000000.5 judge none
+rollout_ordinal=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 4102444801, "category": "server_5xx"}
+rollout_ordinal=4102444801 detect category="server_5xx" interruption_id="356df76bc8073036bcf3dbb6170b60ca528ddb0e6bf96f68907b2806c384854e"
+rollout_ordinal=4102444801 needing none
+rollout_ordinal=4102444801 admissible none
+rollout_ordinal=4102444801 judge category="server_5xx" interruption_id="356df76bc8073036bcf3dbb6170b60ca528ddb0e6bf96f68907b2806c384854e" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 99999999999999999999, "category": "server_5xx"}
+rollout_ordinal=99999999999999999999 detect category="server_5xx" interruption_id="f087300880dd1f72279332ef84c8046412e471f48195b5378c40f7af4f2685d7"
+rollout_ordinal=99999999999999999999 needing none
+rollout_ordinal=99999999999999999999 admissible none
+rollout_ordinal=99999999999999999999 judge category="server_5xx" interruption_id="f087300880dd1f72279332ef84c8046412e471f48195b5378c40f7af4f2685d7" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="" normalize none
+rollout_ordinal="" detect none
+rollout_ordinal="" needing none
+rollout_ordinal="" admissible none
+rollout_ordinal="" judge none
+rollout_ordinal="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="failed" normalize none
+rollout_ordinal="failed" detect none
+rollout_ordinal="failed" needing none
+rollout_ordinal="failed" admissible none
+rollout_ordinal="failed" judge none
+rollout_ordinal="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="inProgress" normalize none
+rollout_ordinal="inProgress" detect none
+rollout_ordinal="inProgress" needing none
+rollout_ordinal="inProgress" admissible none
+rollout_ordinal="inProgress" judge none
+rollout_ordinal="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="paused" normalize none
+rollout_ordinal="paused" detect none
+rollout_ordinal="paused" needing none
+rollout_ordinal="paused" admissible none
+rollout_ordinal="paused" judge none
+rollout_ordinal="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="usage_limit" normalize none
+rollout_ordinal="usage_limit" detect none
+rollout_ordinal="usage_limit" needing none
+rollout_ordinal="usage_limit" admissible none
+rollout_ordinal="usage_limit" judge none
+rollout_ordinal="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="\ud800" normalize none
+rollout_ordinal="\ud800" detect none
+rollout_ordinal="\ud800" needing none
+rollout_ordinal="\ud800" admissible none
+rollout_ordinal="\ud800" judge none
+rollout_ordinal="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" normalize none
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+rollout_ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=[] normalize none
+rollout_ordinal=[] detect none
+rollout_ordinal=[] needing none
+rollout_ordinal=[] admissible none
+rollout_ordinal=[] judge none
+rollout_ordinal=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal={} normalize none
+rollout_ordinal={} detect none
+rollout_ordinal={} needing none
+rollout_ordinal={} admissible none
+rollout_ordinal={} judge none
+rollout_ordinal={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=[1] normalize none
+rollout_ordinal=[1] detect none
+rollout_ordinal=[1] needing none
+rollout_ordinal=[1] admissible none
+rollout_ordinal=[1] judge none
+rollout_ordinal=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal={"type":"text"} normalize none
+rollout_ordinal={"type":"text"} detect none
+rollout_ordinal={"type":"text"} needing none
+rollout_ordinal={"type":"text"} admissible none
+rollout_ordinal={"type":"text"} judge none
+rollout_ordinal={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "category": "server_5xx"}
+rollout_ordinal=10**400 detect category="server_5xx" interruption_id="a4535f2253c692de49fe6860da267d0235a6e99f1a91212f58ff0ee7ab91b680"
+rollout_ordinal=10**400 needing none
+rollout_ordinal=10**400 admissible none
+rollout_ordinal=10**400 judge category="server_5xx" interruption_id="a4535f2253c692de49fe6860da267d0235a6e99f1a91212f58ff0ee7ab91b680" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+rollout_ordinal=blob normalize none
+rollout_ordinal=blob detect none
+rollout_ordinal=blob needing none
+rollout_ordinal=blob admissible none
+rollout_ordinal=blob judge none
+rollout_ordinal=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+ordinal=missing detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+ordinal=missing needing none
+ordinal=missing admissible none
+ordinal=missing judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=null normalize none
+ordinal=null detect none
+ordinal=null needing none
+ordinal=null admissible none
+ordinal=null judge none
+ordinal=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=true normalize none
+ordinal=true detect none
+ordinal=true needing none
+ordinal=true admissible none
+ordinal=true judge none
+ordinal=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 0, "category": "server_5xx"}
+ordinal=0 detect category="server_5xx" interruption_id="5aa3834f029d7806c5d45afff086ac042b4c644adbc36a3bfb289b4bd59cce5b"
+ordinal=0 needing none
+ordinal=0 admissible none
+ordinal=0 judge category="server_5xx" interruption_id="5aa3834f029d7806c5d45afff086ac042b4c644adbc36a3bfb289b4bd59cce5b" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=-1 normalize none
+ordinal=-1 detect none
+ordinal=-1 needing none
+ordinal=-1 admissible none
+ordinal=-1 judge none
+ordinal=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 5, "category": "server_5xx"}
+ordinal=5 detect category="server_5xx" interruption_id="fd7d52b588f501da006a5b50e1c84f2ff0a69d304e26cef463c2fd4c3b962252"
+ordinal=5 needing none
+ordinal=5 admissible none
+ordinal=5 judge category="server_5xx" interruption_id="fd7d52b588f501da006a5b50e1c84f2ff0a69d304e26cef463c2fd4c3b962252" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=5.5 normalize none
+ordinal=5.5 detect none
+ordinal=5.5 needing none
+ordinal=5.5 admissible none
+ordinal=5.5 judge none
+ordinal=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 1790000000, "category": "server_5xx"}
+ordinal=1790000000 detect category="server_5xx" interruption_id="708b3f2f36810f9c1eb58c8f4035ee0dee061af6b1677e7da03a5ba851a90df8"
+ordinal=1790000000 needing none
+ordinal=1790000000 admissible none
+ordinal=1790000000 judge category="server_5xx" interruption_id="708b3f2f36810f9c1eb58c8f4035ee0dee061af6b1677e7da03a5ba851a90df8" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=1790000000.5 normalize none
+ordinal=1790000000.5 detect none
+ordinal=1790000000.5 needing none
+ordinal=1790000000.5 admissible none
+ordinal=1790000000.5 judge none
+ordinal=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 4102444801, "category": "server_5xx"}
+ordinal=4102444801 detect category="server_5xx" interruption_id="356df76bc8073036bcf3dbb6170b60ca528ddb0e6bf96f68907b2806c384854e"
+ordinal=4102444801 needing none
+ordinal=4102444801 admissible none
+ordinal=4102444801 judge category="server_5xx" interruption_id="356df76bc8073036bcf3dbb6170b60ca528ddb0e6bf96f68907b2806c384854e" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 99999999999999999999, "category": "server_5xx"}
+ordinal=99999999999999999999 detect category="server_5xx" interruption_id="f087300880dd1f72279332ef84c8046412e471f48195b5378c40f7af4f2685d7"
+ordinal=99999999999999999999 needing none
+ordinal=99999999999999999999 admissible none
+ordinal=99999999999999999999 judge category="server_5xx" interruption_id="f087300880dd1f72279332ef84c8046412e471f48195b5378c40f7af4f2685d7" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="" normalize none
+ordinal="" detect none
+ordinal="" needing none
+ordinal="" admissible none
+ordinal="" judge none
+ordinal="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="failed" normalize none
+ordinal="failed" detect none
+ordinal="failed" needing none
+ordinal="failed" admissible none
+ordinal="failed" judge none
+ordinal="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="inProgress" normalize none
+ordinal="inProgress" detect none
+ordinal="inProgress" needing none
+ordinal="inProgress" admissible none
+ordinal="inProgress" judge none
+ordinal="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="paused" normalize none
+ordinal="paused" detect none
+ordinal="paused" needing none
+ordinal="paused" admissible none
+ordinal="paused" judge none
+ordinal="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="usage_limit" normalize none
+ordinal="usage_limit" detect none
+ordinal="usage_limit" needing none
+ordinal="usage_limit" admissible none
+ordinal="usage_limit" judge none
+ordinal="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="\ud800" normalize none
+ordinal="\ud800" detect none
+ordinal="\ud800" needing none
+ordinal="\ud800" admissible none
+ordinal="\ud800" judge none
+ordinal="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" normalize none
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+ordinal="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=[] normalize none
+ordinal=[] detect none
+ordinal=[] needing none
+ordinal=[] admissible none
+ordinal=[] judge none
+ordinal=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal={} normalize none
+ordinal={} detect none
+ordinal={} needing none
+ordinal={} admissible none
+ordinal={} judge none
+ordinal={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=[1] normalize none
+ordinal=[1] detect none
+ordinal=[1] needing none
+ordinal=[1] admissible none
+ordinal=[1] judge none
+ordinal=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal={"type":"text"} normalize none
+ordinal={"type":"text"} detect none
+ordinal={"type":"text"} needing none
+ordinal={"type":"text"} admissible none
+ordinal={"type":"text"} judge none
+ordinal={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "category": "server_5xx"}
+ordinal=10**400 detect category="server_5xx" interruption_id="a4535f2253c692de49fe6860da267d0235a6e99f1a91212f58ff0ee7ab91b680"
+ordinal=10**400 needing none
+ordinal=10**400 admissible none
+ordinal=10**400 judge category="server_5xx" interruption_id="a4535f2253c692de49fe6860da267d0235a6e99f1a91212f58ff0ee7ab91b680" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+ordinal=blob normalize none
+ordinal=blob detect none
+ordinal=blob needing none
+ordinal=blob admissible none
+ordinal=blob judge none
+ordinal=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+error_json=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=missing detect none
+error_json=missing needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=missing admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=missing judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+error_json=missing shape {"code": null, "status": null, "form": "absent", "has_message": false}
+error_json=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=null detect none
+error_json=null needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=null admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=null judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+error_json=null shape {"code": null, "status": null, "form": "absent", "has_message": false}
+error_json=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=true detect none
+error_json=true needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=true admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=true judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=true shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=0 detect none
+error_json=0 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=0 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=0 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=0 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=-1 detect none
+error_json=-1 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=-1 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=-1 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=-1 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=5 detect none
+error_json=5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=5.5 detect none
+error_json=5.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=5.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=5.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=5.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=1790000000 detect none
+error_json=1790000000 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=1790000000 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=1790000000 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=1790000000 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=1790000000.5 detect none
+error_json=1790000000.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=1790000000.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=1790000000.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=1790000000.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=4102444801 detect none
+error_json=4102444801 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=4102444801 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=4102444801 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=4102444801 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=99999999999999999999 detect none
+error_json=99999999999999999999 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=99999999999999999999 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=99999999999999999999 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=99999999999999999999 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="" detect none
+error_json="" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="failed" detect none
+error_json="failed" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="failed" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="failed" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="failed" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="inProgress" detect none
+error_json="inProgress" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="inProgress" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="inProgress" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="inProgress" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="paused" detect none
+error_json="paused" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="paused" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="paused" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="paused" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="usage_limit" detect none
+error_json="usage_limit" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="usage_limit" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="usage_limit" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="usage_limit" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="\ud800" detect none
+error_json="\ud800" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="\ud800" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="\ud800" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="\ud800" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=[] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=[] detect none
+error_json=[] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=[] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=[] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=[] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json={} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json={} detect none
+error_json={} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json={} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json={} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json={} shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=[1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=[1] detect none
+error_json=[1] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=[1] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=[1] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=[1] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json={"type":"text"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json={"type":"text"} detect none
+error_json={"type":"text"} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json={"type":"text"} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json={"type":"text"} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json={"type":"text"} shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=10**400 detect none
+error_json=10**400 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=10**400 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=10**400 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=10**400 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=blob normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error_json=blob detect none
+error_json=blob needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=blob admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error_json=blob judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error_json=blob shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+category=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+category=missing detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+category=missing needing none
+category=missing admissible none
+category=missing judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=null detect none
+category=null needing none
+category=null admissible none
+category=null judge none
+category=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=true detect none
+category=true needing none
+category=true admissible none
+category=true judge none
+category=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=0 detect none
+category=0 needing none
+category=0 admissible none
+category=0 judge none
+category=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=-1 detect none
+category=-1 needing none
+category=-1 admissible none
+category=-1 judge none
+category=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=5 detect none
+category=5 needing none
+category=5 admissible none
+category=5 judge none
+category=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=5.5 detect none
+category=5.5 needing none
+category=5.5 admissible none
+category=5.5 judge none
+category=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=1790000000 detect none
+category=1790000000 needing none
+category=1790000000 admissible none
+category=1790000000 judge none
+category=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=1790000000.5 detect none
+category=1790000000.5 needing none
+category=1790000000.5 admissible none
+category=1790000000.5 judge none
+category=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=4102444801 detect none
+category=4102444801 needing none
+category=4102444801 admissible none
+category=4102444801 judge none
+category=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=99999999999999999999 detect none
+category=99999999999999999999 needing none
+category=99999999999999999999 admissible none
+category=99999999999999999999 judge none
+category=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="" detect none
+category="" needing none
+category="" admissible none
+category="" judge none
+category="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="failed" detect none
+category="failed" needing none
+category="failed" admissible none
+category="failed" judge none
+category="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="inProgress" detect none
+category="inProgress" needing none
+category="inProgress" admissible none
+category="inProgress" judge none
+category="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="paused" detect none
+category="paused" needing none
+category="paused" admissible none
+category="paused" judge none
+category="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "usage_limit"}
+category="usage_limit" detect category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+category="usage_limit" needing category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+category="usage_limit" admissible none
+category="usage_limit" judge category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="\ud800" detect none
+category="\ud800" needing none
+category="\ud800" admissible none
+category="\ud800" judge none
+category="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+category="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+category="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+category="0a1b2c3d-0001-7000-8000-0000000000c9" judge none
+category="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=[] normalize !TypeError
+category=[] detect !TypeError
+category=[] needing !TypeError
+category=[] admissible !TypeError
+category=[] judge !TypeError
+category=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category={} normalize !TypeError
+category={} detect !TypeError
+category={} needing !TypeError
+category={} admissible !TypeError
+category={} judge !TypeError
+category={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=[1] normalize !TypeError
+category=[1] detect !TypeError
+category=[1] needing !TypeError
+category=[1] admissible !TypeError
+category=[1] judge !TypeError
+category=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category={"type":"text"} normalize !TypeError
+category={"type":"text"} detect !TypeError
+category={"type":"text"} needing !TypeError
+category={"type":"text"} admissible !TypeError
+category={"type":"text"} judge !TypeError
+category={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": null}
+category=10**400 detect none
+category=10**400 needing none
+category=10**400 admissible none
+category=10**400 judge none
+category=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+category=blob normalize !TypeError
+category=blob detect !TypeError
+category=blob needing !TypeError
+category=blob admissible !TypeError
+category=blob judge !TypeError
+category=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+loose error_info=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=missing detect none
+loose error_info=missing needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=missing admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=missing judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose error_info=missing shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose error_info=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=null detect none
+loose error_info=null needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=null admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=null judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose error_info=null shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose error_info=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=true detect none
+loose error_info=true needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=true admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=true judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=true shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=0 detect none
+loose error_info=0 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=0 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=0 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=0 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=-1 detect none
+loose error_info=-1 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=-1 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=-1 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=-1 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=5 detect none
+loose error_info=5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=5.5 detect none
+loose error_info=5.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=5.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=5.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=5.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=1790000000 detect none
+loose error_info=1790000000 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=1790000000 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=1790000000 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=1790000000 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=1790000000.5 detect none
+loose error_info=1790000000.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=1790000000.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=1790000000.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=1790000000.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=4102444801 detect none
+loose error_info=4102444801 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=4102444801 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=4102444801 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=4102444801 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=99999999999999999999 detect none
+loose error_info=99999999999999999999 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=99999999999999999999 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=99999999999999999999 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=99999999999999999999 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="" detect none
+loose error_info="" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="failed" detect none
+loose error_info="failed" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="failed" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="failed" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "failed", "status": null, "form": "tagged", "has_message": false}
+loose error_info="failed" shape {"code": "failed", "status": null, "form": "tagged", "has_message": false}
+loose error_info="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="inProgress" detect none
+loose error_info="inProgress" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="inProgress" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="inProgress" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "inProgress", "status": null, "form": "tagged", "has_message": false}
+loose error_info="inProgress" shape {"code": "inProgress", "status": null, "form": "tagged", "has_message": false}
+loose error_info="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="paused" detect none
+loose error_info="paused" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="paused" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="paused" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "paused", "status": null, "form": "tagged", "has_message": false}
+loose error_info="paused" shape {"code": "paused", "status": null, "form": "tagged", "has_message": false}
+loose error_info="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="usage_limit" detect none
+loose error_info="usage_limit" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="usage_limit" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="usage_limit" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="usage_limit" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="\ud800" detect none
+loose error_info="\ud800" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="\ud800" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="\ud800" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="\ud800" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=[] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=[] detect none
+loose error_info=[] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=[] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=[] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=[] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info={} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info={} detect none
+loose error_info={} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info={} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info={} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info={} shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=[1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=[1] detect none
+loose error_info=[1] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=[1] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=[1] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=[1] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info={"type":"text"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info={"type":"text"} detect none
+loose error_info={"type":"text"} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info={"type":"text"} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info={"type":"text"} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "text", "status": null, "form": "tagged", "has_message": false}
+loose error_info={"type":"text"} shape {"code": "text", "status": null, "form": "tagged", "has_message": false}
+loose error_info=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=10**400 detect none
+loose error_info=10**400 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=10**400 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=10**400 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=10**400 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=blob normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose error_info=blob detect none
+loose error_info=blob needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=blob admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose error_info=blob judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose error_info=blob shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=missing detect none
+loose codexErrorInfo=missing needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=missing admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=missing judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose codexErrorInfo=missing shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose codexErrorInfo=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=null detect none
+loose codexErrorInfo=null needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=null admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=null judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose codexErrorInfo=null shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose codexErrorInfo=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=true detect none
+loose codexErrorInfo=true needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=true admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=true judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=true shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=0 detect none
+loose codexErrorInfo=0 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=0 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=0 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=0 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=-1 detect none
+loose codexErrorInfo=-1 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=-1 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=-1 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=-1 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=5 detect none
+loose codexErrorInfo=5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=5.5 detect none
+loose codexErrorInfo=5.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=5.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=5.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=5.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=1790000000 detect none
+loose codexErrorInfo=1790000000 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=1790000000 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=1790000000 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=1790000000 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=1790000000.5 detect none
+loose codexErrorInfo=1790000000.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=1790000000.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=1790000000.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=1790000000.5 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=4102444801 detect none
+loose codexErrorInfo=4102444801 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=4102444801 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=4102444801 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=4102444801 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=99999999999999999999 detect none
+loose codexErrorInfo=99999999999999999999 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=99999999999999999999 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=99999999999999999999 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=99999999999999999999 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="" detect none
+loose codexErrorInfo="" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="failed" detect none
+loose codexErrorInfo="failed" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="failed" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="failed" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "failed", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="failed" shape {"code": "failed", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="inProgress" detect none
+loose codexErrorInfo="inProgress" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="inProgress" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="inProgress" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "inProgress", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="inProgress" shape {"code": "inProgress", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="paused" detect none
+loose codexErrorInfo="paused" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="paused" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="paused" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "paused", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="paused" shape {"code": "paused", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="usage_limit" detect none
+loose codexErrorInfo="usage_limit" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="usage_limit" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="usage_limit" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="usage_limit" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="\ud800" detect none
+loose codexErrorInfo="\ud800" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="\ud800" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="\ud800" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="\ud800" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=[] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=[] detect none
+loose codexErrorInfo=[] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=[] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=[] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=[] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo={} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo={} detect none
+loose codexErrorInfo={} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo={} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo={} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo={} shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=[1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=[1] detect none
+loose codexErrorInfo=[1] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=[1] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=[1] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=[1] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo={"type":"text"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo={"type":"text"} detect none
+loose codexErrorInfo={"type":"text"} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo={"type":"text"} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo={"type":"text"} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "text", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo={"type":"text"} shape {"code": "text", "status": null, "form": "tagged", "has_message": false}
+loose codexErrorInfo=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=10**400 detect none
+loose codexErrorInfo=10**400 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=10**400 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=10**400 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=10**400 shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=blob normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose codexErrorInfo=blob detect none
+loose codexErrorInfo=blob needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=blob admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose codexErrorInfo=blob judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose codexErrorInfo=blob shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+loose message=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=missing detect none
+loose message=missing needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=missing admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=missing judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=missing shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=null detect none
+loose message=null needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=null admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=null judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=null shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=true detect none
+loose message=true needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=true admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=true judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=true shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=0 detect none
+loose message=0 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=0 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=0 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=0 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=-1 detect none
+loose message=-1 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=-1 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=-1 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=-1 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=5 detect none
+loose message=5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=5 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=5.5 detect none
+loose message=5.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=5.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=5.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=5.5 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=1790000000 detect none
+loose message=1790000000 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=1790000000 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=1790000000 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=1790000000 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=1790000000.5 detect none
+loose message=1790000000.5 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=1790000000.5 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=1790000000.5 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=1790000000.5 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=4102444801 detect none
+loose message=4102444801 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=4102444801 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=4102444801 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=4102444801 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=99999999999999999999 detect none
+loose message=99999999999999999999 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=99999999999999999999 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=99999999999999999999 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=99999999999999999999 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="" detect none
+loose message="" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message="" shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="failed" detect none
+loose message="failed" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="failed" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="failed" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="failed" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="inProgress" detect none
+loose message="inProgress" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="inProgress" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="inProgress" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="inProgress" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="paused" detect none
+loose message="paused" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="paused" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="paused" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="paused" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="usage_limit" detect none
+loose message="usage_limit" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="usage_limit" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="usage_limit" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="usage_limit" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="\ud800" detect none
+loose message="\ud800" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="\ud800" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="\ud800" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="\ud800" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" detect none
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": null, "status": null, "form": "message_only", "has_message": true}
+loose message=[] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=[] detect none
+loose message=[] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=[] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=[] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=[] shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message={} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message={} detect none
+loose message={} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message={} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message={} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message={} shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=[1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=[1] detect none
+loose message=[1] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=[1] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=[1] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=[1] shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message={"type":"text"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message={"type":"text"} detect none
+loose message={"type":"text"} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message={"type":"text"} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message={"type":"text"} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message={"type":"text"} shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=10**400 detect none
+loose message=10**400 needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=10**400 admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=10**400 judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=10**400 shape {"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=blob normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+loose message=blob detect none
+loose message=blob needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=blob admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+loose message=blob judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+loose message=blob shape {"code": null, "status": null, "form": "absent", "has_message": false}
+error {"codexErrorInfo":"usageLimitExceeded"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "usage_limit"}
+error {"codexErrorInfo":"usageLimitExceeded"} detect category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":"usageLimitExceeded"} needing category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":"usageLimitExceeded"} admissible none
+error {"codexErrorInfo":"usageLimitExceeded"} judge category="usage_limit" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "usageLimitExceeded", "status": null, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":"usageLimitExceeded"} shape {"code": "usageLimitExceeded", "status": null, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "network_transient"}
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} detect category="network_transient" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} needing none
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} admissible none
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} judge category="network_transient" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "httpConnectionFailed", "status": 503, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":{"httpConnectionFailed":{"httpStatusCode":503}}} shape {"code": "httpConnectionFailed", "status": 503, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "rate_limit_transient", "retry_after": 30}
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} detect category="rate_limit_transient" retry_after=30 interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} needing none
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} admissible none
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} judge category="rate_limit_transient" retry_after=30 interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "responseTooManyFailedAttempts", "status": 429, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":{"responseTooManyFailedAttempts":{"httpStatusCode":429,"retryAfter":30}}} shape {"code": "responseTooManyFailedAttempts", "status": 429, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} detect none
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "newWord", "status": null, "form": "tagged", "has_message": true}
+error {"codexErrorInfo":{"newWord":1},"message":"rate limit"} shape {"code": "newWord", "status": null, "form": "tagged", "has_message": true}
+error {"codexErrorInfo":null,"message":null} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error {"codexErrorInfo":null,"message":null} detect none
+error {"codexErrorInfo":null,"message":null} needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":null,"message":null} admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":null,"message":null} judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "absent", "has_message": false}
+error {"codexErrorInfo":null,"message":null} shape {"code": null, "status": null, "form": "absent", "has_message": false}
+error [1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error [1] detect none
+error [1] needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error [1] admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error [1] judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error [1] shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error {"codexErrorInfo":"unauthorized"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "terminal_auth"}
+error {"codexErrorInfo":"unauthorized"} detect none
+error {"codexErrorInfo":"unauthorized"} needing none
+error {"codexErrorInfo":"unauthorized"} admissible category="terminal_auth" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error {"codexErrorInfo":"unauthorized"} judge category="terminal_auth" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": "unauthorized", "status": null, "form": "tagged", "has_message": false}
+error {"codexErrorInfo":"unauthorized"} shape {"code": "unauthorized", "status": null, "form": "tagged", "has_message": false}
+error not json normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "unknown"}
+error not json detect none
+error not json needing category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error not json admissible category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+error not json judge category="unknown" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" admissible=true shape={"code": null, "status": null, "form": "unrecognised", "has_message": false}
+error not json shape {"code": null, "status": null, "form": "unrecognised", "has_message": false}
+held retry_after=missing normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=missing detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=missing needing none
+held retry_after=missing admissible none
+held retry_after=missing judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=missing shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=null normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=null detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=null needing none
+held retry_after=null admissible none
+held retry_after=null judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=null shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=true normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=true detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=true needing none
+held retry_after=true admissible none
+held retry_after=true judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=true shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=0 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=0 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=0 needing none
+held retry_after=0 admissible none
+held retry_after=0 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=0 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=-1 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=-1 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=-1 needing none
+held retry_after=-1 admissible none
+held retry_after=-1 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=-1 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx", "retry_after": 5}
+held retry_after=5 detect category="server_5xx" retry_after=5 interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=5 needing none
+held retry_after=5 admissible none
+held retry_after=5 judge category="server_5xx" retry_after=5 interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=5.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=5.5 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=5.5 needing none
+held retry_after=5.5 admissible none
+held retry_after=5.5 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=5.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=1790000000 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=1790000000 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=1790000000 needing none
+held retry_after=1790000000 admissible none
+held retry_after=1790000000 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=1790000000 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=1790000000.5 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=1790000000.5 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=1790000000.5 needing none
+held retry_after=1790000000.5 admissible none
+held retry_after=1790000000.5 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=1790000000.5 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=4102444801 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=4102444801 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=4102444801 needing none
+held retry_after=4102444801 admissible none
+held retry_after=4102444801 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=4102444801 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=99999999999999999999 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=99999999999999999999 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=99999999999999999999 needing none
+held retry_after=99999999999999999999 admissible none
+held retry_after=99999999999999999999 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=99999999999999999999 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="" needing none
+held retry_after="" admissible none
+held retry_after="" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="failed" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="failed" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="failed" needing none
+held retry_after="failed" admissible none
+held retry_after="failed" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="failed" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="inProgress" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="inProgress" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="inProgress" needing none
+held retry_after="inProgress" admissible none
+held retry_after="inProgress" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="inProgress" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="paused" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="paused" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="paused" needing none
+held retry_after="paused" admissible none
+held retry_after="paused" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="paused" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="usage_limit" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="usage_limit" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="usage_limit" needing none
+held retry_after="usage_limit" admissible none
+held retry_after="usage_limit" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="usage_limit" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="\ud800" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="\ud800" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="\ud800" needing none
+held retry_after="\ud800" admissible none
+held retry_after="\ud800" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="\ud800" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" needing none
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" admissible none
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after="0a1b2c3d-0001-7000-8000-0000000000c9" shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=[] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=[] detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=[] needing none
+held retry_after=[] admissible none
+held retry_after=[] judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=[] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after={} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after={} detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after={} needing none
+held retry_after={} admissible none
+held retry_after={} judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after={} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=[1] normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=[1] detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=[1] needing none
+held retry_after=[1] admissible none
+held retry_after=[1] judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=[1] shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after={"type":"text"} normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after={"type":"text"} detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after={"type":"text"} needing none
+held retry_after={"type":"text"} admissible none
+held retry_after={"type":"text"} judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after={"type":"text"} shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=10**400 normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=10**400 detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=10**400 needing none
+held retry_after=10**400 admissible none
+held retry_after=10**400 judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=10**400 shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=blob normalize {"thread_id": "0a1b2c3d-0001-7000-8000-00000000000a", "turn_id": "0a1b2c3d-0001-7000-8000-0000000000c1", "status": "failed", "started_at": 1790000000, "completed_at": 1790000100, "ordinal": 7, "category": "server_5xx"}
+held retry_after=blob detect category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f"
+held retry_after=blob needing none
+held retry_after=blob admissible none
+held retry_after=blob judge category="server_5xx" interruption_id="950098ff83f81bdc602c25a7137c4fdb792cc9fd44974351fafadb339518ea2f" shape={"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}
+held retry_after=blob shape {"code": "serverOverloaded", "status": null, "form": "tagged", "has_message": true}

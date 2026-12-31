@@ -89,7 +89,7 @@ fn the_same_look_supplies_both_readers_and_keeps_errors_local() {
         )),
         bytes(&Value::Array(rows))
     );
-    let failed = crate::Failure::Other("StoreError".to_owned());
+    let failed = crate::Failure::of(car_machine::lax::FaultKind::Store);
     let tiers = std::mem::replace(&mut look.tiers, Err(failed.clone()));
     assert!(control.pending_with(&store, &look, None).is_err());
     assert_eq!(control.get_status_with(&store, &look).unwrap(), status);

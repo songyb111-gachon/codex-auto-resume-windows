@@ -539,7 +539,7 @@ impl Widget for CaptionButton {
     }
 }
 
-/// W1b supplies Control::access separately from Widget. Keep the control
+/// Control::access is separate from Widget. Keep the control
 /// itself, including its input state, as the single source for both trees.
 pub struct Spoken<T>(pub T);
 impl<T: Widget> Widget for Spoken<T> {

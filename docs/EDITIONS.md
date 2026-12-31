@@ -1984,4 +1984,4 @@ headings as the last four bullets below.
   measurement M4 failed on 2026-10-31), and Arabic and Hebrew (offered from
   v0.6.20, every surface mirrored for them). Watching
   several Codex homes, which the standard edition gains, was built in v0.6.16-beta, and the winget manifests for both
-  editions in v0.6.16 ([WINGET.md](WINGET.md)).
+  editions in v0.6.16.

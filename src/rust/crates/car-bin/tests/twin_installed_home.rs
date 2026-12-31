@@ -1,9 +1,9 @@
-//! Rust twin of what seat amend dropped from tests/test_single_rules.py on the Rust core (tests/tag_amendments.json
-//! class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01): InstalledHomeTests
+//! Rust twin of checks removed from tests/test_single_rules.py on the Rust core (tests/tag_amendments.json
+//! class W-d): InstalledHomeTests
 //! `test_the_bridge_and_the_mcp_server_find_the_same_home` reads the home the bridge's and the MCP server's `Control`
-//! mock was made with, which no output of the Rust product says (seat coreharness round 3). Held here: car-config's
+//! mock was made with, which no output of the Rust product says. Held here: car-config's
 //! `installed_home` answers the folder above `app` for an installed copy and nothing for a checkout, and car-bin's bridge
-//! and MCP roles both run in process on tests/twin_machine's host with no `--home` (seat heldfix), their project root an
+//! and MCP roles both run in process on tests/twin_machine's host with no `--home`, their project root an
 //! installation's `app` folder and then a checkout's: the state each opens is the installed home's, and for a checkout
 //! the default home's - never the other one.
 

@@ -1,5 +1,5 @@
-"""S7.4b: the 31 measurement probes S7.4 left (`measure.py` of the v0.6.26 final), held equal on car-adv's `advmeasure`
-probe over the tests' kind of fakes only - never a real Codex, turn, process or Codex home (the maintainer's Q2 (a)).
+"""The remaining 31 measurement probes (`measure.py` of the v0.6.26 final), held equal on car-adv's `advmeasure`
+probe over the tests' kind of fakes only - never a real Codex, turn, process or Codex home.
 
 The same harness as diffs_advmeasure.py (`advmeasure.both`): every probe through no session, odd answers, every raise,
 failed opens and enters, a thread given or not, versions read or unreadable; then each probe's own scripts. A Codex home
@@ -64,7 +64,7 @@ def backend(**more):
 
 class Base(Compare):
     def common(self, measurement):
-        """Every probe through the same ways in and out (diffs_advmeasure's `common`, with this seat's methods)."""
+        """Every probe through the same ways in and out (diffs_advmeasure's `common`, with these methods)."""
         cases = [run_case(measurement), run_case(measurement, {})]
         cases += [run_case(measurement, {"replies": {method: reply for method in METHODS}}, thread=THREAD,
                            timing=FAST) for reply in ODD]
@@ -566,7 +566,7 @@ class MeasureAccountDiff(Base):
             cases.append(given("MAUTO", None, hands={"auto_check": [answered]}))
         cases.append(given("MAUTO", None, hands={"auto_check": [{"engine_accepted": True}]},
                            versions=dict(VERSIONS, codex_version="0.160.0")))
-        # Integration 13 (S7.4b's note): a codex_version that is no text. The reference hands it to autocheck.grade, where
+        # A codex_version that is no text. The reference hands it to autocheck.grade, where
         # it is only ever compared (`measured_on == version`) with the table's texts, so it grades as no version would;
         # car-adv reads anything but a text as None. Beside them the version the table names (a person's PASS stands
         # HERE), so a port that matched a non-text version to it would differ.

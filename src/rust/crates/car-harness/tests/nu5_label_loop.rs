@@ -1,4 +1,4 @@
-//! v0.6.27 beta.2 (seat nu-a2; NO-UPKEEP-PLAN NU5): the watcher's loop counts the labels of Codex's this version does not
+//! v0.6.27 beta.2: the watcher's loop counts the labels of Codex's this version does not
 //! know among the conversations it passed over, writes the newest in its self-check note, and says ONE notice per Codex
 //! version and label however many looks see it. Run over car-harness's scripted world on a scratch home, no Codex, no
 //! window, no real install: what the loop asks of its world is the script's.

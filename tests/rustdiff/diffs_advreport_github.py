@@ -18,8 +18,8 @@ answers (what each step found or was refused with, what was written, what it sle
 * PureDiff - `blob_sha`, `destination`, `spelling`, `title`, `body`, base64, the environment gh starts with, the pull
   request address matcher, and `find_gh` over folders on a PATH of every kind.
 
-The job object gh runs in (KILL_ON_JOB_CLOSE) is not here: it is S7.3b's car-platform `job.rs`, and the tag's tests of it
-start real processes (`JobTests`), which no seat does.
+The job object gh runs in (KILL_ON_JOB_CLOSE) is not here: it is car-platform `job.rs`, and the tag's tests of it
+start real processes (`JobTests`), which these diffs avoid.
 """
 from __future__ import annotations
 

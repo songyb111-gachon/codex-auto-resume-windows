@@ -1,4 +1,4 @@
-"""Seat watchproxy (plans/v0627-rust/WATCHPROXY.md group 1): `codex_auto_resume.l10n` under CODEX_AR_CORE=rust is
+"""`codex_auto_resume.l10n` under CODEX_AR_CORE=rust is
 car-words' own - the catalogs (`catalog`, `text`, `fill`, `messages`, `placeholders`, `available`), the language a
 process speaks (`preferred_languages`, `from_system`, `resolve`, `current`, `normalize`), the direction of a locale and
 of a value (`right_to_left`, `first_strong`, `embedded`), the endonyms - each a case of `leaves.batch` that

@@ -53,8 +53,12 @@ fn place(
     prompt: &Value,
     chosen: &[String],
 ) -> std::result::Result<(), images::ImageError> {
-    images::replaced_place(prompt, chosen)
-        .unwrap_or_else(|| images::place(folder(runtime), &key(prompt), chosen))
+    car_adv_store::proxy_only! {
+        if let Some(result) = images::replaced_place(prompt, chosen) {
+            return result;
+        }
+    }
+    images::place(folder(runtime), &key(prompt), chosen)
 }
 
 fn placed(runtime: &dyn Context, prompt: &Value) -> bool {

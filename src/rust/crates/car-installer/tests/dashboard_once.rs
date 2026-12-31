@@ -1,5 +1,5 @@
-//! What tests/test_dashboard_not_opened_twice.py held of the C# programs that open a Dashboard after an update
-//! (ledger LED4), on the Dashboard's own way of opening its successor (car_installer::dashboard::open). The launch
+//! What tests/test_dashboard_not_opened_twice.py held of the C# programs that open a Dashboard after an update,
+//! on the Dashboard's own way of opening its successor (car_installer::dashboard::open). The launch
 //! guard and a stand-in process list: nothing is started and no window is asked. One test, for the environment is one
 //! for the whole program.
 

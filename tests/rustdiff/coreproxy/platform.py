@@ -1,4 +1,4 @@
-"""Seat coreproxy-platform (TESTS-RUST-DESIGN 8 row 3d): the platform, surface and watcher modules' functions under
+"""The platform, surface and watcher modules' functions under
 CODEX_AR_CORE=rust are answered by their Rust crates through car-harness (coreproxy_platform.rs), each a case of the
 batch the diff families already prove (`policy.batch` = car-policy, `leaves.batch` = car-config/car-machine/car-policy's
 leaves, `surface.batch` = car-surface).

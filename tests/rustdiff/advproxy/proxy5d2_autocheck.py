@@ -1,4 +1,4 @@
-"""`autocheck.probe_engine` as car-adv's (seat proxy5d2, advserve `p5d2` call `autocheck.probe`,
+"""`autocheck.probe_engine` as car-adv's (advserve `p5d2` call `autocheck.probe`,
 examples/advserve/ops_proxy5d2.rs): MAUTO's probe of the check's own commands, car-adv's `autocheck::probe_engine` on
 its own scratch home (made and removed by car-adv), with the engine asked here as the test stands in for it
 (car-adv's test seam `autocheck::stand_in`):

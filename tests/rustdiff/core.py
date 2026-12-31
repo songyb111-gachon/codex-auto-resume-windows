@@ -51,14 +51,14 @@ def build() -> None:
 
 
 def build_rest() -> None:
-    """The other binaries a diff runs, so that `run.py --build` never leaves one of them stale (Integration 6: the
+    """The other binaries a diff runs, so that `run.py --build` never leaves one of them stale (the
     advanced examples were built only when missing, and an advstore.exe from before a merge differed): the standard
     workspace's release binaries (car-legacy's python.exe, car-bin's codex-auto-resume.exe, which diffs_review4 runs),
     and, where src/advanced/ is in the checkout, car-adv's `advprobe`, `advstore`, `advcodex`, `advfake`, `advreport` and
-    `advhook` examples, S7.2a's `advtrace`, and the P7 seats' (Integration 10): S7.2a3's `advserve` (the advanced proxy),
-    S7.3b's `advcourier`, S7.2b's `advaccount`, S7.2d's `advusage`, S7.2e1's `advturns` and S7.2e2's `advtime`, and
-    S7.4's `advmeasure` (Integration 11), and seat portfixa's `advportfix`; and the advanced core, car-adv-bin's
-    `codex-auto-resume.exe` (S7.3d), with its measurement program `codex-auto-resume-measure` (seat mwhelper)."""
+    `advhook` examples, `advtrace`, `advserve` (the advanced proxy),
+    `advcourier`, `advaccount`, `advusage`, `advturns` and `advtime`, and
+    `advmeasure`, and `advportfix`; and the advanced core, car-adv-bin's
+    `codex-auto-resume.exe`, with its measurement program `codex-auto-resume-measure`."""
     environment = dict(os.environ)
     environment.setdefault("CARGO_BUILD_JOBS", "4")
     subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(ROOT / "src" / "rust" / "Cargo.toml")],
@@ -72,10 +72,10 @@ def build_rest() -> None:
                         "--example", "advmeasure", "--example", "advportfix",
                         "--manifest-path", str(advanced)],
                        env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
-        # S7.3d: the advanced core itself (car-adv-bin's codex-auto-resume.exe), whose roles diffs_advroles runs.
-        # Seat mwhelper: and its windowless measurement program (MW's helper and heartbeat), which diffs_advmw runs.
-        # Seat coreharness: and the advanced lane's car-core-stub, the shim's stub with the advanced edition's plug.
-        # Seat covinst: and the Stop hook launcher, which diffs_covinst's LaunchersDiff runs.
+        # The advanced core itself (car-adv-bin's codex-auto-resume.exe), whose roles diffs_advroles runs.
+        # and its windowless measurement program (MW's helper and heartbeat), which diffs_advmw runs.
+        # and the advanced lane's car-core-stub, the shim's stub with the advanced edition's plug.
+        # and the Stop hook launcher, which diffs_covinst's LaunchersDiff runs.
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv-bin", "--bin", "codex-auto-resume",
                         "--bin", "codex-auto-resume-measure", "--bin", "codex-auto-resume-hook", "--example",
                         "car-core-stub", "--manifest-path", str(advanced)],
@@ -99,7 +99,7 @@ class Harness:
     def __init__(self, environment: dict, cwd=None):
         """`cwd`: the process's working folder (the run's own where None). A diff whose reference starts in a scratch
         folder starts Rust in its own: a drive-relative path (`d:x`) is made absolute in the PROCESS's working folder of
-        that drive, so two processes in folders on two drives answer apart (seat ci83: a runner's checkout is on D:)."""
+        that drive, so two processes in folders on two drives answer apart (a runner's checkout is on D:)."""
         self.environment, self.process, self.next_id, self.cwd = environment, None, 0, cwd
 
     def __enter__(self):

@@ -1,4 +1,4 @@
-//! v0.6.27 beta.2 (seat nu-a2; NO-UPKEEP-PLAN NU5): the watcher's one notice that Codex marks some conversations in a way
+//! v0.6.27 beta.2: the watcher's one notice that Codex marks some conversations in a way
 //! this version does not know - its title, body and button in each language, and the details it refuses.
 
 use car_machine::json::{Value, from_str};

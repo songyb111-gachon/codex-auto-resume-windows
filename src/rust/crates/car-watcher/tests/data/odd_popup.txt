@@ -1,0 +1,80 @@
+counts => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+drawn => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+counts status missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+drawn status missing null {} {"word":1} => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn status true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] => no view, menus []
+counts status/enabled missing null 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+counts status/enabled true => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+counts status/enabled false => {"enabled":false,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+drawn status/enabled missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+counts rows missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" {} {"word":1} => {"enabled":true}
+counts rows [] => {"enabled":true,"waiting":0,"running":0,"held":0,"unmatched":0,"next_at":null}
+counts rows ["word",3,null] => {"enabled":true,"waiting":0,"running":3,"held":0,"unmatched":0,"next_at":null}
+drawn rows missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] {} {"word":1} => error=null menus (nothing)
+drawn rows ["word",3,null] => no view, menus []
+counts rows/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] => {"enabled":true,"waiting":1,"running":2,"held":0,"unmatched":0,"next_at":120}
+counts rows/0 {} {"word":1} => {"enabled":true,"waiting":1,"running":2,"held":0,"unmatched":0,"next_at":120,"recovering":true}
+drawn rows/0 missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] => no view, menus []
+drawn rows/0 {} {"word":1} => next_at=120.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null [null - -] ["c" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus null,"c","b"
+counts rows/0/interruption_id missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+drawn rows/0/interruption_id missing null => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [null - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",null,"b"
+drawn rows/0/interruption_id true => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [true - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",true,"b"
+drawn rows/0/interruption_id false => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [false - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",false,"b"
+drawn rows/0/interruption_id 0 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [0 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",0,"b"
+drawn rows/0/interruption_id 7 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [7 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",7,"b"
+drawn rows/0/interruption_id -3 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [-3 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",-3,"b"
+drawn rows/0/interruption_id 100000000000000000000000000000000000000000000 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [100000000000000000000000000000000000000000000 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",100000000000000000000000000000000000000000000,"b"
+drawn rows/0/interruption_id 0.0 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [0.0 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",0.0,"b"
+drawn rows/0/interruption_id 2.5 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [2.5 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",2.5,"b"
+drawn rows/0/interruption_id 1e300 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] [1e+300 - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c",1e+300,"b"
+drawn rows/0/interruption_id "" => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","","b"
+drawn rows/0/interruption_id "word" => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["word" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","word","b"
+drawn rows/0/interruption_id "12" => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["12" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","12","b"
+drawn rows/0/interruption_id "\ud800" => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["\ud800" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","\ud800","b"
+drawn rows/0/interruption_id [] ["word",3,null] {} {"word":1} => no view, menus []
+counts rows/0/state missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":1,"running":2,"held":0,"unmatched":0,"next_at":120,"recovering":true}
+drawn rows/0/state missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" => next_at=120.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["a" - -] ["c" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "a","c","b"
+drawn rows/0/state [] ["word",3,null] {} {"word":1} => no view, menus []
+counts rows/0/eligible_at missing null false 0 100000000000000000000000000000000000000000000 0.0 1e300 "" [] {} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":120}
+counts rows/0/eligible_at true => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":true}
+counts rows/0/eligible_at 7 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":7}
+counts rows/0/eligible_at -3 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":-3}
+counts rows/0/eligible_at 2.5 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":2.5}
+counts rows/0/eligible_at "word" => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":"word"}
+counts rows/0/eligible_at "12" => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":"12"}
+counts rows/0/eligible_at "\ud800" => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":"\ud800"}
+counts rows/0/eligible_at ["word",3,null] => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":["word",3,null]}
+counts rows/0/eligible_at {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":{"word":1}}
+drawn rows/0/eligible_at missing null 100000000000000000000000000000000000000000000 1e300 => next_at=120.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" 120.0 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/0/eligible_at true => next_at=1.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/eligible_at false 0 0.0 => next_at=0.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/eligible_at 7 => next_at=7.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/eligible_at -3 => next_at=-3.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/eligible_at 2.5 => next_at=2.5 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/eligible_at "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => no view, menus []
+counts rows/0/thread_enabled missing null true 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+counts rows/0/thread_enabled false => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":0,"next_at":110.0}
+drawn rows/0/thread_enabled missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+counts rows/0/overlays missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":0,"next_at":110.0}
+drawn rows/0/overlays missing null false 0 0.0 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" 110.0 "Next check \u00b7 {time}"] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/0/overlays true 7 -3 100000000000000000000000000000000000000000000 2.5 1e300 => no view, menus []
+counts rows/0/hold missing null => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+counts rows/0/hold true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":1,"unmatched":0,"next_at":120}
+drawn rows/0/hold missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+counts rows/1/eligible_at missing null false 0 100000000000000000000000000000000000000000000 0.0 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0}
+counts rows/1/eligible_at true => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":true}
+counts rows/1/eligible_at 7 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":7}
+counts rows/1/eligible_at -3 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":-3}
+counts rows/1/eligible_at 2.5 => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":2.5}
+drawn rows/1/eligible_at missing null => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" - -] menus "c","a","b"
+drawn rows/1/eligible_at true => next_at=1.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" 1.0 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/1/eligible_at false 0 0.0 => next_at=0.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" 0.0 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/1/eligible_at 7 => next_at=7.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" 7.0 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/1/eligible_at -3 => next_at=-3.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" -3.0 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/1/eligible_at 100000000000000000000000000000000000000000000 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 1e+44 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/1/eligible_at 2.5 => next_at=2.5 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["b" 2.5 "Next check \u00b7 {time}"] ["a" - -] menus "c","b","a"
+drawn rows/1/eligible_at 1e300 => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 1e+300 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/1/eligible_at "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => no view, menus []
+counts rows/2/state missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" [] ["word",3,null] {} {"word":1} => {"enabled":true,"waiting":2,"running":1,"held":0,"unmatched":1,"next_at":110.0,"recovering":true}
+drawn rows/2/state missing null true false 0 7 -3 100000000000000000000000000000000000000000000 0.0 2.5 1e300 "" "word" "12" "\ud800" => next_at=110.0 zero_text="At zero the watcher checks again; every safety check still applies." error=null ["c" - -] ["a" - -] ["b" 120.0 "Next check \u00b7 {time}"] menus "c","a","b"
+drawn rows/2/state [] ["word",3,null] {} {"word":1} => no view, menus []

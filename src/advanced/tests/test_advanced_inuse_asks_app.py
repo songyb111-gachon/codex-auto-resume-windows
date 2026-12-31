@@ -1,4 +1,4 @@
-"""Decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting list): the
+"""The
 advanced edition's own discovery (codex/inuse.py backend, where no watcher has told a Codex) asks the app which engine
 it runs whenever it runs, as the watcher's first discovery does from then on (tests/test_engine_ask_app.py), so it
 finds the engine the watcher would find. With the app closed or an answer that fails, the build in bin, as before.

@@ -1,4 +1,4 @@
-//! Page bodies inside W1's modal shell. No HWND is needed to lay one out.
+//! Page bodies inside car-ui's modal shell. No HWND is needed to lay one out.
 use super::*;
 use car_ui::{
     controls::{

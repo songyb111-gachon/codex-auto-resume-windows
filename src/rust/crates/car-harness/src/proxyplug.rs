@@ -1,4 +1,4 @@
-//! The test's plug, asked back (maintainer Q3 (c), the advanced proxy's completion part 1): the plug a test hands core's
+//! The test's plug, asked back: the plug a test hands core's
 //! `Engine` (`Engine(..., plug=AdvancedPlug(...))`) is the reference's own Python object - an advanced plug whose
 //! runtime is the advanced edition's own, through the advanced proxy - and car-engine reaches it here, every hook by its name
 //! (`{"ask": "plug.<hook>"}`), held by car-policy's own `Guarded` as core holds any plug. What a hook answers with that
@@ -170,7 +170,7 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
             };
             let what = arguments.first().and_then(word).unwrap_or_default();
             if what == "guard_exit" {
-                // answered once core's guard is left (seat proxy5h; seat coreharness made the same change): leaving
+                // answered once core's guard is left: leaving
                 // it may ask the Python side (the store's `guard_exit`), which it answers while it waits for this
                 // callback's answer, as the reference's `with` leaves the transaction before the errand's next line runs
                 exited = true;

@@ -1,9 +1,9 @@
-"""Seat stdfix: the launcher's held word and the start failures' texts against the reference (REVIEW-std N2, N3).
+"""The launcher's held word and the start failures' texts against the reference.
 
-* HeldWordDiff (N2): `_why_held`'s `word.replace("_", "").isalpha()` - Python's letters (categories L*), not Rust's
+* HeldWordDiff: `_why_held`'s `word.replace("_", "").isalpha()` - Python's letters (categories L*), not Rust's
   Alphabetic property - through diffs_watcher_launcher's own world: a plug that names no supervisor and answers
   `supervise_held` with the word; equal launcher.log, errors.log and unsupervised.txt (the word named, or nothing).
-* McpStartDiff (N3): the tag's gui/McpLauncher.cs (with RuntimeChoice.cs, compiled here) and car-bin's
+* McpStartDiff: the tag's gui/McpLauncher.cs (with RuntimeChoice.cs, compiled here) and car-bin's
   codex-auto-resume-mcp.exe on the same scratch installation whose program Windows refuses: a text file named .exe
   (Process.Start's own sentence for 193 and 216), and the same file with execute denied to this account (Windows'
   message for 5). Equal exit code and standard error. The reference runs with its UI culture invariant, so .NET's own
@@ -31,7 +31,7 @@ CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framewo
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RECORD: list = []
 
-# REVIEW-std N2's cases, then the edges: each letter category, the marks and numbers Rust calls Alphabetic, underscores
+# Regression cases, then the edges: each letter category, the marks and numbers Rust calls Alphabetic, underscores
 # alone, the empty word, other scripts, a space, a digit.
 WORDS = ["ा", "Ⅷ", "aͅb", "x_ा", "not_armed", "", "_", "__", "a_", "_a", "ǅ", "ʰ", "中文", "한글", "𝒳", "İstanbul",
          "ⅰ", "ⓐ", "ͅ", "ab\u0301", "a b", "a1", "١", "state_busy", "check_failed", "ß", "ﬁ", "\u00aa", "a\u200db",
@@ -73,7 +73,7 @@ class HeldWordDiff(diffs.Base):
                                 for k, v in self.files(laid_py).items()}
                     rs_files = {k: v.replace(str(Path(laid_rs["home"]).parent), "<CASE>") if v else v
                                 for k, v in self.files(laid_rs).items()}
-                    # F3: creating the guarded logs folder also lets the first status write succeed.
+                    # creating the guarded logs folder also lets the first status write succeed.
                     word = scenario["script"]["held"]
                     if word.replace("_", "").isalpha():
                         status = "unsupervised.txt"
@@ -184,8 +184,8 @@ class McpStartDiff(diffs.Base):
 
 # A launcher Codex ended while the core it started still runs. The tag's Process.Start handed the core every inheritable
 # handle of the launcher, Codex's pipe among them, so Codex read the end of the launcher's output only when the core ended
-# too; car-bin's relay does the same again (the maintainer's decision 3 of 2026-12-10, DECISIONS.md "Gate 1: the seven
-# harmless differences accepted, decision 3 carried out in beta.6"; beta.3's AUDIT-LEFT W5 entry is gone), so the two
+# too; car-bin's relay does the same again since beta.6,
+# so the two
 # answers are EQUAL.
 CORE_SECONDS = 8
 SLEEPER = r"""

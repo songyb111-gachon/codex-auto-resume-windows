@@ -50,6 +50,13 @@ impl LocalSource {
     /// the turn a continuation started is that row's, never "the latest turn" - a person may already have started
     /// another.
     pub fn marker_rows(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        Ok(maps(
+            self.marker_rows_typed(thread_id, marker)?,
+            Evidence::to_map,
+        ))
+    }
+
+    pub fn marker_rows_typed(&self, thread_id: &str, marker: &str) -> Result<Vec<Evidence>> {
         let chain = self.following(thread_id, marker)?;
         let mut found = Vec::new();
         self.with_origin("history", About::Chain(&chain), |connection, documented| {
@@ -74,13 +81,20 @@ impl LocalSource {
                         .text()
                         .and_then(|id| chain.iter().position(|each| each == id))
                         .ok_or(Error::Python("ValueError"))?;
-                    let placed = rollout::placed(&row.dict(), &Value::from(thread_id), index);
-                    if let Some((mut one, repeated)) = payload::marker_evidence(&placed, marker)? {
+                    let held = payload::EvidenceRow {
+                        turn: row.value("turn_id"),
+                        ordinal: rollout::place(&row.value("rollout_ordinal"), index),
+                        status: row.value("status"),
+                        first_unset: row.get("first_unset").truthy(),
+                        starts_turn: row.get("starts_turn").truthy(),
+                        item: row.value("item_json"),
+                    };
+                    if let Some((mut one, repeated)) = held.checked(marker)? {
                         // A list position can correlate this receipt within the
                         // same observation. It is never a stored interruption id.
                         if documented && let Cell::Real(n) = row.get("rollout_ordinal") {
-                            one.insert("ordinal".into(),Value::Float(*n));
-                            one.insert("first_unset".into(),Value::Bool(row.get("first_unset").truthy()));
+                            one.ordinal = Some(Number::Float(*n));
+                            one.first_unset = held.first_unset;
                         }
                         if repeated && found.is_empty() {
                             found.push(one.clone());
@@ -96,17 +110,38 @@ impl LocalSource {
 
     /// `queued_rows(thread_id, marker)`: our own queued items: ids and client ids only.
     pub fn queued_rows(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        Ok(maps(
+            self.queued_rows_typed(thread_id, marker)?,
+            Queued::to_map,
+        ))
+    }
+
+    pub fn queued_rows_typed(&self, thread_id: &str, marker: &str) -> Result<Vec<Queued>> {
         self.queued_items(thread_id, marker, Words::Omit)
     }
 
     /// The watch also compares the one text item with what it sent. No
     /// message content leaves this reader, even if the marker survived an edit.
     pub fn queued_fingerprints(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        Ok(maps(
+            self.queued_fingerprints_typed(thread_id, marker)?,
+            Queued::to_map,
+        ))
+    }
+
+    pub fn queued_fingerprints_typed(&self, thread_id: &str, marker: &str) -> Result<Vec<Queued>> {
         self.queued_items(thread_id, marker, Words::Required)
     }
 
     /// A reduced row can be followed but never authorizes deletion.
     pub fn watched_queue(&self, thread_id: &str, marker: &str) -> Result<Vec<Map>> {
+        Ok(maps(
+            self.watched_queue_typed(thread_id, marker)?,
+            Queued::to_map,
+        ))
+    }
+
+    pub fn watched_queue_typed(&self, thread_id: &str, marker: &str) -> Result<Vec<Queued>> {
         self.queued_items(thread_id, marker, Words::IfAvailable)
     }
 
@@ -114,7 +149,7 @@ impl LocalSource {
         self.using_documented("queue")
     }
 
-    fn queued_items(&self, thread_id: &str, marker: &str, words: Words) -> Result<Vec<Map>> {
+    fn queued_items(&self, thread_id: &str, marker: &str, words: Words) -> Result<Vec<Queued>> {
         Self::identity_of(thread_id, marker)?;
         self.with_origin("queue", About::Thread(thread_id), |connection,documented| {
             check(connection,documented,marker)?;
@@ -128,27 +163,18 @@ impl LocalSource {
             let mut found = Vec::new();
             for row in &rows {
                 let payload = json_of(&row.value("payload_json")).unwrap_or(Value::Null);
-                let queue_id = row.value("id");
-                if ids::is_uuid(&queue_id) && queue_has_marker(&payload, marker) {
-                    let client = match &payload {
-                        Value::Object(map) => match map.get("UserInput") {
-                            Some(Value::Object(input)) => input.get("client_id").cloned().unwrap_or(Value::Null),
-                            _ => Value::Null,
-                        },
-                        _ => Value::Null,
-                    };
-                    let mut item = obj(vec![
-                        ("id", queue_id),
-                        ("client_id", if ids::is_client_id(&client) { client } else { Value::Null }),
-                    ]);
-                    if documented && matches!(words, Words::IfAvailable) {
-                        item.insert("read_only".into(), Value::Bool(true));
-                    }
-                    if fingerprint {
-                        item.insert("words_hash".into(), crate::payload::queue_words_hash(&payload));
-                    }
-                    found.push(item);
+                let Some(id) = row.get("id").text().filter(|id| is_uuid(id)) else {
+                    continue;
+                };
+                if !queue_has_marker(&payload, marker) {
+                    continue;
                 }
+                found.push(Queued {
+                    id: id.to_owned(),
+                    client: payload::queue_client(&payload),
+                    read_only: documented && matches!(words, Words::IfAvailable),
+                    words: fingerprint.then(|| payload::queue_words_hash(&payload)),
+                });
             }
             Ok(found)
         })
@@ -157,6 +183,15 @@ impl LocalSource {
     /// `queue_row(thread_id, queue_id, marker)`: whether the queued item with this exact id still exists, and still
     /// is ours: one with our id but not our marker is one somebody edited in Codex, and only that fact is returned.
     pub fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Result<Map> {
+        Ok(self.queue_row_typed(thread_id, queue_id, marker)?.to_map())
+    }
+
+    pub fn queue_row_typed(
+        &self,
+        thread_id: &str,
+        queue_id: &str,
+        marker: &str,
+    ) -> Result<QueuePlace> {
         Self::identity_of(thread_id, marker)?;
         if !is_uuid(queue_id) {
             return Err(Error::source("Invalid queue identity"));
@@ -170,20 +205,13 @@ impl LocalSource {
                 &[Param::Text(marker), Param::Text(thread_id), Param::Text(queue_id)],
             )?,documented))
         })?;
-        let mut result = obj(vec![
-            ("exists", Value::Bool(row.is_some())),
-            (
-                "has_marker",
-                Value::Bool(
-                    row.as_ref()
-                        .is_some_and(|each| each.get("has_marker").truthy()),
-                ),
-            ),
-        ]);
-        if reduced {
-            result.insert("read_only".into(), Value::Bool(true));
-        }
-        Ok(result)
+        Ok(QueuePlace {
+            exists: row.is_some(),
+            has_marker: row
+                .as_ref()
+                .is_some_and(|each| each.get("has_marker").truthy()),
+            read_only: reduced,
+        })
     }
 
     /// `foreign_queued(thread_id, marker)`: how many items on this thread's queue are not ours. A number only.
@@ -224,6 +252,17 @@ impl LocalSource {
         after_turn: Option<&str>,
         marker: &str,
     ) -> Result<Vec<Map>> {
+        let found = self.later_turns_typed(thread_id, after_ordinal, after_turn, marker)?;
+        Ok(maps(found, LaterTurn::to_map))
+    }
+
+    pub fn later_turns_typed(
+        &self,
+        thread_id: &str,
+        after_ordinal: &Value,
+        after_turn: Option<&str>,
+        marker: &str,
+    ) -> Result<Vec<LaterTurn>> {
         let chain = self.following(thread_id, marker)?;
         if !pyval::is_int(after_ordinal) {
             return Err(Error::source("Invalid ordinal"));
@@ -250,16 +289,22 @@ impl LocalSource {
                 )?)
             },
         )?;
-        let mut placed: Vec<Map> = Vec::new();
+        let mut placed: Vec<payload::LaterRow> = Vec::new();
         for row in &rows {
             let index = row
                 .get("thread_id")
                 .text()
                 .and_then(|id| chain.iter().position(|each| each == id))
                 .ok_or(Error::Python("ValueError"))?;
-            placed.push(rollout::placed(&row.dict(), &Value::from(thread_id), index));
+            placed.push(payload::LaterRow {
+                turn: row.value("turn_id"),
+                status: row.value("status"),
+                ordinal: rollout::place(&row.value("rollout_ordinal"), index),
+                has_first: row.get("has_first").truthy(),
+                first_is_ours: row.get("first_is_ours").truthy(),
+            });
         }
-        sort_by_ordinal(&mut placed)?;
+        sort_by_ordinal(&mut placed, |row| &row.ordinal)?;
         let (slots, order) = Self::orders(&chain);
         if slots != order {
             // Keep each part's sorted rows together in time order. The stored
@@ -268,15 +313,14 @@ impl LocalSource {
                 .iter()
                 .map(|id| order.iter().position(|part| part == id))
                 .collect();
-            let rank = |row: &car_machine::json::Map| {
-                row.get("rollout_ordinal")
-                    .and_then(whole)
+            let rank = |row: &payload::LaterRow| {
+                whole(&row.ordinal)
                     .and_then(|n| usize::try_from(n.div_euclid(SPAN)).ok())
                     .and_then(|slot| ranks.get(slot).copied().flatten())
                     .unwrap_or(usize::MAX)
             };
             car_machine::pyval::sort_by(&mut placed, &mut |a, b| rank(a).cmp(&rank(b)));
         }
-        placed.iter().map(|row| Ok(later_turn(row)?)).collect()
+        placed.into_iter().map(payload::LaterRow::read).collect()
     }
 }

@@ -1,4 +1,4 @@
-"""The state store's diffs (seat S1.2, car-store): each runs the same calls through the reference tag's store
+"""The state store's diffs: each runs the same calls through the reference tag's store
 (reference.py) and through car-store (`car-harness serve`, core.py) and holds the answers and the files equal.
 
 * SeamVocabularyDiff checks the tag's exact vocabulary. FreshStateDiff and MigrationDiff compare new databases,
@@ -39,7 +39,7 @@ from rustdiff.diffs import RECORD, Base, encode, tagged
 
 ROOT = core.ROOT
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# S2.1 moved the store seam's policy lists to car-policy, whose vocabulary is generated from the tag (gen_policy.py).
+# Rust moved the store seam's policy lists to car-policy, whose vocabulary is generated from the tag (gen_policy.py).
 VOCAB = ROOT / "src" / "rust" / "crates" / "car-policy" / "src" / "classify" / "vocab_gen.rs"
 SEAM = ROOT / "src" / "rust" / "crates" / "car-store" / "src" / "seam"
 
@@ -304,7 +304,7 @@ class StoreBase(Base):
         return value, reply["reply"]["value"]
 
     def report_difference(self, label, theirs, mine):
-        # A case an entry of intended.json names is judged by it (fixa F1); any other difference is reported as ever.
+        # A case an entry of intended.json names is judged by it; any other difference is reported as ever.
         family, name = intended.test_name(self)
         if intended.entry_for(family, name, label) is not None or os.environ.get(intended.COLLECT):
             intended.held(self, label, theirs, mine)
@@ -368,12 +368,12 @@ def twin(source: Path, a: Path, b: Path):
 
 # ------------------------------------------------------------------------------------------ the diffs
 ORDERED = {"GATES", "WATCHER_ENDS", "EARLY_STATES"}
-# What moved to car-machine (S1.1): the store reads these through car_machine::vocab_gen, no copy of its own.
+# What moved to car-machine: the store reads these through car_machine::vocab_gen, no copy of its own.
 MACHINE_OWNED = {"STATES", "WAITING", "CLAIMED", "IN_FLIGHT", "OBSERVING", "OUTCOMES", "EXHAUSTED", "TERMINAL",
                  "V2_STATES", "WATCHED", "EVENT_CODES", "REASONS", "ACTORS", "TURN_STATUSES", "WITHDRAW_REASONS",
                  "RELEASABLE_WITHDRAWALS", "HOLDS", "IMPORTANCE_TIERS", "HOME_STATES", "ENGINE_STATES",
                  "USAGE_BUCKETS", "USAGE_SLOTS", "USAGE_KEYS", "PLAIN_MOVES",
-                 # car-machine's WatcherEnd enum (S2.1: car-store reads it as words through machine.rs).
+                 # car-machine's WatcherEnd enum (car-store reads it as words through machine.rs).
                  "WATCHER_ENDS"}
 VOCAB_SOURCES = r'''
 import json
@@ -412,7 +412,7 @@ class SeamVocabularyDiff(Base):
                 self.assertEqual(mine[name], [str(value) for value in values], name)
             else:
                 self.assertEqual(sorted(mine[name]), sorted(str(value) for value in values), name)
-        # R3 took the last two files: the policy is car-policy's and CPython's readings are car-machine's.
+        # The policy is car-policy's and CPython's readings are car-machine's.
         self.assertEqual(sorted(path.name for path in SEAM.rglob("*.rs")), [], "car-store has no seam of its own")
         RECORD.append("store seam: gone; the policy's %d closed lists car-policy's, equal to %s's; "
                       "%d lists are car-machine's" % (len(theirs) - len(MACHINE_OWNED), reference.TAG,
@@ -820,7 +820,7 @@ print(json.dumps(sorted(machine.STATES)))
 
 class DowngradedUnderTheLockDiff(StoreBase):
     """tests/test_downgrade.py ConvertedStateUnderTheInstallLockTests
-    `test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing`, its last check (seat heldfix): what a
+    `test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing`, its last check: what a
     notification's cancel and a pause leave in a state `-Pick` converted to schema 3 is one v0.6.10's own store opens,
     every record read. The command lines' routing under the lock is src/rust/crates/car-bin/tests/twin_downgrade.rs's; here
     the store calls those commands make through the older watcher's store - the cancel's `thread_of` and
@@ -1058,7 +1058,7 @@ class JunctionDiff(StoreBase):
                op("ask_usage_check", key(0), N + 1), op("usage_checks_asked", N + 1), op("usage_check_taken", key(0)),
                op("ask_early_check", N + 2), op("early_check_asked", N + 3), op("all_records")]
         self.ops = ops
-        # F1: Rust refuses both open and downgrade through the junction. Compare the targets directly too.
+        # Rust refuses both open and downgrade through the junction. Compare the targets directly too.
         targets = {side: self.scratch / ("target-" + side) for side in ("ref", "rust")}
         answer, _ = self.both("script", tuple(targets.values()), "a plain home", open={"clock": CLOCK}, ops=ops)
         self.assertIsNone(answer["open"], answer["open"])

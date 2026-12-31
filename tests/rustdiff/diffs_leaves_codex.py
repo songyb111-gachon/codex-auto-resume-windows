@@ -1,4 +1,4 @@
-"""S1.1, car-config's installation root, product version and Codex discovery, held to the reference tag.
+"""car-config's installation root, product version and Codex discovery, held to the reference tag.
 
 Each case names a scratch tree (`@` is its root, made once for the reference and once for Rust); the answers are equal
 with the root as `@`. Covered: `_project_root` over the layouts it was written for (a checkout, an installed `app/`, a

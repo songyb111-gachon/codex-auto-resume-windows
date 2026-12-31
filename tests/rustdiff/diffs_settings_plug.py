@@ -1,7 +1,7 @@
-"""S2.2, the plug held to the tag: PLUG_API and the interface's tables, what NULL answers at every point (P2-P22) and
+"""The plug held to the tag: PLUG_API and the interface's tables, what NULL answers at every point (P2-P22) and
 what core takes of it through `Guarded`, the closed set each decision point keeps (`consult`), and the checks core
 holds a plug's values to (`records_of`, `workers`, `fields`, `kinds_of`, `widening_of`, `Guarded.power`). Also the
-vocabularies of every module the seat ports, and car-policy's generated files, against what the tag generates.
+vocabularies of every module ported here, and car-policy's generated files, against what the tag generates.
 """
 from __future__ import annotations
 
@@ -165,8 +165,8 @@ def generator():
 
 class PlugDiff(Family):
     def api(self, index, case, want, got) -> bool:
-        """The tables' case: every table equal, and PLUG_API through the intended-difference rails (v0.6.27 beta, seat
-        GF1: P23 makes it 9)."""
+        """The tables' case: every table equal, and PLUG_API through the intended-difference rails (v0.6.27 beta:
+        P23 makes it 9)."""
         if case[0] != "plug.tables" or not (isinstance(want, dict) and isinstance(got, dict)
                                              and isinstance(want.get("ok"), dict) and isinstance(got.get("ok"), dict)):
             return False

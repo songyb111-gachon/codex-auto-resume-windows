@@ -1,4 +1,4 @@
-"""S3.3: car-codex's pairing and layout held to the reference (`codex/pairing.py`, `codex/layout.py`).
+"""car-codex's pairing and layout held to the reference (`codex/pairing.py`, `codex/layout.py`).
 
 Every function the pairing has - the package paths, the engine and app rows, the mains, the walk through helpers,
 the served engines, the other-session test, the database holders, the pairing itself with what it was told, the

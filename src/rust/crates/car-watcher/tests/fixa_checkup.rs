@@ -96,7 +96,9 @@ impl Host for Scratch {
         Boot::default()
     }
     fn compat_view(&self, _state_dir: &Path, _settings: &Map) -> Value {
-        Value::Null
+        std::fs::read(Path::new(&self.codex).join("compat.json")).map_or(Value::Null, |said| {
+            car_machine::compat::loads(&String::from_utf8(said).unwrap()).unwrap()
+        })
     }
     fn state_access(&self, _path: &Path) -> String {
         "owner_only".into()
@@ -186,7 +188,7 @@ fn a_named_home_whose_reader_cannot_be_made_is_left_out_of_the_check() {
     let control = control(&folder);
     let found = car_watcher::checkup::sources_for(&control)
         .expect("the check-up goes on without the home it cannot read");
-    let labels: Vec<Value> = found.iter().map(|(label, _)| label.clone()).collect();
+    let labels: Vec<Value> = found.iter().map(|(label, _)| Value::from(*label)).collect();
     let _ = std::fs::remove_dir_all(&folder);
     // The default home first (label None), then the home that could be read - which is the second one Settings holds,
     // numbered by its place in the list (3), the one left out keeping its number unused.
@@ -227,3 +229,10 @@ fn rediscovery_obeys_a_new_managed_pause_even_if_the_build_fails() {
     assert!(!store.settings_facts().unwrap().enabled);
     assert!(app.managed().disable_auto_resume);
 }
+
+#[path = "fixa_checkup/odd.rs"]
+mod odd;
+#[path = "fixa_checkup/refusals.rs"]
+mod refusals;
+#[path = "support/written.rs"]
+mod written;

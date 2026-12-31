@@ -1,6 +1,6 @@
-"""S2.1, car-policy's classifier: `failures.py`, `reasons.py` and `domain/public.py`'s `self_check`, held to the tag.
+"""car-policy's classifier: `failures.py`, `reasons.py` and `domain/public.py`'s `self_check`, held to the tag.
 
-* CorpusDiff - the done-check (PLAN 5.3, P2): every structured error the tag's own tests, codexsim and the fixtures
+* CorpusDiff - the done-check: every structured error the tag's own tests, codexsim and the fixtures
   carry (the codexsim error corpus; every rollout and turn-row fixture), read as `codex/values.normalize` reads a
   turn row, classifies alike: the same category, the same reason (`reasons.get(category)`: its label, whether it is
   recovered, its continuation keys), and the same public code - the error's shape (`failures.shape`: Codex's code, the

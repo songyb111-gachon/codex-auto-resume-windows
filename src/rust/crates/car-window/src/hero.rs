@@ -81,24 +81,29 @@ fn moving(key: &str) -> bool {
 }
 /// The recoveries that still wait, of the `all` that are not over: one that runs is not waiting.
 fn still(status: &StatusSnapshot, all: i64) -> i64 {
-    let one = |(code, n): (&Str, &Value)| match n {
-        Value::Int(n) if Counts::is_waiting(code.as_str()) => n.as_i64(),
-        _ => None,
-    };
-    status
-        .codes()
-        .map_or(all, |codes| codes.iter().filter_map(one).sum())
+    status.codes().map_or(all, |codes| {
+        codes
+            .iter()
+            .filter_map(|(code, n)| match n {
+                Value::Int(n) if Counts::is_waiting(code.as_str()) => n.as_i64(),
+                _ => None,
+            })
+            .sum()
+    })
+}
+/// Whether a code's count says that there is one at all.
+fn any_of(count: &Value) -> bool {
+    match count {
+        Value::Int(n) => n.as_i64().is_some_and(|n| n > 0),
+        Value::Float(n) => *n > 0.,
+        _ => false,
+    }
 }
 fn activity(status: &StatusSnapshot, rows: &[PendingRow], count: i64, now: f64) -> State {
     if status.codes().is_some_and(|codes| {
-        codes.iter().any(|(key, v)| {
-            key.as_str().is_some_and(moving)
-                && match v {
-                    Value::Int(n) => n.as_i64().unwrap_or_default() > 0,
-                    Value::Float(n) => *n > 0.,
-                    _ => false,
-                }
-        })
+        codes
+            .iter()
+            .any(|(key, n)| key.as_str().is_some_and(moving) && any_of(n))
     }) || rows
         .iter()
         .any(|r| r.code().and_then(Str::as_str).is_some_and(moving))
@@ -176,12 +181,7 @@ pub fn taskbar(data: &Data, now: f64) -> State {
         && let Some(codes) = status.codes()
     {
         for (code, n) in codes {
-            let positive = match n {
-                Value::Int(v) => v.as_i64().is_some_and(|n| n > 0),
-                Value::Float(v) => *v > 0.,
-                _ => false,
-            };
-            if positive {
+            if any_of(n) {
                 if !Counts::is_waiting(code.as_str()) {
                     return State::Recovering;
                 }
@@ -194,7 +194,7 @@ pub fn taskbar(data: &Data, now: f64) -> State {
         State::Recovering
     } else if counts.next.is_some_and(|t| t <= now) {
         State::Checking
-    } else if counts.waiting > 0 {
+    } else if counts.waiting > 0 || StatusSnapshot::due_messages(status.as_map()) > 0 {
         State::Waiting
     } else {
         State::Monitoring

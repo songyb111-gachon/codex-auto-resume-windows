@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5b4: the loopback API and its web view, car-adv's through advserve's `p5b4` call
+"""The forwarders: the loopback API and its web view, car-adv's through advserve's `p5b4` call
 (examples/advserve/ops_proxy5b4.rs), each with the reference's signature.
 
     courier.api   Service, start, Gate, client_of, host_allowed, route_of, bind_address   (car_adv::courier::api)
@@ -7,7 +7,7 @@
 **The server.** `start(runtime, port, lan, service=, clock=)` is car-adv's `start_on` on 127.0.0.1 - a start asked to
 bind every network is refused (the proxy binds nothing of this PC beyond its loopback; no test asks it) - and each
 request is car-adv's from its first byte to its linger. What a request reads is asked of the test's `Service` here:
-its Secrets (proxy5b's asked backend; none handed meets the test's patch of `keep.secrets_of`, else an empty one -
+its Secrets (asked backend; none handed meets the test's patch of `keep.secrets_of`, else an empty one -
 never Credential Manager), its `layer` as it stands at the ask (a test sets `service._layer` after the start; the
 module's `pending_rows` / `status_document` as patched: proxy5b3_remote's `_LayerAsker`), its clock, the page's
 catalog in the process's language, and the module's names a test patched: `DEADLINE`, `client_of`, `host_allowed`,

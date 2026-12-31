@@ -76,7 +76,10 @@ impl Outcome {
 pub fn usage_reply(value: &Value) -> Result<UsageReply, Fault> {
     let mut windows = Vec::new();
     let outcome = match value {
-        Object(reply) => decide(reply, &mut windows, true)?,
+        Object(reply) => match wire::permission(reply) {
+            Ok(allowed) => decide(reply, &mut windows, allowed)?,
+            Err(()) => Outcome::Unknown,
+        },
         _ => Outcome::Unknown,
     };
     Ok(UsageReply(outcome.write(windows)))
@@ -91,13 +94,13 @@ fn project(windows: Vec<(Bucket, WindowSlot, Window<'_>)>) -> Value {
     )
 }
 
-/// Reset credits read the exposed numbers independently of permission to spend.
+/// The windows reset credits are read beside. A permission that cannot be read says nothing here: the numbers stay.
 pub fn credit_windows(value: &Value) -> Result<Option<Vec<Value>>, Fault> {
     let Object(reply) = value else {
         return Ok(None);
     };
     let mut windows = Vec::new();
-    let outcome = decide(reply, &mut windows, false)?;
+    let outcome = decide(reply, &mut windows, wire::permission(reply).unwrap_or(None))?;
     if matches!(outcome, Outcome::Unknown) {
         return Ok(None);
     }
@@ -121,18 +124,8 @@ pub fn usage_answer<'a>(value: &Value, output: &'a mut Value) -> Result<UsageAns
 fn decide<'a>(
     reply: &'a Map,
     windows: &mut Vec<(Bucket, WindowSlot, Window<'a>)>,
-    check_permission: bool,
+    permission: Option<bool>,
 ) -> Result<Outcome, Fault> {
-    // Permission overrides only the spend cap. Explicit account limits still apply.
-    let permission = if check_permission {
-        match wire::field(reply, "ordinaryUsageAllowed") {
-            Bool(on) => Some(*on),
-            Null => None,
-            _ => return Ok(Outcome::Unknown),
-        }
-    } else {
-        None
-    };
     let mut buckets = wire::buckets(reply).peekable();
     let mut named = buckets.peek().is_some();
     let mut restriction = Restriction::Clear;

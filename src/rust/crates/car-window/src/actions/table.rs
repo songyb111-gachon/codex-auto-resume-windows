@@ -1,4 +1,4 @@
-//! The W1 list owns its switches and scroll bars. Save identities across a new host.
+//! The list owns its switches and scroll bars. Save identities across a new host.
 use super::*;
 use crate::{
     header::Card,

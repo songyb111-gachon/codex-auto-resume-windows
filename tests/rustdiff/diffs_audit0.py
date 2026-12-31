@@ -1,10 +1,10 @@
-"""Seat audit0: the maintainer's audit answers of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"),
+"""Intended changes from the reference,
 each shown on both sides - the reference's old answer and Rust's new one - as an INTENDED case of intended.json, beside
 cases of the same family that stay EQUAL.
 
 * O3Diff - a person's PASS of a blocked M2b record the probe saw fail (queued_turn_taken false, and each other
            prerequisite): v0.6.26 completes it, Rust refuses it and leaves the record as it was; a PASS the probe saw
-           through, and a FAIL, stay equal (car-adv evidence.rs `prerequisites`). Seat O3 adds one record per row
+           through, and a FAIL, stay equal (car-adv evidence.rs `prerequisites`). Add one record per row
            family (FAMILIES: every probe module's rows), contradicted and allowed, and the measurements that are the
            person's alone (`PERSON_ONLY`), whose odd records are taken on both sides.
 * O1Diff - an adopted advanced document that has EXPIRED: v0.6.26 ignores it whole (its FAIL lapses), Rust keeps its
@@ -15,7 +15,7 @@ cases of the same family that stay EQUAL.
 * O5Diff - the command line's `logs` into a pipe: v0.6.26's text stream writes the code page (no UTF-8 mode; CP949 on a
            Korean Windows, a UnicodeEncodeError where the page lacks the text), Rust writes UTF-8.
 
-O2 (`watcher-running` 1 where nothing runs) is shown by diffs_cli's SetupDiff, whose cases already ask it.
+diffs_cli's SetupDiff checks that `watcher-running` returns 1 when no watcher runs.
 Run by run.py; never by the lanes' discovery.
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ def completion(step: str, verdict: str, seed: bytes) -> dict:
             "recorded_at": "2026-12-01T10:00Z", "dir": "$dir", "seed": {"measurement-%s.json" % step: seed.hex()}}
 
 
-# Seat O3: one blocked record per row family (car-adv evidence.rs `prerequisites`, `PERSON_ONLY`) as its probe's asking
+# One blocked record per row family (car-adv evidence.rs `prerequisites`, `PERSON_ONLY`) as its probe's asking
 # branch writes it, and the change that contradicts a pass (None: a measurement that is the person's alone - its odd
 # record is taken on both sides).
 FAMILIES = [
@@ -116,8 +116,8 @@ FAMILIES = [
 
 
 def o3_cases() -> list:
-    """audit0's M2b completions first, in their order (the entry's answers name their folders by index), then seat
-    O3's: per family the allowed record and the contradicted one, each completed with a pass and with a fail."""
+    """M2b completions first, in their order (the entry's answers name their folders by index), then
+    per family the allowed record and the contradicted one, each completed with a pass and with a fail."""
     cases = []
     for seen in ({}, {"queued_turn_taken": False}, {"goal_found": False}, {"goal_set_active": False},
                  {"queue_add_accepted": False}, {"goal_active_after": False}):

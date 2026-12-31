@@ -1,4 +1,4 @@
-"""Every thread the Rust product starts that can hold a parsed document runs on a deep stack (AUDIT-v0628 :195).
+"""Every thread the Rust product starts that can hold a parsed document runs on a deep stack.
 
 car-machine's JSON reader takes what the bundled Python 3.14.10 takes - a document nested nearly 17,000 levels deep - and
 reads it with a list of its own; dropping, comparing or copying the value it gives back recurses, about 150 bytes a level,

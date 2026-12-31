@@ -1,6 +1,6 @@
 """The frame plan of a rendered motion picture: scenes of pinned states, read from a file, expanded to frames.
 
-A motion picture of the product (plans/v0616-readme/APNG-storyboard.md) is never filmed: every frame is drawn by the
+A motion picture of the product is never filmed: every frame is drawn by the
 product's own code on a pinned clock, from synthetic data, and the pointer is drawn onto it afterwards. What is drawn
 when is written down here, as a plan file under scripts/build/motion/, scene by scene, and nothing about the motion is decided
 anywhere else - the window's render mode (dashboard_job) is told a state per frame and draws it, the card is
@@ -55,12 +55,12 @@ is replaced by `values[name]`, so one storyboard serves both READMEs. Each step 
     {"switch": row, "to": "off" | "on", "frames": n, "step": ms}   the answer came: the switch glides to its new place
                                                    (ui.popup.motion.glide_amount, brand's transition time and curve)
 
-v0.6.26 (audit-apng M3-M7): what opens and closes on its own timer - the row menu, a drop-down's list, a dialog - gets a
+v0.6.26: what opens and closes on its own timer - the row menu, a drop-down's list, a dialog - gets a
 frame every FADE_STEP ms of its fade (`opening_moments`, `closing_moments`), each told how far into it it is
 (`appear_ms`, `close_ms`), the plan's hold after it shortened by nothing: the fade is in the picture's time. An
 action's answer (`answered`: "retry-now") is a state the window takes as it takes the reply, its note and all. A glide
 of a control's face - hover, press, the current tab, busy, the light's colour on Pause, the setup bar and its closing
-fill - is drawn at each frame's moment (v0.6.26, audit-apng M6): every frame tells the window its moment on the
+fill - is drawn at each frame's moment (v0.6.26): every frame tells the window its moment on the
 picture's clock (motion_window.frame_state's `moment`), a control's change begins its glide at the frame it comes in,
 and every frame after draws it there (Transition.RenderMs, the setup bar's InstallerBar.RenderAt) - the frames the
 lights already add every `light_step_ms` show it on its way.
@@ -368,7 +368,7 @@ def _clear_faces(run):
     run.kept = None
 
 
-# v0.6.26 (review P3): the window's controls whose hover a click leaves where it is - the pointer still rests on them, so no
+# v0.6.26: the window's controls whose hover a click leaves where it is - the pointer still rests on them, so no
 # MouseLeave comes (SoftButton.Hover, NavButton) - as named targets (motion_compose.locate puts the pointer on them); and
 # among them those that stay where they are when the page changes: the tabs, Settings' sections and the setup window's one
 # primary button (InstallerWindow's `forward`, on every page).
@@ -431,7 +431,7 @@ def _step(run, step):
             run.window.pop("scroll", None)
         if "page" in state and state["page"] != run.window.get("page") and "explain" not in state:
             run.window.pop("explain", None)
-        # v0.6.26 (review P3): a hover a press kept goes with the page it stood on, and with a window opened again.
+        # v0.6.26: a hover a press kept goes with the page it stood on, and with a window opened again.
         if run.kept is not None and (("page" in state and state["page"] != run.window.get("page")
                                       and not KEPT_OVER_PAGES.match(run.kept)) or "locale" in state):
             _leave_kept(run)
@@ -480,7 +480,7 @@ def _step(run, step):
         if kind == "pressed":
             _set_face(run, "pressed", target)
             run.ripple = (_frozen(run.resting()[1]), run.t)
-            # v0.6.26 (audit-apng M8): as the button goes down, not as it comes up. The icon's hover card goes at once on
+            # v0.6.26: as the button goes down, not as it comes up. The icon's hover card goes at once on
             # the icon's WM_LBUTTONDOWN (ui/tray/icon.py: _hide_tip, before NIN_SELECT opens the popup); the popup goes on
             # a press anywhere but on itself, which takes the activation from it (ui/popup/messages.py: WA_INACTIVE).
             if target == "tray.icon" and run.tip is not None:
@@ -527,7 +527,7 @@ def _step(run, step):
         if not field.startswith("setting."):
             raise PlanError("%s: only a setting's drop-down opens a list, not %r" % (run.scene, field))
         _clear_faces(run)
-        # v0.6.26 (audit-apng M5): it opens as the button goes down, so the press's ripple starts with it.
+        # v0.6.26: it opens as the button goes down, so the press's ripple starts with it.
         run.pointer = run.resting()
         run.ripple = (_frozen(run.resting()[1]), run.t)
         # It fades in and rises into place as SoftDropList.Show animates it: a frame every `step` ms of that, the
@@ -559,7 +559,7 @@ def _step(run, step):
         combo = dict(run.window.get("combo") or {})
         combo[listed["field"]] = step["choose"]
         run.window["combo"] = combo
-        # v0.6.26 (audit-apng M5): the value is shown at once and the list's last picture fades out (SoftDropList.FadeOut),
+        # v0.6.26: the value is shown at once and the list's last picture fades out (SoftDropList.FadeOut),
         # the pointer where it pressed - on the row it chose - not jumped back to the field.
         run.pointer = run.resting()
         for offset in closing_moments():
@@ -582,7 +582,7 @@ def _step(run, step):
         for index in range(count):
             run.emit(run.t + index * gap)
         run.t += count * gap
-        # v0.6.26 (audit-apng M4): it fades in and rises into place (SoftMenuLayer.Open, Tick), then stands at rest.
+        # v0.6.26: it fades in and rises into place (SoftMenuLayer.Open, Tick), then stands at rest.
         for offset in opening_moments():
             run.window["menu"] = {"at": target, "appear_ms": offset}
             run.emit(run.t + offset)
@@ -594,7 +594,7 @@ def _step(run, step):
     if "dismiss" in step:
         if "menu" not in run.window:
             raise PlanError("%s: no menu is open to dismiss" % run.scene)
-        # v0.6.26 (audit-apng M4): its last picture - its item in hand still lit - fades out where it stood (SoftLayerFade).
+        # v0.6.26: its last picture - its item in hand still lit - fades out where it stood (SoftLayerFade).
         opened = dict(run.window.pop("menu"))
         opened.pop("appear_ms", None)
         run.pointer = run.resting()
@@ -609,7 +609,7 @@ def _step(run, step):
         run.t += int(step.get("hold", 40))
         return
     if "dialog" in step:
-        # v0.6.26 (audit-apng M3): the window opens a dialog over itself; it fades in once painted (SoftDialog.OpenFade,
+        # v0.6.26: the window opens a dialog over itself; it fades in once painted (SoftDialog.OpenFade,
         # FadeStep), the veil under it with it, then stands at rest.
         _clear_faces(run)
         run.pointer = run.resting()
@@ -832,7 +832,7 @@ def delays(moments: list, end: int) -> list:
 def is_cut(before, frame: Frame) -> bool:
     """Whether `frame` is a cut after the frame `before` it (None: the first): a change of the state the product paints in
     one go - the window's, the card's, the popup's or its hover card's - which the picture then writes as one rectangle
-    (motion_apng.assemble's `whole`, v0.6.26 audit M1). A frame only the clock moves on - a light, the tray icon, a
+    (motion_apng.assemble's `whole`, v0.6.26). A frame only the clock moves on - a light, the tray icon, a
     sweep, a fade - and one only the pointer or a ripple moves in, is not: what moves there moves by itself."""
     if before is None:
         return True

@@ -1,4 +1,4 @@
-"""S3.2, car-codex's readers held to the reference tag on Codex homes: the done-check of PLAN 5.3, "equal reads of
+"""car-codex's readers held to the reference tag on Codex homes: "equal reads of
 every codexsim, sessionsim and fixture home".
 
 `HomeDiff` writes the homes the repository's own tests read - codexsim's `CodexHome` in every shape its builders make
@@ -8,7 +8,7 @@ that point elsewhere) - and asks each one every question the product asks of Cod
 reference's `LocalSource` and car-codex answer the same list of calls, and every answer must be the same value.
 
 `sessionsim` is no home: it gives the engine tests' backend the habit of naming who holds a conversation, which is the
-transport's (S3.3), so the homes here are codexsim's, and the rollout files and rows that codexsim has no builder for.
+transport's, so the homes here are codexsim's, and the rollout files and rows that codexsim has no builder for.
 """
 from __future__ import annotations
 
@@ -315,7 +315,7 @@ class HomeDiff(CodexBase):
         self.run_homes("eligibility first lines", [home], light=True)
 
     def test_eligibility_damaged_originators(self):
-        # F5 (AUDIT-v0628, fixa): a first line whose `originator` is a list or a dict. The reference's TypeError leaves
+        # A first line whose `originator` is a list or a dict. The reference's TypeError leaves
         # every call that reads the conversation, and so every call that reads them all (`latest_failures`, `passed_over`,
         # ...) - one damaged line stops the read of every conversation; Rust skips that one rollout and reads the rest.
         home = self.home("damaged-originators")
@@ -712,7 +712,7 @@ class HomeDiff(CodexBase):
         homes.append(raw("schema-no-state", history=[turns % "", items % ""] + full, queue=[queue % ""]))
         homes.append(raw("schema-no-tables", state=["CREATE TABLE other (x)"], history=["CREATE TABLE other (x)"], queue=["CREATE TABLE other (x)"]))
         homes.append(raw("schema-no-projection", state=[threads % ""], history=[turns % "", items % ""], queue=[queue % ""]))
-        # v0.6.26 final (FINAL-DELTA #1-#4; test_history_not_yet ReaderTests): no history database, the state holding
+        # v0.6.26 final (test_history_not_yet ReaderTests): no history database, the state holding
         # a conversation (the refusal it was), none beside a queue (HistoryNotYet), of a schema the reader refuses, with
         # no threads table, not a database, or not there at all (each the refusal it was: a state that cannot be read
         # is no "not yet")

@@ -234,7 +234,7 @@ class WindowChrome:
         """The canvas with the window, its client area `client` (RGB), in its frame. With `veil` - (alpha, (r, g, b)): the
         veil a dialog's frame lays over the window (dashboard_job, frames.json's `veil`), which the frame
         has laid over every pixel of the window - each pixel the window's corner covers only in part is laid as the
-        product's veil lays it (v0.6.26, guifix D10: DialogVeil dims each of the window's pixels at its edge coverage): the
+        product's veil lays it (v0.6.26: DialogVeil dims each of the window's pixels at its edge coverage): the
         window's own colour at its coverage over what is under it, and over both the veil's ink at its alpha times that
         coverage."""
         canvas = bytearray(self.base)

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use car_machine::json::{Map, Str, Value};
+use car_machine::lax::{Decode, Number};
 use car_policy::plug::Answer;
 
 use crate::fail::Res;
@@ -45,22 +46,87 @@ pub struct PlugNotices {
     pub chat: bool,
     /// The same two, where a notice is shown.
     clicks: Arc<Clicks>,
-    /// The keys shown, per memory (`_near_limit_shown`, `_update_shown`, `_account_shown`, `_autoswitch_shown`),
-    /// oldest first.
-    shown: std::collections::BTreeMap<&'static str, Memory>,
+    /// The keys shown, per part, oldest first.
+    shown: [Memory; PARTS.len()],
     // Only timestamped warnings survive a restart at the source.
-    receipts: Vec<Value>,
+    receipts: Vec<String>,
 }
 
-fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
-    match value {
-        Value::Object(map) => map.get(key),
-        _ => None,
+/// The parts of an edition's snapshot that carry notices.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Part {
+    Meter,
+    Update,
+    Account,
+    Autoswitch,
+}
+
+/// In the order they are told.
+const PARTS: [Part; 4] = [Part::Meter, Part::Update, Part::Account, Part::Autoswitch];
+
+impl Part {
+    /// Its key in the snapshot.
+    fn key(self) -> &'static str {
+        match self {
+            Part::Meter => "meter",
+            Part::Update => "update",
+            Part::Account => "account",
+            Part::Autoswitch => "autoswitch",
+        }
+    }
+
+    /// The notice it raises.
+    fn event(self) -> &'static str {
+        match self {
+            Part::Meter => "near_limit",
+            Part::Update => "update_offered",
+            Part::Account => "account_changed",
+            Part::Autoswitch => "accounts_exhausted",
+        }
+    }
+
+    /// The name its memory is asked by.
+    fn memory(self) -> &'static str {
+        match self {
+            Part::Meter => "_near_limit_shown",
+            Part::Update => "_update_shown",
+            Part::Account => "_account_shown",
+            Part::Autoswitch => "_autoswitch_shown",
+        }
+    }
+
+    /// What the notice says of an item: the edition's own cells, as they came.
+    fn detail(self, item: &Map) -> Map {
+        let cell = |key: &str| Value::from(item.get(key).cloned());
+        match self {
+            Part::Meter => detail([
+                ("minutes", cell("window_minutes")),
+                ("percent", cell("used_percent")),
+                ("reset_at", cell("reset_at")),
+                ("kind", cell("kind")),
+            ]),
+            Part::Update => detail([
+                ("version", cell("version")),
+                ("prerelease", is_true(item.get("prerelease")).into()),
+            ]),
+            Part::Account => detail([("count", cell("count"))]),
+            Part::Autoswitch => detail([("why", cell("why"))]),
+        }
     }
 }
 
-fn field(notice: &Value, key: &str) -> Value {
-    get(notice, key).cloned().unwrap_or(Value::Null)
+fn is_true(cell: Option<&Value>) -> bool {
+    cell.and_then(bool::decode) == Some(true)
+}
+
+fn object<'a>(value: &'a Value, key: &str) -> Option<&'a Map> {
+    match value {
+        Value::Object(map) => match map.get(key) {
+            Some(Value::Object(found)) => Some(found),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -76,9 +142,9 @@ fn remember<T>(items: &mut Vec<T>, item: T) {
     items.push(item);
 }
 
-fn receipt(key: &Str) -> Option<Value> {
+fn receipt(key: &str) -> String {
     use car_machine::hash::{hex, sha256};
-    Some(Value::from(hex(&sha256(key.as_str()?.as_bytes())[..8])))
+    hex(&sha256(key.as_bytes())[..8])
 }
 
 fn detail<const N: usize>(pairs: [(&str, Value); N]) -> Map {
@@ -122,18 +188,14 @@ impl PlugNotices {
         now: f64,
         notice: &mut dyn FnMut(&str, Map) -> Res<bool>,
     ) -> Res<()> {
-        let found = match added {
-            Answer::Is(value @ Value::Object(_)) => get(value, "notice").cloned(),
-            _ => None,
+        let on = |key: &str| match added {
+            Answer::Is(found) => {
+                object(found, "notice").is_some_and(|notice| is_true(notice.get(key)))
+            }
+            _ => false,
         };
-        let is_true = |key: &str| {
-            matches!(
-                found.as_ref().and_then(|notice| get(notice, key)),
-                Some(Value::Bool(true))
-            ) && matches!(found, Some(Value::Object(_)))
-        };
-        self.open_codex = is_true("open_codex");
-        self.chat = is_true("chat");
+        self.open_codex = on("open_codex");
+        self.chat = on("chat");
         self.clicks
             .open_codex
             .store(self.open_codex, Ordering::SeqCst);
@@ -141,18 +203,17 @@ impl PlugNotices {
         let Answer::Is(added) = added else {
             return Ok(());
         };
-        for (part, name, event) in [
-            ("meter", "_near_limit_shown", "near_limit"),
-            ("update", "_update_shown", "update_offered"),
-            ("account", "_account_shown", "account_changed"),
-            ("autoswitch", "_autoswitch_shown", "accounts_exhausted"),
-        ] {
-            let Some(Value::Array(items)) = get(added, part).and_then(|p| get(p, "notices")) else {
+        for (part, memory) in PARTS.into_iter().zip(&mut self.shown) {
+            let Some(Value::Array(items)) =
+                object(added, part.key()).and_then(|part| part.get("notices"))
+            else {
                 continue;
             };
-            let memory = self.shown.entry(name).or_default();
             for item in items {
-                let Some(Value::Str(key)) = get(item, "key") else {
+                let Value::Object(item) = item else {
+                    continue;
+                };
+                let Some(Value::Str(key)) = item.get("key") else {
                     continue;
                 };
                 if let Some(at) = memory.keys.iter().position(|k| k == key) {
@@ -167,35 +228,14 @@ impl PlugNotices {
                     }
                     memory.refused.remove(at);
                 }
-                let stamp = if part == "meter"
-                    && matches!(get(item, "at"), Some(Value::Float(_) | Value::Int(_)))
-                {
-                    receipt(key)
-                } else {
-                    None
-                };
+                let timed =
+                    part == Part::Meter && item.get("at").and_then(Number::decode).is_some();
+                let stamp = key.as_str().filter(|_| timed).map(receipt);
                 if stamp.as_ref().is_some_and(|r| self.receipts.contains(r)) {
                     remember(&mut memory.keys, key.clone());
                     continue;
                 }
-                let fields = match event {
-                    "near_limit" => detail([
-                        ("minutes", field(item, "window_minutes")),
-                        ("percent", field(item, "used_percent")),
-                        ("reset_at", field(item, "reset_at")),
-                        ("kind", field(item, "kind")),
-                    ]),
-                    "update_offered" => detail([
-                        ("version", field(item, "version")),
-                        (
-                            "prerelease",
-                            Value::Bool(matches!(get(item, "prerelease"), Some(Value::Bool(true)))),
-                        ),
-                    ]),
-                    "account_changed" => detail([("count", field(item, "count"))]),
-                    _ => detail([("why", field(item, "why"))]),
-                };
-                match notice(event, fields) {
+                match notice(part.event(), part.detail(item)) {
                     Ok(true) => {
                         remember(&mut memory.keys, key.clone());
                         if let Some(stamp) = stamp {
@@ -215,43 +255,40 @@ impl PlugNotices {
     // The existing self-check note has a 4096-byte read limit. Never store
     // the underlying names, and restore only on the first look.
     pub(crate) fn label_seen(&self, key: &str) -> bool {
-        receipt(&Str::from(key)).is_some_and(|id| self.receipts.contains(&id))
+        self.receipts.contains(&receipt(key))
     }
 
     pub(crate) fn accepted_label(&mut self, key: &str) {
-        if let Some(id) = receipt(&Str::from(key)) {
-            remember(&mut self.receipts, id);
-        }
+        remember(&mut self.receipts, receipt(key));
     }
 
     pub(crate) fn restore_receipts(&mut self, previous: Option<&Value>) {
-        if let Some(Value::Array(saved)) = previous.and_then(|v| get(v, "warning_receipts")) {
+        if let Some(Value::Object(note)) = previous
+            && let Some(Value::Array(saved)) = note.get("warning_receipts")
+        {
             self.receipts = saved
                 .iter()
                 .take(SHOWN_KEYS)
-                .filter(|v| {
-                    car_machine::pyval::text(v)
-                        .is_some_and(|s| s.len() == 16 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-                })
-                .cloned()
+                .filter_map(car_machine::pyval::text)
+                .filter(|s| s.len() == 16 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                .map(str::to_owned)
                 .collect();
         }
     }
 
     pub(crate) fn save_receipts(&self, note: &mut Map) {
         if !self.receipts.is_empty() {
-            note.insert(
-                "warning_receipts".into(),
-                Value::Array(self.receipts.clone()),
-            );
+            let receipts = self.receipts.iter().map(|id| Value::from(id.as_str()));
+            note.insert("warning_receipts".into(), Value::Array(receipts.collect()));
         }
     }
 
     /// The keys a memory holds, oldest first (for tests and the diffs).
     pub fn keys(&self, name: &str) -> Vec<Str> {
-        self.shown
-            .get(name)
-            .map(|m| m.keys.clone())
+        PARTS
+            .iter()
+            .position(|part| part.memory() == name)
+            .map(|at| self.shown[at].keys.clone())
             .unwrap_or_default()
     }
 }
@@ -259,6 +296,7 @@ impl PlugNotices {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use car_machine::lax::FaultKind;
 
     fn warning(key: &str, at: Option<f64>) -> Answer<Value> {
         let mut notice = detail([
@@ -297,8 +335,9 @@ mod tests {
         let added = warning("fresh", Some(990.));
         assert!(
             notices
-                .edition_notices(&added, &mut |_, _| Err(crate::fail::Fault::named(
-                    "OSError", ""
+                .edition_notices(&added, &mut |_, _| Err(crate::fail::Fault::new(
+                    FaultKind::Io,
+                    ""
                 )))
                 .is_err()
         );

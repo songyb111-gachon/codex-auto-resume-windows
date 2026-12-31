@@ -1,4 +1,4 @@
-"""S7.2c: compatdata.py (the advanced compatibility data) held equal to the v0.6.26 final, over every advanced data
+"""compatdata.py (the advanced compatibility data) held equal to the v0.6.26 final, over every advanced data
 sequence the repository holds and documents made from them that break one rule each.
 
 The documents: `advanced/compat/codex_compat_advanced.json` at every commit that changed it, the shapes

@@ -7,9 +7,9 @@ use car_engine::{
 use car_machine::json::{self, Map, Options, Str, Value, Value::Null};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
-use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Plug, Point, Unloaded};
+use car_policy::plug::{Alternative, Guarded};
 use car_policy::settings::os::Os;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -31,6 +31,12 @@ pub struct Script {
     pub home: String,
     pub settings: Row,
     pub words: bool,
+    pub fingerprints: bool,
+    /// Whether a send looks once more before its launch, and what the store holds once it is made.
+    pub prepares: bool,
+    pub sent: Arc<Mutex<Option<Row>>>,
+    /// What a call answers the first times it is made, before the answer that stands.
+    pub first: Arc<Mutex<BTreeMap<&'static str, VecDeque<Reply>>>>,
 }
 
 /// JSON has no NaN and no infinity: they are written as those words.
@@ -52,7 +58,7 @@ pub fn object(pairs: Vec<(&str, Value)>) -> Value {
     Value::Object(row(pairs))
 }
 
-fn fields(value: &Value) -> &Row {
+pub fn fields(value: &Value) -> &Row {
     static NONE: std::sync::LazyLock<Row> = std::sync::LazyLock::new(Row::new);
     match value {
         Value::Object(row) => row,
@@ -64,7 +70,7 @@ fn map(answer: Reply) -> Py<Map> {
     Ok(answer?.into_object().unwrap_or_default())
 }
 
-fn array(answer: Value) -> Vec<Value> {
+pub fn array(answer: Value) -> Vec<Value> {
     match &answer {
         Value::Array(items) => items.clone(),
         _ => Vec::new(),
@@ -106,18 +112,30 @@ macro_rules! said {
         $self.ask($name, &[$($arg.to_string()),*])
     };
 }
+pub(crate) use said;
 
 impl Script {
     pub fn set(&self, name: &'static str, reply: Reply) {
         self.answers.lock().unwrap().insert(name, reply);
     }
 
-    fn note(&self, line: String) {
+    pub fn next(&self, name: &'static str, replies: Vec<Reply>) {
+        self.first.lock().unwrap().insert(name, replies.into());
+    }
+
+    fn taken_first(&self, name: &str) -> Option<Reply> {
+        self.first.lock().unwrap().get_mut(name)?.pop_front()
+    }
+
+    pub fn note(&self, line: String) {
         self.said.lock().unwrap().push(line);
     }
 
-    fn ask(&self, name: &'static str, args: &[String]) -> Reply {
+    pub fn ask(&self, name: &'static str, args: &[String]) -> Reply {
         self.note(format!("{name}({})", args.join(",")));
+        if let Some(reply) = self.taken_first(name) {
+            return reply;
+        }
         self.answers
             .lock()
             .unwrap()
@@ -206,7 +224,12 @@ impl Os for Paths {
 
 impl car_scheduler::Store for Script {
     fn get(&self, key: &str) -> Py<Option<Row>> {
-        said!(self, "get", key)?;
+        if let Value::Object(first) = &said!(self, "get", key)? {
+            return Ok(Some(first.clone()));
+        }
+        if let Some(Ok(Value::Object(again))) = self.answers.lock().unwrap().get("get again") {
+            return Ok(Some(again.clone()));
+        }
         if let Some(other) = self.answers.lock().unwrap().get("get other")
             && key != KEY
         {
@@ -214,7 +237,14 @@ impl car_scheduler::Store for Script {
         }
         Ok(self.current.lock().unwrap().clone())
     }
-    fn update(&self, key: &str, set: &Row, at: Option<f64>, event: Option<&str>, _: i64) -> Py<()> {
+    fn update(
+        &self,
+        key: &str,
+        set: &Row,
+        at: Option<f64>,
+        event: Option<&str>,
+        flags: i64,
+    ) -> Py<()> {
         let set = shown(&Value::Object(set.clone()));
         said!(
             self,
@@ -222,7 +252,10 @@ impl car_scheduler::Store for Script {
             key,
             set,
             format!("{at:?}"),
-            format!("{event:?}")
+            match flags {
+                0 => format!("{event:?}"),
+                _ => format!("{event:?} {flags}"),
+            }
         )
         .map(|_| ())
     }
@@ -235,8 +268,8 @@ impl car_scheduler::Store for Script {
     fn correlate(&self, key: &str, turn: &str, _: f64, options: &Correlate) -> Py<bool> {
         yes(said!(self, "CORRELATE", key, turn, format!("{options:?}")))
     }
-    fn release_withdrawn(&self, key: &str, _: f64, _: &Withdrawn) -> Py<bool> {
-        yes(said!(self, "RELEASE_WITHDRAWN", key))
+    fn release_withdrawn(&self, key: &str, _: f64, proofs: &Withdrawn) -> Py<bool> {
+        yes(said!(self, "RELEASE_WITHDRAWN", key, format!("{proofs:?}")))
     }
     fn records_where(
         &self,
@@ -265,6 +298,47 @@ impl Store for Script {
     }
     fn record_would_send(&self, key: &str, vector: &Vector, _: f64, next: f64) -> Py<bool> {
         yes(said!(self, "WOULD_SEND", key, gates(vector), next))
+    }
+    fn queue_digest(&self, key: &str, save: Option<&str>) -> Py<Option<String>> {
+        self.note(format!("digest({key},{save:?})"));
+        let name = if key.starts_with("deleted/") {
+            "deleted digest"
+        } else {
+            "digest"
+        };
+        let kept = self.answers.lock().unwrap().get(name).cloned();
+        let kept = kept.unwrap_or(Ok(Null))?;
+        Ok(car_engine::py::text(&kept).map(str::to_owned))
+    }
+    fn reserve_record(
+        &self,
+        record: &Map,
+        now: f64,
+        _: &Guarded,
+        quiet: Option<f64>,
+    ) -> Py<Claimed> {
+        let record = shown(&Value::Object(record.clone()));
+        let refused = array(said!(
+            self,
+            "CLAIM_RECORD",
+            record,
+            format!("{now} {quiet:?}")
+        )?);
+        let word = |at: usize| {
+            let word = refused.get(at).and_then(car_engine::py::text);
+            word.map(str::to_owned)
+        };
+        Ok((refused.is_empty(), word(0), word(1)))
+    }
+    fn record_guard(
+        &self,
+        record: &Map,
+        _: &Guarded,
+        _: f64,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        said!(self, "record_guard", shown(&Value::Object(record.clone())))?;
+        Ok(body(true))
     }
     fn submission_guard(&self, key: &str, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
         said!(self, "guard", key)?;
@@ -398,6 +472,9 @@ impl Store for Script {
 }
 
 impl car_scheduler::Source for Script {
+    fn queue_fingerprints(&self) -> bool {
+        self.fingerprints
+    }
     fn marker_rows(&self, thread: &str, marker: &str) -> Py<Vec<Map>> {
         maps(said!(self, "marker_rows", thread, marker))
     }
@@ -545,8 +622,17 @@ impl Backend for Script {
             .unwrap_or("")
             .to_owned();
         self.note(format!("SEND({thread},{marked})"));
+        if self.prepares && !guard.prepared() {
+            return Ok(object(vec![("outcome", "not_started".into())]));
+        }
         let answer = self.answers.lock().unwrap().get("send").cloned();
+        if let Some(sent) = self.sent.lock().unwrap().take() {
+            self.current.lock().unwrap().replace(sent);
+        }
         guard.enter(&mut |allowed| {
+            if self.prepares && !allowed {
+                return object(vec![("outcome", "not_started".into())]);
+            }
             assert!(allowed);
             self.note("LAUNCH".into());
             answer.clone().unwrap_or(Ok(Null)).unwrap_or(Null)
@@ -584,103 +670,5 @@ impl OnceWords for Script {
     }
     fn prune(&self, _: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()> {
         Ok(())
-    }
-}
-
-struct Resumed(Script);
-impl Resumed {
-    fn script(&self) -> &Script {
-        &self.0
-    }
-}
-impl car_policy::plug::Route for Resumed {
-    fn resume(
-        &self,
-        thread: &str,
-        still: Option<&dyn Fn() -> bool>,
-        words: Option<&Str>,
-        client: Option<&str>,
-    ) -> Value {
-        let still = still.map(|look| look());
-        let words = words
-            .and_then(Str::as_str)
-            .and_then(|text| text.lines().last());
-        said!(
-            self.script(),
-            "RESUME",
-            thread,
-            format!("{still:?} {words:?} {client:?}")
-        )
-        .unwrap_or(Null)
-    }
-    fn takes_words(&self) -> Result<bool, HookFailed> {
-        Ok(true)
-    }
-}
-
-impl Script {
-    fn answer(&self, hook: &'static str) -> Hook<Alternative> {
-        let told = self.plug.lock().unwrap();
-        Ok(told
-            .as_ref()
-            .and_then(|told| told.get(hook))
-            .map_or(Answer::Defer, |word| Answer::Is(*word)))
-    }
-}
-
-impl Plug for Script {
-    fn wants(&self, point: Point) -> Result<bool, HookFailed> {
-        Ok(!matches!(point, Point::Resident | Point::Records))
-    }
-    fn gate(&self, name: &str, record: &Value, _: &Value) -> Hook<Alternative> {
-        if name != "known_failure" {
-            return Ok(Answer::Defer);
-        }
-        let started = fields(record).get("chain_started_at");
-        self.note(format!(
-            "plug.gate({name},{})",
-            shown(started.unwrap_or(&Null))
-        ));
-        self.answer("gate")
-    }
-    fn schedule(&self, _: &Value, due: &Value) -> Hook<Alternative> {
-        self.note(format!("plug.schedule({})", shown(due)));
-        self.answer("schedule")
-    }
-    fn admission(&self, failure: &Value) -> Hook<Alternative> {
-        self.note(format!("plug.admission({})", shown(failure)));
-        self.answer("admission")
-    }
-    fn moved(&self, _: &Value, state: &str) -> Hook<()> {
-        self.note(format!("plug.moved({state})"));
-        Ok(Answer::Defer)
-    }
-    fn outcome(&self, record: &Value, state: &str) -> Hook<Alternative> {
-        self.note(format!("plug.outcome({},{state})", shown(record)));
-        Ok(Answer::Defer)
-    }
-    fn delivery(&self, _: &Value) -> Hook<Alternative> {
-        self.note("plug.delivery".into());
-        self.answer("delivery")
-    }
-    fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
-        let told: Vec<String> = [
-            "holder",
-            "app",
-            "agent_host_version",
-            "loaded",
-            "queued_since",
-        ]
-        .iter()
-        .filter_map(|name| Some(format!("{name}={}", shown(fields(record).get(*name)?))))
-        .collect();
-        self.note(format!("plug.unloaded({})", told.join(" ")));
-        Ok(match self.answer("unloaded")? {
-            Answer::Defer => Answer::Defer,
-            Answer::Is(Alternative::Hold) => {
-                Answer::Is(Unloaded::Route(Box::new(Resumed(self.clone()))))
-            }
-            Answer::Is(word) => Answer::Is(Unloaded::Queued(word)),
-        })
     }
 }

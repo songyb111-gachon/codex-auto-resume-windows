@@ -1,4 +1,4 @@
-//! car-legacy: `runtime\python.exe` and `runtime\pythonw.exe` of a Rust installation (D9, PLAN 6.1 and 6.4).
+//! car-legacy: `runtime\python.exe` and `runtime\pythonw.exe` of a Rust installation.
 //!
 //! Every Python version published before the port started its installation through those two names, and some of what
 //! it left behind still does after the installation is Rust: a bootstrap Codex keeps in its plugin copy (its repair
@@ -7,8 +7,8 @@
 //! copy holds, the skill a Codex plugin copy holds (and the Rust archive ships again: `runtime\python.exe
 //! app\scripts\plugin_setup.py <command>` for `status`, `enable`, `cancel <thread-uuid>`, `uninstall --purge`, ...), the
 //! Start-menu shortcut `install` made where the home had no settings window, and a settings window of an earlier
-//! version still open across the update (its Repair, its Desktop-shortcut box, and its bridges: the maintainer's
-//! decision 8, 2026-12-10). This program answers to those names, and to nothing else: it accepts only the exact command
+//! version still open across the update (its Repair, its Desktop-shortcut box, and its bridges).
+//! This program answers to those names, and to nothing else: it accepts only the exact command
 //! lines in [`ACCEPTED`] and [`BRIDGE`], which `src/rust/tools/legacy_lines.py` collects from every tag
 //! (`tests/data/published.txt`; the test `published` holds the two to each other both ways). Any other command line is
 //! refused with nothing run. No line's code is ever run or looked into: a bridge line is known by its code being, byte
@@ -19,14 +19,14 @@
 //! | the line names | the Rust program (`<home>\app\bin\`) | how |
 //! |---|---|---|
 //! | `app\scripts\plugin_setup.py <command> ...` | `codex-auto-resume.exe <command> ...` | waited for; its streams and exit code are this one's |
-//! | the MCP launcher's `-c <code> <home>\app\src --home <home>` | `codex-auto-resume.exe mcp --home <home>` (D18) | the same |
+//! | the MCP launcher's `-c <code> <home>\app\src --home <home>` | `codex-auto-resume.exe mcp --home <home>` | the same |
 //! | a window's bridge, `-c <controlcli code> <home>\app\src <command> [- \| <json>]` | `codex-auto-resume.exe bridge <command> [- \| <json>]` | the same (`serve` too: the pipe is this process's own) |
 //! | `watcher-launcher.py activate <uri>`, `app\src\auto_resume.py ... activate <uri>` | `codex-auto-resume.exe` with the same words | waited for, no streams |
 //! | `watcher-launcher.py run`, `app\src\auto_resume.py --home <home> run` | the watcher host, `CodexAutoResume.exe` with the same words | started, not waited for |
 //!
 //! The child's environment is this process's with `CODEX_AUTO_RESUME_LEGACY_ENTRY` set to the line's [`Shape`] word, so
 //! the Rust side knows it was reached through a registration or an updater of a Python version, and re-registers the
-//! sign-in value and the protocol handler onto its own programs (PLAN 6.4) - `setup` does that in any case. Every child
+//! sign-in value and the protocol handler onto its own programs - `setup` does that in any case. Every child
 //! is started through car-platform's one starter, with `CREATE_NO_WINDOW` (brief rule 12).
 //!
 //! Exit codes of this program itself: [`REFUSED`] (2, argparse's: an updater reads it as "this version has no such
@@ -53,7 +53,7 @@ pub const REFUSED: i32 = 2;
 pub const MISSING: i32 = 1;
 /// The variable the child is told its way in by.
 pub const ENTRY_VARIABLE: &str = "CODEX_AUTO_RESUME_LEGACY_ENTRY";
-/// The Rust core's console program and the watcher host, inside `<home>\app\bin` (PLAN 1.7, 6.1).
+/// The Rust core's console program and the watcher host, inside `<home>\app\bin`.
 pub const CORE: &str = "codex-auto-resume.exe";
 pub const HOST: &str = "CodexAutoResume.exe";
 
@@ -614,7 +614,7 @@ fn say(line: &str) {
     let _ = stderr.flush();
 }
 
-/// The whole of either stand-in's `main`: its exit code. A panic is caught here (D15) and ends with [`MISSING`], as an
+/// The whole of either stand-in's `main`: its exit code. A panic is caught here and ends with [`MISSING`], as an
 /// uncaught Python exception ends with 1; the default hook's message is not written (it could panic in turn).
 pub fn main_for(program: Program) -> i32 {
     std::panic::set_hook(Box::new(|_| {}));

@@ -917,6 +917,7 @@ fn compacting(row: &Map) -> bool {
 /// `_listed(runtime, store)`: the records Pending and History list, each once.
 fn listed(runtime: &dyn Live) -> Result<Vec<Map>> {
     // A test's patch of the reference's `surfaces._listed` answers first (crate::asked; never in the product).
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = crate::asked::ask("surfaces._listed", &[]) {
         return match found.map(Value::into_array) {
             Ok(Ok(rows)) => Ok(rows
@@ -954,33 +955,37 @@ fn listed(runtime: &dyn Live) -> Result<Vec<Map>> {
 /// replaced the reference's `surfaces._source` (crate::asked; never in the product) the test's reader, asked by number.
 enum Reader {
     Local(car_codex::source::LocalSource),
-    Asked { home: String, object: Value },
+    #[cfg(feature = "proxy-test")]
+    Asked {
+        home: String,
+        object: Value,
+    },
 }
 
 impl Reader {
     /// None where it cannot be made (the reference's raise, which says no kinds).
     fn of(runtime: &dyn Live) -> Option<Reader> {
-        match crate::asked::ask("surfaces._source", &[]) {
-            Some(Ok(found)) => Some(Reader::Asked {
+        #[cfg(feature = "proxy-test")]
+        if let Some(found) = crate::asked::ask("surfaces._source", &[]) {
+            let found = found.ok()?;
+            return Some(Reader::Asked {
                 home: match pyval::get(&found, "home") {
                     Ok(Value::Str(home)) => home.as_str().unwrap_or_default().to_owned(),
                     _ => String::new(),
                 },
                 object: pyval::get(&found, "object").ok()?.clone(),
-            }),
-            Some(Err(_)) => None,
-            None => {
-                let home = kit::codex_home(runtime).ok()?;
-                car_codex::source::LocalSource::new(crate::codex::home::codex_os(), &home, None)
-                    .ok()
-                    .map(Reader::Local)
-            }
+            });
         }
+        let home = kit::codex_home(runtime).ok()?;
+        car_codex::source::LocalSource::new(crate::codex::home::codex_os(), &home, None)
+            .ok()
+            .map(Reader::Local)
     }
 
     fn home(&self) -> String {
         match self {
             Reader::Local(source) => source.home.clone(),
+            #[cfg(feature = "proxy-test")]
             Reader::Asked { home, .. } => home.clone(),
         }
     }
@@ -989,6 +994,7 @@ impl Reader {
     fn taken(&self, thread: &str, kinds: &BTreeSet<String>) -> Option<bool> {
         match self {
             Reader::Local(source) => source.taken(thread, kinds, None).ok(),
+            #[cfg(feature = "proxy-test")]
             Reader::Asked { object, .. } => {
                 let kinds = Value::Array(kinds.iter().map(|kind| text(kind)).collect());
                 match crate::asked::ask(
@@ -1040,33 +1046,25 @@ fn kind_of(source: &Reader, thread: &Value) -> Option<Option<&'static str>> {
 
 // ------------------------------------------------------------------ the Dashboard
 
-thread_local! {
-    /// A test seam (seat proxy5j2, the advanced proxy; the product sets none): the environment of the process that asked
-    /// - the variables `l10n` reads - where it is another process than this one ([`with_environ`]).
-    static ENVIRON: std::cell::RefCell<Option<HashMap<String, String>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// `body` with [`locale`] reading the language variables of `environ` (a name absent is unset), not this process's own.
-pub fn with_environ<R>(environ: Option<HashMap<String, String>>, body: impl FnOnce() -> R) -> R {
-    struct Restore(Option<HashMap<String, String>>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            let before = self.0.take();
-            ENVIRON.with(|held| *held.borrow_mut() = before);
-        }
-    }
-    let before = ENVIRON.with(|held| std::mem::replace(&mut *held.borrow_mut(), environ));
-    let _restore = Restore(before);
-    body()
-}
+#[path = "../tests/proxy/environ.rs"]
+#[cfg(any(test, feature = "proxy-test"))]
+mod proxy_environ;
+#[cfg(any(test, feature = "proxy-test"))]
+use proxy_environ::ENVIRON;
+#[cfg(any(test, feature = "proxy-test"))]
+pub use proxy_environ::with_environ;
 
 /// `_locale(asked)`: the Interface language the window names, else the one this process resolves to.
 fn locale(asked: &Value) -> &'static str {
+    #[cfg(any(test, feature = "proxy-test"))]
     let said = ENVIRON.with(|held| held.borrow().clone());
+    #[cfg(any(test, feature = "proxy-test"))]
     let environ = |name: &str| match &said {
         Some(variables) => variables.get(name).cloned(),
         None => std::env::var(name).ok(),
     };
+    #[cfg(not(any(test, feature = "proxy-test")))]
+    let environ = |name: &str| std::env::var(name).ok();
     let languages = world().windows_languages;
     let windows = || languages();
     match asked {

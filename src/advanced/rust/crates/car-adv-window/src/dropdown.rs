@@ -1,6 +1,6 @@
-//! The same W1 Combo owns the value, the animated field and its list.
+//! The same Combo owns the value, the animated field and its list.
 //! The client is the available screen in a WindowRender job.
-// The Settings adapter is private to car-window. Keep the same W1 placement
+// The Settings adapter is private to car-window. Keep the same placement
 // and input until the shell exposes one shared field adapter.
 use car_platform::ui::window::{Event, Pointer};
 use car_platform::ui::{

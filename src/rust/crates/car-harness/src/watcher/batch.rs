@@ -1,4 +1,4 @@
-//! `watcher.batch`: the watcher's smaller pieces, case by case, over stand-ins the case names (S6.1).
+//! `watcher.batch`: the watcher's smaller pieces, case by case, over stand-ins the case names.
 //!
 //! * `["sweep", home, installing, running]`: setaside's sweep of a fixture home, the installer's lock and the
 //!   running images the case's; (swept, left, the log lines).

@@ -1,4 +1,4 @@
-"""Seat cpcodex (TESTS-RUST-DESIGN 8 row 3b): Codex's own files read by car-codex under CODEX_AR_CORE=rust.
+"""Codex's own files read by car-codex under CODEX_AR_CORE=rust.
 
 `codex_auto_resume.codex.LocalSource` becomes, as the package loads, a subclass of the reference's (isinstance holds, its
 name and module are the reference's) whose constructor opens a car-codex `LocalSource` in car-harness (coreproxy_codex.rs,

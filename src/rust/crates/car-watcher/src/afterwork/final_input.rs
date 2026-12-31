@@ -195,7 +195,7 @@ fn a_failed_countdown_notice_leaves_no_countdown_to_expire() {
         settings: &car_machine::json::NULL,
         managed: &Managed::default(),
         log: &|_| {},
-        notice: &|_, _, _| Err(Fault::named("OSError", "")),
+        notice: &|_, _, _| Err(Fault::new(car_machine::lax::FaultKind::Io, "")),
         clock: &crate::clock::LogClock::here(),
     };
     let result = work.start(&armed, 500., &look);

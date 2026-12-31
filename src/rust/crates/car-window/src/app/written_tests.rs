@@ -1,4 +1,4 @@
-//! What is written, marked and undone in a page's fields: hunt h4, 2, 6, 7 and 14.
+//! What is written, marked and undone in a page's fields.
 use super::super::{super::editing, ready, with_settings_scene};
 use crate::{data::Data, page::Key as Name};
 use car_platform::ui::{

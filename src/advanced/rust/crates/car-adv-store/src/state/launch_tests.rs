@@ -130,6 +130,21 @@ fn tell(s: &AdvancedState, movement: &str, at: f64) {
 }
 
 fn told(s: &AdvancedState, movement: &str, at: f64, gate: &Value, reason: &Value) {
+    told_why(s, movement, at, gate, reason);
+}
+
+/// What the state answers of it: None where nothing was taken.
+fn told_of(s: &AdvancedState, movement: &str, at: f64) -> Option<sql::Row> {
+    told_why(s, movement, at, &NULL, &NULL)
+}
+
+fn told_why(
+    s: &AdvancedState,
+    movement: &str,
+    at: f64,
+    gate: &Value,
+    reason: &Value,
+) -> Option<sql::Row> {
     let (key, movement, at) = (key(), string(movement), Value::Float(at));
     let mut row = s
         .record_moved(&key, &movement, gate, reason, &at, &NULL)
@@ -143,9 +158,11 @@ fn told(s: &AdvancedState, movement: &str, at: f64, gate: &Value, reason: &Value
             .unwrap();
     }
     if row.is_none() {
-        s.chat_queue_moved(&key, &movement, reason, &at, &NULL)
+        row = s
+            .chat_queue_moved(&key, &movement, reason, &at, &NULL)
             .unwrap();
     }
+    row
 }
 
 fn record(s: &AdvancedState) -> sql::Row {
@@ -157,21 +174,24 @@ fn spent(s: &AdvancedState) -> i64 {
         .unwrap()
 }
 
+/// How many words are still kept.
+fn words(s: &AdvancedState) -> i64 {
+    s.writing(|db| {
+        sql::number(
+            db,
+            "SELECT (SELECT count(*) FROM prompts WHERE words IS NOT NULL)
+             + (SELECT count(*) FROM reset_rules WHERE words IS NOT NULL)
+             + (SELECT count(*) FROM continuations WHERE words IS NOT NULL)
+             + (SELECT count(*) FROM chat_messages WHERE words IS NOT NULL)",
+            &[],
+        )
+    })
+    .unwrap()
+}
+
 /// Whether the message ended: no words are kept of it, and nothing of it is offered again.
 fn ended(s: &AdvancedState) -> bool {
-    let words = s
-        .writing(|db| {
-            sql::number(
-                db,
-                "SELECT (SELECT count(*) FROM prompts WHERE words IS NOT NULL)
-                 + (SELECT count(*) FROM reset_rules WHERE words IS NOT NULL)
-                 + (SELECT count(*) FROM continuations WHERE words IS NOT NULL)
-                 + (SELECT count(*) FROM chat_messages WHERE words IS NOT NULL)",
-                &[],
-            )
-        })
-        .unwrap();
-    get(&record(s), "state") == &string("cancelled") && words == 0
+    get(&record(s), "state") == &string("cancelled") && words(s) == 0
 }
 
 fn conversation_off(s: &AdvancedState, at: f64) {
@@ -327,6 +347,100 @@ fn an_answer_that_came_late_touches_only_its_own_claim() {
             }
             next.close();
         }
+    }
+}
+
+/// Only a look before a launch says that the conversation went on, so in flight that word is about a claim.
+#[test]
+fn a_look_that_came_late_ends_no_other_claim() {
+    for capability in KINDS {
+        for claimed in [true, false] {
+            let told = format!("{capability}, a claim of its own: {claimed}");
+            let home = due(&format!("look_{claimed}"), capability);
+            let slow = &home.0;
+            let next = another(slow);
+            if claimed {
+                assert_eq!(phase(slow, "claim", NOW), Answer::Defer, "{told}");
+                // It stalled past the lock: another process gave the claim back, still paid, and made its own.
+                write(&next, "UPDATE records SET state='waiting'");
+            }
+            let again = NOW + 1000.;
+            assert_eq!(phase(&next, "claim", again), Answer::Defer, "{told}");
+            let kept = |when: &str| {
+                let before = (record(slow), words(slow), spent(slow));
+                let row = told_of(slow, "superseded", again + 5.);
+                assert_eq!(row, None, "{told}, {when}");
+                let after = (record(slow), words(slow), spent(slow));
+                assert_eq!(after, before, "{told}, {when}");
+            };
+            kept("claimed");
+            assert_eq!(phase(&next, "launch", again + 1.), Answer::Defer);
+            kept("launching");
+            assert_eq!(phase(&next, "confirm", again + 1.), Answer::Defer);
+            tell(&next, "sent", again + 2.);
+            kept("sent");
+            write(
+                &next,
+                "UPDATE records SET queue_id='01234567-89ab-7def-8123-456789abcdef'",
+            );
+            kept("in the queue");
+            next.close();
+            // What is seen of the message itself is true whoever tells it: the record is not left open.
+            assert!(told_of(slow, "delivered", again + 9.).is_some(), "{told}");
+            assert_eq!(get(&record(slow), "state"), &string("finished"), "{told}");
+        }
+    }
+}
+
+#[test]
+fn a_try_ends_its_own_claim_and_what_waits_and_a_restart_ends_the_rest() {
+    for capability in KINDS {
+        for how in ["claimed", "waiting", "unproven", "returned"] {
+            let told = format!("{capability} {how}");
+            let home = due(&format!("own_{how}"), capability);
+            let s = &home.0;
+            let next = another(s);
+            if how != "waiting" {
+                assert_eq!(phase(s, "claim", NOW), Answer::Defer, "{told}");
+            }
+            let (from, movement) = match how {
+                "claimed" => (s, "superseded"),
+                "unproven" => {
+                    assert_eq!(phase(s, "launch", NOW + 1.), Answer::Defer, "{told}");
+                    (&next, "unproven")
+                }
+                "returned" => {
+                    assert_eq!(told_of(&next, "superseded", NOW + 1.), None, "{told}");
+                    let (after, at) = (int(600), Value::Float(NOW + 700.));
+                    next.release_unlaunched(&at).unwrap();
+                    next.release_unlaunched_continuations(&after, &at).unwrap();
+                    next.release_unlaunched_prompts(&after, &at).unwrap();
+                    next.release_unlaunched_chats(&after, &at).unwrap();
+                    (&next, "superseded")
+                }
+                _ => (&next, "superseded"),
+            };
+            assert!(told_of(from, movement, NOW + 90_000.).is_some(), "{told}");
+            assert_eq!(get(&record(s), "state"), &string("finished"), "{told}");
+            assert_eq!(words(s), 0, "{told}");
+            assert_eq!(told_of(from, movement, NOW + 90_001.), None, "{told}: once");
+            next.close();
+        }
+    }
+}
+
+#[test]
+fn what_a_person_takes_back_ends_whoever_claimed_it() {
+    for capability in KINDS {
+        let home = due("taken_back", capability);
+        let s = &home.0;
+        assert_eq!(phase(s, "claim", NOW), Answer::Defer);
+        assert_eq!(phase(s, "launch", NOW + 1.), Answer::Defer);
+        write(s, "UPDATE records SET withdraw=1");
+        let next = another(s);
+        assert!(told_of(&next, "withdrawn", NOW + 2.).is_some());
+        next.close();
+        assert!(ended(s), "{capability}: {:?}", record(s));
     }
 }
 

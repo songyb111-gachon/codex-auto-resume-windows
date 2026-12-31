@@ -1,4 +1,4 @@
-//! Two pictures laid over each other (the maintainer's decision of 2026-12-23: what a person sees in a Rust window is
+//! Two pictures laid over each other (what a person sees in a Rust window is
 //! what the C# window shows). The C# window's render mode and a Rust page draw the same job; this says how much of the
 //! two differs, by how much at the most, and where, so that a page is done when its table is empty or every line of it
 //! has been looked at.

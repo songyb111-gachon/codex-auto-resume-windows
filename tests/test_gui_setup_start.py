@@ -1,5 +1,5 @@
-r"""The Dashboard starts the setup program of the release its update goes to, and only that (v0.6.28-beta.2, seat nostart;
-plans/v0628-nops, stage 1b; car-installer/src/start.rs).
+r"""The Dashboard starts the setup program of the release its update goes to, and only that (v0.6.28-beta.2,
+car-installer/src/start.rs).
 
 * ProgramTests - which line starts a program: one in the folder this window named for this run, with no link on the way and
   no switch it did not ask for; everything else starts nothing.

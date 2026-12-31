@@ -398,7 +398,11 @@ fn latest_cannot_move_a_made_ordinal_into_a_record() {
     fake.failed_last.store(true, Relaxed);
     let latest = source.latest(ID).unwrap().unwrap();
     assert_eq!(latest["ordinal"], Value::Null);
-    assert!(detect(&Value::Object(latest)).unwrap().is_none());
+    assert!(
+        crate::payload::detect(&Value::Object(latest))
+            .unwrap()
+            .is_none()
+    );
 }
 #[test]
 fn a_file_is_believed_only_after_it_stood_still_for_the_measured_lag_even_in_a_batch() {
@@ -672,5 +676,9 @@ fn a_later_turn_has_a_status_but_no_storable_identity() {
     assert_eq!(latest["turn_id"], Value::from(PERSON));
     assert_eq!(latest["status"], Value::from("completed"));
     assert_eq!(latest["ordinal"], Value::Null);
-    assert!(detect(&Value::Object(latest)).unwrap().is_none());
+    assert!(
+        crate::payload::detect(&Value::Object(latest))
+            .unwrap()
+            .is_none()
+    );
 }

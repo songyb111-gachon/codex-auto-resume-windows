@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use car_engine::impossible;
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use std::rc::Rc;
 
 use car_store::Store;
@@ -177,7 +178,7 @@ pub struct Loop {
     reading_kept: Option<Value>,
     judge: Option<impossible::Judge>,
     judged_at: f64,
-    unknown_error: Value,
+    unknown_error: Option<UnknownCode>,
     labels: Labels,
     told_labels: Vec<String>,
     retry: selfcheck::Retry,
@@ -198,7 +199,7 @@ impl Loop {
             reading_kept: None,
             judge: None,
             judged_at: 0.0,
-            unknown_error: Value::Null,
+            unknown_error: None,
             labels: Labels::default(),
             told_labels: Vec::new(),
             retry: Default::default(),
@@ -390,7 +391,7 @@ fn predecessor(world: &mut dyn World, store: &Store, health: Option<&Health>) {
             health.and_then(|health| health.sign_in.as_deref()),
             health.and_then(|health| health.booted_at),
         );
-        if car_machine::pyval::is(&ended, "unexpected") {
+        if car_machine::pyval::text(&ended) == Some("unexpected") {
             let pid = status
                 .as_ref()
                 .and_then(|status| status.get("pid"))
@@ -549,11 +550,7 @@ fn new_reading(
         Some(engine) => guarded(|| engine.last_usage()).ok().flatten(),
         None => None,
     }?;
-    if state
-        .reading_kept
-        .as_ref()
-        .is_some_and(|kept| car_machine::pyval::eq(kept, &reading.0))
-    {
+    if state.reading_kept.as_ref() == Some(&reading.0) {
         return None;
     }
     state.reading_kept = Some(reading.0.clone());
@@ -575,7 +572,7 @@ fn tick_body(
     if store.schema_version()? > car_store::SCHEMA_VERSION
         && store.readable_from()? > car_store::SCHEMA_VERSION
     {
-        return Err(Fault::named("StateFromNewerVersion", "newer schema"));
+        return Err(Fault::new(FaultKind::NewerState, "newer schema"));
     }
     let building = engine.is_none() || world.engine_moved();
     if building && let Err(error) = state.rebuild(world, store, engine) {

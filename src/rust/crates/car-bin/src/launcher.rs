@@ -1,4 +1,4 @@
-//! The MCP launcher's work (`gui/McpLauncher.cs`, retargeted by D18): find the installation, start its core's MCP
+//! The MCP launcher's work (`gui/McpLauncher.cs`, retargeted): find the installation, start its core's MCP
 //! server, relay the streams, end with the core's code once the core has ended.
 
 use std::io::{Read, Write};
@@ -33,7 +33,7 @@ pub fn install_home(env: &dyn Fn(&str) -> Option<String>) -> String {
         .into_owned()
 }
 
-/// The core the launcher starts, inside the installation (PLAN 6.1).
+/// The core the launcher starts, inside the installation.
 pub fn core_of(home: &str) -> PathBuf {
     PathBuf::from(home)
         .join("app")
@@ -74,7 +74,7 @@ fn pump(from: &mut dyn Read, to: &mut dyn Write) {
 pub const INVALID_APPLICATION: &str =
     "The specified executable is not a valid application for this OS platform.";
 
-/// What `gui/McpLauncher.cs` printed for a start that failed: the exception's `Message` (REVIEW-std N3). For a
+/// What `gui/McpLauncher.cs` printed for a start that failed: the exception's `Message`. For a
 /// Windows error that is `Win32Exception.Message` - Windows' message for the code (FormatMessage, the thread's
 /// language, as std asks it) with its trailing white space and full stops taken off, "Unknown error (0x<hex>)" where
 /// Windows has none - except the two codes above, for which `Process.Start` hands its own sentence. Never the code,
@@ -103,7 +103,7 @@ pub fn start_failure(error: &car_platform::spawn::SpawnError) -> String {
 }
 
 /// `Console.Error.WriteLine(text)`: in the console's output code page (the ANSI one with no console) and CRLF, as
-/// .NET Framework writes a redirected standard error (car-platform `console`; REVIEW-std N3); on a console itself the
+/// .NET Framework writes a redirected standard error (car-platform `console`); on a console itself the
 /// characters, as std writes them there.
 fn say(text: &str) {
     use std::io::IsTerminal;
@@ -122,7 +122,7 @@ fn relay(
     mut to: impl Write + Send + 'static,
 ) -> (Receiver<()>, JoinHandle<()>) {
     let (ended, end) = mpsc::channel::<()>();
-    // D15: a panic ends this direction's relay as a closed stream would, rather than as an unjoined panic.
+    // A panic ends this direction's relay as a closed stream would, rather than as an unjoined panic.
     let thread = std::thread::spawn(move || {
         let _ended = ended;
         let _ = car_machine::caught::catch(|| pump(&mut from, &mut to));
@@ -131,7 +131,7 @@ fn relay(
 }
 
 /// `Thread.Join(wait)`: the relay's end, or `wait`, whichever is first; never more. A wait on the end, as .NET's is,
-/// not a poll: seat rdfix found a 20 ms poll here letting a relay run some tens of milliseconds past v0.6.26's
+/// not a poll: a 20 ms poll here letting a relay run some tens of milliseconds past v0.6.26's
 /// `output.Join(2000)` (rustdiff run 48917070890, diffs_covinst held-past-join, the hook launcher's twin).
 fn join_within(end: &Receiver<()>, wait: Duration) {
     let _ = end.recv_timeout(wait);
@@ -140,9 +140,9 @@ fn join_within(end: &Receiver<()>, wait: Duration) {
 /// The core's start as gui/McpLauncher.cs's `Process.Start` made it: three redirected streams, no window, the
 /// installation's folder, the program in quotes, and every inheritable handle of this launcher handed down (.NET's
 /// `bInheritHandles` TRUE with no list - Codex's pipes to this launcher among them, so a launcher that ends first leaves
-/// Codex reading its output until the core ends too, as v0.6.26's did). The maintainer's decision 3 of 2026-12-10
-/// (DECISIONS.md "Gate 1: the seven harmless differences accepted, decision 3 carried out in beta.6") undoes beta.3's
-/// AUDIT-LEFT W5, which had handed the core only its own three pipes.
+/// Codex reading its output until the core ends too, as v0.6.26's did).
+/// This restores handle inheritance in beta.6.
+/// Beta.3 handed the core only its own three pipes.
 pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
@@ -152,7 +152,7 @@ pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
         .with_cwd(home)
 }
 
-/// The launcher's `main` around `body` (D15): a panic anywhere in it ends the launcher with 1, the code every other
+/// The launcher's `main` around `body`: a panic anywhere in it ends the launcher with 1, the code every other
 /// entry ends an uncaught error with, rather than Rust's 101 and its "panicked at" text.
 pub fn guarded(body: impl FnOnce() -> i32) -> i32 {
     car_machine::caught::catch(body).unwrap_or(1)
@@ -215,14 +215,14 @@ mod tests {
         }
     }
 
-    /// D15: a panic in the launcher's body ends it with 1, as every other entry ends an uncaught error.
+    /// A panic in the launcher's body ends it with 1, as every other entry ends an uncaught error.
     #[test]
     fn a_panic_in_the_launcher_ends_it_with_one() {
         assert_eq!(super::guarded(|| panic!("TypeError: in the launcher")), 1);
         assert_eq!(super::guarded(|| 7), 7);
     }
 
-    /// D15: a relay whose source panics ends that direction quietly: its thread finishes and joins clean.
+    /// A relay whose source panics ends that direction quietly: its thread finishes and joins clean.
     #[test]
     fn a_relay_whose_source_panics_ends_quietly() {
         let (end, _) = super::relay(Panicking, std::io::sink());

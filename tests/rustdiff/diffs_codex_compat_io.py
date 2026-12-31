@@ -1,4 +1,4 @@
-"""S3.3: the Compatibility Registry's io half held to the reference (`compat/files.py`, `cache.py`, `probes.py`,
+"""The Compatibility Registry's io half held to the reference (`compat/files.py`, `cache.py`, `probes.py`,
 `views.py`, `evaluator.py`, through the `compatio` front).
 
 Files: the capped read (absent, a folder, at and past the cap), the stamp, the product version of every version
@@ -186,16 +186,16 @@ def schema_variants(root: Path) -> list[Path]:
             connection.close()
         except sqlite3.Error:
             pass
-    # Review 7 (REVIEW-int5b.md N1): a home whose state holds no conversation and that has no history database yet -
+    # A home whose state holds no conversation and that has no history database yet -
     # every new Codex home before its first conversation. The v0.6.26 final reads its history checks NOT_APPLICABLE
     # (compat/probes.py source_checks), beta.2 UNAVAILABLE; with a conversation both UNAVAILABLE. No other home here
-    # lacks the history file, so `rediff_appserver.py --reference v0.6.26` passed without these two.
+    # lacks the history file, so the other homes pass without these two.
     fresh = home("no threads, no history yet")
     (fresh.root / "thread_history_1.sqlite").unlink(missing_ok=True)
     lost = home("a thread, no history")
     lost.thread("0a1b2c3d-0001-7000-8000-00000000000c")
     (lost.root / "thread_history_1.sqlite").unlink(missing_ok=True)
-    # The final-port seat (FINAL-DELTA #5): no history beside a state whose conversations are not known - a state of a
+    # No history beside a state whose conversations are not known - a state of a
     # schema the check fails (never asked), one that is no database, none at all, an empty threads table in a newer
     # generation beside an older one that holds a conversation: "unknown" stays UNAVAILABLE, only "none" is "not yet".
     for name, damage in (("no rollout_path, no history", "schema"), ("state not sqlite, no history", "damaged"),

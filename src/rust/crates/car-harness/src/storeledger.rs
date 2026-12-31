@@ -1,4 +1,4 @@
-//! `store.ledger` (seat nu-c, COVERAGE.md T2 #1 and #4): car-store's claim ledger (P11) and errand guard (P8) asked by a
+//! `store.ledger`: car-store's claim ledger (P11) and errand guard (P8) asked by a
 //! scripted ledger, as `tests/rustdiff/diffs_store_ledger.py` asks the reference's store.
 //!
 //! The request is `{home, clock, steps}`; each step is one of

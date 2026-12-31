@@ -1,4 +1,4 @@
-"""S6.0, car-surface: notifier.py - one notification built once, shown one way, ended once; and a card's buttons.
+"""car-surface: notifier.py - one notification built once, shown one way, ended once; and a card's buttons.
 
 * BuildDiff - `build` for every notice kind (an interruption detected or held or in its objection window, a
   continuation starting, each result, a stop and a stop that is no stop, needs-you, after a long sleep, the memory

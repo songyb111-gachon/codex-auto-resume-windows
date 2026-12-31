@@ -1,9 +1,9 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
-DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (maintainer 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
+The existing tests unedited on Rust - the whole standard
+suite, and the advanced test files that remain after removing the Python picker, via the advanced proxy. rust.yml's
 `rust-core` and `rust-proxy` jobs run this, after `cargo build --release --locked` in both workspaces - from v0.6.27-beta.3
-as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the maintainer's T1 of 2026-12-06), where the
+as test.yml's suite on dev, main and pull requests (it calls rust.yml), where the
 Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
@@ -21,11 +21,11 @@ Python core's lanes ran until then.
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
   and the advanced package to the Rust builds. The advanced lane is test_parts' advanced lane without its second suite: the
   advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole src/advanced/tests run on Rust would
-  not be (most of its files drive Python internals, P7-DESIGN 3.1).
+  not be (most of its files drive Python internals).
 * `--files` - the named files alone, through the same workers (a file the proxy does not cover but whose Rust half must be
   seen: test_advanced_page_standard's real-launcher check).
 * `--must-run FILE ...` - those files' tests must RUN where the part has them: a skip there fails the lane. The hook launcher's
-  relay tests and the real MCP launcher check skip only without a cargo build (TEST-EDITS "W-d", "Lanes"); here there is one,
+  relay tests and the real MCP launcher check skip only without a cargo build; here there is one,
   so a skip is a broken lane, not a pass.
 * `--proxy [--part K/N]` - tests/rustdiff/advproxy/ledger.py's `--run` over its GREEN files, or part K of N of them dealt by
   what each took (both lanes on the reference's bundled Python, test by test, each having to reach car-adv's advserve),
@@ -36,13 +36,13 @@ Python core's lanes ran until then.
   (.github/workflows/rust-durations.yml); `--estimate-missing` - each file a core lane runs that the table lacks gets the
   lane's median, in the commit that adds the file (`--check`: name them and exit 1, write nothing), so test_rust_ci_deal's
   cap is never reached between two refreshes.
-* `--release-rest [--part K/N] [--outcomes F] [--seconds F]` - release.yml's `test` job (seat relrust), and from
-  v0.6.27-beta.3 test.yml's `rest` on dev, main and pull requests (seat gate): the files of the Python release lane
+* `--release-rest [--part K/N] [--outcomes F] [--seconds F]` - release.yml's `test` job, and from
+  v0.6.27-beta.3 test.yml's `rest` on dev, main and pull requests: the files of the Python release lane
   (`scripts/test_parts.py --lane release`, what the release ran before the first beta) that no Rust job of rust.yml runs,
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
 * `--proxy ... --outcomes F` - each GREEN file's test ids on the Rust lane (and the reference's beside them), lane
-  `proxy`, for `scripts/test_parts.py --held` (seat gate).
-* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the maintainer's answer of 2026-12-07): of a tests run's
+  `proxy`, for `scripts/test_parts.py --held`.
+* `--python-share DIR --rest DIR --out DIR` - durations.yml: of a tests run's
   rust-core parts, the files every test of which reached no Rust (their reach PYTHON or CORE-INDEPENDENT), and the release
   lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
   (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
@@ -75,8 +75,8 @@ LANES = ("standard", "advanced")
 # What every worker and every child of one is given: the Rust core (the shim), and the Rust side's own guards, which
 # tests/sitecustomize.py sets where tests/ is on the path and the lanes' PYTHONPATH=src does not reach.
 ENVIRONMENT = {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1",
-               # seat coreharness: car-platform realworld.rs's guards (no power action, no window of ours started);
-               # seat guardfix: no Credential Manager of this PC, no network beyond 127.0.0.1 (gh among it)
+               # car-platform realworld.rs's guards (no power action, no window of ours started);
+               # no Credential Manager of this PC, no network beyond 127.0.0.1 (gh among it)
                "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1",
                "CAR_NO_REAL_NETWORK": "1"}
 # The files whose tests skip, or whose check is left out, only where no cargo build is (rust.yml passes them to
@@ -151,7 +151,7 @@ def missing(must: list) -> list:
             for path in must if path in MUST_RUN and not (ROOT / MUST_RUN[path]).is_file()]
 
 
-# --- the reach (Stage 0 of the Rust-centred tests, tests/rustdiff/reach.py) ---------------------------------------------
+# --- the reach (tests/rustdiff/reach.py) ---------------------------------------------
 
 REACH = HERE / "reach.py"
 
@@ -286,15 +286,15 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
     return code
 
 
-# --- the release run (seat relrust) ----------------------------------------------------------------------------------
-# From the v0.6.27 first beta release.yml's test gate is rust.yml (maintainer, 2026-12-04, DECISIONS.md "첫베타"), and its `test`
+# --- the release run ----------------------------------------------------------------------------------
+# From the v0.6.27 first beta release.yml's test gate is rust.yml, and its `test`
 # job keeps what those jobs do not run of the Python release lane: computed here from what they run, never listed by hand.
 
 # The files rust.yml's proxy job runs besides the GREEN ones: its step "The advanced window test that reads the real MCP
 # launcher" (`--lane advanced --files ...`), in its last part. tests/test_rust_lanes.py holds the step to this.
 FILES_STEP = ("src/advanced/tests/test_advanced_page_standard.py",)
 # Of the release lane's files no Rust job runs, those that test only the Python reference, each with what it tests. Every
-# one still runs in release.yml's `test` job (a file may leave only when the main session decides it; when unsure it
+# one still runs in release.yml's `test` job (when unsure it
 # stays): this says only which of them a later decision could take out. A file not named is core-independent - the C#
 # window, the build and repository tooling, the pictures - or not yet classified, and must run.
 REFERENCE_ONLY = {
@@ -305,15 +305,14 @@ REFERENCE_ONLY = {
     "test_advanced_report_github.py": "the Python GhSession's job and processes; waits for a product seam "
                                       "(ledger RUN_WAITS)",
 }
-# The reference-only files the release no longer runs (seat t8; DECISIONS.md T8 "the 8 reference-only advanced files kept
-# until the final, then retired with dated entries", the maintainer's "yes" of 2026-12-06, brought into beta.8 by the
-# maintainer's answer of 2026-12-14 ~00:55 KST, "메모리 수정과 제품 코드를 안 바꾸는 항목만 넣자"): file -> its dated entry, the
+# The reference-only files the release no longer runs as of beta.8:
+# file -> its dated entry, the
 # date, the decision and the reason. Only a file whose subject the shipped Rust product does not have leaves: the file stays
 # in the tree unedited and still runs in python-lanes.yml's weekly advanced lane on the Python reference (src/ and
 # src/advanced/src stay the reference, T9); release.yml's `test` and test.yml's `rest` (dev's tree and main's) no longer run
 # it, and tests/held_ledger.json holds each of its test ids as RETIRED with the same word. Of T8's eight, test_advanced_keep_on
-# and the two usagestop legacy files left REFERENCE_ONLY earlier for the Rust lanes (seats keep_on, inthost's H3a), and
-# capability_pairs, manual_switch and report_github stay: each still covers what car-adv ships (the maintainer's to decide).
+# and the two usagestop legacy files left REFERENCE_ONLY earlier for the Rust lanes, and
+# capability_pairs, manual_switch and report_github stay: each still covers what car-adv ships.
 # tests/test_rust_lanes.py RetiredT8Tests holds every entry.
 RETIRED_T8 = {
     "test_advanced_courier_stream_headers.py": "2026-12-14, DECISIONS.md T8 (the maintainer's yes of 2026-12-06; into "
@@ -369,7 +368,7 @@ def rest_reason(path: str) -> str:
     if not path.startswith(deal.PROXY_PREFIX):
         return "not in a Rust lane's suite"
     if ledger.page_file(name):
-        return "window module: drives the C# Advanced page; the proxy leaves it to the GUI lock (rediff_page.py)"
+        return "window module: drives the C# Advanced page; the proxy leaves it to ledger.py --pages"
     if name in ledger.RUN_WAITS:
         return "not GREEN in the proxy: waits for %s" % ledger.RUN_WAITS[name][0]
     return "not GREEN in the proxy"

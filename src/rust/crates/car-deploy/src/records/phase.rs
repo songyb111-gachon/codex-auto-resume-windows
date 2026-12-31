@@ -130,6 +130,15 @@ pub struct Progress {
     pub migration: Migration,
     pub pick: Option<Pick>,
     pub(crate) evidence: Option<Snapshot>,
+    pub(crate) removal: Option<RemovalProof>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RemovalProof {
+    /// Only comparisons. No persisted string is ever opened as a path.
+    pub root: String,
+    pub members: [String; 11],
+    pub marked: [bool; 3],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +163,8 @@ pub(crate) enum Undo {
     Registering,
     Registered,
     Unconfirmed,
+    /// The new version stays. Nothing returns to the previous one from here.
+    Kept,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,11 +192,12 @@ impl Coordinator {
             migration: Migration::default(),
             pick: None,
             evidence: None,
+            removal: None,
         };
         Ok(Self { intent, progress })
     }
 
-    fn position(&self) -> Result<usize> {
+    pub(crate) fn position(&self) -> Result<usize> {
         let p = &self.progress;
         let index = self
             .intent
@@ -206,6 +218,11 @@ impl Coordinator {
             Phase::Committing | Phase::Checking | Phase::Complete
         ) || (p.phase == Phase::SetupAccepted
             && p.checkpoint == Checkpoint::Completed);
+        if p.removal.is_some()
+            && (!matches!(self.intent.operation, Operation::Remove(_)) || p.evidence.is_some())
+        {
+            return Err(Fault::Damaged);
+        }
         if p.result.is_some() != accepted
             || p.child.is_some_and(|c| c.pid == 0 || c.created == 0)
             || (p.phase == Phase::SetupStarting
@@ -243,6 +260,7 @@ impl Coordinator {
         let previous = old.position()?;
         let position = self.position()?;
         if self.intent != old.intent
+            || self.progress.removal != old.progress.removal
             || !(previous..=previous + 1).contains(&position)
             || old
                 .progress
@@ -352,7 +370,7 @@ impl Store<'_> {
         use Undo::*;
         if !matches!(
             (proof.rollback, next),
-            (Forward, Reversing)
+            (Forward, Reversing | Kept)
                 | (Reversing, Registering)
                 | (Registering, Registered | Unconfirmed)
         ) {
@@ -382,6 +400,7 @@ impl Store<'_> {
 
     /// Called after re-observing the final postcondition. An owed start
     /// survives only in the existing, version-matched pending protocol.
+    /// A pick made since the commit is another installer's, and settled after this.
     pub fn finish(&self) -> Result<()> {
         let Some(record) = self.coordinator()? else {
             return Ok(());
@@ -394,7 +413,6 @@ impl Store<'_> {
             || p.cleanup_due
             || p.deletion_due
             || self.journal()?.is_some()
-            || self.pick()?.is_some()
         {
             return Err(Fault::Damaged);
         }

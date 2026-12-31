@@ -1,4 +1,4 @@
-//! Review 5: the float repr at a power of two (REVIEW-int5.md, finding on json/float.rs).
+//! The float repr at a power of two (json/float.rs).
 //!
 //! At x = 2^k the doubles below x are twice as close as those above, so the interval that reads back as x is
 //! narrower below it. For 46 powers of two (2^-24 = 5.960464477539063e-08 among them) the shortest length is

@@ -1,4 +1,4 @@
-"""Seat proxy5a2: the goal continuation and the marker-free channel a test makes itself, codex.goals' reader and
+"""The goal continuation and the marker-free channel a test makes itself, codex.goals' reader and
 protocol.submitted - car-adv's (advserve call `p5a2`, ops_proxy5a2.rs).
 
 * `GoalContinuation(paths, session=, home=, view=, measured=, clock=)` is car-adv's code, its world asked of this

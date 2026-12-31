@@ -1,4 +1,4 @@
-//! What the built setup program asks before install.ps1 starts, and what it hands on (v0.6.28-beta.2, seat nostart;
+//! What the built setup program asks before install.ps1 starts, and what it hands on (v0.6.28-beta.2,
 //! car_bin::answers): the real setup program and the real core of this build in a scratch archive, with a stand-in
 //! `codex.exe` (compiled by Windows' own C# compiler) under a scratch LOCALAPPDATA, a scratch profile and home, and a
 //! stand-in install.ps1 that writes down the two variables it was started with. `claim-home` is the only command of the
@@ -190,7 +190,7 @@ fn same(said: &str, path: &Path) -> bool {
 }
 
 /// The new core starts once, from the setup program, and its answer is said in four lines: the last this run's token,
-/// written beside the home's marker for install.ps1 to take (review finding 2).
+/// written beside the home's marker for install.ps1 to take.
 #[test]
 fn the_core_claims_the_home_and_the_answer_is_four_lines() {
     let scratch = Scratch::new("claimed", Some(0));

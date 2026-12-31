@@ -46,8 +46,30 @@ enum Case {
     Full,
     Error,
     Other,
+    Given(Cells),
 }
 use Case::*;
+
+/// What the world and the engine answer in one row of the table of odd cells (`odd`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Cells {
+    layout: &'static str,
+    failures: &'static str,
+    labels: &'static str,
+    previous: &'static str,
+    ended: Option<(&'static str, &'static str)>,
+}
+
+fn cell(text: &str) -> Res<Value> {
+    if text == "refused" {
+        return Err(refused());
+    }
+    Ok(car_machine::compat::loads(text).unwrap())
+}
+
+fn rows(text: &str) -> Res<Vec<Value>> {
+    Ok(cell(text)?.into_array().unwrap())
+}
 
 #[derive(Clone)]
 struct Trace {
@@ -121,6 +143,9 @@ impl TickEngine for Engine {
     }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
         self.trace.add(format!("failures({since:?})"));
+        if let Given(cells) = self.trace.case {
+            return rows(cells.failures);
+        }
         Ok(vec![])
     }
     fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
@@ -132,6 +157,9 @@ impl TickEngine for Engine {
             return Err(refused());
         }
         self.trace.add(format!("labels({since:?})"));
+        if let Given(cells) = self.trace.case {
+            return rows(cells.labels);
+        }
         if matches!(self.trace.case, Full | Error | Other | Both) {
             return Ok(vec![json::from_str(r#"{"reason":"other_kind","kind":"thread_source sunrise","completed_at":99999}"#).unwrap()]);
         }
@@ -295,8 +323,22 @@ impl World for Script {
     fn session_id(&mut self) -> String {
         "0123456789ab".into()
     }
-    fn clock_text(&self, _: f64) -> String {
-        unreachable!()
+    fn clock_text(&self, seconds: f64) -> String {
+        format!("{seconds:?}")
+    }
+    fn how_it_ended(
+        &self,
+        status: Option<&Map>,
+        sign_in: Option<&str>,
+        booted_at: Option<f64>,
+    ) -> (Value, Value) {
+        match self.trace.case {
+            Given(Cells {
+                ended: Some((how, when)),
+                ..
+            }) => (cell(how).unwrap(), cell(when).unwrap()),
+            _ => car_control::status::how_it_ended(status, Some(false), sign_in, booted_at),
+        }
     }
     fn version(&self) -> String {
         "1.2.3".into()
@@ -440,6 +482,7 @@ impl World for Script {
     fn layout(&mut self) -> Res<Value> {
         self.trace.add("layout");
         match (self.trace.case,self.index){
+ (Given(cells),_)=>cell(cells.layout),
  (Layout,0)=>Err(refused()),
  (Layout,1)=>Ok(json::from_str(r#"{"layout":{"mains":1.0,"helpers":true},"catalogued":false,"app_version":"2.3.4"}"#).unwrap()),
  (Layout,_)=>Ok(json::from_str(r#"{"layout":{"mains":1},"catalogued":false,"app_version":"2.3.4"}"#).unwrap()),
@@ -451,6 +494,7 @@ impl World for Script {
     fn previous_check(&self) -> Option<Value> {
         self.trace.add("previous");
         let raw = match self.trace.case {
+            Given(cells) if !cells.previous.is_empty() => cells.previous,
             OddWait => {
                 r#"{"format":"codex-auto-resume/selfcheck/1","all_wait":[false,{"z":null,"a":-0.0}]}"#
             }
@@ -476,7 +520,9 @@ impl World for Script {
     }
 }
 fn observe(case: Case, steps: &'static [f64]) -> String {
-    let dir = std::env::temp_dir().join(format!("note-{}-{case:?}", std::process::id()));
+    static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let made = MADE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("note-{}-{made}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let trace = Trace {
         case,
@@ -605,3 +651,7 @@ fn a_failed_second_home_read_preserves_the_main_sample() {
 
 #[path = "selfcheck_trace/compatibility.rs"]
 mod compatibility;
+#[path = "selfcheck_trace/odd.rs"]
+mod odd;
+#[path = "support/written.rs"]
+mod written;

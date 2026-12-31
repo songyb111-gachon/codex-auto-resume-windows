@@ -1,4 +1,4 @@
-"""S7.2c remainder: `codex/headless.py` as the v0.6.26 final has it, held equal to car-adv's `codex::headless`.
+"""`codex/headless.py` as the v0.6.26 final has it, held equal to car-adv's `codex::headless`.
 
 A case is one `HeadlessRun` (turn, compact or fallback mode; with and without the app look and the owed model) over a
 scripted session stand-in: every method's answers (results, Codex's refusal of that method or another, a timeout, a

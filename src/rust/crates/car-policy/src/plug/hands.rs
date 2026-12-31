@@ -6,21 +6,22 @@
 //! is the standard edition's answer. A question Python answers with an exception answers with that exception's class.
 
 use car_machine::domain::{ids, states};
-use car_machine::json::Value::{self, Array, Bool, Float, Int, Null, Object, Str as Text};
+use car_machine::json::Value::{self, Bool, Float, Int, Null, Object, Str as Text};
 use car_machine::json::{self, Options, Str};
 use car_machine::pyval::{self, Num, Py};
 
 use super::vocab_gen::domain_plughands as words;
-use super::{Answer, Guarded, NULL, Plug, View};
+use super::{Guarded, PlugRecord, View, WorkerCount};
+use car_machine::domain::record::{Record, RecordRef};
+use car_machine::lax::{Fault, FaultKind};
 
 impl Guarded {
     /// P2: the records the plug hands over that core can carry out. The Python's exception class where its check
     /// raises one (a time too large for a float).
     pub fn records(&self, view: &dyn View) -> Result<Vec<Value>, &'static str> {
-        match self.ask(|plug| plug.records(view), || NULL.records(view)).0 {
-            Answer::Is(found) => records_of(Some(&found)),
-            Answer::Defer => Ok(Vec::new()),
-        }
+        self.record_candidates(view.into())
+            .map(|rows| rows.into_iter().map(Into::into).collect())
+            .map_err(|fault| fault.class())
     }
 
     pub fn resumes_after_pause(&self, id: &str) -> bool {
@@ -43,13 +44,9 @@ pub const RECORD_KEYS: &[&str] = words::RECORD_KEYS;
 
 /// `workers(answer)`: a whole number 2 to MAX_WORKERS as it is, and 1 for anything else.
 pub fn workers(answer: Option<&Value>) -> i64 {
-    match answer {
-        Some(Int(int)) => int
-            .as_i64()
-            .filter(|count| (2..=MAX_WORKERS).contains(count))
-            .unwrap_or(1),
-        _ => 1,
-    }
+    answer
+        .and_then(WorkerCount::checked)
+        .map_or(1, WorkerCount::get)
 }
 
 /// `kinds_of` and `widening_of`: the closed words in a set or a tuple of them (`None` is any other answer), sorted;
@@ -83,10 +80,8 @@ pub fn widening_of(answer: Option<&[Value]>) -> Vec<String> {
     words_of(answer, words::WIDENINGS)
 }
 
-pub(super) fn record(found: &Value) -> Py<Option<Value>> {
-    let Object(map) = found else {
-        return Ok(None);
-    };
+pub(super) fn record(found: RecordRef<'_>) -> Result<Option<Record>, Fault> {
+    let map = found.to_row();
     let keys_fit = BASE_RECORD_KEYS.iter().all(|key| map.contains_key(*key))
         && map
             .keys()
@@ -143,7 +138,8 @@ pub(super) fn record(found: &Value) -> Py<Option<Value>> {
         }
     } else if pyval::is(state, "in_flight") {
         let (low, high) = states::EPOCH_STORE;
-        let sent_ok = matches!(sent, Null) || states::epoch(sent, low, high, false, true)?;
+        let sent_ok = matches!(sent, Null)
+            || states::epoch(sent, low, high, false, true).map_err(Fault::from_class)?;
         let queue_ok = matches!(queue_id, Null) || ids::uuid_problem(&queue_id, false).is_none();
         if !matches!(words, Null) || !sent_ok || !queue_ok || !matches!(withdraw, Bool(_)) {
             return Ok(None);
@@ -162,7 +158,11 @@ pub(super) fn record(found: &Value) -> Py<Option<Value>> {
             if matches!(sent, Null) {
                 Null
             } else {
-                Float(Num::of(sent).ok_or("TypeError")?.as_f64())
+                Float(
+                    Num::of(sent)
+                        .ok_or_else(|| Fault::new(FaultKind::WrongKind, ""))?
+                        .as_f64(),
+                )
             },
         ),
         (Str::lit("purpose"), purpose),
@@ -173,27 +173,28 @@ pub(super) fn record(found: &Value) -> Py<Option<Value>> {
     ]
     .into_iter()
     .collect();
-    Ok(Some(Object(out)))
+    Ok(Some(Record::from_row(out)))
 }
 
 /// `records_of(answer)`: the records of the plug's own core takes from P2's answer - a list or a tuple of records,
 /// each checked, the first RECORDS_LIMIT looked at, a second record of one id dropped. `None` is any other answer.
 pub fn records_of(answer: Option<&[Value]>) -> Py<Vec<Value>> {
-    let Some(found) = answer else {
-        return Ok(Vec::new());
-    };
-    let mut taken: Vec<Value> = Vec::new();
-    let mut seen: Vec<Value> = Vec::new();
+    checked_records(answer.unwrap_or_default())
+        .map(|rows| rows.into_iter().map(Into::into).collect())
+        .map_err(|fault| fault.class())
+}
+
+pub(super) fn checked_records(found: &[Value]) -> Result<Vec<PlugRecord>, Fault> {
+    let mut taken: Vec<PlugRecord> = Vec::new();
+    // Limit the candidates, not the accepted rows. A duplicate is still
+    // validated before its id is compared with the at most seven earlier ids.
     for each in found.iter().take(RECORDS_LIMIT) {
-        if let Some(made) = record(each)? {
-            let id = match &made {
-                Object(map) => map["record_id"].clone(),
-                _ => Null,
-            };
-            if !seen.contains(&id) {
-                seen.push(id);
-                taken.push(made);
-            }
+        if let Some(made) = PlugRecord::checked(each)?
+            && !taken
+                .iter()
+                .any(|prior| prior.as_ref().record_id() == made.as_ref().record_id())
+        {
+            taken.push(made);
         }
     }
     Ok(taken)
@@ -215,38 +216,5 @@ pub fn fields(answer: &Value) -> Option<Value> {
 /// at most POWER_THREADS canonical ids, kept once each in their order - or None. `threads_tuple` says the answer's
 /// threads were a list or a tuple (`None` for any other kind of value in that place).
 pub fn power_of(answer: &Value) -> Option<Value> {
-    let Object(map) = answer else {
-        return None;
-    };
-    if map.len() != 2 || !map.contains_key("tasks") || !map.contains_key("threads") {
-        return None;
-    }
-    let word = pyval::text(&map["tasks"])?;
-    if !super::POWER_TASKS.contains(&word) {
-        return None;
-    }
-    let Array(threads) = &map["threads"] else {
-        return None;
-    };
-    if threads.len() > POWER_THREADS
-        || !threads
-            .iter()
-            .all(|thread| matches!(thread, Text(_)) && ids::is_uuid(thread))
-    {
-        return None;
-    }
-    let mut kept: Vec<Value> = Vec::new();
-    for thread in threads {
-        if !kept.contains(thread) {
-            kept.push(thread.clone());
-        }
-    }
-    Some(Object(
-        [
-            (Str::lit("tasks"), Text(word.into())),
-            (Str::lit("threads"), Array(kept)),
-        ]
-        .into_iter()
-        .collect(),
-    ))
+    super::PowerAnswer::checked(answer).map(super::PowerAnswer::into_value)
 }

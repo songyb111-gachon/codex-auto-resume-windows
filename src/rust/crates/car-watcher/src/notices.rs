@@ -9,6 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_machine::json::{Map, Value};
+use car_machine::lax::{Decode, FaultKind};
 use car_machine::localclock::LocalClock;
 use car_store::Store;
 use car_surface::notice_inbox::Inbox;
@@ -61,16 +62,14 @@ pub fn presence() -> Result<Value, Raised> {
         return (seam.presence)();
     }
     let found = car_platform::presence::snapshot(Some(car_surface::notify::aumid()));
-    let int = |answer: Option<i32>| answer.map_or(Value::Null, |n| Value::from(i64::from(n)));
-    let flag = |answer: Option<bool>| answer.map_or(Value::Null, Value::Bool);
-    let mut map = Map::new();
-    map.insert("notification_state".into(), int(found.notification_state));
-    map.insert("notification_mode".into(), int(found.notification_mode));
-    map.insert("app_notifications".into(), int(found.app_notifications));
-    map.insert("screen_reader".into(), flag(found.screen_reader));
-    map.insert("remote_session".into(), flag(found.remote_session));
-    map.insert("session_locked".into(), flag(found.session_locked));
-    Ok(Value::Object(map))
+    Ok(Value::Object(Map::from([
+        ("notification_state".into(), found.notification_state.into()),
+        ("notification_mode".into(), found.notification_mode.into()),
+        ("app_notifications".into(), found.app_notifications.into()),
+        ("screen_reader".into(), found.screen_reader.into()),
+        ("remote_session".into(), found.remote_session.into()),
+        ("session_locked".into(), found.session_locked.into()),
+    ])))
 }
 
 /// `notify.show_content(content, silent)` through the native sink.
@@ -83,11 +82,17 @@ fn show(content: &Map, silent: bool) -> car_machine::pyval::Py<bool> {
 
 /// `settings.get(CARD_SETTING, True) is True`.
 pub fn card_setting(values: &Value) -> Value {
-    let chosen = match values {
-        Value::Object(map) => map.get(car_surface::notifier::CARD_SETTING).cloned(),
-        _ => None,
-    };
-    Value::Bool(matches!(chosen, None | Some(Value::Bool(true))))
+    Value::Bool(cards_on(values))
+}
+
+/// On unless the setting says anything but true.
+fn cards_on(values: &Value) -> bool {
+    match values {
+        Value::Object(map) => car_policy::settings::keys::notification_card()
+            .lookup(map)
+            .is_none_or(|chosen| bool::decode(chosen) == Some(true)),
+        _ => true,
+    }
 }
 
 /// `notifier.deliver(notice, inbox=..., setting=...)` with this PC's presence and toast: whether it was shown.
@@ -141,11 +146,11 @@ impl Route {
                 Path::new(&state_dir),
                 car_store::Options::new(Arc::new(Probe)),
             )
-            .map_err(|_| Raised::new("StoreError"))?;
+            .map_err(|_| Raised::from(FaultKind::Store))?;
             store
                 .pending()
                 .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
-                .map_err(|_| Raised::new("StoreError"))
+                .map_err(|_| Raised::from(FaultKind::Store))
         };
         self.plug.notice(&|| {
             car_surface::notifier::told(
@@ -210,11 +215,13 @@ impl Route {
             let Ok(Value::Object(facts)) = &presence() else {
                 return Ok(false);
             };
-            if facts.get("notification_state") != Some(&Value::from(QUNS_ACCEPTS_NOTIFICATIONS))
-                || facts.get("notification_mode") != Some(&Value::from(MODE_UNRESTRICTED))
-                || facts.get("app_notifications") != Some(&Value::from(APP_ENABLED))
-                || facts.get("session_locked") != Some(&Value::Bool(false))
-            {
+            let is =
+                |name: &str, wanted: i64| facts.get(name).and_then(i64::decode) == Some(wanted);
+            let shows = is("notification_state", QUNS_ACCEPTS_NOTIFICATIONS)
+                && is("notification_mode", MODE_UNRESTRICTED)
+                && is("app_notifications", APP_ENABLED)
+                && facts.get("session_locked").and_then(bool::decode) == Some(false);
+            if !shows {
                 return Ok(false);
             }
         }
@@ -245,8 +252,8 @@ impl WatcherNotices {
         if last || event == crate::afterwork::GRACE {
             let accepted = self.route.watcher_notice(event, &detail, last)?;
             if !accepted && event == crate::afterwork::GRACE {
-                return Err(Fault::named(
-                    "OSError",
+                return Err(Fault::new(
+                    FaultKind::Io,
                     "power countdown notice unavailable",
                 ));
             }
@@ -270,10 +277,8 @@ impl WatcherNotices {
 /// `notice_card.view(notice)` and the letters `fonts._letters(view["locale"])`.
 pub fn card_event(id: i64, notice: &Notice) -> Value {
     let view = car_surface::notice_card::view(notice);
-    let locale = match view.get("locale") {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
-    };
+    let locale = view.get("locale").and_then(car_machine::pyval::text);
+    let letters = crate::surface::letters_of(locale.unwrap_or_default());
     let mut map = Map::new();
     map.insert("id".into(), Value::from(id));
     let key = if notice.kind == crate::afterwork::GRACE {
@@ -285,10 +290,7 @@ pub fn card_event(id: i64, notice: &Notice) -> Value {
     map.insert("title".into(), notice.title.clone());
     map.insert("stays".into(), Value::Bool(notice.stays));
     map.insert("view".into(), Value::Object(view));
-    map.insert(
-        "letters".into(),
-        Value::from(crate::surface::letters_of(&locale).as_str()),
-    );
+    map.insert("letters".into(), Value::from(letters));
     Value::Object(map)
 }
 
@@ -433,7 +435,7 @@ mod tests {
 }
 
 fn card_for(event: &str, last: bool, values: &Value) -> bool {
-    event != crate::afterwork::GRACE && !last && matches!(card_setting(values), Value::Bool(true))
+    event != crate::afterwork::GRACE && !last && cards_on(values)
 }
 #[test]
 fn grace_cannot_depend_on_an_unacknowledged_card() {

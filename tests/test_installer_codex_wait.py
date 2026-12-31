@@ -1,6 +1,6 @@
-r"""The uninstall's wait on `codex plugin list --json` has a limit, and the setup window shows the wait (v0.6.27-beta.4, the
-maintainer's decision 6 of 2026-12-10; the beta's live acceptance, finding 5: 135.7 s and about 150 s on one call, v0.6.26
-waiting without a limit, the step list standing on its first step, done, with the bar still).
+r"""The uninstall's wait on `codex plugin list --json` has a limit, and the setup window shows the wait in v0.6.27-beta.4.
+One call took 135.7 s and another about 150 s. v0.6.26 kept
+waiting without a limit step list standing on its first step, done, with the bar still).
 
 * src/setup/rust/install.ps1 - Invoke-Codex under Get-InstalledPluginSource waits at most $CodexListSeconds (300):
   past it the codex.exe it started is ended and the uninstall explains how to check ownership before removal. Lifted out of the script and run against a stand-in codex.exe
@@ -31,7 +31,7 @@ INSTALL_PS1 = INSTALL.read_text(encoding="utf-8").replace("\r\n", "\n")
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-# A console program that stands in for codex.exe: sleeps CAR_SLEEP_MS, then prints CAR_SLEEP_OUT. Whatever its arguments.
+# A console program that stands in for codex.exe: sleeps CAR_SLEEP_MSn prints CAR_SLEEP_OUT. Whatever its arguments.
 SLEEPER = r"""
 using System;
 using System.Threading;

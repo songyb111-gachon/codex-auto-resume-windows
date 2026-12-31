@@ -1,4 +1,4 @@
-//! The repeat check's measure (v0.6.28, outputs/plans/v0628-fastcheck/DESIGN.md), the Rust side of
+//! The repeat check's measure (v0.6.28), the Rust side of
 //! tests/repeatcheck/RepeatCheck.cs: one action done N, 2N and 4N times, and what is HELD after each read - the live
 //! Rust blocks and bytes, SQLite's memory, the process's other heap memory and its handles. What still grows with the
 //! count from 2N to 4N is kept; a one-time cache is not. Nothing is listed beforehand.

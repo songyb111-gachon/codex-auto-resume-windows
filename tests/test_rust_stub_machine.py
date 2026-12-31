@@ -1,4 +1,4 @@
-"""The Rust lane's stub runs on a machine of its own (seat corefix, tests/rustdiff/shim.py).
+"""The Rust lane's stub runs on a machine of its own (tests/rustdiff/shim.py).
 
 On the Rust core (CODEX_AR_CORE=rust) a test's call of the bridge, the MCP server or the command line is a run of
 car-core-stub. The test's stand-ins for `winreg`, the toast, the shortcuts and the default homes are Python patches the
@@ -84,7 +84,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertTrue(made["APPDATA"].startswith(folder))
 
     def test_the_process_lookups_answer_from_a_stand_in_list_nothing_writes(self):
-        """Seat guardfix (after coreharness round 3): the stub never reads this PC's processes - CAR_NO_REAL_PROCESSES
+        """The stub never reads this PC's processes - CAR_NO_REAL_PROCESSES
         names the machine folder's processes.txt (no such file: nothing runs) unless the test named a list itself."""
         folder = shim._machine_folder()
         for given in ({}, {"CAR_NO_REAL_PROCESSES": ""}, {"CAR_NO_REAL_PROCESSES": "1"}):
@@ -118,7 +118,7 @@ class RefusedToastTests(unittest.TestCase):
             shim._MACHINE["toasts"] = start
 
     def test_each_refused_power_action_launch_secret_and_network_reach_fails_the_test_as_a_toast_does(self):
-        """Seat guardfix (REVIEW-gate2 NOTE 3): the stub's other refusals (car-platform realworld.rs, the files of
+        """The stub's other refusals (car-platform realworld.rs, the files of
         shim.REAL_WORLD) go to the same failing route as its refused toasts, each once, each said on stderr."""
         guard = types.SimpleNamespace(_hits=[])
         folder = shim._machine_folder()
@@ -179,8 +179,8 @@ class LanePopenTests(unittest.TestCase):
         def refused(*_args, **_kwargs):
             raise Refused("a test that starts no process")
 
-        # Every stand-alone lane proxy except the app and advanced diff drivers owns this hook.
-        files = {p for p in RUSTDIFF.glob("*proxy.py") if p.name not in {"appproxy.py", "rediff_advproxy.py"}}
+        # Every stand-alone lane proxy except the app driver owns this hook.
+        files = {p for p in RUSTDIFF.glob("*proxy.py") if p.name != "appproxy.py"}
         self.assertTrue({"engineproxy.py", "surfaceproxy.py"} <= {p.name for p in files})
         proxies = [_load("rust_stub_machine_" + p.stem, p.name) for p in sorted(files)]
         real = subprocess.Popen

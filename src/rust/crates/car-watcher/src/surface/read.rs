@@ -1,6 +1,8 @@
 //! Live popup reads and the borrowed reads of one tick share all acting calls.
 use super::*;
 use car_control::{error::Res, look::Look};
+use car_machine::lax::Decode;
+use car_machine::pyval::{self, truthy};
 use car_store::Store;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -179,13 +181,14 @@ pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
     }
     snapshot.shift_remove("unavailable");
     if let Some(Value::Object(status)) = &model.status
-        && let Some(on @ Value::Bool(_)) = status.get("enabled")
+        && let Some(on) = status.get("enabled").and_then(bool::decode)
     {
-        snapshot.insert("enabled".into(), on.clone());
+        snapshot.insert("enabled".into(), on.into());
     }
     let Some(rows) = &model.rows else { return };
     let (mut waiting, mut held, mut unmatched) = (0usize, 0usize, 0usize);
-    let mut next = Value::Null;
+    // The store's own cell, sent on as it is.
+    let mut next: Option<&Value> = None;
     for row in rows {
         if !model::is_waiting(row).unwrap_or(false) {
             continue;
@@ -196,17 +199,16 @@ pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
             held += 1;
             continue;
         }
-        if row.get("thread_enabled") != Some(&Value::Bool(false))
-            && matches!(row.get("overlays"), Some(Value::Array(tags)) if tags.contains(&"app_server_unmatched".into()))
+        if row.get("thread_enabled").and_then(bool::decode) != Some(false)
+            && matches!(row.get("overlays"), Some(Value::Array(tags)) if tags.iter().any(|tag| text(tag) == Some("app_server_unmatched")))
         {
             unmatched += 1;
         }
         if let Some(due) = row.get("eligible_at")
-            && car_machine::pyval::truthy(due)
-            && (matches!(next, Value::Null)
-                || car_machine::pyval::less(due, &next).unwrap_or(false))
+            && truthy(due)
+            && next.is_none_or(|next| pyval::less(due, next).unwrap_or(false))
         {
-            next = due.clone();
+            next = Some(due);
         }
     }
     for (key, count) in [
@@ -217,11 +219,10 @@ pub(super) fn sync_counts(model: &PopupModel, snapshot: &mut Map) {
     ] {
         snapshot.insert(key.into(), Value::from(count as i64));
     }
-    snapshot.insert("next_at".into(), next);
+    snapshot.insert("next_at".into(), next.cloned().into());
     recovery_label(
         snapshot,
-        rows.iter()
-            .filter_map(|row| car_machine::pyval::get(row, "state").ok()),
+        rows.iter().filter_map(|row| pyval::get(row, "state").ok()),
     );
 }
 
@@ -233,9 +234,9 @@ fn due_messages(model: &PopupModel) -> i64 {
 // The historical running count also includes submitting, queued and unconfirmed work.
 fn recovery_label<'a>(snapshot: &mut Map, states: impl Iterator<Item = &'a Value>) {
     let mixed = states.into_iter().any(|state| {
-        !car_machine::pyval::is(state, "turn_started")
-            && !car_machine::pyval::in_set(state, car_machine::vocab_gen::domain_states::WAITING)
-                .unwrap_or(false)
+        !text(state).is_some_and(|word| {
+            word == "turn_started" || car_machine::vocab_gen::domain_states::WAITING.contains(&word)
+        })
     });
     if mixed {
         snapshot.insert("recovering".into(), true.into());
@@ -298,7 +299,6 @@ pub(crate) fn tick_view(
 impl Shared {
     // Only the host needs these. Keep the ordinary popup model and its reference answers unchanged.
     pub(super) fn deadlines(&self, view: &mut Value, now: f64) {
-        use car_machine::pyval;
         use car_surface::popup::words::{kept, say};
         let Value::Object(view) = view else { return };
         if matches!(view.get("notice"), Some(Value::Str(_))) {

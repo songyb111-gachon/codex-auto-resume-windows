@@ -1,4 +1,4 @@
-//! Seat ci83: the project root car-bin finds from its own program is spelled as v0.6.26's `config.PROJECT_ROOT` is - the
+//! The project root car-bin finds from its own program is spelled as v0.6.26's `config.PROJECT_ROOT` is - the
 //! module's path through `Path.resolve()`, so the long names. std's `current_exe` (GetModuleFileNameW) gives the path the
 //! program was started by, an 8.3 one where it was started through one: on a GitHub runner, whose TEMP is
 //! C:\Users\RUNNER~1\..., runtime.json's `plugin_root`, setup's lines and the Dashboard's path came out short in Rust and

@@ -219,7 +219,8 @@ fn dashboard_regression_history_recovers_without_a_revision() {
         for _ in 0..100 {
             assert!(calls(send(&mut bar, &d, Message::Tick)).is_empty());
         }
-        d.now += 15.;
+        // A refused reading soon, one without an answer once the bridge must have given it.
+        d.now += if refused { 15. } else { 181. };
         assert_eq!(
             calls(send(&mut bar, &d, Message::Tick)),
             [("advanced-prompts".into(), "{}".into())],
@@ -406,8 +407,8 @@ fn history_replacement_through_book_ignores_both_orders_of_late_answers() {
                 .collect::<Vec<_>>()
         };
         let first = tick(100.)[0];
-        assert!(tick(109.).is_empty());
-        let replacement = tick(111.);
+        assert!(tick(279.).is_empty());
+        let replacement = tick(281.);
         assert_eq!(replacement.len(), 1);
         let second = replacement[0];
         assert_ne!(first, second);
@@ -457,4 +458,110 @@ fn history_replacement_survives_an_older_pending_reply() {
         ok("advanced-prompts", r#"{"done":true,"marker":"old"}"#),
     );
     assert_eq!(get(&history.shared.borrow().prompts, "marker"), "new");
+}
+
+/// The reset rules a failed reading would have brought stay as they were, and the bar that is shown asks for them again.
+#[test]
+fn a_failed_reading_of_the_rules_keeps_them_and_either_bar_asks_again() {
+    let mut history = crate::schedule::Bar::new(false);
+    let mut pending = crate::schedule::Bar::new(true);
+    pending.shared = history.shared.clone();
+    history.shared.replace(ready());
+    let mut d = data(
+        r#"{"ok":true,"status":{"advanced":{"messages":1}},"pending":[],"history":[],"week":{}}"#,
+    );
+    let list =
+        r#"{"done":true,"generation":3,"capabilities":[{"id":"prompt_queue","state":"armed"}]}"#;
+    // Every reading is answered at once, the rules' only while they can be read.
+    let look = |bar: &mut crate::schedule::Bar, d: &Data, rules: bool| {
+        let mut asked = calls(send(bar, d, Message::Tick));
+        let mut all = vec![];
+        while let Some((cmd, _)) = asked.pop() {
+            let answer = match cmd.as_str() {
+                "advanced-list" => ok("advanced-list", list),
+                "advanced-resets" if rules => ok(
+                    "advanced-resets",
+                    r#"{"done":true,"rules":[{"rule_id":7,"state":"counting"}]}"#,
+                ),
+                "advanced-resets" => {
+                    Message::Reply("advanced-resets", Err(car_window::bridge::Error::Lost))
+                }
+                "advanced-prompts" => ok("advanced-prompts", r#"{"done":true,"prompts":[]}"#),
+                other => panic!("{other}"),
+            };
+            all.push(cmd);
+            asked.extend(calls(send(bar, d, answer)));
+        }
+        all
+    };
+    let rules = |bar: &crate::schedule::Bar| {
+        let s = bar.shared.borrow();
+        let keys = s.pending.iter().map(|m| get(m, "row_key").to_owned());
+        keys.filter(|k| k.starts_with("rule")).collect::<Vec<_>>()
+    };
+    let resets = |all: &[String]| all.iter().filter(|c| *c == "advanced-resets").count();
+    assert_eq!(resets(&look(&mut history, &d, false)), 1);
+    assert_eq!(rules(&history), ["rule 1"]);
+    for now in [1., 9.] {
+        d.now = now;
+        assert_eq!(resets(&look(&mut pending, &d, true)), 0, "{now}");
+    }
+    d.now = 11.;
+    assert_eq!(resets(&look(&mut pending, &d, true)), 1);
+    assert_eq!(rules(&pending), ["rule 7"]);
+    d.now = 40.;
+    for bar in [&mut history, &mut pending] {
+        assert_eq!(resets(&look(bar, &d, true)), 0, "nothing is owed any more");
+    }
+}
+
+/// A bridge that takes 12 s for each answer, one after another, as on a slow PC.
+#[test]
+fn an_answer_slower_than_ten_seconds_is_shown_and_asked_for_once() {
+    use car_window::{data::Read, page::Book, pages::PageSpec};
+    thread_local! {static LIST: crate::lists::Shared = Default::default();}
+    const PAGE: &str = "edition.history";
+    let mut book = Book::default();
+    let mut d = Data::default();
+    book.page(PageSpec {
+        name: PAGE,
+        tab: "",
+        create: || {
+            let mut bar = crate::schedule::Bar::new(false);
+            bar.shared = LIST.with(Clone::clone);
+            bar.shared.replace(ready());
+            bar.shared.borrow_mut().prompts.clear();
+            Box::new(bar)
+        },
+    });
+    let mut line = std::collections::VecDeque::new();
+    let (mut asked, mut began) = (0, 0);
+    for now in 0..60 {
+        d.now = f64::from(now);
+        if now - began >= 12
+            && let Some(id) = line.pop_front()
+        {
+            began = now;
+            let result = fields([("done", true.into()), ("marker", (id as i64).into())]);
+            let answer = fields([("result", result.into())]);
+            book.reply(id, Ok(Reply::Ok(answer)), &mut d);
+        }
+        book.deliver(PAGE, Message::Tick, &d);
+        book.flush(&mut d, 0);
+        for (read, c) in d.drain() {
+            if let Read::Page(id) = read
+                && c.command == "advanced-prompts"
+            {
+                if line.is_empty() {
+                    began = now;
+                }
+                line.push_back(id);
+                asked += 1;
+            }
+        }
+        let shown = LIST.with(|s| s.borrow().prompts.contains_key("marker"));
+        assert_eq!(shown, now >= 12, "{now}");
+        assert!(line.len() <= 1, "{now}");
+    }
+    assert_eq!(asked, 1);
 }

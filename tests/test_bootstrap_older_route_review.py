@@ -85,7 +85,7 @@ class LostHomes(Scratch):
 
 @unittest.skipUnless(ON_WINDOWS, "the bootstrap is PowerShell on Windows")
 class LockBeforeTheStop(Scratch):
-    """Fix 1: the region from the end of the handover to the stop, run with a lock name of the test's own."""
+    """The region from the end of the handover to the stop, run with a lock name of the test's own."""
 
     def run_region(self, busy: bool) -> subprocess.CompletedProcess:
         start = BOOTSTRAP_PS1.index("        exit $ExitHandedOver\n    }\n") + len("        exit $ExitHandedOver\n    }\n")
@@ -133,7 +133,7 @@ class LockBeforeTheStop(Scratch):
 
 @unittest.skipUnless(ON_WINDOWS, "the bootstrap is PowerShell on Windows")
 class ThisRunsCopyIsPutBack(Scratch):
-    """Fix 2: Restore-AfterFailedPick with an earlier pick's copy that a clock set back makes look newer."""
+    """Restore-AfterFailedPick with an earlier pick's copy that a clock set back makes look newer."""
 
     def setUp(self):
         super().setUp()
@@ -277,7 +277,7 @@ class StopWatchesByAStopwatchAndCanonicalPaths(Scratch):
 
 @unittest.skipUnless(ON_WINDOWS, "the bootstrap is PowerShell on Windows")
 class AStartThatThrowsKeepsTheInstallersCode(Scratch):
-    """Fix 4: the region after the installer, with a start of the watcher that throws."""
+    """The region after the installer, with a start of the watcher that throws."""
 
     def run_region(self, code: int) -> subprocess.CompletedProcess:
         start = BOOTSTRAP_PS1.index("    # The Rust watcher stopped for the older installer runs again")

@@ -1,4 +1,4 @@
-"""Seat proxy4a2: the pure functions the advanced proxy forwards for the engine families against the v0.6.26 tag's, one
+"""The pure functions the advanced proxy forwards for the engine families against the v0.6.26 tag's, one
 case each - engine/chat's `handed`, `watched` and `paused_by_stop` and engine/resetmessage's `handed` on rows missing
 the keys they read (a port difference fixed here: car-adv read a missing key as None where the reference raises
 KeyError), engine/analytics' `pace`, engine/wrapwords' `check_custom` and engine/usage's `acting`, with their edges

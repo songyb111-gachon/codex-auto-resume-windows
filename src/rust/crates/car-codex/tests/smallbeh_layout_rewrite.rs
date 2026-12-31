@@ -7,8 +7,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use car_codex::layout::{Watch, read};
-use car_machine::json::{Value, from_str};
+use car_codex::layout::{Snapshot, Watch, read};
+use car_machine::json::Value;
 
 fn scratch() -> PathBuf {
     let base =
@@ -18,15 +18,17 @@ fn scratch() -> PathBuf {
     base
 }
 
-fn look_of(app_version: &str) -> Arc<Value> {
-    Arc::new(
-        from_str(&format!(
-            r#"{{"mains": 1, "helpers": 0, "renamed_main": false, "app_version": "{app_version}",
-                "engines_under_main": 1, "engines_under_helper": 0, "engines_elsewhere": 0,
-                "engine_in_package": true, "paired": true, "server_holds": true, "shape": "single_child"}}"#
-        ))
-        .unwrap(),
-    )
+fn look_of(app_version: &str) -> Arc<Snapshot> {
+    Arc::new(Snapshot {
+        mains: 1,
+        app_version: Some(app_version.to_owned()),
+        engines_under_main: 1,
+        engine_in_package: true,
+        paired: true,
+        server_holds: Some(true),
+        shape: Some("single_child"),
+        ..Snapshot::default()
+    })
 }
 
 fn watch(file: &str) -> Watch {
@@ -62,16 +64,13 @@ fn the_first_look_after_the_apps_update_rewrites_the_kept_version() {
     let written = std::fs::read(&file).unwrap();
     // A watcher started after the app's update: no look yet (nothing waits), nothing written.
     let mut after = watch(&file);
-    assert!(after.look(None, &stamp, &engine).unwrap().is_none());
+    assert!(after.look(None, &stamp, &engine).is_none());
     assert_eq!(std::fs::read(&file).unwrap(), written, "no look, no write");
     // Its first look rewrites the file with the version that runs now.
     let kept = after
         .look(Some(&look_of("26.1201.5006.0")), &stamp, &engine)
-        .unwrap()
         .expect("a look keeps something");
-    assert!(
-        matches!(&kept, Value::Object(map) if map.get("app_version") == Some(&Value::from("26.1201.5006.0")))
-    );
+    assert_eq!(kept.last.app_version.as_deref(), Some("26.1201.5006.0"));
     assert_eq!(app_version(&file), Value::from("26.1201.5006.0"));
     let _ = std::fs::remove_dir_all(&base);
 }

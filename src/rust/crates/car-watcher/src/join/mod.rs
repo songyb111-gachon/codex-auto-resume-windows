@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::logbook::Logbook;
 use car_machine::json::{Map, NULL, Value};
+use car_machine::lax::Decode;
 
 use crate::clock::LogClock;
 use crate::fail::{Fault, Res};
@@ -102,20 +103,12 @@ impl SharedLog {
 /// is asked only once the settings let the event be shown (`source.identity(thread_id)`, None where it fails).
 pub type Announce = Arc<dyn Fn(&str, &Map, &dyn Fn() -> Value) -> Res<bool> + Send + Sync>;
 
-/// A text value's text (`isinstance(value, str)`).
-pub fn text(value: &Value) -> Option<&str> {
-    match value {
-        Value::Str(found) => found.as_str(),
-        _ => None,
-    }
-}
+/// A text cell's text.
+pub use car_machine::pyval::text;
 
-/// An int value that fits (`isinstance(value, int)`; a bool is not one here).
+/// An int cell's number where it fits (a bool is not one).
 pub fn int(value: &Value) -> Option<i64> {
-    match value {
-        Value::Int(found) => found.as_i64(),
-        _ => None,
-    }
+    i64::decode(value)
 }
 
 /// What App hands the maker as it is made.

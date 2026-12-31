@@ -1,4 +1,4 @@
-"""The plug's answer paths in car-engine's traces (review 6, finding S3): a scripted plug on both sides.
+"""The plug's answer paths in car-engine's traces: a scripted plug on both sides.
 
 `diffs_engine`'s traces ask the NULL plug alone, so none of P3-P22 was ever answered: the relaxed paths (EARLY, SEND_NOW,
 RESEND, P17's admissions, CAPACITY), the routes' queued answers (QUEUE_FOR_OPEN, TO_SESSION), P6, P14, the claim's
@@ -10,10 +10,10 @@ every step the traces must hold the same: the step's answer, every log line and 
 state store, and - new - every question the engine put to the plug (the hook, what it was handed, the answer it got), in
 order, and how many hooks failed (`plug_failures` in `facts`).
 
-What it holds: P3 (every gate the engine names, HOLD), P4 (the plug's words), P5 (asked, DEFER: a channel is S7.2's),
+Covers P3 (all engine gates, HOLD), P4 (the plug's words), P5 (asked, DEFER: channels are tested separately),
 P6 and P14 (every move told), P7 (SCHEDULE: EARLY, SEND_NOW, RESEND, HOLD), P15 (asked), P16 (QUEUE_FOR_OPEN, TO_SESSION),
-P17 (ADMIT, CAPACITY, AS_*) with P3's known_failure, P18 and P19 (the kinds a plug names), and a hook that raises or panics
-(D15). What it cannot hold - P2's records, P5's channel, P8's and P22's errands, P9-P13, P16's route, P11's ledger, P20 and P21
+P17 (ADMIT, CAPACITY, AS_*) with P3's known_failure, P18 and P19 (the kinds a plug names), and a hook that raises or panics.
+What it cannot hold - P2's records, P5's channel, P8's and P22's errands, P9-P13, P16's route, P11's ledger, P20 and P21
 (the watcher's, not the engine's) - needs the advanced plug.
 """
 from __future__ import annotations
@@ -357,7 +357,7 @@ class EnginePlugDiff(unittest.TestCase):
         return expected
 
     def test_null_is_never_told(self):
-        """tests/test_plug_points.py MovedTests `test_null_is_never_told` (seat heldfix): a record due after its reset
+        """tests/test_plug_points.py MovedTests `test_null_is_never_told`: a record due after its reset
         followed to `recovered`, once with NULL and once with a plug that wants P14, each step held against the
         reference. With the plug, the moves are told (the tag's `calls` not empty); with NULL, no question reaches a
         plug and the run still ends recovered - the standard edition makes no call it did not make. Whether car-policy's

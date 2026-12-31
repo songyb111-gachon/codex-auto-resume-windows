@@ -1,11 +1,11 @@
-"""Seat GF4 (v0.6.27 beta, #70's Goal try, verify and fall back): goal_continuation's plug answers on a Codex M2b was not
+"""(v0.6.27 beta, #70's Goal try, verify and fall back): goal_continuation's plug answers on a Codex M2b was not
 made on, the beta's Rust beside the v0.6.26 tag's own code.
 
 The reference never tries: where M2b has no record for the Codex in force (or a PASS on another Codex) its P5 `sender`
 answers DEFER, core sends the ordinary continuation, and there is no P23 (`verify` is not a point it knows) and no
 `goaltries.json`. So a scenario here is the same steps on both sides - the reference's answers are v0.6.26's, narrowed
-to the ordinary continuation - and the question is which differences the maintainer chose (DECISIONS.md "Goal continuation on
-unmeasured engines: try, verify, fall back", "Maintainer picks 2026-11-29": try every time, a 150 s window, no 10-minute hold
+to the ordinary continuation - with these intended differences on
+unmeasured engines (try every time, a 150 s window, no 10-minute hold
 after a take-back). Every step, the calls the fakes were asked and the journal of each scenario is judged through
 `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of intended.json names the case and both
 sides still answer what it says, DIFFER otherwise. Every other table of advanced.sqlite must be equal.
@@ -16,13 +16,12 @@ tries' own file in the scenario's home - the three seams v0.6.26's world does no
 plain one, so every other advturns scenario still sees the reference's calls (a mutation of this file's families: the
 seam left on in the plain world makes an EQUAL case differ).
 
-What these scenarios reach is the plug; core's half (P23's withdrawal, the settle and the release) is GF1's
-`diffs_engine_channel` and car-scheduler's `tests/channel.rs`, and the real watch over the real plug is GF2's
+These scenarios test the plug; core's half (P23's withdrawal, the settle and the release) is covered by
+`diffs_engine_channel` and car-scheduler's `tests/channel.rs`, and the real watch over the real plug is in
 `goaltry_world.rs`. The tests here that need core's own store - the try after a recovery claim has attached advanced.sqlite -
 are car-adv's `tests/goaltry_claim.rs`.
 
     python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended
-    python -X utf8 tests/rustdiff/rediff_goal.py --reference v0.6.26
 """
 from __future__ import annotations
 
@@ -99,7 +98,7 @@ def plain_goal(number) -> dict:
 # ------------------------------------------------------------------------------------------------ the scenarios
 
 # Each scenario of a family may differ from the reference only through the entries of intended.json that name its steps;
-# WHY says, for the entries a collecting run writes, which maintainer's word each rests on and what a person notices.
+# WHY says, for the entries a collecting run writes, which rule each rests on and what a person notices.
 WHY: dict[str, tuple[str, str, str]] = {}
 
 
@@ -108,8 +107,8 @@ def why(name, ident, source, summary) -> None:
 
 
 def route_corpus() -> list:
-    """P5 on every M2b word (GOAL-FALLBACK-DESIGN 2.1) and the conditions of 2.2: a try only where M2b has no PASS on this
-    Codex and no FAIL made on it (beta.2, Q-B: a FAIL made elsewhere is tried), the goal reads usage_limited and the app
+    """P5 on every M2b word and the conditions of 2.2: a try only where M2b has no PASS on this
+    Codex and no FAIL made on it (beta.2: a FAIL made elsewhere is tried), the goal reads usage_limited and the app
     holds the conversation."""
     out = [
         # The ordinary continuation on an unmeasured engine is the reference's answer; the beta tries the Goal channel.
@@ -131,7 +130,7 @@ def route_corpus() -> list:
                  seams={"try": tried(), "goals": {thread(41): [LIMITED, LIMITED, ACTIVE]}, **SESSION}),
         scenario("route_fail_here_defers", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
                  measured={"m2b": ["fail", ENGINE]}, seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # v0.6.27 beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows - tried, where
+        # v0.6.27 beta.2: a FAIL made only on another Codex no longer narrows - tried, where
         # v0.6.26 (and the first beta) answered DEFER.
         scenario("route_fail_on_another_codex_tries", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
                  measured={"m2b": ["fail", "0.154.0"]}, seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
@@ -154,7 +153,7 @@ def route_corpus() -> list:
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
         scenario("route_no_capability", [], [sender(41), send(41), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # Every interruption is asked, and tries, again: nothing a try recorded changes the answer (the maintainer's Q1).
+        # Every interruption is asked, and tries, again: nothing a try recorded changes the answer.
         scenario("route_two_interruptions_each_try", [GOAL],
                  [arm(GOAL), sender(41), sender(41, OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
@@ -180,9 +179,9 @@ def route_corpus() -> list:
 
 def lifecycle_corpus() -> list:
     """The life of one try as the plug sees it: P5 names it, the channel sends and writes its entry, P23 (`verify`) asks
-    whether to take it back, P14 (`moved`) records what it came to (E1-E8, F1-F13)."""
+    whether to take it back, P14 (`moved`) records what it came to."""
     out = [
-        # F1: taken in time. P23 stays DEFER inside the window; a turn started: WORKED. P3 holds while the entry is SENT,
+        # taken in time. P23 stays DEFER inside the window; a turn started: WORKED. P3 holds while the entry is SENT,
         # as the reference holds while the goal runs. The next interruption tries again.
         scenario("f1_taken_in_time_worked", [GOAL],
                  [arm(GOAL), sender(41), send(41), ["tries"], at(5), verify(41, 5), at(8),
@@ -190,15 +189,15 @@ def lifecycle_corpus() -> list:
                   ["ask", "gates", "thread_available", usage(41), {}],
                   moved(41, "turn_started"), ["tries"], sender(42, OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": dict(plain_goal(41), **{thread(42): [LIMITED]}), **SESSION}),
-        # F2: never taken. DEFER at 60 s (the old window) and 149.9 s, NOT_CONFIRMED at 150 s; core takes it back and
-        # releases it; DID_NOT is recorded; the interruption is not tried again; P3 does not hold it (the maintainer's Q3).
+        # never taken. DEFER at 60 s (the old window) and 149.9 s, NOT_CONFIRMED at 150 s; core takes it back and
+        # releases it; DID_NOT is recorded; the interruption is not tried again; P3 does not hold it.
         scenario("f2_never_taken_taken_back_at_150_s", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(60), verify(41, 60), at(149.9), verify(41, 149.9), at(150),
                   verify(41, 150), ["tries"], moved(41, "withdrawn_unconfirmed", withdraw_reason="not_delivered_on_open"),
                   released(41), ["tries"], sender(41),
                   ["seam", "goals", {thread(41): ACTIVE}], ["ask", "gates", "thread_available", usage(41), {}]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # F2c: three interruptions, each not taken: three tries, three take-backs, did_not 3.
+        # Three interruptions, each not taken: three tries, three take-backs, did_not 3.
         scenario("f2c_not_taken_every_time_is_tried_every_time", [GOAL],
                  [arm(GOAL)]
                  + [step for number in (41, 42, 43)
@@ -208,11 +207,11 @@ def lifecycle_corpus() -> list:
                  + [["tries"]],
                  seams={"try": tried(), "goals": {thread(number): plain_goal(number)[thread(number)] for number in (41, 42, 43)},
                         **SESSION}),
-        # F3: taken but no turn started: UNKNOWN; core never sends it again.
+        # taken but no turn started: UNKNOWN; core never sends it again.
         scenario("f3_taken_with_no_turn_unknown", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(30), verify(41, 30), moved(41, "submission_unknown"), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # F4: the goal ended while queued: taken back at once, and no count; F4b: ended after the turn started: DID_NOT.
+        # The goal ended while queued: taken back at once, and no count; ended after the turn started: DID_NOT.
         scenario("f4_goal_ended_while_queued", [GOAL],
                  [arm(GOAL), sender(41), send(41), sender(42, OTHER_KEY), send(42, OTHER_KEY), at(5),
                   verify(41, 5), verify(42, 5, OTHER_KEY), released(41), released(42, OTHER_KEY), ["tries"]],
@@ -227,15 +226,15 @@ def lifecycle_corpus() -> list:
                  [arm(GOAL), sender(41), send(41), at(5), ["seam", "goals", {thread(41): "paused"}],
                   moved(41, "turn_started"), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # F5: another goal took its place while queued: taken back; neither goal's id reaches the file.
+        # another goal took its place while queued: taken back; neither goal's id reaches the file.
         scenario("f5_goal_replaced_while_queued", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(5),
                   ["seam", "goals", {thread(41): {"goal_id": "goal-other-77", "status": ACTIVE}}], verify(41, 5),
                   released(41), ["tries"]],
                  seams={"try": tried(), "goals": {thread(41): [{"goal_id": PLANTED, "status": LIMITED}] * 3
                                                  + [{"goal_id": PLANTED, "status": ACTIVE}]}, **SESSION}),
-        # F6, F7: a delete that fails or cannot be confirmed ends unknown and sends nothing; deleted but it ran anyway is
-        # the turn started (WORKED); F11: any other end is VOID, nothing counted.
+        # A delete that fails or cannot be confirmed ends unknown and sends nothing; deleted but it ran anyway is
+        # the turn started (WORKED); any other end is VOID, nothing counted.
         scenario("f6_f7_a_take_back_that_cannot_be_confirmed", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(150), verify(41, 150),
                   moved(41, "withdrawn_unconfirmed", withdraw_reason="not_delivered_on_open"),
@@ -250,12 +249,12 @@ def lifecycle_corpus() -> list:
                  [arm(GOAL), sender(41), send(41), sender(42, OTHER_KEY), send(42, OTHER_KEY),
                   moved(41, "cancelled"), moved(42, "superseded", OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": {**plain_goal(41), **plain_goal(42)}, **SESSION}),
-        # F9: the Codex in force changed mid-attempt.
+        # The Codex in force changed mid-attempt.
         scenario("f9_engine_changed_mid_attempt", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(5), ["seam", "try", tried(engine="0.156.0")], verify(41, 5),
                   released(41), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        # F13: the clock moved back.
+        # The clock moved back.
         scenario("f13_clock_moved_back", [GOAL],
                  [arm(GOAL), sender(41), send(41), at(-30), verify(41, -30), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
@@ -304,10 +303,10 @@ def lifecycle_corpus() -> list:
 
 
 def file_corpus() -> list:
-    """F10: the file the tries are kept in. A file that is there but cannot be read (a folder in its place), is damaged or
-    is out of shape is REFUSED (REVIEW-gf GFR-3n, seat GF2): no try is made while it stands and it is never overwritten,
+    """The file the tries are kept in. A file that is there but cannot be read (a folder in its place), is damaged or
+    is out of shape is REFUSED: no try is made while it stands and it is never overwritten,
     so P5 answers as v0.6.26 does and the ordinary continuation goes; only P23, which v0.6.26 does not have, differs.
-    (Seat beta1: GF4 wrote these before GFR-3n, when such a file was read as empty and replaced.)"""
+    Previously such a file was read as empty and replaced."""
     why("f10_damaged_file_is_refused_and_kept", "GF4-f10-the-tries-file", SOURCE,
         "A tries file that is there but cannot be read, or is damaged, is refused and kept as it is: no try is made, the "
         "ordinary continuation goes as in v0.6.26; P23 (which v0.6.26 does not have) answers DEFER.")
@@ -328,7 +327,7 @@ def file_corpus() -> list:
 
 
 def restart_corpus() -> list:
-    """F8: a restart (a new process over the same home) between the add and P23, and again after the take-back: the file
+    """A restart (a new process over the same home) between the add and P23, and again after the take-back: the file
     drives P23 and P14, one add and one ordinary send in all. Each item is parts (scenarios run one after another on the
     same two homes)."""
     first = scenario("f8_restart_1", [GOAL], [arm(GOAL), sender(41), send(41), ["tries"]],
@@ -397,7 +396,7 @@ class GoalTryCase(advturns.AdvTurnsCase):
         self.planted_nowhere(rust_home)
 
     def planted_nowhere(self, home: Path) -> None:
-        """F15: no goal id, no queue id, no words and no interruption id in the file or the journal."""
+        """No goal id, no queue id, no words and no interruption id in the file or the journal."""
         found = (home / "config" / "advanced" / "goaltries.json")
         text = found.read_text(encoding="utf-8") if found.is_file() else ""
         journal = json.dumps(advturns.dump(home).get("journal", []))

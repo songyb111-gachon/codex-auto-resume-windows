@@ -1,0 +1,189 @@
+== Some(true) pid=77
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) pid=77
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None pid=77
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) last_tick_at=0.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3072 characters, ac9072c7de080e00
+== Some(false) last_tick_at=0.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3074 characters, c70ef7870a0b0d00
+== None last_tick_at=0.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3072 characters, ad2297abcade896e
+== Some(true) last_tick_at=1789999820.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": false, "engine_state": "verified", "last_tick_at ... 3082 characters, f9e7e7dd4e2361b6
+== Some(false) last_tick_at=1789999820.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 829cfe9fcedde9aa
+== None last_tick_at=1789999820.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, 32c3fe5cfb3c28ec
+== Some(true) last_tick_at=1789999819.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": false, "engine_state": "verified", "last_tick_at ... 3082 characters, 2e28ba8b619df8e2
+== Some(false) last_tick_at=1789999819.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, d2738e7e2f8e1f86
+== None last_tick_at=1789999819.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, 01ddae89ed69269c
+== Some(true) last_tick_at=1789999821
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, 7e79632bd59e0fc4
+== Some(false) last_tick_at=1789999821
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 60681b025c0e3007
+== None last_tick_at=1789999821
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, ae80a29646508c01
+== Some(true) last_tick_at='late'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3073 characters, 25fa0ffb1286c31d
+== Some(false) last_tick_at='late'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3075 characters, 2df4a0d2db9e101d
+== None last_tick_at='late'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3073 characters, e0d747f76f690f07
+== Some(true) last_tick_at=9e999
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3073 characters, 25fa0ffb1286c31d
+== Some(false) last_tick_at=9e999
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3075 characters, 2df4a0d2db9e101d
+== None last_tick_at=9e999
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3073 characters, e0d747f76f690f07
+== Some(true) started_at='x', pid='x', last_tick_ok='', code_version=3, engine_state='odd'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "unknown", "last_tick_at": ... 3070 characters, be4edd5969a20dbb
+== Some(false) started_at='x', pid='x', last_tick_ok='', code_version=3, engine_state='odd'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3072 characters, 84551ba1e0fc44aa
+== None started_at='x', pid='x', last_tick_ok='', code_version=3, engine_state='odd'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "unknown", "last_tick_at": ... 3070 characters, a071a3a1e9fefe40
+== Some(true) usage='{', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) usage='{', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None usage='{', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) usage='[{"bucket":"codex","window":"primary","used_percent":12.5,"window_minutes":300,"resets_at":1790001000}]', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) usage='[{"bucket":"codex","window":"primary","used_percent":12.5,"window_minutes":300,"resets_at":1790001000}]', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None usage='[{"bucket":"codex","window":"primary","used_percent":12.5,"window_minutes":300,"resets_at":1790001000}]', usage_at=1789999000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) awake_since=1789999000.0, memory_peak=123456789
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3094 characters, 9fcc15c4ec7c9f0a
+== Some(false) awake_since=1789999000.0, memory_peak=123456789
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3088 characters, 994ecd24b8372d02
+== None awake_since=1789999000.0, memory_peak=123456789
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3086 characters, 3621a467e6057bb8
+== Some(true) memory_peak=-4, awake_since='x'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) memory_peak=-4, awake_since='x'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None memory_peak=-4, awake_since='x'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='clean', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='clean', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3094 characters, e206817fae4f3050
+== None end_mark='clean', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='memory_guard', ended_at=NULL
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='memory_guard', ended_at=NULL
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3093 characters, ba0a5ddf686c7c20
+== None end_mark='memory_guard', ended_at=NULL
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3099 characters, 24912251e250d3bb
+== None end_mark='running', sign_in='0123456789abcdef', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995300.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995300.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3099 characters, 24912251e250d3bb
+== None end_mark='running', sign_in='0123456789abcdef', booted_at=1789995300.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995301.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='running', sign_in='0123456789abcdef', booted_at=1789995301.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None end_mark='running', sign_in='0123456789abcdef', booted_at=1789995301.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='running', sign_in='0123456789abcdee', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='running', sign_in='0123456789abcdee', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None end_mark='running', sign_in='0123456789abcdee', booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='running', sign_in=NULL, booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='running', sign_in=NULL, booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None end_mark='running', sign_in=NULL, booted_at=1789995000.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) end_mark='unexpected', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) end_mark='unexpected', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None end_mark='unexpected', ended_at=1789999100.0
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) homes='[]'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) homes='[]'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None homes='[]'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== Some(true) homes='{'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== Some(false) homes='{'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "verified", "last_tick_a ... 3083 characters, 7cdc7404d353a692
+== None homes='{'
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": null, "watcher": {"running": null, "ticking": null, "engine_state": "verified", "last_tick_at" ... 3081 characters, edee273deaef9718
+== 
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== [
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== []
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== null
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"blocked":"engine_missing"}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"blocked":["detection_blocked:engine_missing"]}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"unknown_error":{"word":"x","count":2}}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"unknown_label":{"kind":"originator","word":"vscode","count":2,"engine":null,"pointer":true}}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3519 characters, 5078af842bfec973
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"unknown_label":{"kind":"originator","word":"vscode","count":2,"pointer":1}}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3419 characters, 87ff86ad17258792
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"unknown_label":{"kind":"thread_source","word":"x","count":0}}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"unknown_label":[]}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"updated_from":"0.6.29","layout_untested":"0.160.0"}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3173 characters, e699880443d98f74
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== {"format":"codex-auto-resume/selfcheck/1","started_at":1789990000.0,"x":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3081 characters, c13c327ac2582bbd
+== power file 
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+== power file {
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+== power file {}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+== power file []
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+== power file null
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+== power file {"format":"x"}
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": true, "watcher": {"running": true, "ticking": true, "engine_state": "verified", "last_tick_at" ... 3143 characters, 1fb6d5ed0277bb24
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+power-action {} => {"ok": true, "result": {"view": {"armed": null, "shown": null, "last": null}, "actions": [{"value": "sleep", "available": false, "reason": null}, {"value": "hibernate", "available": false, "reason": null}, {"value": "shut_down", "available": false, "reason": null}], "managed": false, "upgrade_pending": false}}
+power-action {} => {"ok": false, "error": "the power action could not be read; try again", "error_code": "state_busy"}

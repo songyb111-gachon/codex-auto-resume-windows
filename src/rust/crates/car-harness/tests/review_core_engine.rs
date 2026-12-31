@@ -1,4 +1,4 @@
-//! Reproducers for REVIEW-CORE.md, using the repeat check's scratch databases and backend.
+//! Core regression cases, using the repeat check's scratch databases and backend.
 
 #[path = "repeat/meter.rs"]
 mod meter;

@@ -7,13 +7,15 @@ use std::sync::Arc;
 
 use car_config::winpath;
 use car_machine::compat::model::{REPORT_MAX_AGE, safe_version};
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{Map, NULL, Value};
+use car_machine::lax::{Decode, Lax};
 use car_machine::pyval;
 use car_platform::paths::normcase;
 
 use super::cache::coerce;
+use super::facts::{Checks, Engine, Signature, Verdict};
 use super::files::path_digest;
-use super::standing::{FAIL, NOT_APPLICABLE, PASS, UNAVAILABLE};
+use super::standing::{FAIL, PASS, UNAVAILABLE};
 use crate::appserver::{BROKEN, PROTOCOL_METHODS, last_result};
 use crate::errors::{Error, Result};
 use crate::pairing;
@@ -24,10 +26,6 @@ use crate::transport::Backend;
 mod reads;
 pub(super) use reads::documented_checks;
 pub(crate) use reads::verdicts;
-
-fn put(map: &mut Map, key: &str, value: &str) {
-    map.insert(Str::from(key), Value::from(value));
-}
 
 /// `_columns(connection, table)`: the column names, or none for a table name that is not a plain word.
 fn columns(connection: &rusqlite::Connection, table: &str) -> rusqlite::Result<Vec<String>> {
@@ -47,14 +45,18 @@ fn columns(connection: &rusqlite::Connection, table: &str) -> rusqlite::Result<V
 
 /// `source_checks(source)`: E6/E7 and the two directories, through a read-only connection; column names only.
 pub fn source_checks(system: &dyn System, home: &str) -> Map {
-    inspect(home, |path| system.resolve(path)).0
+    inspect(home, |path| system.resolve(path)).0.to_map()
 }
 
 // Keep absence separate from a failed open. Both say UNAVAILABLE on the wire.
 // Reuse the same listing and state query, including their errors, for this report.
-fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map, [bool; 2]) {
+fn passed(yes: bool) -> Verdict {
+    if yes { Verdict::Pass } else { Verdict::Fail }
+}
+
+fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Checks, [bool; 2]) {
     let mut absent = [false; 2];
-    let mut checks = Map::new();
+    let mut checks = Checks::default();
     for name in [
         "state_schema",
         "history_schema",
@@ -63,7 +65,7 @@ fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map,
         "sessions_directory",
         "lock_directory",
     ] {
-        put(&mut checks, name, UNAVAILABLE);
+        checks.put(name, Verdict::Unavailable);
     }
     if !Path::new(home).is_dir() {
         return (checks, absent);
@@ -91,8 +93,8 @@ fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map,
                     // v0.6.26 final: Codex makes its history with the first conversation it saves, so a home whose
                     // newest state database was read and holds none has no history yet - "not yet", as a lock folder
                     // is. With a conversation it stays unavailable: there Codex moved, renamed or dropped it.
-                    put(&mut checks, "history_schema", NOT_APPLICABLE);
-                    put(&mut checks, "projection_table", NOT_APPLICABLE);
+                    checks.put("history_schema", Verdict::NotApplicable);
+                    checks.put("projection_table", Verdict::NotApplicable);
                 }
                 return Ok(false);
             };
@@ -110,7 +112,7 @@ fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map,
                     break;
                 }
             }
-            put(&mut checks, check, if missing { FAIL } else { PASS });
+            checks.put(check, passed(!missing));
             if kind == "state" && !missing {
                 // A read that fails leaves it unknown (None), the check as it always was.
                 threads = sql::query(&connection, "SELECT 1 FROM threads LIMIT 1", &[])
@@ -128,18 +130,14 @@ fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map,
                     && sql::projection_columns(
                         &columns(&connection, "thread_history_projection_state").map_err(|_| ())?,
                     );
-                put(
-                    &mut checks,
-                    "projection_table",
-                    if projection { PASS } else { FAIL },
-                );
+                checks.put("projection_table", passed(projection));
             }
             Ok(true)
         })();
         if outcome.is_err() {
-            put(&mut checks, check, UNAVAILABLE);
+            checks.put(check, Verdict::Unavailable);
             if kind == "history" {
-                put(&mut checks, "projection_table", UNAVAILABLE);
+                checks.put("projection_table", Verdict::Unavailable);
             }
         }
     }
@@ -149,13 +147,13 @@ fn inspect(home: &str, mut resolve: impl FnMut(&str) -> Option<String>) -> (Map,
     ] {
         let there = Path::new(&winpath::join(home, directory)).is_dir();
         let word = if there {
-            PASS
+            Verdict::Pass
         } else if name == "lock_directory" && threads == Some(true) {
-            FAIL
+            Verdict::Fail
         } else {
-            NOT_APPLICABLE
+            Verdict::NotApplicable
         };
-        put(&mut checks, name, word);
+        checks.put(name, word);
     }
     (checks, absent)
 }
@@ -178,41 +176,59 @@ pub fn protocol_check(method: &str) -> &'static str {
 }
 
 /// `api_checks()`.
-pub fn api_checks(system: &dyn System) -> Map {
-    let mut checks = Map::new();
-    put(
-        &mut checks,
+pub fn api_checks(system: &dyn System) -> Checks {
+    let mut checks = Checks::default();
+    checks.put(
         "restart_manager",
         if system.restart_manager_available() {
-            PASS
+            Verdict::Pass
         } else {
-            UNAVAILABLE
+            Verdict::Unavailable
         },
     );
-    put(
-        &mut checks,
-        "protocol_usage_method",
-        protocol_check("account/rateLimits/read"),
-    );
-    put(
-        &mut checks,
-        "protocol_delete_method",
-        protocol_check("thread/queue/delete"),
-    );
+    for (name, method) in [
+        ("protocol_usage_method", "account/rateLimits/read"),
+        ("protocol_delete_method", "thread/queue/delete"),
+    ] {
+        checks.put(name, Verdict::of_word(protocol_check(method)));
+    }
     checks
 }
 
 /// `_engine_part(raw)`.
 pub fn engine_part(raw: &Value) -> Map {
-    let mut part = Map::new();
-    for name in ["official_location", "version_runs", "queue_flags"] {
-        let found = match raw {
-            Value::Object(map) => map.get(name).unwrap_or(&car_machine::json::NULL),
-            _ => &car_machine::json::NULL,
+    Probed::read(raw).checks().to_map()
+}
+
+const ENGINE_CHECKS: [&str; 3] = ["official_location", "version_runs", "queue_flags"];
+
+/// One candidate's checks as the record of discovery holds them.
+struct Probed<'a> {
+    results: [Verdict; 3],
+    version: &'a Value,
+    signature: &'a Value,
+}
+
+impl<'a> Probed<'a> {
+    fn read(raw: &'a Value) -> Probed<'a> {
+        let field = |name: &str| match raw {
+            Value::Object(map) => map.get(name).unwrap_or(&NULL),
+            _ => &NULL,
         };
-        put(&mut part, name, coerce(found));
+        Probed {
+            results: ENGINE_CHECKS.map(|name| Verdict::of_word(coerce(field(name)))),
+            version: field("version"),
+            signature: field("signature"),
+        }
     }
-    part
+
+    fn checks(&self) -> Checks {
+        let mut checks = Checks::default();
+        for (name, result) in ENGINE_CHECKS.into_iter().zip(self.results) {
+            checks.put(name, result);
+        }
+        checks
+    }
 }
 
 /// `server_check(backend)`: the app_server_matched check, read off the last look the backend already took.
@@ -229,56 +245,51 @@ pub fn server_check(backend: &Backend) -> &'static str {
     if look == "matched" { PASS } else { FAIL }
 }
 
-fn engine(found: bool, version: Value, signature: Value, digest: Value, candidates: i64) -> Value {
-    let mut out = Map::new();
-    out.insert(Str::from("found"), Value::Bool(found));
-    out.insert(Str::from("version"), version);
-    out.insert(Str::from("signature"), signature);
-    out.insert(Str::from("path_digest"), digest);
-    out.insert(Str::from("candidates"), Value::from(candidates));
-    Value::Object(out)
-}
-
-fn safe(version: &Value) -> Value {
-    safe_version(version).map_or(Value::Null, Value::from)
+fn safe(version: &Value) -> Option<String> {
+    safe_version(version)
+        .and_then(|_| pyval::text(version))
+        .map(str::to_owned)
 }
 
 /// `engine_from_backend(backend)`: (checks, engine) for the backend the watcher is driving.
 pub fn engine_from_backend(backend: &mut Backend) -> (Map, Value) {
-    let raw = Value::Object(backend.engine_checks());
-    let mut checks = engine_part(&raw);
-    // NU11: the schema check, only where it was made (the help ran and no longer offers the flags).
-    if pyval::is(
-        checks
-            .get("queue_flags")
-            .unwrap_or(&car_machine::json::NULL),
-        FAIL,
-    ) && let Some(verdict) = backend.queue_add_check()
-    {
-        put(&mut checks, super::standing::QUEUE_ADD_CHECK, verdict);
+    let (checks, engine) = engine_from_backend_typed(backend);
+    (checks.to_map(), engine.to_value())
+}
+
+pub fn engine_from_backend_typed(backend: &mut Backend) -> (Checks, Engine) {
+    let found = backend.engine_checks_typed();
+    let mut checks = Checks::default();
+    let results = [
+        found.official_location,
+        found.version_runs,
+        found.queue_flags,
+    ];
+    for (name, result) in ENGINE_CHECKS.into_iter().zip(results) {
+        checks.put(name, Verdict::of_word(result));
     }
-    put(&mut checks, "single_candidate", PASS);
-    put(&mut checks, "app_server_matched", server_check(backend));
-    let signature = match &raw {
-        Value::Object(map) => map.get("signature").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    let fine = matches!(&signature, Value::Array(parts) if parts.len() == 2
-        && parts.iter().all(|part| matches!(part, Value::Int(_))
-            && pyval::less_or_equal(&Value::from(0), part).unwrap_or(false)));
-    let signature = if fine { signature } else { Value::Null };
-    let digest = path_digest(backend.system.as_ref(), &backend.codex_exe);
-    let version = match &raw {
-        Value::Object(map) => map.get("version").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    let engine = engine(
-        digest.is_some(),
-        safe(&version),
-        signature,
-        digest.map_or(Value::Null, |each| Value::from(each.as_str())),
-        1,
+    // NU11: the schema check, only where it was made (the help ran and no longer offers the flags).
+    if found.queue_flags == FAIL
+        && let Some(verdict) = backend.queue_add_check()
+    {
+        checks.put(super::standing::QUEUE_ADD_CHECK, Verdict::of_word(verdict));
+    }
+    checks.put("single_candidate", Verdict::Pass);
+    checks.put(
+        "app_server_matched",
+        Verdict::of_word(server_check(backend)),
     );
+    let digest = path_digest(backend.system.as_ref(), &backend.codex_exe);
+    let engine = Engine {
+        found: digest.is_some(),
+        version: safe(&found.version.as_deref().map_or(Value::Null, Value::from)),
+        signature: found
+            .signature_value()
+            .and_then(|stamp| Signature::decode(&stamp))
+            .map(Lax::Typed),
+        path_digest: digest,
+        candidates: Some(1),
+    };
     (checks, engine)
 }
 
@@ -289,88 +300,60 @@ pub fn engine_from_discovery(
     discovery: &[(String, Value)],
     candidates: Option<i64>,
 ) -> Result<(Map, Value)> {
-    let count = candidates.unwrap_or(discovery.len() as i64);
-    if discovery.is_empty() {
-        let mut checks = Map::new();
-        for name in [
-            "official_location",
-            "version_runs",
-            "queue_flags",
-            "single_candidate",
-        ] {
-            put(&mut checks, name, UNAVAILABLE);
-        }
-        return Ok((
-            checks,
-            engine(false, Value::Null, Value::Null, Value::Null, count),
-        ));
-    }
-    let raw_of = |result: &Value| match result {
-        Value::Object(_) => result.clone(),
-        _ => Value::Object(Map::new()),
-    };
-    let field = |value: &Value, key: &str| match value {
-        Value::Object(map) => map.get(key).cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    };
-    if discovery.len() == 1 {
-        let (path, result) = &discovery[0];
-        let mut checks = engine_part(result);
-        put(&mut checks, "single_candidate", PASS);
-        let raw = raw_of(result);
-        let signature = match field(&raw, "signature") {
-            array @ Value::Array(_) => array,
-            _ => Value::Null,
-        };
-        let digest = path_digest(system, path);
-        return Ok((
-            checks,
-            engine(
-                true,
-                safe(&field(&raw, "version")),
-                signature,
-                digest.map_or(Value::Null, |each| Value::from(each.as_str())),
-                count,
-            ),
-        ));
-    }
-    let probed: Vec<Map> = discovery
+    let (checks, engine) = engine_from_discovery_typed(system, discovery, candidates)?;
+    Ok((checks.to_map(), engine.to_value()))
+}
+
+pub fn engine_from_discovery_typed(
+    system: &dyn System,
+    discovery: &[(String, Value)],
+    candidates: Option<i64>,
+) -> Result<(Checks, Engine)> {
+    let probed: Vec<Probed<'_>> = discovery
         .iter()
-        .map(|(_, result)| engine_part(result))
+        .map(|(_, result)| Probed::read(result))
         .collect();
-    let mut checks = Map::new();
-    for name in ["official_location", "version_runs", "queue_flags"] {
-        let all = |word: &str| probed.iter().all(|entry| pyval::is(&entry[name], word));
-        put(
-            &mut checks,
+    let mut engine = Engine {
+        candidates: Some(candidates.unwrap_or(discovery.len() as i64)),
+        ..Engine::default()
+    };
+    if let ([(path, _)], [one]) = (discovery, probed.as_slice()) {
+        let mut checks = one.checks();
+        checks.put("single_candidate", Verdict::Pass);
+        engine.found = true;
+        engine.version = safe(one.version);
+        engine.signature =
+            matches!(one.signature, Value::Array(_)).then(|| Lax::decode(one.signature.clone()));
+        engine.path_digest = path_digest(system, path);
+        return Ok((checks, engine));
+    }
+    let mut checks = Checks::default();
+    for (at, name) in ENGINE_CHECKS.into_iter().enumerate() {
+        let all = |word| !probed.is_empty() && probed.iter().all(|each| each.results[at] == word);
+        checks.put(
             name,
-            if all(PASS) {
-                PASS
-            } else if all(FAIL) {
-                FAIL
+            if all(Verdict::Pass) {
+                Verdict::Pass
+            } else if all(Verdict::Fail) {
+                Verdict::Fail
             } else {
-                UNAVAILABLE
+                Verdict::Unavailable
             },
         );
     }
-    put(&mut checks, "single_candidate", UNAVAILABLE);
-    let mut versions: Vec<Value> = Vec::new();
-    for (_, result) in discovery {
-        let version = field(&raw_of(result), "version");
-        pyval::hashable(&version).map_err(Error::Python)?;
-        if !versions.iter().any(|each| pyval::eq(each, &version)) {
-            versions.push(version);
-        }
+    checks.put("single_candidate", Verdict::Unavailable);
+    // Only a version they all name is the engine's.
+    for each in &probed {
+        pyval::hashable(each.version).map_err(Error::Python)?;
     }
-    let version = if versions.len() == 1 {
-        versions.remove(0)
-    } else {
-        Value::Null
-    };
-    Ok((
-        checks,
-        engine(false, safe(&version), Value::Null, Value::Null, count),
-    ))
+    if let Some((first, rest)) = probed.split_first()
+        && rest
+            .iter()
+            .all(|each| pyval::eq(first.version, each.version))
+    {
+        engine.version = safe(first.version);
+    }
+    Ok((checks, engine))
 }
 
 /// `_candidate_paths(explicit)`: the named engine, resolved, and every build in the official folder.

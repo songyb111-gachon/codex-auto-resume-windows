@@ -1,11 +1,11 @@
-r"""The watcher's start sweep looks again at what an installer set aside (v0.6.27-beta.6, seat setupfive; the beta.2 live
-acceptance's second round, note 1: after a Repair, app.old-<stamp> stayed about 7 minutes with nothing holding it).
+r"""The watcher's start sweep looks again at what an installer set aside (v0.6.27-beta.6; in beta.2,
+after a Repair, app.old-<stamp> stayed about 7 minutes with nothing holding it).
 
 Why it stayed: install.ps1 deletes the trees it moved aside right after its copy, and a program file still held at that
 moment keeps its folder (only bin\codex-auto-resume.exe was left). Two sweeps take such a folder later: the watcher's at
 its start, and the Dashboard bridge's (sweep_soon, 3 s to 10 min). The watcher a Repair starts runs its sweep while the
 installer still holds the install lock, so that gate is closed and it never looked again; with "Open the Dashboard"
-unticked no bridge ran, and the folder waited for the next installer run (W3's uninstall). The watcher now looks again as
+unticked no bridge ran, and the folder waited for the next installer run. The watcher now looks again as
 the bridge does where its first look left anything (src/rust/crates/car-watcher setaside::look_again, whose own test is
 the_watchers_sweep_looks_again_once_the_installer_that_started_it_has_ended); nothing is ever ended to free a folder.
 """

@@ -1,4 +1,4 @@
-"""Seat GF1 (v0.6.27 beta, #70's try, verify and fall back): P23 through car-engine's real watch, store and reader, and
+"""(v0.6.27 beta, #70's try, verify and fall back): P23 through car-engine's real watch, store and reader, and
 a v0.6.26 reader settling the row it leaves.
 
 No reference has P23, so what is compared here is the part after it. A scripted plug that wants `verify` answers
@@ -13,7 +13,7 @@ after the settle window (the claim refunded), then exactly one ordinary continua
 Rust alone also runs the whole scenario with the plug throughout (the beta advanced edition): one take-back, one
 release, one ordinary send in all.
 
-Seat GF2 (DECISIONS.md "GF2's F2 question", pick (a)): car-store's release of that take-back - a `channel_not_taken`
+car-store's release of that take-back - a `channel_not_taken`
 row, which only the beta writes - also clears `recovery_client_id`; v0.6.26 keeps it (on every release). The two traces
 are equal up to that release, at the release equal but for that one column, and what follows - the ordinary
 continuation's receipt, `ambiguous_receipt` on v0.6.26 where codexsim tags every queue item, correlated on Rust - is the
@@ -48,7 +48,7 @@ loaded.loader.exec_module(channelrun)
 channelrun.reference_main(sys.argv[1], sys.argv[2], sys.argv[4])
 '''
 
-# P23 answered by the script: DEFER at the first look (skip 1), NOT_CONFIRMED once - the design's E3 at core level.
+# P23 answered by the script: DEFER at the first look (skip 1), NOT_CONFIRMED once.
 VERIFY = {"wants": ["verify"], "rules": {"verify": [{"answer": "not_confirmed", "skip": 1, "times": 1}]}}
 
 
@@ -154,7 +154,7 @@ class ChannelTakeBack(unittest.TestCase):
         self.assertIn(("withdraw", "channel_not_taken"), left["events"])
 
         # v0.6.26 and the beta's NULL reader take the same world up the same way, step for step, to the release; there
-        # Rust gives up the try's client id (GF2), and v0.6.26 keeps it.
+        # Rust gives up the try's client id, and v0.6.26 keeps it.
         column = list(settled_ref["rows"][0]).index("recovery_client_id")
         difference = diffs_engine.first_difference(theirs["trace"], ours["trace"])
         self.assertIsNotNone(difference, "the release kept the try's client id on Rust (GF2)")
@@ -185,10 +185,10 @@ class ChannelTakeBack(unittest.TestCase):
         self.assertIsNone(done["withdraw_reason"])
         # What the ordinary continuation then comes to on v0.6.26 (a downgrade): in codexsim's world every queue item
         # carries a client id, and v0.6.26's release keeps the first send's `recovery_client_id`, so the second send's
-        # receipt is `ambiguous_receipt` - unknown, never sent again (AUDIT-v0628, 2026-12-01, seat GF1: kept).
+        # receipt is `ambiguous_receipt` - unknown, never sent again.
         self.assertEqual((done["state"], done["last_error"], done["attempt_count"]),
                          ("submission_unknown", "ambiguous_receipt", 2), done)
-        # The beta's own release gave it up (GF2): the ordinary continuation is correlated, never ambiguous, on Rust with
+        # The beta's own release gave it up: the ordinary continuation is correlated, never ambiguous, on Rust with
         # the NULL plug and with the plug throughout alike.
         for rows in (settled_rust["rows"], settled_whole["rows"]):
             (end,) = rows

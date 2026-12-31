@@ -1,7 +1,7 @@
-//! `win/dpapi.py` (seat S7.2a): Windows' data protection for the current user, with this product's label, so a blob
+//! `win/dpapi.py`: Windows' data protection for the current user, with this product's label, so a blob
 //! made here opens only for this Windows user and only for this label. What it protects is a saved Codex sign-in file
-//! (`profiles`, through `state::seam::accounts::Host`, which S7.2b fills); nothing else in the edition uses it. The calls
-//! are car-platform's (`car_platform::dpapi`, D3).
+//! (`profiles`, through `state::seam::accounts::Host`); nothing else in the edition uses it. The calls
+//! are car-platform's (`car_platform::dpapi`).
 
 pub use car_platform::dpapi::DpapiError;
 

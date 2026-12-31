@@ -1,5 +1,5 @@
-"""THE table of the advanced proxy (maintainer Q3 (c)): every module of `codex_auto_resume_advanced` at the v0.6.26 tag, the
-seat that ports it (P7-DESIGN 2.2), and what of it runs on Rust when a test imports it under CODEX_AR_CORE=rust.
+"""THE table of the advanced proxy: every module of `codex_auto_resume_advanced` at the v0.6.26 tag, the
+module group, and what of it runs on Rust when a test imports it under CODEX_AR_CORE=rust.
 
 A row says one of:
 
@@ -10,14 +10,14 @@ A row says one of:
   forwarded object is Rust's; the module's own top-level functions are the reference's until they get a row of names.
 * HANDED - its values are handed to car-adv as data (definitions, policies, catalogs); its own rules wait.
 * DATA - words and constants only: nothing to decide.
-* WAITS (no keyword) - the reference's own module until its seat forwards it.
+* WAITS (no keyword) - the reference's own module until a forwarder exists.
 
 How to add a module:
 1. Serve it: a call in advserve (`src/advanced/rust/crates/car-adv/examples/advserve/main.rs` `dispatch`) - a new session
    kind for a class (as `open` makes a runtime or a state), or an `op` of an existing probe for pure functions.
-2. Forward it: a class or function in a module of this package (yours: `advproxy/<seat>.py`) with the reference's
+2. Forward it: a class or function in a package module (`advproxy/<module>.py`) with the reference's
    signature that calls `pipe.PIPE.request(...)` and answers what car-adv asks back.
-3. Name it here: `forwards={"Name": "<seat>.Name"}` on the module's row (one row per module; nothing else to edit).
+3. Name it here: `forwards={"Name": "<module>.Name"}` in its row (one row per module; nothing else to edit).
 4. Prove it: `python -X utf8 tests/rustdiff/advproxy/ledger.py --run <files>` moves each file the module unlocks from
    "waits" to "green on Rust" (it runs the file on both lanes and counts its calls to advserve), and a mutation in
    your Rust must fail one of them.
@@ -421,7 +421,7 @@ MODULES = {
         note="`Catalogs` (and the package's CATALOGS) car-adv's statement::Catalogs (proxy3, advserve `op` statement.*); "
              "the catalogs' folder handed to car-adv as before; the module's key functions are the reference's"),
     'surfaces': _row('S7.3a', forwards={
-        'answer': 'proxy5d2_measure.answer',  # proxy5d2: measure/measure-verdict over the runtime's seams; s73a's else
+        'answer': 'proxy5d2_measure.answer',  # measure/measure-verdict over the runtime's seams; s73a's else
         'bridge': 'proxy5d2_measure.bridge',
         'mcp': 's73a.mcp',
         'rows': 's73a.rows',

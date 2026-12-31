@@ -7,26 +7,31 @@
 
 use car_machine::compat::model::{EPOCH_MAX, EPOCH_MIN, product_key, safe_version};
 use car_machine::domain::states::epoch;
-use car_machine::json::{Map, Str, Value};
+use car_machine::json::{Int, Map, Str, Value};
+use car_machine::lax::{Decode, Lax, Number};
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::compat_model as words;
 
+use super::facts::{
+    Capabilities, Checks, Data, Engine, Signature, Standing, Verdict, text, word_of,
+};
 use super::standing::{
-    BETA_CHECKS, CAPABILITIES, SEND_GATE, UNAVAILABLE, UNKNOWN, aggregate, own_reason,
+    BETA_CHECKS, CAPABILITIES, READ_CHECKS, SEND_GATE, UNAVAILABLE, aggregate, evaluate_typed,
+    needs_read, own_reason, second_way,
 };
 
 /// Carry a beta verdict only beside the failure it was asked about.
-fn beta_checks(given: &Map, checks: &mut Map) {
-    use super::standing::{READ_CHECKS, failed, needs_read};
-    for (db, name) in std::iter::once(("queue_flags", BETA_CHECKS[0]))
-        .chain(READ_CHECKS.into_iter().filter(|_| crate::documented::on()))
-    {
-        if (failed(checks, db) || (name != BETA_CHECKS[0] && needs_read(checks, db)))
+fn beta_checks(given: &Checks, checks: &mut Checks) {
+    let reads = READ_CHECKS
+        .into_iter()
+        .filter(|_| crate::documented::on())
+        .map(|(db, name)| (db, name, true));
+    for (db, name, read) in std::iter::once(("queue_flags", BETA_CHECKS[0], false)).chain(reads) {
+        if (checks.is(db, Verdict::Fail) || (read && needs_read(checks, db)))
             && let Some(result) = given.get(name)
-            && (pyval::in_tuple(result, words::RESULTS)
-                || (name != BETA_CHECKS[0] && pyval::is(result, UNKNOWN)))
+            && (result.is_result() || (read && result == Verdict::Unknown))
         {
-            checks.insert(Str::from(name), result.clone());
+            checks.put(name, result);
         }
     }
 }
@@ -51,12 +56,12 @@ fn object(pairs: Vec<(&str, Value)>) -> Value {
 
 /// What refused a report: a ValueError or TypeError (the report is None), or an exception let through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Refused {
+pub(super) enum Refused {
     No,
     Raised(&'static str),
 }
 
-type Clean<T> = Result<T, Refused>;
+pub(super) type Clean<T> = Result<T, Refused>;
 
 fn raised(class: &'static str) -> Refused {
     match class {
@@ -65,51 +70,39 @@ fn raised(class: &'static str) -> Refused {
     }
 }
 
-/// `value in a_frozenset_of_texts`: an unhashable value raises TypeError.
-fn in_frozen(value: &Value, members: &[&str]) -> Clean<bool> {
-    pyval::in_set(value, members).map_err(raised)
-}
-
 /// `_finite_number(value)`.
 pub fn finite_number(value: &Value) -> Py<bool> {
     Ok(matches!(value, Value::Int(_) | Value::Float(_)) && pyval::is_finite(value)?)
 }
 
-fn as_float(value: &Value) -> Value {
-    match value {
-        Value::Int(_) | Value::Bool(_) => Value::Float(
-            pyval::Num::of(value)
-                .map(pyval::Num::as_f64)
-                .unwrap_or(f64::NAN),
-        ),
-        other => other.clone(),
-    }
+fn as_float(value: &Value) -> f64 {
+    pyval::Num::of(value).map_or(f64::NAN, pyval::Num::as_f64)
 }
 
 /// `_epoch_or_none(value)`.
-fn epoch_or_none(value: &Value) -> Clean<Value> {
+fn epoch_or_none(value: &Value) -> Clean<Option<f64>> {
     if matches!(value, Value::Null) {
-        return Ok(Value::Null);
+        return Ok(None);
     }
     if !epoch(value, EPOCH_MIN, EPOCH_MAX, false, true).map_err(raised)? {
         return Err(Refused::No);
     }
-    Ok(as_float(value))
+    Ok(Some(as_float(value)))
+}
+
+/// An absent field, or one `read` takes. Anything else refuses the report.
+fn optional<T>(value: &Value, read: impl FnOnce(&Value) -> Option<T>) -> Clean<Option<T>> {
+    match value {
+        Value::Null => Ok(None),
+        _ => read(value).map(Some).ok_or(Refused::No),
+    }
 }
 
 /// `_small_int_or_none(value)`.
-fn small_int_or_none(value: &Value) -> Clean<Value> {
-    match value {
-        Value::Null => Ok(Value::Null),
-        Value::Int(number)
-            if number
-                .as_i64()
-                .is_some_and(|n| (0..=2_147_483_647).contains(&n)) =>
-        {
-            Ok(value.clone())
-        }
-        _ => Err(Refused::No),
-    }
+fn small_int_or_none(value: &Value) -> Clean<Option<i64>> {
+    optional(value, |value| {
+        i64::decode(value).filter(|n| (0..=2_147_483_647).contains(n))
+    })
 }
 
 fn hex64(value: &str) -> bool {
@@ -119,139 +112,144 @@ fn hex64(value: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// `_clean_engine(value)`.
-fn clean_engine(value: &Value) -> Clean<Value> {
-    if !matches!(value, Value::Object(_)) || !matches!(get(value, "found"), Value::Bool(_)) {
-        return Err(Refused::No);
+impl Engine {
+    /// `_clean_engine(value)`.
+    pub(super) fn read(value: &Value) -> Clean<Engine> {
+        let Value::Bool(found) = get(value, "found") else {
+            return Err(Refused::No);
+        };
+        Ok(Engine {
+            found: *found,
+            version: optional(get(value, "version"), |version| {
+                safe_version(version)
+                    .and_then(|_| pyval::text(version))
+                    .map(str::to_owned)
+            })?,
+            signature: optional(get(value, "signature"), Signature::decode)?.map(Lax::Typed),
+            path_digest: optional(get(value, "path_digest"), |digest| {
+                String::decode(digest).filter(|digest| hex64(digest))
+            })?,
+            candidates: optional(get(value, "candidates"), |count| {
+                i64::decode(count).filter(|n| (0..=1000).contains(n))
+            })?,
+        })
     }
-    let version = get(value, "version");
-    if !matches!(version, Value::Null) && safe_version(version).is_none() {
-        return Err(Refused::No);
-    }
-    let signature = get(value, "signature");
-    if !matches!(signature, Value::Null) {
-        let fine = matches!(signature, Value::Array(parts) if parts.len() == 2
-            && parts.iter().all(|part| matches!(part, Value::Int(_))
-                && pyval::less_or_equal(&Value::from(0), part).unwrap_or(false)));
-        if !fine {
+}
+
+impl Data {
+    /// `_clean_data(value)`.
+    fn read(value: &Value) -> Clean<Data> {
+        if !matches!(value, Value::Object(_)) {
             return Err(Refused::No);
         }
+        let bundled_sequence = small_int_or_none(get(value, "bundled_sequence"))?;
+        let cache_sequence = small_int_or_none(get(value, "cache_sequence"))?;
+        let fetched_at = epoch_or_none(get(value, "fetched_at"))?;
+        let word = |key: &str, members| word_of(get(value, key), members).ok_or(Refused::No);
+        let Value::Bool(expired) = get(value, "expired") else {
+            return Err(Refused::No);
+        };
+        Ok(Data {
+            bundled: word("bundled", words::BUNDLED_STATES)?,
+            bundled_sequence,
+            cache: word("cache", words::CACHE_STATES)?,
+            cache_sequence,
+            cache_origin: optional(get(value, "cache_origin"), |origin| {
+                word_of(origin, words::CACHE_ORIGINS)
+            })?,
+            fetched_at,
+            source: word("source", words::DATA_SOURCES)?,
+            expired: *expired,
+        })
     }
-    let digest = get(value, "path_digest");
-    if !matches!(digest, Value::Null)
-        && !matches!(digest, Value::Str(text) if text.as_str().is_some_and(hex64))
-    {
-        return Err(Refused::No);
-    }
-    let candidates = get(value, "candidates");
-    if !matches!(candidates, Value::Null)
-        && !matches!(candidates, Value::Int(n) if n.as_i64().is_some_and(|n| (0..=1000).contains(&n)))
-    {
-        return Err(Refused::No);
-    }
-    Ok(object(vec![
-        ("found", get(value, "found").clone()),
-        ("version", version.clone()),
-        ("signature", signature.clone()),
-        ("path_digest", digest.clone()),
-        ("candidates", candidates.clone()),
-    ]))
 }
 
-/// `_clean_data(value)`.
-fn clean_data(value: &Value) -> Clean<Value> {
-    if !matches!(value, Value::Object(_)) {
-        return Err(Refused::No);
-    }
-    let clean = object(vec![
-        ("bundled", get(value, "bundled").clone()),
-        (
-            "bundled_sequence",
-            small_int_or_none(get(value, "bundled_sequence"))?,
-        ),
-        ("cache", get(value, "cache").clone()),
-        (
-            "cache_sequence",
-            small_int_or_none(get(value, "cache_sequence"))?,
-        ),
-        ("cache_origin", get(value, "cache_origin").clone()),
-        ("fetched_at", epoch_or_none(get(value, "fetched_at"))?),
-        ("source", get(value, "source").clone()),
-        ("expired", get(value, "expired").clone()),
-    ]);
-    let origin = get(&clean, "cache_origin");
-    if !pyval::in_tuple(get(&clean, "bundled"), words::BUNDLED_STATES)
-        || !pyval::in_tuple(get(&clean, "cache"), words::CACHE_STATES)
-        || !pyval::in_tuple(get(&clean, "source"), words::DATA_SOURCES)
-        || !matches!(get(&clean, "expired"), Value::Bool(_))
-        || !(pyval::in_tuple(origin, words::CACHE_ORIGINS) || matches!(origin, Value::Null))
-    {
-        return Err(Refused::No);
-    }
-    Ok(clean)
-}
-
-/// `_clean_capabilities(value)`.
-fn clean_capabilities(value: &Value) -> Clean<Value> {
-    let Value::Object(map) = value else {
-        return Err(Refused::No);
-    };
-    let mut clean = Map::new();
-    for (name, _, expected) in CAPABILITIES {
-        let entry = map.get(name).unwrap_or(&car_machine::json::NULL);
+impl Standing {
+    fn read(name: &'static str, tier: &'static str, entry: &Value) -> Clean<Standing> {
         if matches!(entry, Value::Null) {
-            clean.insert(
-                Str::from(name),
-                object(vec![
-                    ("state", Value::from(UNKNOWN)),
-                    ("reason", Value::from("local_check_unavailable")),
-                    ("source", Value::from("local")),
-                    ("tier", Value::from(expected)),
-                ]),
-            );
-            continue;
+            return Ok(Standing::unknown(name, tier, "local_check_unavailable"));
         }
         let Value::Object(fields) = entry else {
             return Err(Refused::No);
         };
-        let field = |key: &str| fields.get(key).cloned().unwrap_or(Value::Null);
-        let (state, reason, source, tier) = (
-            field("state"),
-            field("reason"),
-            field("source"),
-            field("tier"),
-        );
-        if !pyval::in_tuple(&state, words::STATES)
-            || !in_frozen(&reason, words::RESOLUTION_REASONS)?
-            || !pyval::in_tuple(&source, words::SOURCES)
-            || !pyval::is(&tier, expected)
-        {
+        let field = |key: &str| fields.get(key).unwrap_or(&car_machine::json::NULL);
+        let word = |key: &str, members| word_of(field(key), members).ok_or(Refused::No);
+        let state = word("state", words::STATES)?;
+        let reason = word("reason", words::RESOLUTION_REASONS)?;
+        let source = word("source", words::SOURCES)?;
+        if !pyval::is(field("tier"), tier) || own_reason(state).is_some_and(|own| own != reason) {
             return Err(Refused::No);
         }
-        let state_word = pyval::text(&state).unwrap_or_default();
-        let reason_word = pyval::text(&reason).unwrap_or_default();
-        if own_reason(state_word).unwrap_or(reason_word) != reason_word {
-            return Err(Refused::No);
-        }
-        let mut item = Map::new();
-        item.insert(Str::from("state"), state.clone());
-        item.insert(Str::from("reason"), reason.clone());
-        item.insert(Str::from("source"), source);
-        item.insert(Str::from("tier"), tier);
-        if let Some(registry) = fields.get("registry_reason") {
-            if !in_frozen(registry, words::REGISTRY_REASONS)? {
-                return Err(Refused::No);
-            }
-            item.insert(Str::from("registry_reason"), registry.clone());
-        }
-        clean.insert(Str::from(name), Value::Object(item));
+        let registry_reason = match fields.get("registry_reason") {
+            Some(why) => Some(word_of(why, words::REGISTRY_REASONS).ok_or(Refused::No)?),
+            None => None,
+        };
+        Ok(Standing {
+            name,
+            state,
+            reason,
+            source: Some(source.to_owned()),
+            tier,
+            registry_reason: registry_reason.map(str::to_owned),
+        })
     }
-    Ok(Value::Object(clean))
+}
+
+impl Capabilities {
+    /// `_clean_capabilities(value)`.
+    fn read(value: &Value) -> Clean<Capabilities> {
+        let Value::Object(map) = value else {
+            return Err(Refused::No);
+        };
+        let entries = CAPABILITIES.iter().map(|(name, _, tier)| {
+            Standing::read(
+                name,
+                tier,
+                map.get(*name).unwrap_or(&car_machine::json::NULL),
+            )
+        });
+        entries.collect::<Clean<_>>().map(Capabilities)
+    }
+}
+
+/// A report that passed every check a reader makes of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Report {
+    pub checked_at: f64,
+    pub product: String,
+    pub engine: Engine,
+    pub data: Data,
+    pub overall: &'static str,
+    pub checks: Checks,
+    pub capabilities: Capabilities,
+    /// The gate's word, where the watcher said it.
+    pub acting: Option<&'static str>,
+}
+
+impl Report {
+    pub fn to_value(&self) -> Value {
+        let mut report = Map::new();
+        report.insert(Str::lit("format"), Value::lit(REPORT_FORMAT));
+        report.insert(Str::lit("checked_at"), Value::Float(self.checked_at));
+        report.insert(Str::lit("product"), Value::from(self.product.as_str()));
+        report.insert(Str::lit("engine"), self.engine.to_value());
+        report.insert(Str::lit("data"), self.data.to_value());
+        report.insert(Str::lit("overall"), Value::lit(self.overall));
+        report.insert(Str::lit("checks"), Value::Object(self.checks.to_map()));
+        report.insert(
+            Str::lit("capabilities"),
+            Value::Object(self.capabilities.to_map()),
+        );
+        if let Some(acting) = self.acting {
+            report.insert(Str::lit("acting"), Value::lit(acting));
+        }
+        Value::Object(report)
+    }
 }
 
 /// `validate_report(value, now=)`: the report as a reader may use it, or None. `Err` is an exception the reference
 /// lets out (an OverflowError).
-pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Value>> {
+pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Report>> {
     match validated(value, now) {
         Ok(report) => Ok(Some(report)),
         Err(Refused::No) => Ok(None),
@@ -259,7 +257,7 @@ pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Value>> {
     }
 }
 
-fn validated(value: &Value, now: Option<f64>) -> Clean<Value> {
+fn validated(value: &Value, now: Option<f64>) -> Clean<Report> {
     if !matches!(value, Value::Object(_)) || !pyval::is(get(value, "format"), REPORT_FORMAT) {
         return Err(Refused::No);
     }
@@ -273,75 +271,55 @@ fn validated(value: &Value, now: Option<f64>) -> Clean<Value> {
         return Err(Refused::No);
     }
     let product = get(value, "product");
-    let product_fine = match product {
-        Value::Str(text) => text.as_str() == Some("unknown") || product_key(product).is_some(),
-        _ => false,
-    };
-    if !product_fine {
-        return Err(Refused::No);
-    }
-    let Value::Object(checks_in) = get(value, "checks") else {
+    let product = pyval::text(product)
+        .filter(|text| *text == "unknown" || product_key(product).is_some())
+        .ok_or(Refused::No)?;
+    let Value::Object(given) = get(value, "checks") else {
         return Err(Refused::No);
     };
-    let mut checks = Map::new();
+    let given = Checks::of_map(given);
+    let mut checks = Checks::default();
     for name in words::CHECKS {
-        let result = checks_in
-            .get(*name)
-            .cloned()
-            .unwrap_or_else(|| Value::from(UNAVAILABLE));
-        if !pyval::in_tuple(&result, words::RESULTS) {
+        let result = given.get(name).unwrap_or(Verdict::Unavailable);
+        if !result.is_result() {
             return Err(Refused::No);
         }
-        checks.insert(Str::from(*name), result);
+        checks.put(name, result);
     }
-    beta_checks(checks_in, &mut checks);
-    let capabilities = clean_capabilities(get(value, "capabilities"))?;
-    let engine = clean_engine(get(value, "engine"))?;
+    beta_checks(&given, &mut checks);
+    let capabilities = Capabilities::read(get(value, "capabilities"))?;
+    let engine = Engine::read(get(value, "engine"))?;
     // Positive evidence can lift only a capability proven locally. Reuse
     // the evaluator so the alternate route retains its own checks and cap.
-    let local = Value::Object(super::standing::evaluate(
-        &checks,
-        get(&engine, "version"),
-        &[],
-    ));
+    let local = evaluate_typed(&checks, &engine.version_value(), &[]);
     // A discovered engine is bound by its path and signature. Only an unbound
     // observation relies on the separate enumeration of candidate paths.
-    let bound = get(&engine, "found") == &Value::Bool(true)
-        && pyval::truthy(get(&engine, "path_digest"))
-        && !matches!(get(&engine, "signature"), Value::Null);
-    for (name, _, _) in CAPABILITIES {
-        let state = pyval::text(get(get(&capabilities, name), "state")).unwrap_or_default();
-        if !matches!(state, "COMPATIBLE" | "VERIFIED" | "CHECKED") {
+    let bound = engine.bound() || engine.candidates.is_some_and(|count| count != 0);
+    for (claimed, proven) in capabilities.iter().zip(local.iter()) {
+        if !matches!(claimed.state, "COMPATIBLE" | "VERIFIED" | "CHECKED") {
             continue;
         }
-        if !pyval::is(get(get(&local, name), "state"), "COMPATIBLE")
-            || (SEND_GATE.contains(&name) && !bound && !pyval::truthy(get(&engine, "candidates")))
-            || (name == "exact_thread_recovery"
-                && super::standing::second_way(&checks)
-                && state != "COMPATIBLE")
+        if proven.state != "COMPATIBLE"
+            || (SEND_GATE.contains(&claimed.name) && !bound)
+            || (claimed.name == "exact_thread_recovery"
+                && second_way(&checks)
+                && claimed.state != "COMPATIBLE")
         {
             return Err(Refused::No);
         }
     }
-    let data = clean_data(get(value, "data"))?;
-    let overall = aggregate(&capabilities, &SEND_GATE).map_err(raised)?;
-    let mut report = Map::new();
-    report.insert(Str::from("format"), Value::from(REPORT_FORMAT));
-    report.insert(Str::from("checked_at"), as_float(checked));
-    report.insert(Str::from("product"), product.clone());
-    report.insert(Str::from("engine"), engine);
-    report.insert(Str::from("data"), data);
-    report.insert(Str::from("overall"), Value::from(overall));
-    report.insert(Str::from("checks"), Value::Object(checks));
-    report.insert(Str::from("capabilities"), capabilities);
-    let acting = get(value, "acting");
-    if !matches!(acting, Value::Null) {
-        if !pyval::in_tuple(acting, words::ENGINE_STATES) {
-            return Err(Refused::No);
-        }
-        report.insert(Str::from("acting"), acting.clone());
-    }
-    Ok(Value::Object(report))
+    Ok(Report {
+        checked_at: as_float(checked),
+        product: product.to_owned(),
+        engine,
+        data: Data::read(get(value, "data"))?,
+        overall: capabilities.overall(),
+        checks,
+        capabilities,
+        acting: optional(get(value, "acting"), |acting| {
+            word_of(acting, words::ENGINE_STATES)
+        })?,
+    })
 }
 
 /// `build_report(...)`: a report ready to write, validated before it is returned. `Err` is the ValueError of a
@@ -360,17 +338,23 @@ pub fn build_report(
     } else {
         "unknown"
     };
-    let mut all = Map::new();
-    for name in words::CHECKS {
-        all.insert(
-            Str::from(*name),
-            checks
-                .get(*name)
-                .cloned()
-                .unwrap_or_else(|| Value::from(UNAVAILABLE)),
-        );
+    let mut all: Map = words::CHECKS
+        .iter()
+        .map(|name| {
+            let result = checks.get(*name).cloned();
+            (
+                Str::lit(name),
+                result.unwrap_or_else(|| Value::lit(UNAVAILABLE)),
+            )
+        })
+        .collect();
+    let mut kept = Checks::of_map(&all);
+    beta_checks(&Checks::of_map(checks), &mut kept);
+    for name in BETA_CHECKS {
+        if let Some(result) = kept.get(name) {
+            all.insert(Str::lit(name), Value::lit(result.word()));
+        }
     }
-    beta_checks(checks, &mut all);
     let mut report = Map::new();
     report.insert(Str::from("format"), Value::from(REPORT_FORMAT));
     report.insert(Str::from("checked_at"), Value::Float(checked_at));
@@ -386,92 +370,131 @@ pub fn build_report(
     if let Some(acting) = acting {
         report.insert(Str::from("acting"), Value::from(acting));
     }
-    validate_report(&Value::Object(report), None)?.ok_or("ValueError")
+    validate_report(&Value::Object(report), None)?
+        .map(|report| report.to_value())
+        .ok_or("ValueError")
 }
 
 /// `_all_unknown(reason)`.
-pub fn all_unknown(reason: &str) -> Value {
-    let mut out = Map::new();
-    for (name, _, tier) in CAPABILITIES {
-        out.insert(
-            Str::from(name),
-            object(vec![
-                ("state", Value::from(UNKNOWN)),
-                ("reason", Value::from(reason)),
-                ("source", Value::from("local")),
-                ("tier", Value::from(tier)),
-            ]),
-        );
-    }
-    Value::Object(out)
+pub fn all_unknown(reason: &'static str) -> Value {
+    Value::Object(Capabilities::unknown(reason).to_map())
 }
 
-/// `unusable_view(status, data=, checked_at=, engine=)`: UNKNOWN for everything.
+/// A report as readers see it, without the path digest or the signature.
+#[derive(Clone, Debug, PartialEq)]
+pub struct View {
+    pub status: &'static str,
+    pub overall: &'static str,
+    pub acting: Option<&'static str>,
+    pub checked_at: Option<f64>,
+    pub found: bool,
+    pub version: Option<String>,
+    pub data: Option<Data>,
+    pub checks: Checks,
+    pub capabilities: Capabilities,
+}
+
+impl View {
+    pub fn of(report: &Report) -> View {
+        View {
+            status: "ok",
+            overall: report.overall,
+            acting: report.acting,
+            checked_at: Some(report.checked_at),
+            found: report.engine.found,
+            version: report.engine.version.clone(),
+            data: Some(report.data.clone()),
+            checks: report.checks.clone(),
+            capabilities: report.capabilities.clone(),
+        }
+    }
+
+    /// UNKNOWN for everything. `report` is the one that cannot be used any more, where there is one.
+    pub fn unusable(status: &str, report: Option<&Report>) -> View {
+        let (status, reason) = match status {
+            "absent" => ("absent", "report_absent"),
+            "stale" => ("stale", "report_stale"),
+            "engine_changed" => ("engine_changed", "engine_changed"),
+            "ok" => ("ok", "report_invalid"),
+            _ => ("invalid", "report_invalid"),
+        };
+        let mut checks = Checks::default();
+        for name in words::CHECKS {
+            checks.put(name, Verdict::Unavailable);
+        }
+        View {
+            status,
+            overall: "unknown",
+            acting: None,
+            checked_at: report.map(|report| report.checked_at),
+            found: report.is_some_and(|report| report.engine.found),
+            version: report.and_then(|report| report.engine.version.clone()),
+            data: report.map(|report| report.data.clone()),
+            checks,
+            capabilities: Capabilities::unknown(reason),
+        }
+    }
+
+    pub fn to_map(&self) -> Map {
+        let mut view = Map::new();
+        view.insert(Str::lit("status"), Value::lit(self.status));
+        view.insert(Str::lit("overall"), Value::lit(self.overall));
+        view.insert(Str::lit("acting"), text(self.acting));
+        view.insert(
+            Str::lit("checked_at"),
+            self.checked_at.map_or(Value::Null, Value::Float),
+        );
+        view.insert(
+            Str::lit("engine"),
+            object(vec![
+                ("found", Value::Bool(self.found)),
+                ("version", text(self.version.as_deref())),
+            ]),
+        );
+        view.insert(
+            Str::lit("data"),
+            self.data.as_ref().map_or(Value::Null, Data::to_value),
+        );
+        view.insert(Str::lit("checks"), Value::Object(self.checks.to_map()));
+        view.insert(
+            Str::lit("capabilities"),
+            Value::Object(self.capabilities.to_map()),
+        );
+        view
+    }
+}
+
+/// `unusable_view(status, data=, checked_at=, engine=)`: [`View::unusable`] beside fields handed over as they are.
 pub fn unusable_view(
     status: &str,
     data: Value,
     checked_at: Value,
     engine: Option<&Value>,
 ) -> Value {
-    let reason = match status {
-        "absent" => "report_absent",
-        "invalid" => "report_invalid",
-        "stale" => "report_stale",
-        "engine_changed" => "engine_changed",
-        _ => "report_invalid",
-    };
-    let status = if words::VIEW_STATUSES.contains(&status) {
-        status
-    } else {
-        "invalid"
-    };
-    let engine_truthy = engine.is_some_and(pyval::truthy);
-    let mut checks = Map::new();
-    for name in words::CHECKS {
-        checks.insert(Str::from(*name), Value::from(UNAVAILABLE));
-    }
-    object(vec![
-        ("status", Value::from(status)),
-        ("overall", Value::from("unknown")),
-        ("acting", Value::Null),
-        ("checked_at", checked_at),
-        (
-            "engine",
+    let mut view = View::unusable(status, None).to_map();
+    view.insert(Str::lit("checked_at"), checked_at);
+    view.insert(Str::lit("data"), data);
+    if let Some(engine) = engine.filter(|engine| pyval::truthy(engine)) {
+        view.insert(
+            Str::lit("engine"),
             object(vec![
-                (
-                    "found",
-                    Value::Bool(
-                        engine_truthy
-                            && pyval::truthy(get(
-                                engine.unwrap_or(&car_machine::json::NULL),
-                                "found",
-                            )),
-                    ),
-                ),
-                (
-                    "version",
-                    if engine_truthy {
-                        get(engine.unwrap_or(&car_machine::json::NULL), "version").clone()
-                    } else {
-                        Value::Null
-                    },
-                ),
+                ("found", Value::Bool(pyval::truthy(get(engine, "found")))),
+                ("version", get(engine, "version").clone()),
             ]),
-        ),
-        ("data", data),
-        ("checks", Value::Object(checks)),
-        ("capabilities", all_unknown(reason)),
-    ])
+        );
+    }
+    Value::Object(view)
 }
 
-/// `view_of(report)`: a usable report as readers see it, without the path digest or the signature.
+/// `view_of(report)`: [`View::of`] a report handed over by its fields' names, each as it is.
 pub fn view_of(report: &Value) -> Value {
     let engine = get(report, "engine");
+    let field = |key| (key, get(report, key).clone());
     object(vec![
         ("status", Value::from("ok")),
-        ("overall", get(report, "overall").clone()),
-        ("acting", get(report, "acting").clone()),
-        ("checked_at", get(report, "checked_at").clone()),
+        field("overall"),
+        field("acting"),
+        field("checked_at"),
         (
             "engine",
             object(vec![
@@ -479,121 +502,122 @@ pub fn view_of(report: &Value) -> Value {
                 ("version", get(engine, "version").clone()),
             ]),
         ),
-        ("data", get(report, "data").clone()),
-        ("checks", get(report, "checks").clone()),
-        ("capabilities", get(report, "capabilities").clone()),
+        field("data"),
+        field("checks"),
+        field("capabilities"),
     ])
 }
 
-/// `mcp_view(view)`: the compatibility summary a model may read - codes, one small number and one timestamp.
-pub fn mcp_view(view: &Value) -> Py<Value> {
-    let fallback;
-    let view = if matches!(view, Value::Object(_)) {
-        view
-    } else {
-        fallback = unusable_view("invalid", Value::Null, Value::Null, None);
-        &fallback
-    };
-    let empty = Value::Object(Map::new());
-    let data = match get(view, "data") {
-        found @ Value::Object(_) => found,
-        _ => &empty,
-    };
-    let source_value = get(data, "source");
-    let source = if pyval::in_tuple(source_value, words::DATA_SOURCES) {
-        pyval::text(source_value).unwrap_or("none")
-    } else {
-        "none"
-    };
-    let sequence = match source {
-        "cache" => get(data, "cache_sequence"),
-        "bundled" => get(data, "bundled_sequence"),
-        _ => get(data, "\u{0}none"),
-    };
-    let sequence = if matches!(sequence, Value::Int(_))
-        && pyval::less_or_equal(&Value::from(0), sequence).unwrap_or(false)
-    {
-        sequence.clone()
-    } else {
-        Value::Null
-    };
-    let in_or = |value: &Value, members: &[&str], or: Value| {
-        if pyval::in_tuple(value, members) {
-            value.clone()
-        } else {
-            or
-        }
-    };
-    let checked = get(view, "checked_at");
-    let checked = if finite_number(checked)? {
-        checked.clone()
-    } else {
-        Value::Null
-    };
-    let mut capabilities = Map::new();
-    let listed = get(view, "capabilities");
-    let entries: Vec<(Str, Value)> = match listed {
-        Value::Object(map) => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        Value::Null => Vec::new(),
-        _ if !pyval::truthy(listed) => Vec::new(),
-        _ => return Err("AttributeError"),
-    };
-    for (name, entry) in entries {
-        if !name
-            .as_str()
-            .is_some_and(|name| CAPABILITIES.iter().any(|(each, _, _)| *each == name))
-        {
-            continue;
-        }
-        let Value::Object(fields) = &entry else {
-            return Err("AttributeError");
+/// What a model may read of a view: codes, one small number and one timestamp.
+#[derive(Clone, Debug, PartialEq)]
+struct Summary {
+    status: &'static str,
+    overall: &'static str,
+    acting: Option<&'static str>,
+    source: &'static str,
+    sequence: Option<Int>,
+    cache: Option<&'static str>,
+    checked_at: Option<Number>,
+    /// Each capability's state and reason, in the view's order.
+    capabilities: Vec<(Str, &'static str, &'static str)>,
+}
+
+impl Summary {
+    /// A view can come from another program: what it does not say in this version's words is left out.
+    fn read(view: &Value) -> Py<Summary> {
+        let data = get(view, "data");
+        let source = word_of(get(data, "source"), words::DATA_SOURCES).unwrap_or("none");
+        let sequence = match source {
+            "cache" => get(data, "cache_sequence"),
+            "bundled" => get(data, "bundled_sequence"),
+            _ => &car_machine::json::NULL,
         };
-        let state = fields.get("state").cloned().unwrap_or(Value::Null);
-        if !pyval::in_tuple(&state, words::STATES) {
-            continue;
+        let checked = get(view, "checked_at");
+        let checked_at = if finite_number(checked)? {
+            Number::decode(checked)
+        } else {
+            None
+        };
+        let listed = get(view, "capabilities");
+        let empty = Map::new();
+        let entries = match listed {
+            Value::Object(entries) => entries,
+            _ if !pyval::truthy(listed) => &empty,
+            _ => return Err("AttributeError"),
+        };
+        let mut capabilities = Vec::new();
+        for (name, entry) in entries {
+            if !CAPABILITIES
+                .iter()
+                .any(|(each, _, _)| name.as_str() == Some(each))
+            {
+                continue;
+            }
+            let Value::Object(_) = entry else {
+                return Err("AttributeError");
+            };
+            let Some(state) = word_of(get(entry, "state"), words::STATES) else {
+                continue;
+            };
+            let reason = get(entry, "reason");
+            pyval::hashable(reason)?;
+            if let Some(reason) = word_of(reason, words::REASONS) {
+                capabilities.push((name.clone(), state, reason));
+            }
         }
-        let reason = fields.get("reason").cloned().unwrap_or(Value::Null);
-        if !pyval::in_set(&reason, words::REASONS)? {
-            continue;
-        }
-        capabilities.insert(
-            name,
-            object(vec![
-                ("state", fields.get("state").cloned().ok_or("KeyError")?),
-                ("reason", fields.get("reason").cloned().ok_or("KeyError")?),
-            ]),
-        );
+        Ok(Summary {
+            status: word_of(get(view, "status"), words::VIEW_STATUSES).unwrap_or("invalid"),
+            overall: word_of(get(view, "overall"), words::ENGINE_STATES).unwrap_or("unknown"),
+            acting: word_of(get(view, "acting"), words::ENGINE_STATES),
+            source,
+            sequence: match sequence {
+                Value::Int(number) if !number.to_string().starts_with('-') => Some(number.clone()),
+                _ => None,
+            },
+            cache: word_of(get(data, "cache"), words::CACHE_STATES),
+            checked_at,
+            capabilities,
+        })
     }
-    Ok(object(vec![
-        (
-            "status",
-            in_or(
-                get(view, "status"),
-                words::VIEW_STATUSES,
-                Value::from("invalid"),
+
+    fn to_value(&self) -> Value {
+        let capabilities: Map = self
+            .capabilities
+            .iter()
+            .map(|(name, state, reason)| {
+                let entry = object(vec![
+                    ("state", Value::lit(state)),
+                    ("reason", Value::lit(reason)),
+                ]);
+                (name.clone(), entry)
+            })
+            .collect();
+        object(vec![
+            ("status", Value::lit(self.status)),
+            ("overall", Value::lit(self.overall)),
+            ("acting", text(self.acting)),
+            ("source", Value::lit(self.source)),
+            (
+                "sequence",
+                self.sequence.clone().map_or(Value::Null, Value::Int),
             ),
-        ),
-        (
-            "overall",
-            in_or(
-                get(view, "overall"),
-                words::ENGINE_STATES,
-                Value::from("unknown"),
+            ("cache", text(self.cache)),
+            (
+                "checked_at",
+                self.checked_at.as_ref().map_or(Value::Null, Number::encode),
             ),
-        ),
-        (
-            "acting",
-            in_or(get(view, "acting"), words::ENGINE_STATES, Value::Null),
-        ),
-        ("source", Value::from(source)),
-        ("sequence", sequence),
-        (
-            "cache",
-            in_or(get(data, "cache"), words::CACHE_STATES, Value::Null),
-        ),
-        ("checked_at", checked),
-        ("capabilities", Value::Object(capabilities)),
-    ]))
+            ("capabilities", Value::Object(capabilities)),
+        ])
+    }
+}
+
+/// `mcp_view(view)`: the compatibility summary a model may read.
+pub fn mcp_view(view: &Value) -> Py<Value> {
+    if matches!(view, Value::Object(_)) {
+        return Ok(Summary::read(view)?.to_value());
+    }
+    let unusable = Value::Object(View::unusable("invalid", None).to_map());
+    Ok(Summary::read(&unusable)?.to_value())
 }
 
 #[test]
@@ -602,7 +626,7 @@ fn an_unsupported_capability_cannot_claim_a_checked_tier() {
     for (name, checks, _) in CAPABILITIES {
         if checks.is_empty() {
             let value = Value::Object(Map::from([(Str::from(name), entry.clone())]));
-            assert!(clean_capabilities(&value).is_err(), "{name}");
+            assert!(Capabilities::read(&value).is_err(), "{name}");
         }
     }
 }

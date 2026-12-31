@@ -102,7 +102,7 @@ impl<T: Clone + PartialEq> Inbox<T> {
         self.lock().wake.is_some()
     }
 
-    /// `post(notice)`: whether the host has it. A wake that panics is a wake that failed (D15: caught here).
+    /// `post(notice)`: whether the host has it. A wake that panics is a wake that failed (caught here).
     pub fn post(&self, notice: T) -> bool {
         let wake = {
             let mut inside = self.lock();

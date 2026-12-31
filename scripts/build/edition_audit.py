@@ -83,7 +83,7 @@ MANIFEST = "payload/app/.codex-plugin/plugin.json"
 # Our own executables, which (d) reads. The runtime's are python.org's, and not ours to judge.
 LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 EXECUTABLES = (WINDOW, LAUNCHER)
-# v0.6.27 (D18): the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
+# v0.6.27: the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
 # messages carry plain lowercase words ("capacity overflow", "operation interrupted", "address in use"); (d) leaves
 # those literals of the advanced window out of it (`plain_word`), as scripts/build/rust_edition_audit.py does for every Rust
 # binary of the Rust payload. Reference archive fixtures check every window literal.
@@ -693,7 +693,7 @@ def audit(standard: Path, advanced: Path, root: Path = ROOT, rebuild=rebuild_sta
     return found
 
 
-# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# v0.6.27: this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the audit (a)-(h) over the
 # Rust-shaped archives and setup programs, handed the rest of the line as it is (scripts/build/rust_edition_audit.py). Without
 # --rust nothing here changed.

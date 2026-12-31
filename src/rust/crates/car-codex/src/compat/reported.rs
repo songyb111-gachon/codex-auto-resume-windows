@@ -141,11 +141,8 @@ pub fn read(path: &str) -> car_machine::pyval::Py<(&'static str, Table)> {
 }
 
 /// `_named(version)`: `codex-cli X` for an engine version given with or without its prefix, or None.
-fn named(version: &Value) -> Option<String> {
-    let Value::Str(text) = version else {
-        return None;
-    };
-    let text = strip(text.as_str()?);
+fn named(version: &str) -> Option<String> {
+    let text = strip(version);
     let full = if text.starts_with(PREFIX) {
         text.to_owned()
     } else {
@@ -155,26 +152,45 @@ fn named(version: &Value) -> Option<String> {
     (safe_version(&value).is_some() && parse_version(&value).is_some()).then_some(full)
 }
 
-/// `lookup(version, path=)`: {"state", "reports", "worked", "failed", "neither", "both"} for one engine version.
-pub fn lookup(version: &Value, path: &str) -> car_machine::pyval::Py<Value> {
-    let answer = |state: &str, counts: Counts| {
+/// What the table says of one engine version.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reported {
+    /// No version was named, or there is no table.
+    Unavailable,
+    Rejected,
+    NoneYet,
+    Counted(Counts),
+}
+
+impl Reported {
+    pub fn to_value(&self) -> Value {
+        let (state, counts) = match self {
+            Reported::Unavailable => ("unavailable", [0; 5]),
+            Reported::Rejected => ("rejected", [0; 5]),
+            Reported::NoneYet => ("none_yet", [0; 5]),
+            Reported::Counted(counts) => ("reported", *counts),
+        };
         let mut map = Map::new();
-        map.insert(Str::from("state"), Value::from(state));
-        for (name, count) in COUNTS.iter().zip(counts) {
-            map.insert(Str::from(*name), Value::from(count));
+        map.insert(Str::lit("state"), Value::lit(state));
+        for (name, count) in COUNTS.into_iter().zip(counts) {
+            map.insert(Str::lit(name), Value::from(count));
         }
         Value::Object(map)
-    };
-    let Some(name) = named(version) else {
-        return Ok(answer("unavailable", [0; 5]));
+    }
+}
+
+/// `lookup(version, path=)`: {"state", "reports", "worked", "failed", "neither", "both"} for one engine version.
+pub fn lookup(version: Option<&str>, path: &str) -> car_machine::pyval::Py<Reported> {
+    let Some(name) = version.and_then(named) else {
+        return Ok(Reported::Unavailable);
     };
     let (standing, table) = read(path)?;
     Ok(match standing {
-        "missing" => answer("unavailable", [0; 5]),
-        "rejected" => answer("rejected", [0; 5]),
-        _ => match table.iter().find(|(each, _)| *each == name) {
-            None => answer("none_yet", [0; 5]),
-            Some((_, counts)) => answer("reported", *counts),
-        },
+        "missing" => Reported::Unavailable,
+        "rejected" => Reported::Rejected,
+        _ => table
+            .iter()
+            .find(|(each, _)| *each == name)
+            .map_or(Reported::NoneYet, |(_, counts)| Reported::Counted(*counts)),
     })
 }

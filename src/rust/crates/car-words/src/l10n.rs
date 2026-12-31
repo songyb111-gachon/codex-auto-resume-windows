@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn a_panic_while_a_process_lock_is_held_leaves_the_words_readable() {
-        // D15: a boundary may poison the preference lock. Compiled catalogs remain readable,
+        // A boundary may poison the preference lock. Compiled catalogs remain readable,
         // and the next preference read must recover from the poisoned lock.
         let poisoned = std::panic::catch_unwind(|| {
             let _preference = preference_cell().lock();

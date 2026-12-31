@@ -1,4 +1,4 @@
-"""Seat watchfix, car-watcher: a settings reload (runtime/app.py `refresh_settings`) with an engine, on both sides.
+"""car-watcher: a settings reload (runtime/app.py `refresh_settings`) with an engine, on both sides.
 
 `RELOAD` runs under the reference tag's Python: the tag's own `App` (enable_logging=False, its lines caught by a
 handler of the script's own) on a scratch home whose state the tag's Store made, the administrator's keys the

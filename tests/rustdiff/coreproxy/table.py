@@ -1,11 +1,11 @@
-"""THE table of the core proxy (TESTS-RUST-DESIGN 3.2 and 8): every core module whose names run on Rust when a test imports
-it under CODEX_AR_CORE=rust, the seat that forwarded it, and what of it is not (yet) forwarded.
+"""THE table of the core proxy: every core module whose names run on Rust when a test imports
+it under CODEX_AR_CORE=rust, its forwarding area, and what of it is not (yet) forwarded.
 
 A row's `forwards` is {name: "<area>.<forwarder>"}: as the module loads, the name is replaced by the forwarder (a class or
 function of this package; one with `__coreproxy_install__` is given the reference's object and returns what replaces it).
 `waits` names what of the module stays the reference's own, and why: never a forward that falls back.
 
-Seats 3b-3d add their rows here (one row per module) and their areas to AREAS.
+Add one row per module here and its area to AREAS.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ MODULES = {
         note="seat coreproxy-store: every method car-store answers (store.py FORWARDED) is car-store's over a session of "
              "car-harness coreproxy_store.rs; the validators, columns and constants are the reference's data",
     ),
-    # seat cpcodex (3b): Codex's own files read by car-codex, a failure classified by car-policy
+    # Codex's own files read by car-codex, a failure classified by car-policy
     "codex_auto_resume.codex.chains": Row(
         "cpcodex",
         forwards={"ChainMemory": "codex.ChainMemory"},
@@ -204,7 +204,7 @@ MODULES = {
     ),
 }
 
-# seat coreproxy-settings (3c): the settings module's functions, and what reads them
+# The settings module's functions, and what reads them
 _SETTINGS = ("defaults", "coerce", "validate_update", "whole_text", "is_custom_text", "field_type", "timing_ladder",
              "high_limits", "theme_preference", "design_preference", "tier_of", "category_enabled", "notification_enabled",
              "describe", "read", "load", "kept", "save", "update")
@@ -288,7 +288,7 @@ MODULES["codex_auto_resume.control.policy"] = Row(
          "NULL plug only)",
 )
 
-# Seat watchproxy (plans/v0627-rust/WATCHPROXY.md): the watcher side. Group 1, the catalogs: l10n is car-words' own
+# The watcher side. Group 1, the catalogs: l10n is car-words' own
 # (tests/rustdiff/coreproxy/words.py) through the platform area's `call`.
 MODULES["codex_auto_resume.l10n"] = Row(
     "watchproxy",

@@ -20,6 +20,9 @@ mod tests;
 
 const REPLY: u64 = 30_000;
 const WAIT: u64 = REPLY + 60_000;
+/// Every call has its answer by then, a refusal if no other: it waits behind others for one `WAIT` at most, and as
+/// long again for its own.
+pub const ANSWERED: u64 = 2 * WAIT;
 const SILENT: u64 = 300_000;
 const RETRY: u64 = 300_000;
 const FAILURES: u8 = 3;

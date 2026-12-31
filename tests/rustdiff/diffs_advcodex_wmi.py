@@ -1,5 +1,5 @@
-"""S7.2c remainder: `codex/wmi_escape.py` (measurement MW's launcher) as the v0.6.26 final has it, held equal to
-car-adv's `codex::wmi_escape` - and NEVER run (P7-DESIGN section 4).
+"""`codex/wmi_escape.py` (measurement MW's launcher) as the v0.6.26 final has it, held equal to
+car-adv's `codex::wmi_escape` - and NEVER run.
 
 On both sides every effect of `probe()` is a scripted stand-in that logs it: the interpreter's launcher, the scratch
 folder, the bootstrap written, the job object and its limit, the helper started (its whole argv and creation flags),

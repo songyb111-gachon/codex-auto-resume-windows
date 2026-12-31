@@ -10,9 +10,6 @@ impl Run<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Success> {
         let mut snapshot = self.snapshot()?;
-        if let Some(prior) = self.store.coordinator()?.and_then(|c| c.progress.evidence) {
-            snapshot.accounts = prior.accounts;
-        }
         snapshot.manifests = [self.home, self.archive]
             .map(|folder| recover::moved::manifest(folder).unwrap_or_else(|_| "-".into()));
         self.record.progress.evidence = Some(snapshot);
@@ -89,12 +86,26 @@ impl Run<'_> {
                 #[cfg(test)]
                 crate::points::at("closed", "dashboard")?;
             }
+            // What was asked is whether the accounts saved in this installation may
+            // go, not whether a list of files may. The watcher that writes them has
+            // ended here, so this is the first moment that names them all: a sign-in
+            // it refreshed since the question is one of them, not a new one.
+            if self.deletes_accounts() {
+                let accounts = self.snapshot()?.accounts;
+                if let Some(proof) = &mut self.record.progress.evidence {
+                    proof.accounts = accounts;
+                }
+            }
             self.done(Quiescing, io.out)?;
             self.prepare(watcher.finishing(), io.worker, io.out)?;
             self.replace(&mut watcher, io.out)?;
             self.configure(support, &mut watcher, &mut closed, io)
         })();
-        if result.is_err() && self.recovery() == Recovery::Reconcile {
+        let mut stop = match result {
+            Ok(success) => return Ok(success),
+            Err(stop) => stop,
+        };
+        if self.recovery() == Recovery::Reconcile {
             let _ = watcher.on_failure(
                 || {
                     self.intent()
@@ -107,8 +118,20 @@ impl Run<'_> {
                 io.out,
             );
             lines(io.out, closed.reopen(io.environment, false));
+        } else {
+            stop.reopen = closed.owe();
         }
-        result
+        // The setup step has said it already where it was the one that stopped.
+        if stop.recovery.is_none()
+            && self.restore()
+            && matches!(
+                self.recovery(),
+                Recovery::UndoMigration | Recovery::ResolveChild
+            )
+        {
+            say(io.out, M::Interrupted);
+        }
+        Err(stop)
     }
 
     fn prepare(
@@ -228,14 +251,10 @@ impl Run<'_> {
         }
         self.sweep(false)?;
         if !file(self.home, CORE)? {
-            if self.restore() {
-                say(out, M::GoneFromCopy);
-                return Err(defer(out, Recovery::UndoMigration));
-            }
             return Err(failed(
                 out,
                 F::LostCore {
-                    restoring: false,
+                    restoring: self.restore(),
                     upgrade: self.upgrade(),
                 },
             ));

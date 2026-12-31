@@ -1,4 +1,4 @@
-//! car-codex's app-server half and the registry (S3.3), one way in: `codexapp.script`.
+//! car-codex's app-server half and the registry, one way in: `codexapp.script`.
 //!
 //! A case is a stand-in world - the process list, who holds which file, the identities of live processes, the
 //! signers of files, the four variables the pairing reads, this process's pid, the clock and the Restart Manager -
@@ -253,7 +253,7 @@ impl System for World {
             .collect())
     }
 
-    /// Seat nufix (REVIEW-nu NUR-N2): the world's `identities` (a file's whole signer: its subject and chain) where it
+    /// The world's `identities` (a file's whole signer: its subject and chain) where it
     /// names the file; else the signer the world's `signers` gives, as the identity of that name alone - so worlds that
     /// say nothing of chains answer as before.
     fn signer_identity(&self, path: &str) -> Result<String, Option<&'static str>> {
@@ -401,7 +401,7 @@ pub struct Case {
     pub backend: Option<Backend>,
     watch: Option<Watch>,
     said: Arc<Mutex<Vec<String>>>,
-    last_found: Option<Arc<Value>>,
+    last_found: Option<Arc<layout::Snapshot>>,
     pub registry: crate::registry::State,
 }
 
@@ -439,7 +439,10 @@ fn backend_state(backend: &Backend) -> Value {
         ),
         (
             "layout",
-            backend.layout.as_deref().cloned().unwrap_or(Value::Null),
+            backend
+                .layout
+                .as_ref()
+                .map_or(Value::Null, |found| found.to_value()),
         ),
         ("protocol_results", results_value(&backend.protocol_results)),
         (
@@ -628,14 +631,11 @@ impl Case {
                     _ => None,
                 };
                 let exe = option_text(&arg(1));
-                ok(layout::snapshot(
-                    system,
-                    rows.as_deref(),
-                    exe.as_deref(),
-                    seen.as_ref(),
-                ))
+                let found =
+                    layout::snapshot(system, rows.as_deref(), exe.as_deref(), seen.as_ref());
+                ok(found.to_value())
             }
-            "catalogued" => ok(Value::Bool(layout::catalogued(&arg(0)))),
+            "catalogued" => ok(Value::Bool(look_of(&arg(0)).catalogued())),
             "layout.read" => ok(layout::read(&text_of(&arg(0))).unwrap_or(Value::Null)),
             "file" => ok(std::fs::read(text_of(&arg(0)))
                 .map_or(Value::Null, |bytes| Value::from(hex(&bytes).as_str()))),
@@ -657,7 +657,8 @@ impl Case {
                 let updated = self
                     .watch
                     .as_ref()
-                    .map_or(Value::Null, |watch| watch.updated_from.clone());
+                    .and_then(|watch| watch.updated_from.as_deref())
+                    .map_or(Value::Null, Value::from);
                 ok(object([("said", said), ("updated_from", updated)]))
             }
             "watch.look" => {
@@ -665,7 +666,7 @@ impl Case {
                     Value::Str(text) if text.as_str() == Some("again") => self.last_found.clone(),
                     Value::Null => None,
                     other => {
-                        let fresh = Arc::new(other.clone());
+                        let fresh = Arc::new(look_of(other));
                         self.last_found = Some(Arc::clone(&fresh));
                         Some(fresh)
                     }
@@ -674,16 +675,14 @@ impl Case {
                     return failed(&Error::Python("AttributeError"));
                 };
                 let kept = watch.look(found.as_ref(), &arg(1), &arg(2));
-                let updated = watch.updated_from.clone();
+                let updated = watch.updated_from.as_deref();
+                let updated = updated.map_or(Value::Null, Value::from);
                 let said = Self::take_said(&self.said);
-                match kept {
-                    Ok(kept) => ok(object([
-                        ("kept", kept.unwrap_or(Value::Null)),
-                        ("said", said),
-                        ("updated_from", updated),
-                    ])),
-                    Err(error) => failed(&error),
-                }
+                ok(object([
+                    ("kept", kept.map_or(Value::Null, |kept| kept.to_value())),
+                    ("said", said),
+                    ("updated_from", updated),
+                ]))
             }
             // ---------------------------------------------------------------------------------------- the helper
             "unknown" => ok(Value::Bool(appserver::unknown(&arg(0), &text_of(&arg(1))))),
@@ -756,7 +755,7 @@ impl Case {
             "backend.set" => match self.backend() {
                 Ok(backend) => {
                     backend.named_engine = pyval::truthy(field(&arg(0), "named_engine"));
-                    // NU11 (seat nu11a): the second route on this backend alone, where a case names it.
+                    // The second route on this backend alone, where a case names it.
                     if let Value::Bool(on) = field(&arg(0), "second_route") {
                         backend.second_route = *on;
                     }
@@ -764,19 +763,19 @@ impl Case {
                 }
                 Err(error) => failed(&error),
             },
-            // NU11 (seat nu11a, for nud's diffs_codex_nu11): every Backend made from now on starts with the second
+            // diffs_codex_nu11: every Backend made from now on starts with the second
             // route on or off (`transport::set_second_route`; a fresh case starts with the build's SECOND_ROUTE).
             "transport.second_route" => {
                 transport::set_second_route(pyval::truthy(&arg(0)));
                 ok(Value::Null)
             }
-            // NU11 (seat nud, for diffs_codex_nu11): the words the watcher's log says of an engine, given the registry's word
+            // diffs_codex_nu11: the words the watcher's log says of an engine, given the registry's word
             // (or none) and whether the engine was accepted on the second route (`cliengine::engine_log_words`).
             "engine.log_words" => ok(Value::from(car_watcher::cliengine::engine_log_words(
                 pyval::text(&arg(0)),
                 pyval::truthy(&arg(1)),
             ))),
-            // NU11: the route the last engine check accepted and the queue-add check it made (None where none).
+            // The route the last engine check accepted and the queue-add check it made (None where none).
             "backend.route" => match self.backend() {
                 Ok(backend) => ok(object([
                     (
@@ -867,7 +866,7 @@ impl Case {
                     Err(error) => failed(&error),
                 }
             }
-            // Integration 6: the send as the engine makes it, through car-engine's `Transport` over this backend and
+            // The send as the engine makes it, through car-engine's `Transport` over this backend and
             // a guard of the engine's shape; the reference answers it with the same `send` and `Guard`.
             "backend.send_scoped" => match self.backend.take() {
                 Some(backend) => {
@@ -884,7 +883,7 @@ impl Case {
                 }
                 None => failed(&Error::Python("AttributeError")),
             },
-            // seat portfixa (AUDIT :224): one send on each of `count` threads at once, as the engine's P12 pool sends
+            // One send on each of `count` threads at once, as the engine's P12 pool sends
             // through the backend's `worker_send`; the answers in order and whether the receipts came beside each other.
             "backend.sends_beside" => match self.backend.take() {
                 Some(backend) => {
@@ -1003,4 +1002,41 @@ pub fn script(cases: &Value) -> Value {
         answers.push(object([("results", Value::Array(results))]));
     }
     Value::Array(answers)
+}
+
+/// A look as the lane hands it over.
+fn look_of(value: &Value) -> layout::Snapshot {
+    let field = |name: &str| match value {
+        Value::Object(map) => map.get(name).unwrap_or(&Value::Null).clone(),
+        _ => Value::Null,
+    };
+    let count = |name: &str| match field(name) {
+        Value::Int(ref count) => count.as_i64().unwrap_or(0),
+        _ => 0,
+    };
+    let flag = |name: &str| match field(name) {
+        Value::Bool(on) => Some(on),
+        _ => None,
+    };
+    let shape = field("shape");
+    layout::Snapshot {
+        mains: count("mains"),
+        helpers: count("helpers"),
+        renamed_main: flag("renamed_main") == Some(true),
+        app_version: option_text(&field("app_version")),
+        engines_under_main: count("engines_under_main"),
+        engines_under_helper: count("engines_under_helper"),
+        engines_elsewhere: count("engines_elsewhere"),
+        engine_in_package: flag("engine_in_package") == Some(true),
+        paired: flag("paired") == Some(true),
+        server_holds: flag("server_holds"),
+        shape: layout::SHAPES
+            .iter()
+            .find(|(_, name)| Value::from(*name) == shape)
+            .map(|(_, name)| *name),
+        database_holders: match field("database_holders") {
+            Value::Int(ref holders) => holders.as_i64(),
+            _ => None,
+        },
+    }
 }

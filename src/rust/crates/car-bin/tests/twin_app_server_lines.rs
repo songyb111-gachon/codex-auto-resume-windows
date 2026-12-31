@@ -1,4 +1,4 @@
-//! Rust twin of tests/test_app_server_surfaces.py CommandLineTests (seat core5; tests/tag_amendments.json, class W-d): the
+//! Rust twin of tests/test_app_server_surfaces.py CommandLineTests (tests/tag_amendments.json, class W-d): the
 //! tag test stands in for the engine the command line finds (`patch.object(App, "backend", lambda _self: Stand())`) and
 //! for the look its `app_identity()` takes, which car-core-stub cannot see. Here car-bin's command line runs in process
 //! with tests/twin_machine's Recording standing in for the same: an engine found (a scratch codex.exe, "codex-cli

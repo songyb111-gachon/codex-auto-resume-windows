@@ -1,4 +1,4 @@
-"""S6.0, car-surface: the capability URIs and their readers, the Codex and chat links, the card's presence decision and
+"""car-surface: the capability URIs and their readers, the Codex and chat links, the card's presence decision and
 the inbox the card host is woken through.
 
 * UriDiff - `urllib.parse.urlsplit` and `parse_qs` as the readers use them (car-surface's `pyurl`), over generated

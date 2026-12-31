@@ -1,4 +1,4 @@
-"""Seat covadv: car-adv capability code no other test or diff reached (COVERAGE-unreached.md, T5), each group's answers
+"""car-adv capability code no other test or diff reached, each group's answers
 the reference tag's on its own and car-adv's through the advanced proxy, line by line (covadv.py says how)."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from rustdiff import covadv, intended, reference
 # path of both lanes, and the proxy lane forwards only what advproxy/table.py names and runs the rest of that tree as it is.
 # The checkout's own src/ and src/advanced/src are not run (on the beta line they differ from the tag by design), so the check
 # is that the trees run are the tag's files, every one, and none of them the checkout's. The core catalogs give the values
-# v0.6.29's review changed (seat l10n): every one of them is held to the standard reference's copy, which diffs_intended holds
+# v0.6.29's review changed: every one of them is held to the standard reference's copy, which diffs_intended holds
 # to the tag's own catalog key by key (test_the_reference_speaks_the_reviewed_values_and_nothing_else_of_ours).
 SOURCES = ("src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced")
 CRLF, LF = bytes((13, 10)), bytes((10,))
@@ -55,7 +55,7 @@ class CovAdvDiff(unittest.TestCase):
         self.assertEqual(rust_rc, 0, rust_error)
         self.assertGreater(len(python), at_least, "the scenarios ran to their end")
         for number, (want, got) in enumerate(zip(python, rust), 1):
-            # v0.6.29 (seat fixsurf): through the intended differences' rails, each line named by its group and label.
+            # v0.6.29: through the intended differences' rails, each line named by its group and label.
             intended.held_where_named(self, group, [number, want.split(" ")[0]], want, got, want == got,
                                       "%s line %d" % (group, number))
         self.assertEqual(len(python), len(rust))

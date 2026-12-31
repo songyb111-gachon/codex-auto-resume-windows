@@ -35,6 +35,8 @@ pub struct Stand {
     pub answers: Mutex<std::collections::VecDeque<Holders>>,
     pub lock_times: Mutex<Vec<f64>>,
     pub cost_ms: u64,
+    /// What the next question about a lock costs on top, once.
+    pub next_cost_ms: std::sync::atomic::AtomicU64,
     pub clock_ms: std::sync::atomic::AtomicU64,
     pub scoped_holders: std::collections::BTreeMap<PathBuf, Vec<i64>>,
     locks: Mutex<std::collections::BTreeMap<String, Holders>>,
@@ -68,6 +70,7 @@ impl Stand {
             answers: Mutex::default(),
             lock_times: Mutex::default(),
             cost_ms: 0,
+            next_cost_ms: Default::default(),
             clock_ms: Default::default(),
             scoped_holders: Default::default(),
             locks: Mutex::default(),
@@ -144,8 +147,11 @@ impl System for Stand {
         let mut users = Vec::new();
         if paths.iter().any(|path| path.ends_with(".lock")) {
             self.lock_times.lock().unwrap().push(self.monotonic());
+            let once = self
+                .next_cost_ms
+                .swap(0, std::sync::atomic::Ordering::Relaxed);
             self.clock_ms
-                .fetch_add(self.cost_ms, std::sync::atomic::Ordering::Relaxed);
+                .fetch_add(self.cost_ms + once, std::sync::atomic::Ordering::Relaxed);
             if let Some(answer) = self.answers.lock().unwrap().pop_front() {
                 self.set_lock(&paths[0], answer);
             }

@@ -1,4 +1,4 @@
-//! One Dashboard after an update that closed one (v0.6.27 final; beta.6's live acceptance, result 2, R5): the update's
+//! One Dashboard after an update that closed one (v0.6.27 final; beta.6): the update's
 //! install.ps1 opened the closed Dashboard again where it was (Open-ClosedDashboard, `--after-update`) just before it
 //! ended, and the setup program (`codex-auto-resume-setup.exe`, car_bin::setup_main) started one more half a second later.
 //! Neither was on screen yet, so neither handed over to the other, and two Dashboards stood on one rectangle. The setup
@@ -25,7 +25,7 @@ use car_bin::{DashboardOpen, dashboard_runs, open_dashboard_in};
 const NO_WINDOW: u32 = 0x0800_0000;
 const SETUP: &str = env!("CARGO_BIN_EXE_codex-auto-resume-setup");
 const DASHBOARD: &str = "CodexAutoResumeSettings.exe";
-/// What the closed Dashboard wrote for its reopen (WindowReopen.ReopenArguments), as R5's was.
+/// What the closed Dashboard wrote for its reopen (WindowReopen.ReopenArguments).
 const REOPEN: &str = "--page=diagnostics --section=general --bounds=10,20,800,600";
 
 /// The process environment is one for every test here: one at a time.

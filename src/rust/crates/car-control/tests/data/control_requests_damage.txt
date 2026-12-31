@@ -1,0 +1,162 @@
+== whole
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000001", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 15571 characters, 29840162ad436cc3
+history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 22082 characters, d9c65a8b4c5364b5
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 41587 characters, f35d912cde2cf589
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 681 characters, df137a06b02effa5
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 495 characters, d6332dce2720a5ca
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a reset as text
+status {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+pending {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a reset without end
+status {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+pending {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a state nobody knows
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3062 characters, 4fd612e3d3e61e8c
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000002", "thread_id": "0a1b2c3d-0001-7000-8000-000000000002", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 14468 characters, 0b9346510af52c5f
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 17614 characters, dec9c7b3781019b8
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a state in bytes
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3062 characters, 4fd612e3d3e61e8c
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000002", "thread_id": "0a1b2c3d-0001-7000-8000-000000000002", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 14468 characters, 0b9346510af52c5f
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 17614 characters, dec9c7b3781019b8
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== an empty gate
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000001", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 14422 characters, 2ed8faa7cfd0e768
+history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 20933 characters, 59828058ea16a1a0
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 39289 characters, 955ddf2d1e8f38a7
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 681 characters, df137a06b02effa5
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 495 characters, d6332dce2720a5ca
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a gate that is a list
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000001", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 21897 characters, 0908e155c24fee15
+history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 31858 characters, 64c6755d4cd4ec2b
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 57689 characters, c6b292ea96bce035
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 681 characters, df137a06b02effa5
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 495 characters, d6332dce2720a5ca
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== resets beyond a number
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000001", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 15805 characters, b13d2cb3dc198ab8
+history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 22424 characters, 7a0f7d3ff5442e48
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 42163 characters, af1deb2a21d54977
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 681 characters, df137a06b02effa5
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 495 characters, d6332dce2720a5ca
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a home of its own
+status {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+pending {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== no origin
+status {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+pending {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== odd events
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000001", "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 15571 characters, 29840162ad436cc3
+history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "waiting_reset", "code": "waiting_reset", "reason": ... 22082 characters, d9c65a8b4c5364b5
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 41587 characters, f35d912cde2cf589
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 662 characters, 5dd2243c2a91fcb4
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 495 characters, d6332dce2720a5ca
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== no settings row
+status {} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+pending {} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+history {} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+dashboard {} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+enabled {"enabled":false} => {"ok": false, "error": "local state is unavailable: Invalid settings", "error_code": "store_unavailable"}
+== a tier nobody knows
+status {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick_at ... 3064 characters, 3a7567982bff5ccb
+pending {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+history {} => {"ok": false, "error": "the request could not be completed", "error_code": "request_failed"}
+dashboard {} => {"ok": true, "status": {"version": "0.6.27-alpha", "edition": "standard", "enabled": true, "observe_only": false, "watcher_running": false, "watcher": {"running": false, "ticking": null, "engine_state": "unknown", "last_tick ... 4096 characters, 58eb011a1237b5f9
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "0000000000000000000000000000000000000000000000 ... 681 characters, df137a06b02effa5
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000 ... 508 characters, 43192da402d43591
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "that recovery has no postponement of yours to take away", "error_code": "not_postponed"}
+enabled {"enabled":false} => {"ok": true, "result": {"enabled": false}}
+== a newer state
+status {} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+pending {} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+history {} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+dashboard {} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+enabled {"enabled":false} => {"ok": false, "error": "The recovery state was written by a newer version of Codex Auto Resume. Update this installation; do not delete the state.", "error_code": "newer_state"}
+== no table
+status {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+pending {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+history {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+dashboard {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+enabled {"enabled":false} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+== no events
+status {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+pending {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+history {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+dashboard {} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+enabled {"enabled":false} => {"ok": false, "error": "local state is unavailable: Unsupported or malformed state schema", "error_code": "store_unavailable"}
+== an empty file
+status {} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+pending {} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+history {} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+dashboard {} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+enabled {"enabled":false} => {"ok": false, "error": "local state is unavailable: Existing state is empty or uninitialized; refusing to reset", "error_code": "store_unavailable"}
+== not a database
+status {} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+pending {} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+history {} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+dashboard {} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+timeline {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+retry-now {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+unpostpone {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000001","thread_id":"0a1b2c3d-0001-7000-8000-000000000001"} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}
+enabled {"enabled":false} => {"ok": false, "error": "local state is unavailable: Cannot open valid auto-resume state", "error_code": "store_unavailable"}

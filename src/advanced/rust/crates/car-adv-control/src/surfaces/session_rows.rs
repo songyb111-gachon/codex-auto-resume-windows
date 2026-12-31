@@ -31,6 +31,9 @@ fn writer(
 /// A rollout records where the chat began. Only a live writer lock can
 /// establish where it is open now. Read the process again to rule out PID reuse.
 fn current_writer(source: &Reader, thread: &Value) -> Option<Writer> {
+    #[cfg(not(feature = "proxy-test"))]
+    let Reader::Local(local) = source;
+    #[cfg(feature = "proxy-test")]
     let Reader::Local(local) = source else {
         return None;
     };

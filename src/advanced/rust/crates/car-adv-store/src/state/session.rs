@@ -56,8 +56,8 @@ pub struct AdvancedState {
     open: AtomicBool,
     /// The claims this process made, as it saw them ([`super::attempts`]).
     pub(super) attempts: super::attempts::Attempts,
-    /// A test's own `Scoped` answering every read a `Scoped` of this state makes (test seam, seat proxy4a,
-    /// [`super::standin`]): None in the product.
+    /// A test's own `Scoped` answering this state's reads.
+    #[cfg(feature = "proxy-test")]
     pub standin: Option<Arc<dyn super::standin::StandIn>>,
 }
 
@@ -91,6 +91,7 @@ impl AdvancedState {
             connection: Mutex::new(None),
             open: AtomicBool::new(false),
             attempts: Default::default(),
+            #[cfg(feature = "proxy-test")]
             standin: None,
         }
     }

@@ -1,4 +1,4 @@
-"""S1.1, car-machine's domain (`domain/*.py`) and the registry's format (`compat/model.py`), held to the tag.
+"""car-machine's domain (`domain/*.py`) and the registry's format (`compat/model.py`), held to the tag.
 
 Each test makes its cases inside the reference (`leaves.py`): the generated and hand-picked inputs, and what the
 tag answers to each - the value or the class of the exception it raises. The same cases go to car-harness, and

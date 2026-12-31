@@ -1,4 +1,4 @@
-"""The advanced proxy's lanes never resolve a home outside the run (seat proxy4a2; tests/rustdiff/refguard.py is the
+"""The advanced proxy's lanes never resolve a home outside the run (tests/rustdiff/refguard.py is the
 model): ledger.py's `lane_environment` puts every variable a home or an installation root is read from inside the run's
 own temp tree, for both lanes, so no default the reference or car-adv falls back to is this PC's Codex home, its
 installation, a CODEX_HOME of the user's environment or a real engine; and the asked worlds' `_inside_run` refuses a
@@ -107,7 +107,7 @@ class LaneEnvironmentTests(unittest.TestCase):
         self.assertFalse(Path(environment["CODEX_HOME"]).exists(), "a default Codex home is a folder that is not there")
 
     def test_a_scratch_codex_home_the_caller_gave_is_kept(self):
-        """Integration 15: rediff_page.py's lanes have CODEX_HOME at a scratch folder that is not there; the guard
+        """A caller may set CODEX_HOME at a scratch folder that is not there; the guard
         keeps it (not `<profile>\\.codex`, which car-adv's guards refuse as %USERPROFILE%\\.codex) - and still replaces
         one that is there, one outside the temp tree, and one inside the caller's own .codex."""
         missing = self.root / "no-codex"
@@ -121,7 +121,7 @@ class LaneEnvironmentTests(unittest.TestCase):
                             (str(own / ".codex" / "inner"), dict(self.base, USERPROFILE=str(own)))):
             with self.subTest(given=given):
                 replaced = self.ledger.lane_environment(dict(base, CODEX_HOME=given), self.profile)
-                # the lane's own default (Integration 15 part 2): a scratch folder beside the profile, never in it
+                # The lane's own default: a scratch folder beside the profile, never in it
                 self.assertEqual(Path(replaced["CODEX_HOME"]),
                                  self.profile.resolve().parent / (self.profile.name + "-codex-home"))
 

@@ -1,4 +1,4 @@
-"""Seat coreproxy-platform (TESTS-RUST-DESIGN 8 row 3d), the surface half: what each toast says
+"""The surface half: what each toast says
 (`codex_auto_resume.notify`'s `*_content` and message functions) is car-surface's notify, through car-harness
 `coreproxy.platform.call` with the family `surface` (surface.rs `notify.*`, diffs_surface_notify's cases).
 
