@@ -68,7 +68,7 @@ var WAS = {};
 var SHOWN = {};
 var GLIDES = [];
 // `turn` counts what was asked: an answer to an earlier turn is not taken.
-var PREVIEW = {reason: '', nodes: null, last: null, asking: '', turn: 0};
+var PREVIEW = {reason: '', nodes: null, last: null, asking: '', turn: 0, at: 0};
 // The settings whose unsaved value changes the Preview.
 var PREVIEW_FIELDS = ['interface_language', 'continuation_language', 'continuation_style',
                       'custom_message_mode'];
@@ -99,12 +99,25 @@ var READ_AT = readAt(DATA, Date.now() / 1000);
 // the conversation's own item is the page Codex keeps), and at most once every READ_AGAIN_MS of its own
 // asking. ASKED_AT is when it last asked; READ_AT cannot serve, since it is held to one watcher pass after
 // the last one the status names, and a stopped watcher's page would ask on every return. READING is a
-// read still out. OWN_CALLS counts the page's own calls - every one made, and those still out - so a read
+// read still out, and which. OWN_CALLS counts the page's own calls - every one made, and those still out - so a read
 // made before one of them is never drawn over what that call changed.
 var READ_AGAIN_MS = 15000;
 var ASKED_AT = Date.now();
 var READING = false;
-var OWN_CALLS = {made: 0, out: 0};
+var OWN_CALLS = {made: 0, out: 0, at: 0};
+// How long an answer is waited for. After it a return to the page asks again, and an answer that still comes is not taken
+// over what was read since.
+var GIVEN_UP_MS = 60000;
+
+// Whether `at` is less than `most` ago. A clock put back since says nothing of how long ago that was: then it is not.
+function lately(at, most) {
+  var waited = Date.now() - at;
+  return waited >= 0 && waited < most;
+}
+
+function callsOut() {
+  return OWN_CALLS.out > 0 && lately(OWN_CALLS.at, GIVEN_UP_MS);
+}
 
 // Every word on this panel comes from Python, in the language Python resolved. The panel
 // does not consult the browser's language: the notifications, the setup output, the
@@ -284,6 +297,7 @@ function callTool(name, args) {
   if (counted) {
     counted.made += 1;
     counted.out += 1;
+    counted.at = Date.now();
   }
   var call = Promise.resolve().then(function () {
     return HOST.callTool(name, args);
@@ -388,11 +402,12 @@ function unedited(changes, saved, draft) {
 // The settings as they stand now, for a Save with nothing to send: what the page shows may be old, and the
 // answer is what is stored (get_status, a read).
 function readSettings() {
+  var shown = DATA;
   return callTool('get_status', {}).then(function (payload) {
     if (!payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
       throw new Error(t('panel.refused', 'refused'));
     }
-    DATA.settings = payload.settings;
+    if (DATA === shown) DATA.settings = payload.settings;
     return payload;
   });
 }
@@ -2003,8 +2018,9 @@ function changeThread(row, shown, enable, controls) {
                                      : t('overlay.thread_disabled', 'off for this conversation'));
     // Turning a conversation off cancels what it had waiting, so the list is read again
     // rather than guessed at. If it cannot be read, the confirmed switch is still shown.
+    var drawn = DATA;
     return callTool('list_pending', {}).then(function (payload) {
-      if (!Array.isArray(payload.pending)) return;
+      if (!Array.isArray(payload.pending) || DATA !== drawn) return;
       DATA.pending = payload.pending;
       delete DATA.pending_error;
       READ_AT = Date.now() / 1000;
@@ -2584,8 +2600,9 @@ function refreshPreview() {
     return;
   }
   PREVIEW.nodes.frame.setAttribute('aria-busy', 'true');
-  if (PREVIEW.asking === key) return;
+  if (PREVIEW.asking === key && lately(PREVIEW.at, GIVEN_UP_MS)) return;
   PREVIEW.asking = key;
+  PREVIEW.at = Date.now();
   var turn = PREVIEW.turn += 1;
   callTool('preview_recovery_message', request).then(function (payload) {
     var preview = payload.preview;
@@ -2672,7 +2689,7 @@ function renderFooter(schema) {
   HOOKS.dirty = function () { save.className = unsaved(schema) ? 'primary' : ''; };
   HOOKS.dirty();
   HOOKS.save = save;
-  if (SAVING) {
+  if (SAVING && lately(SAVING.at, GIVEN_UP_MS)) {
     save.disabled = true;
     message.textContent = t('panel.saving', 'Saving...');
   }
@@ -2980,9 +2997,8 @@ function render() {
 // that is not the panel's state, or one dropped says nothing: the page goes on showing what it showed, and the
 // next return asks again.
 function readAgain() {
-  if (!HOST || READING || displayMode() !== 'fullscreen') return;
-  var now = Date.now();
-  if (now - ASKED_AT < READ_AGAIN_MS || OWN_CALLS.out > 0) return;
+  if (!HOST || displayMode() !== 'fullscreen') return;
+  if (lately(ASKED_AT, READING ? GIVEN_UP_MS : READ_AGAIN_MS) || callsOut()) return;
   stateAgain(busy, '');
 }
 
@@ -2995,19 +3011,20 @@ function readRowsAgain(notice) {
 
 function stateAgain(kept, notice) {
   ASKED_AT = Date.now();
-  READING = true;
+  var turn = READING = {};
   var made = OWN_CALLS.made;
   Promise.resolve().then(function () {
     return HOST.callTool('open_settings', {});
   }).then(toolPayload).then(function (payload) {
+    if (READING !== turn) return;
     READING = false;
-    if (!panelState(payload) || made !== OWN_CALLS.made || OWN_CALLS.out > 0 || kept()) return;
+    if (!panelState(payload) || made !== OWN_CALLS.made || callsOut() || kept()) return;
     var keep = keyboardAt();
     NOTICE = notice;
     drawState(payload);
     keyboardBack(keep);
   }, function () {
-    READING = false;
+    if (READING === turn) READING = false;
   });
 }
 

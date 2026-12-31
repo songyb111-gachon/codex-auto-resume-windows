@@ -23,6 +23,7 @@ NO_STATE = "a refused or foreign result is no state, and a refusal is said"
 ROWS = "a start, a pause or a resume that was confirmed reads the state again, so no row goes on saying what it undid"
 ONE_SAVE = "one Save goes at a time, and a choice made while one is out or was not answered is never left out of the next"
 PREVIEWED = "the preview shows the answer to what is chosen now, with the words stored now"
+GIVEN_UP = "a clock put back or a call nobody answers does not stop the page from reading its state again"
 CHANGED = {
     "function has": SAVE, "function unedited": SAVE, "function readSettings": SAVE, "function settleDraft": SAVE,
     "function confirmOff": KEYBOARD, "function threadSwitch": KEYBOARD, "function rowKeyboard": KEYBOARD,
@@ -44,6 +45,12 @@ CHANGED = {
     "function choiceField": "a Custom... with nothing chosen stays one when the page is drawn anew",
     "var PREVIEW": PREVIEWED,
     "function refreshPreview": PREVIEWED,
+    "var READING": GIVEN_UP,
+    "var OWN_CALLS": GIVEN_UP,
+    "var GIVEN_UP_MS": GIVEN_UP,
+    "function lately": GIVEN_UP,
+    "function callsOut": GIVEN_UP,
+    "function callTool": GIVEN_UP,
     "function renderCompatibility": "J13 shows the grade the watcher acts on beside the overall grade",
     "function render": "; ".join((SAVE, KEYBOARD, UNREAD, NO_STATE, ROWS)),
 }

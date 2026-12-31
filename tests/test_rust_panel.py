@@ -553,5 +553,35 @@ class UnreadTests(unittest.TestCase):
         self.assertEqual(seen, ENGLISH["panel.unavailable"] + ENGLISH["error.store_unavailable"])
 
 
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class ReadAgainAnywayTests(unittest.TestCase):
+    def test_a_clock_put_back_does_not_stop_the_page_from_reading_again(self):
+        seen = sidepanel.beside_page("await back(16); await back(-3600); var put = READS.length; await back(1);"
+                                     " var soon = READS.length; await back(16);" + say("[put, soon, READS.length]"))
+        self.assertEqual(seen, [2, 2, 3])
+
+    def test_a_read_nobody_answers_is_given_up_and_its_late_answer_not_taken(self):
+        seen = sidepanel.beside_page("""HOLD = true; await back(16); await back(30); var early = READS.length; HOLD = false;
+            await back(31); var again = [READS.length, rows()]; ANSWER = function () {
+              return Promise.resolve({structuredContent: JSON.parse(JSON.stringify(window.__SERVED__)), content: []}); };
+            HELD.forEach(function (go) { go(); }); await settle();"""
+                                     + say("{early: early, again: again, late: rows(), reading: READING}"))
+        self.assertEqual(seen, {"early": 1, "again": [2, 1], "late": 1, "reading": False})
+
+    def test_a_call_of_the_pages_own_nobody_answers_is_given_up_too(self):
+        seen = sidepanel.beside_page("""callTool('list_pending', {}); await back(16); var out = READS.length;
+            await back(61);""" + say("[out, READS.length, rows()]"))
+        self.assertEqual(seen, [0, 1, 1])
+
+    def test_a_preview_nobody_answers_is_asked_for_again(self):
+        seen = sidepanel.beside_page("""var asked = 0, whole = HOST.callTool;
+            HOST.callTool = function (name, args) {
+              if (name !== 'preview_recovery_message') return whole(name, args);
+              asked += 1; return new Promise(function () {}); };
+            PREVIEW.last = null; PREVIEW.asking = ''; render(); await settle(); render(); await settle(); var out = asked;
+            await back(61);""" + say("[out, asked, rows()]"))
+        self.assertEqual(seen, [1, 2, 1])
+
+
 if __name__ == "__main__":
     unittest.main()
