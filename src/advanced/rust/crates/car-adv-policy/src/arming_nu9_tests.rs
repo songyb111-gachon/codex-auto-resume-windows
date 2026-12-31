@@ -1,7 +1,7 @@
-//! v0.6.27 beta.2: a capability on and not kept on stays on across a Codex update, with the ENGINE_CHANGED notice,
-//! when the automatic check ran on the new version and nothing that trips holds; it is held (nothing written)
-//! while that check is still to come, and turns off as in v0.6.26 where the check could not be made. `Reacknowledge::Off`
-//! is v0.6.26's `standing` exactly. A record of this version with no readable word is `CouldNotTell` - on with the notice.
+//! v0.6.27 beta.2: a capability on and not kept on stays on across a Codex update, with the ENGINE_CHANGED notice, when
+//! the automatic check ran on the new version and nothing that trips holds; it is held (nothing written) while that
+//! check is still to come, and turns off as in v0.6.26 where the check could not be made. `Reacknowledge::Off` is
+//! v0.6.26's `standing` exactly. A record of this version with no readable word is `CouldNotTell` - on with the notice.
 
 use super::*;
 use crate::vocabulary::{AutoResult, Measurement};

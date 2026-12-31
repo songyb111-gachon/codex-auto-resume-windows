@@ -70,11 +70,12 @@ pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)
 /// definition's `narrowed_by` stays the tag's, so the registry's own tables and every diff of them are v0.6.26's.
 pub const BETA_NARROWED_BY: &[(&str, Measurement)] = &[("goal_continuation", Measurement::M2b)];
 
-/// The statement revisions a v0.6.27 beta raised, so the person is asked again (2026-12-04): reset_credit's
-/// statement now says that on a Codex MR was not measured on the app tries the automatic spend itself and
-/// verifies it, so a person who has it on reads it again and says yes before it spends on its own (a stored row of revision 1 is `statement_changed`). Only the product's registry
-/// ([`product`]) answers them; [`definitions`] and [`shipped`] stay the tag's, as `registry_gen` (`gen_advpolicy.py
-/// --check`), so every world but the product's - the reference diffs' stand-ins - is v0.6.26's (as [`BETA_NARROWED_BY`]).
+/// The statement revisions a v0.6.27 beta raised, so the person is asked again (2026-12-04): reset_credit's statement
+/// now says that on a Codex MR was not measured on the app tries the automatic spend itself and verifies it, so a
+/// person who has it on reads it again and says yes before it spends on its own (a stored row of revision 1 is
+/// `statement_changed`). Only the product's registry ([`product`]) answers them; [`definitions`] and [`shipped`] stay
+/// the tag's, as `registry_gen` (`gen_advpolicy.py --check`), so every world but the product's - the reference diffs'
+/// stand-ins - is v0.6.26's (as [`BETA_NARROWED_BY`]).
 pub const BETA_REVISIONS: &[(&str, i64)] = &[("reset_credit", 2)];
 
 /// The journal codes a v0.6.27 beta added to a shipped capability: what a Goal channel's try
