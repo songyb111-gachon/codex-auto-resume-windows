@@ -57,6 +57,11 @@ impl Home {
         Turns::new(self.text(), Arc::new(PolicyOs))
     }
 
+    fn state(&self, statement: &str, values: impl rusqlite::Params) {
+        let state = Connection::open(self.0.join("state_5.sqlite")).unwrap();
+        state.execute(statement, values).unwrap();
+    }
+
     fn history(&self, statement: &str, values: impl rusqlite::Params) {
         let history = Connection::open(self.0.join("thread_history_1.sqlite")).unwrap();
         history.execute(statement, values).unwrap();
@@ -171,4 +176,23 @@ fn every_running_conversation_is_named_however_many_began_later() {
     let found = home.turns().running(&Value::Null).unwrap();
     assert_eq!(found.len(), 60);
     assert_eq!(found[59], numbered(59));
+}
+
+#[test]
+fn a_subagent_past_the_twentieth_is_read() {
+    let home = Home::new("children");
+    let edge = "INSERT INTO thread_spawn_edges VALUES(?,?,'open')";
+    for number in 0..30 {
+        let id = numbered(number);
+        home.state(edge, [A, &id]);
+        let status = if number == 29 { "failed" } else { "completed" };
+        home.turn(&id, &id, status, None, 1_788_627_900);
+    }
+    let lineage = crate::codex::lineage::Lineage {
+        home: home.text().to_owned(),
+        os: Arc::new(PolicyOs),
+    };
+    let children = lineage.children(&Value::from(A)).unwrap();
+    assert_eq!(children.len(), 30);
+    assert_eq!(children[29].status, Value::from("failed"));
 }
