@@ -12,9 +12,29 @@ use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
 use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
-use crate::state::resets::UNLAUNCHED_AFTER;
-use crate::vocabulary::{ArmingState, ContinuationReason, JournalCode, KeepReason, PromptReason};
+use crate::kept::Kept;
+use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
+use crate::vocabulary::{ArmingState, JournalCode};
 use car_machine::lax::FaultKind;
+
+mod homes;
+mod off;
+
+/// What the looks at the records keep between them: how many looks there were, and which records handed to core are
+/// the chat's.
+pub(super) struct Handed {
+    turn: Kept<usize>,
+    chats: Kept<BTreeSet<String>>,
+}
+
+impl Default for Handed {
+    fn default() -> Handed {
+        Handed {
+            turn: Kept::new(0),
+            chats: Kept::new(BTreeSet::new()),
+        }
+    }
+}
 
 /// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
 /// `records`, as the reference's `except StateError` lets it.
@@ -34,6 +54,8 @@ impl Runtime {
         let view = q.view;
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
+        // What an off could not end is over before anything is offered.
+        let owing = caught(self.end_owed())?.is_none();
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
         // next P2 where the state refuses.
         if !view.watch_only() {
@@ -57,9 +79,30 @@ impl Runtime {
             }
         };
         let mut unproven = Vec::new();
+        let mut over = Vec::new();
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
-            for rule in read("messages_in_flight", &|| self.state.messages_in_flight())? {
+            let home = std::cell::OnceCell::new();
+            let current = || {
+                home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
+                    .clone()
+            };
+            let rules = read("messages_in_flight", &|| self.state.messages_in_flight())?;
+            let mut rules = self.at_home(MESSAGE, rules, current(), &mut over)?;
+            let at_launch = |rule: &crate::state::sql::Row| {
+                let at = |name: &str| number(crate::state::sql::get(rule, name));
+                at("launching_at").filter(|_| at("sent_at").is_none())
+            };
+            if rules.iter().any(|rule| at_launch(rule).is_some()) {
+                // Also with reset messages off: from its launch on, one a watcher that ended left there is watched.
+                let _ = self.state.settle_launched_messages();
+            }
+            for rule in &mut rules {
+                if let Some(launched) = at_launch(rule) {
+                    rule.insert("sent_at".into(), launched.into());
+                }
+            }
+            for rule in rules {
                 flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
             for row in read("continuations_in_flight", &|| {
@@ -67,11 +110,6 @@ impl Runtime {
             })? {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
             }
-            let home = std::cell::OnceCell::new();
-            let current = || {
-                home.get_or_init(|| crate::codex::home::codex_home(&self.paths).ok())
-                    .clone()
-            };
             let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
             if prompts.iter().any(|row| {
                 let none = |name: &str| matches!(crate::state::sql::get(row, name), Value::Null);
@@ -98,7 +136,12 @@ impl Runtime {
                 }
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
-            for row in read("chats_in_flight", &|| self.state.chats_in_flight())? {
+            let chats = read("chats_in_flight", &|| self.state.chats_in_flight())?;
+            *self.records.chats.borrow_mut() = chats
+                .iter()
+                .map(|row| key_value(crate::state::sql::get(row, "record_id")))
+                .collect();
+            for row in self.at_home(CHAT, chats, current(), &mut over)? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
                     .state
@@ -127,6 +170,9 @@ impl Runtime {
             row.insert("trip".into(), Value::Bool(true));
             self.follow_move(&row, "unproven")?;
         }
+        for record in over {
+            self.record_moved(&record.into(), "unproven")?;
+        }
         let flying = caught(flying)?.unwrap_or_default();
         // P2's eight: the longest in flight first, from a place that moves on each tick when there are more than core
         // takes; then one due of each capability in the registry's order, then the rest.
@@ -141,12 +187,13 @@ impl Runtime {
                 .partial_cmp(&sent_at(b))
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
+        let turn = self.records.turn.get();
         if flying.len() > RECORDS_LIMIT {
-            let start = (self.records_turn.get() * RECORDS_LIMIT) % flying.len();
+            let start = (turn * RECORDS_LIMIT) % flying.len();
             flying.rotate_left(start);
         }
-        self.records_turn.set(self.records_turn.get() + 1);
-        if view.watch_only() {
+        self.records.turn.set(turn + 1);
+        if view.watch_only() || owing {
             flying.truncate(RECORDS_LIMIT);
             return Ok(RecordCandidates::new(flying));
         }
@@ -168,10 +215,23 @@ impl Runtime {
                     continue;
                 }
             };
-            match answer {
-                Said::Value(value) => due.extend(value.into_array().ok()),
-                Said::Tuple(found) => due.push(found),
-                _ => {}
+            let found = match answer {
+                Said::Value(value) => value.into_array().ok(),
+                Said::Tuple(found) => Some(found),
+                _ => None,
+            };
+            if definition.id == CHAT {
+                let ids = found.iter().flatten();
+                let ids = ids.map(|record| key_value(field(record, "record_id")));
+                self.records.chats.borrow_mut().extend(ids);
+            }
+            due.extend(found);
+        }
+        // More than core takes: each answer from one place on every look, so none waits behind others that cannot go.
+        if flying.len() + due.iter().map(Vec::len).sum::<usize>() > RECORDS_LIMIT {
+            for answer in due.iter_mut().filter(|answer| !answer.is_empty()) {
+                let start = (turn + 1) % answer.len();
+                answer.rotate_left(start);
             }
         }
         let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
@@ -283,36 +343,6 @@ impl Runtime {
         Ok(())
     }
 
-    /// `conversation_off(thread_id)`: every message, continuation, keep going, prompt and chat message
-    /// waiting there ends at once; one being sent is withdrawn, and ends when it comes back unsent.
-    pub fn conversation_off(&self, thread_id: &Value) -> HookResult<()> {
-        let ended = (|| -> Result<(), crate::state::Error> {
-            self.state
-                .end_messages_in(thread_id, &Value::Float(self.now()))?;
-            self.state.end_continuations(
-                &Value::Str(ContinuationReason::ConversationOff.as_str().into()),
-                &Value::Null,
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state.stop_keep_going(
-                &Value::Str(KeepReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state.end_prompts(
-                &Value::Str(PromptReason::ConversationOff.as_str().into()),
-                thread_id,
-                &Value::Float(self.now()),
-            )?;
-            self.state
-                .chat_off_in(thread_id, &Value::Float(self.now()))?;
-            Ok(())
-        })();
-        caught(ended)?;
-        Ok(())
-    }
-
     /// `_own_record_answer(point, arguments)`: P5 and P15 for a record of this edition's own - the prompt queue's
     /// pictures, the chat's own channel while chat is on, and NULL's answer for everything else.
     pub(crate) fn own_record_answer(
@@ -326,14 +356,12 @@ impl Runtime {
         let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
         if point == Point::Delivery || (point == Point::Sender && armed) {
             let definition = self.registry.get(CHAT);
+            // One handed out as a chat's stays one while its row cannot be read: looked for under another proof, it
+            // would seem somebody else's, and be over while Codex still holds it.
+            let id = field(record.as_value(), "record_id");
             let owned = definition.is_some()
-                && matches!(
-                    caught(
-                        self.state
-                            .chat_by_record(field(record.as_value(), "record_id"))
-                    ),
-                    Ok(Some(Some(_)))
-                );
+                && (self.records.chats.borrow().contains(&key_value(id))
+                    || matches!(caught(self.state.chat_by_record(id)), Ok(Some(Some(_)))));
             if let (true, Some(definition)) = (owned, definition) {
                 return Ok(self.call(definition, |code| hook(code, point, &[record.as_value()]))?);
             }

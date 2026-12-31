@@ -25,7 +25,7 @@ pub(in crate::engine) struct Counter<'a> {
     pub state: State,
     pub ordinal: &'a Value,
     pub base: &'a Value,
-    fills: bool,
+    pub fills: bool,
 }
 
 impl<'a> Counter<'a> {

@@ -15,6 +15,7 @@ use crate::codex::conversation::Conversation;
 use crate::codex::home::codex_os;
 use crate::codex::turns::Failure;
 use crate::state::Error;
+use crate::state::sql::Row;
 use crate::vocabulary::{ChatReason, ChatState, Refusal};
 
 pub const CAPABILITY: &str = "codex_chat";
@@ -55,7 +56,8 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
         Err(Failure::Raised(class)) => return Err(Error::python(class, "")),
     };
     let read = || -> Result<_> {
-        let rows = state(runtime, "chats")?.chats(thread, &Value::Bool(false), &int(50))?;
+        let mut rows = state(runtime, "chats")?.chats(thread, &Value::Bool(false), &int(50))?;
+        elsewhere(runtime, &reader.home, &mut rows)?;
         Ok((rows, generation(runtime)?))
     };
     let Ok((rows, generation)) = read() else {
@@ -93,6 +95,13 @@ pub fn view(runtime: &dyn Context, thread: &Value) -> Result<Value> {
             object(vec![("full", Value::Bool(limit_full(runtime, now)))]),
         ),
     ]))
+}
+
+/// Takes from `rows` what was written for this conversation id in another Codex home: it is no word of this one's.
+fn elsewhere(runtime: &dyn Context, home: &str, rows: &mut Vec<Row>) -> Result<()> {
+    let others = runtime.state().elsewhere(CAPABILITY, home)?;
+    rows.retain(|row| !others.has(row));
+    Ok(())
 }
 
 /// `limit_full(runtime, now)`: some window at 100 per cent whose reset is still ahead, as the watcher last read it.
@@ -164,6 +173,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
             &record,
             &Value::Float(runtime.now()),
             &arg(argument, "generation"),
+            codex_home(runtime).ok().as_deref(),
         )
     })();
     match wrote {
@@ -195,7 +205,10 @@ pub fn cancel(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     if named && !crate::state::py::is_int(&chat_id) {
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
-    let pending = state(runtime, "chats")?.chats(&thread, &Value::Bool(true), &int(50))?;
+    let mut pending = state(runtime, "chats")?.chats(&thread, &Value::Bool(true), &int(50))?;
+    if let (false, Ok(home)) = (named, codex_home(runtime)) {
+        elsewhere(runtime, &home, &mut pending)?;
+    }
     let Some(row) = pending
         .iter()
         .find(|row| !named || get(row, "chat_id") == chat_id)

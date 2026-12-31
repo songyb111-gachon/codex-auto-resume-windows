@@ -133,12 +133,11 @@ fn failed(error: Failed) -> Raised {
     error.raised()
 }
 
-/// What the code keeps: its turn of the waiting messages.
+/// What the code keeps.
 pub struct Inner {
     pub paths: Paths,
     bound: Option<Bound>,
     open: Opener,
-    pub turn: usize,
 }
 
 /// `ResetMessage(paths, session=None)`.
@@ -164,7 +163,6 @@ impl ResetMessage {
                 paths,
                 bound: None,
                 open,
-                turn: 0,
             })),
         }
     }
@@ -408,7 +406,7 @@ impl Inner {
         }
     }
 
-    fn records(&mut self, view: &dyn View) -> Spoke {
+    fn records(&self, view: &dyn View) -> Spoke {
         let Some(handle) = self.resets() else {
             return Ok(Said::Defer);
         };
@@ -453,7 +451,11 @@ impl Inner {
                 field(&rule, "bucket").clone(),
                 field(&rule, "minutes").clone(),
             );
-            if resetwatch::due(&rule, resetwatch::find(&rows, &family))? {
+            let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, now) {
+                continue;
+            }
+            if resetwatch::due(&rule, row)? {
                 handle
                     .change_rule(
                         field(&rule, "rule_id"),
@@ -480,11 +482,6 @@ impl Inner {
                 waiting.push(record);
             }
         }
-        if !waiting.is_empty() {
-            let start = (self.turn * car_policy::plug::hands::RECORDS_LIMIT) % waiting.len();
-            waiting.rotate_left(start);
-            self.turn += 1;
-        }
         found.extend(waiting);
         if found.is_empty() {
             return Ok(Said::Defer);
@@ -496,10 +493,10 @@ impl Inner {
         let Some(handle) = self.resets() else {
             return Ok(Said::Value(Value::Array(Vec::new())));
         };
-        let now = Value::from(handle.now());
+        let now = handle.now();
         let mut rows: Vec<(Family, Row)> = Vec::new();
         for (family, row) in handle.windows().map_err(failed)? {
-            rows.push((family, resetwatch::by_time(&row, &now)?.0));
+            rows.push((family, resetwatch::by_time(&row, &now.into())?.0));
         }
         let mut found = Vec::new();
         for rule in handle
@@ -519,8 +516,12 @@ impl Inner {
                 field(&rule, "bucket").clone(),
                 field(&rule, "minutes").clone(),
             );
+            let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, now) {
+                continue;
+            }
             if is_word(field(&rule, "state"), "ready")
-                || resetwatch::due(&rule, resetwatch::find(&rows, &family))?
+                || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, now))
             {
                 let id = field(&rule, "rule_id");
                 let Value::Int(id) = id else {

@@ -289,7 +289,7 @@ impl ClaimLedger<'_> {
         connection: &Connection,
         fields: &Row,
         now: f64,
-        home: impl FnOnce() -> Option<String>,
+        mut home: impl FnMut() -> Option<String>,
     ) -> Result<Answer> {
         if !self.state.attach(connection)? {
             return Ok(Answer::Hold);
@@ -304,8 +304,8 @@ impl ClaimLedger<'_> {
         if !py_eq(&found.thread, &field("thread_id")) {
             return Ok(Answer::Hold);
         }
-        if py::is_word(&found.capability, &["prompt_queue"]) {
-            if !found.assigned(connection, home)? {
+        if found.table == "prompts" {
+            if !found.assigned(connection, &mut home)? {
                 return Ok(Answer::Hold);
             }
             let prompt = py::py_str(&found.row);
@@ -328,6 +328,12 @@ impl ClaimLedger<'_> {
             )? {
                 return Ok(Answer::Hold);
             }
+        }
+        if !found.here(connection, home)? {
+            return Ok(Answer::Hold);
+        }
+        if found.early(connection, now)? {
+            return Ok(Answer::Hold);
         }
         let definition = self.state.registry.get_value(&found.capability).cloned();
         let armed = sql::first(
@@ -401,7 +407,7 @@ impl ClaimLedger<'_> {
             {
                 return Ok(Answer::Hold);
             }
-            if py::is_word(&found.capability, &["prompt_queue"])
+            if found.table == "prompts"
                 && field("turn_idle") != Value::Bool(true)
                 && sql::exists(
                     connection,
@@ -539,11 +545,42 @@ struct Owned {
     capability: Value,
     thread: Value,
     row: Value,
+    /// The table it is a row of.
+    table: &'static str,
     /// The statement that writes when its launch began, `%s` for the schema.
     launch: &'static str,
 }
 
 impl Owned {
+    /// A message whose own time is still to come: a clock that ran ahead made it ready, and was put right since. A
+    /// minute is let by, for the clocks of one look read moments apart.
+    fn early(&self, db: &Connection, now: f64) -> Result<bool> {
+        let query = match self.table {
+            "prompts" => format!(
+                "SELECT 1 FROM {ATTACHED}.prompts WHERE prompt_id=? AND trigger<>'after_turn' AND due_at>?"
+            ),
+            "reset_rules" => format!(
+                "SELECT 1 FROM {ATTACHED}.reset_rules r JOIN {ATTACHED}.windows w
+                 ON w.bucket=r.bucket AND w.minutes=r.minutes WHERE r.rule_id=? AND w.last_closed_at>?"
+            ),
+            _ => return Ok(false),
+        };
+        sql::exists(db, &query, &[self.row.clone(), float(now + 60.0)])
+    }
+
+    /// Whether a chat message or a message at a reset is not known to be another home's than `current`'s.
+    fn here(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
+        let capability = match self.table {
+            "chat_messages" => crate::state::chat::CAPABILITY,
+            "reset_rules" => crate::state::resets::MESSAGE,
+            _ => return Ok(true),
+        };
+        match py::small(&self.row) {
+            Some(id) => crate::state::homes::here(db, ATTACHED, capability, id, current()),
+            None => Ok(false),
+        }
+    }
+
     /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
     /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
     fn assigned(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
@@ -579,13 +616,14 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
             std::slice::from_ref(key),
         )
     };
-    let make = |found: Vec<Value>, launch: &'static str| Owned {
+    let make = |found: Vec<Value>, table: &'static str, launch: &'static str| Owned {
         previous: found[6].clone(),
         withdrawn: sql::truthy(&found[7]),
         state: found[0].clone(),
         capability: found[1].clone(),
         thread: found[2].clone(),
         row: found[3].clone(),
+        table,
         launch,
     };
     if let Some(found) = joined("reset_rules", "r", "rule_id", "state", "launching_at")? {
@@ -594,6 +632,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
         }
         return Ok(Some(make(
             found,
+            "reset_rules",
             "UPDATE %s.reset_rules SET launching_at=? WHERE rule_id=?",
         )));
     }
@@ -609,6 +648,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
         }
         return Ok(Some(make(
             found,
+            "continuations",
             "UPDATE %s.continuations SET launching_at=? WHERE answer_id=?",
         )));
     }
@@ -618,6 +658,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
         }
         return Ok(Some(make(
             found,
+            "prompts",
             "UPDATE %s.prompts SET launching_at=? WHERE prompt_id=?",
         )));
     }
@@ -627,6 +668,7 @@ fn owned(connection: &Connection, key: &Value, stamp: &Value) -> Result<Option<O
         }
         return Ok(Some(make(
             found,
+            "chat_messages",
             "UPDATE %s.chat_messages SET sent_at=? WHERE chat_id=?",
         )));
     }

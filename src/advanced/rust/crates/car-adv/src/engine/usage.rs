@@ -395,6 +395,7 @@ pub const SKIPS: [&str; 3] = [SKIP_CLOSED, SKIP_UNMATCHED, SKIP_NO_ENGINE];
 pub const SKIP_WAIT: f64 = 60.0;
 
 mod choices;
+mod still;
 use crate::control::meter::WindowPair;
 pub(crate) use choices::continue_after;
 pub(super) use choices::take_windows;
@@ -1133,7 +1134,12 @@ impl UsageWrapUp {
             return Ok(());
         }
         let locale = (self.world.locale)(&self.paths).ok();
-        let custom = bound.call(|scoped| scoped.wordings()).unwrap_or_default();
+        let custom = if num_eq(&wrap.style, wrapwords::CUSTOM_STYLE) {
+            // Words that cannot be read now are read again at the next look: another's are not sent for them.
+            bound.call(|scoped| scoped.wordings())?
+        } else {
+            Row::new()
+        };
         let mut worded = Vec::new();
         for row in due {
             let minutes = cell(&row, "minutes").clone();
@@ -1173,13 +1179,7 @@ impl UsageWrapUp {
             }
             let thread_value = Value::from(thread.as_str());
             for (row, words) in &worded {
-                let key = Value::from(answer_key(&[
-                    Value::from(WRAP_UP),
-                    thread_value.clone(),
-                    cell(row, "bucket").clone(),
-                    cell(row, "minutes").clone(),
-                    cell(row, "reset_at").clone(),
-                ]));
+                let key = still::made_for(&thread_value, row).into();
                 if bound
                     .call(|scoped| scoped.handle().continuation(&key))?
                     .is_some()
@@ -1332,41 +1332,6 @@ impl UsageWrapUp {
         }
         Ok(())
     }
-
-    /// Only the waiting wrap-ups whose own turn is still running.
-    fn still_due(&self, bound: &Bound, waiting: Vec<Row>) -> Vec<Row> {
-        let Ok(source) = self.source() else {
-            return waiting;
-        };
-        let mut kept = Vec::new();
-        for row in waiting {
-            let thread = cell(&row, "thread_id").clone();
-            let latest = match source.latest(&self.world, &thread_text(&thread)) {
-                Ok(latest) => latest,
-                Err(_) => {
-                    kept.push(row);
-                    continue;
-                }
-            };
-            let running = latest.as_ref().is_some_and(|latest| {
-                eq(field(latest, "ordinal"), cell(&row, "ordinal"))
-                    && is_word(field(latest, "status"), "inProgress")
-            });
-            if running {
-                kept.push(row);
-            } else {
-                let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
-                    scoped.state.end_answer(
-                        cell(&row, "answer_id"),
-                        &scoped.capability,
-                        "superseded",
-                    )
-                });
-            }
-        }
-        kept
-    }
 }
 
 /// `_after_wrap_up(turns, thread, made_for, latest)`: whether a turn came after the wrap-up's own; None where that
@@ -1442,6 +1407,7 @@ impl Code for UsageWrapUp {
             .collect();
         if !waiting.is_empty() {
             waiting = self.still_due(&bound, waiting);
+            waiting = self.in_their_window(&bound, waiting).unwrap_or_default();
         }
         if !later.is_empty()
             && bound

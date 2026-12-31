@@ -19,9 +19,10 @@ impl Gate for Given {
 }
 
 /// `launch()`: core's guard, then the launch written inside it, before the one request: a carried message's
-/// (`resets.carry_message`) or the continuation's own (`launch_continuation`).
+/// (`resets.carry_message`) or the continuation's own (`launch_continuation`), where what it follows still stands.
 pub struct Launch<'a> {
     pub permitted: bool,
+    pub still: &'a dyn Fn() -> bool,
     pub write: &'a dyn Fn() -> bool,
     pub launched: bool,
 }
@@ -30,7 +31,7 @@ impl Gate for Launch<'_> {
     fn enter(&mut self) -> Result<Value, GateRaised> {
         let mut permitted = self.permitted;
         if permitted {
-            permitted = (self.write)();
+            permitted = (self.still)() && (self.write)();
             if permitted {
                 self.launched = true;
             }

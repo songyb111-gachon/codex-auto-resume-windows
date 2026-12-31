@@ -63,8 +63,10 @@ impl AdvancedState {
         record_id: &Value,
         at: &Value,
     ) -> Result<i64> {
-        self.add_current_chat(thread_id, words, record_id, at, &Value::Null)
+        self.add_current_chat(thread_id, words, record_id, at, &Value::Null, None)
     }
+    /// The same over the choices of `generation`, for the Codex home `home`, whose alone it is from then on. One waiting
+    /// in the conversation of that id in another home does not stand in its way.
     pub fn add_current_chat(
         &self,
         thread_id: &Value,
@@ -72,8 +74,9 @@ impl AdvancedState {
         record_id: &Value,
         at: &Value,
         generation: &Value,
+        home: Option<&str>,
     ) -> Result<i64> {
-        py::thread(thread_id)?;
+        let thread = py::thread(thread_id)?;
         words_of(words)?;
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
@@ -84,9 +87,7 @@ impl AdvancedState {
             if sql::exists(connection, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(record_id))? {
                 return Err(Error::state("record id taken"));
             }
-            if sql::exists(connection,
-                "SELECT 1 FROM chat_messages WHERE thread_id=? AND state IN ('waiting','in_flight')",
-                std::slice::from_ref(thread_id))? {
+            if super::homes::waiting_here(connection, thread, home)? {
                 return Err(Error::refused("being_sent"));
             }
             sql::exec(
@@ -100,7 +101,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
-            sql::insert(
+            let id = sql::insert(
                 connection,
                 "INSERT INTO chat_messages (thread_id, words, state, record_id, created_at) VALUES (?,?,?,?,?)",
                 &[
@@ -110,7 +111,11 @@ impl AdvancedState {
                     record_id.clone(),
                     float(now),
                 ],
-            )
+            )?;
+            if let Some(home) = home {
+                super::homes::save(connection, CAPABILITY, id, home)?;
+            }
+            Ok(id)
         })
     }
 

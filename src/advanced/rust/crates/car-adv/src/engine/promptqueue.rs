@@ -154,30 +154,6 @@ fn plus(a: &Value, b: i64) -> Result<Value, ()> {
     }
 }
 
-/// `could_go(row, queue)`: when a ready occurrence could first go.
-pub(crate) fn could_go(row: &Row, queue: &[Row]) -> Result<f64, ()> {
-    let due = number(sql::get(row, "due_at"))?;
-    let waiting = match sql::get(row, "waiting_since") {
-        found if car_machine::pyval::truthy(found) => number(found)?,
-        _ => due,
-    };
-    let position = sql::get(row, "position");
-    let mut latest = due.max(waiting);
-    for other in queue {
-        let before = matches!(
-            car_machine::pyval::order(sql::get(other, "position"), position),
-            Ok(Some(std::cmp::Ordering::Less))
-        );
-        if before
-            && same_queue(row, other)
-            && !matches!(sql::get(other, "finished_at"), Value::Null)
-        {
-            latest = latest.max(number(sql::get(other, "finished_at"))?);
-        }
-    }
-    Ok(latest)
-}
-
 /// `words_problem(words, long_on)`: words that are no message of a person's that core sends.
 pub fn words_problem(words: &Value, long_on: bool) -> bool {
     if car_policy::classify::continuation::validate_prompt(words).is_err() {
@@ -367,7 +343,7 @@ impl PromptQueue {
                     .any(|p| state_in(p, &STILL_TO_GO) && same_queue(row, p))
                 && could_go(row, queue).is_ok_and(|at| now - at >= DUE_FOR)
             {
-                let _ = self.expired(scoped, row, now);
+                let _ = self.expired(scoped, row, now, None);
             }
         }
         let Some(row) = local else { return Ok(None) };
@@ -438,10 +414,13 @@ impl PromptQueue {
                 && scoped.failed(&word(Measurement::Mimg.as_str()))
         };
         if state_in(row, &[PromptState::Ready]) {
+            if late::early(row, now) {
+                return Ok(None);
+            }
             if !matches!(sql::get(row, "due_at"), Value::Null)
                 && now - could_go(row, queue)? >= DUE_FOR
             {
-                return self.expired(scoped, row, now);
+                return self.expired(scoped, row, now, None);
             }
             if self.held_for_turn(scoped, row).map_err(|_| ())? || images_held() {
                 return Ok(None);
@@ -480,7 +459,7 @@ impl PromptQueue {
                 &word(PromptTrigger::Recurring.as_str()),
             );
             if (!turn || !recurring) && now - due_at >= DUE_FOR {
-                return self.expired(scoped, row, now);
+                return self.expired(scoped, row, now, None);
             }
             return Ok(None);
         }
@@ -495,6 +474,9 @@ impl PromptQueue {
                 }
                 None => return Ok(None),
             }
+        }
+        if late::a_day_late(row, queue, number(&due)?, now)? {
+            return self.expired(scoped, row, now, Some((&due, used)));
         }
         let key = word(&scoped.state.tokens.hex(32));
         if !scoped
@@ -547,20 +529,22 @@ impl PromptQueue {
         Ok(Some((latest, used)))
     }
 
-    /// `_expired(handle, row, now)`: an occurrence not sent a day after it fell due, used as expired.
-    fn expired(&self, scoped: &Scoped<'_>, row: &Row, now: f64) -> Result<Option<Value>, ()> {
-        let recurring = sql::py_eq(
-            sql::get(row, "trigger"),
-            &word(PromptTrigger::Recurring.as_str()),
-        );
-        let period = if recurring {
-            period(sql::get(row, "every"))
-        } else {
-            None
+    /// `_expired(handle, row, now)`: an occurrence not sent a day after it fell due, used as expired: the row's own,
+    /// or `last`, the one a series' missed ones led to and how many were used before it.
+    fn expired(
+        &self,
+        scoped: &Scoped<'_>,
+        row: &Row,
+        now: f64,
+        last: Option<(&Value, i64)>,
+    ) -> Result<Option<Value>, ()> {
+        let (due, before) = match last {
+            Some(last) => last,
+            None => (sql::get(row, "due_at"), column_int(row, "sent_count")?),
         };
-        let used = column_int(row, "sent_count")? + 1;
-        let following = match period {
-            Some(period) => Some(plus(sql::get(row, "due_at"), period)?),
+        let used = before + 1;
+        let following = match late::every(row) {
+            Some(period) => Some(plus(due, period)?),
             None => None,
         };
         let until = sql::get(row, "until");
@@ -718,7 +702,10 @@ impl Code for PromptQueue {
                     Value::Null => now,
                     found => number(found).map_err(|()| Raised::new("TypeError"))?,
                 };
-                if now >= due && !self.holds_for_turn(row) {
+                if now >= due
+                    && late::a_day_late(row, queue, late::last(row, due, now), now) != Ok(true)
+                    && !self.holds_for_turn(row)
+                {
                     found.push(word(&format!(
                         "{}:{}",
                         thread_key(sql::get(row, "prompt_id")),
@@ -772,6 +759,8 @@ pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<
     Some(Box::new(PromptQueue::new(paths.clone(), open, running)))
 }
 
+mod late;
+pub(crate) use late::could_go;
 #[cfg(test)]
 mod ntc_tests;
 
