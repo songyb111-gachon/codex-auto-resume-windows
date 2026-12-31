@@ -81,6 +81,8 @@ pub trait World: crate::homes::HomesApp {
     fn exit_wake(&mut self);
     fn enter_home_lock(&mut self) -> Result<(), Adapter>;
     fn exit_home_lock(&mut self);
+    /// What the watcher before this one left half done, settled before anything is looked at.
+    fn settle_interrupted(&mut self) {}
     /// `_wait_for(stop, wake, seconds)`, with or without the wake event.
     fn wait_for(&mut self, wake: bool, seconds: f64) -> Fired;
     fn sleep(&mut self, seconds: f64);
@@ -289,6 +291,7 @@ fn with_wake(
             EXIT_BUSY
         }
         Ok(()) => {
+            world.settle_interrupted();
             let code = run_loop(world, state, abandoned, wake, once, poll);
             world.exit_home_lock();
             code

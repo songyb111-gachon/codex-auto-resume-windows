@@ -489,6 +489,10 @@ impl World for App {
         *self.home_lock.borrow_mut() = Some(lock);
         Ok(())
     }
+    fn settle_interrupted(&mut self) {
+        // What cannot be settled now stays seen as in flight, and nothing is sent beside it.
+        let _ = car_machine::caught::catch(|| self.plug.held().before_handover());
+    }
     fn exit_home_lock(&mut self) {
         self.home_lock.borrow_mut().take();
     }

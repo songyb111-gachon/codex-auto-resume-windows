@@ -303,6 +303,9 @@ impl World for Script {
         self.trace.add("+lock");
         Ok(())
     }
+    fn settle_interrupted(&mut self) {
+        self.trace.add("settle")
+    }
     fn exit_home_lock(&mut self) {
         self.trace.add("-lock")
     }
@@ -540,7 +543,7 @@ fn observe(case: Case, steps: &'static [f64]) -> String {
     assert_eq!(state.blocked(), case == Blocked);
     trace.calls.borrow().join(" ")
 }
-const START: &str = "+mutex +stop +wake +lock log(watcher started (pid 42, state scratch)) open baseline sweep \
+const START: &str = "+mutex +stop +wake +lock settle log(watcher started (pid 42, state scratch)) open baseline sweep \
  error(the power action, OSError: busy) build compat built log(auto-resume is disabled (kill switch active; no submissions)) tick";
 const END: &str = "log(watcher stopped) -lock -wake -stop -mutex";
 const STOP: &str = "log(stop requested; watcher exiting)";
