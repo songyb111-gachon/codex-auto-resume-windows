@@ -89,10 +89,10 @@ fn the_order_is_chosen_where_there_is_something_to_order() {
 
 #[test]
 fn the_line_that_is_read_stays_where_it_is() {
-    let many = |count: usize| {
-        let rows: Vec<_> = (0..count)
+    let many = |more: &str| {
+        let rows: Vec<_> = (0..40)
             .map(|i| {
-                let label = (i * 7) % count;
+                let label = (i * 7) % 40;
                 format!(
                     r#"{{"key":"k{label}","label":"P{label:02}","input":{}}}"#,
                     900 - i
@@ -100,12 +100,12 @@ fn the_line_that_is_read_stays_where_it_is() {
             })
             .collect();
         map(&format!(
-            r#"{{"done":true,"days":7,"projects":[{}],"total":{{"input":9}}}}"#,
+            r#"{{"done":true,"days":7,"projects":[{}{more}],"total":{{"input":9}}}}"#,
             rows.join(",")
         ))
     };
     let mut f = analysis("{}");
-    f.c.cards.insert("advanced-analytics", many(40));
+    f.c.cards.insert("advanced-analytics", many(""));
     let d = Data::default();
     // Where a project's line stands under the top of what is seen.
     let under = |v: &View<'_>, name: &str| {
@@ -139,13 +139,8 @@ fn the_line_that_is_read_stays_where_it_is() {
     pick(&mut f, "name");
     assert_eq!(show(&mut f, None, "P20"), at);
     // Another project came before it.
-    let Some(Value::Array(mut rows)) = many(40).swap_remove("projects") else {
-        panic!()
-    };
-    rows.push(map(r#"{"key":"new","label":"A new one","input":1}"#).into());
-    let mut card = many(40);
-    card.insert("projects".into(), Value::Array(rows));
-    f.c.cards.insert("advanced-analytics", card);
+    let one = r#",{"key":"new","label":"A new one","input":1}"#;
+    f.c.cards.insert("advanced-analytics", many(one));
     assert_eq!(show(&mut f, None, "P20"), at);
     pick(&mut f, "");
     assert_eq!(show(&mut f, None, "P20"), at);
