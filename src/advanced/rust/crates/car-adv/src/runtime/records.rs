@@ -16,7 +16,6 @@ use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
 use car_adv_policy::cloud::ID as CLOUD;
-use car_machine::lax::FaultKind;
 
 mod homes;
 mod off;
@@ -278,15 +277,11 @@ impl Runtime {
 
     /// The recoveries this edition keeps in a place of its own, while what sends them is on.
     pub fn recoveries(&self) -> HookResult<Vec<KeptRecovery>> {
-        let on = || {
-            self.try_states(false, &[])
-                .map(|states| states.state_of(CLOUD))
-        };
         let mut ticking = self.registry.at(Point::Tick).into_iter();
         let Some(definition) = ticking.find(|each| each.id == CLOUD) else {
             return Ok(Vec::new());
         };
-        if on()? != ArmingState::Armed {
+        if self.states(false, &[])?.state_of(CLOUD) != ArmingState::Armed {
             return Ok(Vec::new());
         }
         Ok(self

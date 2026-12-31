@@ -213,7 +213,7 @@ impl WakeForReset {
     }
 
     /// When the steps of the recoveries that this edition keeps itself can begin, by the last reading.
-    fn work_at(&self) -> Answer<Vec<f64>> {
+    fn work_at(&self) -> Own<Vec<f64>> {
         let rows = match self.bound()? {
             Bound::Runtime(binding) => binding
                 .runtime
@@ -230,7 +230,7 @@ impl WakeForReset {
     }
 
     /// Those steps take minutes, and Windows lets a PC that a timer woke sleep again after two.
-    fn stay(&self) -> Answer<()> {
+    fn stay(&self) -> Own<()> {
         let bound = self.bound()?;
         let (now, lead) = (bound.now()?, 60.0 * self.lead()?);
         let due = self.work_at()?;
