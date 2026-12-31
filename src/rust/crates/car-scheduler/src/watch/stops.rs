@@ -182,7 +182,7 @@ fn retry_pending<H: Host>(host: &H, row: &Row, item: &Map) -> bool {
         && left <= host.option("delete_retry_seconds")
 }
 
-/// GFR-1: commit the no-release decision before another delete. Even if the watcher
+/// Commit the no-release decision before another delete. Even if the watcher
 /// ends during that delete, a second window can never be mistaken for the first.
 pub(super) fn returned<H: Host>(
     host: &mut H,
