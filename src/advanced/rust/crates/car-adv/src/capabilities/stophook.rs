@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use car_config::Paths;
-use car_machine::json::Value;
 use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, View};
 
 use super::{Binding, Code, Raised, Reply};
