@@ -155,6 +155,49 @@ pub(crate) fn matches_file(words: &[String], file: &str, arguments: &[&str]) -> 
     words == full || (words.get(..2) == full.get(..2) && words.get(2..) == full.get(5..))
 }
 
+/// How a command line that a release wrote runs its script file. Windows keeps such a line until the entry goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileForm {
+    /// The file alone.
+    Plain,
+    /// Without the logo, with or without the profile and the policy named.
+    Quiet,
+}
+
+/// The form of the `switches` before the file's name, in any case of letters; `None` for every other line.
+pub fn file_form(switches: &[String]) -> Option<FileForm> {
+    const FORMS: [(&[&str], FileForm); 3] = [
+        (&["-File"], FileForm::Plain),
+        (&["-NoLogo", "-File"], FileForm::Quiet),
+        (
+            &[
+                "-NoLogo",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ],
+            FileForm::Quiet,
+        ),
+    ];
+    let same = |form: &[&str]| {
+        form.len() == switches.len()
+            && form
+                .iter()
+                .zip(switches)
+                .all(|(a, b)| a.eq_ignore_ascii_case(b))
+    };
+    FORMS
+        .iter()
+        .find(|(form, _)| same(form))
+        .map(|&(_, form)| form)
+}
+
+/// Whether `program` is Windows PowerShell named without a folder, as the first releases wrote it.
+pub fn is_bare(program: &str) -> bool {
+    program.eq_ignore_ascii_case("powershell.exe")
+}
+
 /// The argv that runs the constant `script`: the script whole, as the one argument after `-Command`.
 pub fn script_argv(shell: &str, script: &str) -> Vec<String> {
     let switches = Switches {

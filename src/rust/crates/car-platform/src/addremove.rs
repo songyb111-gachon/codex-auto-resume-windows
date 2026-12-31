@@ -418,10 +418,8 @@ pub fn owned(values: Option<&[(String, Value)]>, home: &Path) -> bool {
     let Some(values) = values.filter(|values| !values.is_empty()) else {
         return false;
     };
-    let (Some(Value::Str(location)), Some(Value::Str(command))) = (
-        get(values, "InstallLocation"),
-        get(values, "UninstallString"),
-    ) else {
+    let said = |name| get(values, name).and_then(Value::text);
+    let (Some(location), Some(command)) = (said("InstallLocation"), said("UninstallString")) else {
         return false;
     };
     if !startup::same_path(location, &text(home)) {

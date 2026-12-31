@@ -6,6 +6,7 @@ use crate::output::Message as M;
 use car_platform::{
     addremove,
     cmdline::parse_command,
+    pwsh::{self, FileForm},
     registry::Registry,
     startup::{self, StartupError},
 };
@@ -33,7 +34,7 @@ fn launches(command: &str, home: &Path, quiet: bool) -> bool {
     {
         return same(exe, &home.join(addremove::WINDOW)) && same(file, &script);
     }
-    if !exe.eq_ignore_ascii_case("powershell.exe") && !same(exe, &addremove::powershell()) {
+    if !pwsh::is_bare(exe) && !same(exe, &addremove::powershell()) {
         return false;
     }
     let args = match args {
@@ -48,23 +49,12 @@ fn launches(command: &str, home: &Path, quiet: bool) -> bool {
     let Some((file, switches)) = args.split_last() else {
         return false;
     };
-    let expected: &[&str] = match (uninstall, switches.len()) {
-        (false, 1) if !quiet => &["-File"],
-        (true, 2) => &["-NoLogo", "-File"],
-        (true, 5) => &[
-            "-NoLogo",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-        ],
-        _ => return false,
+    let known = match pwsh::file_form(switches) {
+        Some(FileForm::Plain) => !uninstall && !quiet,
+        Some(FileForm::Quiet) => uninstall,
+        None => false,
     };
-    switches
-        .iter()
-        .zip(expected)
-        .all(|(a, b)| a.eq_ignore_ascii_case(b))
-        && same(file, &script)
+    known && same(file, &script)
 }
 
 /// What the entry of an edition says about its installation. A value of another kind than text is no answer.
