@@ -376,7 +376,8 @@ impl Features {
         if kind == "build" {
             if status == "built" {
                 r.built = Some(m);
-                r.checked = None
+                r.checked = None;
+                self.fields.edits.remove("report.word");
             } else {
                 r.told = if status == "lost" {
                     self.c.w("report.lost")
@@ -385,6 +386,11 @@ impl Features {
                 }
             }
         } else if kind == "check" && matches!(status, "checked" | "web") {
+            // The word is for the very file and writes it was typed under.
+            let writes = |m: &Map| (get(m, "status").to_owned(), m.get("writes").cloned());
+            if r.checked.as_ref().map(writes) != Some(writes(&m)) {
+                self.fields.edits.remove("report.word");
+            }
             r.checked = Some(m)
         } else {
             r.checked = None;
