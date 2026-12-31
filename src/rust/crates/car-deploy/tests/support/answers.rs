@@ -112,6 +112,33 @@ fn accepted_setup_needs_current_watchership() {
     }
 }
 
+/// The cut lies between the record of the request to stop and the request, or there was no watcher then: one that
+/// runs now has not been asked, and waiting for it alone would refuse every later run.
+#[test]
+fn a_watcher_nobody_asked_to_stop_does_not_refuse_the_next_run() {
+    for asked in [false, true] {
+        let s = seed(false);
+        if asked {
+            s.put(WATCHING, "");
+        }
+        let mut first = Case {
+            running: 1,
+            ..Default::default()
+        };
+        cut(&s, &mut first, ARGS, Phase::Quiescing, Checkpoint::Intent);
+        s.put(WATCHING, "");
+        let mut case = Case {
+            recover: true,
+            running: 0,
+            ..Default::default()
+        };
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(case.restored, "{asked} {:?}", case.lines);
+        assert_eq!(case.calls.contains(&Role::Stop), asked, "{:?}", case.calls);
+        assert!(!mapped(&s, "home", PHASE).exists());
+    }
+}
+
 #[test]
 fn early_rollback_preserves_inherited_start() {
     for phase in [Phase::IntentRecorded, Phase::Quiescing] {
