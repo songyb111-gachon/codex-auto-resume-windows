@@ -373,8 +373,15 @@ impl Run<'_> {
         if let Some(result) = self.record.progress.result {
             if !self.whole()? {
                 // Accepted, and a file of it has gone since. Waiting cannot bring it
-                // back: settle this record and install over what is left.
-                self.owed_accounts(io.out)?;
+                // back: settle this record and install over what is left. Where another
+                // version stands there, what was approved for this one is not done to it.
+                let other = version(self.home).is_some_and(|there| {
+                    there != self.target.version
+                        || edition(self.home).ok() != Some(self.target.edition)
+                });
+                if !other {
+                    self.owed_accounts(io.out)?;
+                }
                 return self.keep_new(io.out);
             }
             return self

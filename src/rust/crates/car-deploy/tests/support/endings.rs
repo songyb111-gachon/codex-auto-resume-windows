@@ -565,3 +565,17 @@ fn a_folder_named_like_staged_accounts_is_not_deleted_for_its_name() {
         assert_eq!(fs::read(left.join("mine")).unwrap(), b"mine");
     }
 }
+
+/// The accounts were to go with one change of edition, not with whatever came after it.
+#[test]
+fn accounts_stay_where_another_version_took_the_place_of_the_accepted_one() {
+    let s = interrupt(false, "swept");
+    s.put(&format!(r"home\{MANIFEST}"), br#"{"version":"1.1.5"}"#);
+    let mut case = again();
+    case.problem = "later";
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert_eq!(said(&case, M::AccountsDeleted), 0, "{:?}", case.lines);
+    assert!(s.path(r"home\accounts\scratch").exists());
+    assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+}

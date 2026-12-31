@@ -241,7 +241,7 @@ fn a_tree_that_is_held_stays_under_a_name_the_next_sweep_takes() {
 #[test]
 fn another_installation_after_a_cut_ends_what_the_record_says() {
     for event in [
-        "stop", "moved", "copied", "replaced", "exit", "staged", "shortcut",
+        "stop", "moved", "copied", "replaced", "exit", "swept", "staged", "shortcut",
     ] {
         let s = interrupt(false, event);
         for entry in fs::read_dir(s.path("home")).unwrap() {
