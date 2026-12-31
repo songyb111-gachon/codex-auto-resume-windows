@@ -35,6 +35,7 @@ mod exclusive;
 pub mod handed;
 pub mod launcher;
 pub mod left;
+pub mod outside;
 #[rustfmt::skip]
 pub mod parsers_gen;
 pub mod questions;
@@ -43,6 +44,8 @@ pub mod script;
 pub mod seam;
 pub mod setup;
 pub mod uris;
+
+pub use outside::inside_an_app;
 
 pub use handed::{
     PROGRESS_END, PROGRESS_LINES, PROGRESS_SWITCH, WINDOW_CLOSES, WINDOW_PROGRAM, WINDOW_READ,
@@ -244,6 +247,9 @@ pub struct Own {
     pub install: Installs,
     /// The same for the archive's script ([`script`]): the event it waits for, and every line with its stream.
     pub script: script::Installs,
+    /// The same where this run is inside an app installed as a package ([`outside::by_script`]); `None` where that could
+    /// not be started.
+    pub outside: outside::Leaves,
     /// Without one the archive's core is started and asked.
     pub asks: Option<deploy::Asks>,
 }
@@ -261,7 +267,8 @@ fn installs(call: &deploy::Call, said: &mut dyn FnMut(&str)) -> i32 {
 /// install.ps1's own switches: the installation takes the install lock (`Local\CodexAutoResume.Install`), stops the
 /// watcher, closes this installation's Dashboards but the one CODEX_AUTO_RESUME_UPDATING_DASHBOARD names, keeps the state,
 /// refuses an edition change without -AllowEditionChange (14), and ends with 0 only when it installed. No program is
-/// started for it: not a second setup program, and no PowerShell. What the installation leaves running does not run from
+/// started for it: not a second setup program, and no PowerShell - but where this runs inside an app installed as a
+/// package, whose private view would keep what is registered ([`outside`]). What the installation leaves running does not run from
 /// the folder the bootstrap deletes. At the end of an install that succeeded this program opens the new Dashboard, as
 /// today's setup window does. An `-Edition` other than its own ends with 14 before anything is done. Without `-Handover`
 /// nothing is done. While it installs, the archive's window program shows how
@@ -277,6 +284,7 @@ pub fn setup_main(edition: &str, words: &[String]) -> i32 {
         Own {
             install: installs,
             script: script::installs,
+            outside: outside::by_script,
             asks: Some(questions::answer),
         },
     )
@@ -288,27 +296,6 @@ pub fn setup_by(edition: &str, words: &[String], own: Own) -> i32 {
     let (edition, words) = (edition.to_owned(), words.to_vec());
     std::panic::catch_unwind(|| car_machine::stack::run_deep(move || setup(&edition, &words, own)))
         .unwrap_or(FAILED)
-}
-
-/// What a run that left an app's package marks its follower with (install.ps1's Resolve-OutsideRun, the bootstrap's).
-const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
-
-/// Whether Windows takes this run for a part of an app installed as a package - a parent of it is one - and so keeps
-/// what it registers inside that app. The bootstrap has tried to get out by now, so what is left is to say it, once.
-/// The mark goes no further than this run.
-pub fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> {
-    use car_platform::kernel::{HostState, host_app};
-    let mark = |name: &OsString| name.eq_ignore_ascii_case(OUTSIDE);
-    let marked = environment
-        .iter()
-        .any(|(name, value)| mark(name) && value == "1");
-    environment.retain(|(name, _)| !mark(name));
-    if marked {
-        return None;
-    }
-    let found = host_app(None, None);
-    (found.state == HostState::Inside)
-        .then(|| found.app.unwrap_or_else(|| "another app".to_owned()))
 }
 
 fn setup(edition: &str, words: &[String], own: Own) -> i32 {
@@ -359,15 +346,13 @@ fn setup(edition: &str, words: &[String], own: Own) -> i32 {
             Ok(answers)
         },
         &|mut environment, said| {
-            if let Some(app) = inside_an_app(&mut environment) {
-                said(&deploy::inside(&app).text);
-            }
+            let app = inside_an_app(&mut environment);
             let call = deploy::Call {
                 script: root.join("install").join("install.ps1"),
                 switches: installer_switches(&handover),
                 environment,
             };
-            (own.install)(&call, said)
+            outside::installs(app, &call, own, said)
         },
         &root,
         &log,
@@ -595,6 +580,7 @@ mod tests {
     const OWN: Own = Own {
         install: installs,
         script: script::installs,
+        outside: outside::by_script,
         asks: None,
     };
 

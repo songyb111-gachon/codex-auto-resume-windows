@@ -7,8 +7,6 @@
 #![windows_subsystem = "windows"]
 
 use car_bin::deploy::{Asks, Call, Installer, Line, contained_by, handed};
-use car_platform::pwsh;
-use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 const LOCK: &str = "CAR_PROOF_LOCK";
 /// The edition it stands for, where it is not the standard one.
@@ -23,7 +21,7 @@ fn installs(call: &Call, said: &mut dyn FnMut(&str)) -> i32 {
                 said(&line.text)
             })
         }
-        _ => stand_in(call, said).unwrap_or(car_bin::FAILED),
+        _ => car_bin::outside::by_script(call, said).unwrap_or(car_bin::FAILED),
     }
 }
 
@@ -42,32 +40,6 @@ fn asks() -> Option<Asks> {
     std::env::var_os(ANSWERS).map(|_| car_bin::questions::answer as Asks)
 }
 
-fn stand_in(call: &Call, said: &mut dyn FnMut(&str)) -> Option<i32> {
-    let shell = pwsh::under(std::env::var_os("SystemRoot")?);
-    let switches: Vec<&str> = call.switches.iter().map(String::as_str).collect();
-    let line = pwsh::Switches {
-        no_logo: true,
-        non_interactive: true,
-    };
-    let script = call.script.to_str()?;
-    let argv = pwsh::argv(shell.to_str()?, line, pwsh::Run::File(script, &switches));
-    let spawn = Spawn::new(argv)
-        .with_env(call.environment.clone())
-        .with_cwd(call.script.parent()?.parent()?)
-        .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    let output = SystemStarter
-        .start_listed(&spawn)
-        .ok()?
-        .wait_with_output()
-        .ok()?;
-    for stream in [output.stdout, output.stderr] {
-        String::from_utf8_lossy(&stream)
-            .lines()
-            .for_each(&mut *said);
-    }
-    output.status.code()
-}
-
 fn main() {
     std::process::exit(car_machine::caught::catch(setup).unwrap_or(car_bin::FAILED));
 }
@@ -77,6 +49,8 @@ fn setup() -> i32 {
     let own = car_bin::Own {
         install: installs,
         script: scripted,
+        // A proof stays in the process tree of its test.
+        outside: |_, _| None,
         asks: asks(),
     };
     car_bin::setup_by(&edition, &car_bin::arguments(), own)
