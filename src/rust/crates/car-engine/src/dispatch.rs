@@ -641,7 +641,7 @@ impl Engine {
         drop(held);
         let response = {
             let held = route.map_or(Held::Loaded(app), |_| Held::Routed);
-            let guard = SubmissionGuard::new(self, key, &claim, held);
+            let guard = SubmissionGuard::new(self, key, &claim, held, forced);
             let words = Str::from(words.as_str());
             let sent = car_scheduler::caught(|| match &sender {
                 Sender::Backend => self.backend.send(&claimed_thread, &words, &guard),

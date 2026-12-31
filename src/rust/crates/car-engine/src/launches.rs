@@ -15,6 +15,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
+use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 
@@ -75,6 +76,8 @@ pub struct SubmissionGuard<'a> {
     local_refusal: std::cell::Cell<bool>,
     claim: &'a Map,
     pub(crate) held: std::cell::Cell<Held<'a>>,
+    /// A person's Send now, which passed the postponement.
+    forced: bool,
 }
 
 impl<'a> SubmissionGuard<'a> {
@@ -83,12 +86,14 @@ impl<'a> SubmissionGuard<'a> {
         key: String,
         claim: &'a Map,
         held: Held<'a>,
+        forced: bool,
     ) -> Self {
         Self {
             engine,
             key,
             claim,
             held: held.into(),
+            forced,
             usage: Default::default(),
             local_refusal: Default::default(),
         }
@@ -263,7 +268,10 @@ impl LaunchGuard for SubmissionGuard<'_> {
                     return body(false);
                 }
                 let now = self.engine.now();
-                if !self.engine.launch_at(now) {
+                // The clock may have gone back since the last look. A claim cannot be postponed: its own time stands.
+                let until = columns(self.claim).timestamp(Timestamp::NotBefore);
+                let postponed = !self.forced && until.or_zero() > now;
+                if postponed || !self.engine.launch_at(now) {
                     self.local_refusal.set(true);
                     return body(false);
                 }

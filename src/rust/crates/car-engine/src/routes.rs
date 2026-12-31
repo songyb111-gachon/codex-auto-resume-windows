@@ -241,7 +241,7 @@ impl Engine {
         };
         unlock();
         let response = {
-            let guard = SubmissionGuard::new(self, key.to_owned(), &claim, Held::Routed);
+            let guard = SubmissionGuard::new(self, key.to_owned(), &claim, Held::Routed, forced);
             let authorized = || -> Py<bool> {
                 Ok(guard.prepared()
                     && (self.home_lock)()?
