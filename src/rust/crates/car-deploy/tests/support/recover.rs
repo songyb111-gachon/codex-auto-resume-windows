@@ -195,8 +195,16 @@ fn a_refusal_after_the_put_back_leaves_the_installed_watcher_running() {
         let answer = case.run_install(&s, flags(false), false);
         assert!(answer.is_err(), "{event} {answer:?}");
         assert_eq!(case.running, 0, "{event} {:?} {:?}", case.calls, case.lines);
-        assert!(case.lines.contains(&M::StartedAgain.line().text), "{event} {:?}", case.lines);
-        assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), OLD, "{event}");
+        assert!(
+            case.lines.contains(&M::StartedAgain.line().text),
+            "{event} {:?}",
+            case.lines
+        );
+        assert_eq!(
+            fs::read(mapped(&s, "home", MANIFEST)).unwrap(),
+            OLD,
+            "{event}"
+        );
         for name in [PHASE, records::PENDING, records::journal::JOURNAL] {
             assert!(!mapped(&s, "home", name).exists(), "{event} {name}");
         }

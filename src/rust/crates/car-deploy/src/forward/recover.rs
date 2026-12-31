@@ -144,9 +144,11 @@ impl Locked<'_> {
     ) -> Result<()> {
         let proof = self.verify(home, Authority::Core(&owed.root))?;
         require(home::can_restart(home))?;
-        let running = io
-            .worker
-            .run(Source::Installed(&proof), Role::WatcherRunning, &mut Unheard);
+        let running = io.worker.run(
+            Source::Installed(&proof),
+            Role::WatcherRunning,
+            &mut Unheard,
+        );
         if running == Ok(0) {
             return Ok(());
         }
