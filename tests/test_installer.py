@@ -5,6 +5,7 @@ commands. These tests assert that, and that upgrading keeps pending recoveries.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 from contextlib import closing
 import io
 import json
@@ -29,7 +30,6 @@ JOURNAL = ".codex-auto-resume-install-journal.json"
 WINDOWS = os.name == "nt"
 POWERSHELL = shutil.which("powershell") or shutil.which("powershell.exe")
 
-
 def block(text, start, end):
     """One region of a script, lifted verbatim between two markers.
 
@@ -39,7 +39,6 @@ def block(text, start, end):
     """
     first = text.index(start)
     return text[first:text.index(end, first)]
-
 
 def ps_literal(value) -> str:
     # Backslash is not an escape character in PowerShell; a single-quoted string takes
@@ -378,7 +377,7 @@ class UninstallKeepsStateTests(unittest.TestCase):
     def setUp(self):
         self.text = PS1.read_text(encoding="utf-8")
         self.bridge = (ROOT / "scripts" / "plugin_setup.py").read_text(encoding="utf-8")
-        self.cli = (ROOT / "src" / "codex_auto_resume" / "cli.py").read_text(encoding="utf-8")
+        self.cli = (ref26.source("src/codex_auto_resume") / "cli.py").read_text(encoding="utf-8")
 
     def test_the_cli_can_be_asked_to_keep_state(self):
         self.assertIn('"--keep-state"', self.cli)

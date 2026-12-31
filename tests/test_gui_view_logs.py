@@ -4,6 +4,7 @@ The card and the single-use query are exercised in car-window's settings/power_t
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -22,7 +23,7 @@ NOT_SAYING_IT = {"power_countdown", "power_file_invalid"}
 
 
 def python_power_lines() -> dict:
-    text = (ROOT / "src" / "codex_auto_resume" / "logbook.py").read_text(encoding="utf-8")
+    text = (ref26.source("src/codex_auto_resume") / "logbook.py").read_text(encoding="utf-8")
     return {name: line for name, line in re.findall(r'\("(power_[a-z_]+)", None\): "([^"]*)"', text)}
 
 

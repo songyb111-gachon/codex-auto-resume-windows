@@ -7,6 +7,7 @@ reader of an arriving report is scripts/build/community_report.py, and every doc
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import copy
 import hashlib
@@ -103,7 +104,7 @@ class AssemblyTests(unittest.TestCase):
 
     def test_platform_is_never_asked(self):
         """It can start a console program to answer (tests/test_no_console_windows.py)."""
-        tree = ast.parse((fixtures.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "report"
+        tree = ast.parse((ref26.source("src/advanced/src/codex_auto_resume_advanced") / "report"
                           / "document.py").read_text(encoding="utf-8"))
         imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module}

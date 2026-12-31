@@ -57,9 +57,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
 import motion_plan  # noqa: E402
 
@@ -102,15 +102,12 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The longest a render may take, in seconds.
 RENDER_LIMIT = 30 * 60
 
-
 class PlanError(motion_plan.PlanError):
     """An install plan that cannot be drawn as written."""
-
 
 def version(root: Path = ROOT) -> str:
     """The version the pictured setup program carries: .codex-plugin/plugin.json's."""
     return json.loads((root / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8-sig"))["version"]
-
 
 # ---------------------------------------------------------------------------------------------------- reading
 def plan_path(name) -> Path:

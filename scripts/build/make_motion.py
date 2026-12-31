@@ -53,9 +53,9 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
 import motion_plan  # noqa: E402
 
@@ -182,7 +182,7 @@ def render_input(plan: dict) -> str:
                   shots.input_digest(ROOT / "scripts" / "build" / "motion_popup.py")]
     if "tip" in plan:
         # What draws the icon's hover card and says what it says: ui/tray's tip modules and the words they use.
-        package = ROOT / "src" / "codex_auto_resume"
+        package = ref26.source("src/codex_auto_resume")
         files = shots.code_files(TIP_CODE, package)
         parts += [shots.code_digest(files, shots.imported_definitions(package, files)),
                   shots.input_digest(ROOT / "scripts" / "build" / "motion_tip.py")]

@@ -192,9 +192,50 @@ def activate(advanced=False):
     return paths
 
 
-def reference_path():
+def with_python(names, *, standard=False, advanced=False):
+    """Replace the two logical Python inventories while keeping today's other inputs."""
+    result = set(names)
+    if standard or advanced:
+        tree = published()
+        for include, base, prefix in (
+                (standard, tree / "src", "src/codex_auto_resume/"),
+                (advanced, tree / "advanced/src", "src/advanced/src/")):
+            if include:
+                result = {n for n in result if not (n.startswith(prefix) and n.endswith(".py"))}
+                result.update(logical(p, tree=tree).relative_to(ROOT).as_posix() for p in base.rglob("*.py"))
+    return sorted(result)
+
+
+def logical(path, *, tree=None):
+    """Repository spelling for reports that include verified Python and current files."""
+    if path.is_relative_to(ROOT) and tree is None and COMMIT not in path.parts:
+        return path
+    tree = tree or published()
+    if path.is_relative_to(tree / "advanced/src"):
+        return ROOT / "src" / path.relative_to(tree)
+    if path.is_relative_to(tree / "src"):
+        return ROOT / path.relative_to(tree)
+    return path
+
+
+def source(path, *, tree=None):
+    """Resolve a checkout source path, retaining today's scripts, data and entry point."""
+    path = Path(path)
+    if not path.is_absolute():
+        path = ROOT / path
+    if path.is_relative_to(ROOT / "src/codex_auto_resume"):
+        return (tree or published()) / path.relative_to(ROOT)
+    if path.is_relative_to(ROOT / "src/advanced/src"):
+        return (tree or published()) / "advanced" / path.relative_to(ROOT / "src/advanced")
+    return path
+
+
+def reference_path(*, preload=True):
     """Replace the lane's logical source roots for this worker and inherited children."""
-    paths = activate(os.environ.get("CODEX_AR_EDITION") == "advanced")
+    advanced = os.environ.get("CODEX_AR_EDITION") == "advanced"
+    paths = (activate if preload else roots)(advanced)
+    if not preload:
+        sys.path[:0] = list(map(str, paths))
     inherited = os.environ.get("PYTHONPATH", "").split(os.pathsep)
     old = {ROOT / "src", ROOT / "src/advanced/src", *paths}
     others = [path for path in inherited if path and Path(path).resolve() not in old]

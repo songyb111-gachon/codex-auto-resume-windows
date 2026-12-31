@@ -1024,11 +1024,10 @@ That writes the archive and its setup program under `build/dist/rust/`; install 
 its `Install.cmd` or the setup program. To check a published release against its tagged source, see
 [docs/VERIFY.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md).
 
-`src/` still holds the Python engine of v0.6.26, the last Python release: the reference the Rust core was
-ported from and is compared with, and what the test suite runs on beside the Rust core (see
-[Testing](#testing)). It still runs on its own, with **Python 3.13 or newer** on your PATH and no settings
-window, no panel and no bundled runtime, and the rest of this section and [Quick start](#quick-start) are its
-command line. It is not this release's core, though: what changed since v0.6.26 changed in the Rust core
+The reference engine lives at tag `v0.6.26`, the last Python release. Run the Python commands here
+and in [Quick start](#quick-start) from a checkout of that tag with **Python 3.13 or newer** on PATH.
+The test suite reads that tag through `scripts/build/ref26.py` (see [Testing](#testing)).
+Changes since v0.6.26 are in the Rust core
 alone. An installation's own command line is `app\bin\codex-auto-resume.exe` in the installation folder; it
 takes the same commands, except that `status`, `pending`, `enable`, `disable`, `cancel`, `stop`, `doctor`,
 `logs`, `uninstall` and `downgrade-state` are the skill's commands there, as the installed
@@ -1824,7 +1823,7 @@ keeps settings, pending recoveries, history and logs, as `Uninstall.cmd` does; `
 too. Written with the folder, `--home FOLDER uninstall`, it also takes `--keep-logs`, which keeps the logs beside
 `--purge`, and `--keep-state`, which says the default and is refused beside `--purge`.
 
-From a source checkout, the Python engine of v0.6.26 still deletes this tool's own state and logs unless it is told not to
+In a checkout of tag `v0.6.26`, the Python engine deletes this tool's own state and logs unless it is told otherwise
 (`--keep-logs` keeps the logs; `--keep-state` keeps settings and pending recoveries):
 
 ```bash
@@ -1892,8 +1891,8 @@ Design rules enforced in code:
 - **No network code.** The recovery runtime opens no connection of its own. In the Rust core only the
   advanced edition's courier reaches the network, over HTTPS through Windows' WinHTTP and, for e-mail, over SMTP; and
   in the Python engine it was ported from, a test fails if an import line names one of the common
-  networking modules (`socket`, `ssl`, `http`, `urllib.request` and others). It reads the tracked Python files under
-  `src/` and `scripts/`, but for the build tools in `scripts/build/`, the advanced edition's courier and
+  networking modules (`socket`, `ssl`, `http`, `urllib.request` and others). It reads that engine's packages, at tag
+  `v0.6.26`, and the tracked Python files under `scripts/`, but for the build tools in `scripts/build/`, the advanced edition's courier and
   `scripts/codex_early.py`, a check of new Codex versions that runs on GitHub and is in no release. What does reach the network, and through what, is listed under [Privacy](#privacy).
 - **Opens no Codex file for writing.** Codex databases are opened with `mode=ro` and
   `query_only`, and no Codex database, rollout or configuration file is opened for writing. For a
@@ -1952,8 +1951,8 @@ update check or automatic compatibility refresh, and no server of this project's
 them. The tool itself transmits none of your prompts, the assistant's replies, tool input or
 output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime, the Rust core,
 makes no network request in the standard edition: only the advanced edition's courier makes any. In the
-Python engine it was ported from, a test fails if an import line names a networking module, with the
-exceptions *No network code* names above.
+Python engine it was ported from (the packages at tag `v0.6.26`), a test fails if an import line names a
+networking module, with the exceptions *No network code* names above.
 
 What this tool causes to reach the network, as far as has been checked, goes to OpenAI and
 GitHub and, if a Git marketplace registration survives setup, to its host. Older installers
@@ -2042,12 +2041,11 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
 
 ## Testing
 
-The tests are written in Python, and the same suite runs on two subjects: the Python engine in `src/`,
-and the Rust core, where a shim sends the product's entry points and its engine to the Rust builds. Run it
-on the Python engine:
+The tests use the verified Python packages from the local `v0.6.26` tag. On the Rust lanes a shim
+routes the entry points and engine to Rust. To run the reference tests from this checkout
 
 ```powershell
-$env:PYTHONPATH = 'src'
+$env:PYTHONPATH = 'src;tests'
 python -m unittest discover -s tests
 ```
 
@@ -2055,7 +2053,7 @@ These tests use fakes and temporary directories. They never contact the ChatGPT 
 message to any conversation, so they are safe to run anywhere and are what CI runs. On every push that
 changes more than documents, CI
 builds the Rust core and runs the suite on it (`tests/rustdiff/rust_lanes.py`), with the advanced
-edition's own tests file by file against the Python engine. The files that need the Python engine run on
+edition's own tests file by file against the Python engine, the packages at tag `v0.6.26`. The files that need the Python engine run on
 it, on Python 3.14.10, and one job compiles every source and runs the tools' own tests on the newest
 Python 3.15. The whole suite runs on the Python engine once a week and on request. 3.13 stays the oldest Python the
 sources are written for, but no job runs the suite on it. CI also runs the Rust workspaces' own checks - `cargo fmt --check`,

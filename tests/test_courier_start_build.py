@@ -13,6 +13,7 @@ copied as make_release places them, under app/src. Nothing is installed and noth
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import importlib.util
 import os
 from pathlib import Path
@@ -23,7 +24,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = (ROOT / "src" / "codex_auto_resume", ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced")
+PACKAGES = (ref26.source("src/codex_auto_resume"), ref26.source("src/advanced/src/codex_auto_resume_advanced"))
 
 
 def load_builder():
@@ -66,7 +67,7 @@ class CourierStartCheckTests(unittest.TestCase):
     def test_the_stand_in_ignores_the_environment_as_the_bundled_runtime_does(self):
         done = subprocess.run([str(self.stage / "payload" / "runtime" / "python.exe"), "-c",
                                "import sys; print(sys.flags.ignore_environment)"],
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "src")), capture_output=True, encoding="utf-8", errors="replace",
+                              env=dict(os.environ, PYTHONPATH=str(ref26.roots()[0])), capture_output=True, encoding="utf-8", errors="replace",
                               timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(done.stdout.strip(), "1", done.stderr)
 

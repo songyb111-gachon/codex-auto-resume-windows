@@ -9,6 +9,7 @@ started it ends, and one that does not answer in time is ended, alone.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ctypes
 import os
 from pathlib import Path
@@ -37,8 +38,8 @@ TARGET = "docs/evidence/community/%s/codex-cli-0.158.0.json" % LOGIN
 BRANCH = "compat-report/codex-cli-0.158.0"
 FORK = "%s/codex-auto-resume-windows" % LOGIN
 EXE = r"C:\Tools\gh\gh.exe"
-ADVANCED = HERE.parent / "src"
-CORE = HERE.parents[2] / "src"
+ADVANCED = ref26.roots(True)[1]
+CORE = ref26.roots()[0]
 
 
 def check(fake, raw=RAW, login=LOGIN, exe=EXE):

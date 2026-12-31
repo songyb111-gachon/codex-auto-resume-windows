@@ -17,6 +17,7 @@ about a boundary rather than a look:
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import json
 from pathlib import Path
@@ -54,13 +55,11 @@ ENGLISH = json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / "en.json"
 THREAD = "11111111-1111-7111-8111-111111111111"
 OTHER = "22222222-2222-7222-8222-222222222222"
 
-
 def javascript_function(name: str) -> str:
     """One top-level function of the panel's script, whose closing brace is in column one."""
     found = re.search(r"^function %s\(.*?^\}" % name, mcpui._SCRIPT, re.M | re.S)
     assert found, name
     return found.group(0)
-
 
 def run_javascript(functions, body, prelude=""):
     """Run some of the panel's own functions in Node and return what `body` writes, as JSON."""
@@ -653,7 +652,7 @@ class MaterialTests(unittest.TestCase):
                  if isinstance(target, ast.Name)}
         self.assertFalse({"_ELEVATION_LIGHT", "_ELEVATION_DARK"} & bound)
         self.assertEqual(srcscan.holders("var(--shadow-dark)"), set())
-        source = (ROOT / "src" / "codex_auto_resume" / "mcp" / "panel.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "mcp" / "panel.py").read_text(encoding="utf-8")
         self.assertNotIn("var(--shadow-dark)", source)
         self.assertIn('.replace("@ELEVATION_LIGHT@", brand.css_elevation("light"))', source)
         self.assertIn('.replace("@ELEVATION_DARK@", brand.css_elevation("dark"))', source)

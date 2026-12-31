@@ -10,6 +10,7 @@ Scratch homes only; the installer's lock is handed in.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import os
 from pathlib import Path
@@ -113,7 +114,7 @@ class SweepTests(unittest.TestCase):
 class WatcherStartTests(unittest.TestCase):
     def test_the_watcher_sweeps_once_it_starts_for_real(self):
         """In `_loop`, under `if not once:` - never in a single tick, which tests and `run --once` ask."""
-        tree = ast.parse((ROOT / "src" / "codex_auto_resume" / "runtime" / "loop.py").read_text(encoding="utf-8"))
+        tree = ast.parse((ref26.source("src/codex_auto_resume") / "runtime" / "loop.py").read_text(encoding="utf-8"))
         loop = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "_loop")
         guarded = [node for node in loop.body if isinstance(node, ast.If) and ast.unparse(node.test) == "not once"]
         calls = [ast.unparse(call.func) for node in guarded for call in ast.walk(node) if isinstance(call, ast.Call)]

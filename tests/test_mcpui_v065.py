@@ -16,6 +16,7 @@ stylesheet rule by rule.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -76,10 +77,8 @@ function point(node, props) {
 }
 """
 
-
 def page(body, **kwargs):
     return run_page(HELPERS + body, **kwargs)
-
 
 def choices(name):
     return next(entry["choices"] for entry in policy.describe() if entry["name"] == name)
@@ -890,7 +889,7 @@ class MotionStyleTests(unittest.TestCase):
         # Brand's, emitted with the scale; the panel names it and never writes a curve of its own.
         self.assertEqual(ROOT_TOKENS["--transition-ease"], brand.css_ease())
         self.assertEqual(ROOT_TOKENS["--transition"], "%dms" % brand.MOTION["transition_ms"])
-        source = (ROOT / "src" / "codex_auto_resume" / "mcp" / "panel.py").read_text(encoding="utf-8")
+        source = (ref26.source("src/codex_auto_resume") / "mcp" / "panel.py").read_text(encoding="utf-8")
         self.assertNotIn("--transition-ease:", source)
         self.assertNotIn("--transition:", source)
         # One file of the package writes either token - `brand/css.py`, which is the one file

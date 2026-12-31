@@ -146,7 +146,7 @@ include conversation UUIDs, recovery counts and local paths.
 This is a property of the code rather than a policy: from v0.6.27 the watcher is the Rust core,
 and the standard edition's binaries carry no networking code - they import no networking library,
 and the core's only HTTPS code is called by the advanced edition's courier alone - so the
-watcher opens no connection of its own. The Python sources under `src/`, the
+watcher opens no connection of its own. The Python packages at tag `v0.6.26`, the
 reference the core is tested against, import no networking module either, but for the advanced
 edition's courier, and a test fails if an import statement names one. The same test reads
 `scripts/*.py`, where one file may: `codex_early.py`, a check of new Codex versions that runs on

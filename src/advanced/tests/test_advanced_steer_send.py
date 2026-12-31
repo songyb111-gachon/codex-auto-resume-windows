@@ -17,6 +17,7 @@ the pipe are the test's own (engine/steer.py's seams, and fakeipc's scratch pipe
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import json
 from pathlib import Path
 import re
@@ -40,7 +41,7 @@ from codex_auto_resume_advanced.vocabulary import (Actor, ArmingWarning, Measure
                                                    Verdict)
 from test_engine import T1  # noqa: E402
 
-ADVANCED_SRC = Path(ac.ROOT) / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+ADVANCED_SRC = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 WORDS = "Also: end your reply with the single word ok."
 # The pipe's own steer, before any test replaces it.
 REAL_STEER = ipc.steer_turn

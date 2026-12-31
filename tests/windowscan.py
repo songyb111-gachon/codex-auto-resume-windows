@@ -373,6 +373,8 @@ def scan(suites) -> dict:
     the window. A file that is no candidate needs none of it and is not imported."""
     sys.path[0] = os.getcwd()
     sys.path.insert(1, str(ROOT / "tests"))
+    from scripts.build import ref26
+    ref26.reference_path()
     loader = unittest.TestLoader()
     reach = Reach()
     answer = {}

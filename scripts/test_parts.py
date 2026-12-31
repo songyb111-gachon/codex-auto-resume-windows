@@ -139,10 +139,8 @@ OUTCOMES = ("pass", "skip", "expected-failure", "unexpected-success", "fail", "e
 RANK = {word: rank for rank, word in enumerate(OUTCOMES)}
 SEPARATOR = "=" * 70
 
-
 class Refused(SystemExit):
     pass
-
 
 # --- which files, and which part each is in ---------------------------------------------------------
 
@@ -160,7 +158,6 @@ def suite_files(suite: str) -> list[str]:
         if VALID_MODULE_NAME.match(name) and fnmatch.fnmatch(name, PATTERN):
             names.append(name)
     return names
-
 
 def window_modules(path: Path | None = None) -> frozenset:
     """The window modules, as `<suite>/<name>`: tests/data/window_modules.json's `modules`, or none when there is no such
@@ -180,7 +177,6 @@ def window_modules(path: Path | None = None) -> frozenset:
                                                  and name.rsplit("/", 1)[0] in SUITES for name in modules):
         raise Refused("%s is not a list of test files of %s" % (path, " and ".join(SUITES)))
     return frozenset(modules)
-
 
 def shaped_files(lane: str, window: bool) -> list[str]:
     """lane_files in a shape: the whole lane (`window` True, asked as lane_files(lane) always was), or the lane less its
@@ -385,17 +381,16 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
     no_real_toast()
     rust_core()
     watch = document_watch(suite)
+    sys.path[0] = str(ROOT / "scripts" / "build")
+    import ref26
     # `python -m` puts the working directory first on the path, where running this file put scripts/.
     sys.path[0] = os.getcwd()
+    ref26.reference_path()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
     if not names:
-        # The whole suite: what `python -m unittest` runs - unittest.main(module=None) - with a result
-        # that only listens.
         result = unittest.main(module=None, argv=list(sys.argv), testRunner=Runner, exit=False).result
     else:
         loader = unittest.TestLoader()
-        # discover itself, with each file's own name as the pattern: the same import, the same handling
-        # of a file that cannot be imported, the same tests in the same order as a whole discover.
         files = [loader.discover(suite, pattern=name) for name in names]
         runner = Runner(verbosity=2 if verbose else 1, warnings=None if sys.warnoptions else "default")
         result = runner.run(unittest.TestSuite(files))
@@ -631,7 +626,10 @@ def check_suite(suite: str, counts: list[int]) -> dict:
     them, and every lane's parts for every count in both shapes, compared test id by test id - the whole lane's
     parts with the whole suite, the parts without the window modules with the suite less those modules' tests,
     and those tests and the rest with the whole suite."""
+    sys.path[0] = str(ROOT / "scripts" / "build")
+    import ref26
     sys.path[0] = os.getcwd()
+    ref26.reference_path()
     whole = test_ids(unittest.TestLoader().discover(suite, pattern=PATTERN))
     loader = unittest.TestLoader()
     by_file = {name: test_ids(loader.discover(suite, pattern=name)) for name in suite_files(suite)}

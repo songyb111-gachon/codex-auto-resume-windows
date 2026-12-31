@@ -33,7 +33,6 @@ MCP_COMPANION = ROOT / "scripts" / "build" / "plugin-mcp.json"
 PLUGIN_NAME = "codex-auto-resume"
 OURS = "codex-auto-resume-windows"   # the marketplace this product ships under
 
-
 class MutexHolder:
     """A stand-in watcher on a thread of its own: once told (`take`), it holds the real single-instance mutex of a
     scratch home's state - a name of its own, derived from that path, never the real watcher's - until `stop`. Another
@@ -57,13 +56,11 @@ class MutexHolder:
         self.take.set()
         self.thread.join(10)
 
-
 def _load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
 
 class ManifestTests(unittest.TestCase):
     """The shapes Codex's own plugin validator accepts; see docs/PLUGIN.md."""
@@ -178,7 +175,6 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("--last", text)          # mentioned only to forbid it
         self.assertIn("Never guess", text)
         self.assertNotIn("codex queue", text)  # the skill must not send messages itself
-
 
 class LocaleTests(unittest.TestCase):
     def test_english_is_the_default_for_unknown_locales(self):
@@ -1065,15 +1061,18 @@ class VersionConsistencyTests(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
+        self.published = json.loads((srcscan.REFERENCE / MANIFEST.relative_to(ROOT)).read_text(encoding="utf-8"))
+
     def test_the_package_version_is_the_manifest_version(self):
         import codex_auto_resume
         from codex_auto_resume import config
-        self.assertEqual(codex_auto_resume.__version__, self.manifest["version"])
-        self.assertEqual(config.version(), self.manifest["version"])
+        self.assertEqual(codex_auto_resume.__version__, self.published["version"])
+        self.assertEqual(config.read_version(MANIFEST), self.manifest["version"])
+        self.assertEqual(config.version(), self.published["version"])
 
     def test_the_control_layer_reports_the_same_version(self):
         from codex_auto_resume import control
-        self.assertEqual(control._version(), self.manifest["version"])
+        self.assertEqual(control._version(), self.published["version"])
 
     def test_no_second_version_literal_is_hiding_in_the_package(self):
         import re

@@ -401,6 +401,11 @@ def inventory(root: Path = ROOT) -> audit.Inventory:
     names its crates declare and the standard product's sources never spell, for (c), and its crates' strings, for (d) and
     (h), which leave out what the standard Rust declares."""
     there = audit._git(root, "ls-files", "-z").decode("utf-8").split("\0")
+    published = None
+    if root == audit.ROOT:
+        import ref26
+        published = ref26.published()
+        there = ref26.with_python(there, standard=True)
     tree = audit.inventory(root, without=())
     core_files = [name for name in there if name and not name.startswith("src/advanced/")]
     # A file both workspaces have (the toolchain pin, a licence) is no sign of either.
@@ -409,7 +414,7 @@ def inventory(root: Path = ROOT) -> audit.Inventory:
     spelled = set()
     for name in core_files:
         if name.endswith((".rs", ".py", ".ps1", ".js", ".json")) and not name.startswith(("tests/", "scripts/build/")):
-            spelled |= set(_WORD.findall((root / name).read_text(encoding="utf-8-sig")))
+            spelled |= set(_WORD.findall(audit.source(root, name, published).read_text(encoding="utf-8-sig")))
     digests, names, literals = set(), set(), set()
     for name in audit.tracked(root, ADVANCED_RUST + "/crates", ADVANCED_RUST):
         data = (root / name).read_bytes().replace(b"\r\n", b"\n")

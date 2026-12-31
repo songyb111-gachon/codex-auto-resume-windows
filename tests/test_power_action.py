@@ -8,6 +8,7 @@ Nothing here touches a file, Windows or Codex.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import math
 from pathlib import Path
@@ -23,7 +24,7 @@ from codex_auto_resume.domain import ids, states  # noqa: E402
 from codex_auto_resume.domain.power_vocabulary import (PowerAction, PowerAfter, PowerClass, PowerEnd,  # noqa: E402
                                                        PowerWait)
 
-SRC = Path(_HERE).parent / "src" / "codex_auto_resume"
+SRC = ref26.source("src/codex_auto_resume")
 NOW = 1_790_000_000.0
 HOUR, DAY = 3600.0, 86400.0
 NONCE = "fedcba9876543210"

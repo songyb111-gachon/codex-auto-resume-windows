@@ -5,6 +5,7 @@ held here is that every engine the watcher builds is given the 300.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from pathlib import Path
 import unittest
@@ -12,7 +13,7 @@ import unittest
 from codex_auto_resume.engine import Engine
 from codex_auto_resume.engine.options import DELIVERY_TIMEOUT, WATCHER_OPTIONS
 
-APP = Path(__file__).resolve().parents[1] / "src" / "codex_auto_resume" / "runtime" / "app.py"
+APP = ref26.source("src/codex_auto_resume") / "runtime" / "app.py"
 
 
 class DeliveryTimeoutTests(unittest.TestCase):

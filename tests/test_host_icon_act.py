@@ -1,4 +1,5 @@
 """Menu commands, action isolation and failure acknowledgements in the native tray."""
+from scripts.build import ref26
 from pathlib import Path
 import unittest
 
@@ -48,7 +49,7 @@ class TrayMenuOnHostTests(unittest.TestCase):
         self.assertRegex(source, 'page: if id == 4 \\{\\s*"pending".into')
 
     def test_the_menu_numbers_are_the_references(self):
-        reference = (CRATES.parents[1] / "codex_auto_resume/ui/tray/menu.py").read_text(encoding="utf-8")
+        reference = ref26.source("src/codex_auto_resume/ui/tray/menu.py").read_text(encoding="utf-8")
         self.assertIn("MENU_OPEN, MENU_TOGGLE, MENU_STOP, MENU_PENDING = 1, 2, 3, 4", reference)
         self.assertIn("MENU_POWER_OFF = 5", reference)
         menu = (TRAY / "menu.rs").read_text(encoding="utf-8")

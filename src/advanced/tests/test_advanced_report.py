@@ -10,6 +10,7 @@ one real process is a python.exe helper of these tests' own that holds the repor
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import dataclasses
 import importlib.util
 import json
@@ -470,7 +471,7 @@ class MutexTests(ReportCase):
         before = self.checked(built)
         self.gh.calls.clear()
         name = str(self.paths.advanced_dir / flow.MUTEX_NAME)
-        holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(fixtures.ROOT / "src" / "advanced" / "src"),
+        holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(ref26.roots(True)[1]),
                                    str(fixtures.ROOT / "src"), name], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, env=dict(os.environ), creationflags=NO_WINDOW)
         try:
@@ -494,7 +495,7 @@ class MutexTests(ReportCase):
         the fork with no pull request open is what tells the next check. A fork alone tells nothing."""
         self.turn("armed")
         built = self.written()                             # writing takes no mutex: this process never opened it
-        died = subprocess.run([sys.executable, "-c", DIES_HOLDING, str(fixtures.ROOT / "src" / "advanced" / "src"),
+        died = subprocess.run([sys.executable, "-c", DIES_HOLDING, str(ref26.roots(True)[1]),
                                str(fixtures.ROOT / "src"), str(self.paths.home)], stdin=subprocess.DEVNULL,
                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=dict(os.environ),
                               creationflags=NO_WINDOW, timeout=60)

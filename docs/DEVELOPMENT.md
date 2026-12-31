@@ -155,7 +155,7 @@ list and nothing else, in one change on `dev`:
    the zip, `zipfile/_path/_functools.pyc` is added, and these imports wait to be read: `importlib.metadata` of its `_context` and
    `_typing`, `sqlite3.__main__` of `_completer`, `xml` of `xml.utils`, `zipimport` of `_zstd`.
 3. **The CI.** Nothing: the 3.15 lanes block a merge already (`experimental: false` in `test.yml`).
-4. **Lazy imports.** `LAZY_IMPORTS` in `src/codex_auto_resume/__init__.py`, off until this day. Set in that one place because
+4. **Lazy imports.** `LAZY_IMPORTS` in `src/codex_auto_resume/__init__.py` at tag `v0.6.26`, off until this day. Set in that one place because
    every interpreter the product starts imports that package first, from any of eight command lines in three languages. On, every
    import on the bundled runtime waits for its name's first use; a source run is left alone, and `scripts/build/runtime_check.py` refuses
    it so that a missing module cannot pass as imported. Cold start, median of 20 on a working laptop under load:

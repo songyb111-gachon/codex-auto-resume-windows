@@ -60,11 +60,11 @@ import time
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
-for _path in (str(ROOT / "src"), str(ROOT / "scripts" / "build")):
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+sys.path.insert(0, str(ROOT / "scripts/build"))
+import ref26
+ref26.activate()
 
-ADVANCED_SRC = ROOT / "src" / "advanced" / "src"
+ADVANCED_SRC = ref26.roots(True)[1]
 MANIFEST = ROOT / "assets" / "advanced-shots.json"
 OUT = ROOT / "docs" / "images"
 LOCALES = ("en", "ko")

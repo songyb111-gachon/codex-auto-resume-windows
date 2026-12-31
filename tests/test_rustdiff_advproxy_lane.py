@@ -10,6 +10,7 @@ real home or starts anything but the reference's Python on a probe that only pri
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import importlib.util
 import json
 import os
@@ -132,7 +133,7 @@ class LaneEnvironmentTests(unittest.TestCase):
         environment.pop("CODEX_AR_CORE", None)
         script = self.root / "probe.py"
         script.write_text(PROBE, encoding="utf-8")
-        done = subprocess.run(refpython.script_command(script, paths=[ROOT / "src", ROOT / "src" / "advanced" / "src"]),
+        done = subprocess.run(refpython.script_command(script, paths=ref26.roots(True)),
                               cwd=str(ROOT), env=environment, capture_output=True, creationflags=NO_WINDOW, timeout=300)
         self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
         found = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])

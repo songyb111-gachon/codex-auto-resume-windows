@@ -13,6 +13,7 @@ Every child here is a fake runner and every read a fake: no Codex runs, nobody i
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 from pathlib import Path
 import sys
@@ -31,7 +32,7 @@ from codex_auto_resume_advanced.vocabulary import Actor, Measurement, Refusal, V
 
 CAP = "account_switch"
 ONE = {"account": {"type": "chatgpt", "email": "someone@example.com", "planType": "plus"}}
-PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 
 
 class Backend:
@@ -235,7 +236,7 @@ class StructureTests(unittest.TestCase):
         decision of 2026-11-01), and every reader of the file goes through that one module."""
         allowed = PACKAGE / "codex" / "authfile.py"
         naming = []
-        for root in (ac.ROOT / "src" / "codex_auto_resume", PACKAGE):
+        for root in (ref26.source("src/codex_auto_resume"), PACKAGE):
             for path in self.sources(root):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 documents = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Expr)}

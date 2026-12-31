@@ -9,6 +9,7 @@ Run from the repository root:
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import ctypes
 from pathlib import Path
@@ -23,7 +24,7 @@ from codex_auto_resume_advanced.credentials import (SecretError, Secrets,  # noq
                                                     WindowsCredentials)
 from codex_auto_resume_advanced.state import TABLES  # noqa: E402
 
-PACKAGE = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced"
+PACKAGE = ref26.source("src/advanced/src/codex_auto_resume_advanced")
 
 
 class Kept:

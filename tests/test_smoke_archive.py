@@ -15,6 +15,7 @@ and after - read only - and fails on any difference.
 """
 from __future__ import annotations
 
+from scripts.build import ref26
 import ast
 import contextlib
 import importlib.util
@@ -33,7 +34,7 @@ import zipfile
 import source_tree
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src"
+SRC = ref26.roots()[0]
 SCRIPT = ROOT / "scripts" / "build" / "smoke_archive.py"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
