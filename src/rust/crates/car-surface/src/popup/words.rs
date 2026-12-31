@@ -200,20 +200,6 @@ pub(super) fn tier_label(tier: &str) -> &'static str {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lines() {
-        assert_eq!(one_line(&Value::from("  a \n b\t"), 120), "a b");
-        assert_eq!(one_line(&Value::from("abcdef"), 4), "abc\u{2026}");
-        let empty = Map::new();
-        assert_eq!(say(&empty, "no.such.key", &[]), "no.such.key");
-        assert_eq!(locale_of(&empty, "ko"), "en");
-    }
-}
-
 /// Keep the age and percentages of a cached reading, even across a reset.
 pub(super) fn current_resets(mut reading: Value, now: &Value) -> Value {
     use car_machine::pyval::Num;
@@ -231,4 +217,18 @@ pub(super) fn current_resets(mut reading: Value, now: &Value) -> Value {
         }
     }
     reading
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lines() {
+        assert_eq!(one_line(&Value::from("  a \n b\t"), 120), "a b");
+        assert_eq!(one_line(&Value::from("abcdef"), 4), "abc\u{2026}");
+        let empty = Map::new();
+        assert_eq!(say(&empty, "no.such.key", &[]), "no.such.key");
+        assert_eq!(locale_of(&empty, "ko"), "en");
+    }
 }

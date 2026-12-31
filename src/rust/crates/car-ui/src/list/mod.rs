@@ -190,9 +190,8 @@ impl List {
         }
         if let Some(i) = self.held
             && self
-                .index
-                .get(&self.rows[i].key)
-                .is_some_and(|&j| self.rows[i].switch != rows[j].switch)
+                .row_of(&self.rows[i].key)
+                .is_some_and(|j| self.rows[i].switch != rows[j].switch)
         {
             self.cancel(at);
         }
@@ -247,9 +246,12 @@ impl List {
             );
         }
     }
+    fn row_of(&self, key: &str) -> Option<usize> {
+        self.index.get(key).copied()
+    }
     /// Single-record answer when membership and order are unchanged.
     pub fn update_row(&mut self, at: Where<'_>, row: Row) -> Option<Change> {
-        let i = *self.index.get(&row.key)?;
+        let i = self.row_of(&row.key)?;
         if self.held == Some(i) && row.switch != self.rows[i].switch {
             self.cancel(at);
         }

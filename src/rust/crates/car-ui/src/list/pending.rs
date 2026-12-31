@@ -27,7 +27,7 @@ impl List {
         let i = match command {
             Context::Menu | Context::ShiftF10 => self.selected?,
             Context::Right(_) if pressed.is_some() => {
-                let i = *self.index.get(&pressed??)?;
+                let i = self.row_of(&pressed??)?;
                 self.choose(at, i);
                 i
             }
@@ -60,7 +60,7 @@ impl List {
         }
     }
     pub fn menu_target(&self) -> Option<&Row> {
-        self.rows.get(*self.index.get(self.menu.as_ref()?)?)
+        self.rows.get(self.row_of(self.menu.as_ref()?)?)
     }
     pub fn dismiss_menu(&mut self) {
         self.menu = None

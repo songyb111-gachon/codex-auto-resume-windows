@@ -113,7 +113,7 @@ pub fn parse_power_stop_uri(uri: &Value) -> Option<String> {
     }
     let fields = parse_qs(&parts.query, true);
     let values = fields.get("n").cloned().unwrap_or_default();
-    if values.len() != 1 || fields.len() != 1 || !fields.contains_key("n") {
+    if values.len() != 1 || fields.len() != 1 {
         return None;
     }
     let nonce = Value::from(values[0].as_str());

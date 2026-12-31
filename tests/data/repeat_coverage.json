@@ -240,7 +240,7 @@
     "rust-thread: src/rust/crates/car-watcher/src/demo.rs | demo | try_spawn_deep": "bridge-demo",
     "rust-thread: src/rust/crates/car-watcher/src/setaside.rs | sweep_soon | try_spawn_deep": "excluded: once as the bridge process of a Dashboard starts",
     "rust-thread: src/rust/crates/car-watcher/src/toasts.rs | call | try_spawn_deep": "days",
-    "rust-thread: src/advanced/rust/crates/car-adv-codex/src/autocheck.rs | read_out | thread::spawn": "excluded: the check that starts it waits for it to end, and one check runs at a time (autocheck.rs tend)",
+    "rust-thread: src/advanced/rust/crates/car-adv-codex/src/autocheck/engine_run.rs | read_out | thread::spawn": "excluded: the check that starts it waits for it to end, and one check runs at a time (autocheck.rs tend)",
     "rust-thread: src/advanced/rust/crates/car-adv-codex/src/autocheck.rs | tend | try_spawn_deep": "excluded: one at a time for a Codex home: the next begins only when the last has ended (tended.running)",
     "rust-thread: src/advanced/rust/crates/car-adv-codex/src/codex/cloud_exec.rs | drain | thread::Builder::new": "excluded: two for each message handed to Codex Cloud, and each ends when the program that carries it, or the last one it started, lets go of its output",
     "rust-thread: src/advanced/rust/crates/car-adv-codex/src/codex/headless.rs | start | try_spawn_deep": "thread-headless-run",

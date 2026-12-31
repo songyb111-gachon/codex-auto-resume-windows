@@ -1028,9 +1028,9 @@ fn card_case(name: &str, a: &Args) -> Option<Py<Value>> {
             .map(Value::Array),
         "card.layout" => card(v(0), v(1), v(2), v(3)).and_then(|mut vm| {
             vm.insert(Str::from("scene"), v(5).clone());
-            notice_card::layout(&vm, v(4), &measure)
+            notice_card::layout(&vm, v(4), &measure, false)
         }),
-        "card.layout_vm" => notice_card::layout(&map_of(v(0)), v(1), &measure),
+        "card.layout_vm" => notice_card::layout(&map_of(v(0)), v(1), &measure, false),
         "card.mirror" => notice_card::mirror(v(0)),
         "card.consts" => Ok(card_consts()),
         "card.entrance" => number(v(0))

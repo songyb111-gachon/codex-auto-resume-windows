@@ -32,13 +32,8 @@ pub fn run(
     install(installer, &call, outside, said)
 }
 
-/// [`run`] under the product's own lock, for a boundary a panic must not cross: a panic is a failure of the run, and
-/// the lock is let go as the run unwinds.
-pub fn guarded(script: PathBuf, switches: Vec<String>, said: &mut dyn FnMut(&Line)) -> i32 {
-    contained(&Installer::default(), script, switches, said)
-}
-
-/// [`guarded`] under another lock than the product's: a proof's.
+/// [`run`] for a boundary a panic must not cross: a panic is a failure of the run, and the lock is let go as the run
+/// unwinds. `installer` is the product's own lock, or a proof's.
 pub fn contained(
     installer: &Installer,
     script: PathBuf,

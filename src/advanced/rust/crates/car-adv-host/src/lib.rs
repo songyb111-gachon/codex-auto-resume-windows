@@ -64,7 +64,7 @@ mod tests {
         assert_eq!(plug.held().damaged(), None);
         // The exported factory looks where the program's own root says: NULL exactly where no package is there.
         let root = car_adv::product::project_root();
-        let found = car_policy::plug::edition::beside(&car_adv::product::package_src(&root));
+        let found = car_adv::product::present(&car_adv::product::package_src(&root));
         assert_eq!(
             advanced_plug(&paths).is_null(),
             !found,

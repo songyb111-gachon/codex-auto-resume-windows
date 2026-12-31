@@ -116,7 +116,7 @@ pub fn layout(view: &Value, scale: f64, m: &dyn Measure) -> Option<Value> {
         return None;
     };
     let ko = text(view, "locale") == "ko";
-    model::layout_buttons(
+    model::layout(
         map,
         &scale.into(),
         &|role, s, w, wrap| {
@@ -159,8 +159,10 @@ pub(crate) fn plan(raw: &Value) -> Option<Plan> {
         rtl: flag(raw, "rtl"),
     })
 }
-fn action(i: usize) -> Value {
-    Value::Array(vec!["action".into(), (i as u64).into()])
+fn action(i: Option<usize>) -> Value {
+    i.map_or(Value::Null, |i| {
+        Value::Array(vec!["action".into(), (i as u64).into()])
+    })
 }
 fn click(vm: &Value, i: Option<usize>) -> Option<Action> {
     let uri = match i {
@@ -452,7 +454,7 @@ impl Slot<Card> {
                 Input::Settings | Input::Screen => refresh = true,
                 Input::Move(p) => {
                     self.hover = true;
-                    let target = c.hit(p).map(action);
+                    let target = c.hit(p).map(|i| action(Some(i)));
                     if c.ui.hover != target {
                         c.ui.hover = target;
                         c.dirty = true
@@ -469,7 +471,7 @@ impl Slot<Card> {
                     point,
                     down: true,
                 } => {
-                    c.ui.down = Some(c.hit(point).map_or(Value::Null, action));
+                    c.ui.down = Some(action(c.hit(point)));
                     c.dirty = true
                 }
                 Input::Button {
@@ -480,7 +482,7 @@ impl Slot<Card> {
                     let target = c.hit(point);
                     let pressed = c.ui.down.take();
                     c.dirty = true;
-                    if pressed == Some(target.map_or(Value::Null, action)) {
+                    if pressed == Some(action(target)) {
                         let request = click(&c.vm, target);
                         self.clicked(actions, now, request)
                     }

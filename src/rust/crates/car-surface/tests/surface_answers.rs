@@ -47,6 +47,7 @@ impl Answers {
                 &card,
                 &Value::Float(1.25),
                 &|_, s, _, _| (s.len() as i64 * 6, 19),
+                false,
             ));
             self.record(Ok(Value::Object(card)));
         } else {

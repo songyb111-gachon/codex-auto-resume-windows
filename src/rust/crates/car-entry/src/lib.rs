@@ -50,12 +50,12 @@ pub unsafe fn bytes<'a>(pointer: *const u8, length: usize) -> &'a [u8] {
 /// As [`bytes`]; `said`, where it is given, can be called on this thread until this returns.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn car_install(request: *const u8, length: usize, said: Option<Said>) -> i32 {
-    // SAFETY: the caller's promise above.
-    answer(
-        &Installer::default(),
-        unsafe { bytes(request, length) },
-        said,
-    )
+    std::panic::catch_unwind(|| {
+        // SAFETY: the caller's promise above.
+        let request = unsafe { bytes(request, length) };
+        answer(&Installer::default(), request, said)
+    })
+    .unwrap_or(car_bin::FAILED)
 }
 
 #[cfg(test)]

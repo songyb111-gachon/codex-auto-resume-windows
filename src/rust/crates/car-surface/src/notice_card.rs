@@ -138,13 +138,10 @@ fn rect(values: [i64; 4]) -> Value {
 
 /// `layout(vm, scale, measure)`: every rectangle the card draws, in device pixels, with the card at (0, 0); mirrored
 /// right to left for a right-to-left locale.
-pub fn layout(vm: &Map, scale: &Value, measure: Measure) -> Py<Value> {
-    layout_buttons(vm, scale, measure, false)
-}
-
-/// Native measurements allow a single action to use more than half the row.
-/// Keep the reference layout's fixed columns for callers replaying its plans.
-pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: bool) -> Py<Value> {
+///
+/// With `fit_single` a card's only button may be wider than half the row, as the card on the screen draws it. Without it
+/// the button keeps the reference's fixed column, for callers that replay its plans.
+pub fn layout(vm: &Map, scale: &Value, measure: Measure, fit_single: bool) -> Py<Value> {
     let factor = pyval::Num::of(scale).ok_or("TypeError")?.as_f64();
     let px = |value: f64| round_int(value * factor);
     let width = px(card_width() as f64);
@@ -159,7 +156,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
                 bounds: [i64; 4],
                 role: &str,
                 value: &Value,
-                colour: &Value,
+                colour: Value,
                 wrap: bool,
                 align: &str,
                 target: &Value| {
@@ -168,7 +165,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
             ("rect", rect(bounds)),
             ("role", Value::from(role)),
             ("text", value.clone()),
-            ("colour", colour.clone()),
+            ("colour", colour),
             ("wrap", Value::Bool(wrap)),
             ("align", Value::from(align)),
             ("target", target.clone()),
@@ -212,7 +209,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
         [text_left, top, product_right, top + product_h],
         "label",
         product,
-        &Value::from("muted"),
+        "muted".into(),
         false,
         "left",
         &none,
@@ -235,7 +232,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
             ],
             "chip",
             chip,
-            at(vm, "chip_tone"),
+            at(vm, "chip_tone").clone(),
             false,
             "center",
             &none,
@@ -292,7 +289,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
         [x0, line_y, x1, line_y + title_h],
         "name",
         title,
-        &Value::from("ink"),
+        "ink".into(),
         false,
         "left",
         &none,
@@ -306,7 +303,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
             [x0, line_y, x1, line_y + line_h],
             "body",
             line,
-            &Value::from("ink"),
+            "ink".into(),
             true,
             "left",
             &none,
@@ -321,7 +318,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
             [x0, line_y, x1, line_y + origin_h],
             "small",
             origin,
-            &Value::from("muted"),
+            "muted".into(),
             true,
             "left",
             &none,
@@ -405,7 +402,7 @@ pub fn layout_buttons(vm: &Map, scale: &Value, measure: Measure, fit_single: boo
                 label_rect,
                 "button",
                 label,
-                &Value::from(colour),
+                colour.into(),
                 wrapped,
                 "center",
                 target,
