@@ -613,3 +613,26 @@ fn an_account_saved_after_an_empty_approval_is_reported() {
             .any(|l| l.contains("accounts") && l.contains("kept"))
     );
 }
+
+/// The whole update beside a watcher that does not end within its minute: it is left running, and what comes after the
+/// installation is told that the start of the new one is owed.
+#[test]
+fn an_update_beside_a_watcher_that_goes_on_owes_the_start_of_the_new_one() {
+    use crate::outcome::{Success, Watcher};
+    let s = Scratch::new();
+    prepare(&s, "update");
+    s.put(WATCHING, "");
+    let mut case = Case::default();
+    let answer = case.run_install(&s, &[], false);
+    assert!(
+        matches!(answer, Ok(Success::Existing(_, Watcher::PreviousFinishing))),
+        "{answer:?} {:?}",
+        case.lines
+    );
+    assert!(case.lines.contains(&M::PreviousRunning.line().text));
+    assert!(s.path(WATCHING).exists());
+    assert_eq!(
+        records::pending(&Folder::open(&s.path("home")).unwrap(), "1.2.0").unwrap(),
+        records::State::OwedStart
+    );
+}

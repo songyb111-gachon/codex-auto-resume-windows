@@ -128,7 +128,8 @@ fn turning_the_start_at_sign_in_around_after_a_cut_reaches_setup() {
                 cut(&s, &mut first(true), args(!off), phase, at);
                 let mut case = retry(true);
                 if again {
-                    let next = Phase::IntentRecorded;
+                    // Past what puts the first run back, which goes over its own phases again.
+                    let next = Phase::MovePlanned;
                     cut(&s, &mut case, args(off), next, at);
                     let State::Interrupted(line, choice) = saved(&s) else {
                         panic!("{told}")

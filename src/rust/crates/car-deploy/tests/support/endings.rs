@@ -1,4 +1,8 @@
 //! What a failed run leaves behind and what it says last.
+#[path = "blocked.rs"]
+mod blocked;
+#[path = "reopened.rs"]
+mod reopened;
 use super::recover::{consistent, interrupt};
 use super::*;
 use crate::output::Location;

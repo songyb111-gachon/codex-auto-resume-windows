@@ -146,6 +146,55 @@ foreach($case in 'none','host','both','candidate','legacy','slow'){{
     }
     assert!(lines.next().is_none());
 }
+/// An engine that is still finishing after the wait is left alone, and the start of its successor stays owed: what the
+/// setup program saw is the old one.
+#[test]
+fn a_watcher_that_is_still_finishing_does_not_confirm_its_successor() {
+    use crate::outcome::{SetupResult, Watcher};
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let lock = tmp.lock();
+    let guard = lock.enter(|_| Ok(())).unwrap();
+    let proof = guard
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let time = Time::default();
+    let rows = vec![row(&tmp, r"app\bin\CodexAutoResume.exe", 3, 1)];
+    let catalog = Changing(&time, rows, u64::MAX);
+    let site = Installation {
+        proof: &proof,
+        clock: &time,
+        catalog: &catalog,
+        search: Search {
+            installer: 1,
+            starter: None,
+            cache: None,
+        },
+    };
+    let mut old = Old {
+        time: &time,
+        cost: 0,
+        code: 0,
+        calls: vec![],
+    };
+    let mut log = Log::default();
+    let watch = site
+        .watch(true, None, false, false, &mut old, &mut log)
+        .unwrap();
+    let hand = watch.stop(&mut old, &mut log).unwrap();
+    assert_eq!(time.0.get(), 60_000);
+    assert!(hand.finishing() && !hand.restart_owed());
+    assert_eq!(
+        log.0.last(),
+        Some(&crate::output::Message::PreviousRunning.line().text)
+    );
+    for setup in [SetupResult::Running, SetupResult::Unconfirmed] {
+        let found = hand.after_doctor(setup, true, &mut old, &mut log);
+        assert!(matches!(found, (Watcher::PreviousFinishing, true)));
+    }
+}
+
 #[test]
 fn only_an_owned_launcher_can_be_released() {
     use crate::windows::{Reason, Release};

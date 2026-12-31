@@ -1,4 +1,5 @@
 use super::*;
+use crate::output::Message as M;
 use crate::windows::protocol::{file, name};
 use crate::windows::{Desktop, Purpose, Window};
 use car_platform::spawn::Spawn;
@@ -45,7 +46,7 @@ impl Catalog for Desk<'_> {
                 note.unwrap().set_modified(UNIX_EPOCH).unwrap();
             }
         }
-        if (late && ms >= 10000) || (self.sent.get() && self.case == "old") {
+        if (late && ms >= 10000) || (self.sent.get() && matches!(self.case, "old" | "bare")) {
             return Ok(vec![]);
         }
         if self.case == "unknown" {
@@ -71,7 +72,7 @@ impl<'a> Desktop for Client<'a> {
         );
         assert!(self.0.active.get());
         self.0.sent.set(true);
-        Some(read.then_some(2))
+        Some((read && self.0.case != "bare").then_some(2))
     }
     fn open(&self, start: &Spawn) -> bool {
         assert!(!self.0.active.get());
@@ -304,6 +305,79 @@ fn an_answer_is_told_from_an_older_note_without_the_clock() {
     assert_eq!(opened[0].len(), 1);
     assert_eq!(opened[0], opened[1]);
     assert_eq!(opened[2], [""; 0]);
+}
+
+/// What is said of each window is what happened to it, and no note of an answer is left for a later update.
+#[test]
+fn each_window_is_told_as_it_went_and_no_note_is_left() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    tmp.put(EXE, "");
+    let folder = tmp.folder();
+    let lock = tmp.lock();
+    let guard = lock.enter(|_| Ok(())).unwrap();
+    let proof = guard
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let page = format!("--page={}", crate::windows::protocol::PAGES[2]);
+    let after = "--page=history --outside --after-update";
+    // A window without a page that can be read opens on the overview, which is what no word means.
+    for (case, said, opened) in [
+        ("late", &[M::Closed][..], &[after][..]),
+        ("old", &[M::LegacyClosed, M::Closed], &[&page]),
+        ("bare", &[M::LegacyClosed, M::Closed], &[""]),
+        ("unsaved", &[M::Unsaved], &[]),
+        ("stuck", &[M::CloseFailed], &[]),
+        ("unknown", &[M::CloseFailed], &[]),
+    ] {
+        let desk = Desk {
+            tmp: &tmp,
+            time: Time::default(),
+            case,
+            sent: Cell::default(),
+            active: Cell::default(),
+            launches: RefCell::default(),
+        };
+        let client = Client(&desk);
+        let site = Installation {
+            proof: &proof,
+            catalog: &desk,
+            clock: &desk.time,
+            search: Search {
+                installer: 1,
+                starter: None,
+                cache: None,
+            },
+        };
+        let mut closed = site
+            .close_dashboards(&folder, &client, Purpose::Update, &mut Sink)
+            .unwrap();
+        let told: Vec<_> = closed.messages.iter().map(|l| l.text.clone()).collect();
+        let want: Vec<_> = said.iter().map(|m| m.line().text).collect();
+        assert_eq!(told, want, "{case}");
+        for text in &want {
+            let words = text.trim_start().split_once("] ").unwrap().1.trim_start();
+            assert!(SCRIPT.contains(words), "{words}");
+        }
+        closed.reopen(&client, true);
+        closed.reopen(&client, true);
+        assert_eq!(desk.launches.take(), opened, "{case}");
+        for unsaved in [false, true] {
+            assert!(!tmp.path(&format!("config\\{}", file(unsaved, 7))).exists());
+        }
+    }
+}
+
+/// A window is asked, or closed as a person closes it. Neither here nor in the call into Windows is it ever ended.
+#[test]
+fn no_dashboard_is_ended_by_force() {
+    let ours = include_str!("../../src/windows/dashboard.rs");
+    let theirs = include_str!("../../../car-platform/src/deployment/dashboard.rs");
+    for text in [ours, theirs] {
+        for word in ["terminate_", "TerminateProcess(", "taskkill", "kill("] {
+            assert!(!text.contains(word), "{word}");
+        }
+    }
 }
 
 struct Sink;
