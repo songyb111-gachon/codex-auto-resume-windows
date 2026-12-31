@@ -30,6 +30,11 @@ const REASON_UNCHANGED: &[&str] = &[
     "rescan_rechecked",
     "rescan_unresolved",
     "rescan_changed",
+    "postponed",
+    "unpostponed",
+    "held",
+    "hold_released",
+    "usage_checked",
 ];
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
@@ -290,7 +295,8 @@ struct Listing<'a> {
     project: Value,
     cwd_basename: Value,
     home: Value,
-    once_words: bool,
+    /// Null while they cannot be read.
+    once_words: Option<bool>,
     usage_check: Value,
 }
 
@@ -307,7 +313,10 @@ impl Listing<'_> {
         item.insert(Str::from("project"), self.project);
         item.insert(Str::from("cwd_basename"), self.cwd_basename);
         item.insert(Str::from("home"), self.home);
-        item.insert(Str::from("once_words"), Value::Bool(self.once_words));
+        item.insert(
+            Str::from("once_words"),
+            self.once_words.map_or(Value::Null, Value::Bool),
+        );
         item.insert(Str::from("usage_check"), self.usage_check);
         Ok(Value::Object(item))
     }
@@ -409,10 +418,11 @@ impl Control {
                 .collect()
         };
         let own = source.map(|reader| named(reader, None)).unwrap_or_default();
-        let worded: Vec<String> = OnceWords::of(&self.paths.once_words_file, &*self.host)
-            .held()
-            .map(|entries| entries.into_iter().map(|(key, _)| key).collect())
-            .unwrap_or_default();
+        // None: the file is there and cannot be read now, which is not "none".
+        let worded: Option<Vec<String>> = OnceWords::of(&self.paths.once_words_file, &*self.host)
+            .read()
+            .unwrap_or_else(|_| Some(Vec::new()))
+            .map(|entries| entries.into_iter().map(|(key, _)| key).collect());
         let checked = store
             .usage_checks_shown(self.host.now() - 86400.0)
             .unwrap_or_default();
@@ -461,7 +471,9 @@ impl Control {
                     project: said("project"),
                     cwd_basename: said("cwd_basename"),
                     home: home.map_or(Value::Null, |home| home.alias.clone()),
-                    once_words: worded.iter().any(|each| each == key),
+                    once_words: worded
+                        .as_ref()
+                        .map(|worded| worded.iter().any(|each| each == key)),
                     usage_check: usage_check(checked.get(key), record),
                 }
                 .render(&enabled, &watcher)?,

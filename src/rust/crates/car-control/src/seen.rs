@@ -20,6 +20,16 @@ pub const SEEN_LIMIT: u64 = 4096;
 /// `SEEN_SKEW`: a seen time more than this past now was written while the clock was ahead.
 pub const SEEN_SKEW: f64 = 300.0;
 
+/// The time the file holds after a write was asked for, and whether this call wrote it.
+type Seen = (Option<f64>, bool);
+
+fn seen_reply((seen, written): Seen) -> Value {
+    let mut map = Map::new();
+    map.insert(Str::from("seen_at"), seen.map_or(Value::Null, Value::Float));
+    map.insert(Str::from("written"), Value::Bool(written));
+    Value::Object(map)
+}
+
 /// Why a read of the file says what it says.
 pub type Why = &'static str;
 
@@ -28,6 +38,38 @@ pub type Why = &'static str;
 pub struct Remembered {
     stamp: (Option<u128>, Option<u128>, u64),
     answer: (Option<f64>, Why),
+}
+
+/// The start a baseline marks as seen, and what the clocks have said since. A start is a time of the wall clock, and
+/// that can be put back under it.
+#[derive(Clone, Copy, Debug)]
+pub struct Baseline {
+    /// The start, as the wall clock names it: only ever earlier.
+    started: f64,
+    /// How far the wall clock was ahead of the one that never goes back, at first and at the last look.
+    first: f64,
+    last: f64,
+    /// How far ahead a written time may lie and be believed. None once one was believed or written: what is ahead
+    /// after that is a failure the person has seen.
+    ahead: Option<f64>,
+}
+
+impl Baseline {
+    fn look(before: Option<Baseline>, started: f64, now: f64, elapsed: f64) -> Baseline {
+        let offset = now - elapsed;
+        let mut found = before.unwrap_or(Baseline {
+            started,
+            first: offset,
+            last: offset,
+            ahead: Some(SEEN_SKEW),
+        });
+        if offset < found.last - 1.0 {
+            found.started = found.started.min(started + offset - found.first);
+            found.ahead = Some(0.0);
+        }
+        found.last = offset;
+        found
+    }
 }
 
 /// A new file in `folder` whose name starts `prefix` and ends `suffix`, made exclusively (`tempfile.mkstemp`).
@@ -237,34 +279,53 @@ impl Control {
     /// `acknowledge_failure(now=None, baseline=False)`: record that a person has seen every failure so far. The
     /// time only moves forward, and both processes that write it take one named lock.
     pub fn acknowledge_failure(&self, now: Option<f64>, baseline: bool) -> Res<Value> {
-        self.record_seen(now.unwrap_or_else(|| self.host.now()), baseline, None)
+        let ahead = Some(SEEN_SKEW);
+        self.record_seen(
+            now.unwrap_or_else(|| self.host.now()),
+            baseline,
+            None,
+            ahead,
+        )
+        .map(seen_reply)
     }
     /// A busy lock defers the baseline to another tick. Never mark failures since startup seen.
     pub fn baseline_at(&self, started: f64) -> Res<Value> {
-        self.record_seen(self.host.now(), true, Some(started))
+        let now = self.host.now();
+        let mut base = Baseline::look(self.baseline.take(), started, now, self.host.monotonic());
+        self.baseline.set(Some(base));
+        let found = self.record_seen(now, true, Some(base.started), base.ahead)?;
+        if let (Some(seen), Some(ahead)) = (found.0, base.ahead)
+            && seen <= now + ahead
+        {
+            base.ahead = None;
+            self.baseline.set(Some(base));
+        }
+        Ok(seen_reply(found))
     }
     /// An icon click acknowledges only the failures in its displayed snapshot.
     pub fn acknowledge_through(&self, through: f64) -> Res<Value> {
-        self.record_seen(self.host.now(), false, Some(through))
+        self.record_seen(self.host.now(), false, Some(through), Some(SEEN_SKEW))
+            .map(seen_reply)
     }
-    fn record_seen(&self, now: f64, baseline: bool, through: Option<f64>) -> Res<Value> {
+    /// `ahead`: how far past now a written time is believed; None, however far.
+    fn record_seen(
+        &self,
+        now: f64,
+        baseline: bool,
+        through: Option<f64>,
+        ahead: Option<f64>,
+    ) -> Res<Seen> {
+        let believable = |seen: f64| ahead.is_none_or(|ahead| seen <= now + ahead);
         let path = self.failure_seen_path();
-        let reply = |seen: Option<f64>, written: bool| {
-            let mut map = Map::new();
-            map.insert(Str::from("seen_at"), seen.map_or(Value::Null, Value::Float));
-            map.insert(Str::from("written"), Value::Bool(written));
-            Value::Object(map)
-        };
         let (seen, why) = self.seen_file()?;
         let settled = |seen: Option<f64>, why: Why| {
-            baseline
-                && (why == "unreadable" || (why == "ok" && seen.unwrap_or(0.0) <= now + SEEN_SKEW))
+            baseline && (why == "unreadable" || (why == "ok" && believable(seen.unwrap_or(0.0))))
         };
         if settled(seen, why) {
-            return Ok(reply(seen, false));
+            return Ok((seen, false));
         }
         if !path.parent().is_some_and(Path::is_dir) {
-            return Ok(reply(seen, false));
+            return Ok((seen, false));
         }
         let newest = if baseline || through.is_some() {
             None
@@ -273,25 +334,25 @@ impl Control {
         };
         let timeout = if baseline { 0.0 } else { 2.0 };
         let Ok(lock) = self.host.lock(&path.to_string_lossy(), timeout) else {
-            return Ok(reply(seen, false));
+            return Ok((seen, false));
         };
-        let outcome = (|| -> Res<Value> {
+        let outcome = (|| -> Res<Seen> {
             *self.seen.borrow_mut() = None;
             let (seen, why) = self.seen_file()?;
             if settled(seen, why) {
-                return Ok(reply(seen, false));
+                return Ok((seen, false));
             }
-            let believed = seen.filter(|found| *found <= now + SEEN_SKEW);
+            let believed = seen.filter(|found| believable(*found));
             let value = [believed, Some(through.unwrap_or(now)), newest]
                 .into_iter()
                 .flatten()
                 .reduce(f64::max)
                 .unwrap_or(now);
             if !replace_seen(&*self.host, &path, value) {
-                return Ok(reply(seen, false));
+                return Ok((seen, false));
             }
             *self.seen.borrow_mut() = None;
-            Ok(reply(Some(value), true))
+            Ok((Some(value), true))
         })();
         drop(lock);
         outcome

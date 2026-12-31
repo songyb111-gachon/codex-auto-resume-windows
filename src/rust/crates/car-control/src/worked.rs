@@ -251,8 +251,15 @@ fn could_be_on(row: &Row, watcher: &[(f64, String)], starts: &[f64], version: &s
 }
 
 impl Control {
-    /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now.
-    fn count_worked(&self, version: &str) -> Worked {
+    /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now. None: something it
+    /// is counted from is there and could not be read just now.
+    fn count_worked(&self, version: &str) -> Option<Worked> {
+        let mut unread = false;
+        let worked = self.count_read(version, &mut unread);
+        (!unread).then_some(worked)
+    }
+
+    fn count_read(&self, version: &str, unread: &mut bool) -> Worked {
         {
             let mut counts = COMPUTED
                 .lock()
@@ -266,7 +273,10 @@ impl Control {
             Ok((_schema, rows, _hidden, _paused)) => rows,
             // No state yet: this product has recovered nothing here, which is "none yet", not "cannot tell".
             Err(reading::Refused::Code(reading::NO_STATE)) => return Worked::of(NONE_YET),
-            Err(_) => return Worked::unavailable(),
+            Err(why) => {
+                *unread = matches!(why, reading::Refused::Code(reading::STATE_BUSY));
+                return Worked::unavailable();
+            }
         };
         // The Dashboard's report reads no spend ledger: what it cannot tell the route of it does not count.
         let reach = if self.paths.owned_advanced_files().is_empty() {
@@ -282,8 +292,19 @@ impl Control {
         let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
-        let lines =
-            reading::log_lines_with(&self.paths, &*clock, &|path| self.host.read_file(path));
+        let failed = std::cell::Cell::new(false);
+        let lines = reading::log_lines_with(&self.paths, &*clock, &|path| {
+            let read = self.host.read_file(path);
+            if read.is_err() {
+                failed.set(true);
+            }
+            read
+        });
+        // The log that is missing may name another version around any of the records.
+        if failed.into_inner() {
+            *unread = true;
+            return Worked::unavailable();
+        }
         let timeline = evidence::engine_timeline(&lines);
         let (placed, _elsewhere, _unplaced) = evidence::place(&rows, &timeline, version, version);
         if unknown > 0
@@ -362,7 +383,10 @@ impl Control {
                 return worked.clone();
             }
         }
-        let worked = self.count_worked(&version);
+        let Some(worked) = self.count_worked(&version) else {
+            // The files' stamps will not say when they can be read again: asked anew next time.
+            return Worked::unavailable();
+        };
         let mut held = HELD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         match held.iter_mut().find(|(each, _, _)| *each == home) {
             Some(slot) => {

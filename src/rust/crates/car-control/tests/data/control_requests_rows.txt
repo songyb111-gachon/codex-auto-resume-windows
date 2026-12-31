@@ -286,7 +286,7 @@ cancel {"interruption_id":"00000000000000000000000000000000000000000000000000000
 cancel {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000013","thread_id":"0a1b2c3d-0001-7000-8000-000000000019"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000000 ... 575 characters, bd08ad33cb26ad2f
 pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000003", "thread_id": "0a1b2c3d-0001-7000-8000-000000000003", "state": "submitting", "code": "submission_claimed", "reason ... 3327 characters, b7109355c915a4e4
 history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "cancelled", "code": "cancelled", "reason": "user_c ... 26000 characters, f514febb270e8073
-cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 3, "failed": 0}}
+cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 0, "failed": 0, "withdrawing": 3}}
 clear-history {} => {"ok": true, "result": {"hidden": 15, "kept": 4}}
 history {} => {"ok": true, "history": [{"interruption_id": "000000000000000000000000000000000000000000000000000000000000000e", "thread_id": "0a1b2c3d-0001-7000-8000-000000000014", "state": "submission_unknown", "code": "submission_unknown", ... 4418 characters, 1a7731516ee38292
 == SELECT interruption_id, state, cancel_requested, last_error, next_retry_at, not_before, hold, outcome_at, budget_resets, history_hidden_at FROM interruptions ORDER BY interruption_id
@@ -702,7 +702,7 @@ cancel {"interruption_id":"00000000000000000000000000000000000000000000000000000
 cancel {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000013","thread_id":"0a1b2c3d-0001-7000-8000-000000000019"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000000 ... 575 characters, bd08ad33cb26ad2f
 pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000003", "thread_id": "0a1b2c3d-0001-7000-8000-000000000003", "state": "submitting", "code": "submission_claimed", "reason ... 3327 characters, b7109355c915a4e4
 history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "cancelled", "code": "cancelled", "reason": "user_c ... 26000 characters, f514febb270e8073
-cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 3, "failed": 0}}
+cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 0, "failed": 0, "withdrawing": 3}}
 clear-history {} => {"ok": true, "result": {"hidden": 15, "kept": 4}}
 history {} => {"ok": true, "history": [{"interruption_id": "000000000000000000000000000000000000000000000000000000000000000e", "thread_id": "0a1b2c3d-0001-7000-8000-000000000014", "state": "submission_unknown", "code": "submission_unknown", ... 4418 characters, 1a7731516ee38292
 == SELECT interruption_id, state, cancel_requested, last_error, next_retry_at, not_before, hold, outcome_at, budget_resets, history_hidden_at FROM interruptions ORDER BY interruption_id
@@ -1118,7 +1118,7 @@ cancel {"interruption_id":"00000000000000000000000000000000000000000000000000000
 cancel {"interruption_id":"0000000000000000000000000000000000000000000000000000000000000013","thread_id":"0a1b2c3d-0001-7000-8000-000000000019"} => {"ok": true, "result": {"interruption_id": "000000000000000000000000000000000000000000000000 ... 575 characters, bd08ad33cb26ad2f
 pending {} => {"ok": true, "pending": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000003", "thread_id": "0a1b2c3d-0001-7000-8000-000000000003", "state": "submitting", "code": "submission_claimed", "reason ... 3327 characters, b7109355c915a4e4
 history {} => {"ok": true, "history": [{"interruption_id": "0000000000000000000000000000000000000000000000000000000000000013", "thread_id": "0a1b2c3d-0001-7000-8000-000000000019", "state": "cancelled", "code": "cancelled", "reason": "user_c ... 26000 characters, f514febb270e8073
-cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 3, "failed": 0}}
+cancel-all {} => {"ok": true, "result": {"requested": 3, "cancelled": 0, "already_finished": 0, "failed": 0, "withdrawing": 3}}
 clear-history {} => {"ok": true, "result": {"hidden": 15, "kept": 4}}
 history {} => {"ok": true, "history": [{"interruption_id": "000000000000000000000000000000000000000000000000000000000000000e", "thread_id": "0a1b2c3d-0001-7000-8000-000000000014", "state": "submission_unknown", "code": "submission_unknown", ... 4418 characters, 1a7731516ee38292
 == SELECT interruption_id, state, cancel_requested, last_error, next_retry_at, not_before, hold, outcome_at, budget_resets, history_hidden_at FROM interruptions ORDER BY interruption_id

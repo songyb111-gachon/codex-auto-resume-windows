@@ -1199,3 +1199,42 @@ fn maintainers_home(marker_free: bool) -> worked::Worked {
     assert!(size > 500_000 && size < 1_000_000, "{size}");
     home.control().worked_here(&view_of(APP))
 }
+
+#[test]
+fn a_log_that_cannot_be_read_for_a_moment_leaves_no_count_behind() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut home = Home::new("nu13-unread", &[(NOW - 1000.0, THIS)]);
+    home.record(NOW, "recovered", true, &[]);
+    // The log as it was, rotated; the one written since names another engine after the recovery.
+    let log = home.control().paths.log_file.clone();
+    std::fs::rename(&log, format!("{log}.1")).unwrap();
+    std::fs::write(
+        &log,
+        format!(
+            "[{}] watcher: Codex engine {OTHER} passes its local checks (`codex queue` still offers --thread/--message)\n",
+            stamp_of(NOW + 10_000.0)
+        ),
+    )
+    .unwrap();
+    let view = view_of(THIS);
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&log)
+        .unwrap();
+    assert_eq!(home.control().worked_here(&view).state, UNAVAILABLE);
+    drop(held);
+    assert_eq!(home.control().worked_here(&view).state, UNAVAILABLE);
+
+    // And one held only while it names the same engine is counted as soon as it can be read.
+    let text = std::fs::read_to_string(&log).unwrap();
+    std::fs::write(&log, text.replace(OTHER, THIS)).unwrap();
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&log)
+        .unwrap();
+    assert_eq!(home.control().worked_here(&view).state, UNAVAILABLE);
+    drop(held);
+    assert_eq!(counts(&home.control().worked_here(&view)), (1, 0, 0));
+}

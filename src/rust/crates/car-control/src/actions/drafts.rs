@@ -3,6 +3,32 @@ use super::*;
 use crate::oncewords::{OnceWords, Put};
 
 impl Control {
+    /// The words for this time of every recovery taken away, or a refusal that takes none. The words of a recovery that
+    /// is being sent just now stay until that is over: one that never starts would put them back after this.
+    pub(crate) fn clear_once_words(&self) -> Res<()> {
+        let held = OnceWords::of(&self.paths.once_words_file, &*self.host);
+        let cleared = held.clear_all(|keys| {
+            // A state that does not open sends nothing either.
+            let Ok(store) = self.open_current() else {
+                return Ok(());
+            };
+            for key in keys {
+                if record(&store, key)?
+                    .is_some_and(|found| in_state(found.as_ref(), RecordState::is_claimed))
+                {
+                    return Err(Refused::Claimed.into());
+                }
+            }
+            Ok(())
+        });
+        match cleared {
+            Ok(true) => Ok(()),
+            Ok(false) | Err(Put::Words(_)) => refuse("the state is busy", "state_busy"),
+            Err(Put::Guard(failure)) => Err(failure),
+            Err(Put::Raised(class)) => Err(class.into()),
+        }
+    }
+
     /// Words for this time for one exact waiting recovery, or taken away (null, or nothing but spaces).
     pub fn set_once_words(&self, id: &Value, thread: &Value, text: &Value) -> Res<Value> {
         let key = interruption_id(id)?;

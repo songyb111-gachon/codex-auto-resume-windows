@@ -128,6 +128,27 @@ pub fn open(path: impl AsRef<Path>) -> std::io::Result<File> {
     options().read(true).open(path)
 }
 
+/// What the name itself stands for, a link not followed, opened only to be asked about: whoever holds the file does not
+/// refuse it, and it holds up nobody.
+#[cfg(windows)]
+pub fn inspect(path: &Path) -> std::io::Result<File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const READ_ATTRIBUTES: u32 = 0x80;
+    const EVERY_SHARE: u32 = SHARE | 0x4;
+    const BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    OpenOptions::new()
+        .access_mode(READ_ATTRIBUTES)
+        .share_mode(EVERY_SHARE)
+        .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
+        .open(path)
+}
+
+#[cfg(not(windows))]
+pub fn inspect(path: &Path) -> std::io::Result<File> {
+    File::open(path)
+}
+
 /// ERROR_SHARING_VIOLATION: another handle holds the file. ERROR_ACCESS_DENIED: it may not be opened, or is being deleted.
 pub const IN_USE: i32 = 32;
 pub const DENIED: i32 = 5;

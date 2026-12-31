@@ -33,6 +33,10 @@ pub struct Control {
     plug: Arc<Guarded>,
     /// The failure-seen file's identity as last read, and what it said.
     pub(crate) seen: std::cell::RefCell<Option<crate::seen::Remembered>>,
+    /// Where this process started, on both clocks.
+    pub(crate) baseline: std::cell::Cell<Option<crate::seen::Baseline>>,
+    /// The heartbeat as last read, on the clock that never goes back.
+    pub(crate) beat: std::cell::Cell<Option<crate::status::Beat>>,
 }
 
 /// What a state open gives, and the legacy marker the callers branch on.
@@ -48,6 +52,8 @@ impl Control {
             host,
             plug,
             seen: std::cell::RefCell::new(None),
+            baseline: std::cell::Cell::new(None),
+            beat: std::cell::Cell::new(None),
         }
     }
 
@@ -461,17 +467,22 @@ impl Control {
         };
         let aside =
             || crate::aside::set_aside(&*self.host, &*os, &path, self.host.now()).map_err(refused);
-        let kept = match settings::kept(&*os, &path) {
+        let found = settings::kept(&*os, &path);
+        if let Err(
+            error @ SettingsError::Unreadable {
+                transient: true, ..
+            },
+        ) = found
+        {
+            return Err(refused(error));
+        }
+        // The Dashboard says the messages a person wrote go with the settings. Those for one time are in a file of
+        // their own, and gone before anything here lets a recovery go on.
+        if !from_codex {
+            self.clear_once_words()?;
+        }
+        let kept = match found {
             Ok(found) => keep(found),
-            Err(SettingsError::Unreadable {
-                transient: true,
-                reason,
-            }) => {
-                return Err(refused(SettingsError::Unreadable {
-                    reason,
-                    transient: true,
-                }));
-            }
             Err(SettingsError::Unreadable { .. }) => {
                 // A file it cannot read at all is the one way out of a save it refuses: kept beside it first.
                 lost = Some(crate::aside::HomesLost::say(&path).map_err(refused)?);
@@ -646,8 +657,15 @@ impl Control {
     /// One interruption's words for this time, as they are read and checked again.
     pub fn once_words(&self, id: &Value) -> Res<Value> {
         let key = crate::error::interruption_id(id)?;
-        let text = crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host)
-            .words(&key)?;
+        let held =
+            crate::oncewords::OnceWords::of(&self.paths.once_words_file, &*self.host).read()?;
+        let Some(held) = held else {
+            return refuse("the words for this time cannot be read now", "state_busy");
+        };
+        let text = held
+            .into_iter()
+            .find(|(each, _)| *each == key)
+            .map(|(_, (text, _))| text);
         let mut reply = Map::new();
         reply.insert(Str::from("interruption_id"), Value::from(key));
         reply.insert(Str::from("set"), Value::Bool(text.is_some()));

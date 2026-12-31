@@ -91,14 +91,14 @@ impl NotChecked {
 /// What became of the usage reading a click may ask for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum UsageCheck {
-    /// No recovery here reads usage on a click, or the store did not take the question.
+    /// No recovery here reads usage on a click.
     NotWanted,
     Not(NotChecked),
-    /// Every question already stands.
-    Held,
     Asked,
     /// Asked, but no watcher runs to answer.
     NotRunning,
+    /// The question could not be written down for the watcher.
+    NotWritten,
 }
 
 impl UsageCheck {
@@ -106,9 +106,9 @@ impl UsageCheck {
         Value::from(match self {
             UsageCheck::NotWanted => return Value::Null,
             UsageCheck::Not(why) => why.word(),
-            UsageCheck::Held => "held",
             UsageCheck::Asked => "asked",
             UsageCheck::NotRunning => "not_running",
+            UsageCheck::NotWritten => "not_written",
         })
     }
 }
@@ -176,42 +176,31 @@ impl Control {
             );
         }
         let now = self.host.now();
-        let on = match self.open_switch(enabled)? {
-            State::Current(store) => {
-                store.set_enabled(enabled, now).map_err(from_store)?;
-                store.settings_facts().map_err(from_store)?.enabled
-            }
-            State::Legacy(store) => {
-                store.set_enabled(enabled, now).map_err(from_store)?;
-                pyval::truthy(get(&store.settings().map_err(from_store)?, "enabled"))
-            }
-        };
-        Ok(object(vec![("enabled", Value::Bool(on))]))
+        // The answer is what this command wrote. Another surface may have switched it back by the time of a read.
+        match self.open_switch(enabled)? {
+            State::Current(store) => store.set_enabled(enabled, now),
+            State::Legacy(store) => store.set_enabled(enabled, now),
+        }
+        .map_err(from_store)?;
+        Ok(object(vec![("enabled", Value::Bool(enabled))]))
     }
 
     /// One conversation's recovery on or off.
     pub fn set_thread_enabled(&self, thread: &Value, enabled: bool, actor: &str) -> Res<Value> {
         let thread = thread_id(thread)?;
-        let on = match self.open_switch(enabled)? {
+        match self.open_switch(enabled)? {
             State::Current(store) => {
-                store
-                    .set_thread_enabled(&thread, enabled, actor, Some(self.host.now()))
-                    .map_err(from_store)?;
-                store.thread_enabled(&thread).map_err(from_store)?
+                store.set_thread_enabled(&thread, enabled, actor, Some(self.host.now()))
             }
-            State::Legacy(store) => {
-                store
-                    .set_thread_enabled(&thread, enabled)
-                    .map_err(from_store)?;
-                store.thread_enabled(&thread).map_err(from_store)?
-            }
-        };
+            State::Legacy(store) => store.set_thread_enabled(&thread, enabled),
+        }
+        .map_err(from_store)?;
         if !enabled {
             self.plug().conversation_off(&thread);
         }
         Ok(object(vec![
             ("thread_id", Value::from(thread.as_str())),
-            ("enabled", Value::Bool(on)),
+            ("enabled", Value::Bool(enabled)),
         ]))
     }
 
@@ -264,13 +253,11 @@ impl Control {
         } else {
             "automatic recovery is off for this conversation; switch it on for this recovery to run; every safety check still applies"
         });
-        let state = record(&store, &key)?
-            .ok_or(Refused::UnknownRecord)?
-            .field("state")
-            .clone();
+        record(&store, &key)?.ok_or(Refused::UnknownRecord)?;
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
-            ("state", state),
+            // The state the restore itself put it in.
+            ("state", detail),
             ("note", note),
         ]))
     }
@@ -296,7 +283,7 @@ impl Control {
             {
                 UsageCheck::Asked
             } else {
-                UsageCheck::NotWanted
+                UsageCheck::NotWritten
             };
             if !accepted {
                 return Err(Asked::Retry.refused(Refused::read(&detail)));
@@ -327,19 +314,24 @@ impl Control {
                 "the watcher is not running, so usage was not checked; it waits for the reset Codex gave; every safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, Some(at)) if reset >= at => {
+            (UsageCheck::NotWritten, _) => {
+                "usage was not checked: the request for it could not be written; it waits for the reset Codex gave; \
+                 every safety check still applies"
+                    .to_owned()
+            }
+            (UsageCheck::NotWanted, Some(at)) if reset >= at => {
                 "the usage reset is at a later time; the watcher checks then, and every safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, Some(_)) => {
+            (UsageCheck::NotWanted, Some(_)) => {
                 "it is postponed to a later time, which this does not shorten; the watcher checks then, and every \
                  safety check still applies"
                     .to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, None) if woke => {
+            (UsageCheck::NotWanted, None) if woke => {
                 "checking now; every safety check still applies".to_owned()
             }
-            (UsageCheck::NotWanted | UsageCheck::Held, None) => {
+            (UsageCheck::NotWanted, None) => {
                 "the watcher checks at its next poll; every safety check still applies".to_owned()
             }
         };
@@ -591,25 +583,33 @@ impl Control {
     pub fn cancel_all_pending(&self, actor: &str) -> Res<Value> {
         let records = self.open_current()?.pending_records().map_err(from_store)?;
         let (mut cancelled, mut finished, mut failed) = (0i64, 0i64, 0i64);
+        // Cancelled before, and not over yet.
+        let mut withdrawing = 0i64;
         for each in &records {
-            match self.cancel_interruption(each.field("interruption_id"), actor) {
+            match self.cancel_told(each.field("interruption_id"), actor) {
                 Err(Failure::Control(_)) => failed += 1,
                 Err(other) => return Err(other),
-                Ok(result) => {
+                Ok((result, still)) => {
                     if pyval::get(&result, "changed").is_ok_and(pyval::truthy) {
                         cancelled += 1;
+                    } else if still {
+                        withdrawing += 1;
                     } else {
                         finished += 1;
                     }
                 }
             }
         }
-        Ok(object(vec![
+        let mut reply = vec![
             ("requested", Value::from(records.len() as i64)),
             ("cancelled", Value::from(cancelled)),
             ("already_finished", Value::from(finished)),
             ("failed", Value::from(failed)),
-        ]))
+        ];
+        if withdrawing > 0 {
+            reply.push(("withdrawing", Value::from(withdrawing)));
+        }
+        Ok(object(reply))
     }
 
     /// Finished recoveries hidden from History; nothing deleted.

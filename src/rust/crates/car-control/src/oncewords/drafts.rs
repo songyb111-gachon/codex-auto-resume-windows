@@ -46,6 +46,29 @@ impl<'a> OnceWords<'a> {
         }
     }
 
+    /// Every entry and every ticket taken away, unless `free` refuses the interruptions they belong to. It is asked
+    /// under the lock a send takes to spend its words. False where the file or Windows refused.
+    pub fn clear_all<E>(
+        &self,
+        free: impl FnOnce(&[String]) -> Result<(), E>,
+    ) -> Result<bool, Put<E>> {
+        let mut gone = false;
+        let (_, written) = self.change_or(|held, marks| {
+            let mut keys: Vec<String> = held.iter().map(|(key, _)| key.clone()).collect();
+            keys.extend(self.tickets());
+            if !keys.is_empty() {
+                free(&keys)?;
+            }
+            gone = keys.iter().all(|key| self.forget(key));
+            if gone {
+                held.clear();
+                marks.clear();
+            }
+            Ok(())
+        })?;
+        Ok(gone && written)
+    }
+
     pub fn in_home(mut self, folder: &str) -> Self {
         self.folder = folder.to_owned();
         self

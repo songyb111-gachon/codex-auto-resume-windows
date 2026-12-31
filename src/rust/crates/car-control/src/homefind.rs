@@ -228,9 +228,11 @@ impl Control {
     /// `home_suggestion()`: the Codex home Settings > Advanced offers to watch too, and whether it looks at all and
     /// every home is added. Read only: nothing is added here.
     pub fn home_suggestion(&self) -> Res<Value> {
-        let values = self.get_settings()?;
+        // A switch that cannot be read may be off, so nothing is looked for until it can be.
+        let values = self.editor_settings().ok();
         let os = self.host.os();
-        let looked = !matches!(values.get(SWITCH), Some(Value::Bool(false)));
+        let values =
+            values.filter(|values| !matches!(values.get(SWITCH), Some(Value::Bool(false))));
         let reply = |on: bool, path: Value, full: bool| {
             let mut map = Map::new();
             map.insert(Str::from("on"), Value::Bool(on));
@@ -238,9 +240,9 @@ impl Control {
             map.insert(Str::from("full"), Value::Bool(full));
             Value::Object(map)
         };
-        if !looked {
+        let Some(values) = values else {
             return Ok(reply(false, Value::Null, false));
-        }
+        };
         let named = found(&*os, &*self.host);
         let offered = candidates(&*os, &values, &Str::from(self.host.codex_home()), &named);
         let null = Value::Null;

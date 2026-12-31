@@ -29,6 +29,11 @@ pub trait Os {
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
         car_machine::files::replace(from, to)
     }
+    /// When anything about an open file last changed, by Windows' own reckoning: a copy that brings its size and its
+    /// time along cannot bring this. None where it is not told.
+    fn changed(&self, _file: &std::fs::File) -> Option<i64> {
+        None
+    }
 }
 
 /// A Python `str` as the UTF-16 Windows takes: a lone surrogate as itself.

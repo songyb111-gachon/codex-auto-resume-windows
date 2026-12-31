@@ -1,5 +1,9 @@
 use super::*;
 pub(crate) fn not_checked(w: &Words<'_>, why: &str) -> String {
+    // The question never reached the watcher: nothing held the recovery.
+    if why == "not_written" {
+        return w.s("why.usage_unknown");
+    }
     let why = match why {
         "paused" | "conversation_off" | "observe_only" | "quiet_hours" | "offline" | "busy" => why,
         _ => "held",
@@ -133,6 +137,14 @@ impl Note {
                         w.embed(failed)
                     ));
                 }
+                let withdrawing = number(r, "withdrawing") as i32;
+                if withdrawing > 0 {
+                    body.push_str(&format!(
+                        " · {}: {}",
+                        w.s("code.withdrawing"),
+                        w.embed(withdrawing)
+                    ));
+                }
                 body
             }
             Rescan => {
@@ -142,7 +154,17 @@ impl Note {
                         if let Some((last, _)) = newest(w, since) {
                             since = last.next_up();
                         }
-                        w.field("rescan.usage_asked", "n", number(r, "usage_asked") as i32)
+                        let mut asked =
+                            w.field("rescan.usage_asked", "n", number(r, "usage_asked") as i32);
+                        let missed = number(r, "usage_not_written") as i32;
+                        if missed > 0 {
+                            asked.push_str(&format!(
+                                " · {}: {}",
+                                w.s("reason.terminal_failure"),
+                                w.embed(missed)
+                            ));
+                        }
+                        asked
                     }
                     Some("not_running") => w.s("retry.not_running"),
                     Some(why) if !why.is_empty() => not_checked(w, why),

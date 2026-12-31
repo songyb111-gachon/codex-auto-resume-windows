@@ -10,9 +10,11 @@ impl App {
         let events = self.events.clone();
         let file = self.paths.path(Which::SettingsFile).to_owned();
         let seen = self.settings_stamp.clone();
+        let os = self.os.clone();
         Box::new(move |launching| {
             (launching
-                && !car_policy::settings::stamp(&file).is_ok_and(|stamp| Some(stamp) == seen.get()))
+                && !car_policy::settings::stamp(&*os, &file)
+                    .is_ok_and(|stamp| Some(stamp) == seen.get()))
                 || events.stop_asked()
                 || stop.as_ref().is_some_and(|s| s.wait(0.))
         })

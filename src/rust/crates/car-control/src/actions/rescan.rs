@@ -78,10 +78,10 @@ impl Control {
         }
         let count = |wanted| outcomes.iter().filter(|each| **each == wanted).count() as i64;
         let read_usage = read_usage && actor == "gui";
-        let (mut usage_check, asked) = if read_usage {
+        let (mut usage_check, asked, unwritten) = if read_usage {
             self.ask_usage_for_all()?
         } else {
-            (UsageCheck::NotWanted, Vec::new())
+            (UsageCheck::NotWanted, Vec::new(), 0)
         };
         let woke = (count(Found::Rechecked) > 0 || !asked.is_empty()) && self.wake();
         if !asked.is_empty() && !woke {
@@ -113,6 +113,9 @@ impl Control {
             };
             reply.push(("usage_check", usage_check.to_value()));
             reply.push(("usage_asked", Value::from(many)));
+            if unwritten > 0 {
+                reply.push(("usage_not_written", Value::from(unwritten)));
+            }
         }
         Ok(object(reply))
     }
@@ -165,8 +168,8 @@ impl Control {
         }
     }
 
-    /// Rescan's reading: what became of it, and the ids asked for.
-    fn ask_usage_for_all(&self) -> Res<(UsageCheck, Vec<String>)> {
+    /// Rescan's reading: what became of it, the ids asked for, and how many could not be.
+    fn ask_usage_for_all(&self) -> Res<(UsageCheck, Vec<String>, i64)> {
         let now = self.host.now();
         let store = self.open_current()?;
         let mut open = Vec::new();
@@ -188,22 +191,26 @@ impl Control {
             return Ok((
                 shared.map_or(UsageCheck::NotWanted, |why| UsageCheck::Not(*why)),
                 Vec::new(),
+                0,
             ));
         }
         let mut asked = Vec::new();
+        let mut unwritten = 0;
         for key in open {
             if store
                 .ask_usage_check(&key, now, USAGE_BY_RESCAN)
                 .map_err(from_store)?
             {
                 asked.push(key);
+            } else {
+                unwritten += 1;
             }
         }
         let check = if asked.is_empty() {
-            UsageCheck::Held
+            UsageCheck::NotWritten
         } else {
             UsageCheck::Asked
         };
-        Ok((check, asked))
+        Ok((check, asked, unwritten))
     }
 }
