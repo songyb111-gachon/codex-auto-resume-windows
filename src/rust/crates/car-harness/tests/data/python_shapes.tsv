@@ -28,7 +28,7 @@ standard	car-bin	113	10	58	17	0	37	3	9	0	4	33	0	0	0
 standard	car-brand	0	0	10	0	15	0	0	18	27	0	0	0	15	0
 standard	car-codex	1080	230	257	25	47	10	15	57	18	1	146	3	0	0
 standard	car-config	25	0	3	1	0	0	0	3	0	0	2	0	0	0
-standard	car-control	1285	205	205	37	10	63	2	35	2	5	109	0	24	0
+standard	car-control	1285	205	204	37	10	63	2	35	2	5	108	0	24	0
 standard	car-deploy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
 standard	car-engine	611	154	81	25	124	0	0	12	4	110	11	1	36	0
 standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0

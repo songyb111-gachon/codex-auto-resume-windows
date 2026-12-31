@@ -215,7 +215,7 @@ fn describe_record(
 /// A Codex home Settings add, under the key its records carry.
 #[derive(Clone)]
 pub(crate) struct OtherHome {
-    key: String,
+    pub(crate) key: String,
     alias: Value,
     pub(crate) path: Str,
 }

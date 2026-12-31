@@ -61,6 +61,19 @@ pub(super) struct Saved {
     dirty: bool,
     retry: Option<f64>,
     retry_owners: Option<f64>,
+    /// The settings file this list was read beside. Who takes a home out marks it here with the same save.
+    settings: Option<(std::time::SystemTime, u64)>,
+    /// Homes that are settled and whose mark still stands there, as it could not be written over.
+    settled: BTreeSet<String>,
+}
+
+fn list(store: &Store) -> std::path::PathBuf {
+    store.state_dir.join("settings.json")
+}
+
+fn stamp(store: &Store) -> Option<(std::time::SystemTime, u64)> {
+    let file = std::fs::metadata(list(store)).ok()?;
+    Some((file.modified().ok()?, file.len()))
 }
 
 impl Saved {
@@ -74,15 +87,21 @@ impl Saved {
         if self.retry_owners.is_none_or(|at| now >= at) && store.retry_folder_receipts().is_err() {
             self.retry_owners = Some(now + 30.);
         }
-        if self.loaded || self.retry.is_some_and(|at| now < at && at <= now + 30.) {
+        let settings = stamp(store);
+        if settings == self.settings
+            && (self.loaded || self.retry.is_some_and(|at| now < at && at <= now + 30.))
+        {
             return false;
         }
+        self.settings = settings;
+        let first = !self.loaded;
         let rows = match store.watched_folders() {
             Ok(rows) => rows,
             Err(_) => {
                 // Any unreadable list may hold a confirmed removal. Follow
                 // receipts, but start nothing until the list can be read.
                 self.busy = true;
+                self.loaded = false;
                 self.retry = Some(now + 30.);
                 return false;
             }
@@ -98,13 +117,12 @@ impl Saved {
             }
             if self.entries.len() < Store::WATCHED_LIMIT || self.entries.contains_key(&key) {
                 self.entries.insert(key.clone(), path);
-                if removing {
-                    self.removing.insert(key.clone());
+                if removing && !self.settled.contains(&key) && self.removing.insert(key.clone()) {
                     removed.insert(key);
                 }
             }
         }
-        true
+        first
     }
 
     pub(super) fn keys(&self) -> impl Iterator<Item = &String> {
@@ -144,11 +162,23 @@ impl Saved {
     }
 
     pub(super) fn settled(&mut self, key: &str) {
-        self.dirty |= self.removing.remove(key);
+        if self.removing.remove(key) {
+            self.settled.insert(key.into());
+            self.dirty = true;
+        }
     }
 
     fn save(&mut self, store: &Store, now: f64) {
         if !self.loaded || !self.dirty || self.retry.is_some_and(|at| now < at) {
+            return;
+        }
+        // A home can have been taken out since the list was read. That mark is read first, at the next look.
+        let Ok(_edit) = car_policy::settings::hold(&list(store)) else {
+            self.retry = Some(now + 30.);
+            return;
+        };
+        if stamp(store) != self.settings {
+            self.settled.clear();
             return;
         }
         let rows = self
@@ -157,6 +187,7 @@ impl Saved {
             .map(|(key, path)| (key.as_str(), path.as_str(), self.removing(key)));
         if store.save_watched_folders(rows).is_ok() {
             self.dirty = false;
+            self.settled.clear();
             self.retry = None;
         } else {
             self.retry = Some(now + RETRY_SECONDS);

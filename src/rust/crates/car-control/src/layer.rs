@@ -6,6 +6,7 @@
 //! is the one the binary was built with (`Guarded::null()` in the standard edition). The plug is shared: a `Control`
 //! holds an `Arc` of the one the watcher, its icon and its cards hold, and sees what that plug keeps.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -190,6 +191,7 @@ impl Control {
         } else {
             None
         };
+        let taken_out = self.taken_out(&changes)?;
         // A watcher can be between reloads. Close its final send gate before publishing Observe only.
         // When lifting the block the order stays reversed: first save the file, then open the gate.
         let blocking =
@@ -205,13 +207,20 @@ impl Control {
         } else {
             None
         };
-        let saved = settings::update(&*os, &path, &changes).map_err(|error| {
+        let save = || settings::update(&*os, &path, &changes);
+        let saved = match taken_out {
+            None => Ok((save(), true)),
+            Some((store, folders)) => store
+                .taking_out(&folders, save, Result::is_ok)
+                .or_else(|_| busy()),
+        };
+        let saved = saved.and_then(|(saved, marked)| Ok((saved.map_err(refused)?, marked)));
+        let (saved, marked) = saved.inspect_err(|_| {
             if let Some(store) = first {
                 let _ = store.set_observe_only(false);
             }
-            refused(error)
         })?;
-        let stays = said.is_some_and(|(said, missing)| !said.over(missing));
+        let stays = !marked || said.is_some_and(|(said, missing)| !said.over(missing));
         let saved = managed::clamp(&saved, &held);
         let named = asked(&changes, "observe_only").is_some();
         if named && !blocking {
@@ -226,32 +235,55 @@ impl Control {
     // Only the first list after a loss needs to discover the missing homes. A recovered
     // home deliberately taken out later must never rejoin the missing set.
     fn still_lost(&self, changes: &Value) -> Res<Vec<String>> {
-        let Some(Value::Array(entries)) = asked(changes, homes::FIELD) else {
+        let Some(entries @ Value::Array(_)) = asked(changes, homes::FIELD) else {
             return busy();
         };
         // Explicitly cancelling the last recovery for a missing home resolves it too.
         let prior = crate::aside::unresolved_homes(&self.state_dir());
-        let mut missing: std::collections::BTreeSet<_> = self
-            .open_current()?
-            .pending_records()
-            .map_err(from_store)?
-            .iter()
-            .map(crate::records::home_text)
-            .filter(|key| {
-                !key.is_empty() && prior.as_ref().is_none_or(|known| known.contains(*key))
-            })
-            .map(str::to_owned)
-            .collect();
-        let os = self.host.os();
-        for entry in entries {
-            if let Value::Object(map) = entry
-                && let Some(Value::Str(path)) = map.get("path")
-                && let Ok(key) = homes::key(&*os, path)
-            {
-                missing.remove(&key);
-            }
+        let mut missing = pending_homes(&self.open_current()?)?;
+        missing.retain(|key| prior.as_ref().is_none_or(|known| known.contains(key)));
+        for home in crate::records::other_homes(self, Some(entries)) {
+            missing.remove(&home.key);
         }
         Ok(missing.into_iter().collect())
+    }
+
+    /// The homes this change takes out of the list that something is still pending for, and the state to mark that in.
+    /// The watcher may next look when they are listed again.
+    fn taken_out(&self, changes: &Value) -> Res<Option<TakenOut>> {
+        let Some(entries) = asked(changes, homes::FIELD) else {
+            return Ok(None);
+        };
+        let stored = Value::Object(self.stored_settings()?);
+        let left = crate::records::other_homes(self, Some(entries));
+        let mut gone: BTreeMap<String, String> =
+            crate::records::other_homes(self, asked(&stored, homes::FIELD))
+                .into_iter()
+                .filter(|home| left.iter().all(|each| each.key != home.key))
+                .filter_map(|home| Some((home.key, home.path.as_str()?.to_owned())))
+                .collect();
+        if gone.is_empty() {
+            return Ok(None);
+        }
+        let store = self.open_current()?;
+        let pending = pending_homes(&store)?;
+        if pending.is_empty() {
+            return Ok(None);
+        }
+        // A folder that is away has another key than when it is there: the watcher noted that one with its path.
+        let os = self.host.os();
+        let written = |path: &str| homes::as_written(&*os, &path.into());
+        let Ok(known) = store.watched_folders() else {
+            return busy();
+        };
+        let away: Vec<_> = known
+            .into_iter()
+            .map(|(key, path, _)| (key, path))
+            .filter(|(_, path)| gone.values().any(|each| written(each) == written(path)))
+            .collect();
+        gone.extend(away);
+        gone.retain(|key, _| pending.contains(key));
+        Ok((!gone.is_empty()).then(|| (store, gone.into_iter().collect())))
     }
 
     /// Whether one setting would take `value`, and as what.
@@ -469,6 +501,19 @@ impl Control {
         self.observe_only(&saved)?;
         Ok(saved)
     }
+}
+
+/// The state, and the keys and paths of the homes to mark in it as taken out.
+type TakenOut = (Store, Vec<(String, String)>);
+
+/// The other homes something is still pending for.
+fn pending_homes(store: &Store) -> Res<BTreeSet<String>> {
+    let pending = store.pending_records().map_err(from_store)?;
+    let homes = pending.iter().map(crate::records::home_text);
+    Ok(homes
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 /// The one setting `name` among the changes a caller asks for. Changes that are no object name none.
