@@ -120,7 +120,7 @@ pub fn reset_scan(path: &str, end: &Value, turn_id: &str, completed_at: &Value) 
     .map(|hint| hint.to_map())
 }
 
-/// v0.6.27 beta (seat nu-a, NU6): `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
+/// v0.6.27 beta: `reset_scan` for a failed turn whatever error Codex gave it - the rate-limit snapshot
 /// Codex wrote before the turn's own task_complete, as long as that event carries an error object. What corroborates
 /// an error tag this version does not know (`failures::snapshot_spent`); read only for such a failure.
 pub fn failure_scan(
@@ -132,7 +132,7 @@ pub fn failure_scan(
     by_name(snapshot(path, end, turn_id, completed_at, Ended::AnyError)).map(|hint| hint.to_map())
 }
 
-/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads (seat nufix, NUR-N4).
+/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads.
 const CODEX_BUCKET: &str = "codex";
 
 /// How the turn's task_complete must have ended for its snapshot to count.
@@ -140,7 +140,7 @@ const CODEX_BUCKET: &str = "codex";
 pub(crate) enum Ended {
     /// `codex_error_info == "usage_limit_exceeded"` (v0.6.26's reset hint).
     UsageLimit,
-    /// any error object (NU6).
+    /// any error object.
     AnyError,
 }
 
@@ -232,7 +232,7 @@ fn read_scan(
             && let Some(limits) = scan.limits
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
-            // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
+            // For NU6 only the codex window speaks for the failure - another model's
             // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
             && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
         {
@@ -246,10 +246,10 @@ fn read_scan(
     }
 }
 
-/// Seat nufix2 (REVIEW-nu11 NU11R-2): `turn_end(path, turn_id)`: the byte just after the line holding `turn_id`'s own
+/// `turn_end(path, turn_id)`: the byte just after the line holding `turn_id`'s own
 /// task_complete event - what the history's byte-bound column records - found in the file's last RESCAN_BYTES
 /// (where the latest turns are, as `turn_trigger` reads), the first such line there. None when it is not there, the
-/// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all (NU12a),
+/// file cannot be read, or the line cannot be parsed. Asked only where the history has no such column at all,
 /// so that NU6's snapshot is read from the same bytes it would be read from with the column; never past that line, so
 /// never a later turn's snapshot.
 pub fn turn_end(path: &str, turn_id: &str) -> Option<u64> {
@@ -406,7 +406,7 @@ pub(super) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 /// `turn_trigger(path, turn_id)`: the turn_attribution.turn_trigger Codex wrote for the turn `turn_id` in its
 /// task_started event (issue #54, measured on codex-cli 0.164) - else for the last turn the file starts: the file read
-/// once, a line at a time, each dropped after it is looked at - from its last RESCAN_BYTES on (v0.6.23, audit C4),
+/// once, a line at a time, each dropped after it is looked at - from its last RESCAN_BYTES on (v0.6.23),
 /// where the latest turns are. None is unknown - an older Codex wrote no attribution, the turn is not in what was
 /// read, the file cannot be read - and is never a value; an OSError is the caller's, as session_meta's is.
 pub fn turn_trigger(path: &str, turn_id: Option<&str>) -> Result<Option<String>> {

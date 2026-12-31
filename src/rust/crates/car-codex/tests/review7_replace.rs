@@ -1,5 +1,5 @@
-//! Review 7 (REVIEW-int5b.md, finding S3): the compatibility report's atomic write replaces a file another handle
-//! holds open with share-delete; the reference's `os.replace` refuses (REVIEW-int5 S2's rule, in S3.3's writers).
+//! Review 7 (finding S3): the compatibility report's atomic write replaces a file another handle
+//! holds open with share-delete; the reference's `os.replace` refuses (in S3.3's writers).
 //!
 //! `compat/files.py` `write_json_atomic` ends in `os.replace` (MoveFileExW alone): with the report open by a handle
 //! that shares delete - any Rust reader, since std opens every file so - it raises PermissionError (winerror 5), the

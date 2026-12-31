@@ -36,7 +36,7 @@ fn compatibility_refusals_after_reservation_are_refundable() {
     );
 }
 
-/// NU11 (NU11-13-DESIGN 1.2): whether the second send route is built in - an engine whose `codex queue --help` runs and
+/// Whether the second send route is built in - an engine whose `codex queue --help` runs and
 /// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
 /// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
 /// questions", 2026-12-04: on only after MQR passes and the maintainer's yes); while off the schema is never asked and every
@@ -59,7 +59,7 @@ pub fn set_second_route(on: bool) {
     SECOND_ROUTE_ON.store(on, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// How continuations reach Codex on the engine in force (NU11-13-DESIGN 1.2).
+/// How continuations reach Codex on the engine in force.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
     /// `codex queue --thread <id> --message=<text>`, exactly v0.6.26.
@@ -160,7 +160,7 @@ pub fn added_queue_id(result: &Value) -> Option<String> {
         })
 }
 
-/// The add's receipt (NU11-13-DESIGN 1.3): a canonical queued id is `accepted`; a refusal before acting is
+/// The add's receipt: a canonical queued id is `accepted`; a refusal before acting is
 /// `not_started`; everything else is `unknown` (A6: never sent again).
 pub fn add_receipt(answered: AddAnswer) -> Map {
     added(answered).to_map()
@@ -203,7 +203,7 @@ impl Backend {
         verdict
     }
 
-    /// Seat bridge43 (beta.3 live acceptance V15): a new Backend on the same codex.exe - on `codex_home` where given,
+    /// A new Backend on the same codex.exe - on `codex_home` where given,
     /// else on this one's - that holds this one's engine checks: the version and the route found for the engine file's
     /// stamp, and whether its `codex queue` takes `--remote`. Its `engine_checks()` then asks the official location
     /// again and, while the file keeps that stamp, starts no `codex --version` and no `codex queue --help` (the answer
@@ -276,12 +276,12 @@ impl Backend {
         Ok(running)
     }
 
-    /// NU11: the route the last `engine_checks()` accepted (None where it accepted none).
+    /// The route the last `engine_checks()` accepted (None where it accepted none).
     pub fn last_route(&self) -> Option<Route> {
         self.last_route
     }
 
-    /// NU11: the `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
+    /// The `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
     /// engine whose `codex queue --help` ran and no longer offers the flags, with the second route on).
     pub fn queue_add_check(&self) -> Option<&'static str> {
         self.queue_add_check
@@ -289,7 +289,7 @@ impl Backend {
 
     /// The start inside the guard made ready before it: `codex queue`'s command line, environment and folder, or the helper
     /// already opened and the add's words. Calling the answer starts the process or writes the one add and needs no
-    /// backend, so `send_shared` lets the shared backend go before the guard (REVRACE F2).
+    /// backend, so `send_shared` lets the shared backend go before the guard.
     pub(super) fn ready_start(&self, thread_id: &str, prepared: Prepared) -> ReadyStart {
         match prepared {
             Prepared::Cli { text, remote } => {

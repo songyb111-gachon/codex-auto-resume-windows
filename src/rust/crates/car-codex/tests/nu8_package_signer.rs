@@ -1,4 +1,4 @@
-//! Seat nu-c (v0.6.27 beta, NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): an engine signed by
+//! Seat nu-c (v0.6.27 beta): an engine signed by
 //! the same signer as the installed Codex app package's main is official, beside the exact "OpenAI OpCo, LLC" (#58).
 //!
 //! Every file is a scratch file of this test (`%TEMP%\car-v0627-nu-c-nu8-<pid>`): the "WindowsApps" folder is the
@@ -87,7 +87,7 @@ impl System for Stand {
         world.roots_asked += 1;
         world.roots.clone().map_err(Error::Adapter)
     }
-    // Seat nufix (REVIEW-nu NUR-N1): the stand-in's folders as the package manager would list them - the identity
+    // The stand-in's folders as the package manager would list them - the identity
     // name the folder's name starts with, from the Store where it is a package folder of the app's family in the
     // stand-in's WindowsApps (`pairing::package_app` of its main).
     fn package_records(&self, family: &str) -> Result<Vec<car_codex::system::PackageRecord>> {
@@ -110,7 +110,7 @@ impl System for Stand {
             })
             .collect())
     }
-    // Seat nufix (REVIEW-nu NUR-N2): the identity of the stand-in's signer name alone.
+    // The identity of the stand-in's signer name alone.
     fn signer_identity(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
         self.signer(path).map(|name| format!("subject:{name}"))
     }
@@ -328,7 +328,7 @@ fn the_engine_is_read_once_and_the_package_followed_on_every_ask() {
             .filter(|each| **each == main.to_lowercase())
             .count()
     };
-    // Seat nufix (REVIEW-nu NUR-N2): the engine's signature is read twice on the first ask - its signer's name for
+    // The engine's signature is read twice on the first ask - its signer's name for
     // the exact OpenAI rule, then its whole identity - and never again while its file stays the same.
     assert_eq!((engine_reads(&stand), main_reads(&stand)), (2, 1));
     // The app removed: the next ask says so, with no new read of the engine.

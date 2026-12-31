@@ -1,4 +1,4 @@
-//! Review 7 (REVIEW-int5b.md, finding S2): a send whose `codex queue` exits while a process it started keeps its
+//! Review 7 (finding S2): a send whose `codex queue` exits while a process it started keeps its
 //! output pipe open.
 //!
 //! The reference (`codex/transport.py` `send`) reads the receipt with `process.communicate(timeout=45)`: the 45 s

@@ -240,7 +240,7 @@ fn binds(registry: &Registry, engine: &Engine, explicit: Option<&str>) -> bool {
             .into_iter()
             .find(matches),
     )
-    // v0.6.26 final (live acceptance R2b): before the app, the engines of its package on disk, so the report on the
+    // v0.6.26 final: before the app, the engines of its package on disk, so the report on the
     // app's engine stays bound while that very file is there, whether or not the app runs now.
     .or_else(|| held(probes::official(system, probes::package_engines(system)).find(matches)))
     .or_else(|| held(served_engines(system).into_iter().find(matches)))

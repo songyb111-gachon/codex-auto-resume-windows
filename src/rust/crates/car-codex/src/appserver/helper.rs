@@ -3,7 +3,7 @@
 use super::*;
 
 impl<'a> Protocol<'a> {
-    /// NU11: the helper opened for core's second send route (before the launch guard) and handed over whole, so the
+    /// The helper opened for core's second send route (before the launch guard) and handed over whole, so the
     /// backend is not borrowed while the add is written and its answer waited for.
     pub fn open_helper(backend: &mut Backend) -> Result<Helper> {
         Ok(Helper::take(Protocol::open(backend)?))
@@ -24,7 +24,7 @@ impl Helper {
 }
 
 // ------------------------------------------------------------------------------------------------ the second route
-/// NU11: core's helper, opened and initialized (codexHome and platformOs checked), held by the send alone - no
+/// Core's helper, opened and initialized (codexHome and platformOs checked), held by the send alone - no
 /// backend borrowed. Dropped, it is closed as `__exit__` closes it.
 pub struct Helper {
     process: Option<Child>,

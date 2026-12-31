@@ -1,4 +1,4 @@
-//! Seat engask, decision 16 (the maintainer, 2026-12-10; plans/v0627-rust/DECISIONS.md, the answers to the waiting
+//! Seat engask, decision 16 (2026-12-10, the answers to the waiting
 //! list): while the ChatGPT app runs, discovery asks it which engine it runs - the watcher's first discovery, the doctor's and status',
 //! the live check's and the advanced edition's own (`car_codex::compat::probes::discover_asking_app`, which each of
 //! them calls) - so every place names the app's engine from the start. With the app closed, a process list that cannot

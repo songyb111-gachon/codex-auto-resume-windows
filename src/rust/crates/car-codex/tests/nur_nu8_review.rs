@@ -1,10 +1,10 @@
-//! Seat nur (a reproducing review of nu-a, nu-b and nu-c before beta.2): NU8 (seat nu-c, `pairing::official_engine`'s
+//! NU8 (`pairing::official_engine`'s
 //! `package_signer`) - which codex.exe outside the official folder, NOT signed "OpenAI OpCo, LLC", is trusted.
 //!
 //! The stand-in is seat nu-c's own (`tests/nu8_package_signer.rs`, copied): every file a scratch file of this test, every
 //! signer, package folder and environment value the stand-in's - nothing of this PC's packages or signatures is read.
 //! The first test holds what must not change (v0.6.26's exact name first); the others failed where NU8 trusted more
-//! than "the same publisher as the Codex app this person installed from the Store" - fixed by seat nufix (NUR-N1, N2),
+//! than "the same publisher as the Codex app this person installed from the Store" - fixed by seat nufix,
 //! they run by default.
 
 use std::collections::HashMap;
@@ -28,9 +28,9 @@ struct World {
     clock: f64,
     asked: Vec<String>,
     roots_asked: usize,
-    /// Seat nufix: the package manager's records, where the world names them (else its roots, read as the harness does).
+    /// The package manager's records, where the world names them (else its roots, read as the harness does).
     records: Option<Vec<PackageRecord>>,
-    /// Seat nufix: whole signer identities by file (else the signer name's alone).
+    /// Whole signer identities by file (else the signer name's alone).
     identities: HashMap<String, String>,
 }
 
@@ -231,7 +231,7 @@ fn the_exact_openai_rule_is_first_and_unchanged() {
     }
 }
 
-/// NUR-N1 (fixed by seat nufix; DECISIONS.md "REVIEW-nu's findings"): the trust rests on the package manager's own
+/// The trust rests on the package manager's own
 /// record - the app's identity name, installed from the Store (not a developer-mode registration, not sideloaded:
 /// install.ps1's filter), its folder as the package manager names it - never on a WindowsApps folder an environment
 /// variable names.
@@ -301,7 +301,7 @@ fn a_package_folder_named_only_by_the_environment_does_not_make_any_signer_offic
     );
 }
 
-/// NUR-N2 (fixed by seat nufix): the signer is compared as a whole - the certificate's entire subject and its chain to
+/// The signer is compared as a whole - the certificate's entire subject and its chain to
 /// a trusted root (car-platform `authenticode::signer_identity`) - so a certificate that only carries the main's common
 /// name ("Microsoft Corporation" here) is not the main's signer.
 #[test]

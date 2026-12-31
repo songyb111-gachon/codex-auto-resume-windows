@@ -1,4 +1,4 @@
-//! Fix 7 (REVIEW-int5b.md, S2's other reads): `codex --version` and `codex queue --help` whose engine exits while a
+//! Fix 7 (S2's other reads): `codex --version` and `codex queue --help` whose engine exits while a
 //! process it started keeps the output pipe open.
 //!
 //! The reference (`codex/transport.py` `engine_checks`, `_queue_interface_ok`) runs each with

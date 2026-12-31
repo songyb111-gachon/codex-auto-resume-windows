@@ -93,7 +93,7 @@ pub const ACCEPTED_CHECKS: [(&str, &str); 4] = [
     ("single_candidate", PASS),
 ];
 
-/// NU11 (NU11-13-DESIGN 1.4): the beta check `protocol_queue_add_method` - the engine's own generated schema offers
+/// The beta check `protocol_queue_add_method` - the engine's own generated schema offers
 /// `thread/queue/add` (threadId, input) and `thread/queue/delete` - beside the generated vocabulary (vocab_gen's CHECKS
 /// stay the tag's), as GF1 kept its words. Made only where `codex queue --help` ran and no longer offers the flags.
 pub const QUEUE_ADD_CHECK: &str = "protocol_queue_add_method";

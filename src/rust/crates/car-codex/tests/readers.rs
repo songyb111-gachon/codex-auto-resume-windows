@@ -472,7 +472,7 @@ fn a_thread(folder: &Path, first_line: &str) {
     );
 }
 
-/// F5 (AUDIT-v0628): a first line whose `originator` is a list or a dict is that one rollout skipped as a file that
+/// F5: a first line whose `originator` is a list or a dict is that one rollout skipped as a file that
 /// cannot be read is - strict or not - where v0.6.26's TypeError left the call and stopped the tick's whole read.
 #[test]
 fn a_rollout_whose_originator_is_a_list_is_skipped_not_raised() {

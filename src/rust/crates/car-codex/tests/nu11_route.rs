@@ -1,4 +1,4 @@
-//! NU11 (NU11-13-DESIGN 1.10, seat nu11a): the second send route, T1-T4, T5-T7 at the backend, T8, T10 and a part of
+//! The second send route, T1-T4, T5-T7 at the backend, T8, T10 and a part of
 //! T9, against a stand-in engine.
 //!
 //! Its own harness (`harness = false`), as fix7_engine_checks is: run with no arguments it is the test; started as
@@ -144,7 +144,7 @@ fn schema(args: &[String], script: &Map) -> i32 {
         "" | "none" => return 2,
         "plain_only" if experimental => return 2,
         "plain_only" => "pass".to_owned(),
-        // NU11R-3 (seat nu11r): an engine whose schema command never ends within the cap, in either form.
+        // An engine whose schema command never ends within the cap, in either form.
         "slow" => {
             std::thread::sleep(std::time::Duration::from_secs(75));
             "pass".to_owned()
@@ -331,7 +331,7 @@ impl World {
         backend
     }
 
-    /// A Backend exactly as `Backend::new` makes it: nothing of it set after (seat nufix2, NU11R-6).
+    /// A Backend exactly as `Backend::new` makes it: nothing of it set after.
     fn fresh(&self) -> Backend {
         Backend::new(
             Arc::new(Stand),
@@ -559,7 +559,7 @@ fn t2_routes(c: &mut Checks) {
             && !world.backend(false).second_route
             && !car_codex::transport::second_route(),
     );
-    // Seat nufix2 (REVIEW-nu11 NU11R-6): the default itself, on a Backend no helper touched - the route off and MQR's
+    // The default itself, on a Backend no helper touched - the route off and MQR's
     // force off - and what it answers on a flags-gone engine whose schema offers the add: v0.6.26's refusal, no child.
     car_codex::transport::forget_schemas();
     let world = World::new("nufix2-default", &plan("gone", "pass", "accept"));
@@ -995,7 +995,7 @@ fn t10_structure(c: &mut Checks) {
     );
 }
 
-/// NU11R-3 (seat nu11r, plans/v0627-rust/REVIEW-nu11.md): design 1.2 caps the schema request at 60 s and asks the form
+/// Design 1.2 caps the schema request at 60 s and asks the form
 /// without `--experimental` again only "if that form is refused"; 1.11: "A tick blocked by the schema child: at most
 /// 60 s". `schema::ask_schema` gives each form its own CHILD_SECONDS and takes a timed-out first form as a refusal, so
 /// an engine whose schema command hangs holds the check (and the tick that asked) for two caps. Fails on 6e0f51082
