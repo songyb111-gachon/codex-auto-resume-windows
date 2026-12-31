@@ -12,7 +12,6 @@ use car_machine::domain::public::eligible_at;
 use car_machine::domain::record::{Record, RecordRef, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::FaultKind;
-use car_machine::pyval::Py;
 use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN as UNKNOWN_KIND, USAGE_LIMIT};
 use car_policy::classify::gates::{
     BLOCK, FORCEABLE, HELD, OBSERVE_ONLY, PASS, PLUGGED, SEND_NOW, UNKNOWN, Vector, WAIT,
@@ -25,7 +24,7 @@ use crate::dispatch::Known;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, WRONG_KIND, get, row, with};
 use crate::rec::columns;
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// How often a failure P17 did not take up is put to it again, at most.
 pub const UNADMITTED_SECONDS: f64 = 60.0;
@@ -39,7 +38,7 @@ impl Engine {
     }
 
     /// `chain_started_at(row)`: when a record's task first failed, on the clock (v0.6.14).
-    pub fn chain_started_at(&self, row: &Row) -> Py<Value> {
+    pub fn chain_started_at(&self, row: &Row) -> Res<Value> {
         // A record with neither id is its own origin, as two nulls are the same.
         let record = columns(row);
         if record.chain_origin_id().same(record.id()) {
@@ -50,7 +49,7 @@ impl Engine {
     }
 
     /// `chain_categories(row)`: every kind of failure a record's task has had, sorted, or None where one is gone.
-    pub fn chain_categories(&self, row: &Row) -> Py<Option<Vec<String>>> {
+    pub fn chain_categories(&self, row: &Row) -> Res<Option<Vec<String>>> {
         let mut found: BTreeSet<String> = BTreeSet::new();
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut current = Some(std::borrow::Cow::Borrowed(row));
@@ -93,7 +92,7 @@ impl Engine {
         carry: &Value,
         admissible: bool,
         now: f64,
-    ) -> Py<Option<(Answer<Alternative>, Option<Row>)>> {
+    ) -> Res<Option<(Answer<Alternative>, Option<Row>)>> {
         let mut facts = match shape {
             Value::Object(shape) => shape.clone(),
             _ => Map::new(),
@@ -219,7 +218,7 @@ impl Engine {
     }
 
     /// `_capacity_wait(parent)`: core's own step for the attempt at its task, lengthened by up to a fifth.
-    pub(crate) fn capacity_wait(&mut self, parent: Option<&Row>) -> Py<f64> {
+    pub(crate) fn capacity_wait(&mut self, parent: Option<&Row>) -> Res<f64> {
         let wait = Value::from(step_of(&ladder::CAPACITY_WAITS, parent)?);
         let draw = self.draw();
         let values = Value::Object(row(vec![("retry_jitter", Value::Bool(true))]));
@@ -233,7 +232,7 @@ impl Engine {
         parent: Option<&Row>,
         detection: RecordRef<'_>,
         owner: Option<&str>,
-    ) -> Py<f64> {
+    ) -> Res<f64> {
         let mut wait = Value::from(step_of(&ladder::ADMITTED_WAITS, parent)?);
         if self.jitters() {
             let draw = self.draw();
@@ -255,7 +254,7 @@ impl Engine {
         rec: &crate::Rec,
         vector: &mut Vector,
         now: f64,
-    ) -> Py<Known> {
+    ) -> Res<Known> {
         let row = rec.row();
         let category = rec.as_ref().category_text().or_empty();
         let last = rec.as_ref().last_error().as_str();
@@ -364,7 +363,7 @@ impl Engine {
         vector: &mut Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         let row = rec.row();
         if self.plug.is_null() {
             return Ok(false);
@@ -486,7 +485,7 @@ impl Engine {
         row: &Row,
         vector: &mut Vector,
         answer: &Answer<Alternative>,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         if *answer != Answer::Is(Alternative::Hold) {
             return Ok(false);
         }
@@ -499,7 +498,7 @@ impl Engine {
     }
 
     /// `_parked(row, vector)`: while `row` is looked at early, a wait is its gate vector alone.
-    pub(crate) fn parked(&mut self, row: &Row, vector: &Vector) -> Py<bool> {
+    pub(crate) fn parked(&mut self, row: &Row, vector: &Vector) -> Res<bool> {
         let key = columns(row).id().or_empty();
         if self.early_look.as_deref() != Some(key) {
             return Ok(false);
@@ -510,7 +509,7 @@ impl Engine {
     }
 
     /// `_chained(row)`: a record as known_failure is put to the plug, read only while the plug wants the gates.
-    fn chained(&self, row: &Row) -> Py<Option<Record>> {
+    fn chained(&self, row: &Row) -> Res<Option<Record>> {
         if !self.plug.wants(Point::Gates) {
             return Ok(None);
         }
@@ -521,7 +520,7 @@ impl Engine {
     }
 
     /// `_not_recovered(row, vector, reason)`: end a record P17 took up that nothing takes up any more.
-    fn not_recovered(&mut self, row: &Row, vector: &mut Vector, reason: &str) -> Py<Known> {
+    fn not_recovered(&mut self, row: &Row, vector: &mut Vector, reason: &str) -> Res<Known> {
         vector.set("known_failure", gate(BLOCK, reason));
         let now = self.now();
         self.store
@@ -540,7 +539,7 @@ impl Engine {
 
 /// The step for the attempt at its task: the first without a parent, and never past the last. A negative count counts
 /// from the end. No column, null, text and lists are no count and are refused. A boolean is zero or one.
-fn step_of(steps: &[i64], parent: Option<&Row>) -> Py<i64> {
+fn step_of(steps: &[i64], parent: Option<&Row>) -> Res<i64> {
     let index = match parent {
         Some(parent) => match columns(parent).recovery_attempts().required() {
             Ok(attempts) => attempts,
@@ -553,6 +552,6 @@ fn step_of(steps: &[i64], parent: Option<&Row>) -> Py<i64> {
     let index = if index < 0 { index + len } else { index };
     match usize::try_from(index) {
         Ok(at) => Ok(steps[at]),
-        Err(_) => Err(FaultKind::OutOfBounds.class()),
+        Err(_) => Err(FaultKind::OutOfBounds.class().into()),
     }
 }

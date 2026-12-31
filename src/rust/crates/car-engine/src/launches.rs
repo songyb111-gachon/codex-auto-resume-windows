@@ -49,8 +49,7 @@ pub type Opener<E = &'static str> = Arc<dyn Fn() -> Result<Box<dyn WorkerStore>,
 pub type TryOpener = Opener<Fault>;
 
 /// The bound send handed to a worker: called once with the worker's launch guard.
-pub type Call<E = &'static str> = Box<dyn FnOnce(&dyn LaunchGuard) -> Result<Value, E> + Send>;
-pub type TryCall = Call<Fault>;
+pub type TryCall = Box<dyn FnOnce(&dyn LaunchGuard) -> GuardReply + Send>;
 
 /// The launch guard of one record: `store.submission_guard(key)`, entered when the send enters it, and the last look at
 /// quiet hours inside it (`Engine::launch_now`).
@@ -381,14 +380,6 @@ impl<C> LaunchPool<C> {
 
     /// `Slot.launch(call, thread, words, key, carrying, settle=context)`: hand `call` to a worker, a launch begun at
     /// least LAUNCH_SPACING after the one before it.
-    pub fn launch(&mut self, slot: Slot, call: Call, key: Option<String>, context: C) {
-        self.start(
-            slot,
-            move |guard| call(guard).map_err(Fault::from_class),
-            key,
-            context,
-        );
-    }
     pub fn try_launch(&mut self, slot: Slot, call: TryCall, key: Option<String>, context: C) {
         self.start(slot, call, key, context);
     }
@@ -535,7 +526,7 @@ mod tests {
         let mut settled = Vec::new();
         for index in 0..4 {
             let slot = pool.take(&mut |context, response| settled.push((context, response)));
-            let call: Call = Box::new(move |guard| {
+            let call: TryCall = Box::new(move |guard| {
                 let permitted = guard.enter(&mut Value::Bool)?;
                 Ok(Value::Object(row(vec![
                     ("outcome", Value::from("accepted")),
@@ -543,7 +534,7 @@ mod tests {
                     ("index", Value::from(index as i64)),
                 ])))
             });
-            pool.launch(slot, call, Some(format!("key{index}")), index);
+            pool.try_launch(slot, call, Some(format!("key{index}")), index);
         }
         pool.close(&mut |context, response| settled.push((context, response)));
         let order: Vec<usize> = settled.iter().map(|(context, _)| *context).collect();
@@ -561,7 +552,7 @@ mod tests {
         let closed = Arc::new(AtomicUsize::new(0));
         let mut pool = pool(&closed, true, true);
         let slot = pool.take(&mut |_, _| {});
-        pool.launch(slot, Box::new(|_| Ok(Value::Null)), None, 0);
+        pool.try_launch(slot, Box::new(|_| Ok(Value::Null)), None, 0);
         let mut found = Vec::new();
         pool.close(&mut |_, response| found.push(response));
         assert_eq!(
@@ -570,9 +561,9 @@ mod tests {
         );
         let mut pool = self::pool(&closed, false, false);
         let slot = pool.take(&mut |_, _| {});
-        pool.launch(slot, Box::new(|_| Err("RuntimeError")), None, 1);
+        pool.try_launch(slot, Box::new(|_| Err("RuntimeError".into())), None, 1);
         let slot = pool.take(&mut |_, _| {});
-        pool.launch(slot, Box::new(|_| Ok(Value::from("not a dict"))), None, 2);
+        pool.try_launch(slot, Box::new(|_| Ok(Value::from("not a dict"))), None, 2);
         let mut found = Vec::new();
         pool.close(&mut |_, response| found.push(response));
         assert!(

@@ -11,7 +11,7 @@ use crate::{RecordState, UNSENT};
 use car_machine::domain::record::Timestamp;
 use car_machine::domain::usage::windows_of;
 use car_machine::json::{Map, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_machine::vocab_gen::domain_public::REASONS;
 use car_policy::classify::failures::{self, ADMISSIBLE, USAGE_LIMIT};
 use car_policy::classify::gates::{
@@ -23,7 +23,7 @@ use car_policy::plug::ReadFailed;
 use crate::lags::available;
 use crate::py::{self, field, get, row, text, truthy};
 use crate::rec::columns;
-use crate::{Detection, Engine, Rec, Row};
+use crate::{Detection, Engine, Rec, Res, Row};
 
 /// v0.6.19: a person's request to read usage is served at the watcher's next look, or not at all: one older than
 /// this at that look is not read, and the row says so.
@@ -92,11 +92,11 @@ impl Engine {
     }
 
     /// `usage()`: the backend's usage reading, reused for 30 seconds (C9). v0.6.18: a clock set back ends a reading.
-    pub fn usage(&mut self) -> Py<Value> {
+    pub fn usage(&mut self) -> Res<Value> {
         self.usage_releasing(|| {})
     }
 
-    pub(crate) fn usage_releasing(&mut self, unlock: impl FnOnce()) -> Py<Value> {
+    pub(crate) fn usage_releasing(&mut self, unlock: impl FnOnce()) -> Res<Value> {
         let now = self.now();
         let elapsed = (self.monotonic)();
         if !self.usage_fresh(now, elapsed) {
@@ -138,7 +138,7 @@ impl Engine {
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<((String, String), Option<Rec>)> {
+    ) -> Res<((String, String), Option<Rec>)> {
         let row = rec.row();
         let record = rec.as_ref();
         // A12: a reading for another conversation cannot lift a limit reached since it was taken.
@@ -174,7 +174,7 @@ impl Engine {
         vector: &Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<Asked> {
+    ) -> Res<Asked> {
         let key = rec.key();
         // A request can arrive after the tick's initial listing.
         let asked = self
@@ -198,7 +198,8 @@ impl Engine {
             return self
                 .store
                 .usage_not_checked(key, now, &why)
-                .map(|()| Asked::Same);
+                .map(|()| Asked::Same)
+                .map_err(Into::into);
         }
         // A reading of the last 30 seconds answers it (C9): a Rescan's requests, one per recovery, are one reading.
         // A read that failed, one of no object and one that says neither are all told as unknown.
@@ -209,7 +210,7 @@ impl Engine {
             None => "usage_unknown",
         };
         let answered = self.store.usage_answered(key, asked_at, now, read);
-        answered.map(|row| Asked::Read(row.map(Rec::from_row)))
+        Ok(Asked::Read(answered?.map(Rec::from_row)))
     }
 
     /// `_not_served(row, now, quiet_until, vector, asked)`: why a person's request to read usage cannot be served.
@@ -220,7 +221,7 @@ impl Engine {
         quiet_until: Option<f64>,
         vector: Option<&Vector>,
         asked: &Value,
-    ) -> Py<Option<String>> {
+    ) -> Res<Option<String>> {
         let settings = self.store.try_session().map_err(|error| error.class())?;
         let record = columns(row);
         let stopped = usage_read_stopped(
@@ -261,7 +262,7 @@ impl Engine {
         if before.is_empty() {
             return;
         }
-        let _ = (|| -> Py<()> {
+        let _ = (|| -> Res<()> {
             let now = self.now();
             let standing = self.store.usage_snapshot(now);
             for (name, token) in before {
@@ -307,7 +308,7 @@ impl Engine {
     }
 
     /// `loaded(thread_id)`: the loaded state of one thread, re-read at most every few seconds.
-    pub fn loaded(&mut self, thread_id: &str) -> Py<Value> {
+    pub fn loaded(&mut self, thread_id: &str) -> Res<Value> {
         let now = self.now();
         if let Some((at, value)) = self.loaded_cache.get(thread_id)
             && (0.0..self.options.loaded_check_seconds).contains(&(now - at))
@@ -347,7 +348,7 @@ impl Engine {
         vector: &mut Vector,
         fresh: bool,
         poll: f64,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         vector.set(
             "identity",
             if fresh {
@@ -388,19 +389,22 @@ impl Engine {
     }
 
     /// `valid_interruption(row)`: whether the record is still its conversation's latest failure.
-    pub fn valid_interruption(&self, row: &Row) -> Py<bool> {
+    pub fn valid_interruption(&self, row: &Row) -> Res<bool> {
         let thread = columns(row).thread_id().or_empty();
         let Some(latest) = self.source.latest(thread)? else {
             return Ok(false);
         };
-        self.valid_latest(row, latest).map_err(|err| err.0)
+        self.valid_latest(row, latest).map_err(|err| err.0.into())
     }
 
     pub(crate) fn valid_latest(&self, row: &Row, latest: Map) -> Result<bool, ReadFailed> {
         if latest.is_empty() {
             return Ok(false);
         }
-        if self.compacted_since(row, &latest).map_err(ReadFailed)? {
+        if self
+            .compacted_since(row, &latest)
+            .map_err(|fault| ReadFailed(fault.class()))?
+        {
             // v0.6.16-beta.4: still the one (engine/compaction.rs).
             return Ok(true);
         }
@@ -446,7 +450,7 @@ impl Engine {
     /// None where it may. A history that is behind or being rebuilt does not close a failure it does not show: it waits
     /// as any lag does (A18). One that is current is believed, and a conversation that is archived or gone has no history
     /// to wait for: both end as they always did.
-    pub(crate) fn unsendable(&mut self, row: &Row) -> Py<Option<crate::delivery::Problem>> {
+    pub(crate) fn unsendable(&mut self, row: &Row) -> Res<Option<crate::delivery::Problem>> {
         if self.valid_interruption(row)? {
             return Ok(None);
         }
@@ -467,7 +471,7 @@ impl Engine {
     }
 
     /// The same for a record that falls due: None where it ended here, else whether the history shows its failure.
-    pub(crate) fn shown_still(&mut self, row: &Row) -> Py<Option<bool>> {
+    pub(crate) fn shown_still(&mut self, row: &Row) -> Res<Option<bool>> {
         match self.unsendable(row)? {
             None => Ok(Some(true)),
             Some((_, _, delay)) if delay > 0.0 => Ok(Some(false)),
@@ -513,7 +517,7 @@ impl Engine {
     }
 
     /// `observe_projections()`: look at the history of every thread with something pending.
-    pub fn observe_projections(&mut self) -> Py<()> {
+    pub fn observe_projections(&mut self) -> Res<()> {
         let mut states = UNSENT.to_vec();
         states.extend([
             RecordState::Queued,
@@ -550,7 +554,7 @@ impl Engine {
                 withdrawals.entry(rec.thread()).or_default().push(rec.key());
             }
         }
-        let remember = |id: &str, current: Option<bool>| -> Py<()> {
+        let remember = |id: &str, current: Option<bool>| -> Res<()> {
             if current != Some(true) {
                 for key in withdrawals.get(id).into_iter().flatten() {
                     self.store.update(
@@ -597,7 +601,7 @@ impl Engine {
     }
 
     /// `_offline(row, vector, now)`: just before usage would be read for a due record, True if it waits offline.
-    pub(crate) fn offline_wait(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
+    pub(crate) fn offline_wait(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Res<bool> {
         if !self.offline() {
             return Ok(false);
         }
@@ -627,7 +631,7 @@ impl Engine {
     /// `after_sleep(since, slept)`: this PC has woken (v0.6.11). Returns how many were held. It is told once, by one
     /// engine, and the PC slept for every home: the recoveries of all of them are looked at, and one notice counts them.
     /// `woke` is when it woke: what falls due from there on, the PC awake again, waits for nobody.
-    pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Py<i64> {
+    pub fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<i64> {
         self.woken();
         let Some(threshold) = power::sleep_threshold(&self.policy()) else {
             return Ok(0);

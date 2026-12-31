@@ -28,7 +28,7 @@ pub(crate) fn boolean(found: Py<Value>) -> Py<bool> {
 }
 
 pub(crate) fn integer(found: Py<Value>) -> Py<i64> {
-    car_engine::py::int_of(&found?)
+    car_engine::py::int_of(&found?).map_err(|fault| fault.class())
 }
 
 pub(crate) fn map(found: Py<Value>) -> Py<Map> {

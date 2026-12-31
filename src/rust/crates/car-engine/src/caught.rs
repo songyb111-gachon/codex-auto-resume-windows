@@ -23,6 +23,7 @@ use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
 use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, TurnRow};
 
+use crate::Res;
 use crate::lags::{
     Activity, FailureHistory, FailureSnapshot, MarkerPresence, PassedOver, Progress, Projection,
     Readings, ResetHint, TaskFacts, TurnObservation,
@@ -48,6 +49,11 @@ fn held<T>(call: impl FnOnce() -> Py<T>) -> Py<T> {
     car_scheduler::caught(call)
 }
 
+/// A step of the engine's own whose failure costs that step alone: a panic inside is a fault like any other.
+pub(crate) fn guarded<T>(step: impl FnOnce() -> Res<T>) -> Res<T> {
+    catch(step).unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+}
+
 // One boundary per fallible call. The signatures list only the successful type.
 macro_rules! held_each {
     ($(fn $name:ident($($arg:ident: $ty:ty),* $(,)?) -> $out:ty;)+) => {
@@ -61,8 +67,7 @@ macro_rules! held_each {
 macro_rules! typed_each {
     ($(fn $name:ident($($arg:ident: $ty:ty),* $(,)?) -> $out:ty;)+) => {
         $(fn $name(&self, $($arg: $ty),*) -> Result<$out, Fault> {
-            catch(|| self.0.$name($($arg),*))
-                .unwrap_or_else(|_| Err(Fault::from_class("Exception")))
+            guarded(|| self.0.$name($($arg),*))
         })+
     };
 }

@@ -7,7 +7,6 @@
 //! here runs for it: `sighted`, `traceless` and `watch_resent` return at once for NULL.
 
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_states::{OBSERVING, OUTCOMES};
 use car_policy::classify::failures::{self, USAGE_LIMIT};
 use car_policy::classify::gates::{
@@ -19,7 +18,7 @@ use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, Sch
 use crate::delivery::Outcome;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// How many records the memory of sightings - and of looks that found no trace - holds before it is emptied.
 pub const REMEMBERED: usize = 4096;
@@ -119,7 +118,7 @@ impl Engine {
                 continue;
             }
             self.glimpsed.set(false);
-            if car_scheduler::caught(|| self.resend(&key, now)).is_err() {
+            if crate::caught::guarded(|| self.resend(&key, now)).is_err() {
                 self.log(None, "eligibility_check_failed_no_submission", Value::Null);
             }
             // Any reader on the way may have been the only one to see it queued: by the next watch a person has taken
@@ -131,7 +130,7 @@ impl Engine {
     }
 
     /// `_resend(key, now)`: every condition the module names, in order; the first that fails returns, writing nothing.
-    fn resend(&mut self, key: &str, now: f64) -> Py<()> {
+    fn resend(&mut self, key: &str, now: f64) -> Res<()> {
         let Some(row) = self.store.get(key)? else {
             return Ok(());
         };
@@ -270,7 +269,7 @@ impl Engine {
 
     /// `_after_resend(reserved, outcome)`: what came of a resend's send that was not accepted: an uncertain submission
     /// again, never a wait.
-    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Py<()> {
+    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Res<()> {
         let reason = if outcome == Outcome::NotStarted {
             "queue_process_not_started"
         } else {
@@ -288,7 +287,7 @@ impl Engine {
 
     /// `watch_resent()`: once a tick, paused or not, only for a plug that may ask, at most once a minute: a resent
     /// continuation that ran whose proof Codex's history now holds twice.
-    pub fn watch_resent(&mut self) -> Py<()> {
+    pub fn watch_resent(&mut self) -> Res<()> {
         if self.plug.is_null() {
             return Ok(());
         }
@@ -316,7 +315,7 @@ impl Engine {
             if !was_resent(&row) || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
                 continue;
             }
-            let looked = (|| -> Py<()> {
+            let looked = (|| -> Res<()> {
                 let proof = self.proof(&row);
                 if self
                     .source
@@ -342,7 +341,8 @@ impl Engine {
                         Some(now),
                         None,
                         0,
-                    )
+                    )?;
+                    Ok(())
                 }
             })();
             if looked.is_err() {

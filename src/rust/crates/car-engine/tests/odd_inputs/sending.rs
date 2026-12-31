@@ -1,7 +1,7 @@
 //! A record that falls due: the guards, the relaxations, the waits it may end in, and the routes past the app.
 use crate::records::{changed, ready, whole};
 use crate::world::{NOW, Script, object};
-use crate::{Table, told, value};
+use crate::{Table, classed, told, value};
 use car_engine::Row;
 use car_engine::py::row;
 use car_machine::json::Value::{self, Null};
@@ -500,10 +500,10 @@ fn a_wait_to_be_opened_answers_odd_columns_as_before() {
         );
         let mut engine = script.engine();
         let loaded = odd.whole("loaded", "notLoaded".into()).unwrap_or(Null);
-        let for_open = car_engine::Engine::for_open(&queued);
-        let why = engine.open_reason(&queued, &loaded, NOW);
-        let kept = engine.observe_projections();
-        let rests = engine.for_open_rests(&queued);
+        let for_open = classed(car_engine::Engine::for_open(&queued));
+        let why = classed(engine.open_reason(&queued, &loaded, NOW));
+        let kept = classed(engine.observe_projections());
+        let rests = classed(engine.for_open_rests(&queued));
         (
             script,
             Ok(format!("{for_open:?} {why:?} {kept:?} {rests:?}")),

@@ -1164,8 +1164,13 @@ fn state(engine: &Engine) -> Value {
     ])
 }
 
-fn unit(found: Py<()>) -> Value {
-    result(found.map(|()| Value::Null))
+/// What the engine answered, a fault as its class.
+fn engine_said(found: car_engine::Res<Value>) -> Value {
+    result(found.map_err(|fault| fault.class()))
+}
+
+fn unit(found: car_engine::Res<()>) -> Value {
+    engine_said(found.map(|()| Value::Null))
 }
 
 fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
@@ -1173,7 +1178,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
     match method {
         "tick" => unit(engine.tick()),
         "watch" => unit(engine.watch()),
-        "watch_needed" => result(engine.watch_needed().map(Value::Bool)),
+        "watch_needed" => engine_said(engine.watch_needed().map(Value::Bool)),
         "observe_all" => unit(engine.observe_all()),
         "observe_projections" => unit(engine.observe_projections()),
         "collect" => unit(engine.collect()),
@@ -1187,7 +1192,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "after_sleep" => {
             // The tag's call says no wake: up to now, as its engine looks.
             let now = engine.now();
-            result(
+            engine_said(
                 engine
                     .after_sleep(number(a.optional(0)), number(a.optional(1)), now)
                     .map(Value::from),
@@ -1198,10 +1203,10 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             result(Ok(Value::Object(engine.activity(&threads))))
         }
         // `usage()` (engine/freshness.py), which test_rescan_usage reads through the engine itself.
-        "usage" => result(engine.usage()),
+        "usage" => engine_said(engine.usage()),
         // `waiting_state(row)` (engine/detect.py) and `compaction(row, turn)` (engine/compaction.py),
         // which test_single_rules and test_compaction_core ask of the engine itself.
-        "waiting_state" => result(engine.waiting_state(&row(a.get(0))).map(Value::from)),
+        "waiting_state" => engine_said(engine.waiting_state(&row(a.get(0))).map(Value::from)),
         "compaction" => result(Ok(Value::Bool(
             engine.compaction(&row(a.get(0)), &row(a.get(1))),
         ))),
@@ -1212,7 +1217,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             }))),
         // `_owner(thread, turn)` (engine/detect.py) and `_sighted(key)` (engine/resend.py),
         // which test_plug_points and test_plug_points_2 ask of the engine itself, and `_usage_cache = (at, reading)`.
-        "owner" => result(
+        "owner" => engine_said(
             engine
                 .owner(a.word(0), a.word(1))
                 .map(|found| opt_s(found.as_deref())),
@@ -1230,7 +1235,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             result(Ok(Value::Null))
         }
         // `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
-        "chain_categories" => result(
+        "chain_categories" => engine_said(
             engine
                 .chain_categories(&row(a.get(0)))
                 .map(|found| found.map_or(Value::Null, |kinds| strings(&kinds))),
@@ -1241,19 +1246,21 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "presend_problem" => {
             let claim = a.object(0);
             let forced = a.optional(1).is_some_and(truthy);
-            result(engine.presend_problem(claim, forced).map(|found| {
+            engine_said(engine.presend_problem(claim, forced).map(|found| {
                 found.map_or(Value::Null, |(target, why, delay)| {
                     Value::Array(vec![s(&target), s(&why), whole(delay)])
                 })
             }))
         }
-        "detection_since" => result(engine.detection_since(&row(a.get(0))).map(Value::Float)),
-        "not_taken_up" => result(engine.not_taken_up(&row(a.get(0))).map(|found| {
+        "detection_since" => engine_said(engine.detection_since(&row(a.get(0))).map(Value::Float)),
+        "not_taken_up" => engine_said(engine.not_taken_up(&row(a.get(0))).map(|found| {
             found.map_or(Value::Null, |(reason, kind)| {
                 Value::Array(vec![s(&reason), kind])
             })
         })),
-        "valid_interruption" => result(engine.valid_interruption(&row(a.get(0))).map(Value::Bool)),
+        "valid_interruption" => {
+            engine_said(engine.valid_interruption(&row(a.get(0))).map(Value::Bool))
+        }
         "proof" => result(Ok(s(&engine.proof(&row(a.get(0)))))),
         "persons_turns" => {
             let turns = a.rows(1);
@@ -1268,12 +1275,12 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "fresh_throughout" => result(Ok(Value::Bool(
             engine.fresh_throughout(a.word(0), number(a.optional(1))),
         ))),
-        "tier" => result(engine.tier(a.word(0))),
-        "allowed" => result(engine.allowed(&row(a.get(0))).map(Value::Bool)),
+        "tier" => engine_said(engine.tier(a.word(0))),
+        "allowed" => engine_said(engine.allowed(&row(a.get(0))).map(Value::Bool)),
         "observing" => result(Ok(Value::Bool(engine.observing(&row(a.get(0)))))),
-        "quiet_until" => result(engine.quiet_until(number(a.optional(0))).map(opt_f)),
+        "quiet_until" => engine_said(engine.quiet_until(number(a.optional(0))).map(opt_f)),
         // seat proxy5h: what holds P8's errand beyond the store's guard (engineproxy `errand_held`)
-        "errand_held" => result(engine.errand_held().map(Value::Bool)),
+        "errand_held" => engine_said(engine.errand_held().map(Value::Bool)),
         "delay_for" => result(Ok(engine.delay_for(
             a.optional(0)
                 .and_then(|value| car_engine::py::int_of(value).ok())
@@ -1284,7 +1291,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             let (a, b) = engine.caps(a.optional(0).and_then(text));
             result(Ok(Value::Array(vec![whole(a), whole(b)])))
         }
-        "record_problem" => result(
+        "record_problem" => engine_said(
             engine
                 .record_problem_own(&row(a.get(0)), a.get(1))
                 .map(record_problem_value),

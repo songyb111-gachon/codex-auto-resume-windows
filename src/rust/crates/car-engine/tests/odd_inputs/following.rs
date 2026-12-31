@@ -1,7 +1,7 @@
 //! What became of a turn that was sent, and what is said of every move.
 use crate::records::{changed, whole};
 use crate::world::{NOW, Script, object};
-use crate::{Table, told};
+use crate::{Table, classed, told};
 use car_engine::py::row;
 use car_machine::json::Value::{self, Null};
 use std::collections::BTreeMap;
@@ -99,7 +99,14 @@ fn a_move_answers_odd_columns_as_before() {
                 ("turn_completed", None),
             ] {
                 let extra = car_engine::Row::new();
-                answers.push(engine.transition(&before, state, reason, Some(5.0), None, extra));
+                answers.push(classed(engine.transition(
+                    &before,
+                    state,
+                    reason,
+                    Some(5.0),
+                    None,
+                    extra,
+                )));
             }
             let detail = |state: Value| row(vec![("state", state)]);
             engine.announce("interruption", &before, detail(Null));

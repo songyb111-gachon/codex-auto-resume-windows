@@ -7,7 +7,7 @@ use crate::RecordState;
 use car_machine::domain::record::Timestamp;
 use car_machine::domain::states::{BOOT_MARGIN, ended_by_boot, still_followed};
 use car_machine::json::Value;
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::plug::ReadFailed;
 
@@ -16,7 +16,7 @@ use crate::lags::available;
 use crate::py::{self, WRONG_KIND, field, get, text, truthy};
 use crate::rec::{columns, state_of};
 use crate::seam::TurnObservation;
-use crate::{Engine, Rec, Row};
+use crate::{Engine, Rec, Res, Row};
 
 /// A Windows start this many seconds after the turn was seen starting ended it.
 pub const CUT_OFF_BOOT_MARGIN: f64 = BOOT_MARGIN;
@@ -31,7 +31,7 @@ impl Engine {
     ) -> Result<(Option<String>, bool), ReadFailed> {
         let candidates: Vec<Row> = self
             .claimed(thread_id)
-            .map_err(ReadFailed)?
+            .map_err(|fault| ReadFailed(fault.class()))?
             .into_iter()
             .filter(|row| columns(row).recovery_turn_id().absent())
             .collect();
@@ -102,7 +102,7 @@ impl Engine {
         turn: &str,
         owner: Option<&str>,
         progress: Option<bool>,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         let Some(parent) = self
             .local_parent(thread, turn, owner)
             .map_err(|err| err.0)?
@@ -164,7 +164,7 @@ impl Engine {
 
     // ----------------------------------------------------------- the outcome
     /// `observe(row)`: follow our own recovery turn to its end, reading that turn only.
-    pub fn observe(&mut self, row: &Row) -> Py<()> {
+    pub fn observe(&mut self, row: &Row) -> Res<()> {
         let now = self.now();
         let proof = self.proof(row);
         let record = columns(row);
@@ -336,7 +336,7 @@ impl Engine {
     }
 
     /// `_cut_off(row, seen)`: whether a recovery turn whose row still says inProgress can no longer finish.
-    fn cut_off(&self, row: &Row, seen: &TurnObservation) -> Py<bool> {
+    fn cut_off(&self, row: &Row, seen: &TurnObservation) -> Res<bool> {
         if seen.followed() {
             return Ok(true);
         }
@@ -347,17 +347,17 @@ impl Engine {
             return Ok(false);
         };
         let booted = status.map_or(Value::Null, |status| get(&status, "booted_at").clone());
-        ended_by_boot(get(row, "turn_started_at"), &booted)
+        Ok(ended_by_boot(get(row, "turn_started_at"), &booted)?)
     }
 
     /// `observe_all()`: every record following its recovery turn, each one's failure its own.
-    pub fn observe_all(&mut self) -> Py<()> {
+    pub fn observe_all(&mut self) -> Res<()> {
         let mut rows = self.records_of(&[RecordState::TurnCompleted, RecordState::TurnStarted])?;
         self.source
             .recorded_turns(&mut rows.iter().map(|rec| rec.row()));
         self.in_turn(&mut rows, |rec| rec.thread());
         for rec in rows {
-            if car_scheduler::caught(|| self.observe(rec.row())).is_err() {
+            if crate::caught::guarded(|| self.observe(rec.row())).is_err() {
                 self.log(Some(rec.thread()), "outcome_check_unavailable", Value::Null);
             }
         }
@@ -368,7 +368,7 @@ impl Engine {
     /// A reset later than the record's own that a reading of an exhausted limit names, to be written into the record as
     /// it is read (standard A12, FLOW-6). Where one exhausted window names no reset the reading as a whole names none, but
     /// nothing comes back before the latest that another does, even when this is the first known reset.
-    pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Py<Row> {
+    pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Res<Row> {
         // A reset is written as it was read, so each is compared and kept whole. Null, zero and "" name none.
         let known = get(row, "reset_at");
         if available(field(limits, "available")?) != Some(false)
@@ -414,7 +414,7 @@ impl Engine {
     ///   interval, up to a week (`usage_never_available_seconds`).
     /// - With a reset known: the time since that reset, up to a day (`usage_after_reset_seconds`). The reset is the
     ///   newest Codex has reported ([`later_reset`](Engine::later_reset)), whether or not the readings after it name one.
-    pub(crate) fn usage_wait(&mut self, row: &Row, limits: &Value, now: f64) -> Py<()> {
+    pub(crate) fn usage_wait(&mut self, row: &Row, limits: &Value, now: f64) -> Res<()> {
         let unavailable = available(field(limits, "available")?) == Some(false);
         let probe_reset = field(limits, "reset_at")?;
         let later = self.later_reset(row, limits)?;

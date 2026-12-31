@@ -21,6 +21,11 @@ fn py<T>(found: Py<T>) -> Res<T> {
     found.map_err(raised)
 }
 
+/// What the engine answered. The loop's words name a fault by its class alone.
+fn answered<T>(found: car_engine::Res<T>) -> Res<T> {
+    found.map_err(|fault| raised(fault.class()))
+}
+
 /// The engine of one Codex home, driven by the loop.
 pub struct Driven(pub Engine);
 
@@ -47,7 +52,7 @@ impl crate::waking::Sleeper for Driven {
         self.0.wake_pending = Box::new(move || pending());
     }
     fn after_sleep(&mut self, since: f64, slept: f64, woke: f64) -> Res<()> {
-        py(self.0.after_sleep(since, slept, woke)).map(|_| ())
+        answered(self.0.after_sleep(since, slept, woke)).map(|_| ())
     }
     fn woken(&mut self) {
         self.0.woken();
@@ -70,7 +75,7 @@ impl TickEngine for Driven {
         self.0.exchange_refunds(held);
     }
     fn tick(&mut self) -> Res<()> {
-        py(self.0.tick())
+        answered(self.0.tick())
     }
     fn handover(&mut self, row: Option<&Map>, until: std::time::Instant) -> bool {
         match row {
@@ -79,10 +84,10 @@ impl TickEngine for Driven {
         }
     }
     fn watch_needed(&mut self) -> Res<bool> {
-        py(self.0.watch_needed())
+        answered(self.0.watch_needed())
     }
     fn watch(&mut self) -> Res<()> {
-        py(self.0.between_polls().map_err(|error| error.class()))
+        answered(self.0.between_polls())
     }
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>> {
         Ok(self

@@ -473,7 +473,7 @@ fn conversations(
         engine.apply_policy(values, Some(held.clone()));
         let since = engine
             .detection_since(&stored)
-            .map_err(|class| Raised::new(class, ""))?;
+            .map_err(|fault| Raised::new(fault.class(), ""))?;
         let read = match source.passed_over(
             &Value::Float(since),
             &Value::Float(now - (HOURS * 3600) as f64),
@@ -510,7 +510,7 @@ fn conversations(
                 }
                 if let Some((why, _)) = engine
                     .not_taken_up(fields)
-                    .map_err(|class| Raised::new(class, ""))?
+                    .map_err(|fault| Raised::new(fault.class(), ""))?
                 {
                     remaining.push(why.as_str().to_owned());
                 }

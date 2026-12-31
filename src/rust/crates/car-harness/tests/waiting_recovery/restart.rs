@@ -209,7 +209,7 @@ fn no_supersession_from_a_missing_ordinal() {
         record.insert("purpose".into(), Value::from(purpose.as_str()));
         assert_eq!(
             d.world.engine.record_problem_own(&record, &app),
-            Err("SourceError")
+            Err("SourceError".into())
         );
     }
 }
