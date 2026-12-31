@@ -174,14 +174,17 @@ impl Plug for AdvancedPlug {
     }
 
     fn text(&self, record: &Value, text: &Str) -> Hook<Str> {
-        failed(
-            self.runtime()
-                .enter(|runtime| runtime.text_for(record, text)),
-        )
+        match RecordRef::from_value(record) {
+            Some(row) => self.text_question(TextQuestion::new(row, text)),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn sender(&self, record: &Value) -> Hook<Box<dyn Channel>> {
-        failed(self.runtime().enter(|runtime| runtime.sender_for(record)))
+        match RecordRef::from_value(record) {
+            Some(row) => self.sender_question(row.into()),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn outcome(&self, record: &Value, outcome: &str) -> Hook<Alternative> {
@@ -255,11 +258,17 @@ impl Plug for AdvancedPlug {
     }
 
     fn delivery(&self, record: &Value) -> Hook<Alternative> {
-        Ok(decided(self.ask(Point::Delivery, &[record])?))
+        match RecordRef::from_value(record) {
+            Some(row) => Ok(self.delivery_question(row.into())?.map(Into::into)),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
-        failed(self.runtime().enter(|runtime| runtime.unloaded_for(record)))
+        match RecordRef::from_value(record) {
+            Some(row) => Ok(self.unloaded_question(row.into())?.map(Into::into)),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn admission(&self, failure: &Value) -> Hook<Alternative> {
@@ -288,7 +297,10 @@ impl Plug for AdvancedPlug {
     fn verify(&self, record: &Value) -> Hook<Alternative> {
         // P23 (v0.6.27 beta, seat GF2): core asks it only while this plug wants it (goal_continuation on or watched).
         // The record carries core's clock as `now`; the window, the goal's digest and the engine are the code's to judge.
-        Ok(decided(self.ask(Point::Verify, &[record])?))
+        match VerifyQuestion::from_told(record) {
+            Some(q) => Ok(self.verify_question(q)?.map(Into::into)),
+            None => Ok(Answer::Defer),
+        }
     }
 
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {

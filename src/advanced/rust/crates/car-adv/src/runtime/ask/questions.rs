@@ -25,65 +25,36 @@ impl Runtime {
         self.decision(Point::Admission, &[q.record.as_value()])
     }
 
-    pub(crate) fn unloaded_for(&self, record: &Value) -> HookResult<Answer<Unloaded>> {
-        Ok(match self.ask(Point::Unloaded, &[record])? {
-            Said::Route(route) => Answer::Is(Unloaded::Route(route)),
-            said => match said.text().and_then(Alternative::parse) {
-                Some(word) => Answer::Is(Unloaded::Queued(word)),
-                None => Answer::Defer,
-            },
-        })
-    }
-
     pub(crate) fn unloaded_question(
         &self,
         q: UnloadedQuestion<'_>,
     ) -> HookResult<Answer<answers::Unloaded>> {
-        Ok(self
-            .unloaded_for(q.record.as_value())?
-            .checked(|answer| answer.try_into().ok()))
+        self.asked(&q)
     }
 
     pub(crate) fn verify_question(
         &self,
         q: VerifyQuestion<'_>,
     ) -> HookResult<Answer<VerifyDecision>> {
-        self.decision(Point::Verify, &[&q.with_clock()])
+        self.asked(&q)
     }
 
     pub(crate) fn delivery_question(
         &self,
         q: DeliveryQuestion<'_>,
     ) -> HookResult<Answer<DeliveryDecision>> {
-        self.decision(Point::Delivery, &[q.record.as_value()])
-    }
-
-    pub(crate) fn text_for(&self, record: &Value, text: &Str) -> HookResult<Answer<Str>> {
-        Ok(
-            match self.ask(Point::Text, &[record, &Value::Str(text.clone())])? {
-                Said::Word(word) => Answer::Is(word.as_str().into()),
-                Said::Value(value) => value.into_text().map_or(Answer::Defer, Answer::Is),
-                _ => Answer::Defer,
-            },
-        )
-    }
-
-    pub(crate) fn sender_for(&self, record: &Value) -> HookResult<Answer<Box<dyn Channel>>> {
-        Ok(match self.ask(Point::Sender, &[record])? {
-            Said::Channel(channel) => Answer::Is(channel),
-            _ => Answer::Defer,
-        })
+        self.asked(&q)
     }
 
     pub(crate) fn sender_question(
         &self,
         q: SenderQuestion<'_>,
     ) -> HookResult<Answer<Box<dyn Channel>>> {
-        self.sender_for(q.record.as_value())
+        self.asked(&q)
     }
 
     pub(crate) fn text_question(&self, q: TextQuestion<'_>) -> HookResult<Answer<Str>> {
-        self.text_for(q.record.as_value(), q.text)
+        self.asked(&q)
     }
 
     pub(crate) fn schedule_question(

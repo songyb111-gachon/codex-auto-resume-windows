@@ -1,10 +1,13 @@
 //! One question put to a capability and what it may answer, each in the types of its own point. The loop that asks
 //! (`Runtime::asked`) is the same for all of them; what differs from point to point is said here.
 
-use car_machine::json::Value;
+use car_machine::json::{Str, Value};
+use car_policy::classify::continuation::validate_custom;
+use car_policy::plug::answers::Unloaded;
 use car_policy::plug::{
-    Alternative, Answer, Channel, GateDecision, GateQuestion, OutcomeDecision, OutcomeQuestion,
-    Point, ScheduleDecision, ScheduleQuestion,
+    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, GateDecision, GateQuestion,
+    OutcomeDecision, OutcomeQuestion, Point, ScheduleDecision, ScheduleQuestion, SenderQuestion,
+    TextQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion,
 };
 
 use super::Runtime;
@@ -47,7 +50,34 @@ macro_rules! words {
         }
     )+};
 }
-words!(GateDecision, OutcomeDecision, ScheduleDecision);
+words!(
+    GateDecision,
+    OutcomeDecision,
+    ScheduleDecision,
+    DeliveryDecision,
+    VerifyDecision,
+);
+
+impl Answered for Str {
+    fn text(&self) -> Option<&str> {
+        self.as_str()
+    }
+}
+
+impl Answered for Box<dyn Channel> {
+    fn channel(&self) -> Option<&dyn Channel> {
+        Some(&**self)
+    }
+}
+
+impl Answered for Unloaded {
+    fn text(&self) -> Option<&str> {
+        match self {
+            Unloaded::Queued(word) => Some(Alternative::from(*word).as_str()),
+            Unloaded::Route(_) => None,
+        }
+    }
+}
 
 /// The two parts of a [`Taken`] as the state's one write takes them.
 pub(crate) struct TakenParts {
@@ -179,5 +209,86 @@ impl Question for ScheduleQuestion<'_> {
     }
     fn not_taken(&self, code: &mut dyn Code) -> Told {
         code.not_taken(self.record)
+    }
+}
+
+impl Question for TextQuestion<'_> {
+    type Answer = Str;
+
+    fn point(&self) -> Point {
+        Point::Text
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<Str> {
+        code.text(*self)
+    }
+    fn takes(&self, said: &Str) -> bool {
+        validate_custom(&Value::Str(said.clone())).is_ok()
+    }
+}
+
+impl Question for SenderQuestion<'_> {
+    type Answer = Box<dyn Channel>;
+
+    fn point(&self) -> Point {
+        Point::Sender
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<Box<dyn Channel>> {
+        code.sender(*self)
+    }
+}
+
+impl Question for DeliveryQuestion<'_> {
+    type Answer = DeliveryDecision;
+
+    fn point(&self) -> Point {
+        Point::Delivery
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<DeliveryDecision> {
+        code.delivery(*self)
+    }
+}
+
+impl Question for UnloadedQuestion<'_> {
+    type Answer = Unloaded;
+
+    fn point(&self) -> Point {
+        Point::Unloaded
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<Unloaded> {
+        code.unloaded(*self)
+    }
+    fn allowed(&self, runtime: &Runtime, said: &Unloaded) -> bool {
+        let queued = match said {
+            Unloaded::Queued(word) => Some(*word),
+            Unloaded::Route(_) => None,
+        };
+        runtime.route_allowed(self.subject(), queued)
+    }
+}
+
+/// A take-back, never a send: no ceiling and no claim.
+impl Question for VerifyQuestion<'_> {
+    type Answer = VerifyDecision;
+
+    fn point(&self) -> Point {
+        Point::Verify
+    }
+    fn subject(&self) -> &Value {
+        self.record.as_value()
+    }
+    fn put(&self, code: &mut dyn Code) -> Reply<VerifyDecision> {
+        code.verify(*self)
     }
 }

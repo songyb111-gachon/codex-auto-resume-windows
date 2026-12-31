@@ -23,6 +23,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Said, Spoke};
 use car_adv::engine::usage::TurnSeen;
 use car_adv::engine::usagestop::UsageStop;
@@ -187,7 +188,7 @@ pub fn code_call(
     let raised = |raised: car_adv::capabilities::Raised| Fault::class(&raised.class);
     match method {
         // Integration 15 part 2: codex_chat's P5 sender too (test_advanced_chat RecoveryTests)
-        "sender" => Some(code.sender(&first).map_err(raised)),
+        "sender" => Some(Asked(code).sender(&first).map_err(raised)),
         _ if chat => None,
         "watched_due" => Some(match code.watched_due(view) {
             Some(found) => found.map_err(raised),

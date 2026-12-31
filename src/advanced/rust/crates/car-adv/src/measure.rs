@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_machine::domain::ids::is_uuid;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::FaultKind;
 use car_machine::pytext::py_str;
@@ -1222,7 +1223,7 @@ fn watch_try(
     interruption: &str,
     sent_at: f64,
 ) -> Res<Watched> {
-    use crate::capabilities::Said;
+    use car_policy::plug::{Answer, VerifyQuestion};
     let key = crate::engine::goaltry::key_of(interruption);
     let deadline = ctx.world.monotonic() + crate::try_result::WINDOW_SECONDS + 60.0;
     loop {
@@ -1239,7 +1240,9 @@ fn watch_try(
             "queued",
             vec![("now", Value::Float(now))],
         );
-        if matches!(code.verify(&queued), Ok(Said::Word(_))) {
+        if let Some(q) = VerifyQuestion::from_told(&queued)
+            && matches!(code.verify(q), Ok(Answer::Is(_)))
+        {
             let why = held
                 .tries
                 .entry(&key, now)
@@ -1257,24 +1260,20 @@ fn watch_try(
 
 /// The plug m2b-try hands car-engine's dispatch (A1: the try's send is handed on by `Engine::dispatch_measurement`, as
 /// every send is by a dispatch entry): the Goal capability alone, asked at P5 as the advanced runtime asks an armed one -
-/// the channel it names, DEFER for anything else it answers, and a failure for a hook that raised (core's guard then
-/// answers DEFER, as the probe's own `let Ok(Said::Channel(..))` did before seat a1b17).
+/// the channel it names or DEFER, and a failure for a hook that raised (core's guard then answers DEFER).
 struct TriedPlug(Arc<Mutex<crate::engine::goal::GoalContinuation>>);
 
 impl car_policy::plug::Plug for TriedPlug {
-    fn sender(&self, record: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
-        use crate::capabilities::{Code, Said};
-        use car_policy::plug::{Answer, HookFailed};
-        match self
-            .0
+    fn sender_question(
+        &self,
+        q: car_policy::plug::SenderQuestion<'_>,
+    ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+        use crate::capabilities::Code;
+        self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .sender(record)
-        {
-            Ok(Said::Channel(channel)) => Ok(Answer::Is(channel)),
-            Ok(_) => Ok(Answer::Defer),
-            Err(_) => Err(HookFailed),
-        }
+            .sender(q)
+            .map_err(|_| car_policy::plug::HookFailed)
     }
 }
 
@@ -1324,6 +1323,11 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         )));
         let plug = car_policy::plug::Guarded::new(Box::new(TriedPlug(Arc::clone(&goal))));
         let code = || goal.lock().unwrap_or_else(PoisonError::into_inner);
+        let tell = |record: &Value, state: &str| {
+            if let Some(record) = RecordRef::from_value(record) {
+                let _ = code().moved(car_policy::plug::Movement::new(record, state));
+            }
+        };
         let entry_key = key_of(&interruption);
         let waiting = try_record(ctx, &interruption, "waiting", vec![]);
         let probe = ctx.probe_thread.clone();
@@ -1384,7 +1388,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         let queued = try_record(ctx, &interruption, "queued", vec![]);
         match watched {
             Watched::Taken(_) => {
-                let _ = code().moved(&queued, "turn_started");
+                tell(&queued, "turn_started");
             }
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
@@ -1405,14 +1409,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                             text(car_machine::vocab_beta::CHANNEL_NOT_TAKEN),
                         )],
                     );
-                    let _ = code().moved(&released, "waiting");
+                    tell(&released, "waiting");
                     ordinary = Some(looks::ordinary_continuation(ctx, session)?);
                 } else {
-                    let _ = code().moved(&queued, "submission_unknown");
+                    tell(&queued, "submission_unknown");
                 }
             }
             Watched::Undecided => {
-                let _ = code().moved(&queued, "submission_unknown");
+                tell(&queued, "submission_unknown");
             }
         }
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);

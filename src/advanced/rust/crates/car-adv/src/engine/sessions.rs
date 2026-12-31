@@ -3,9 +3,10 @@
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::answers::{QueuedRoute, Unloaded};
+use car_policy::plug::{Answer, UnloadedQuestion};
 
-use crate::capabilities::{Code, Said, Spoke};
+use crate::capabilities::{Code, Reply, Said, Spoke};
 
 pub const CAPABILITY: &str = "other_sessions";
 /// `KINDS`: both other kinds of conversation (a frozenset; said in this order).
@@ -31,17 +32,15 @@ impl Code for OtherSessions {
 
     /// P16: TO_SESSION for a conversation another Codex session holds; DEFER for everything else - the watch of an
     /// item queued for opening (`queued_since`) among them.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
-        let Value::Object(map) = record else {
-            return Ok(Said::Defer);
-        };
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let map = q.record.to_row();
         let holder = map.get("holder").cloned().unwrap_or(Value::Null);
         if !car_machine::pyval::eq(&holder, &Value::Str(SESSION.into()))
             || map.contains_key("queued_since")
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::ToSession))
+        Ok(Answer::Is(Unloaded::Queued(QueuedRoute::ToSession)))
     }
 }
 

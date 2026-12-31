@@ -2,6 +2,7 @@
 //! and every point for a script that asks with anything.
 
 use car_machine::json::{NULL, Value};
+use car_policy::plug::answers::QueuedRoute;
 use car_policy::plug::{Alternative, Answer, Channel, Point, alternatives};
 
 use super::question::{Answered, Question, TakenParts};
@@ -22,17 +23,11 @@ pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke 
 pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke {
     let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
     match point {
-        Point::Text => code.text(arg(0), arg(1)),
-        Point::Sender => code.sender(arg(0)),
-        Point::Delivery => code.delivery(arg(0)),
-        Point::Unloaded => code.unloaded(arg(0)),
         Point::Admission => code.admission(arg(0)),
         Point::StartRoute => code.start_route(arg(0)),
         Point::Supervision => code.supervise(arg(0)),
         Point::Notice => code.notice(arg(0)),
         Point::Power => code.power(arg(0)),
-        // P23 (v0.6.27 beta): a take-back, never a send - `sending(Verify)` is None, so no ceiling and no claim.
-        Point::Verify => code.verify(arg(0)),
         _ => Err(Raised::missing()),
     }
 }
@@ -121,7 +116,13 @@ impl Question for Listed<'_> {
     }
 
     fn allowed(&self, runtime: &Runtime, said: &Said) -> bool {
-        self.point != Point::Unloaded || runtime.route_allowed(self.subject(), said)
+        let queued = match said {
+            Said::Route(_) => None,
+            Said::Word(Alternative::QueueForOpen) => Some(QueuedRoute::QueueForOpen),
+            Said::Word(Alternative::ToSession) => Some(QueuedRoute::ToSession),
+            _ => return true,
+        };
+        self.point != Point::Unloaded || runtime.route_allowed(self.subject(), queued)
     }
 
     fn again(&self, runtime: &Runtime, states: &States) -> HookResult<Option<Answer<Said>>> {

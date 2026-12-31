@@ -392,8 +392,8 @@ impl Runtime {
             return Ok(None);
         }
         // `if not code.images_of(record.as_value())`: inside the reference's try, so a raise - or no code - is None.
-        match self.call_own(definition, |code| code.images_of(record.as_value())) {
-            Ok(Some(Ok(images))) if images.truthy() => {}
+        match self.call_own(definition, |code| code.pictured(record)) {
+            Ok(Some(Ok(true))) => {}
             _ => return Ok(None),
         }
         Ok(self.call(definition, |code| q.put(code)).ok())

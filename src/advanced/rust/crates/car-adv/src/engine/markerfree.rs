@@ -17,9 +17,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still};
+use car_policy::plug::answers::QueuedRoute;
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still,
+};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Carried, Code, Raised, Reply};
 use crate::codex::headless::Opener;
 use crate::codex::session::{self, SessionError};
 use crate::state::scoped::Scoped;
@@ -266,24 +269,26 @@ pub fn send_in(
 }
 
 /// True where `measurement` passed on the Codex in force, else why not as the statement's warning words say it.
-pub fn measured_or_why(scoped: Option<&Scoped<'_>>, measurement: Measurement) -> Value {
-    if let Some(scoped) = scoped {
-        let name = word(measurement.as_str());
-        if scoped.passed(&name) {
-            return Value::Bool(true);
-        }
-        if scoped.failed(&name) {
-            return word(ArmingWarning::MeasurementFailed.as_str());
-        }
+fn measured_or_why(scoped: &Scoped<'_>, measurement: Measurement) -> Result<(), ArmingWarning> {
+    let name = word(measurement.as_str());
+    if scoped.passed(&name) {
+        Ok(())
+    } else if scoped.failed(&name) {
+        Err(ArmingWarning::MeasurementFailed)
+    } else {
+        Err(ArmingWarning::Unmeasured)
     }
-    word(ArmingWarning::Unmeasured.as_str())
 }
 
 /// `pools()` of a channel bound to `binding`: True where MQP passed, else the warning word.
 pub fn pools_of(binding: Option<&Binding>) -> Value {
-    binding
-        .and_then(|binding| binding.with(|scoped| measured_or_why(Some(scoped), Measurement::Mqp)))
-        .unwrap_or_else(|| word(ArmingWarning::Unmeasured.as_str()))
+    let pools = binding
+        .and_then(|binding| binding.with(|scoped| measured_or_why(scoped, Measurement::Mqp)))
+        .unwrap_or(Err(ArmingWarning::Unmeasured));
+    match pools {
+        Ok(()) => Value::Bool(true),
+        Err(why) => word(why.as_str()),
+    }
 }
 
 /// A second hold of the same binding (for a channel, which outlives the hook).
@@ -328,38 +333,38 @@ impl MarkerFreeContinuation {
     }
 }
 
-/// `carries(word)`: True for QUEUE_FOR_OPEN where MQO passed on the Codex in force; otherwise why not.
-pub fn carries_of(binding: Option<&Binding>, said: &Value) -> Value {
-    let queued = matches!(said, Value::Str(text) if text.as_str() == Some(Alternative::QueueForOpen.as_str()));
-    if queued && let Some(binding) = binding {
-        return binding
-            .with(|scoped| measured_or_why(Some(scoped), Measurement::Mqo))
-            .unwrap_or_else(|| word(ArmingWarning::Unmeasured.as_str()));
-    }
-    word(ArmingWarning::Unmeasured.as_str())
-}
-
 impl Code for MarkerFreeContinuation {
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
         self.binding = Some(binding);
         Some(Ok(()))
     }
 
-    fn carries(&mut self, said: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(carries_of(self.binding.as_ref(), said)))
+    /// Together with QUEUE_FOR_OPEN where MQO passed on the Codex in force; otherwise why not.
+    fn carries(&mut self, earlier: QueuedRoute) -> Option<Result<Carried, Raised>> {
+        let measured = match (&self.binding, earlier) {
+            (Some(binding), QueuedRoute::QueueForOpen) => {
+                binding.with(|scoped| measured_or_why(scoped, Measurement::Mqo))
+            }
+            _ => None,
+        };
+        Some(Ok(match measured {
+            Some(Ok(())) => Carried::Together,
+            Some(Err(why)) => Carried::Apart(Some(why)),
+            None => Carried::Apart(Some(ArmingWarning::Unmeasured)),
+        }))
     }
 
     /// P5: this object is the channel.
-    fn sender(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Channel(Box::new(MarkerFreeChannel {
+    fn sender(&mut self, _q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        Ok(Answer::Is(Box::new(MarkerFreeChannel {
             binding: rebound(self.binding.as_ref()),
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker; core derives the client id and proves delivery by it.
-    fn delivery(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Word(Alternative::ClientId))
+    fn delivery(&mut self, _q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        Ok(Answer::Is(DeliveryDecision::ClientId))
     }
 }
 

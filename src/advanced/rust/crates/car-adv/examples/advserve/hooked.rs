@@ -467,7 +467,7 @@ impl AnyCode for Hooked {
         self.own("taken", |code| Asked(code).taken(point, answer, arguments))
     }
     fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
-        self.own("carries", |code| code.carries(word))
+        self.own("carries", |code| Asked(code).carries(word))
     }
     fn not_taken(&mut self, record: &Value) -> Option<Result<(), Raised>> {
         self.own("not_taken", |code| Asked(code).not_taken(record))
@@ -479,7 +479,7 @@ impl AnyCode for Hooked {
         self.own("watched_due", |code| code.watched_due(view))
     }
     fn words_sent(&mut self, record: &Value) -> Option<Result<(), Raised>> {
-        self.own("words_sent", |code| code.words_sent(record))
+        self.own("words_sent", |code| Asked(code).words_sent(record))
     }
     fn acted_when_told(&mut self, told: Box<dyn FnOnce() + Send>) -> Option<Result<(), Raised>> {
         self.own("acted_when_told", |code| code.acted_when_told(told))
@@ -488,7 +488,7 @@ impl AnyCode for Hooked {
         self.own("tend", |code| code.tend(view))
     }
     fn images_of(&mut self, record: &Value) -> Option<Spoke> {
-        self.own("images_of", |code| code.images_of(record))
+        self.own("images_of", |code| Asked(code).images_of(record))
     }
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         self.inner.as_any()

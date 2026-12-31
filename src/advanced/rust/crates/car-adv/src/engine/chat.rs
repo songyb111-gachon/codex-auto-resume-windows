@@ -8,11 +8,13 @@
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still, View,
+};
 
 use super::emptyreply::{enabled, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::{ArmingWarning, ChatState, ContinuationKind};
@@ -254,21 +256,23 @@ impl Code for CodexChat {
     }
 
     /// P5: the channel, for a message of its own alone.
-    fn sender(&mut self, record: &Value) -> Spoke {
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        let record = q.record.as_value();
         if !ours(record) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Channel(Box::new(ChatChannel {
+        Ok(Answer::Is(Box::new(ChatChannel {
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker for a message of its own.
-    fn delivery(&mut self, record: &Value) -> Spoke {
+    fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        let record = q.record.as_value();
         Ok(if ours(record) {
-            Said::Word(Alternative::ClientId)
+            Answer::Is(DeliveryDecision::ClientId)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 }

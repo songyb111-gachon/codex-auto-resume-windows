@@ -1021,7 +1021,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return code
+                    return Asked(&mut **code)
                         .delivery(&record)
                         .map(ops_proxy4a::said)
                         .map_err(|raised| Fault::class(&raised.class));
@@ -1033,7 +1033,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return code
+                    return Asked(&mut **code)
                         .unloaded(&record)
                         .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));

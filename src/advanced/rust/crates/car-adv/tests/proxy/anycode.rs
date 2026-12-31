@@ -9,13 +9,16 @@ use std::rc::Rc;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, NULL, Str, Value};
 use car_policy::classify::gates::Vector;
+use car_policy::plug::answers::{QueuedRoute, Unloaded};
 use car_policy::plug::{
-    Alternative, Answer, GateDecision, GateQuestion, OutcomeDecision, OutcomeQuestion, Point,
-    ScheduleDecision, ScheduleQuestion, View,
+    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, GateDecision, GateQuestion,
+    Movement, OutcomeDecision, OutcomeQuestion, Point, ScheduleDecision, ScheduleQuestion,
+    SenderQuestion, TextQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion, View,
 };
 
-use super::{Binding, Code, Raised, Reply, Said, Spoke, Taken, Told};
+use super::{Binding, Carried, Code, Raised, Reply, Said, Spoke, Taken, Told};
 use crate::runtime::HookResult;
+use crate::vocabulary::ArmingWarning;
 
 /// A script's code: the hooks as the reference names them. One it does not write raises, as a missing attribute does;
 /// an optional one it does not write is none.
@@ -155,11 +158,16 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             .gate(&q.name.into(), q.record.as_value(), &q.gate_values())
             .map(decision)
     }
-    fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.0.text(record, text)
+    fn text(&mut self, q: TextQuestion<'_>) -> Reply<Str> {
+        let words = Value::Str(q.text.clone());
+        let said = self.0.text(q.record.as_value(), &words)?;
+        Ok(text(said.to_value().as_ref()).map_or(Answer::Defer, Answer::Is))
     }
-    fn sender(&mut self, record: &Value) -> Spoke {
-        self.0.sender(record)
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        Ok(match self.0.sender(q.record.as_value())? {
+            Said::Channel(channel) => Answer::Is(channel),
+            _ => Answer::Defer,
+        })
     }
     fn outcome(&mut self, q: OutcomeQuestion<'_>) -> Reply<OutcomeDecision> {
         self.0
@@ -183,11 +191,14 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn supervise(&mut self, facts: &Value) -> Spoke {
         self.0.supervise(facts)
     }
-    fn delivery(&mut self, record: &Value) -> Spoke {
-        self.0.delivery(record)
+    fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        self.0.delivery(q.record.as_value()).map(decision)
     }
-    fn unloaded(&mut self, record: &Value) -> Spoke {
-        self.0.unloaded(record)
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        Ok(match self.0.unloaded(q.record.as_value())? {
+            Said::Route(route) => Answer::Is(Unloaded::Route(route)),
+            said => decision(said).map(Unloaded::Queued),
+        })
     }
     fn admission(&mut self, failure: &Value) -> Spoke {
         self.0.admission(failure)
@@ -207,8 +218,8 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn resident(&mut self, view: &dyn View) -> Spoke {
         self.0.resident(view)
     }
-    fn verify(&mut self, record: &Value) -> Spoke {
-        self.0.verify(record)
+    fn verify(&mut self, q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
+        self.0.verify(&q.with_clock()).map(decision)
     }
 
     fn bind(&mut self, binding: Binding) -> Told {
@@ -234,8 +245,15 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
             }
         }))
     }
-    fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
-        self.0.carries(word)
+    fn carries(&mut self, earlier: QueuedRoute) -> Option<Result<Carried, Raised>> {
+        let word = Alternative::from(earlier).as_str().into();
+        let why = self.0.carries(&word)?;
+        Some(why.map(|why| match why {
+            Value::Bool(true) => Carried::Together,
+            why => {
+                Carried::Apart(text(Some(&why)).and_then(|why| ArmingWarning::parse(why.as_str()?)))
+            }
+        }))
     }
     fn not_taken(&mut self, record: RecordRef<'_>) -> Told {
         self.0.not_taken(record.as_value())
@@ -247,14 +265,14 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
         self.0.watched_due(view)
     }
-    fn words_sent(&mut self, record: &Value) -> Told {
-        self.0.words_sent(record)
+    fn words_sent(&mut self, record: RecordRef<'_>) -> Told {
+        self.0.words_sent(record.as_value())
     }
-    fn moved(&mut self, record: &Value, state: &str) -> Told {
-        self.0.moved(record, state)
+    fn moved(&mut self, q: Movement<'_>) -> Told {
+        self.0.moved(q.record.as_value(), q.state.as_str())
     }
-    fn taking_back(&mut self, record: &Value) -> Option<bool> {
-        self.0.taking_back(record)
+    fn taking_back(&mut self, record: RecordRef<'_>) -> Option<bool> {
+        self.0.taking_back(record.as_value())
     }
     fn acted_when_told(&mut self, told: Box<dyn FnOnce() + Send>) -> Told {
         self.0.acted_when_told(told)
@@ -262,8 +280,9 @@ impl<T: AnyCode + 'static> Code for Loose<T> {
     fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
         self.0.tend(view)
     }
-    fn images_of(&mut self, record: &Value) -> Option<Spoke> {
-        self.0.images_of(record)
+    fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        let images = self.0.images_of(record.as_value())?;
+        Some(images.map(|images| images.truthy()))
     }
 
     fn any_code(&mut self) -> Option<&mut dyn AnyCode> {
@@ -311,11 +330,31 @@ impl Asked<'_> {
             None => said(on_gate(&[name, record, facts], |q| self.0.gate(q))),
         }
     }
-    pub fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.0.text(record, text)
+    pub fn text(&mut self, record: &Value, words: &Value) -> Spoke {
+        if let Some(code) = self.0.any_code() {
+            return code.text(record, words);
+        }
+        let Some(words) = text(Some(words)) else {
+            return Ok(Said::Defer);
+        };
+        let said = on_record(record, |record| {
+            self.0.text(TextQuestion::new(record, &words))
+        })?;
+        Ok(match said {
+            Answer::Is(words) => Said::Value(Value::Str(words)),
+            Answer::Defer => Said::Defer,
+        })
     }
     pub fn sender(&mut self, record: &Value) -> Spoke {
-        self.0.sender(record)
+        if let Some(code) = self.0.any_code() {
+            return code.sender(record);
+        }
+        Ok(
+            match on_record(record, |record| self.0.sender(record.into()))? {
+                Answer::Is(channel) => Said::Channel(channel),
+                Answer::Defer => Said::Defer,
+            },
+        )
     }
     pub fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
         if let Some(code) = self.0.any_code() {
@@ -345,10 +384,22 @@ impl Asked<'_> {
         self.0.supervise(facts)
     }
     pub fn delivery(&mut self, record: &Value) -> Spoke {
-        self.0.delivery(record)
+        match self.0.any_code() {
+            Some(code) => code.delivery(record),
+            None => said(on_record(record, |record| self.0.delivery(record.into()))),
+        }
     }
     pub fn unloaded(&mut self, record: &Value) -> Spoke {
-        self.0.unloaded(record)
+        if let Some(code) = self.0.any_code() {
+            return code.unloaded(record);
+        }
+        Ok(
+            match on_record(record, |record| self.0.unloaded(record.into()))? {
+                Answer::Is(Unloaded::Route(route)) => Said::Route(route),
+                Answer::Is(Unloaded::Queued(word)) => Said::Word(word.into()),
+                Answer::Defer => Said::Defer,
+            },
+        )
     }
     pub fn admission(&mut self, failure: &Value) -> Spoke {
         self.0.admission(failure)
@@ -359,8 +410,22 @@ impl Asked<'_> {
     pub fn power(&mut self, facts: &Value) -> Spoke {
         self.0.power(facts)
     }
+    /// A record with no clock of its own is asked with this moment.
     pub fn verify(&mut self, record: &Value) -> Spoke {
-        self.0.verify(record)
+        if let Some(code) = self.0.any_code() {
+            return code.verify(record);
+        }
+        let now = VerifyQuestion::from_told(record).map_or_else(
+            || {
+                std::time::UNIX_EPOCH
+                    .elapsed()
+                    .map_or(0.0, |since| since.as_secs_f64())
+            },
+            |q| q.now,
+        );
+        said(on_record(record, |record| {
+            self.0.verify(VerifyQuestion::new(record, now))
+        }))
     }
 
     pub fn taken(
@@ -398,6 +463,30 @@ impl Asked<'_> {
         }
         let held = on_record(record, |record| self.0.holds(record))?;
         Some(held.map(Value::Bool))
+    }
+
+    pub fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
+        if let Some(code) = self.0.any_code() {
+            return code.carries(word);
+        }
+        let route = QueuedRoute::try_from(Alternative::parse(text(Some(word))?.as_str()?)?).ok()?;
+        Some(self.0.carries(route)?.map(|carried| match carried {
+            Carried::Together => Value::Bool(true),
+            Carried::Apart(why) => why.map_or(Value::Null, |why| Value::Str(why.as_str().into())),
+        }))
+    }
+    pub fn images_of(&mut self, record: &Value) -> Option<Spoke> {
+        if let Some(code) = self.0.any_code() {
+            return code.images_of(record);
+        }
+        let pictured = on_record(record, |record| self.0.pictured(record))?;
+        Some(pictured.map(|pictured| Said::Value(Value::Bool(pictured))))
+    }
+    pub fn words_sent(&mut self, record: &Value) -> Told {
+        match self.0.any_code() {
+            Some(code) => code.words_sent(record),
+            None => on_record(record, |record| self.0.words_sent(record)),
+        }
     }
 
     /// The hook of `point`, called with the point's arguments.

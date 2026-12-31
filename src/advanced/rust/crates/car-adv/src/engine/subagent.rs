@@ -23,16 +23,17 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::domain::ids;
-use car_machine::json::Value;
+use car_machine::domain::record::RecordRef;
+use car_machine::json::{Str, Value};
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, TextQuestion, View};
 
 use super::emptyreply::{
     Continuations, LookWorld, count, due, enabled, int, key_of, part, rebind, waiting_records,
     widened, withdraw_not_own,
 };
 use super::narrowlook::{Narrowing, Unsettled};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke, Told};
 use crate::codex::lineage::Child;
 use crate::engine::continued::words_pass;
 use crate::proof::{Outcome, Route};
@@ -402,31 +403,35 @@ impl Code for SubagentParent {
     }
 
     /// P4 (5a): core's own words and a line for each subagent that stopped - or DEFER.
-    fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        let thread = match record {
-            Value::Object(map) => map.get("thread_id").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
-        let (Some(binding), Value::Str(text)) = (&self.binding, text) else {
-            return Ok(Said::Defer);
+    fn text(&mut self, q: TextQuestion<'_>) -> Reply<Str> {
+        let record = q.record.as_value();
+        let thread = q
+            .record
+            .to_row()
+            .get("thread_id")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let Some(binding) = &self.binding else {
+            return Ok(Answer::Defer);
         };
         if !ids::is_uuid(&thread) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        let text = text.as_str().unwrap_or_default().to_owned();
+        let text = q.text.as_str().unwrap_or_default().to_owned();
         match binding.with(|scoped| self.words(scoped, record, &text, &thread)) {
-            None | Some(Ok(None)) => Ok(Said::Defer),
-            Some(Ok(Some(words))) => Ok(Said::Value(Value::Str(words.as_str().into()))),
+            None | Some(Ok(None)) => Ok(Answer::Defer),
+            Some(Ok(Some(words))) => Ok(Answer::Is(words.as_str().into())),
             Some(Err(error)) => Err(Raised::new(error.class())),
         }
     }
 
     /// The claim that carried P4's lines for `record` committed: each child told.
-    fn words_sent(&mut self, record: &Value) -> Option<Result<(), Raised>> {
-        let key = match record {
-            Value::Object(map) => map.get("interruption_id").cloned().unwrap_or(Value::Null),
-            _ => Value::Null,
-        };
+    fn words_sent(&mut self, record: RecordRef<'_>) -> Told {
+        let key = record
+            .to_row()
+            .get("interruption_id")
+            .cloned()
+            .unwrap_or(Value::Null);
         let pending = self
             .memory
             .lock()

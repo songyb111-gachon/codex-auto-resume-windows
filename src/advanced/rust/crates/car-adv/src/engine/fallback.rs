@@ -12,12 +12,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{Answer, Errand, Guards, HookFailed, UnloadedQuestion, View};
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::codex::headless::{FALLBACK, Owe};
 use crate::state::sql::{self, Row};
 use crate::vocabulary::OptionKey;
@@ -119,16 +120,17 @@ impl Code for ModelFallback {
     }
 
     /// P16: the fallback route, for an unheld conversation at capacity after the Attempts chosen.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record) || !is_text(field(record, "category"), KIND) || !valid {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Some(binding) = self.binding.as_ref().map(rebind) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if self.world.follows.live().is_some() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let attempts = binding
             .with(|scoped| {
@@ -150,7 +152,7 @@ impl Code for ModelFallback {
             || self.defaulted(record)?
             || !self.overloaded(record)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let mut route = self.world.route(CAPABILITY, key.clone(), HOUR, FALLBACK);
         let owed_key = key.clone();
@@ -177,7 +179,7 @@ impl Code for ModelFallback {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the run kinds' one path, a model put back cleared from the debt, one Codex would not put back journalled;

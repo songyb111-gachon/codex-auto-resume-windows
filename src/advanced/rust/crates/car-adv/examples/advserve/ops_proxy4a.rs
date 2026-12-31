@@ -258,10 +258,11 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
             .start_route(&nth(args, 0))
             .map(said)
             .map_err(raised),
-        "carries" => optional(code.carries(&nth(args, 0))),
+        "carries" => optional(Asked(code).carries(&nth(args, 0))),
         "holds" => optional(Asked(code).holds(&nth(args, 0))),
         "words_sent" => optional(
-            code.words_sent(&nth(args, 0))
+            Asked(code)
+                .words_sent(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         _ => Err(Fault::class("AttributeError")),

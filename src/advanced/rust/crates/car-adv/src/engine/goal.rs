@@ -23,18 +23,23 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::domain::ids;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
 use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Alternative, Answer, Channel, GateDecision, GateQuestion, Route, Still};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{
+    Answer, Channel, GateDecision, GateQuestion, Movement, Route, SenderQuestion, Still,
+    UnloadedQuestion, VerifyDecision, VerifyQuestion,
+};
 
 use super::goaltry::{GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
 use super::markerfree::{
     LaunchGuard, Look, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
     text_input,
 };
-use crate::capabilities::{Code, Raised, Reply, Said, Spoke};
+use crate::capabilities::{Code, Raised, Reply, Told};
 use crate::codex::session::SessionError;
 use crate::vocabulary::GoalStatus;
 use crate::{assessment::M2bWord, try_result::Came};
@@ -491,13 +496,14 @@ impl GoalContinuation {
 impl Code for GoalContinuation {
     /// P16: this is the route for a conversation the running app does not hold, where its goal is paused by the usage
     /// limit; DEFER anywhere else.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
-        if !matches!(record, Value::Object(_)) || !is(field(record, "holder"), APP_FREE) {
-            return Ok(Said::Defer);
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
+        if !is(field(record, "holder"), APP_FREE) {
+            return Ok(Answer::Defer);
         }
         Ok(match self.hands.limited(record) {
-            Some(_) => Said::Route(Box::new(GoalRoute(self.hands.clone()))),
-            None => Said::Defer,
+            Some(_) => Answer::Is(Unloaded::Route(Box::new(GoalRoute(self.hands.clone())))),
+            None => Answer::Defer,
         })
     }
 
@@ -547,7 +553,8 @@ impl Code for GoalContinuation {
     /// P5: the channel where M2b passed for the Codex in force and the goal is paused by the usage limit (v0.6.26); a
     /// try of it where M2b is unsettled and 2.2 holds (v0.6.27 beta); DEFER anywhere else - and for an interruption a
     /// try is in flight for or fell back from (one try per interruption).
-    fn sender(&mut self, record: &Value) -> Spoke {
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        let record = q.record.as_value();
         // P5 asked for an interruption at all means core released its row. An entry still TAKING_BACK is one whose
         // FELL_BACK never reached the file (a failed write, a stop between the release and it) before a restart: it is
         // ended now as E6 ends it, before core's ordinary continuation exists, so P23 never takes that one back
@@ -563,23 +570,23 @@ impl Code for GoalContinuation {
                 };
                 tries.ended(&key, came, true, now);
             }
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let word = (self.hands.world.m2b)();
         if word != M2bWord::Pass && word != M2bWord::Unsettled {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let attempt = match word {
             M2bWord::Pass => None,
             _ => match self.attempt(record) {
                 Some(attempt) => Some(attempt),
-                None => return Ok(Said::Defer),
+                None => return Ok(Answer::Defer),
             },
         };
         if self.hands.limited(record).is_none() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Channel(Box::new(GoalChannel {
+        Ok(Answer::Is(Box::new(GoalChannel {
             hands: self.hands.clone(),
             attempt,
         })))
@@ -587,14 +594,10 @@ impl Code for GoalContinuation {
 
     /// P23 (E3): NOT_CONFIRMED where the try's item is still queued past the window, or the goal or the engine changed;
     /// DEFER for a row no try of this process's file knows (a v0.6.26 send, a damaged file: core's own `expired`).
-    fn verify(&mut self, record: &Value) -> Spoke {
-        let now = match field(record, "now") {
-            Value::Float(now) => Some(*now),
-            Value::Int(now) => now.as_i64().map(|now| now as f64),
-            _ => None,
-        };
-        let Some((key, entry, now)) = self.entry(record, now) else {
-            return Ok(Said::Defer);
+    fn verify(&mut self, q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
+        let record = q.record.as_value();
+        let Some((key, entry, now)) = self.entry(record, Some(q.now)) else {
+            return Ok(Answer::Defer);
         };
         let (engine, goal) = if entry.phase == Phase::Sent {
             ((self.hands.world.engine)(), self.goal_now(record))
@@ -602,24 +605,25 @@ impl Code for GoalContinuation {
             (None, None)
         };
         let Some(why) = decide(&entry, now, engine.as_deref(), goal.as_ref()) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if let Some(tries) = &self.hands.world.tries {
             tries.taking_back(&key, why, now);
         }
-        Ok(Said::Word(Alternative::NotConfirmed))
+        Ok(Answer::Is(VerifyDecision::NotConfirmed))
     }
 
     /// Whether core is taking `record` back for this try's P23 answer (its entry is TAKING_BACK).
-    fn taking_back(&mut self, record: &Value) -> Option<bool> {
+    fn taking_back(&mut self, record: RecordRef<'_>) -> Option<bool> {
         Some(
-            self.entry(record, None)
+            self.entry(record.as_value(), None)
                 .is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack),
         )
     }
 
     /// P14 (E5-E8): what the try came to, once core moved its record.
-    fn moved(&mut self, record: &Value, state: &str) -> Option<Result<(), Raised>> {
+    fn moved(&mut self, q: Movement<'_>) -> Told {
+        let (record, state) = (q.record.as_value(), q.state.as_str());
         let (key, entry, now) = self.entry(record, None)?;
         let tries = self.hands.world.tries.as_ref()?;
         if entry.phase == Phase::FellBack {

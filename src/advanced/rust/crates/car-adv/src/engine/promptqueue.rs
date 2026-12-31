@@ -4,12 +4,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::{Alternative, Channel, HookFailed, Still, View};
+use car_policy::plug::{
+    Answer, Channel, DeliveryDecision, DeliveryQuestion, HookFailed, SenderQuestion, Still, View,
+};
 
 use super::emptyreply::{enabled, thread_key, word};
 use super::markerfree::{Open, no_session, send, text_input};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::state::errors::Result as StateResult;
 use crate::state::prompts::{matches_home, same_queue};
 use crate::state::scoped::Scoped;
@@ -723,31 +726,30 @@ impl Code for PromptQueue {
     }
 
     /// P5: the picture channel for an occurrence of a message with pictures; nothing for anything else.
-    fn sender(&mut self, record: &Value) -> Spoke {
+    fn sender(&mut self, q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
+        let record = q.record.as_value();
         let images = self.images(record);
         if images.is_empty() {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Channel(Box::new(ImageChannel {
+        Ok(Answer::Is(Box::new(ImageChannel {
             images,
             open: self.open.clone(),
         })))
     }
 
     /// P15: no marker for a message with pictures.
-    fn delivery(&mut self, record: &Value) -> Spoke {
+    fn delivery(&mut self, q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
+        let record = q.record.as_value();
         Ok(if self.images(record).is_empty() {
-            Said::Defer
+            Answer::Defer
         } else {
-            Said::Word(Alternative::ClientId)
+            Answer::Is(DeliveryDecision::ClientId)
         })
     }
 
-    fn images_of(&mut self, record: &Value) -> Option<Spoke> {
-        let images = self.images(record);
-        Some(Ok(Said::Value(Value::Array(
-            images.iter().map(|path| word(path)).collect(),
-        ))))
+    fn pictured(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(!self.images(record.as_value()).is_empty()))
     }
 }
 

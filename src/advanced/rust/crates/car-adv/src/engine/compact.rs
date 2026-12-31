@@ -10,7 +10,10 @@ use std::collections::BTreeMap;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{
+    AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion, UnloadedQuestion, View,
+};
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
@@ -181,18 +184,19 @@ impl Code for CompactContinue {
     }
 
     /// P16, nothing holding it while Codex is closed: compact it here, or - once compacted - continue it here.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record)
             || !is_text(field(record, "category"), KIND)
             || !valid
             || self.world.follows.live().is_some()
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let compacted = self.compacted(record)?;
         if matches!(compacted, Compacted::Unknown | Compacted::Failed) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let mode = if compacted == Compacted::Yes {
             crate::codex::headless::TURN
@@ -203,7 +207,7 @@ impl Code for CompactContinue {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the run kinds' one path (`follow_up`).

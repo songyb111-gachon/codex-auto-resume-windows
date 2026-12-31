@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Said};
 use car_adv::engine::usage::UsageMeter;
 use car_adv_codex::codex::headless;
@@ -997,7 +998,7 @@ fn runcode_call(name: &str, line: &Value) -> Result<Value, Fault> {
             // the code is out of the table while its hook runs: an ask it makes may make another request here
             let found = if hook == "unloaded" {
                 MADE_ROUTE.with(|made| *made.borrow_mut() = None);
-                match code.unloaded(&arg(&args, 0)) {
+                match Asked(&mut *code).unloaded(&arg(&args, 0)) {
                     Ok(Said::Route(route)) => {
                         let number = RUNROUTES.with(|routes| {
                             let mut routes = routes.borrow_mut();

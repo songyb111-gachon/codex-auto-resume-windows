@@ -33,13 +33,17 @@ use std::sync::Weak;
 use car_config::Paths;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Str, Value};
+use car_policy::plug::answers::{QueuedRoute, Unloaded};
 use car_policy::plug::{
-    Alternative, Answer, Channel, Errand, GateDecision, GateQuestion, HookFailed, OutcomeDecision,
-    OutcomeQuestion, Route, ScheduleDecision, ScheduleQuestion, StartRoute, View,
+    Alternative, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand, GateDecision,
+    GateQuestion, HookFailed, Movement, OutcomeDecision, OutcomeQuestion, Route, ScheduleDecision,
+    ScheduleQuestion, SenderQuestion, StartRoute, TextQuestion, UnloadedQuestion, VerifyDecision,
+    VerifyQuestion, View,
 };
 
 use crate::registry::CapabilityDef;
 use crate::state::scoped::Scoped;
+use crate::vocabulary::ArmingWarning;
 
 pub use car_adv_machine::raised::Raised;
 
@@ -151,6 +155,13 @@ pub struct Taken {
     pub sample: Option<Map>,
 }
 
+/// Whether two answers for one record can be carried together, and the warning that says why not where one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Carried {
+    Together,
+    Apart(Option<ArmingWarning>),
+}
+
 /// What a hook that only is told something returns: None where the class has none.
 pub type Told = Option<Result<(), Raised>>;
 
@@ -236,11 +247,11 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P4: words, or DEFER.
-    fn text(&mut self, _record: &Value, _text: &Value) -> Spoke {
+    fn text(&mut self, _q: TextQuestion<'_>) -> Reply<Str> {
         Err(Raised::missing())
     }
-    /// P5: a channel, [`Said::Backend`], or DEFER.
-    fn sender(&mut self, _record: &Value) -> Spoke {
+    /// P5: a channel, or DEFER: core's own send.
+    fn sender(&mut self, _q: SenderQuestion<'_>) -> Reply<Box<dyn Channel>> {
         Err(Raised::missing())
     }
     /// P6.
@@ -268,11 +279,11 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P15.
-    fn delivery(&mut self, _record: &Value) -> Spoke {
+    fn delivery(&mut self, _q: DeliveryQuestion<'_>) -> Reply<DeliveryDecision> {
         Err(Raised::missing())
     }
     /// P16: a route, QUEUE_FOR_OPEN or TO_SESSION, or DEFER.
-    fn unloaded(&mut self, _record: &Value) -> Spoke {
+    fn unloaded(&mut self, _q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
         Err(Raised::missing())
     }
     /// P17.
@@ -300,10 +311,10 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P23 (v0.6.27 beta, no reference): a continuation its channel queued is still in Codex's queue - NOT_CONFIRMED
-    /// to have core take it back, or DEFER. `record` is core's row with core's clock as `now`. A code with no try of its
+    /// to have core take it back, or DEFER. It is asked of core's row with core's clock. A code with no try of its
     /// own defers: P23 is never a send, and a capability that never queued anything has nothing to say there.
-    fn verify(&mut self, _record: &Value) -> Spoke {
-        Ok(Said::Defer)
+    fn verify(&mut self, _q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
+        Ok(Answer::Defer)
     }
 
     // ------------------------------------------------------------------ the optional hooks (`_own`)
@@ -324,8 +335,8 @@ pub trait Code: std::any::Any + Send {
     ) -> Option<Result<Taken, Raised>> {
         None
     }
-    /// `carries(word)`: whether its answer can be carried together with an earlier one (True, or a warning word).
-    fn carries(&mut self, _word: &Value) -> Option<Result<Value, Raised>> {
+    /// `carries(word)`: whether its answer can be carried together with the route answered earlier.
+    fn carries(&mut self, _earlier: QueuedRoute) -> Option<Result<Carried, Raised>> {
         None
     }
     /// `not_taken(record)`: at P7, its answer was not the one taken.
@@ -341,18 +352,18 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `words_sent(record)`: a claim that carried its words committed.
-    fn words_sent(&mut self, _record: &Value) -> Told {
+    fn words_sent(&mut self, _record: RecordRef<'_>) -> Told {
         None
     }
     /// `moved(record, state)` (v0.6.27 beta, no reference): P14 handed on to a code that answers at P23 - core has moved
     /// `record` to `state` (the Goal try's E5-E8). What it answers is not read and never trips it.
-    fn moved(&mut self, _record: &Value, _state: &str) -> Told {
+    fn moved(&mut self, _q: Movement<'_>) -> Told {
         None
     }
     /// `taking_back(record)` (v0.6.27 beta, no reference): whether this code's P23 answer is what core is taking
     /// `record` back for - read by the runtime's `not_delivered_on_open` tripwires, since the record core tells P14 at the
     /// take-back carries the stored word but not the shown reason.
-    fn taking_back(&mut self, _record: &Value) -> Option<bool> {
+    fn taking_back(&mut self, _record: RecordRef<'_>) -> Option<bool> {
         None
     }
     /// `acted_when_told(later)`: at P9, the journal's `acted` line is written when the route says it acted (`told`).
@@ -363,8 +374,8 @@ pub trait Code: std::any::Any + Send {
     fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
         None
     }
-    /// `images_of(record)`: the prompt queue's pictures of a scheduled message (empty: none).
-    fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
+    /// `images_of(record)`: whether the prompt queue has pictures for a scheduled message.
+    fn pictured(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         None
     }
 

@@ -10,13 +10,14 @@ use std::cell::OnceCell;
 use car_machine::domain::record::{RecordKind, RecordRef};
 use car_machine::json::Value;
 use car_policy::classify::gates::{PASS, gate_schedule};
+use car_policy::plug::answers::QueuedRoute;
 use car_policy::plug::{Alternative, Answer, Point};
 
 use super::{
     Acted, KNOWN_FAILURE, Py, Raise, Runtime, SUBMISSION_UNKNOWN, caught, field, journal_word,
     key_of, number, object, said_in, sending, vouched_by,
 };
-use crate::capabilities::{Raised, Said};
+use crate::capabilities::{Carried, Raised, Said};
 use crate::registry::CapabilityDef;
 use crate::state::sql::Row;
 use crate::vocabulary::{ArmingState, ArmingWarning, JournalCode};
@@ -179,7 +180,7 @@ impl Runtime {
                     point,
                     &entry.1,
                     record.unwrap_or(&Value::Null),
-                    why.as_deref(),
+                    why.map(ArmingWarning::as_str),
                 )?;
                 continue;
             }
@@ -407,32 +408,22 @@ impl Runtime {
         earlier: &[Acted],
         point: Point,
         said: &impl Answered,
-    ) -> Py<Option<(Acted, Option<String>)>> {
+    ) -> Py<Option<(Acted, Option<ArmingWarning>)>> {
         for entry in earlier {
             if !not_ordinary(point, said) {
                 continue;
             }
-            let word = entry
-                .2
-                .clone()
-                .map_or(Value::Null, |word| Value::Str(word.into()));
-            let why = match self.call_own(definition, |code| code.carries(&word)) {
-                Ok(Some(Ok(why))) => Some(why),
-                Ok(Some(Err(_))) => None,
-                Ok(None) => None,
+            let word = entry.2.as_deref().and_then(Alternative::parse);
+            let Some(route) = word.and_then(|word| QueuedRoute::try_from(word).ok()) else {
+                continue; // `earlier` holds these words alone
+            };
+            let why = match self.call_own(definition, |code| code.carries(route)) {
+                Ok(Some(Ok(Carried::Together))) => continue,
+                Ok(Some(Ok(Carried::Apart(why)))) => why,
+                Ok(Some(Err(_)) | None) => None,
                 Err(raised) => return Err(Raise(class_of(&raised))),
             };
-            if matches!(why, Some(Value::Bool(true))) {
-                continue;
-            }
-            let reason = why
-                .and_then(|why| why.as_str_value().map(str::to_owned))
-                .filter(|why| {
-                    ArmingWarning::ALL
-                        .iter()
-                        .any(|warning| warning.as_str() == why)
-                });
-            return Ok(Some((entry.clone(), reason)));
+            return Ok(Some((entry.clone(), why)));
         }
         Ok(None)
     }

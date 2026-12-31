@@ -112,13 +112,19 @@ fn ordinary_ticks_do_not_create_an_errand_or_widen_the_session() {
 
 struct Picture(Arc<Mutex<Vec<&'static str>>>);
 impl Code for Picture {
-    fn images_of(&mut self, _: &Value) -> Option<Spoke> {
+    fn pictured(
+        &mut self,
+        _: car_machine::domain::record::RecordRef<'_>,
+    ) -> Option<Result<bool, Raised>> {
         self.0.lock().unwrap().push("images");
-        Some(Ok(Said::Value(true.into())))
+        Some(Ok(true))
     }
-    fn delivery(&mut self, _: &Value) -> Spoke {
+    fn delivery(
+        &mut self,
+        _: car_policy::plug::DeliveryQuestion<'_>,
+    ) -> Reply<car_policy::plug::DeliveryDecision> {
         self.0.lock().unwrap().push("delivery");
-        Ok(Said::Word(car_policy::plug::Alternative::Silent))
+        Ok(Answer::Is(car_policy::plug::DeliveryDecision::Silent))
     }
 }
 

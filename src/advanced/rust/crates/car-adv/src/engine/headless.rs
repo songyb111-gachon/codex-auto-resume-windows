@@ -12,9 +12,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Str, Value};
-use car_policy::plug::{HookFailed, Route, View};
+use car_policy::plug::answers::Unloaded;
+use car_policy::plug::{Answer, HookFailed, Route, UnloadedQuestion, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::codex::headless::{AppLook, Ended, Follower, HeadlessRun, Opener, Shown};
 use crate::codex::turns::Turn;
 use crate::state::scoped::Scoped;
@@ -258,18 +259,19 @@ impl Code for HeadlessRunCode {
     }
 
     /// P16: the route, for a record asked with no app and no holder, of a kind this runs, while no run is live.
-    fn unloaded(&mut self, record: &Value) -> Spoke {
+    fn unloaded(&mut self, q: UnloadedQuestion<'_>) -> Reply<Unloaded> {
+        let record = q.record.as_value();
         let (key, valid) = interruption_key(record);
         if !unheld(record) || !valid {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         if is_text(field(record, "category"), TERMINAL_INVALID)
             || self.world.follows.live().is_some()
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let hours = binding
             .with(|scoped| {
@@ -290,7 +292,7 @@ impl Code for HeadlessRunCode {
         self.world.made(&route);
         let shared = SharedRoute::new(route);
         self.routes = BTreeMap::from([(key_text(&key), shared.clone())]);
-        Ok(Said::Route(Box::new(shared)))
+        Ok(Answer::Is(Unloaded::Route(Box::new(shared))))
     }
 
     /// P8: the bookkeeping every run kind shares (`follow_up`).
