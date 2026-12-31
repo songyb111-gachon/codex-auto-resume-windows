@@ -111,7 +111,7 @@ fn joined(
     for (home, held) in learned {
         let table = found.entry(home).or_default();
         for (thread_id, more) in held {
-            let mut parts = table.get(&thread_id).cloned().unwrap_or_default();
+            let mut parts = table.shift_remove(&thread_id).unwrap_or_default();
             for id in more.order {
                 if !parts.order.contains(&id) && parts.order.len() < MAX_IDS {
                     parts.order.push(id);
