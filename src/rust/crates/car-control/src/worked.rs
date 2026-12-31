@@ -293,7 +293,8 @@ impl Control {
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
         // The log that is missing may name another version around any of the records.
-        let Some(lines) = reading::whole_log(self, &*clock) else {
+        let read = |path: &std::path::Path| self.host.read_file(path);
+        let Some(lines) = reading::whole_log(&self.paths, &*clock, &read) else {
             *unread = true;
             return Worked::unavailable();
         };

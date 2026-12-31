@@ -288,8 +288,7 @@ pub fn log_names(paths: &Paths) -> Vec<String> {
 }
 
 /// `log_lines(paths)`: (time, text) for every line of the logs, oldest first. A copy that is missing, a link, out of
-/// the home, unreadable or far larger than the product writes is passed over. Each copy is read with `std::fs::read`
-/// (the advanced reader's own); [`log_lines_with`] takes the reader (the Dashboard's report hands it its Host's).
+/// the home, unreadable or far larger than the product writes is passed over; [`whole_log`] tells of an unreadable one.
 pub fn log_lines(paths: &Paths, clock: &dyn LocalClock) -> Vec<(f64, String)> {
     log_lines_with(paths, clock, |path| std::fs::read(path))
 }
@@ -317,11 +316,15 @@ pub fn log_lines_with(
     evidence::log_lines(&texts, clock)
 }
 
-/// The log's lines, or None where a copy that is there cannot be read now.
-pub fn whole_log(control: &Control, clock: &dyn LocalClock) -> Option<Vec<(f64, String)>> {
+/// The log's lines as `read` has them, or None where a copy that is there cannot be read now.
+pub fn whole_log(
+    paths: &Paths,
+    clock: &dyn LocalClock,
+    read: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
+) -> Option<Vec<(f64, String)>> {
     let mut failed = false;
-    let lines = log_lines_with(&control.paths, clock, |path| {
-        let read = control.host.read_file(path);
+    let lines = log_lines_with(paths, clock, |path| {
+        let read = read(path);
         failed |= read.is_err();
         read
     });
@@ -473,7 +476,10 @@ pub(super) fn collect_report(
     // The Dashboard's report reads no spend ledger: `by_route(rows, {}, reach)`.
     let (rows, routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
     let clock = control.host.local_clock();
-    let lines = whole_log(control, &*clock).ok_or(Refused::Code(LOG_UNREADABLE))?;
+    let lines = whole_log(&control.paths, &*clock, &|path| {
+        control.host.read_file(path)
+    })
+    .ok_or(Refused::Code(LOG_UNREADABLE))?;
     let view = match view {
         Some(given) => given,
         None => watcher_view(control),

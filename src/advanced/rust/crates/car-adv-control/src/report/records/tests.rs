@@ -56,3 +56,45 @@ fn a_turn_of_a_later_part_is_counted() {
     );
     std::fs::remove_dir_all(home).unwrap();
 }
+
+/// A copy of the log that another program holds may name another version around any of the records.
+#[test]
+fn a_report_is_not_written_from_part_of_the_log() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let home = std::env::temp_dir().join(format!("car-report-log-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let name = home.to_str().unwrap();
+    let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+    let paths = Paths::new(Some(name), name, &|_| None, os).unwrap();
+    drop(
+        car_store::Store::open(
+            Path::new(&paths.state_dir),
+            Arc::new(car_control::host::Probe),
+        )
+        .unwrap(),
+    );
+    std::fs::create_dir_all(&paths.logs_dir).unwrap();
+    let older = format!("{}.1", paths.log_file);
+    for log in [&older, &paths.log_file] {
+        std::fs::write(log, "").unwrap();
+    }
+    let world = World {
+        os: Arc::new(car_codex::system::PolicyOs),
+        clock: &car_platform::localclock::Crt,
+        watcher: &|| None,
+    };
+    let refused = || read(&paths, &world, &home, None, 0., None).err();
+    // Read whole, it names no version yet.
+    assert_eq!(refused(), Some(Refused::Code(NO_ENGINE_VERSION)));
+    for log in [&older, &paths.log_file] {
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(log)
+            .unwrap();
+        assert_eq!(refused(), Some(Refused::Code(LOG_UNREADABLE)));
+        drop(held);
+    }
+    assert_eq!(refused(), Some(Refused::Code(NO_ENGINE_VERSION)));
+    std::fs::remove_dir_all(home).unwrap();
+}
