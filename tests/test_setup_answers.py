@@ -9,8 +9,8 @@ r"""The setup program asks the new core before install.ps1 starts, and install.p
 * WatcherFileTests - an archive or an installation without CodexAutoResume.exe or car_core.dll is named wherever #81's checks
   meet it, in the words of a blocked program: before the claim, after the copy (undone), after setup and at the last word.
 * EngineTests - a Store-only Codex: nothing says its engine may run but a core, the installed one after the copy.
-* SetupExeTests - the one-file Setup, built around a test archive: it asks, hands the answer on, and stops where our
-  program did not start.
+* SetupExeTests - the one-file Setup, built around a test archive: it asks the archive's core itself, starts no second
+  setup program, hands the answer on, and stops where the core did not start.
 
 What the built setup program itself asks and hands on is src/rust/crates/car-bin/tests/setup_answers.rs. Nothing real is
 touched.
@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -408,7 +409,7 @@ class EngineTests(Proof):
         self.assertEqual(self.codex_calls()[0], "plugin --help")
 
 
-# The setup program, for the one-file Setup's tests: it keeps its words and says what the test tells it to.
+# The archive's core, for the one-file Setup's tests: it keeps its words and says what the test tells it to.
 ASKED = r"""using System;
 using System.IO;
 
@@ -435,21 +436,30 @@ class SetupExeTests(unittest.TestCase):
         program = cls.work / "asked.exe"
         subprocess.run([str(CSC), "/nologo", "/target:winexe", "/out:" + str(program), str(cls.work / "asked.cs")],
                        check=True, capture_output=True, creationflags=NO_WINDOW)
-        entry = "payload/app/bin/codex-auto-resume-setup.exe"
-        entries = dict(setup_tests.TEST_ENTRIES, **{"Install.cmd": RECORDER.encode("ascii"), entry: program.read_bytes()})
+        # The setup program of the archive is the same stand-in: started, it would leave a line too, and it is never started.
+        own, core = ("payload/app/bin/" + name for name in ("codex-auto-resume-setup.exe", "codex-auto-resume.exe"))
+        entries = dict(setup_tests.TEST_ENTRIES, **{"Install.cmd": RECORDER.encode("ascii"), own: program.read_bytes(),
+                                                    core: program.read_bytes()},
+                       **{"payload/app/bin/" + name: b"MZ" for name in WATCHER_FILES})
         cls.exe = setup_tests.build_around(entries, cls.work / "asks")[1]
-        cls.broken = setup_tests.build_around(dict(entries, **{entry: b"not a program"}), cls.work / "broken")[1]
+        cls.broken = setup_tests.build_around(dict(entries, **{core: b"not a program"}), cls.work / "broken")[1]
+        missing = {name: data for name, data in entries.items() if not name.endswith("car_core.dll")}
+        cls.lacking = setup_tests.build_around(missing, cls.work / "lacking")[1]
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def run_setup(self, exe: Path, *arguments: str, says: str = "", code: int = 0):
+        """`{home}` in `says` is this run's home, which the core has made by then."""
         scratch = setup_tests.Scratch(self)
+        self.home = scratch.base / "home"
+        self.home.mkdir()
+        says = says.replace("{home}", str(self.home))
         kept = {name: os.environ.get(name) for name in ("SETUP_TEST_SAYS", "SETUP_TEST_CODE", HOME, CORE, TOKEN,
                                                         "CODEX_AUTO_RESUME_PLUGIN_HOME")}
         os.environ.update({"SETUP_TEST_SAYS": says, "SETUP_TEST_CODE": str(code), HOME: "stale", CORE: "stale", TOKEN: "stale",
-                           "CODEX_AUTO_RESUME_PLUGIN_HOME": str(scratch.base / "home")})
+                           "CODEX_AUTO_RESUME_PLUGIN_HOME": str(self.home)})
         try:
             done = scratch.run(exe, *arguments, exit_code=0)
         finally:
@@ -462,39 +472,48 @@ class SetupExeTests(unittest.TestCase):
         self.assertEqual(scratch.left(), [], "the folder it unpacked into is removed")
         return done, lines
 
-    def test_it_asks_first_and_hands_the_answer_to_install_cmd(self):
-        done, lines = self.run_setup(self.exe, "-SkipStartup",
-                                     says="answers: home, core, token\r\nC:\\h\r\nC:\\c.exe\r\n%s\r\n" % RUN_DIGITS)
+    def test_it_asks_the_new_core_itself_and_hands_the_answer_to_install_cmd(self):
+        """No second setup program: what `-Answers` asks and says is asked and handed on in the one-file Setup's own process."""
+        done, lines = self.run_setup(self.exe, "-SkipStartup", says="claimed\r\n{home}\r\n")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(lines, ["asked=[-Answers]", "handed=[C:\\h][C:\\c.exe][%s]" % RUN_DIGITS, "args=[-SkipStartup -Silent]"])
+        self.assertEqual((lines[0], lines[2:]), ("asked=[setup-answers]", ["args=[-SkipStartup -Silent]"]))
+        handed = re.fullmatch(r"handed=\[(.*)\]\[(.*)\]\[([0-9a-f]{32})\]", lines[1])
+        self.assertIsNotNone(handed, lines[1])
+        self.assertEqual(handed[1], str(self.home))
+        self.assertRegex(handed[2], r"\\CodexAutoResume-Setup-[0-9a-f]{16}\\payload\\app\\bin\\codex-auto-resume\.exe$")
+        # The test's Install.cmd takes no token: it is this Setup's own again once that has ended, and goes.
+        self.assertFalse((self.home / TOKEN_FILE).exists())
 
     def test_without_an_answer_install_cmd_runs_as_before_and_nothing_stale_is_passed_on(self):
-        answer = "answers: home, core, token\nC:\\h\nC:\\c.exe\n%s\n" % RUN_DIGITS
-        for says, code in (("", 0), ("something else\n", 0), ("", 101), (answer, 3),
-                           ("answers: home, core\nC:\\h\nC:\\c.exe\n", 0)):
+        for says, code in (("one line\n", 3), ("not ours\nC:\\h\n", 1), ("something else\n", 0), ("claimed\n", 0),
+                           ("claimed\nC:\\nowhere\\at\\all\n", 0), ("claimed\n{home}\nmore\n", 0), ("claimed\n{home}\n", 3)):
             with self.subTest(says=says, code=code):
                 done, lines = self.run_setup(self.exe, says=says, code=code)
+                if code and len(says.splitlines()) < 2:
+                    # A core that fails with less than its two lines did not answer: it stops here (no_answer).
+                    self.assertEqual((done.returncode, lines), (1, ["asked=[setup-answers]"]))
+                    self.assertIn("  [x]  " + TABLE["no_answer"]["3"], done.stdout.decode("utf-8"))
+                    continue
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(lines, ["asked=[-Answers]", "handed=[][][]", "args=[-Silent]"])
+                self.assertEqual(lines, ["asked=[setup-answers]", "handed=[][][]", "args=[-Silent]"])
+                self.assertFalse((self.home / TOKEN_FILE).exists())
 
     def test_an_uninstall_asks_nothing(self):
-        done, lines = self.run_setup(self.exe, "-Uninstall", says="answers: home, core, token\nC:\\h\nC:\\c.exe\n%s\n" % RUN_DIGITS)
+        done, lines = self.run_setup(self.exe, "-Uninstall", says="claimed\n{home}\n")
         self.assertEqual((done.returncode, lines), (0, ["handed=[][][]", "args=[-Uninstall -Silent]"]))
 
     def test_a_new_core_that_did_not_start_stops_it_before_install_cmd(self):
-        said = ["  [x]  " + TABLE["not_started"]["225"], TABLE["nothing_installed"]] + TABLE["more"]
-        done, lines = self.run_setup(self.exe, says="\n".join(said) + "\n", code=1)
-        self.assertEqual((done.returncode, lines), (1, ["asked=[-Answers]"]))
-        self.assertEqual(done.stdout.decode("utf-8").splitlines()[-len(said):], said)
-
-    def test_a_setup_program_that_does_not_start_stops_it_in_the_same_words(self):
         done, lines = self.run_setup(self.broken)
         self.assertEqual((done.returncode, lines), (1, []))
-        said = done.stdout.decode("utf-8")
         # 193 or 216, as Windows finds that these bytes are no program of its own.
-        started = TABLE["not_started"]["193"].replace("codex-auto-resume.exe", "codex-auto-resume-setup.exe")
-        self.assertIn("  [x]  " + started, said.replace("(error 216)", "(error 193)"))
-        self.assertIn(TABLE["nothing_installed"], said)
+        said = done.stdout.decode("utf-8").replace("(error 216)", "(error 193)").splitlines()
+        want = ["  [x]  " + TABLE["not_started"]["193"], TABLE["nothing_installed"]] + TABLE["more"]
+        self.assertEqual(said[-len(want):], want)
+
+    def test_an_archive_that_cannot_watch_stops_it_before_the_core_is_asked(self):
+        done, lines = self.run_setup(self.lacking, says="claimed\n{home}\n")
+        self.assertEqual((done.returncode, lines), (1, []))
+        self.assertIn("  [x]  " + TABLE["came_with"].replace("codex-auto-resume.exe", "car_core.dll"), done.stdout.decode("utf-8"))
 
 
 if __name__ == "__main__":

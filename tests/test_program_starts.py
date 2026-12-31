@@ -24,8 +24,6 @@ TREE = Tree(ROOT)
 # "crate file function": (marks, why it starts, what, from which folder)
 RUST = {
     # The setup programs. The archive's own one is started by whoever unpacked it, in a new folder under TEMP.
-    "car-installer install.rs asked": (
-        "", "the one-file Setup asks the archive's own setup program, under TEMP, whether the new core runs here"),
     "car-installer install.rs install_with": (
         "cmd", "the one-file Setup runs the archive's Install.cmd, which people also run by hand, until the native installer does the work"),
     "car-installer install/shortcut.rs change_with": (
@@ -33,7 +31,7 @@ RUST = {
     "car-installer dashboard.rs start": ("", "the installed Dashboard is opened at the end of an install, where the box says so"),
     "car-installer start.rs Start::program": (
         "", "the Dashboard starts the setup program just verified, under TEMP: PowerShell would be stopped for it more often"),
-    "car-bin answers.rs claim": (
+    "car-platform setup/answers.rs claim": (
         "", "the new core, under TEMP, once before a file moves: a security program that stops it is found out in time"),
     "car-bin handed.rs run_handed_after": ("", "the archive's own window program, under TEMP, shows how far the installation is"),
     "car-bin handed.rs run_logged": ("", "runs the installer's line of installer_argv and keeps what it prints in the log"),

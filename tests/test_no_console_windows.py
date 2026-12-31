@@ -670,7 +670,11 @@ class SetupStartTests(unittest.TestCase):
         install = _read("src/rust/crates/car-installer/src/install.rs")
         self.assertIn("Spawn::install_cmd(folder, args)", install)
         self.assertIn("SystemStarter.launch(spawn)?", install)
-        self.assertIn('Spawn::new([program.as_ref(), "-Answers"])', install)
+        self.assertEqual(install.split("#[cfg(test)]\nmod ")[0].count("Spawn::"), 1)
+        # What it asks of the archive's core it asks itself, by a start no window can come of.
+        answers = _read("src/rust/crates/car-platform/src/setup/answers.rs")
+        self.assertIn("question.ask(&setup::closing)", install)
+        self.assertIn("SystemStarter.start_listed(&suspended)?", answers)
         dashboard = _read("src/rust/crates/car-installer/src/dashboard.rs")
         self.assertIn("Spawn::new(args).with_program_quoted().with_cwd(home)", dashboard)
         self.assertRegex(dashboard, r"SystemStarter\s*\.launch\(start\)")
