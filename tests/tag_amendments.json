@@ -467,10 +467,14 @@
         "604c87c20",
         "0c4eab0b5",
         "110ecc936",
-        "91ae9dd0d"
+        "91ae9dd0d",
+        "6385b31de"
       ],
-      "sha256": "9ac391fe3c8439d17d1d645b00f12d75c109e57020cc9a0696ffbc5e7ffa4c24",
-      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added) csharp1228: Exercise the native workspace selection and Cargo placements and retain both archive builds and the source-independent standard rebuild using stamped native fixture inputs.",
+      "sha256": "cf1619dc00911fb97ade2292ed60fc7fe374e7124e6a2e3e57b10cbd304f47d8",
+      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added) csharp1228: Exercise the native workspace selection and Cargo placements and retain both archive builds and the source-independent standard rebuild using stamped native fixture inputs. published-python: both editions are built from a copy of the sources that holds v0.6.26's two packages, the audit takes the allowance the tag itself had for them, and the setup program of the third build is the first one's where the archives are the same bytes.",
+      "also": [
+        "published-python"
+      ],
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Checks the same advanced output directory is ignored by the anchored build rule."
     },
     "tests/test_edition_window.py": {
