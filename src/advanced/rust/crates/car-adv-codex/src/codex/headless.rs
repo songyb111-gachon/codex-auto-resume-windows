@@ -14,7 +14,7 @@
 //! exit (S7.2a): Rust has no `atexit`.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_machine::domain::ids;
@@ -48,41 +48,15 @@ pub const HEADLESS_CONFIG: [(&str, &str); 2] = [
 /// Whether Codex refused a turn with no input in this process (silent_continuation, M3B).
 pub static EMPTY_REFUSED: AtomicBool = AtomicBool::new(false);
 
-// ------------------------------------------------------------------ test seams (seat proxy5a; the product sets none)
-
-/// INTERRUPT_SECONDS and APP_LOOK_SECONDS as a test has the reference module's patched, as f64 bits (NONE: unpatched).
-static INTERRUPT_SET: AtomicU64 = AtomicU64::new(NONE);
-static APP_LOOK_SET: AtomicU64 = AtomicU64::new(NONE);
-const NONE: u64 = u64::MAX;
-/// How a wait on the caller's thread passes (`stop_all`'s): `std::thread::sleep` unless a harness set its own.
-static WAITER: OnceLock<fn(std::time::Duration)> = OnceLock::new();
-
-/// **Test seam** (seat proxy5a): the reference module's INTERRUPT_SECONDS and APP_LOOK_SECONDS as a test set them
-/// (`setattr(headless, "INTERRUPT_SECONDS", 0.5)`), None where it set none - read where the follower reads them.
-pub fn set_timing(interrupt: Option<f64>, app_look: Option<f64>) {
-    INTERRUPT_SET.store(interrupt.map_or(NONE, f64::to_bits), Ordering::SeqCst);
-    APP_LOOK_SET.store(app_look.map_or(NONE, f64::to_bits), Ordering::SeqCst);
-}
-
-fn timing(set: &AtomicU64, constant: f64) -> f64 {
-    match set.load(Ordering::SeqCst) {
-        NONE => constant,
-        bits => f64::from_bits(bits),
-    }
-}
-
-/// **Test seam** (seat proxy5a): how `stop_all` waits between its looks - a harness whose follower's thread asks the
-/// caller's thread back (advserve's pipe) answers those asks there. Set once; the product never sets it.
-pub fn set_waiter(waiter: fn(std::time::Duration)) {
-    let _ = WAITER.set(waiter);
-}
-
-fn wait(duration: std::time::Duration) {
-    match WAITER.get() {
-        Some(waiter) => waiter(duration),
-        None => std::thread::sleep(duration),
-    }
-}
+#[path = "../../tests/proxy/headless.rs"]
+#[cfg(feature = "proxy-test")]
+mod proxy;
+#[cfg(feature = "proxy-test")]
+use proxy::wait;
+#[cfg(feature = "proxy-test")]
+pub use proxy::{set_timing, set_waiter};
+#[cfg(not(feature = "proxy-test"))]
+use std::thread::sleep as wait;
 
 /// What `resume` answers.
 pub type Answer = Map;
@@ -226,8 +200,7 @@ impl Follower {
         (self.clock)()
     }
 
-    /// **Test seam** (seat proxy5a): the reference's `follower._run = {...}` as a test sets it - a live run of `shown`
-    /// (its stop asked or not) with no thread following it, or None.
+    #[cfg(feature = "proxy-test")]
     pub fn set_live(&self, run: Option<(Option<RunEnd>, Shown)>) {
         self.held().run = run.map(|(stop, shown)| Live { stop, shown });
     }
@@ -358,7 +331,12 @@ impl Follower {
                 && let Some(look) = run.app_running.as_mut()
                 && self.now() >= next_app
             {
-                next_app = self.now() + timing(&APP_LOOK_SET, APP_LOOK_SECONDS);
+                let now = self.now();
+                #[cfg(feature = "proxy-test")]
+                let interval = proxy::app_look();
+                #[cfg(not(feature = "proxy-test"))]
+                let interval = APP_LOOK_SECONDS;
+                next_app = now + interval;
                 if let Ok(answer) = look()
                     && pyval::truthy(&answer)
                 {
@@ -388,7 +366,12 @@ impl Follower {
         {
             return RunEnd::Lost;
         }
-        let deadline = self.now() + timing(&INTERRUPT_SET, INTERRUPT_SECONDS);
+        let now = self.now();
+        #[cfg(feature = "proxy-test")]
+        let timeout = proxy::interrupt();
+        #[cfg(not(feature = "proxy-test"))]
+        let timeout = INTERRUPT_SECONDS;
+        let deadline = now + timeout;
         while self.now() < deadline {
             if completed(&session.drain_events(), &run.thread_id, Some(turn)).is_some() {
                 return why;

@@ -93,3 +93,18 @@ pub fn keyed_rows(found: Value) -> Result<Vec<((Value, Value), Row)>> {
         })
         .collect()
 }
+
+impl super::scoped::Scoped<'_> {
+    /// The test's own `Scoped` this one stands for.
+    pub(super) fn standin(&self) -> Option<&dyn StandIn> {
+        self.state.standin.as_deref()
+    }
+
+    /// `state.<method>(capability, *rest)` as a test replaced it on this state (test seam, [`super::asked`]): None
+    /// where nothing replaced it, as in the product.
+    pub(super) fn replaced(&self, method: &str, rest: Vec<Value>) -> Option<Result<Value>> {
+        let mut args = vec![self.capability.clone()];
+        args.extend(rest);
+        super::asked::asked(self.state, method, args)
+    }
+}

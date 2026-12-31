@@ -15,6 +15,7 @@ use super::py;
 use super::resets::{CREDIT, MESSAGE};
 use super::session::AdvancedState;
 use super::sql::{self, Row, string};
+#[cfg(feature = "proxy-test")]
 use super::standin;
 use crate::vocabulary::{ArmingState, ChatReason, RecordState, RuleReason, RuleState, SteerState};
 
@@ -43,24 +44,12 @@ pub struct Scoped<'a> {
 }
 
 impl<'a> Scoped<'a> {
-    /// The test's own `Scoped` this one stands for (test seam, [`standin`]); None in the product.
-    fn standin(&self) -> Option<&dyn standin::StandIn> {
-        self.state.standin.as_deref()
-    }
-
-    /// `state.<method>(capability, *rest)` as a test replaced it on this state (test seam, [`super::asked`]): None
-    /// where nothing replaced it, as in the product.
-    fn replaced(&self, method: &str, rest: Vec<Value>) -> Option<Result<Value>> {
-        let mut args = vec![self.capability.clone()];
-        args.extend(rest);
-        super::asked::asked(self.state, method, args)
-    }
-
     pub fn now(&self) -> f64 {
         self.state.clock_now()
     }
 
     pub fn options(&self) -> Result<Row> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::row(standin.call("options", Vec::new())?);
         }
@@ -68,6 +57,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn wordings(&self) -> Result<Row> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::row(standin.call("wordings", Vec::new())?);
         }
@@ -75,6 +65,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn options_of(&self, other: &Value) -> Result<Row> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::row(standin.call("options_of", vec![other.clone()])?);
         }
@@ -83,6 +74,7 @@ impl<'a> Scoped<'a> {
 
     /// `rules()`: the rules, where it is the one they are written for.
     pub fn rules(&self) -> Result<Vec<Row>> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::rows(standin.call("rules", Vec::new())?);
         }
@@ -100,6 +92,7 @@ impl<'a> Scoped<'a> {
 
     /// `admission(interruption_id)`: its own admission row, or None.
     pub fn admission(&self, interruption_id: &Value) -> Result<Option<Row>> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::maybe_row(standin.call("admission", vec![interruption_id.clone()])?);
         }
@@ -111,12 +104,14 @@ impl<'a> Scoped<'a> {
 
     /// `count(code)`: one of its own codes counted with its journal line, only while on.
     pub fn count(&self, code: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call("count", vec![code.clone()])?));
         }
         if !is_on(self.on) {
             return Ok(false);
         }
+        #[cfg(feature = "proxy-test")]
         if let Some(found) = self.replaced("counted", vec![code.clone()]) {
             return Ok(standin::truth(found?));
         }
@@ -125,6 +120,7 @@ impl<'a> Scoped<'a> {
 
     /// `sample(code)`: counted today, no journal line, only while on.
     pub fn sample(&self, code: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call("sample", vec![code.clone()])?));
         }
@@ -132,6 +128,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn resent(&self, interruption_id: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(
                 standin.call("resent", vec![interruption_id.clone()])?,
@@ -141,6 +138,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn channel_paid(&self, interruption_id: &Value, claimed_at: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call(
                 "channel_paid",
@@ -152,6 +150,7 @@ impl<'a> Scoped<'a> {
 
     /// `request(interruption_id)`: its own override of one standard record.
     pub fn request(&self, interruption_id: &Value) -> Result<Option<Row>> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::maybe_row(standin.call("request", vec![interruption_id.clone()])?);
         }
@@ -160,6 +159,7 @@ impl<'a> Scoped<'a> {
 
     /// `since()`: since when it has stood where it stands, None where it is off or has no row.
     pub fn since(&self) -> Result<Value> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin.call("since", Vec::new());
         }
@@ -180,9 +180,11 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn stamped(&self, key: &Value) -> Result<Value> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin.call("stamped", vec![key.clone()]);
         }
+        #[cfg(feature = "proxy-test")]
         if let Some(found) = self.replaced("stamped", vec![key.clone()]) {
             return found;
         }
@@ -190,6 +192,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn stamp(&self, key: &Value, value: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(
                 standin.call("stamp", vec![key.clone(), value.clone()])?,
@@ -198,6 +201,7 @@ impl<'a> Scoped<'a> {
         if !is_on(self.on) {
             return Ok(false);
         }
+        #[cfg(feature = "proxy-test")]
         if let Some(found) = self.replaced("stamp", vec![key.clone(), value.clone()]) {
             return Ok(standin::truth(found?));
         }
@@ -205,12 +209,14 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn unstamp(&self, key: &Value) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call("unstamp", vec![key.clone()])?));
         }
         if !is_on(self.on) {
             return Ok(false);
         }
+        #[cfg(feature = "proxy-test")]
         if let Some(found) = self.replaced("unstamp", vec![key.clone()]) {
             return Ok(standin::truth(found?));
         }
@@ -218,6 +224,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn stamped_of(&self, other: &Value, key: &Value) -> Result<Value> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin.call("stamped_of", vec![other.clone(), key.clone()]);
         }
@@ -234,11 +241,13 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn counted_since(&self, code: &Value, since: &Value) -> Result<i64> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::whole(
                 standin.call("counted_since", vec![code.clone(), since.clone()])?,
             );
         }
+        #[cfg(feature = "proxy-test")]
         if let Some(found) = self.replaced("counted_since", vec![code.clone(), since.clone()]) {
             return standin::whole(found?);
         }
@@ -260,6 +269,7 @@ impl<'a> Scoped<'a> {
 
     pub fn journal_times(&self, other: &Value, word: &Value, since: &Value) -> Result<Vec<Value>> {
         // seat proxy5b2: the test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::items(standin.call(
                 "journal_times",
@@ -270,6 +280,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn passed(&self, measurement: &Value) -> bool {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin
                 .call("passed", vec![measurement.clone()])
@@ -280,6 +291,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn failed(&self, measurement: &Value) -> bool {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin
                 .call("failed", vec![measurement.clone()])
@@ -290,6 +302,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn armed(&self, other: &Value) -> bool {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin
                 .call("armed", vec![other.clone()])
@@ -487,8 +500,9 @@ impl Handle<'_> {
     }
 
     // ---------------------------------------------------------------- MeterHandle
-    /// `meter.on()`: the handle's `on`; a test's own `Scoped` is asked its `meter.on()` (test seam, [`standin`]).
+    /// `meter.on()`: the handle's `on`; a test's own `Scoped` is asked its `meter.on()` (test seam, `standin`).
     pub fn meter_on(&self) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             return Ok(standin::truth(standin.call("meter.on", Vec::new())?));
         }
@@ -496,8 +510,9 @@ impl Handle<'_> {
     }
 
     /// `meter.rows()`: {(bucket, minutes): row}, as pairs; a test's own `Scoped` is asked its `meter.rows()` (test
-    /// seam, [`standin`]: a dict whose keys are not text crosses as `{"__pairs__": [[key, row], ...]}`).
+    /// seam, `standin`: a dict whose keys are not text crosses as `{"__pairs__": [[key, row], ...]}`).
     pub fn meter_rows(&self) -> Result<Vec<((Value, Value), Row)>> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             return standin::keyed_rows(standin.call("meter.rows", Vec::new())?);
         }
@@ -505,13 +520,14 @@ impl Handle<'_> {
     }
 
     /// `meter.mark(bucket, minutes, warned_reset_at=...)`: whether a row was marked; only while the meter or the pause
-    /// writes. A test's own `Scoped` is asked its `meter.mark(...)` (test seam, [`standin`]).
+    /// writes. A test's own `Scoped` is asked its `meter.mark(...)` (test seam, `standin`).
     pub fn meter_mark(
         &self,
         bucket: &Value,
         minutes: &Value,
         warned_reset_at: &Value,
     ) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             return Ok(standin::truth(standin.call(
                 "meter.mark",
@@ -530,8 +546,9 @@ impl Handle<'_> {
     }
 
     /// `meter.save(windows)`: only the meter writes a reading, only while on. A test's own `Scoped` is asked its
-    /// `meter.save(windows)` (test seam, [`standin`]): what it answers is not a count, so 0.
+    /// `meter.save(windows)` (test seam, `standin`): what it answers is not a count, so 0.
     pub fn meter_save(&self, windows: &Value) -> Result<i64> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             standin.call("meter.save", vec![windows.clone()])?;
             return Ok(0);
@@ -564,8 +581,9 @@ impl Handle<'_> {
 
     // ---------------------------------------------------------------- AnalyticsHandle
     /// `analytics.on()`: whether it may write now; a test's own `Scoped` is asked its `analytics.on()` (test seam,
-    /// seat proxy5g, [`standin`]).
+    /// seat proxy5g, `standin`).
     pub fn analytics_on(&self) -> Result<bool> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             return Ok(standin::truth(standin.call("analytics.on", Vec::new())?));
         }
@@ -573,8 +591,9 @@ impl Handle<'_> {
     }
 
     /// `analytics.files()`: usage_analytics' files read so far; nothing for another. A test's own `Scoped` is asked
-    /// its `analytics.files()` (test seam, seat proxy5g, [`standin`]).
+    /// its `analytics.files()` (test seam, seat proxy5g, `standin`).
     pub fn analytics_files(&self) -> Result<Row> {
+        #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
             return standin::row(standin.call("analytics.files", Vec::new())?);
         }

@@ -187,3 +187,30 @@ fn after_a_claim_a_pause_that_commits_first_still_refuses_the_start() {
 
 #[path = "fix72_anchor/permission.rs"]
 mod permission;
+
+#[test]
+fn a_proxy_can_refuse_one_stamp_then_leave_the_next_to_the_store() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let owner = std::thread::current().id();
+    let refused = Arc::new(AtomicBool::new(false));
+    let seen = refused.clone();
+    car_adv::capabilities::replaced::install(Box::new(move |capability, method, args, on| {
+        if std::thread::current().id() == owner
+            && capability == "window_anchor"
+            && method == "_stamp"
+            && args.first() == Some(&Value::from("anchor_started_at"))
+            && on == Some(true)
+            && !seen.swap(true, Ordering::SeqCst)
+        {
+            return Some(Ok(Value::Bool(false)));
+        }
+        None
+    }));
+    let (_, log, _) = run("refused-stamp", "");
+    assert!(refused.load(Ordering::SeqCst));
+    assert_eq!(began(&log), 0);
+    let (_, log, _) = run("real-stamp", "");
+    assert_eq!(began(&log), 1);
+}

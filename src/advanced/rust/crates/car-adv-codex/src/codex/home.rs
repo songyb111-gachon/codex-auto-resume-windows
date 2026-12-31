@@ -23,6 +23,7 @@ impl car_config::Links for PlatformLinks {
 /// `inuse.home(paths)`: the Codex home the watcher told, else CODEX_HOME's as the watcher finds it; the reference's
 /// raise (`ConfigError`, `OSError`) where none can be named.
 pub fn codex_home(paths: &Paths) -> Result<String, Raised> {
+    #[cfg(feature = "proxy-test")]
     if let Some(home) = CODEX_HOME.get() {
         return home(paths);
     }
@@ -32,13 +33,16 @@ pub fn codex_home(paths: &Paths) -> Result<String, Raised> {
 }
 
 /// A Codex home that answers [`codex_home`] instead of the told home and CODEX_HOME's.
+#[cfg(feature = "proxy-test")]
 pub type CodexHome = dyn Fn(&Paths) -> Result<String, Raised> + Send + Sync;
 
+#[cfg(feature = "proxy-test")]
 static CODEX_HOME: std::sync::OnceLock<Box<CodexHome>> = std::sync::OnceLock::new();
 
 /// A test seam, given once: the advanced proxy (advserve `ops_proxy4b2`) answers [`codex_home`] from the test's own
 /// scratch home only, and refuses otherwise, so no read under the proxy reaches this PC's Codex home. The product
 /// installs none (the told home, else CODEX_HOME's, as before).
+#[cfg(feature = "proxy-test")]
 pub fn install_codex_home(home: Box<CodexHome>) {
     let _ = CODEX_HOME.set(home);
 }

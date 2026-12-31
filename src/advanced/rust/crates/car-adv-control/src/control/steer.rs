@@ -126,10 +126,14 @@ pub fn request(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
     // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
     // car-adv reads no home then. Without an asker, no home is F20's state_unavailable (the reference raised).
-    let target = match crate::asked::ask(
+    #[cfg(feature = "proxy-test")]
+    let patched = crate::asked::ask(
         "control.steer.latest_status",
         &[home.as_deref().map_or(Value::Null, text), thread.clone()],
-    ) {
+    );
+    #[cfg(not(feature = "proxy-test"))]
+    let patched: Option<std::result::Result<Value, String>> = None;
+    let target = match patched {
         Some(Ok(found)) => pyval::eq(&found, &text(RUNNING)).then(car_platform::ipc_pipe::uuid4),
         Some(Err(class)) => {
             return Err(crate::state::Error::python(

@@ -200,7 +200,6 @@ pub fn script_of(paths: &Paths) -> PathBuf {
         .join("bootstrap.ps1")
 }
 
-// ---------------------------------------------------------------------------------------------- the check
 /// A child's exit code as Python's `returncode` (Windows' unsigned exit code).
 fn returncode(status: std::process::ExitStatus) -> i64 {
     status.code().map_or(-1, |code| i64::from(code as u32))
@@ -322,8 +321,7 @@ pub trait Checking: Send {
     fn leave(self: Box<Self>);
 }
 
-/// What `run_check` reaches (test seam, seat proxy5g: the advanced proxy hands the test's patched `pwsh.executable`,
-/// `os.environ` and `subprocess.Popen`; the product's are [`SystemHands`]).
+/// The system implementation uses PowerShell, the current environment and the platform starter.
 pub trait CheckHands {
     /// `pwsh.executable()`: Windows PowerShell's full path, or None.
     fn executable(&self) -> Result<Option<String>, Raised>;
@@ -405,8 +403,7 @@ pub fn run_check(
     run_check_with(&SystemHands, script, home, seconds, said).unwrap_or(None)
 }
 
-/// [`run_check`] over the hands given (test seam, seat proxy5g); a raise of a hand other than the start's OSError and
-/// the wait's TimeoutExpired goes out, as the reference's does.
+/// A start or wait can also propagate an unexpected error from a scripted check.
 pub fn run_check_with(
     hands: &dyn CheckHands,
     script: &Path,
@@ -461,8 +458,8 @@ pub fn run_check_with(
     }
 }
 
-// ---------------------------------------------------------------------------------------------- the seams
 /// `run(script, home)`: a check, as `run_check` answers; the stand-in a test hands. `None` uses `run_check` itself.
+#[cfg(feature = "proxy-test")]
 pub type Run = Box<dyn Fn(&Path, &str) -> Result<Answered, Raised> + Send + Sync>;
 /// `managed()`: whether an administrator's DisableUpdateCheck is set (`False` lets a check start).
 pub type Managed = Box<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
@@ -472,8 +469,7 @@ pub type Start = Box<dyn Fn(Box<dyn FnOnce() + Send>) -> Result<(), Raised> + Se
 pub type Installed = Box<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
 /// One line in the watcher's log.
 pub type Log = Box<dyn Fn(&str) -> Result<(), Raised> + Send + Sync>;
-/// The whole check as `_check` makes it, `said` given (test seam, seat proxy5g): the advanced proxy asks the test's
-/// `_run`, else the module's `run_check` as the test has it (patched, or car-adv's over the test's hands).
+#[cfg(feature = "proxy-test")]
 pub type CheckWith =
     Box<dyn Fn(&Path, &str, &mut Vec<&'static str>) -> Result<Answered, Raised> + Send + Sync>;
 
@@ -493,7 +489,6 @@ pub fn thread_start(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
         .map_err(|_| Raised::new("RuntimeError"))
 }
 
-// ---------------------------------------------------------------------------------------------- the code
 #[derive(Default)]
 struct Held {
     offered: Option<(String, bool)>,
@@ -507,7 +502,9 @@ struct Held {
 struct Inner {
     paths: Paths,
     bound: Mutex<Option<Bound>>,
+    #[cfg(feature = "proxy-test")]
     run: Option<Run>,
+    #[cfg(feature = "proxy-test")]
     check_with: Option<CheckWith>,
     managed: Managed,
     start: Start,
@@ -518,7 +515,6 @@ struct Inner {
     loaded: Mutex<bool>,
 }
 
-/// `IdleUpdateCheck(paths, run=..., managed=..., start=..., installed=..., log=...)`.
 #[derive(Clone)]
 pub struct IdleUpdateCheck {
     inner: Arc<Inner>,
@@ -529,7 +525,7 @@ type Answer<T> = Result<T, Raised>;
 impl IdleUpdateCheck {
     pub fn new(
         paths: Paths,
-        run: Option<Run>,
+        #[cfg(feature = "proxy-test")] run: Option<Run>,
         managed: Managed,
         start: Start,
         installed: Installed,
@@ -539,7 +535,9 @@ impl IdleUpdateCheck {
             inner: Arc::new(Inner {
                 paths,
                 bound: Mutex::new(None),
+                #[cfg(feature = "proxy-test")]
                 run,
+                #[cfg(feature = "proxy-test")]
                 check_with: None,
                 managed,
                 start,
@@ -552,7 +550,7 @@ impl IdleUpdateCheck {
         }
     }
 
-    /// The code with the whole check handed (test seam, seat proxy5g): `check_with` is asked where `run` would be.
+    #[cfg(feature = "proxy-test")]
     pub fn with_check(
         paths: Paths,
         check_with: CheckWith,
@@ -579,7 +577,7 @@ impl IdleUpdateCheck {
             .ok_or_else(|| Raised::new("AttributeError"))
     }
 
-    /// `_line`: the log line of a check that ended, not yet written (test seam, seat proxy5g).
+    #[cfg(feature = "proxy-test")]
     pub fn line(&self) -> Option<String> {
         lock(&self.inner.held).line.clone()
     }
@@ -666,20 +664,18 @@ impl IdleUpdateCheck {
     /// `_check()`: the check, on its own thread - what it offers, kept at once, and its word for the next tick.
     pub fn check(&self) {
         let paths = &self.inner.paths;
-        // The reference's `try` spans the check and what is read of it; a panic there is its `except Exception` arm
-        // (D15), so `running` is cleared below whatever happened.
         let ended = catch(|| {
-            let mut why: Vec<&'static str> = Vec::new();
+            let script = script_of(paths);
+            let home = &paths.home;
+            let mut why = Vec::new();
+            #[cfg(feature = "proxy-test")]
             let answered = match (&self.inner.check_with, &self.inner.run) {
-                (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
-                (None, None) => Ok(run_check(
-                    &script_of(paths),
-                    &paths.home,
-                    CHECK_SECONDS,
-                    &mut why,
-                )),
-                (None, Some(run)) => run(&script_of(paths), &paths.home),
+                (Some(check), _) => check(&script, home, &mut why),
+                (None, None) => Ok(run_check(&script, home, CHECK_SECONDS, &mut why)),
+                (None, Some(run)) => run(&script, home),
             };
+            #[cfg(not(feature = "proxy-test"))]
+            let answered: Answer<_> = Ok(run_check(&script, home, CHECK_SECONDS, &mut why));
             answered.map(|answered| {
                 let found = answered
                     .as_ref()
@@ -869,6 +865,7 @@ impl Code for IdleUpdateCheck {
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(IdleUpdateCheck::new(
         paths.clone(),
+        #[cfg(feature = "proxy-test")]
         None,
         Box::new(managed_policy),
         Box::new(thread_start),

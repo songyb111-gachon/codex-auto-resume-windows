@@ -3,7 +3,17 @@
 
 #![forbid(unsafe_code)]
 
+#[path = "../tests/proxy/asked.rs"]
+#[cfg(any(test, feature = "proxy-test"))]
 pub mod asked;
+#[cfg(not(any(test, feature = "proxy-test")))]
+pub mod asked {
+    use car_machine::json::Value;
+
+    pub fn ask(_: &str, _: &[Value]) -> Option<Result<Value, String>> {
+        None
+    }
+}
 pub mod control;
 pub mod report;
 pub mod surfaces;

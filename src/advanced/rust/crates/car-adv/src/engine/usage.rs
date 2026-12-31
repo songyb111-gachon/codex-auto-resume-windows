@@ -712,11 +712,11 @@ pub struct MeterInner {
     pub said: Option<&'static str>,
     pub skipped_at: Option<f64>,
     held: Option<((String, String), Box<dyn MeterBackend>)>,
+    #[cfg(feature = "proxy-test")]
     app_running: Option<AppRunning>,
 }
 
-/// The reference's `UsageMeter(paths, app_running=...)`: whether the Codex app runs now, as an entry point or a harness
-/// says it - `None` from the seam where it says nothing (the backend's pairing look decides then).
+#[cfg(feature = "proxy-test")]
 pub type AppRunning = Arc<dyn Fn() -> Option<bool> + Send + Sync>;
 
 /// `UsageMeter(paths)`: usage_meter's code, its P8 errand.
@@ -756,13 +756,13 @@ impl UsageMeter {
                 said: None,
                 skipped_at: None,
                 held: None,
+                #[cfg(feature = "proxy-test")]
                 app_running: None,
             })),
         }
     }
 
-    /// **Test seam** (seat proxy4a2; the product never calls it): the reference's `app_running=` - where it answers,
-    /// `_running()` is `app_running() is True`, no backend made and no skip said, as the reference's.
+    #[cfg(feature = "proxy-test")]
     pub fn set_app_running(&self, seam: Option<AppRunning>) {
         self.lock().app_running = seam;
     }
@@ -780,9 +780,7 @@ impl UsageMeter {
         self.lock().look()
     }
 
-    /// **Test seam** (seat proxy5a; the product never calls it): the reference's `_running()` as a test calls it by
-    /// name (`UsageMeter._running(meter)`) - whether the Codex app runs now, the backend kept and the skip's why set as
-    /// a look sets them.
+    #[cfg(feature = "proxy-test")]
     pub fn running_now(&self) -> bool {
         self.lock().running()
     }
@@ -815,6 +813,7 @@ impl MeterInner {
     /// checks run again), else made afresh; the pairing look's elsewhere kept (`inuse.saw`); where it does not run,
     /// `why` says which of SKIPS stood in the way.
     fn running(&mut self) -> bool {
+        #[cfg(feature = "proxy-test")]
         if let Some(answered) = self.app_running.as_ref().and_then(|seam| seam()) {
             return answered;
         }

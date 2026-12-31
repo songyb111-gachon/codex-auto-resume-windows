@@ -83,6 +83,7 @@ impl Goals {
 
     /// **Test seam** (seat proxy5a2): `_path()`, the newest generation's file this would read - which a test watches
     /// being opened (`patch.object(Goals, "_connect", wraps=...)`).
+    #[cfg(feature = "proxy-test")]
     pub fn newest(&self) -> Read<String> {
         self.path()
     }

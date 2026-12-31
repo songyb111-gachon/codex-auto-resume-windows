@@ -11,7 +11,9 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Num};
 
-use super::held::{client_recorded, count_of, replaced, seconds};
+use super::held::{client_recorded, seconds};
+#[cfg(feature = "proxy-test")]
+use super::held::{count_of, replaced};
 use super::stage4::{follow, unsubscribed, word};
 use super::{
     Context, FaultKind, Found, ProbeFault, Res, as_text, await_turn, blocked, get, is_dict,
@@ -64,6 +66,7 @@ fn thread_text(ctx: &Context<'_>) -> Value {
 // ------------------------------------------------------------------------------------------------ the helpers
 /// `_latest_kinds(ctx)`: (the latest turn's status or None, only compaction and reasoning, a person's message there).
 pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool)> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_latest_kinds", vec![Value::Null]) {
         return match &found? {
             Value::Array(three) if three.len() == 3 => Ok((
@@ -98,6 +101,7 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
 
 /// `_turn_in_history(ctx, turn_id)`.
 fn turn_in_history(ctx: &Context<'_>, turn_id: Option<&str>) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_turn_in_history",
@@ -118,6 +122,7 @@ pub(super) fn turns_after(
     thread: &str,
     first: Option<&Turn>,
 ) -> i64 {
+    #[cfg(feature = "proxy-test")]
     let handed = || {
         first.map_or(Value::Null, |turn| {
             object(vec![
@@ -126,6 +131,7 @@ pub(super) fn turns_after(
             ])
         })
     };
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_turns_after",
@@ -286,20 +292,9 @@ pub(super) fn mk(ctx: &mut Context<'_>) -> Res<Found> {
 // ------------------------------------------------------------------------------------------------ MO
 /// `_holder(ctx, home)`: none, app, session or unknown.
 fn holder(ctx: &mut Context<'_>, home: &str) -> &'static str {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_holder", vec![Value::Null, text(home)]) {
-        let said = found
-            .map(|found| car_machine::pytext::py_str(&found))
-            .unwrap_or_default();
-        return [
-            ObservedWord::None,
-            ObservedWord::App,
-            ObservedWord::Session,
-            ObservedWord::Unknown,
-        ]
-        .into_iter()
-        .map(ObservedWord::as_str)
-        .find(|word| *word == said)
-        .unwrap_or(ObservedWord::Unknown.as_str());
+        return super::proxy::holder(found);
     }
     let thread = ctx.probe_thread.clone();
     let found = (|| -> Res<Option<&'static str>> {
