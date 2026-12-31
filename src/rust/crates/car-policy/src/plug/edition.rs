@@ -5,7 +5,7 @@
 //! its exact name in the listing, and its first `__init__` file the source one), so the installer, the bootstrap and
 //! the core agree, and [`cached_copy`] reads the edition of Codex's newest copy of this plugin the same way.
 //!
-//! In Rust the advanced code is compiled into the advanced binaries (D2), so [`load`] takes the advanced crate's
+//! In Rust the advanced code is compiled into the advanced binaries, so [`load`] takes the advanced crate's
 //! factory where Python imported a package: the standard binaries pass none and run NULL; an installation the look
 //! calls advanced, whose plug cannot be made - no factory in this binary, another PLUG_API, a factory that fails or
 //! makes no advanced plug - runs as the standard edition with a [`DamagedPlug`] that says why, and is never half loaded.

@@ -1,5 +1,5 @@
 //! The few questions about paths the settings need answered by Windows, handed in (car-policy makes no Windows call;
-//! D3 keeps every one in car-platform).
+//! car-platform makes every one).
 //!
 //! The reference asks them of `ntpath` and `pathlib`: `os.path.islink` (a real symbolic link only - a junction is a
 //! folder), `os.path.isjunction`, `os.path.normcase` (LCMapStringEx on the invariant locale), `os.path.abspath`

@@ -2,7 +2,7 @@
 //!
 //! Evaluated in order, and the first that does not pass is the reason shown. The vector is written down with the
 //! record so what was decided can be read back afterwards, and anything unexpected in a stored one becomes UNKNOWN
-//! rather than a pass. Moved here from car-store's seam (S1.2 had ported the parts the store runs).
+//! rather than a pass.
 //!
 //! The functions take a stored record ([`Row`]) with the store's column types - numbers, words, `None` - as every
 //! caller hands one (the store validates each write); a record of other types is not one they are asked about.
@@ -296,7 +296,7 @@ pub fn inherited(
         "parent_interruption_id",
         get(parent, "interruption_id").clone(),
     ));
-    // Recoveries in a row with no progress (STANDARDS A21; the maintainer, 2026-12-27): a turn that made progress starts
+    // Recoveries in a row with no progress (STANDARDS A21, 2026-12-27): a turn that made progress starts
     // the count over. v0.6.28 and before kept the parent's, and so counted every one of the chain.
     let count = match failed_turn_progress {
         Value::Bool(true) => 0,

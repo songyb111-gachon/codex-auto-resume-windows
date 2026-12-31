@@ -1,6 +1,6 @@
-//! Seat nufix (REVIEW-nu NUR-3; DECISIONS.md "REVIEW-nu's findings"): the limit type a corroborated failure is registered
-//! with always fits the store's field - car-store `validate.rs` takes at most 160 code points, none below 32 nor 127 -
-//! whatever the reading or the snapshot named; it is cut between whole characters, never inside one.
+//! The limit type a corroborated failure is registered with always fits the store's field - car-store `validate.rs`
+//! takes at most 160 code points, none below 32 nor 127 - whatever the reading or the snapshot named; it is cut between
+//! whole characters, never inside one.
 
 use car_machine::json::Value;
 use car_policy::classify::failures::{CORROBORATED, LIMIT_TYPE_POINTS, corroborated_hint};

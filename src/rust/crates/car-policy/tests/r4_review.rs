@@ -1,4 +1,4 @@
-//! The review of v0.6.29 step R4: the typed forms on inputs its own tests do not try.
+//! The typed forms on inputs its own tests do not try.
 
 use std::path::Path;
 

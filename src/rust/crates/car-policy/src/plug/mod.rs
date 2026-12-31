@@ -7,11 +7,11 @@
 //!
 //! * Only core acts. A hook answers; at a decision point it answers [`Answer::Defer`] or a member of that point's closed
 //!   set ([`alternatives`]), and core carries the member out itself.
-//! * A hook that fails costs its own answer and nothing else: an `Err` or a panic (caught here, D15) puts NULL's
+//! * A hook that fails costs its own answer and nothing else: an `Err` or a panic (caught here) puts NULL's
 //!   answer in its place and counts in `failures`.
 //! * A hook is handed borrows: what core reads again after asking is never the value a hook could change.
 //!
-//! # How the advanced edition plugs in (D2)
+//! # How the advanced edition plugs in
 //!
 //! The advanced workspace depends on this trait by path and supplies an [`edition::Factory`]
 //! to [`edition::load`]. A failed factory becomes a [`DamagedPlug`]. The standard binaries
@@ -80,7 +80,7 @@ pub type Hook<T> = Result<Answer<T>, HookFailed>;
 pub struct ReadFailed(pub &'static str);
 
 /// A channel a plug named at P5: core calls `send` once, after its claim and inside its launch guard, which a channel
-/// that takes time to reach Codex asks again (`still`) right before its first request (FLOW-4).
+/// that takes time to reach Codex asks again (`still`) right before its first request.
 pub trait Channel: Send {
     fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>, still: Still) -> Value;
     /// Whether this send may wait for its receipt on a worker beside others (P12); held to `true` itself.
