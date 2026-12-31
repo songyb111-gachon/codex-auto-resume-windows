@@ -35,6 +35,7 @@ use super::github::{self, GhError, Inspected, Ready, Runner};
 use super::reading::{self, WatcherView};
 use super::records::{self, World};
 use super::seam::{CodexHome, HomeMutex, MakeMutex, Runtime};
+use crate::control::analytics::whole_or_none;
 use crate::registry::CapabilityDef;
 use crate::state::seam::Tokens;
 use crate::vocabulary::{
@@ -741,18 +742,6 @@ impl Flow {
     fn note(&self, runtime: &Arc<dyn Runtime>, definition: &CapabilityDef, code: &str) {
         let _ = runtime.note(definition, code, (self.config.clock)());
     }
-}
-
-/// A new file at `path` with what `write` puts in it.
-fn whole_or_none(
-    path: &Path,
-    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
-) -> std::io::Result<()> {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .and_then(|mut handle| write(&mut handle))
 }
 
 #[cfg(test)]

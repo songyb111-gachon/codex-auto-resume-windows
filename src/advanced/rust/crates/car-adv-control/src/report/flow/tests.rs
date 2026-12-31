@@ -148,3 +148,29 @@ fn a_check_asks_github_nothing_more_once_the_capability_is_off() {
     }
     std::fs::remove_dir_all(&home).unwrap();
 }
+
+#[test]
+fn a_save_that_stops_part_way_leaves_nothing_and_can_be_tried_again() {
+    let folder = std::env::temp_dir().join(format!("car-report-save-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("report.json");
+    let full = || std::io::Error::from(std::io::ErrorKind::StorageFull);
+    let stopped = whole_or_none(&file, |handle| {
+        std::io::Write::write_all(handle, b"{\"half")?;
+        Err(full())
+    });
+    assert!(stopped.is_err());
+    assert!(
+        !file.exists(),
+        "half a report under the name that was chosen"
+    );
+    whole_or_none(&file, |handle| std::io::Write::write_all(handle, b"{}")).unwrap();
+    let again = whole_or_none(&file, |_| Err(full())).unwrap_err();
+    assert_eq!(again.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        b"{}",
+        "never one that was there"
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}

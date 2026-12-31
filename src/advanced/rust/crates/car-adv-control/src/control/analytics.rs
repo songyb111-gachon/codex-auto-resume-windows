@@ -557,3 +557,4 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
 
 mod csv;
 pub use csv::save_csv;
+pub(crate) use csv::whole_or_none;
