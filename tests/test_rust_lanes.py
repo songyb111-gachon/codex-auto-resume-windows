@@ -408,7 +408,8 @@ class MustRunTests(unittest.TestCase):
             skips |= more
         self.assertEqual(skips - {path for path, _said in lanes.IN_PACKAGE} - self.PLANTED, {
             path for path in lanes.MUST_RUN if path.startswith("tests/")})
-        package = _run(_step(self.jobs["package"], "The installer's proofs on scratch homes")).split()
+        package = " ".join(_run(_step(self.jobs["package"], step)) for step in (
+            "The installer's proofs on scratch homes", "The programs cargo built here are this tree's")).split()
         for path, _said in lanes.IN_PACKAGE:
             self.assertIn(Path(path).stem, package)
         with tempfile.TemporaryDirectory() as scratch:
