@@ -401,7 +401,14 @@ impl Engine for Cores<'_> {
                     .ok_or(Unreadable::Invalid)?
                     .to_owned(),
             ]),
-            Source::Installed(proof) => self.places.installed(proof)?,
+            Source::Installed(proof) => match (self.places.installed(proof)?, role) {
+                // The installed program is what this checks: where it is gone, no other core answers for it.
+                (_, Role::Doctor) => {
+                    let core = self.places.home.join(CORE);
+                    Some(vec![core.to_str().ok_or(Unreadable::Invalid)?.to_owned()])
+                }
+                (line, _) => line,
+            },
         };
         let Some(line) = line else {
             return Ok(1);
@@ -415,7 +422,11 @@ impl Engine for Cores<'_> {
                 for line in self.refusals.take() {
                     let _ = out.emit(Event::Line(line));
                 }
-                Ok(1)
+                // An installation whose program does not start is not one whose check found something.
+                match role {
+                    Role::Doctor => Err(unreadable(error)),
+                    _ => Ok(1),
+                }
             }
         }
     }

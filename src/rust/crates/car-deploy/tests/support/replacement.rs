@@ -271,6 +271,35 @@ fn setup_refused_before_start_and_an_answered_failure_are_distinct() {
     }
 }
 
+/// Everything is in place and set up, and the program no longer starts: never told as an installation that is running, and
+/// the next run checks it again.
+#[test]
+fn a_health_check_that_does_not_start_is_never_a_success() {
+    for origin in ["first", "update"] {
+        let s = Scratch::new();
+        prepare(&s, origin);
+        extras(&s);
+        let mut case = Case {
+            problem: "program gone",
+            ..Case::default()
+        };
+        let stop = case.run_install(&s, &[], false).unwrap_err();
+        assert_eq!(stop.code, 1);
+        for said in [M::DoctorWarning, M::NoLongerStarts, M::Problems] {
+            assert!(case.lines.contains(&said.line().text), "{:?}", case.lines);
+        }
+        assert_eq!(case.lines.last(), Some(&M::Problems.line().text));
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            ..Case::default()
+        };
+        let answer = case.run_install(&s, &[], false);
+        assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+        assert!(!case.lines.contains(&M::NoLongerStarts.line().text));
+    }
+}
+
 #[test]
 fn a_read_only_dashboard_handle_can_allow_a_rename() {
     let s = Scratch::new();

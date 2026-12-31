@@ -151,6 +151,29 @@ fn a_core_that_is_gone_is_said_once() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// The health check is of the installed program: where that is gone no other core answers for it, and it is no answer.
+#[test]
+fn a_health_check_asks_the_installed_program_alone() {
+    let root = folder("check");
+    let here = places(&root);
+    let payload = here.payload.join(CORE);
+    std::fs::create_dir_all(payload.parent().unwrap()).unwrap();
+    std::fs::write(&payload, b"").unwrap();
+    std::fs::create_dir_all(here.home.join(r"app\bin")).unwrap();
+    let refusals = Refusals::default();
+    let registry = car_platform::registry::FakeRegistry::new();
+    let mut cores = Cores::new(&here, &refusals, |_, _| false, &registry);
+    let mut out = Lines::default();
+    let proof = VerifiedHome {
+        root: home::canonical(&here.home).unwrap(),
+        home: None,
+    };
+    let answer = cores.run(Source::Installed(&proof), Role::Doctor, &mut out);
+    assert!(answer.is_err(), "{answer:?}");
+    assert!(out.0[0].1.ends_with("the file was there and is gone."));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 fn command(line: &str) -> Child {
     let shell = car_platform::setup::system_directory()
         .unwrap()

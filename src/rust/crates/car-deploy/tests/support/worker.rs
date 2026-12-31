@@ -6,6 +6,7 @@ impl Engine for Case {
     fn run(&mut self, _: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
         self.calls.push(role);
         match role {
+            Role::Doctor if self.problem == "program gone" => Err(Unreadable::System(2)),
             Role::Doctor => {
                 if self.doctor != 0 {
                     engine_line(out, "health check     : problem - before")?;

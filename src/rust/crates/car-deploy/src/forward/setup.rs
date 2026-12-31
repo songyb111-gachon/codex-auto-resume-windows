@@ -428,11 +428,12 @@ impl Run<'_> {
             Role::Doctor,
             &mut doctor,
         );
+        let gone = code.is_err();
         let problem = if code == Ok(0) {
             None
         } else {
             say(doctor.output, M::DoctorWarning);
-            if code.is_err() {
+            if gone {
                 say(doctor.output, M::NoLongerStarts);
             }
             Some(
@@ -450,7 +451,7 @@ impl Run<'_> {
         if let Some(owed) = self.reopen.take() {
             lines(io.out, owed.open(self.home, io.environment, true));
         }
-        if lost.is_some() {
+        if gone || lost.is_some() {
             return Err(failed(io.out, F::Problems));
         }
         self.record.progress.owed_start = owed;
