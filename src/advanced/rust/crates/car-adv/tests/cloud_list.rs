@@ -1,3 +1,4 @@
+use car_adv_codex::codex::cloud_apart::start;
 use car_adv_codex::codex::cloud_list::{Coverage, scan};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 use std::fs;
@@ -91,8 +92,8 @@ fn exercise(root: &Path) {
     ] {
         fs::write(folder.join("scenario"), scenario).unwrap();
         fs::write(&keys, []).unwrap();
-        let start = std::time::Instant::now();
-        let answer = scan(&system, program.to_str().unwrap(), &home, &|| {
+        let began = std::time::Instant::now();
+        let answer = scan(&system, program.to_str().unwrap(), &home, &start, &|| {
             scenario == "stopped"
         });
         let record = fs::read(&keys).unwrap();
@@ -107,7 +108,7 @@ fn exercise(root: &Path) {
             assert_eq!(printed, [Some(1_798_564_073), Some(1_798_580_745)]);
         }
         if !expected.is_empty() {
-            assert!(start.elapsed().as_secs() >= 4);
+            assert!(began.elapsed().as_secs() >= 4);
         }
         inspect(root);
     }

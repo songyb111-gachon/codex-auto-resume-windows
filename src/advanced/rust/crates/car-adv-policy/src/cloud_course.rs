@@ -7,8 +7,8 @@
 use std::collections::HashMap;
 
 use crate::cloud_time::{
-    AFTER_OPENING, APART, BLINK, Due, History, Hold, LOOK_AGE, Look, Owner, READING_AGE, RULE,
-    Shown, Stopped, Usage,
+    APART, BLINK, Due, History, Hold, LOOK_AGE, Look, Owner, READING_AGE, RULE, Shown, Stopped,
+    Usage,
 };
 
 /// From this percentage on the closing may come any minute.
@@ -195,7 +195,7 @@ impl Course {
             }
             Usage::Open => {
                 let opened = history.opening(owner)?;
-                if now - opened > AFTER_OPENING {
+                if history.late(opened, now) {
                     return None;
                 }
                 match since(opened) {
@@ -429,7 +429,7 @@ impl Course {
 pub fn over(history: &History, owner: &Owner, row: &Row<'_>, now: i64) -> bool {
     match RULE.closed(history, owner, row.updated_at) {
         Ok((closed, opened)) => {
-            closed != row.closed_at || opened.is_some_and(|at| now - at > AFTER_OPENING)
+            closed != row.closed_at || opened.is_some_and(|at| history.late(at, now))
         }
         Err(_) => true,
     }

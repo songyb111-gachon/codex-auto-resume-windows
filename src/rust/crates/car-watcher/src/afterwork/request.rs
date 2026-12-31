@@ -66,10 +66,28 @@ impl PowerControl for car_control::Control {
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>> {
         Ok(self.plug().power(facts))
     }
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
+        self.plug().recoveries()
+    }
+}
+
+/// Core's records, and after them the recoveries the plug keeps itself. Where it cannot say, the PC stays on.
+pub(super) fn recoveries(store: &Store, control: &dyn PowerControl) -> Res<Vec<Value>> {
+    let kept = control.plug_recoveries().ok_or_else(|| py("HookFailed"))?;
+    let rows = store.all_records()?.into_iter();
+    Ok(rows
+        .chain(kept.iter().map(|each| each.row()))
+        .map(Value::Object)
+        .collect())
 }
 
 /// The last notice may take seconds. Recheck both Codex and recoveries after it.
-pub(super) fn still_idle(look: &mut Look, threads: &[String], now: f64) -> Res<bool> {
+pub(super) fn still_idle(
+    look: &mut Look,
+    control: &dyn PowerControl,
+    threads: &[String],
+    now: f64,
+) -> Res<bool> {
     let Some(engine) = look.engine.as_deref_mut() else {
         return Ok(false);
     };
@@ -77,8 +95,7 @@ pub(super) fn still_idle(look: &mut Look, threads: &[String], now: f64) -> Res<b
         return Ok(false);
     }
     let window = follow_window(Some(engine));
-    for row in look.store.all_records()? {
-        let row = Value::Object(row);
+    for row in recoveries(look.store, control)? {
         if decision::is_open(&row).map_err(py)?
             || car_machine::domain::states::still_followed(&row, &Value::Float(now), &window)
                 .map_err(py)?
@@ -192,7 +209,7 @@ impl AfterWork {
             crate::fail::guarded(|| (look.notice)(NOW, map([("action", action.clone())]), true));
         let result = if AfterWork::paused(look.store, look.settings, look.managed).unwrap_or(true) {
             Ok("paused".into())
-        } else if !still_idle(look, threads, (self.clock)()).unwrap_or(false)
+        } else if !still_idle(look, self.control.as_ref(), threads, (self.clock)()).unwrap_or(false)
             || running.is_some_and(|c| {
                 look.store
                     .settings_facts()

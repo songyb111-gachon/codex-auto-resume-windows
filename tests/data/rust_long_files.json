@@ -2,7 +2,7 @@
   "src/advanced/rust/crates/car-adv-codex/src/autocheck.rs": 1178,
   "src/advanced/rust/crates/car-adv-codex/src/codex/authfile/toml.rs": 971,
   "src/advanced/rust/crates/car-adv-codex/src/codex/headless.rs": 745,
-  "src/advanced/rust/crates/car-adv-codex/src/codex/swap.rs": 989,
+  "src/advanced/rust/crates/car-adv-codex/src/codex/swap.rs": 975,
   "src/advanced/rust/crates/car-adv-codex/src/codex/wmi_escape.rs": 743,
   "src/advanced/rust/crates/car-adv-codex/src/compatdata.rs": 863,
   "src/advanced/rust/crates/car-adv-control/src/report/flow.rs": 748,
@@ -19,8 +19,8 @@
   "src/advanced/rust/crates/car-adv-store/src/state/prompts.rs": 864,
   "src/advanced/rust/crates/car-adv-store/src/state/resets.rs": 1114,
   "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": 2274,
-  "src/advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 933,
-  "src/advanced/rust/crates/car-adv/src/engine/credits.rs": 1051,
+  "src/advanced/rust/crates/car-adv/src/engine/autoswitch.rs": 850,
+  "src/advanced/rust/crates/car-adv/src/engine/credits.rs": 1041,
   "src/advanced/rust/crates/car-adv/src/engine/fleet.rs": 1416,
   "src/advanced/rust/crates/car-adv/src/engine/goal.rs": 811,
   "src/advanced/rust/crates/car-adv/src/engine/goaltry.rs": 915,
@@ -57,7 +57,7 @@
   "src/rust/crates/car-surface/src/notifier.rs": 971,
   "src/rust/crates/car-surface/src/notify.rs": 1105,
   "src/rust/crates/car-surface/src/popup/model.rs": 1198,
-  "src/rust/crates/car-watcher/src/app.rs": 839,
+  "src/rust/crates/car-watcher/src/app.rs": 832,
   "src/rust/crates/car-watcher/src/checkup.rs": 747,
   "src/rust/crates/car-watcher/src/watchloop.rs": 791
 }

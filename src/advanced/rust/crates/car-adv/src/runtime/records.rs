@@ -5,15 +5,18 @@ use std::collections::BTreeSet;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Answer, Point, RecordCandidates, RecordQuery, View};
+use car_policy::plug::{Answer, KeptRecovery, Point, RecordCandidates, RecordQuery, View};
 
 use super::ask::question::Question;
 use super::{HookResult, Runtime, caught, field, key_value, number};
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
+use crate::engine::supervise::raised;
 use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
+use car_adv_policy::cloud::ID as CLOUD;
+use car_machine::lax::FaultKind;
 
 mod homes;
 mod off;
@@ -277,6 +280,41 @@ impl Runtime {
             found.push(definition.id.clone());
         }
         Ok(found)
+    }
+
+    /// The recoveries this edition keeps in a place of its own, while what sends them is on.
+    pub fn recoveries(&self) -> HookResult<Vec<KeptRecovery>> {
+        let on = || {
+            self.try_states(false, &[])
+                .map(|states| states.state_of(CLOUD))
+        };
+        let mut ticking = self.registry.at(Point::Tick).into_iter();
+        let Some(definition) = ticking.find(|each| each.id == CLOUD) else {
+            return Ok(Vec::new());
+        };
+        if on()? != ArmingState::Armed {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .call_own(definition, |code| {
+                let kept = code.recoveries()?;
+                Some(kept.map_err(|error| raised(&error)))
+            })?
+            .transpose()?
+            .unwrap_or_default())
+    }
+
+    /// Whether a capability that is on, other than `asking`, holds a continuation of this edition back now.
+    pub(crate) fn holds_back(&self, asking: &str) -> bool {
+        let states = self.states.borrow().clone();
+        let waiting = car_policy::classify::value::object([
+            ("state", "waiting".into()),
+            ("purpose", "continuation".into()),
+        ]);
+        let on = |id: &&String| states.state_of(id) == ArmingState::Armed && *id != asking;
+        let holders = self.registry.iter().map(|definition| &definition.id);
+        let holders: Vec<_> = holders.filter(on).cloned().collect();
+        self.held(&holders, &waiting)
     }
 
     /// Whether one of `holders` holds `record` back this tick (`holds(dict(record)) is True`).

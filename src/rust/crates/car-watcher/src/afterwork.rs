@@ -11,6 +11,7 @@ use car_config::logbook::{Clock, render};
 use car_machine::json::{Map, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval;
+use car_policy::plug::KeptRecovery;
 use car_policy::settings::managed::Managed;
 use car_policy::settings::poweraction as decision;
 use car_store::Store;
@@ -41,6 +42,10 @@ pub trait PowerControl {
     fn power_show(&self, nonce: &Value, shown: &Value) -> Res<bool>;
     /// `control.plug.power(facts)`: P21's checked answer, or None.
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>>;
+    /// `control.plug.recoveries()`: the recoveries the plug keeps itself, or None where it cannot say.
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
+        Some(Vec::new())
+    }
 }
 
 /// `win/powerdown.py`, or a test's stand-in with the same names.
@@ -257,12 +262,7 @@ impl AfterWork {
         {
             paused = Self::paused(look.store, look.settings, look.managed)?;
             if !paused {
-                rows = look
-                    .store
-                    .all_records()?
-                    .into_iter()
-                    .map(Value::Object)
-                    .collect();
+                rows = request::recoveries(look.store, self.control.as_ref())?;
                 follow = follow_window(look.engine.as_deref().map(|e| e as &dyn Activity));
                 if decision::for_tasks(armed) {
                     tasks = Some(self.tasks(armed, now));

@@ -14,13 +14,14 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_adv_store::state::cloud::{Recovery, Stage};
-use car_codex::{pairing, system::System, transport::LaunchScope};
+use car_codex::{system::System, transport::LaunchScope};
 use car_machine::domain::ids;
 use car_machine::json::from_slice_bounded;
 use car_machine::pyval::text;
 use car_platform::job::{self, CREATE_SUSPENDED};
 use car_platform::spawn::{Child, Spawn, Stream};
 
+use super::cloud_apart::{self, Start};
 use super::cloud_list::{Confirmed, canonical, clock};
 use super::cloud_start::prepare;
 use super::credits::get;
@@ -81,8 +82,14 @@ impl Claim {
             })
     }
 
-    fn message(&self) -> String {
-        format!("{MESSAGE}\n\n{}\n", ids::short_marker(&self.record))
+    /// The marker says whose message it is. It proves nothing here: that the message arrived is known by Codex's own
+    /// events, and that a later activity is this message's by the time of the claim.
+    fn message(&self, marked: bool) -> String {
+        if marked {
+            format!("{MESSAGE}\n\n{}\n", ids::short_marker(&self.record))
+        } else {
+            format!("{MESSAGE}\n")
+        }
     }
 }
 
@@ -91,6 +98,9 @@ pub struct Engine<'a> {
     pub system: &'a dyn System,
     pub program: &'a str,
     pub home: &'a Path,
+    pub start: Start<'a>,
+    /// Whether the message ends with the marker of this program.
+    pub marked: bool,
     /// Whether the switch still stands as it stood for the claim (`AdvancedState::cloud_armed`).
     pub armed: &'a dyn Fn() -> bool,
     /// The wall clock, in seconds: a PC that slept since the claim must notice.
@@ -112,6 +122,8 @@ impl<'a> Engine<'a> {
             system,
             program,
             home,
+            start: &cloud_apart::start,
+            marked: true,
             armed,
             clock: &clock,
             admission: Duration::from_secs(120),
@@ -311,7 +323,7 @@ impl Drop for Running {
 }
 
 fn start(engine: &Engine<'_>, spawn: &Spawn) -> Option<Running> {
-    let mut child = pairing::start_engine(engine.system, spawn, cfg!(test)).ok()?;
+    let mut child = (engine.start)(engine.system, spawn).ok()?;
     let tree = job::own_tree(&mut child).ok()?;
     Some(Running {
         tree: Some(tree),
@@ -372,7 +384,7 @@ pub fn send(
     let Some(output) = drain(&mut running.child) else {
         return Answer::Refused(Refusal::NotStarted);
     };
-    let message = claim.message();
+    let message = claim.message(engine.marked);
     let mut input = running.child.stdin.take();
     let mut held = Some(Refusal::NotPermitted);
     // An error of the guard on its way out comes after the message: what was handed over stays handed over.

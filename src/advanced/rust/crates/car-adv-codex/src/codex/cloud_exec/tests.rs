@@ -43,7 +43,7 @@ fn only_a_row_in_flight_and_confirmed_gives_a_claim_and_only_once() {
     assert!(Claim::of(row('a'), &confirmed, NOW).is_none());
     assert!(
         claim
-            .message()
+            .message(true)
             .ends_with("\n\n[codex-auto-resume:aaaaaaaaaaaaaaaa]\n")
     );
 }

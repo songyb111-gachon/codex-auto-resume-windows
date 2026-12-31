@@ -4,7 +4,8 @@
 //! At P8 - once a tick, as an errand - the watcher finds the earliest time something it waits for falls due: core's
 //! waiting usage-limit records (`eligible_at`), the reset actions' pending rules that know when they act (`due_at`),
 //! the forced stop's held window (the meter's `paused_reset_at`), and - while window_anchor stands on too - its next
-//! occasion and the next look of an occasion it holds open. The earliest, less the lead a person chose (1, 2 or 5
+//! occasion and the next look of an occasion it holds open. So is the time from which the messages to Codex Cloud can
+//! go, and the PC is kept awake for them a while. The earliest, less the lead a person chose (1, 2 or 5
 //! minutes), is when a waitable timer of the watcher's own wakes the PC: set, moved, and cancelled when nothing waits,
 //! when that time has come, or when Windows does not allow wake timers for the power source in use (the product never
 //! changes that setting, F1). A small watch on a thread of its own takes the timer back once the capability no longer
@@ -34,6 +35,9 @@ pub const WATCH_EVERY: f64 = 15.0;
 pub const STALE: f64 = 180.0;
 /// How long Windows' answer about wake timers is taken as read.
 pub const ASK_EVERY: f64 = 60.0;
+/// How long after the time it was woken for this PC is kept awake for the messages to Codex Cloud: a reading, the list and
+/// two looks a minute apart come before each.
+pub const STAY: f64 = 900.0;
 pub const USAGE_LIMIT: &str = "usage_limit";
 /// Start the 5-hour window early, whose occasions it wakes for too (v0.6.20).
 pub const ANCHOR: &str = "window_anchor";
@@ -60,20 +64,38 @@ pub trait Timer: Send {
     fn cancel(&mut self) -> Result<bool, Raised>;
     /// `timer.allowed() is True`.
     fn allowed(&mut self) -> Result<bool, Raised>;
+    /// Keep this PC awake, or let it go: one that a timer woke sleeps again after about two minutes.
+    fn stay(&mut self, _on: bool) {}
+    fn staying(&self) -> bool {
+        false
+    }
 }
 
-impl Timer for WakeTimer {
+/// The timer over Windows, and the request that this PC stay awake for what it was woken for.
+struct Here(WakeTimer, Option<car_platform::power::Stay>);
+
+impl Timer for Here {
     fn due(&self) -> Option<f64> {
-        self.due
+        self.0.due
     }
     fn set(&mut self, at: f64) -> Result<bool, Raised> {
-        Ok(WakeTimer::set(self, at))
+        Ok(self.0.set(at))
     }
     fn cancel(&mut self) -> Result<bool, Raised> {
-        Ok(WakeTimer::cancel(self))
+        Ok(self.0.cancel())
     }
     fn allowed(&mut self) -> Result<bool, Raised> {
-        Ok(WakeTimer::allowed(self))
+        Ok(self.0.allowed())
+    }
+    fn stay(&mut self, on: bool) {
+        if !on {
+            self.1 = None;
+        } else if self.1.is_none() {
+            self.1 = car_platform::power::Stay::ask("A task that waited for a usage reset goes on");
+        }
+    }
+    fn staying(&self) -> bool {
+        self.1.is_some()
     }
 }
 
@@ -82,10 +104,11 @@ pub type Start = Box<dyn Fn(Box<dyn FnOnce() + Send>) -> Result<(), Raised> + Se
 
 /// The product's timer: a waitable timer of this process over Windows (never in a test).
 pub fn system_timer() -> Box<dyn Timer> {
-    Box::new(WakeTimer::new(
+    let timer = WakeTimer::new(
         Box::new(car_platform::wake::SystemTimer),
         Box::new(car_platform::wake::SystemPower),
-    ))
+    );
+    Box::new(Here(timer, None))
 }
 
 /// The product's start: a daemon thread named `wake-timer`.
@@ -185,7 +208,39 @@ impl WakeForReset {
             .ok()
             .and_then(Result::ok)
             .flatten();
-        self.apply(due)
+        self.apply(due)?;
+        self.stay()
+    }
+
+    /// When the steps of the recoveries that this edition keeps itself can begin, by the last reading.
+    fn work_at(&self) -> Answer<Vec<f64>> {
+        let rows = match self.bound()? {
+            Bound::Runtime(binding) => binding
+                .runtime
+                .upgrade()
+                .and_then(|shared| shared.enter(|runtime| runtime.recoveries()).ok()),
+            Bound::Direct(_) => None,
+        };
+        let rows = rows.unwrap_or_default();
+        Ok(rows
+            .iter()
+            .filter_map(|each| each.work_at)
+            .map(|at| at as f64)
+            .collect())
+    }
+
+    /// Those steps take minutes, and Windows lets a PC that a timer woke sleep again after two.
+    fn stay(&self) -> Answer<()> {
+        let bound = self.bound()?;
+        let (now, lead) = (bound.now()?, 60.0 * self.lead()?);
+        let due = self.work_at()?;
+        let due = due.iter().any(|at| (-lead..STAY).contains(&(now - at)));
+        let on = due && self.windows_allows(&bound, now)?;
+        self.with_timer(|timer| timer.stay(on));
+        if on {
+            self.watch();
+        }
+        Ok(())
     }
 
     /// `learn_poll(view)`: STALE, or two of the watcher's tick intervals and a look where those are longer.
@@ -273,6 +328,7 @@ impl WakeForReset {
                 found.push(positive(held));
             }
         }
+        found.extend(self.work_at()?.into_iter().map(Some));
         found.push(self.anchor_due(&bound, now));
         Ok(found.into_iter().flatten().filter(|when| *when > now).fold(
             None,
@@ -494,7 +550,7 @@ impl WakeForReset {
     pub fn look(&self) -> Own<bool> {
         // Retire before releasing the timer so a concurrent set cannot miss its watch.
         if self.with_timer(|timer| {
-            if timer.due().is_some() {
+            if timer.due().is_some() || timer.staying() {
                 return false;
             }
             lock(&self.inner.watch).watching = None;
@@ -525,6 +581,7 @@ impl WakeForReset {
             return Ok(true);
         }
         let still_set = self.with_timer(|timer| {
+            timer.stay(false);
             timer.cancel()?;
             if timer.due().is_some() {
                 return Ok(true);

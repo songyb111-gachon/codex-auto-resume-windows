@@ -225,17 +225,24 @@ impl Control {
         }
         // Include anything registered during the snapshot or the availability check.
         let now = self.host.now();
+        // Where the plug cannot say what it keeps, each still holds the action while it is open.
+        let kept = self.plug().recoveries().unwrap_or_default();
         let carried: Vec<Value> = match self.open(false)? {
             State::Legacy(_) => return refuse(UPGRADE_PENDING, "upgrade_pending"),
             State::Current(store) => store
                 .pending()
                 .map_err(from_store)?
-                .iter()
+                .into_iter()
+                .chain(
+                    kept.iter()
+                        .filter(|each| each.is_open())
+                        .map(|each| each.row()),
+                )
                 .filter(|row| {
                     text_of(row, "category") == Some("usage_limit")
                         && ids::is_digest(get(row, "interruption_id"))
                 })
-                .map(|row| get(row, "interruption_id").clone())
+                .map(|row| get(&row, "interruption_id").clone())
                 .collect(),
         };
         let action = field(&choice, "action").clone();

@@ -174,7 +174,7 @@ impl Codex {
                     usage: self.usage,
                     at: self.now,
                 };
-                self.state.note_cloud_usage(reading).unwrap();
+                self.state.note_cloud_usage(reading, 0).unwrap();
                 self.tick()?;
                 self.course.read(self.now, true, Some(99.0));
             }

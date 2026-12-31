@@ -35,7 +35,7 @@ use car_machine::json::{Int, Map, Str, Value};
 use car_policy::plug::answers::{QueuedRoute, Unloaded};
 use car_policy::plug::{
     AdmissionDecision, Answer, Channel, DeliveryDecision, DeliveryQuestion, Errand, FailureFacts,
-    GateDecision, GateQuestion, HookFailed, Movement, NoticeFacts, OutcomeDecision,
+    GateDecision, GateQuestion, HookFailed, KeptRecovery, Movement, NoticeFacts, OutcomeDecision,
     OutcomeQuestion, PartitionQuestion, PowerAnswer, PowerFacts, RecordCandidates,
     ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind, StartRequest, StartRoute,
     SupervisionDecision, SupervisionFacts, TextQuestion, UnloadedQuestion, VerifyDecision,
@@ -277,6 +277,10 @@ pub trait Code: std::any::Any + Send {
     }
     /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick.
     fn holds(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        None
+    }
+    /// The recoveries it keeps itself.
+    fn recoveries(&mut self) -> Option<crate::state::Result<Vec<KeptRecovery>>> {
         None
     }
     /// `watched_due(view)`: the keys of its rows that would be handed core now, for a watched capability.

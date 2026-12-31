@@ -2,7 +2,7 @@ use super::*;
 use car_machine::domain::record::RecordRef;
 use car_policy::plug::{
     AdmissionDecision, ClaimDecision, ClaimQuestion, DeliveryDecision, DeliveryQuestion,
-    FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
+    FailureFacts, GateDecision, GateQuestion, KeptRecovery, Movement, NoticeFacts, OutcomeDecision,
     OutcomeQuestion, PartitionQuestion, PowerAnswer, PowerFacts, RecordCandidates, RecordQuery,
     ResidentQuestion, ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind,
     StartRequest, SupervisionDecision, SupervisionFacts, SurfaceFacts, SurfaceFields, TextQuestion,
@@ -315,6 +315,10 @@ impl Plug for AdvancedPlug {
             .enter(|runtime| runtime.state.recover_cloud(runtime.now() as i64))
             .map(|_| ())
             .map_err(|_| HookFailed)
+    }
+
+    fn recoveries(&self) -> Result<Vec<KeptRecovery>, HookFailed> {
+        failed(self.runtime().enter(|runtime| runtime.recoveries()))
     }
 
     fn edition_changed(&self, _previous: Edition) -> Result<(), HookFailed> {

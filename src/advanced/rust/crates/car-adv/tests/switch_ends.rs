@@ -82,6 +82,23 @@ impl Host for Seal {
 struct Quiet {
     tokens: Counter,
     system: car_codex::system::Platform,
+    inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
+}
+impl Quiet {
+    /// The first `others` looks at the processes find a Codex of somebody else.
+    fn new(others: usize) -> Quiet {
+        let left = AtomicUsize::new(others);
+        Quiet {
+            tokens: Counter(AtomicUsize::new(0)),
+            system: car_codex::system::Platform::new(),
+            inventory: Box::new(move || {
+                let there = left.load(Ordering::SeqCst);
+                left.store(there.saturating_sub(1), Ordering::SeqCst);
+                let row = r#"{"pid":41,"parent":7,"path":"C:\\bin\\codex.exe","created":5}"#;
+                Some(vec![json(row); there.min(1)])
+            }),
+        }
+    }
 }
 impl Worldly for Quiet {
     fn world(&self) -> World<'_> {
@@ -89,7 +106,7 @@ impl Worldly for Quiet {
             tokens: &self.tokens,
             private: &|_| true,
             pause: &|_| {},
-            inventory: &|| Some(Vec::new()),
+            inventory: &*self.inventory,
             own: &Vec::new,
             system: &self.system,
             app_running: &|| Some(false),
@@ -214,10 +231,7 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
                 r#"{{"present":true,"plan_word":"plus","email":"{email}","kind":"chatgpt"}}"#
             ))
         }),
-        world: Box::new(Quiet {
-            tokens: Counter(AtomicUsize::new(0)),
-            system: car_codex::system::Platform::new(),
-        }),
+        world: Box::new(Quiet::new(usize::from(name == "another"))),
         hands: Hands {
             restart: Some(Box::new(move |between| {
                 seen.lock().unwrap().push(counted(&times).unwrap_or(0));
@@ -241,6 +255,11 @@ fn look(name: &str, answers: &'static str, goes: bool, closes: bool) -> Left {
         verdict: None,
         armed: None,
     };
+    if name == "another" {
+        code.look(&scoped, &Waits(gone.clone()), NOW).unwrap();
+        assert!(counts.lock().unwrap().is_empty() && counted(&folder).is_none());
+        assert_eq!(code.notice_view(), Value::Null);
+    }
     code.look(&scoped, &Waits(gone), NOW).unwrap();
     UNKNOWN.store(false, Ordering::SeqCst);
     if name.starts_with("case-failed") {
@@ -279,6 +298,15 @@ fn a_switch_is_counted_before_it_is_made() {
     let not = look("not-closed", "new@x.com", false, false);
     assert_eq!((not.counted_at, not.counted), (vec![1], None));
     assert!(not.in_place == sign_in("cur@x.com"));
+}
+
+/// The Cloud steps begin a Codex of their own while the saved accounts are read. The app is not closed for a switch that
+/// could not be made, and the next look makes it for the same waits.
+#[test]
+fn a_codex_that_began_meanwhile_puts_the_switch_off_until_the_next_look() {
+    let made = look("another", "new@x.com", false, true);
+    assert_eq!((made.counted_at, made.counted), (vec![1], Some(1)));
+    assert!(made.in_place == sign_in("new@x.com"));
 }
 
 #[test]
@@ -344,10 +372,7 @@ fn a_switch_while_codex_is_asked_opens_no_account() {
             other.mark_switched("new@x.com").unwrap();
             json(r#"{"present":true,"plan_word":"plus","email":"cur@x.com","kind":"chatgpt"}"#)
         }),
-        world: Box::new(Quiet {
-            tokens: Counter(AtomicUsize::new(0)),
-            system: car_codex::system::Platform::new(),
-        }),
+        world: Box::new(Quiet::new(0)),
         hands: Hands {
             restart: None,
             idle: Box::new(|| Value::Null),

@@ -152,32 +152,43 @@ fn closed_times<'a>(
 /// What usage was, as far as it was read. The closed time a conversation belongs to is named by its first closed
 /// reading, so this has to outlive a restart of the watcher.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct History(Vec<Span>);
+pub struct History {
+    spans: Vec<Span>,
+    /// Until when something else kept the messages back: the pause near a limit, or quiet hours. Not kept in the store.
+    held: i64,
+}
 
 impl History {
     pub fn stored(spans: Vec<Span>) -> Option<Self> {
         let each = spans.iter().all(|s| 0 < s.from && s.from <= s.until);
         let order = spans.windows(2).all(|pair| pair[0].until <= pair[1].from);
-        (spans.len() <= SPANS && each && order).then_some(Self(spans))
+        (spans.len() <= SPANS && each && order).then_some(Self { spans, held: 0 })
     }
     pub fn spans(&self) -> &[Span] {
-        &self.0
+        &self.spans
+    }
+    pub fn held_until(self, held: i64) -> Self {
+        Self { held, ..self }
+    }
+    /// Whether the day after the opening is over. It begins when the messages may go.
+    pub fn late(&self, opened_at: i64, now: i64) -> bool {
+        now - opened_at.max(self.held) > AFTER_OPENING
     }
 
     /// What usage was at the last reading, if it was this owner's.
     pub fn last(&self, owner: &Owner) -> Option<Usage> {
-        let last = self.0.last().filter(|s| s.owner == *owner)?;
+        let last = self.spans.last().filter(|s| s.owner == *owner)?;
         Some(last.usage)
     }
     /// The name of the closed time that still lasts.
     pub fn closing(&self, owner: &Owner) -> Option<i64> {
-        closed_times(&self.0, owner)
-            .find(|(_, end)| *end == self.0.len())
-            .map(|(first, _)| self.0[first].from)
+        closed_times(&self.spans, owner)
+            .find(|(_, end)| *end == self.spans.len())
+            .map(|(first, _)| self.spans[first].from)
     }
     /// The first open reading after the last closed time that ended.
     pub fn opening(&self, owner: &Owner) -> Option<i64> {
-        self.0.windows(2).rev().find_map(|pair| {
+        self.spans.windows(2).rev().find_map(|pair| {
             let same = pair.iter().all(|s| s.owner == *owner);
             let usage = (pair[0].usage, pair[1].usage);
             (same && usage == (Usage::Closed, Usage::Open)).then_some(pair[1].from)
@@ -189,21 +200,21 @@ impl History {
         if at <= 0 {
             return;
         }
-        if let Some(last) = self.0.last().filter(|last| at < last.until) {
+        if let Some(last) = self.spans.last().filter(|last| at < last.until) {
             // Two readings that ended in the other order, or a clock that was set by a little.
             if last.until - at <= LATE {
                 return;
             }
             // The clock went back: no time kept so far can be compared with the ones to come.
-            self.0.clear();
+            self.spans.clear();
         }
-        match self.0.last_mut() {
+        match self.spans.last_mut() {
             Some(last)
                 if last.owner == owner && last.usage == usage && at - last.until <= WATCHED =>
             {
                 last.until = at;
             }
-            _ => self.0.push(Span {
+            _ => self.spans.push(Span {
                 owner,
                 usage,
                 from: at,
@@ -213,16 +224,16 @@ impl History {
         // A closed time leaves together with what stood before it. A part of it would carry another name, and what
         // stood before it may forbid it.
         while self
-            .0
+            .spans
             .first()
-            .is_some_and(|s| self.0.len() > SPANS || s.until < at - HORIZON)
+            .is_some_and(|s| self.spans.len() > SPANS || s.until < at - HORIZON)
         {
-            let gone = match self.0.as_slice() {
-                [first, ..] if first.usage == Usage::Closed => closed_until(&self.0, 0),
-                [_, second, ..] if second.usage == Usage::Closed => closed_until(&self.0, 1),
+            let gone = match self.spans.as_slice() {
+                [first, ..] if first.usage == Usage::Closed => closed_until(&self.spans, 0),
+                [_, second, ..] if second.usage == Usage::Closed => closed_until(&self.spans, 1),
                 _ => 1,
             };
-            self.0.drain(..gone);
+            self.spans.drain(..gone);
         }
     }
 }
@@ -344,7 +355,6 @@ impl Due {
     pub fn fresh(&self, now: i64) -> bool {
         (0..=READING_AGE).contains(&(now - self.read_at))
             && (0..=LOOK_AGE).contains(&(now - self.looked_at))
-            && now - self.opened_at <= AFTER_OPENING
     }
 }
 
@@ -468,7 +478,7 @@ impl Rule {
             looked_at: second.at,
             read_at: last.until,
         };
-        if second.at < opened_at || !due.fresh(now) {
+        if second.at < opened_at || history.late(opened_at, now) || !due.fresh(now) {
             return Err(Hold::Stale);
         }
         Ok(due)

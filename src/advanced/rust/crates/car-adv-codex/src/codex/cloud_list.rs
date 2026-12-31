@@ -2,9 +2,10 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use super::cloud_apart::Start;
 use super::cloud_screen::{Screen, reaches_edge};
 use super::cloud_start::{Folder, prepare};
-use car_codex::{pairing, system::System};
+use car_codex::system::System;
 use car_platform::pseudoconsole::{Console, Key};
 use car_platform::spawn::Spawn;
 
@@ -40,13 +41,18 @@ impl std::fmt::Debug for Census {
     }
 }
 
-fn open(system: &dyn System, program: &str, home: &Path) -> Result<(Console, Folder), Coverage> {
+fn open(
+    system: &dyn System,
+    program: &str,
+    home: &Path,
+    start: Start<'_>,
+) -> Result<(Console, Folder), Coverage> {
     let (env, cwd) = prepare(system, program, home).ok_or(Coverage::Unavailable)?;
     let request = Spawn::new([program, "resume", "--cloud", "--all"])
         .with_env(env)
         .with_cwd(cwd.path());
-    let console = Console::start(request, |s| pairing::start_engine(system, s, cfg!(test)))
-        .map_err(|_| Coverage::Unavailable)?;
+    let console =
+        Console::start(request, |s| start(system, s)).map_err(|_| Coverage::Unavailable)?;
     Ok((console, cwd))
 }
 
@@ -345,11 +351,12 @@ impl<'a> Walk<'a> {
         system: &dyn System,
         program: &str,
         home: &Path,
+        start: Start<'_>,
         stopped: &'a dyn Fn() -> bool,
         deadline: Instant,
     ) -> Result<Self, Coverage> {
         let at = clock();
-        let (console, folder) = open(system, program, home)?;
+        let (console, folder) = open(system, program, home, start)?;
         Ok(Walk {
             console,
             _folder: folder,
@@ -470,7 +477,13 @@ impl<'a> Walk<'a> {
 }
 
 /// Caller owns scheduling and authorization. No attempt survives a change of scope.
-pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() -> bool) -> Census {
+pub fn scan(
+    system: &dyn System,
+    program: &str,
+    home: &Path,
+    start: Start<'_>,
+    stopped: &dyn Fn() -> bool,
+) -> Census {
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut result = Census {
         rows: Vec::new(),
@@ -481,7 +494,7 @@ pub fn scan(system: &dyn System, program: &str, home: &Path, stopped: &dyn Fn() 
             result.coverage = Stopped;
             break;
         }
-        let mut walk = match Walk::open(system, program, home, stopped, deadline) {
+        let mut walk = match Walk::open(system, program, home, start, stopped, deadline) {
             Ok(walk) => walk,
             Err(reason) => {
                 result.coverage = reason;

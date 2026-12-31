@@ -1,6 +1,6 @@
 use super::*;
 use crate::cloud::Scope;
-use crate::cloud_time::{CLOSING, Reading, WATCHED};
+use crate::cloud_time::{AFTER_OPENING, CLOSING, Reading, WATCHED};
 
 const T: i64 = 1_800_000_000;
 const ID: &str = "row";
@@ -267,6 +267,10 @@ fn two_claims_keep_their_distance_and_a_row_does_not_wait_for_ever() {
     let over = |history: &History, row: &Row<'_>, now| over(history, owner, row, T + now);
     assert!(!over(&history, &rows[0], 600 + AFTER_OPENING));
     assert!(over(&history, &rows[0], 601 + AFTER_OPENING));
+    // What was held back meanwhile has its day from the end of the hold.
+    let held = history.clone().held_until(T + 4000);
+    assert!(!over(&held, &rows[0], 4000 + AFTER_OPENING));
+    assert!(over(&held, &rows[0], 4001 + AFTER_OPENING));
     assert!(over(&History::default(), &rows[0], 700));
     let other = Row {
         closed_at: T + 61,

@@ -10,7 +10,7 @@ policy arming_words_tests
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
 codex autocheck::engine_run
-engine capabilities raised registry state::scoped state::sql vocabulary
+engine capabilities raised registry state state::scoped state::sql vocabulary
 engine capabilities::codexstart control::codexstart
 engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::sql surfaces vocabulary
 engine capabilities::opencodex control::opencodex
@@ -27,6 +27,7 @@ codex codex
 codex codex::account state::seam state::seam::accounts vocabulary
 codex codex::authfile profiles state::seam state::seam::accounts state::session win::replace
 codex codex::authfile::toml
+codex codex::cloud_apart profiles
 codex codex::cloud_exec state::cloud
 codex codex::cloud_exec::tests
 codex codex::cloud_list
@@ -63,6 +64,7 @@ codex codex::sessions
 codex codex::swap credentials profiles state::seam
 codex codex::swap::copy
 codex codex::swap::current
+codex codex::swap::engines
 codex codex::swap::recover
 codex codex::swap::save
 codex codex::swap::tests state::seam::accounts
@@ -152,13 +154,16 @@ engine engine::anchor::printed
 engine engine::anchor::stands
 engine engine::anchor::windows control::meter
 engine engine::autoswitch codex::account codex::authfile codex::inuse codex::live_profiles codex::restart codex::swap control::autoswitch profiles state::errors state::scoped state::session vocabulary
+engine engine::autoswitch::closing codex::restart
 engine engine::autoswitch::pick codex codex::account codex::authfile codex::swap control::autoswitch::choice profiles
 engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
 engine engine::chat codex::home control::chat control::meter state state::scoped state::sql vocabulary
 engine engine::cloud cloud cloud_course cloud_time codex::cloud_exec codex::cloud_usage state state::cloud
-engine engine::cloud::hands cloud cloud_time codex codex::account codex::cloud_exec codex::cloud_list codex::cloud_list::confirm codex::credits codex::inuse codex::session control::sendnow state::cloud
+engine engine::cloud::beside
+engine engine::cloud::closing codex codex::account codex::cloud_apart codex::credits codex::inuse
+engine engine::cloud::hands cloud cloud_time codex codex::account codex::cloud_apart codex::cloud_exec codex::cloud_list codex::cloud_list::confirm codex::credits codex::inuse codex::session control::sendnow state::cloud
 engine engine::compact codex::headless surfaces
 engine engine::continued
 engine engine::credits codex::credits codex::session control::resets proof vocabulary
@@ -307,11 +312,11 @@ engine runtime::faults seam state vocabulary
 engine runtime::lists vocabulary
 engine runtime::measurement measure vocabulary
 engine runtime::moved codex::headless control::resets proof state state::sql vocabulary
-engine runtime::records arming codex::home kept registry state state::prompts state::resets state::sql vocabulary
+engine runtime::records arming cloud codex::home kept registry state state::prompts state::resets state::sql vocabulary
 engine runtime::records::homes state state::sql
 engine runtime::records::off state vocabulary
 engine runtime::start registry vocabulary
-engine runtime::tick raised vocabulary
+engine runtime::tick cloud raised vocabulary
 engine runtime::values
 policy seam raised vocabulary
 policy standards

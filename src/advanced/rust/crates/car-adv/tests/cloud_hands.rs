@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-use car_adv::engine::cloud::{Codex, Hands};
+use car_adv::engine::cloud::{Codex, Hands, Message};
 use car_adv_codex::codex::cloud_exec::{Answer, Refusal, Seen};
 use car_adv_policy::cloud::Scope;
 use car_adv_policy::cloud_time::Owner;
 use car_adv_store::state::cloud::{Recovery, Stage};
 use car_codex::transport::Backend;
+use car_machine::json::Value;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 #[path = "../../../../../rust/crates/car-harness/src/bin/car-fake-codex/cloud_exec.rs"]
@@ -83,6 +84,42 @@ fn exercise(root: &Path) {
     let owner = Owner::new(&Scope::new("viewer", "workspace").unwrap(), "home").unwrap();
     let going = || false;
 
+    // Nothing begins before the account was read once. The stand-in has no answer to it.
+    let mut told = Vec::new();
+    hands.list(&owner, &going, &mut |whole, seen| {
+        told.push((whole, seen.len()));
+    });
+    assert_eq!(told, [(false, 0)]);
+    assert!(!hands.stands() && hands.usage().is_none() && hands.stands());
+
+    // A switch that is not settled yet, and one that was made since the reading: the account may be another one.
+    let accounts = car_adv_codex::codex::live_profiles::live_profiles(Path::new(&paths.home));
+    let (from, none) = (Value::from("somebody"), Value::Null);
+    let begins = || {
+        accounts
+            .begin(&from, &from, &from, &none, &none, &none, &none)
+            .unwrap();
+    };
+    let kept_out = || {
+        let mut told = Vec::new();
+        hands.list(&owner, &going, &mut |whole, seen| {
+            told.push((whole, seen.len()))
+        });
+        assert!(!hands.stands() && told == [(false, 0)]);
+    };
+    begins();
+    kept_out();
+    hands.usage();
+    kept_out();
+    accounts.end();
+    kept_out();
+    hands.usage();
+    assert!(hands.stands());
+    accounts.mark_switched("somebody@x.com").unwrap();
+    kept_out();
+    hands.usage();
+    assert!(hands.stands());
+
     let mut told = Vec::new();
     hands.list(&owner, &going, &mut |whole, seen| {
         let threads: Vec<_> = seen
@@ -112,12 +149,17 @@ fn exercise(root: &Path) {
             claimed_at: Some(now()),
             ended_at: None,
         };
+        let message = Message {
+            row,
+            now: now(),
+            marked: true,
+        };
         let mut heard = Vec::new();
         let mut guard = |body: &mut dyn FnMut(bool)| {
             body(permitted);
             Ok(())
         };
-        let answer = hands.send(row, now(), &|| true, &mut guard, &going, &mut |seen| {
+        let answer = hands.send(message, &|| true, &mut guard, &going, &mut |seen| {
             heard.push(seen);
         });
         (answer, heard)

@@ -7,7 +7,8 @@
 //! * `GetSystemPowerStatus` - whether it runs on mains power (its ACLineStatus, and nothing else);
 //! * `RegisterSuspendResumeNotification` with a callback rather than a window - that it has just woken;
 //! * `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` - a request, held by the calling thread, that the
-//!   PC not sleep on its own; `ES_CONTINUOUS` alone takes it back. No setting of Windows is changed.
+//!   PC not sleep on its own; `ES_CONTINUOUS` alone takes it back. No setting of Windows is changed;
+//! * `PowerSetRequest(PowerRequestSystemRequired)` - the same request held by a handle, so by no thread.
 //!
 //! Nothing here reads a setting or decides anything, and nothing here fails: an answer that cannot be had is None,
 //! and a request Windows did not take is false. The wake callback runs on a thread of Windows' own, so a panic in
@@ -20,8 +21,12 @@ use std::sync::Arc;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, ES_CONTINUOUS, ES_SYSTEM_REQUIRED, EXECUTION_STATE,
-    HPOWERNOTIFY, RegisterSuspendResumeNotification, SetThreadExecutionState,
+    HPOWERNOTIFY, PowerCreateRequest, PowerRequestSystemRequired, PowerSetRequest,
+    RegisterSuspendResumeNotification, SetThreadExecutionState,
     UnregisterSuspendResumeNotification,
+};
+use windows::Win32::System::Threading::{
+    POWER_REQUEST_CONTEXT_SIMPLE_STRING, REASON_CONTEXT, REASON_CONTEXT_0,
 };
 use windows::Win32::UI::WindowsAndMessaging::REGISTER_NOTIFICATION_FLAGS;
 
@@ -68,6 +73,32 @@ pub fn keep_awake(on: bool) -> bool {
     };
     // SAFETY: a plain request.
     unsafe { SetThreadExecutionState(flags) }.0 != 0
+}
+
+/// A request that this PC not sleep on its own, for as long as it is kept. No thread holds it, so it stands beside the one
+/// of `keep_awake`, and it is gone with this process.
+pub struct Stay {
+    _request: crate::win::Handle,
+}
+
+impl Stay {
+    /// `why` is what Windows shows of it. None where Windows did not take it.
+    pub fn ask(why: &str) -> Option<Stay> {
+        let mut why = crate::paths::wide(why);
+        let context = REASON_CONTEXT {
+            Version: 0, // POWER_REQUEST_CONTEXT_VERSION
+            Flags: POWER_REQUEST_CONTEXT_SIMPLE_STRING,
+            Reason: REASON_CONTEXT_0 {
+                SimpleReasonString: windows::core::PWSTR(why.as_mut_ptr()),
+            },
+        };
+        // SAFETY: the context and its text outlive the call, which copies them; the handle is ours to close, and still open.
+        unsafe {
+            let request = crate::win::Handle::new(PowerCreateRequest(&context).ok()?)?;
+            PowerSetRequest(request.raw(), PowerRequestSystemRequired).ok()?;
+            Some(Stay { _request: request })
+        }
+    }
 }
 
 type Callback = Arc<dyn Fn() + Send + Sync>;

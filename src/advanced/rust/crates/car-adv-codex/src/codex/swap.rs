@@ -33,6 +33,7 @@ use crate::state::seam::Tokens;
 
 mod copy;
 mod current;
+mod engines;
 mod recover;
 mod save;
 #[cfg(test)]
@@ -40,6 +41,7 @@ mod tests;
 
 pub use copy::Copy;
 pub use current::*;
+pub use engines::*;
 pub use recover::*;
 pub use save::*;
 
@@ -328,22 +330,6 @@ pub fn other_engines_with(
         return Ok(true);
     }
     Ok(false)
-}
-
-/// `engines_gone(seconds)`: whether no other engine runs (the app closed), looking again every ENGINES_LOOK seconds
-/// for at most `seconds`. It ends no process.
-pub fn engines_gone(world: &World, seconds: f64) -> Result<bool, Fault> {
-    let deadline = (world.clock)() + seconds;
-    loop {
-        let rows = (world.inventory)();
-        if !other_engines(rows.as_deref(), false, &(world.own)(), world.system)? {
-            return Ok(true);
-        }
-        if (world.clock)() >= deadline {
-            return Ok(false);
-        }
-        (world.sleep)(ENGINES_LOOK);
-    }
 }
 
 // ------------------------------------------------------------------------------------------------ usage

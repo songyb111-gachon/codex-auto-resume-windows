@@ -43,13 +43,14 @@ pub fn confirm(
     program: &str,
     home: &Path,
     id: &str,
+    start: Start<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Option<Confirmed> {
     let deadline = Instant::now() + Duration::from_secs(60);
     if stopped() {
         return None;
     }
-    let mut walk = Walk::open(system, program, home, stopped, deadline).ok()?;
+    let mut walk = Walk::open(system, program, home, start, stopped, deadline).ok()?;
     let answer = (|| {
         walk.frame(true)?;
         walk.check()?;

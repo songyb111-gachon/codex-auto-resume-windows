@@ -265,10 +265,7 @@ pub fn accounts_put_in(
 /// `swap.other_engines(swap._inventory(), app_open=True)`.
 pub fn other_engine() -> bool {
     let live = crate::codex::swap::Live::new();
-    let world = live.world();
-    let rows = (world.inventory)();
-    crate::codex::swap::other_engines(rows.as_deref(), true, &(world.own)(), world.system)
-        .unwrap_or(true)
+    crate::codex::swap::another(&live.world()).unwrap_or(true)
 }
 
 /// The entry points' worlds, installed once for the process's home: the cards' (`surfaces::install_world`). The usage

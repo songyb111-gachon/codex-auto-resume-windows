@@ -303,7 +303,8 @@ impl AdvancedState {
     }
 
     /// Keep one more usage reading, and end the waiting rows that have nothing left to wait for. Nothing is kept while the switch is off, and turning it off forgets them all.
-    pub fn note_cloud_usage(&self, reading: Reading) -> Result<History> {
+    /// `held`: until when something else kept the messages back.
+    pub fn note_cloud_usage(&self, reading: Reading, held: i64) -> Result<History> {
         if !self.registry.contains_capability(ID) {
             return Ok(History::default());
         }
@@ -314,7 +315,7 @@ impl AdvancedState {
             if !armed_before(db, reading.at)? {
                 return Ok(History::default());
             }
-            let mut history = cloud_schema::history(db)?;
+            let mut history = cloud_schema::history(db)?.held_until(held);
             let (owner, now) = (reading.owner.clone(), reading.at);
             history.read(reading);
             cloud_schema::keep(db, &history)?;
@@ -412,39 +413,39 @@ impl AdvancedState {
     }
 
     pub fn cloud_rows(&self, scope: &Scope) -> Result<Vec<Recovery>> {
+        let rows = self.cloud_kept(Some(scope.digest()))?;
+        Ok(rows.into_iter().map(|(_, row)| row).collect())
+    }
+
+    /// Every row, or those of one account, each with the digest of its account.
+    pub fn cloud_kept(&self, scope: Option<&str>) -> Result<Vec<(String, Recovery)>> {
         self.read(|db| {
             let Some(db) = db else { return Ok(vec![]) };
             if !cloud_schema::present(db)? {
                 return Ok(vec![]);
             }
             let mut stmt = db.prepare(
-                "SELECT record_id,thread_id,failed_at,blocked_at,reset_at,stage,claimed_at,ended_at
-                FROM sqliteCloud_recoveries WHERE scope=? ORDER BY failed_at,thread_id,record_id",
+                "SELECT record_id,thread_id,failed_at,blocked_at,reset_at,stage,claimed_at,ended_at,scope
+                FROM sqliteCloud_recoveries WHERE scope=?1 OR ?1 IS NULL
+                ORDER BY failed_at,thread_id,record_id",
             )?;
-            let mut rows = stmt.query([scope.digest()])?;
+            let mut rows = stmt.query([scope])?;
             let mut result = Vec::new();
             while let Some(row) = rows.next()? {
-                let (id, thread, failed_at, blocked_at, reset_at, stage, claimed_at, ended_at): (
-                    _,
-                    _,
-                    _,
-                    _,
-                    _,
-                    String,
-                    _,
-                    _,
+                let (id, thread, failed_at, blocked_at, reset_at, stage, claimed_at, ended_at, scope): (
+                    _, _, _, _, _, String, _, _, _,
                 ) = row.try_into()?;
-                let state = Stage::parse(&stage)?;
-                result.push(Recovery {
+                let row = Recovery {
                     id,
                     thread,
                     failed_at,
                     blocked_at,
                     reset_at,
-                    state,
+                    state: Stage::parse(&stage)?,
                     claimed_at,
                     ended_at,
-                });
+                };
+                result.push((scope, row));
             }
             Ok(result)
         })

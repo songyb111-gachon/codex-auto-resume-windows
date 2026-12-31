@@ -139,19 +139,6 @@ fn is_adapter(error: &SessionError) -> bool {
     )
 }
 
-/// `awaits_usage(view)`: whether a recovery waits for usage now.
-pub fn awaits_usage(view: &dyn View) -> Result<bool, Raised> {
-    let Ok(rows) = view.records_in(resetwatch::waiting_states()) else {
-        return Ok(false);
-    };
-    for row in &rows {
-        if is_word(super::usage::get_of(row, "category")?, "usage_limit") {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
 use super::usage::cell as get;
 
 /// What the errand keeps between looks: the rules that read usage lately (`_tried`), in this process.
@@ -449,7 +436,7 @@ impl Inner {
                 // An older version made it in two writes, and the second was refused.
                 return Ok(None);
             }
-            if !awaits_usage(view)? {
+            if !self.awaits_usage(view)? {
                 self.ready(handle, &rule, "nothing_waiting")?;
                 return Ok(None);
             }
@@ -479,7 +466,7 @@ impl Inner {
         if WAITS_FOR_A_PERSON.iter().any(|word| is_word(reason, word)) {
             return Ok(None);
         }
-        if !awaits_usage(view)? {
+        if !self.awaits_usage(view)? {
             self.ready(handle, &rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -650,15 +637,18 @@ impl Inner {
             self.ready(handle, rule, "bound")?;
             return Ok(None);
         }
+        if let Some(bound) = &self.bound {
+            super::cloud::keep_closing(bound, &self.paths, &self.open);
+        }
         // Where MR did not pass, a rule the person did not set to Ask me first spends on its own on a Codex that is UNTRIED
         // (the spend is the try) or PROVEN, its attempt begun in the local evidence before the spend; a person's Use now
         // there is evidence too. Without a narrowing (every world but the product's) everything is the tag's.
         let mut attempt: Option<String> = None;
-        // The reading above can take long. The rule may have been cancelled during it, and the last recovery it was for.
+        // The readings above can take long. The rule may have been cancelled meanwhile, and the last recovery it was for.
         if !handle.stands(rule_id).map_err(Failed::raised)? {
             return Ok(None);
         }
-        if !awaits_usage(view)? {
+        if !self.awaits_usage(view)? {
             self.ready(handle, rule, "nothing_waiting")?;
             return Ok(None);
         }
@@ -929,7 +919,7 @@ impl Inner {
                 && get(row, "hits") == get(&spend, "occasion")
                 && (num(rule.counter.ordinal)? != 0.0 || now - num(rule.created)? < USE_NOW)
                 && seen::retry_allowed(&family, row, looked, session)
-                && awaits_usage(view)?
+                && self.awaits_usage(view)?
                 && handle.retry_credit_spend(id).map_err(Failed::raised)?
             {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
