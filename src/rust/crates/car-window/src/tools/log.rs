@@ -19,8 +19,12 @@ struct Parts {
     labels: [String; 2],
 }
 impl Parts {
+    /// The order asked for by time: None is the file's own.
+    fn descending(&self, d: &Dialog) -> Option<bool> {
+        self.table.get(d).columns[0].descending
+    }
     fn newest_first(&self, d: &Dialog) -> bool {
-        self.table.get(d).columns[0].descending == Some(true)
+        self.descending(d) == Some(true)
     }
     fn label(&self, d: &mut Dialog) {
         let label = &self.labels[usize::from(self.newest_first(d))];
@@ -230,7 +234,7 @@ impl Pane for Log {
             };
             p.labels = [said, newest];
             p.label(t.dialog);
-            if let Some(descending) = p.table.get(t.dialog).columns[0].descending {
+            if let Some(descending) = p.descending(t.dialog) {
                 sort_by_time(&mut rows);
                 if descending {
                     rows.reverse();

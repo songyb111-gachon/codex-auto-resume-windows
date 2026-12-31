@@ -4,10 +4,10 @@
 use car_machine::json::{Int, Map, Str, Value};
 
 /// An object whose keys keep the order given.
-pub fn object<I: IntoIterator<Item = (&'static str, Value)>>(pairs: I) -> Value {
+pub fn object<K: Into<Str>>(pairs: impl IntoIterator<Item = (K, Value)>) -> Value {
     let mut map = Map::new();
     for (key, value) in pairs {
-        map.insert(Str::from(key), value);
+        map.insert(key.into(), value);
     }
     Value::Object(map)
 }

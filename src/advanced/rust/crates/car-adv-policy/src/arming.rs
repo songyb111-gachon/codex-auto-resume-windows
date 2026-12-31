@@ -738,7 +738,11 @@ impl States {
     }
 
     pub fn to_json(&self) -> Value {
-        keys::states(self)
+        object(
+            self.0
+                .iter()
+                .map(|(id, state)| (keys::of(id), text(state.as_str()))),
+        )
     }
 }
 

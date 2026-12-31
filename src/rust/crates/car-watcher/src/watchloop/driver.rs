@@ -219,9 +219,12 @@ fn lock_stamp(world: &dyn super::World) -> Option<std::time::SystemTime> {
 }
 
 fn withdrawn_in(world: &dyn super::World) -> bool {
+    let allowed = car_policy::settings::keys::allow_agent_created_threads();
     world.settings_good()
-        && matches!(&world.personal_settings(), Value::Object(m)
-        if m.get("allow_agent_created_threads") == Some(&Value::Bool(false)))
+        && world
+            .personal_settings()
+            .into_object()
+            .is_ok_and(|settings| allowed.lookup(&settings) == Some(&false.into()))
 }
 
 impl Retry {

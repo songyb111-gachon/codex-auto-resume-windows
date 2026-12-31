@@ -310,6 +310,8 @@ pub struct Editor {
     saving: Option<(Key, Initial)>,
     /// What the last Save asked for: the row read after it is ours only while it says the same.
     committed: Map,
+    /// What was last sent to be saved was a new message, no change of one.
+    added: bool,
     /// Save was pressed: the page is called to do it.
     pub asked: bool,
     /// What the dialog is to be told of the answer it asked to give.
@@ -361,6 +363,7 @@ impl Editor {
             finding: false,
             saving: None,
             committed: Map::new(),
+            added: false,
             asked: false,
             settled: None,
             saved: None,
@@ -463,6 +466,7 @@ impl Editor {
         draft.saving = true;
         self.saving = Some((cmd, Initial::from(&*draft)));
         self.committed.clone_from(&args);
+        self.added = draft.id.is_none();
         out.push(call(cmd, args, true))
     }
     fn refresh(&self, draft: &mut Draft, out: &mut Vec<Effect>) {
@@ -491,9 +495,7 @@ impl Editor {
         }
     }
     fn second_add(&self, b: &mut Draft) -> bool {
-        if self.committed.contains_key("thread_id")
-            && (b.thread != self.initial.thread || b.trigger == "steer")
-        {
+        if self.added && (b.thread != self.initial.thread || b.trigger == "steer") {
             b.id = None;
             b.request = car_platform::random::token_hex(16).ok();
             return true;

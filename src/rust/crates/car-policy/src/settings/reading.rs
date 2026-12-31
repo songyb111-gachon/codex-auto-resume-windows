@@ -86,6 +86,9 @@ pub(super) fn read_open(
     read_checked(os, path, editing, false, open)
 }
 
+/// What is said of a file whose words are JSON and no settings of ours.
+const NO_SETTINGS: &str = "ValueError";
+
 fn read_checked(
     os: &dyn Os,
     path: &Path,
@@ -110,27 +113,20 @@ fn read_checked(
             transient: false,
         });
     };
+    let damaged = |reason: &'static str| SettingsError::Unreadable {
+        reason: reason.into(),
+        transient: false,
+    };
     let raw = match car_machine::compat::loads(text) {
         Ok(raw) => raw,
         Err(car_machine::compat::LoadsError::Value) => {
-            return Err(SettingsError::Unreadable {
-                reason: "JSONDecodeError".into(),
-                transient: false,
-            });
+            return Err(damaged("JSONDecodeError"));
         }
-        Err(car_machine::compat::LoadsError::IntTooLong) => {
-            return Err(SettingsError::Unreadable {
-                reason: "ValueError".into(),
-                transient: false,
-            });
-        }
+        Err(car_machine::compat::LoadsError::IntTooLong) => return Err(damaged(NO_SETTINGS)),
         // F4 (AUDIT-v0628): a file nested past the JSON depth is an unreadable file, as any other damaged one - where
         // v0.6.26 let a RecursionError out of `read`, so `load` raised and the watcher could not start on it.
         Err(car_machine::compat::LoadsError::Recursion) => {
-            return Err(SettingsError::Unreadable {
-                reason: "RecursionError".into(),
-                transient: false,
-            });
+            return Err(damaged("RecursionError"));
         }
     };
     if power
@@ -138,12 +134,8 @@ fn read_checked(
     {
         return Err(unavailable(std::io::ErrorKind::InvalidData.into()));
     }
-    let damaged = || SettingsError::Unreadable {
-        reason: "ValueError".into(),
-        transient: false,
-    };
     let Value::Object(settings) = &raw else {
-        return Err(damaged());
+        return Err(damaged(NO_SETTINGS));
     };
     if let Some(Value::Int(version)) = settings.get("config_version") {
         let ours = version.as_i64();
@@ -156,7 +148,7 @@ fn read_checked(
             ));
         }
         if ours.is_none() {
-            return Err(damaged());
+            return Err(damaged(NO_SETTINGS));
         }
     }
     let values = Settings::read(os, &Value::Object(migrate(&raw)));

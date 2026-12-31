@@ -46,9 +46,12 @@ fn pruning_keeps_the_story_of_a_recovery_that_still_runs() {
         let (home, store, db) = crowded(name, late);
         let story = entries(&db, &key(0));
         assert!(!story.is_empty() && !entries(&db, &key(1)).is_empty());
-        store
-            .set_thread_enabled(THREAD, false, "gui", Some(late + 1.))
-            .unwrap();
+        // Off writes no entry; on writes one, and with it the limits are kept.
+        for on in [false, true] {
+            store
+                .set_thread_enabled(THREAD, on, "gui", Some(late + 1.))
+                .unwrap();
+        }
         assert_eq!(entries(&db, &key(0)), story, "{name}: a waiting recovery");
         assert!(entries(&db, &key(1)).is_empty(), "{name}: one that is over");
         let count: i64 = db
