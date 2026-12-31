@@ -1,7 +1,7 @@
-//! `codex/wmi_escape`'s ops (seat adv72d): `wm.probe` (the chain over a scripted stand-in that logs every effect in the
+//! `codex/wmi_escape`'s ops: `wm.probe` (the chain over a scripted stand-in that logs every effect in the
 //! reference fake's words: nothing is started, opened or written), `wm.helper` (what the helper would hand `pwsh.run`),
 //! `wm.env` (the argument variables `pwsh` would set), `wm.record` (the heartbeat's record) and `wm.constants`; and
-//! seat mwhelper's: `wm.probe_role` (the chain on the Rust route, the same stand-in), `wm.role` (the measurement
+//! `wm.probe_role` (the chain on the Rust route, the same stand-in), `wm.role` (the measurement
 //! program's dispatcher and helper over stand-in hands that log `pwsh.run` and the sleeps, the heartbeat writing for real
 //! in the case's scratch folder through the product's own file calls) and `wm.role_constants`.
 

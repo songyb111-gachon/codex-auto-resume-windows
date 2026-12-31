@@ -531,7 +531,7 @@ impl Tokens for Counter {
     }
 }
 
-/// Integration 5: the real `AdvancedState` on a home of its own (`<home>/rs`, where the reference uses `<home>/py`),
+/// The real `AdvancedState` on a home of its own (`<home>/rs`, where the reference uses `<home>/py`),
 /// `Arming` over it as the tag's runs over the tag's, and the state left as the state's own readers say it.
 struct Real {
     state: AdvancedState,

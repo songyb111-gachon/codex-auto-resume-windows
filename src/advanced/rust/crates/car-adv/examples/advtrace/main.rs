@@ -1,9 +1,9 @@
-//! `advtrace` (seat S7.2a): car-adv's runtime over a scripted capability, for `tests/rustdiff/diffs_advplug.py`.
+//! `advtrace`: car-adv's runtime over a scripted capability, for `tests/rustdiff/diffs_advplug.py`.
 //!
 //! One request on stdin - `{"scenario": ..., "home": <scratch folder>, "catalogs": <the folder the reference wrote>}` -
 //! one answer on stdout: `{"results": [{"ok": ...} | {"error": class}, ...], "asked": [[capability, hook], ...]}` (and
-//! `"said"`: the watcher's log lines, seat proxy5h2), the
-//! same shape `advplug.REFERENCE` prints. Every home is the caller's scratch folder; nothing else is read or written.
+//! `"said"`: the watcher's log lines), the same shape `advplug.REFERENCE` prints. Every home is the caller's scratch
+//! folder; nothing else is read or written.
 
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
@@ -208,7 +208,7 @@ fn main() {
         car_config::Os::here(false, Arc::new(NoLinks)),
     )
     .expect("paths");
-    // the watcher's log lines the runtime wrote (`_said_raised`), in order (seat proxy5h2)
+    // the watcher's log lines the runtime wrote (`_said_raised`), in order
     let logged: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let options = {
         let clock = clock.clone();

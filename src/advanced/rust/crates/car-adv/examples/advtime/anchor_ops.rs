@@ -218,7 +218,7 @@ impl Communicate for Python {
 }
 
 /// A request a case scripts in place of the process (`asked`: its exit code, what it printed and its errors) - the Rust
-/// tests' own (seat fix72), so no child is started; the reference's diffs never set it.
+/// tests' own, so no child is started; the reference's diffs never set it.
 struct Asked(i64, Vec<u8>, Vec<u8>);
 
 impl Communicate for Asked {
@@ -230,7 +230,7 @@ impl Communicate for Asked {
     }
 }
 
-/// `core` (seat fix72, #72): core's own store in the case's home, recovery on - its errand guard is the case's guard,
+/// `core` (#72): core's own store in the case's home, recovery on - its errand guard is the case's guard,
 /// and a `claim` step is core's claim of a record of the plug's own, the plug's ledger asked on core's connection.
 fn core_store(made: &Case) -> car_store::Store {
     let store = car_store::Store::open(

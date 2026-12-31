@@ -217,7 +217,7 @@ fn wk(case: &Map) -> Value {
 
 struct StandSource {
     keys: Map,
-    /// Seat ntc (beta.6): each conversation's `threads.tokens_used` (the case's "used"); the tag's code never asks.
+    /// Each conversation's `threads.tokens_used` (the case's "used"); the tag's code never asks.
     used: Map,
     log: Log,
 }
@@ -306,7 +306,7 @@ fn ua(case: &Map) -> Value {
         Box::new(car_platform::localclock::Crt),
         std::sync::Arc::new(car_codex::system::PolicyOs),
     );
-    // v0.6.27 beta.2 (seat nt-c): `proof` = {"engine": the Codex in force or null, "measured": {"mtok": [verdict, on]}}
+    // v0.6.27 beta.2: `proof` = {"engine": the Codex in force or null, "measured": {"mtok": [verdict, on]}}
     // gives the code the product's local evidence (the case home's own localproof.json) and MTOK's standing over that
     // table; without it the code is v0.6.26's (every other case).
     let code = match get(case, "proof") {

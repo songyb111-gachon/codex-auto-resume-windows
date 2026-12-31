@@ -1,5 +1,6 @@
-//! advreport: the Rust side of S7.3c's differential tests of the compatibility report (tests/rustdiff/diffs_advreport_*.py).
-//! Dev only, never shipped, built on demand (`cargo build --release -p car-adv --example advreport` in src/advanced/rust).
+//! advreport: the Rust side of the differential tests of the compatibility report
+//! (tests/rustdiff/diffs_advreport_*.py). Dev only, never shipped, built on demand (`cargo build --release -p car-adv
+//! --example advreport` in src/advanced/rust).
 //!
 //! One request on stdin: `{"cases": [[op, arg, ...], ...]}`; one answer on stdout: `{"results": [{"ok": v} | {"error":
 //! "Class", "code": word?}]}`, written by car-machine's writer. Every home a case names is a scratch folder the reference
@@ -62,7 +63,7 @@ fn run() {
             continue;
         };
         let op = op.as_str().unwrap_or("");
-        // D15: a panic is caught at the boundary; a case that panics is an error of its own class, never a dead probe.
+        // A panic is caught at the boundary; a case that panics is an error of its own class, never a dead probe.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch(op, args)));
         results.push(match done {
             Ok(Ok(value)) => object([("ok", value)]),

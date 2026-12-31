@@ -1,4 +1,4 @@
-//! `codex/headless`'s ops (seat adv72d): `hl.case` (a `HeadlessRun` over a scripted session stand-in, its own
+//! `codex/headless`'s ops: `hl.case` (a `HeadlessRun` over a scripted session stand-in, its own
 //! `Follower` on a counting clock, each resume followed to its end; every call, look and clock reading logged in the
 //! reference fake's words) and `hl.pure` (the allow-list and the readers of Codex's answers).
 

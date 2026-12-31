@@ -1,4 +1,4 @@
-//! The fakes of an `advturns` trace (seat S7.2e1), the Rust half of `tests/rustdiff/advturnsworld.py` (whose
+//! The fakes of an `advturns` trace, the Rust half of `tests/rustdiff/advturnsworld.py` (whose
 //! docstring says the seams and the steps): how each capability of the scenario is made (the ported code, with the
 //! scenario's fakes where it takes them) and the steps that move a fake. Every fake notes each call it is asked in
 //! `asked`, in order, as `[fake, call, ...]`.
@@ -32,7 +32,7 @@ fn text(word: &str) -> Value {
     Value::Str(word.into())
 }
 
-/// Whether `value` is an object that names `name` (seat nt-b: a seam's key set to null is not a key left out).
+/// Whether `value` is an object that names `name` (a seam's key set to null is not a key left out).
 fn has(value: &Value, name: &str) -> bool {
     matches!(value, Value::Object(map) if map.get(name).is_some())
 }
@@ -67,7 +67,7 @@ struct Inner {
     real: Arc<Follower>,
     catalogs: Arc<Catalogs>,
     measured: Value,
-    /// Seat nt-a: the scenario home's `localproof.json`, one per process (as the product's `worlds::local_proof`).
+    /// The scenario home's `localproof.json`, one per process (as the product's `worlds::local_proof`).
     proof: Mutex<Option<Arc<car_adv::engine::localproof::LocalProof>>>,
 }
 
@@ -436,7 +436,7 @@ impl World {
         table
     }
 
-    /// keep_going's and subagent_parent's narrowed routes (seat nt-a, v0.6.27 beta.2): None - the plain world of
+    /// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2): None - the plain world of
     /// v0.6.26, so every call is the reference's - unless the scenario's seams hold `local` (an object): then the
     /// measured table is the scenario's, `local.engine` the Codex in force (default the view's "0.155.0"; null: cannot
     /// be told; read at each call, so ["seam", "local", {...}] moves it; `local.table` false: the table cannot be read)
@@ -549,7 +549,7 @@ impl World {
         self.goal_world_in(None)
     }
 
-    /// goal_continuation's world made in `paths` (seat GF4, #70's Goal try): the plain world of v0.6.26 - no seam for the
+    /// goal_continuation's world made in `paths` (#70's Goal try): the plain world of v0.6.26 - no seam for the
     /// try, so every call is the reference's - unless the scenario's seams hold `try` (an object): then M2b is the
     /// route's word over the scenario's measurements (`try.auto` {m2b: pass|fail|unknown}: the automatic check's result),
     /// `try.held` says whether the app holds each conversation ({thread: bool | null}, or one bool for every thread),
@@ -673,7 +673,7 @@ impl World {
             }),
             m2b: Arc::new(move || M2bWord::of_pass(passed)),
             clock: Arc::new(move || *clock.lock().unwrap_or_else(PoisonError::into_inner)),
-            // v0.6.26's world has no seam for the Goal try (seat GF2): nothing is tried, as the reference.
+            // v0.6.26's world has no seam for the Goal try: nothing is tried, as the reference.
             held: Arc::new(|_| None),
             engine: Arc::new(|| None),
             tries: None,
@@ -779,7 +779,7 @@ impl World {
         }
     }
 
-    /// Seat nt-b: the v0.6.27 beta.2 narrowing a scenario names with its `local` seam - `local.engine` the Codex in
+    /// The v0.6.27 beta.2 narrowing a scenario names with its `local` seam - `local.engine` the Codex in
     /// force (default the view's "0.155.0"; null: cannot be told), the scenario's measurements as the table, and the
     /// home's own `localproof.json`. None of it is a call the reference makes, so none is noted.
     pub fn narrowing(&self, paths: &Paths) -> car_adv::engine::narrowed::Narrowing {
@@ -838,7 +838,7 @@ impl World {
                 None => engine::subagent::make_with(paths, self.look_world()),
             },
             "goal_continuation" => engine::goal::make_with(paths, self.goal_world_in(Some(paths))),
-            // v0.6.27 beta.2 (seat nt-b): the narrowing only where the scenario names the `local` seam (the reference
+            // v0.6.27 beta.2: the narrowing only where the scenario names the `local` seam (the reference
             // has none, so every other scenario is v0.6.26's two at most).
             "parallel_dispatch" if matches!(self.0.seam("local"), Value::Object(_)) => {
                 engine::parallel::make_with(paths, self.narrowing(paths))

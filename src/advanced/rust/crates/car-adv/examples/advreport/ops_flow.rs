@@ -427,7 +427,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
 }
 
 /// The folder this side's homes are in, written `<root>`: in the spelling it was handed and in the one Windows resolves
-/// it to (an 8.3 TEMP's long name, as a GitHub runner's RUNNER~1 is; seat ci83).
+/// it to (an 8.3 TEMP's long name, as a GitHub runner's RUNNER~1 is).
 fn put_in_reverse(value: &Value, root: &str) -> Value {
     match value {
         Value::Str(text) => text.as_str().map_or_else(

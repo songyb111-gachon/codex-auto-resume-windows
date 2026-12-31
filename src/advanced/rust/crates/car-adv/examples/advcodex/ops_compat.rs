@@ -1,6 +1,6 @@
 //! `compatdata`'s ops: `cd.validate`, `cd.read`, `cd.adopt`, `cd.in_force`, `cd.overlay`, `cd.table_for`, `cd.summary`,
 //! `cd.dumps`, `cd.slug`, `cd.evidence_path`, `cd.product`. A world with `"keep_old": true` adopts as the v0.6.27 beta.2
-//! product does (seat nu-b, NU7: `adopt_beta`); every other world - and the reference, which ignores the key - as v0.6.26.
+//! product does (`adopt_beta`); every other world - and the reference, which ignores the key - as v0.6.26.
 
 use std::path::{Path, PathBuf};
 

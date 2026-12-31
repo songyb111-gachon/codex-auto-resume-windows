@@ -1,4 +1,4 @@
-//! `advturns` (seat S7.2e1): car-adv's runtime over the edition's own capabilities - the engine's codes for sends and
+//! `advturns`: car-adv's runtime over the edition's own capabilities - the engine's codes for sends and
 //! turns, each made with the scenario's fakes - for `tests/rustdiff/diffs_advturns_*.py` (`advturns.py`).
 //!
 //! One request on stdin - `{"scenario": ..., "home": <scratch folder>, "catalogs": <the folder the reference wrote>}` -
@@ -567,7 +567,7 @@ fn main() {
                 Ok(Value::Object(map))
             }
             "run" => Ok(Value::Null),
-            // Seat GF4 (#70's Goal try): `goaltries.json` as the home holds it (null: no file, or not JSON), and a file
+            // #70's Goal try: `goaltries.json` as the home holds it (null: no file, or not JSON), and a file
             // or a folder planted where it goes - both sides do the same, so the homes stay alike.
             "tries" => Ok(std::fs::read_to_string(advanced_dir.join("goaltries.json"))
                 .ok()
@@ -583,7 +583,7 @@ fn main() {
                 }
                 .map(|()| Value::Null)
             }
-            // Seat nt-a (keep_going's and subagent_parent's narrowed routes): `localproof.json` as the home holds it
+            // keep_going's and subagent_parent's narrowed routes: `localproof.json` as the home holds it
             // (null: no file, or not JSON), and a file or a folder planted where it goes - both sides alike.
             "localproof" => Ok(
                 std::fs::read_to_string(advanced_dir.join("localproof.json"))

@@ -1,6 +1,6 @@
-//! The S7.2c remainder's other ops (seat adv72d): `bt.booted_of` (turns' read of core's store) and `tk.*`
-//! (`codex/tokens`: keys, the watched homes, the rollouts found, `unchanged` and `read` under the process's own TZ,
-//! through car-platform's `Crt` as the product's clock).
+//! The other ops: `bt.booted_of` (turns' read of core's store) and `tk.*` (`codex/tokens`: keys, the watched homes, the
+//! rollouts found, `unchanged` and `read` under the process's own TZ, through car-platform's `Crt` as the product's
+//! clock).
 
 use std::path::{Path, PathBuf};
 

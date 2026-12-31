@@ -1,4 +1,4 @@
-//! REVIEW-adv N1 (F2) and N3: a creating open of the advanced state whose `Paths.ensure()` meets an OSError, and the
+//! A creating open of the advanced state whose `Paths.ensure()` meets an OSError, and the
 //! courier's own addresses as `lan_addresses` finds them.
 
 use std::path::Path;
@@ -75,7 +75,7 @@ fn texts(value: &Value) -> Vec<String> {
     }
 }
 
-/// [names] -> each one's `name.encode("idna")` as text, or null where the codec raises (seat advhost).
+/// [names] -> each one's `name.encode("idna")` as text, or null where the codec raises.
 pub fn idna(names: &Value) -> Value {
     Value::Array(
         texts(names)
@@ -89,7 +89,7 @@ pub fn idna(names: &Value) -> Value {
 }
 
 /// [names, [addresses]] -> for each name taken as the host name: {"addresses": lan_addresses(), "asked": the names
-/// the lookup was handed}, the lookup answering the given addresses for any name (seat advhost; nothing is resolved).
+/// the lookup was handed}, the lookup answering the given addresses for any name (nothing is resolved).
 pub fn lan_named(names: &Value, canned: &Value) -> Value {
     let canned: Vec<[u8; 4]> = texts(canned)
         .iter()

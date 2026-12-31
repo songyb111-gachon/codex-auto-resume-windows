@@ -1,4 +1,4 @@
-//! advcodex: the Rust side of S7.2c's differential tests (`tests/rustdiff/diffs_advcodex_*.py`). Dev only, never shipped.
+//! advcodex: the Rust side of the differential tests (`tests/rustdiff/diffs_advcodex_*.py`). Dev only, never shipped.
 //!
 //! One request on stdin: `{"world": {...}, "product_version": "0.6.26", "cases": [[op, arg, ...], ...]}`; one answer on
 //! stdout: `{"results": [{"ok": v} | {"error": "Class"[, "code": c]}]}`, written by car-machine's writer. Every home, Codex
@@ -118,7 +118,7 @@ fn main() {
         eprintln!("the request is not a JSON object");
         std::process::exit(2);
     };
-    // NU11 (seat nud): the second send route on for a case whose world says `second_route` (the build's SECOND_ROUTE is off
+    // The second send route on for a case whose world says `second_route` (the build's SECOND_ROUTE is off
     // in beta.3); the reference ignores the key. Every Backend this request makes starts with it.
     car_codex::transport::set_second_route(matches!(
         request.get("world"),
@@ -146,7 +146,7 @@ fn main() {
             continue;
         };
         let op = op.as_str().unwrap_or("");
-        // D15: a panic is caught at the boundary; a case that panics is an error of its own class.
+        // A panic is caught at the boundary; a case that panics is an error of its own class.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             dispatch(&context, op, args)
         }));
