@@ -579,3 +579,15 @@ fn accounts_stay_where_another_version_took_the_place_of_the_accepted_one() {
     assert!(s.path(r"home\accounts\scratch").exists());
     assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
 }
+
+#[test]
+fn a_package_lost_after_setup_is_installed_again() {
+    let s = interrupt(false, "deleted");
+    let package = mapped(&s, "home", crate::home::PACKAGE);
+    fs::remove_dir_all(&package).unwrap();
+    let mut case = again();
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert!(package.join("__init__.py").exists());
+    consistent(&s, false, false);
+}

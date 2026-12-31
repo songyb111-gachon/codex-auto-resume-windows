@@ -540,8 +540,11 @@ impl Run<'_> {
                 return Ok(false);
             }
         }
-        Ok(version(self.home).as_ref() == Some(&self.target.version)
-            && edition(self.home).ok() == Some(self.target.edition))
+        Ok(
+            self.home.inspect(Path::new(home::PACKAGE))? == Some(Kind::Directory)
+                && version(self.home).as_ref() == Some(&self.target.version)
+                && edition(self.home).ok() == Some(self.target.edition),
+        )
     }
 
     /// Settle on the new version. Record that first: from then on no cut returns to
