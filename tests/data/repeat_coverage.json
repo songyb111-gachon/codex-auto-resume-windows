@@ -269,6 +269,7 @@
     "rust-thread: src/advanced/rust/crates/car-adv-bin/src/hook_launcher.rs | answer | thread::spawn": "excluded: a launcher lives for one relay and ends",
     "rust-thread: src/advanced/rust/crates/car-adv-window/src/kept.rs | opens | try_spawn_deep": "adv-opened",
     "rust-thread: src/advanced/rust/crates/car-adv-window/src/pictures.rs | bench | try_spawn_deep": "excluded: one for an open editor that holds a picture, which makes the small ones one after another and ends with the editor",
+    "rust-thread: src/rust/crates/car-deploy/src/cores.rs | relay | thread::spawn": "excluded: one reader for each program an installation asks, ended by the pipe's end; nothing that ships calls it yet",
     "rust-thread: src/rust/crates/car-installer/src/bin/car-setup-carrier.rs | main | run_deep": "excluded: the carrier entry runs once per process",
     "rust-thread: src/rust/crates/car-installer/src/install.rs | pump | try_spawn_deep": "excluded: one reader per redirected pipe ends at EOF or when the installer stops listening",
     "rust-thread: src/rust/crates/car-installer/src/live.rs | shortcut | try_spawn_deep": "excluded: a Finish click changes one desktop shortcut and the worker ends at the answer or timeout",

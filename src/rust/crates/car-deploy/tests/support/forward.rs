@@ -18,6 +18,8 @@ use car_machine::json::{Value, from_str};
 use car_platform::{deployment::Program, kernel::PackageRecord, spawn::Spawn};
 use std::time::Duration;
 
+/// While this file is there a watcher runs, until it is asked to stop.
+const WATCHING: &str = "watching";
 const WHEN: &str = "2026-01-01T12:13:14+09:00";
 const DLL: &str = r"app\bin\car_core.dll";
 const MANIFEST: &str = records::MANIFEST;
@@ -46,6 +48,7 @@ impl windows::Catalog for Desk {
         for (pid, member, seen) in [
             (20, WATCHER[0], self.1.replace(false)),
             (21, REQUIRED[4], self.2.get()),
+            (23, WATCHER[0], self.0.join(WATCHING).exists()),
         ] {
             if seen {
                 let image = self.0.join("home").join(member);
@@ -53,6 +56,7 @@ impl windows::Catalog for Desk {
                     pid,
                     parent: 0,
                     created: Some(200),
+                    withheld: false,
                     name: image.file_name().unwrap().to_str().unwrap().into(),
                     image: Some(image.display().to_string()),
                 });
@@ -65,6 +69,7 @@ impl windows::Catalog for Desk {
                     pid: 22,
                     parent: 0,
                     created: None,
+                    withheld: false,
                     name: name.into(),
                     image: None,
                 });

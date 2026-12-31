@@ -704,6 +704,7 @@
   "installer.done.started_again": "監視プロセスは以前に予期せず終了していたため、もう一度開始しました。実行中です。",
   "installer.done.plugin_left": "Codex が {minutes} 分以内に応答しなかったため、プラグインは Codex に登録されたままで、削除したフォルダーを指している可能性があります。Codex が再び応答するようになったら Codex でプラグインを削除するか、下のログにある 2 つのコマンドを実行してください。",
   "installer.done.blocked": "この PC のセキュリティ プログラムが {file} を停止または削除した可能性があります。変更されたものがあるかどうかと、詳しい説明の場所は、下のログに書かれています。",
+  "installer.done.continue_with": "元のアカウントとオプションのまま、v{version} {edition}のインストーラーで続けてください。",
   "installer.done.not_started": "インストーラーを起動できませんでした。",
   "installer.done.unsaved": "「{page}」ページに保存していない変更があります。保存または破棄してから、もう一度お試しください。",
   "dashboard.close.unsaved": "「{page}」ページに保存していない変更があります。保存せずに閉じますか？",

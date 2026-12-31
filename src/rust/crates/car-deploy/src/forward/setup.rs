@@ -39,6 +39,17 @@ fn missing(out: &mut dyn Output, path: &str, doctor: bool) {
     );
 }
 
+/// Saved accounts under a staged name go back to where they are kept, or beside those that are there now.
+pub(super) fn set_back(home: &Folder, staged: &Path) -> Result<std::path::PathBuf> {
+    let mut name = std::path::PathBuf::from("accounts");
+    if home.inspect(&name)?.is_some() {
+        name = Folder::retained_name("accounts")?.into();
+    }
+    let proof = home.evidence(staged)?;
+    home.move_sibling(staged, &name, &proof)?;
+    Ok(name)
+}
+
 impl Run<'_> {
     fn register(
         &self,
@@ -265,16 +276,6 @@ impl Run<'_> {
         Ok(())
     }
 
-    fn set_back(&self, staged: &Path) -> Result<std::path::PathBuf> {
-        let mut name = std::path::PathBuf::from("accounts");
-        if self.home.inspect(&name)?.is_some() {
-            name = Folder::retained_name("accounts")?.into();
-        }
-        let proof = self.home.evidence(staged)?;
-        self.home.move_sibling(staged, &name, &proof)?;
-        Ok(name)
-    }
-
     fn remove_accounts(&mut self, out: &mut dyn Output) -> Result<()> {
         use super::replace::approval;
         let approved = self
@@ -316,7 +317,7 @@ impl Run<'_> {
             // A name under .accounts- is deleted by the next setup. What was never
             // approved goes back under a name that nothing deletes.
             let stays = if started {
-                self.set_back(staged)?
+                set_back(self.home, staged)?
             } else {
                 current.to_owned()
             };
@@ -361,7 +362,7 @@ impl Run<'_> {
                 // Saved after the approval. A later setup deletes whatever still
                 // stands under the staged name, so it goes back to its own.
                 Ok(true) => {
-                    let stays = self.set_back(staged)?;
+                    let stays = set_back(self.home, staged)?;
                     kept(out, &stays);
                     return Ok(());
                 }

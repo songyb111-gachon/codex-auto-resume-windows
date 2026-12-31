@@ -107,6 +107,70 @@ fn recover_boundaries() {
     }
     recovered(&interrupt(true, "copied"), true);
 }
+
+/// After a cut the older version's own installer may be used, and finish: it knows nothing of this one's record.
+/// What that record planned is over. It neither stops the next installation nor decides anything in it.
+#[test]
+fn another_installation_after_a_cut_ends_what_the_record_says() {
+    for event in [
+        "stop", "moved", "copied", "replaced", "exit", "staged", "shortcut",
+    ] {
+        let s = interrupt(false, event);
+        for entry in fs::read_dir(s.path("home")).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            if name == "app" || name == "runtime" || name.contains(".old-") {
+                if path.is_dir() {
+                    fs::remove_dir_all(path).unwrap();
+                } else {
+                    fs::remove_file(path).unwrap();
+                }
+            } else if name.ends_with(".migrating")
+                || [JOURNAL, records::PENDING, records::CHOICE].contains(&name.as_str())
+            {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        let _ = fs::remove_file(mapped(&s, "home", &format!("{}.migrating", records::KEPT)));
+        s.put(&format!(r"home\{MANIFEST}"), OLD);
+        for name in REQUIRED[..4].iter().chain(WATCHER.iter()) {
+            s.put(&format!(r"home\{name}"), "older again");
+        }
+        s.put(&format!(r"home\{DLL}"), "older again");
+        let mut case = Case {
+            recover: true,
+            running: 1,
+            problem: "later",
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, &[], false);
+        assert!(answer.is_ok(), "{event} {answer:?} {:?}", case.lines);
+        assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+        assert!(!mapped(&s, "home", PHASE).exists());
+        // Their deletion was approved for a change that is over.
+        let kept = s.path(r"home\accounts\scratch").exists();
+        assert_eq!(kept, event != "shortcut", "{event}");
+        assert!(
+            !case.lines.contains(&M::AccountsDeleted.line().text),
+            "{event}"
+        );
+    }
+}
+
+/// Windows gives a folder with a long name a second, short one (`RUNNER~1`), and a variable may hold either. The
+/// home is the same one, whichever a run is given.
+#[test]
+fn a_home_is_recovered_by_its_short_name() {
+    for (event, old) in [("moved", true), ("copied", true), ("shortcut", false)] {
+        let s = interrupt(false, event);
+        let Some(short) = car_platform::setup::short_path(&s.0).filter(|p| *p != s.0) else {
+            return; // this volume keeps no short names
+        };
+        let named = std::mem::ManuallyDrop::new(Scratch(short));
+        let case = recovered(&named, false);
+        assert_eq!(case.restored, old, "{event} {:?}", case.lines);
+    }
+}
 #[test]
 fn unknown_never_clears_a_watcher() {
     let s = seed(false);

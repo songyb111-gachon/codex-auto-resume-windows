@@ -63,8 +63,10 @@ impl Folder {
         if self.inspect(aside)?.is_some() {
             return Err(ErrorKind::AlreadyExists.into());
         }
-        self.check_entry(name, expected)?;
-        rename(&self.path.join(name), &self.path.join(aside))?;
+        super::patiently(|| {
+            self.check_entry(name, expected)?;
+            rename(&self.path.join(name), &self.path.join(aside))
+        })?;
         // Reusing a recently vacated name can inherit its creation time.
         // Compare file index, last write and length across this rename,
         // keeping the full birth check for deletion at an unchanged name.
@@ -408,6 +410,48 @@ mod tests {
             temp.cleanup.born ^= 1;
             drop(temp);
             assert!(path.exists());
+        });
+    }
+
+    /// Another program that has just opened what was written shares everything but a rename over it or of its folder.
+    fn read_for_a_moment(path: PathBuf) -> std::thread::JoinHandle<()> {
+        let held = OpenOptions::new()
+            .read(true)
+            .share_mode(3)
+            .open(path)
+            .unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        })
+    }
+
+    #[test]
+    fn a_record_another_program_reads_for_a_moment_is_still_replaced() {
+        scratch(|home| {
+            let note = Path::new("note");
+            home.publish(note, b"before", false).unwrap();
+            let reader = read_for_a_moment(home.path.join(note));
+            home.publish(note, b"after", true).unwrap();
+            reader.join().unwrap();
+            assert_eq!(fs::read(home.path.join(note)).unwrap(), b"after");
+        });
+    }
+
+    #[test]
+    fn a_folder_another_program_reads_in_for_a_moment_still_moves() {
+        scratch(|home| {
+            let (from, to) = (Path::new("app"), Path::new("app.old"));
+            fs::create_dir(home.path.join(from)).unwrap();
+            fs::write(home.path.join("app").join("part"), "whole").unwrap();
+            let proof = home.evidence(from).unwrap();
+            let reader = read_for_a_moment(home.path.join("app").join("part"));
+            home.move_sibling(from, to, &proof).unwrap();
+            reader.join().unwrap();
+            assert_eq!(
+                fs::read(home.path.join("app.old").join("part")).unwrap(),
+                b"whole"
+            );
         });
     }
 

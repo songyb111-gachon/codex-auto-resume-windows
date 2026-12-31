@@ -34,6 +34,19 @@ impl Installation<'_> {
         observe(self.proof, self.catalog, self.search)
     }
 
+    /// For a question that is asked once. A program on its way out has no image to tell for a moment: one that bears
+    /// a name of ours is looked at again, for two seconds at most. What still hides then hides.
+    pub(crate) fn settled(&self) -> Answer<Observation<'_>> {
+        for _ in 0..20 {
+            let seen = self.scan()?;
+            if !seen.hides() {
+                return Ok(seen);
+            }
+            self.clock.pause(Duration::from_millis(100));
+        }
+        self.scan()
+    }
+
     /// No engine available on this removal route. Even a candidate, or
     /// an unreadable watcher path, prevents authority to finish removal.
     pub fn confirmed_stopped(&self) -> Answer<bool> {

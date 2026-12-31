@@ -27,6 +27,44 @@ pub(super) fn changed(home: &Folder, record: &Coordinator) -> Result<bool> {
     Ok(false)
 }
 
+/// Whether an installer that keeps no such record has finished here since. Until an installation ends its `app` is
+/// tagged, whoever began it: a whole one without the tag, that is not the one this run found, was put there after it.
+pub(super) fn superseded(home: &Folder, record: &Coordinator) -> Result<bool> {
+    let p = &record.progress;
+    let Some(saved) = p.evidence.as_ref() else {
+        return Ok(false);
+    };
+    // Once this run has begun to check, its own files may stand there without the tag as well.
+    let ours = if matches!(p.phase, Checking | Complete) {
+        record.intent.target.as_ref().is_none_or(|target| {
+            version(home).as_ref() == Some(&target.version)
+                && edition(home).ok() == Some(target.edition)
+        })
+    } else {
+        !p.pending
+    };
+    Ok(!ours
+        && file(home, records::MANIFEST)?
+        && home.inspect(Path::new(records::TAG))?.is_none()
+        && home.inspect(Path::new(JOURNAL))?.is_none()
+        && fingerprint(home, "app")? != saved.trees[0])
+}
+
+/// End what that run still planned. Accounts it had set aside to delete go back: that was approved for a change which
+/// is no longer the last one.
+pub(super) fn let_go(home: &Folder, record: &Coordinator, out: &mut dyn Output) -> Result<()> {
+    let name = format!(".accounts-{:032x}", record.intent.transaction);
+    let staged = Path::new(&name);
+    if home.inspect(staged)?.is_some() {
+        let back = crate::forward::setup::set_back(home, staged)?;
+        say(
+            out,
+            M::AccountsChanged(Location(&home.path().join(back).to_string_lossy())),
+        );
+    }
+    Ok(Records::retire(home, PHASE)?)
+}
+
 // The runtime carries no independent release number. Save the two content
 // manifests together so a runtime cannot qualify by filenames alone.
 pub(in crate::forward) fn manifest(home: &Folder) -> Result<String> {

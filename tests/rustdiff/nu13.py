@@ -100,6 +100,8 @@ SETUP = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.d
          "installer.options.advanced_help_kept",
          # v0.6.28 (issue #80): the Finish page names a program a security program may have taken
          "installer.done.blocked",
+         # v0.6.31: an installation begun with other options names the installer that finishes it
+         "installer.done.continue_with",
          # v0.6.30: an install held back by unsaved settings, said by the Dashboard.
          "installer.done.unsaved",
          "dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")

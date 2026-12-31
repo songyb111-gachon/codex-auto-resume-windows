@@ -71,6 +71,9 @@ pub(super) fn check_request(
         }
         return Ok((Some(saved), true));
     }
+    if moved::superseded(home, &saved)? {
+        return Ok((None, false));
+    }
     if version(archive).as_ref() != Some(&target.version)
         || edition(archive).ok() != Some(target.edition)
         || !flags.compatible(origin, intent, answered)
@@ -210,7 +213,14 @@ impl Locked<'_> {
             clock: io.environment,
         };
         let store = Store::inspect_only(&proof, home)?;
-        let Some(record) = store.coordinator()? else {
+        let mut record = store.coordinator()?;
+        if let Some(over) = record.take_if(|_| checked.is_none()) {
+            moved::let_go(home, &over, io.out)?;
+            if store.pick()?.is_none() {
+                return Ok(None);
+            }
+        }
+        let Some(record) = record else {
             // It names only the two trees and one stamp, whatever folder they were in.
             if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)?
                 && let Some(ours) =
@@ -279,7 +289,7 @@ impl Locked<'_> {
     }
 }
 fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Result<()> {
-    let scan = site.scan()?;
+    let scan = site.settled()?;
     if let Some(who) = child {
         require(!scan.still_running(who)?)?;
     }
@@ -288,13 +298,31 @@ fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Resu
     }
     Ok(())
 }
-fn ended(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<bool> {
+/// A question asked over and over says nothing to the person.
+struct Unheard;
+impl Output for Unheard {
+    fn emit(&mut self, _: Event) -> Answer<()> {
+        Ok(())
+    }
+}
+fn ended(site: &Installation<'_>, worker: &mut dyn Worker) -> Result<bool> {
     // A historical engine's 2 conflates absence and an unreadable mutex.
     // Ask the verified archive for the three-way answer even during a split move.
-    Ok(site.watcher_ended(|| worker.run(Source::Archive, Role::WatcherRunning, out).ok())?)
+    Ok(site.watcher_ended(|| {
+        worker
+            .run(Source::Archive, Role::WatcherRunning, &mut Unheard)
+            .ok()
+    })?)
 }
+/// A watcher that is still there may never have been asked: the cut can lie before the request it follows.
 fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
-    if ended(site, worker, out)? {
+    let scan = site.settled()?;
+    if !scan.occupants(crate::event::Role::Watcher)?.is_empty()
+        || !scan.runtime_candidates()?.is_empty()
+    {
+        let _ = worker.run(Source::Archive, Role::Stop, out);
+    }
+    if ended(site, worker)? {
         return Ok(());
     }
     say(out, M::PreviousRunning);
@@ -348,13 +376,15 @@ impl Run<'_> {
             && self.record.progress.conversion_possible;
         let changed = matches!(phase, RootsReplacing | SetupStarting | SetupAccepted);
         let moved = changed || matches!(phase, TreesMoving | Copying | TreesCopied);
+        // A watcher nobody has asked to stop runs on over files nobody has touched.
+        let must_end = moved || self.record.progress.stop_requested;
         if self.saved()?.rollback == Undo::Forward {
             self.preflight()?;
             if launched {
                 let _ = io.worker.run(Source::Archive, Role::Stop, io.out);
             }
             if launched && self.whole()? {
-                if !ended(self.site, io.worker, io.out)? {
+                if !ended(self.site, io.worker)? {
                     if self.upgrade() {
                         lines(
                             io.out,
@@ -363,7 +393,7 @@ impl Run<'_> {
                     }
                     return self.keep_new(io.out);
                 }
-            } else if phase != IntentRecorded {
+            } else if must_end {
                 stopped(self.site, io.worker, io.out)?;
             }
             if launched && self.upgrade() && !self.convert(io.worker, io.out)? {
@@ -372,7 +402,7 @@ impl Run<'_> {
             self.advance(Undo::Reversing)?;
         }
         if self.saved()?.rollback == Undo::Reversing {
-            if phase != IntentRecorded {
+            if must_end {
                 stopped(self.site, io.worker, io.out)?;
             }
             self.reverse(io.out)?;

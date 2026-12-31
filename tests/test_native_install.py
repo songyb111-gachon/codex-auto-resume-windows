@@ -1,0 +1,407 @@
+"""Today's install.ps1 and the native installation, run over the same scratch PC, step by step: the exit codes, the lines,
+the files, the records, the registry stand-in and what each asked of the core, of Codex and of the watchers.
+
+Where the two differ the difference is written down in tests/data/native_install.json, with its reason, and any other is
+a failure. `python -X utf8 tests/test_native_install.py --write` writes what differs now (a reason stays with its text).
+
+The scratch PC, the archives, the double and the registry are tests/test_rust_install.py's: nothing here reaches the real
+installation, its registry values or its watcher. Codex is a stand-in program in the scratch's own LOCALAPPDATA, so both
+find it and start it their own way. The native side is car-harness's `car-install`, which never ships.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import difflib
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import test_rust_install as proofs  # noqa: E402  (it puts scripts/build on the path)
+import rust_release  # noqa: E402
+
+DATA = HERE / "data" / "native_install.json"
+CORE = HERE / "native_install_core.py"
+TARGET = proofs.ROOT / "src" / "rust" / "target"
+OLD, NEW = "0.6.30", "0.6.31"
+ASPECTS = ("code", "lines", "files", "registry", "core", "codex", "watchers")
+
+
+def builds() -> Path | None:
+    """The release build where it is whole, as the package job has it, else a checked one."""
+    names = ("car-install.exe", "codex-auto-resume.exe", "codex-auto-resume-setup.exe", "codex-auto-resume-link.exe",
+             "codex-auto-resume-mcp.exe", "car_core.dll", "python.exe", "pythonw.exe", proofs.PROOF_CORE,
+             "examples/probe.exe", "examples/install_apart.dll")
+    for kind in ("release", "debug"):
+        if all((TARGET / kind / name).is_file() for name in names):
+            return TARGET / kind
+    return None
+
+
+BUILDS = builds() if sys.platform == "win32" else None
+SKIP = None if BUILDS else "the native installation or a program of its scratch PC is not built"
+
+# name: (what stands before, the steps). A step is (archive, switches, what is special about this run).
+UPDATE = (("old", "-Silent", {}),)
+SCENARIOS = {
+    "first installation, then the same version again": ((), (
+        ("new", "-Silent", {}), ("new", "-Silent", {}))),
+    "first installation that does not start at sign-in": ((), (("new", "-Silent -SkipStartup", {}),)),
+    "update": (UPDATE, (("new", "-Silent", {}),)),
+    "update from the last Python version": ((("python", "-Silent", {}),), (("new", "-Silent", {}),)),
+    "update with the watcher stopped by the person": (
+        (("old", "-Silent -SkipStartup", {}),), (("new", "-Silent", {"stopped": True}),)),
+    "older version over a newer one": ((("new", "-Silent", {}),), (("old", "-Silent", {}),)),
+    "the other edition, not asked for, then asked for": (UPDATE, (
+        ("other", "-Silent", {}), ("other", "-Silent -AllowEditionChange", {}))),
+    "back to the standard edition": ((("other", "-Silent", {}),), (("new", "-Silent -AllowEditionChange", {}),)),
+    "a folder that is not ours": ((), (("new", "-Silent", {"foreign": True}),)),
+    "Codex is not there": ((), (("new", "-Silent", {"codex": False}),)),
+    "a program file is held": (UPDATE, (("new", "-Silent", {"held": True}), ("new", "-Silent", {}))),
+    "the watcher does not stop": (UPDATE, (("new", "-Silent", {"fail": "core:stop"}), ("new", "-Silent", {}))),
+    "setup fails in an update": (UPDATE, (("new", "-Silent", {"fail": "core:setup"}), ("new", "-Silent", {}))),
+    "setup fails in a first installation": ((), (("new", "-Silent", {"fail": "core:setup"}), ("new", "-Silent", {}))),
+    "the health check fails": (UPDATE, (("new", "-Silent", {"fail": "core:doctor"}),)),
+    "the other edition's preparation fails": (UPDATE, (
+        ("other", "-Silent -AllowEditionChange", {"fail": "core:prepare-change"}),
+        ("other", "-Silent -AllowEditionChange", {}))),
+}
+for command, moments in (("claim-home", ("after",)), ("setup", ("before", "after"))):
+    for moment in moments:
+        SCENARIOS["a first installation cut %s %s" % (moment, command)] = (
+            (), (("new", "-Silent", {"cut": command + ":" + moment}), ("new", "-Silent", {}), ("new", "-Silent", {})))
+for command, moments in (("stop", ("before", "after")), ("setup", ("before", "after")), ("doctor", ("before",))):
+    for moment in moments:
+        SCENARIOS["an update cut %s %s" % (moment, command)] = (
+            UPDATE, (("new", "-Silent", {"cut": command + ":" + moment}), ("new", "-Silent", {}), ("new", "-Silent", {})))
+for moment in ("before", "after"):
+    SCENARIOS["a change of edition cut %s its preparation" % moment] = (UPDATE, (
+        ("other", "-Silent -AllowEditionChange", {"cut": "prepare-change:" + moment}),
+        ("other", "-Silent -AllowEditionChange", {}), ("other", "-Silent -AllowEditionChange", {})))
+# One side begins and the other goes on: a cut of today's installer that the native one settles, and a cut of the native
+# one after which the older version's own installer is used, as Install another version may be.
+for moment in ("before", "after"):
+    SCENARIOS["an update today's installer began, cut %s setup" % moment] = (UPDATE, (
+        ("new", "-Silent", {"cut": "setup:" + moment, "by": "script"}), ("new", "-Silent", {}), ("new", "-Silent", {})))
+for command, moment in (("stop", "after"), ("setup", "before"), ("setup", "after"), ("doctor", "before")):
+    SCENARIOS["an update cut %s %s, the old installer used, then the new one" % (moment, command)] = (UPDATE, (
+        ("new", "-Silent", {"cut": command + ":" + moment}), ("old", "-Silent", {"by": "script"}), ("new", "-Silent", {})))
+
+
+PICK = r"""
+$ErrorActionPreference = 'Stop'
+$lock = New-Object Threading.Mutex($false, '<lock>')
+if (-not $lock.WaitOne(0)) { exit 90 }
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public delegate void Said(int stream, IntPtr text);
+public static class Native {
+    [DllImport(@"<library>", ExactSpelling = true)]
+    public static extern int car_install_apart(byte[] request, UIntPtr length, Said said);
+}
+'@
+$said = [Said]{ param($stream, $text) Write-Host ([Runtime.InteropServices.Marshal]::PtrToStringUni($text)) }
+$request = [Text.Encoding]::UTF8.GetBytes((@(<words>) -join "`n"))
+$code = [Native]::car_install_apart($request, [UIntPtr][uint32]$request.Length, $said)
+$lock.ReleaseMutex()
+Write-Host 'released'
+exit $code
+"""
+
+
+class World(proofs.Scratch):
+    """A scratch PC with its archives; `native` says which of the two installs on it."""
+
+    def __init__(self, folder: Path, native: bool):
+        super().__init__(folder)
+        self.native = native
+        self.stages = {}
+        engine = folder / "local" / "OpenAI" / "Codex" / "bin" / "0123456789abcdef" / "codex.exe"
+        engine.parent.mkdir(parents=True)
+        shutil.copyfile(BUILDS / proofs.PROOF_CORE, engine)
+        self.engine = engine
+        self.mark = folder / "cut.txt"
+
+    def env(self, **extra) -> dict:
+        environment = super().env(**{"CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(CORE), "CAR_PROOF_MARK": str(self.mark), **extra})
+        return {name: value for name, value in environment.items() if not name.startswith("CAR_NO_REAL_")}
+
+    def stage(self, which: str) -> Path:
+        if which not in self.stages:
+            self.stages[which] = make_stage(self, which)
+        return self.stages[which]
+
+    def command(self, stage: Path, switches: str) -> list:
+        script = str(stage / "install" / "install.ps1")
+        if self.native:
+            return [str(BUILDS / "car-install.exe"), self.lock, script, *switches.split()]
+        text = "Set-StrictMode -Version 2.0; & '%s' %s; exit $LASTEXITCODE" % (script.replace("'", "''"), switches)
+        return [str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-Command", text]
+
+    def run(self, command: list, special: dict) -> tuple:
+        extra = {}
+        if "fail" in special:
+            extra["CAR_DOUBLE_FAIL"] = special["fail"]
+        if "cut" in special:
+            extra["CAR_PROOF_CUT"] = special["cut"]
+        self.mark.unlink(missing_ok=True)
+        output = self.folder / "said.txt"
+        # A file, not a pipe: a watcher that starts under a run that is cut keeps nobody waiting for its end.
+        with open(output, "wb") as said:
+            running = subprocess.Popen(command, cwd=str(self.folder), env=self.env(**extra), stdin=subprocess.DEVNULL,
+                                       stdout=said, stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW)
+            deadline = time.monotonic() + 900
+            while running.poll() is None and time.monotonic() < deadline:
+                if self.mark.is_file():
+                    running.kill()
+                    running.wait(30)
+                    with contextlib.suppress(OSError):  # it may have ended with its installer
+                        os.kill(int(self.mark.read_text(encoding="ascii")), 9)
+                    break
+                time.sleep(0.05)
+            else:
+                if running.poll() is None:
+                    running.kill()
+                    raise AssertionError("a run did not end")
+        code = "cut" if self.mark.is_file() else running.wait(30)
+        return code, output.read_bytes().decode("utf-8", "replace")
+
+    def seen(self, before: dict) -> dict:
+        records = self.records()[before["records"]:]
+        codex = self.codex_log.read_text(encoding="utf-8").splitlines() if self.codex_log.is_file() else []
+        return {
+            "files": tree(self.home, self.lock), "registry": json.dumps(self.registered(), indent=1, sort_keys=True).splitlines(),
+            "core": [" ".join(r["words"]) for r in records if r["role"] in ("core", "engine") and "started" not in r],
+            "codex": codex[before["codex"]:],
+            "watchers": ["%s %s" % (r["flavour"], r["outcome"]) for r in records if r["role"] == "watch"]
+            + ["running" if self.running() else "not running"]}
+
+    def step(self, which: str, switches: str, special: dict) -> dict:
+        stage = self.stage(which)
+        native, self.native = self.native, self.native and special.get("by") != "script"
+        if special.get("stopped"):
+            self.stop()
+        if special.get("foreign"):
+            (self.home / "app").mkdir(parents=True)
+            (self.home / "app" / "notes.txt").write_text("a person's own", encoding="utf-8")
+        away = self.engine.with_name("away.exe")
+        if special.get("codex") is False:
+            self.engine.rename(away)
+        held = open(self.home / "app" / "held.txt", "rb") if special.get("held") else None
+        codex = self.codex_log.read_text(encoding="utf-8").splitlines() if self.codex_log.is_file() else []
+        before = {"records": len(self.records()), "codex": len(codex)}
+        try:
+            code, said = self.run(self.command(stage, switches), special)
+        finally:
+            self.native = native
+            if held:
+                held.close()
+            if away.is_file():
+                away.rename(self.engine)
+        time.sleep(0.5)
+        lines = said.splitlines()
+        # Whether the last answer of the program that was cut still got through is a race on both sides.
+        while code == "cut" and lines and re.match(r"    (watcher|state): ", lines[-1]):
+            lines.pop()
+        return {"code": [str(code)], "lines": lines, **self.seen(before)}
+
+
+def tree(home: Path, lock: str) -> list:
+    """Every file with what it holds: a digest, and for the installer's own records their text. The kept script names its
+    scratch's own lock, which is no difference."""
+    found = []
+    for path in sorted(home.rglob("*")) if home.is_dir() else []:
+        name = path.relative_to(home).as_posix()
+        if path.is_dir():
+            if not any(path.iterdir()):
+                found.append(name + "/")
+        elif name == ".codex-auto-resume-deploy":
+            found.append(name)  # the native installer's own record of a run that is not finished
+        elif name.endswith("-journal.json") or name.startswith(".codex-auto-resume") or name.endswith("runtime.json"):
+            found.append(name + " " + path.read_text(encoding="utf-8-sig", errors="replace"))
+        else:
+            found.append(name + " " + digest(path, lock))
+    return found
+
+
+def digest(path: Path, lock: str) -> str:
+    return hashlib.sha256(path.read_bytes().replace(lock.encode(), b"")).hexdigest()[:12]
+
+
+def origins(world: World) -> dict:
+    """{a file's digest: the archives that hold such a file}: what is written down names those, so no change of a text or
+    of a program changes the data."""
+    found = {}
+    for which, stage in world.stages.items():
+        for path in stage.rglob("*"):
+            if path.is_file():
+                found.setdefault(digest(path, world.lock), set()).add(which)
+    return {text: "(%s)" % ", ".join(sorted(names)) for text, names in found.items()}
+
+
+def make_stage(world: World, which: str) -> Path:
+    if which == "python":
+        return proofs.python_stage(world.folder, "standard", world.lock)
+    edition = "advanced" if which == "other" else "standard"
+    work = world.folder / ("in-" + which)
+    bins = work / "bins"
+    bins.mkdir(parents=True)
+    for name in rust_release.edition_binaries(edition):
+        source = BUILDS / name
+        shutil.copyfile(source if source.is_file() else BUILDS / "codex-auto-resume-link.exe", bins / name)
+    (work / "window.exe").write_bytes(proofs.window(which.encode()))
+    stage = rust_release.stage_edition(world.folder / which, edition, OLD if which == "old" else NEW, bins=bins, legacy=BUILDS,
+                                       window=work / "window.exe", launcher=BUILDS / "python.exe", host=BUILDS / "pythonw.exe")
+    app = stage / "payload" / "app"
+    proofs.copy_python(app / "bin", host=True)
+    shutil.copyfile(BUILDS / proofs.PROOF_CORE, app / "bin" / "codex-auto-resume.exe")
+    (app / "held.txt").write_text(which, encoding="utf-8")
+    (app / (which + "-only.txt")).write_text(which, encoding="utf-8")
+    installer = stage / "install" / "install.ps1"
+    installer.write_bytes(proofs.compose(installer.read_bytes().decode("utf-8"), world.lock).encode("utf-8"))
+    return stage
+
+
+def plain(world: World, lines: list) -> list:
+    """What no two runs have in common is named instead: the scratch, a moment, a process, a random name."""
+    out = []
+    for line in lines:
+        for spelled in {str(world.folder), str(world.folder.resolve())}:
+            for text in (spelled, spelled.replace("\\", "\\\\"), spelled.replace("\\", "/")):
+                line = re.sub(re.escape(text), "<pc>", line, flags=re.I)
+        line = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?([+-]\d\d:\d\d|Z)?", "<time>", line)
+        line = re.sub(r"\b(20\d{12})\b", "<stamp>", line)
+        line = re.sub(r"\b[0-9a-f]{32}\b", "<id>", line)
+        line = re.sub(r"(Could not replace the installation: ).+", r"\1<Windows' reason>", line)
+        line = re.sub(r"(?i)(process |pid[\" :]+)\d+", r"\1<pid>", line)
+        out.append(line.rstrip())
+    return out
+
+
+def both(name: str, folder: Path) -> dict:
+    """The differences of one scenario: {step: {aspect: [lines of the script's with -, of the native one's with +]}}."""
+    prepared, steps = SCENARIOS[name]
+    known = {}
+
+    def side(native: bool) -> list:
+        world = World(folder / ("native" if native else "script"), native)
+        found = []
+        try:
+            for step in prepared:
+                # What stands before is the same on both sides, so it is always the script's own work.
+                world.native = False
+                done = world.step(*step)
+                if done["code"] != ["0"]:
+                    raise AssertionError("the ground of %r: %s" % (name, "\n".join(done["lines"])))
+            if prepared:
+                proofs.add_state(world, "standard")
+            world.native = native
+            for step in steps:
+                seen = world.step(*step)
+                found.append({aspect: plain(world, seen[aspect]) for aspect in ASPECTS})
+            known.update(origins(world))
+        finally:
+            world.stop()
+        return found
+
+    with ThreadPoolExecutor(2) as pool:
+        script, native = pool.map(side, (False, True))
+    out = {}
+    for number, (theirs, ours) in enumerate(zip(script, native), 1):
+        for aspect in ASPECTS:
+            differs = [line for line in difflib.ndiff(theirs[aspect], ours[aspect]) if line[:2] in ("- ", "+ ")]
+            if aspect == "files":
+                differs = [re.sub(r" ([0-9a-f]{12})$", lambda m: " " + known.get(m[1], "(written here)"), line)
+                           for line in differs]
+            if differs:
+                out.setdefault("step %d" % number, {})[aspect] = differs
+    return out
+
+
+def patched():
+    """tests/test_rust_install.py's helpers over the builds these proofs found. Codex is found and started by each side's
+    own code, so its two stand-ins stay out: the stand-in is a program here."""
+    own = {name: body for name, body in proofs.STAND_INS.items() if name not in ("Get-CodexCli", "Invoke-Codex")}
+    return mock.patch.multiple(proofs, RELEASE={"standard": BUILDS, "advanced": BUILDS}, STAND_INS=own,
+                               PROBE=BUILDS / "examples" / "probe.exe")
+
+
+@unittest.skipIf(SKIP, SKIP or "")
+class NativeInstallation(unittest.TestCase):
+    maxDiff = None
+
+    def test_the_two_differ_where_it_is_written_down_and_nowhere_else(self):
+        known = json.loads(DATA.read_text(encoding="utf-8"))
+        self.assertEqual(list(known), list(SCENARIOS))
+        for name, found, _took in compared(list(SCENARIOS)):
+            with self.subTest(name):
+                if isinstance(found, Exception):
+                    raise found
+                self.assertEqual(found, known[name]["differences"])
+                self.assertEqual(bool(known[name]["why"]), bool(found), "a difference has its reason")
+
+    def test_a_script_that_holds_the_lock_calls_it_on_its_own_thread(self):
+        """What an older version's Install another version meets: its script holds the installer's lock, and goes on
+        holding it when the call returns. ReleaseMutex refuses a thread that does not."""
+        with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder, patched():
+            world = World(Path(folder), True)
+            self.addCleanup(world.stop)
+            words = [world.lock, str(world.stage("new") / "install" / "install.ps1"), "-Silent"]
+            text = PICK.replace("<library>", str(BUILDS / "examples" / "install_apart.dll")).replace("<lock>", world.lock)
+            text = text.replace("<words>", ", ".join("'%s'" % word.replace("'", "''") for word in words))
+            script = world.folder / "pick.ps1"
+            script.write_text(text, encoding="utf-8-sig")
+            code, said = world.run([str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                    "Bypass", "-File", str(script)], {})
+            self.assertEqual(code, 0, said)
+            self.assertIn("Installed and running.", said)
+            self.assertIn("released", said)
+            self.assertTrue(world.running())
+            world.stop()
+
+
+def compared(names: list):
+    """(name, its differences or what went wrong, seconds), three scenarios at a time."""
+    def one(name: str) -> tuple:
+        started = time.monotonic()
+        with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder:
+            try:
+                return name, both(name, Path(folder)), time.monotonic() - started
+            except Exception as error:  # noqa: BLE001 - said for this one, and the others go on
+                return name, error, time.monotonic() - started
+
+    with patched(), ThreadPoolExecutor(3) as pool:
+        yield from pool.map(one, names)
+
+
+def write(names: list) -> None:
+    known = json.loads(DATA.read_text(encoding="utf-8")) if DATA.is_file() else {}
+    for name, found, took in compared(names or list(SCENARIOS)):
+        print("%5.0f s  %s: %s" % (took, name, found if isinstance(found, Exception) else sorted(found) or "the same"),
+              flush=True)
+        if isinstance(found, Exception):
+            continue
+        known[name] = {"why": known.get(name, {}).get("why", "") if found else "", "differences": found}
+        DATA.write_text(json.dumps({key: known[key] for key in SCENARIOS if key in known}, indent=1, ensure_ascii=False)
+                        + "\n", encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--write"]:
+        write(sys.argv[2:])
+    else:
+        unittest.main()

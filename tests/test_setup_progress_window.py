@@ -50,8 +50,7 @@ class HalvesTests(unittest.TestCase):
                 .as_deref()
                 .filter(|s| matches!(*s, "another" | "update"));
             let mut answers =
-                answers::preflight(&root, install_home().as_deref(), replacement.is_some())
-                    .handed()?;
+                answers::ask(&root, install_home().as_deref(), replacement.is_some()).handed()?;
             if let Some(mode) = replacement {
                 answers.push((handed::UPDATE.into(), mode.into()));
             }

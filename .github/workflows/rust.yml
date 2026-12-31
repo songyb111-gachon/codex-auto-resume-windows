@@ -337,6 +337,7 @@ jobs:
         run: |
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
           (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform --example probe)
+          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-entry --example install_apart)
           (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
       # No --version: scripts/build/rust_release.py, rust_edition_audit.py and rust_legacy_bootstraps.py each take the manifest's
       # (.codex-plugin/plugin.json), so every pre-release and the final pack under their own version, a release's call too.
@@ -358,6 +359,11 @@ jobs:
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_rust_release test_rust_install test_installer_blocked_program
+      # Today's installer and the native one over the same scratch PCs. Nothing that ships calls the native one yet.
+      - name: The two installers side by side
+        env:
+          PYTHONPATH: "src;tests"
+        run: python -X utf8 -m unittest test_native_install
       - name: List the pinned Rust finals for both editions
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'published-rust'

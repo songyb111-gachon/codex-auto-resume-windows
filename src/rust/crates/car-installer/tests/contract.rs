@@ -135,7 +135,14 @@ fn every_notice_comes_from_a_line_and_the_first_blocked_file_wins() {
     }
     assert!(n.unconfirmed && n.previous_running && n.started_again && n.left_stopped);
     assert!(n.plugin_left && n.reopened && n.desktop_taken && n.desktop_failed);
-    assert_eq!(n.blocked.as_deref(), Some("First.DLL"))
+    assert_eq!(n.blocked.as_deref(), Some("First.DLL"));
+    for (edition, there) in [("other", None), ("advanced", Some("0.6.31"))] {
+        n.read(&format!(
+            "  [x]  Continue with the original account and options using the v0.6.31 {edition} installer."
+        ));
+        let read = n.continue_with.as_ref();
+        assert_eq!(read.map(|(version, _)| version.as_str()), there);
+    }
 }
 
 #[test]

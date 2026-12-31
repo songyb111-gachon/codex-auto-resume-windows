@@ -79,7 +79,8 @@ fn every_removal_checkpoint_can_lose_the_worker_and_resume() {
                 std::thread::sleep(Duration::from_millis(50));
             };
             assert_eq!(status.code(), Some(74), "{kind} {cut}");
-            let s = Scratch(std::env::temp_dir().join(format!("car-deploy-{}-0", child.id())));
+            let s =
+                Scratch(car_platform::setup::temp().join(format!("car-deploy-{}-0", child.id())));
             let mut f = Fixture {
                 s,
                 mode: "old-core",

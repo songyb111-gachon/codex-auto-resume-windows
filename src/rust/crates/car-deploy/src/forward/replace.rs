@@ -197,12 +197,12 @@ impl Run<'_> {
                     Some(io::Error::from_raw_os_error(code))
                 }
                 Fault::Unreadable(Unreadable::Denied) => {
-                    Some(io::Error::from(io::ErrorKind::PermissionDenied))
+                    Some(io::Error::from_raw_os_error(5)) // ERROR_ACCESS_DENIED
                 }
                 _ => None,
             };
             if let Some(error) = cause {
-                self.copy_error(out, &error.to_string());
+                self.copy_error(out, &car_platform::win::reason(&error));
                 return;
             }
         }

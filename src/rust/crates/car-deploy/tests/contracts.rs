@@ -571,6 +571,14 @@ fn qualified_results_and_notices() {
         let actual = refusal(Name("a.exe"), code).line().text;
         assert_eq!(actual, reader::refusal("a.exe", code, false)[0]);
     }
+    let edition = car_deploy::request::Edition::Advanced;
+    let line = Message::ContinueInstall(car_deploy::output::Version("0.6.31"), edition).line();
+    let mut notices = reader::Notices::default();
+    notices.read(&line.text);
+    assert_eq!(
+        notices.continue_with,
+        Some(("0.6.31".into(), "advanced".into()))
+    );
     for (watch, need) in [
         (Watcher::Running, false),
         (Watcher::Unconfirmed, true),

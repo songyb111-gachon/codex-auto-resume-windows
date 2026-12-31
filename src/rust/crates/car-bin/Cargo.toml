@@ -39,6 +39,7 @@ path = "src/bin/proof.rs"
 
 [dependencies]
 car-control = { path = "../car-control" }
+car-deploy = { path = "../car-deploy" }
 car-platform = { path = "../car-platform" }
 car-watcher = { path = "../car-watcher" }
 car-config = { path = "../car-config" }

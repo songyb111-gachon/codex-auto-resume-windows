@@ -14,6 +14,7 @@ version = "0.0.0"
 dependencies = [
  "car-config",
  "car-control",
+ "car-deploy",
  "car-machine",
  "car-platform",
  "car-policy",
@@ -80,6 +81,13 @@ dependencies = [
  "car-policy",
  "car-scheduler",
  "car-words",
+]
+
+[[package]]
+name = "car-entry"
+version = "0.0.0"
+dependencies = [
+ "car-bin",
 ]
 
 [[package]]

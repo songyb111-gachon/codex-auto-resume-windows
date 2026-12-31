@@ -34,6 +34,12 @@ pub enum EnterError {
 }
 
 impl Installer {
+    /// Another lock than the product's, for a proof that must never keep this PC's own installer waiting.
+    pub fn apart(name: &str) -> Self {
+        assert!(!name.eq_ignore_ascii_case(INSTALL_MUTEX));
+        Self(KeptMutex::new(name))
+    }
+
     /// Resolve any outside relaunch first. Reconciliation and snapshot verification
     /// are mandatory even on a clean acquisition. The bool reports abandoned ownership.
     pub fn enter(

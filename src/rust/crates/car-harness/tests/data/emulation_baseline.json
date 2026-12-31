@@ -1,6 +1,6 @@
 {
   "status": "PROVISIONAL",
-  "base": "d34b1e7297223c218ef984901acf4fb3c70e586f",
+  "base": "697c5863c96ff52e6b2cd39a3c50f09c8ef1c0f5",
   "note": "Lines of src/ per shipped crate (RUSTIFY-DESIGN 3.3). A count may fall; it may not grow past this file. Written only by `car-harness ratchet --write-baseline --base <commit>`.",
   "tokens": ["TypeError", "Raised", "Py<", "unsafe"],
   "workspaces": {
@@ -12,6 +12,7 @@
       "car-control": {"TypeError": 2, "Raised": 63, "Py<": 10, "unsafe": 0},
       "car-deploy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-engine": {"TypeError": 0, "Raised": 0, "Py<": 126, "unsafe": 0},
+      "car-entry": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 6},
       "car-host": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 53},
       "car-installer": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-legacy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
