@@ -187,7 +187,7 @@ class Scratch:
             "CAR_DOUBLE_SCRATCH": str(self.folder), "CAR_DOUBLE_REGISTRY": str(self.registry),
             "CAR_DOUBLE_NAMES": self.names, "CAR_DOUBLE_REFERENCE": str(self.reference),
             "CAR_DOUBLE_LOG": str(self.log), "CAR_DOUBLE_CODEX_LOG": str(self.codex_log),
-            "CAR_DOUBLE_LIFETIME": "900", "CAR_DOUBLE_PROBE": str(PROBE)})
+            "CAR_DOUBLE_LIFETIME": "900", "CAR_DOUBLE_OWNER": str(os.getpid()), "CAR_DOUBLE_PROBE": str(PROBE)})
         environment.update(extra)
         return environment
 

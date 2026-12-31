@@ -40,7 +40,9 @@ def stand_still(when: str) -> None:
     mark = Path(os.environ["CAR_PROOF_MARK"])
     mark.with_suffix(".new").write_text(str(os.getpid()), encoding="ascii")
     os.replace(mark.with_suffix(".new"), mark)
-    time.sleep(300)
+    deadline = time.monotonic() + 300
+    while time.monotonic() < deadline and not install_double.alone():
+        time.sleep(0.2)
     sys.exit(1)
 
 
