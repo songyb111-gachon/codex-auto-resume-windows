@@ -213,7 +213,7 @@ fn remove_tree(folder: &Path) -> std::io::Result<()> {
 
 /// `sweep(paths, log, installing=..., running=...)`: delete what an update set aside in `paths.home`, where nothing
 /// holds it. (swept, left in use). `Err("RecursionError")` where `owns_home` raises it (a runtime.json nested past
-/// what `json.loads` reads): the reference's sweep does not catch it either (portfixc).
+/// what `json.loads` reads): the reference's sweep does not catch it either.
 pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -> Py<(i64, i64)> {
     let home = &paths.home;
     let found = candidates(home);
@@ -296,7 +296,7 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
         crate::fail::quietly(|| {
             for delay in SWEEP_AFTER {
                 wait(delay);
-                // A sweep that raises (seat portfixc's RecursionError) ends the sweep, as the
+                // A sweep that raises (a RecursionError too) ends the sweep, as the
                 // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
                 let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
@@ -311,8 +311,8 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
     .ok()
 }
 
-/// The watcher's start sweep looks again (v0.6.27-beta.6; the beta.2 live acceptance's second round,
-/// note 1): where its one look at start left something set aside under the home, [`sweep_soon`] looks again after each
+/// The watcher's start sweep looks again (v0.6.27-beta.6):
+/// where its one look at start left something set aside under the home, [`sweep_soon`] looks again after each
 /// of [`SWEEP_AFTER`]'s waits, as the Dashboard's bridge does. The watcher an install, an update or a Repair starts runs
 /// its first sweep while that installer still holds the install lock, so the gate is closed, and the copy the installer
 /// could not delete a moment before (a program file still held as it tried) stayed until the next installer run or the

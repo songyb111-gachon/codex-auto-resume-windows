@@ -21,7 +21,7 @@ use crate::events::Events;
 use crate::fail::{Fault, Res};
 use crate::toasts::Toasts;
 
-/// A test's stand-ins for this PC's presence probes and its toast sink (seat ui6: car-harness's `app.announce`
+/// A test's stand-ins for this PC's presence probes and its toast sink (car-harness's `app.announce`
 /// only). The product never installs one: with none, `presence` and every toast are this PC's own.
 #[doc(hidden)]
 #[derive(Clone)]

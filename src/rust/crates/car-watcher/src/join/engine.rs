@@ -112,8 +112,8 @@ impl TickEngine for Driven {
         self.0.retiring = retiring;
     }
     fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
-        // NU5 (v0.6.27 beta.2): the failed turns since `since` the history did not bring and why, the engine's own look
-        // (`say_passed_over`'s), for the labels of Codex's this version does not know. b2fix: it comes back every minute
+        // v0.6.27 beta.2: the failed turns since `since` the history did not bring and why, the engine's own look
+        // (`say_passed_over`'s), for the labels of Codex's this version does not know. It comes back every minute
         // over the same day, so each failed turn's owner is looked up once in the watcher's run, not at every look.
         let mut read = py(self.0.source.passed_over_remembered(
             since,

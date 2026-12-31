@@ -1,7 +1,7 @@
 //! car-engine's adapters over car-codex (B17): the engine reaches Codex only through the traits of its
 //! seam (`car_engine::seam`'s `Source` and `Backend`), and they are implemented here, where the watcher wires the engine,
 //! over car-codex's reader ([`CodexSource`] over `LocalSource`) and its `codex queue` backend ([`Transport`] over
-//! `transport::Backend`). They were car-engine's `seam::Codex` and `transport::Transport` until seat a1b17 moved them
+//! `transport::Backend`). They were car-engine's `seam::Codex` and `transport::Transport` and moved
 //! unchanged: car-engine depends on no crate that reads Codex.
 //!
 //! The backend: the engine reads it as the reference does - a method for each call, and `getattr(backend, name,
@@ -10,7 +10,7 @@
 //! what they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
 //! lock - held for one call, and for a send only while it is checked and its start made ready, before the launch guard
 //! (car-codex `send_shared`): never inside the guard, which is the state database's write lock, and never while its
-//! receipt is waited for (REVRACE F2: a worker that waited there for the tick's App Server call held a Pause past
+//! receipt is waited for (a worker that waited there for the tick's App Server call held a Pause past
 //! SQLite's busy time).
 //!
 //! P12: the reference's pool sends through core's own backend from a worker (`_pooled`: `sender is

@@ -1,4 +1,4 @@
-//! F19: the check-up's Codex homes. A named home whose reader cannot be made (a path the
+//! The check-up's Codex homes. A named home whose reader cannot be made (a path the
 //! operating system will not resolve) is left out of the check - as Rescan leaves it out - and the check goes on with
 //! the others; v0.6.26 ended the whole check on it. A scratch home, a scratch Codex home, nothing of this machine's.
 

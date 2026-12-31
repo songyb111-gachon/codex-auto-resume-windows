@@ -2,18 +2,18 @@
 //!
 //! A P12 worker sends with a launch guard on a store of its own: `store.submission_guard(key)` is SQLite's write lock
 //! (`BEGIN IMMEDIATE`) around the one start of `codex queue`. The tick thread shares the worker's backend
-//! (`join::codex::Transport`, car-engine's until seat a1b17: one `Mutex` around car-codex's `Backend`) and holds it
+//! (`join::codex::Transport`, once car-engine's: one `Mutex` around car-codex's `Backend`) and holds it
 //! across each whole App Server call (`usage()`, `loaded()`, `app_identity()`: up to 25 s). Where the worker took the
 //! backend again inside its guard, it waited there for the tick's call with the write lock held, and every other writer
 //! of state.sqlite - a Pause, a Cancel, a Postpone from the tray, the Dashboard or the console - waited SQLite's 10 s
 //! busy time and failed ("State transaction failed"). v0.6.26's pool shared its backend with no lock, so a Pause that
-//! comes after the guard commits as soon as the launch has started; one that commits first refuses the launch (I6, the
+//! comes after the guard commits as soon as the launch has started; one that commits first refuses the launch (the
 //! guard's own check).
 //!
 //! Here the tick thread's call is a stand-in that holds the backend CALL_SECONDS (25 s), taken while the worker is
 //! inside its guard; a Pause from a third connection must commit within 5 s (it waits only for one process to start),
 //! and the worker's send is still accepted. First, through the guard's own checks on a claimed record: a Pause that
-//! committed first refuses the launch and starts no process (I6), and after release a new claim for the same send is accepted.
+//! committed first refuses the launch and starts no process, and after release a new claim is accepted.
 //!
 //! This file is its own harness (`harness = false`): run with no arguments it is the test; started as `codex.exe` (a
 //! copy in a scratch bin folder) it answers `--version`, `queue --help` and a send.
@@ -47,7 +47,7 @@ use car_watcher::join::codex::Transport;
 
 const THREAD: &str = "11111111-2222-4333-8444-555555555555";
 const KEY: &str = "22222222-3333-4444-8555-666666666666";
-/// The claimed record of the I6 part.
+/// The claimed record of the part where a Pause commits first.
 const CLAIMED: &str = "0303030303030303030303030303030303030303030303030303030303030303";
 const QUEUED: &str = "66666666-7777-4888-8999-aaaaaaaaaaaa";
 /// How long the tick thread's stand-in call holds the backend: an App Server call's longest (car-codex CALL_SECONDS),
@@ -269,7 +269,7 @@ fn main() {
     ));
     let send = transport.worker_send().expect("a send a worker can make");
 
-    // I6: a Pause that commits first refuses the launch, and no process is started; after a Resume it goes.
+    // A Pause that commits first refuses the launch, and no process is started; after a Resume it goes.
     let tray = open(&state);
     let at = now();
     tray.set_enabled(true, at).expect("armed");
@@ -314,7 +314,7 @@ fn main() {
     }
     drop(tray);
 
-    // F2: the tick thread holds the backend across an App Server call while a worker is inside its guard.
+    // The tick thread holds the backend across an App Server call while a worker is inside its guard.
     let (inside_tx, inside_rx) = mpsc::channel();
     let (holds_tx, holds_rx) = mpsc::channel();
     let worker_state = state.clone();

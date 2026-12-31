@@ -323,7 +323,7 @@ fn layout_said(world: &mut dyn World) -> Res<LayoutSaid> {
     })
 }
 
-/// NU5 (v0.6.27 beta.2): `_unknown_labels(engine, now)`: the newest label of Codex's (a `thread_source` or an
+/// v0.6.27 beta.2: `_unknown_labels(engine, now)`: the newest label of Codex's (a `thread_source` or an
 /// originator) that no list of this version knows, among the conversations passed over for their kind in the last day,
 /// with how many conversations carry it - `{kind, word, count}` - or null. A look that fails keeps what was kept.
 pub(super) struct Labels {

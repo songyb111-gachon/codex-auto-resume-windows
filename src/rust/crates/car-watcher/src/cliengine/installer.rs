@@ -91,7 +91,7 @@ mod tests {
         }
     }
 
-    /// Review finding 3 (2026-12-21): the core passes over every package install.ps1's Get-CodexCli passes over, its
+    /// The core passes over every package install.ps1's Get-CodexCli passes over, its
     /// status included, so `setup-answers` never claims a home for a Codex the installer then does not find. Synthetic
     /// records and a stand-in status: no package of this PC is asked.
     #[test]

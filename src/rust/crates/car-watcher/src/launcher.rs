@@ -1,13 +1,13 @@
 //! The logic of `scripts/watcher_launcher.py`: the stable entry point of the autostarted watcher,
 //! however the product was installed - its phases, the relaunch mark's wait, AFTER_STOP, P13's questions to the plug
 //! (SUPERVISE at the start, RESTART once a supervised child ended), relaunching once after `EXIT_SCHEMA_NEWER`, the
-//! plugin root's order (F10: kept), and `launcher.log` and `errors.log`, line for line.
+//! plugin root's order (standard F10: kept), and `launcher.log` and `errors.log`, line for line.
 //!
-//! What D8 retired is not here: `_again_without_remote_debug` and `NO_REMOTE_DEBUG` (no interpreter remains, so the
-//! host starts with nothing to turn off), `_on_chosen`, `_again_under_bundled`, `_came_up` and `_not_up` (the Python
-//! choice). The host's `Main` hands this its world: the folder the launcher runs from, the environment,
-//! the clock, the edition's plug, the child process starter (car-platform's one starter, CREATE_NO_WINDOW) and the
-//! watcher itself.
+//! What a program without Python has no use for is not here: `_again_without_remote_debug` and `NO_REMOTE_DEBUG` (no
+//! interpreter remains, so the host starts with nothing to turn off), `_on_chosen`, `_again_under_bundled`, `_came_up`
+//! and `_not_up` (the Python choice). The host's `Main` hands this its world: the folder the launcher runs from, the
+//! environment, the clock, the edition's plug, the child process starter (car-platform's one starter, CREATE_NO_WINDOW)
+//! and the watcher itself.
 
 use std::path::{Path, PathBuf};
 
@@ -161,7 +161,7 @@ fn text<'a>(map: &'a Map, key: &str) -> Option<&'a str> {
 }
 
 /// `resolve_plugin_root(config)`: the installed application wins, then this product's own marketplace copy (newest by
-/// write time), then the recorded copy (F10).
+/// write time), then the recorded copy (standard F10).
 pub fn resolve_plugin_root(world: &dyn LauncherWorld, config: &Map) -> Option<PathBuf> {
     let home = match config.get("home") {
         Some(Value::Str(found)) => found.as_str().map(PathBuf::from),
@@ -592,7 +592,7 @@ pub fn main(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
     code
 }
 
-/// `_guarded(argv)`: run, and make sure a crash says so somewhere (D15: a panic is the exception here).
+/// `_guarded(argv)`: run, and make sure a crash says so somewhere (a panic is the exception here).
 pub fn guarded(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
     let here = world.here();
     match car_machine::caught::catch(std::panic::AssertUnwindSafe(|| main(world, argv))) {

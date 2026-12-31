@@ -153,7 +153,7 @@ impl Watcher {
         Watcher::start_with(request, factory, project_root, None)
     }
 
-    /// The same, with the engine maker the integration joins.
+    /// The same, with the engine maker handed in.
     pub fn start_with(
         request: &Value,
         factory: Factory,

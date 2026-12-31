@@ -84,7 +84,7 @@ pub trait EngineMaker {
     }
 }
 
-/// The standard maker before the integration joins car-engine here: every build refused, typed.
+/// The standard maker before car-engine is joined here: every build refused, typed.
 pub struct NotJoined;
 
 impl EngineMaker for NotJoined {

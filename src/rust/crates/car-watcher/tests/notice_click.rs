@@ -1,4 +1,4 @@
-//! WADV2-1 (v0.6.29): where a click on a notice about one conversation goes, through the watcher's own App - what the
+//! v0.6.29: where a click on a notice about one conversation goes, through the watcher's own App - what the
 //! edition's plug adds to the icon's snapshot, then the announce the engine is given, or a card's own Don't resume. The
 //! rule itself is car-surface's (`click_destination`, `with_open_codex`); until now the watcher handed it `false`.
 //!

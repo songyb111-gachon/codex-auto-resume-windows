@@ -313,7 +313,7 @@ pub fn sources_for(control: &Control) -> Result<Vec<(Option<i64>, LocalSource)>,
                 && let Some(Value::Str(path)) = entry.get("path")
             {
                 let path = crate::fail::lossy(path);
-                // F19: a named home whose reader cannot be made (a path Settings should have refused) is
+                // A named home whose reader cannot be made (a path Settings should have refused) is
                 // left out, as Rescan leaves it out - v0.6.26 ended the whole check on it.
                 if let Ok(source) = crate::reading::source(host, &chains, &path) {
                     found.push((Some(number), source));

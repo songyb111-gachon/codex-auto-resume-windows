@@ -3,7 +3,7 @@
 //! `compatio.live_view(app.paths, app.codex_home, backend=backend, discovery={}, source=app.source())`, for car-bin's
 //! `SystemOutside` (`status`, `doctor`).
 //!
-//! A command's App is fresh: it has seen no app serving from elsewhere. Since decision 16 (2026-12-10)
+//! A command's App is fresh: it has seen no app serving from elsewhere. Since 2026-12-10
 //! discovery asks the app which engine it runs whenever the app runs, and otherwise only where none passes
 //! (`ask_app_if_none=True`), as [`crate::join::maker`]'s `discover` asks it for a watcher that has seen nothing yet
 //! (`car_codex::compat::probes::discover_asking_app`). The backend found is kept for the rest of the process (`self._backend`),
@@ -173,7 +173,7 @@ pub fn backend(
     (found, logged)
 }
 
-/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)` (and, decision 16, whenever the app runs): the lines it
+/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)` (and whenever the app runs): the lines it
 /// logs pushed onto `logged`.
 fn discover(
     project_root: &str,
