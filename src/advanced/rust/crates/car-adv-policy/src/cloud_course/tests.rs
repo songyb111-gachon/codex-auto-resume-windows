@@ -81,6 +81,15 @@ fn usage_is_read_each_minute_near_the_limit_and_never_seldomer_than_ten() {
     assert_eq!(due(95.0, &open), READ_NEAR);
     assert_eq!(due(100.0, &closed()), READ_CLOSED);
     assert_eq!(due(99.0, &history(&[(Usage::Paid, 0)])), READ_NEAR);
+    // An opening may be a short one, and only readings close together show it.
+    for (at, wait) in [
+        (600, READ_NEAR),
+        (599 + BLINK, READ_NEAR),
+        (600 + BLINK, READ_OPEN),
+    ] {
+        let due = read(at, 1.0).reading_due(Some(owner), &opened());
+        assert_eq!(due - T - at, wait);
+    }
     assert_eq!(Course::default().reading_due(Some(owner), &open), 0);
     let mut failed = Course::default();
     failed.read(T, false, None);
@@ -107,9 +116,8 @@ fn before_the_sign_in_is_known_only_usage_is_read() {
     let mut world = world(&owner, &history, &rows, 700);
     world.owner = None;
     assert_eq!(Course::default().next(&world), Next::Read);
-    let wait = Next::Wait {
-        until: T + 700 + READ_OPEN,
-    };
+    let until = T + 700 + READ_OPEN;
+    let wait = Next::Wait { until };
     assert_eq!(read(700, 1.0).next(&world), wait);
 }
 
@@ -177,9 +185,9 @@ fn a_claimed_row_goes_to_the_sender_once_and_in_time() {
     }
     course.handed(ID);
     // Only usage is read while it is on its way.
-    let until = T + 700 + READ_OPEN;
-    assert_eq!(next(&course, 761), Next::Wait { until });
-    assert_eq!(next(&course, 700 + READ_OPEN), Next::Read);
+    let until = T + 700 + READ_NEAR;
+    assert_eq!(next(&course, 754), Next::Wait { until });
+    assert_eq!(next(&course, 755), Next::Read);
 }
 
 #[test]
@@ -197,6 +205,7 @@ fn from_the_opening_to_the_claim_each_step_has_its_time() {
         &[(THREAD, Some(first))],
     );
     assert!(matches!(&found[..], [Found::Keep(stopped)] if stopped.opened_at() == Some(T + 600)));
+    course.read(T + 610, true, Some(1.0));
     let until = T + 661;
     assert_eq!(
         course.next(&world(owner, &history, &rows, 610)),
@@ -248,19 +257,20 @@ fn two_claims_keep_their_distance_and_a_row_does_not_wait_for_ever() {
     let rows = [row(Place::Waiting, None), ended];
     let mut course = read(700, 1.0);
     course.listed = Some((T + 600, true));
+    course.read(T + 800, true, None);
     let next = |now| course.next(&world(owner, &history, &rows, now));
     let until = T + 690 + BETWEEN;
-    assert_eq!(next(700), Next::Wait { until });
+    assert_eq!(next(800), Next::Wait { until });
     assert!(matches!(next(690 + BETWEEN), Next::Look { .. }));
-    let late = Next::Cancel {
-        id: ID.into(),
-        why: Why::Late,
+    let over = |history: &History, row: &Row<'_>, now| over(history, owner, row, T + now);
+    assert!(!over(&history, &rows[0], 600 + AFTER_OPENING));
+    assert!(over(&history, &rows[0], 601 + AFTER_OPENING));
+    assert!(over(&History::default(), &rows[0], 700));
+    let other = Row {
+        closed_at: T + 61,
+        ..rows[0].clone()
     };
-    assert_eq!(next(601 + AFTER_OPENING), late);
-    let lost = History::default();
-    let next = course.next(&world(owner, &lost, &rows, 700));
-    let why = Why::Hold(Hold::NeverClosed);
-    assert_eq!(next, Next::Cancel { id: ID.into(), why });
+    assert!(over(&history, &other, 700));
 }
 
 #[test]

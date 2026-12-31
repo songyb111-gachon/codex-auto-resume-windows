@@ -277,11 +277,10 @@ fn way_14_closed_and_opened_while_nobody_read_leaves_nothing() {
     }
 }
 #[test]
-fn way_15_credits_in_any_reading_around_it_end_it() {
-    for place in 0..4 {
+fn way_15_credits_after_the_closing_end_it() {
+    for place in 1..4 {
         let mut history = usual();
         match place {
-            0 => history.0[0].usage = Usage::Paid,
             1 => history.0[2].usage = Usage::Paid,
             2 => {
                 history.0[2].until = NOW - 60;
@@ -301,7 +300,10 @@ fn way_15_credits_in_any_reading_around_it_end_it() {
         }
         assert_eq!(ask(&RULE, &history, B + 5), Err(Hold::Credits), "{place}");
     }
-    // Credits that were gone before an open reading are over.
+    // Credits that were read as gone by the closing are over, with an open reading in between or without.
+    let mut history = usual();
+    history.0[0].usage = Usage::Paid;
+    assert!(ask(&RULE, &history, B + 5).is_ok());
     let mut history = usual();
     let paid = Span {
         usage: Usage::Paid,
@@ -314,7 +316,7 @@ fn way_15_credits_in_any_reading_around_it_end_it() {
 }
 #[test]
 fn way_16_only_the_ordinary_allowance_closes() {
-    let of = Usage::of;
+    let of = |percent, allowed, credits| Usage::of(percent, allowed, credits, false);
     let none = Some(false);
     // 100 % closes although Codex still says yes. Its word alone closes too.
     assert_eq!(of(Some(100.0), Some(true), none), Some(Usage::Closed));
@@ -322,6 +324,10 @@ fn way_16_only_the_ordinary_allowance_closes() {
     assert_eq!(of(None, Some(false), none), Some(Usage::Closed));
     assert_eq!(of(Some(99.0), Some(true), none), Some(Usage::Open));
     assert_eq!(of(Some(100.0), Some(false), Some(true)), Some(Usage::Paid));
+    for (percent, credits) in [(Some(100.0), none), (Some(1.0), none), (None, None)] {
+        let limited = Usage::of(percent, Some(false), credits, true);
+        assert_eq!(limited, Some(Usage::Paid));
+    }
     // Another bucket at its end has no place to be said here, and what is missing says nothing.
     for (percent, allowed, credits) in [
         (None, Some(true), none),
@@ -389,7 +395,10 @@ fn way_19_still_running_is_never_continued() {
 #[test]
 fn a_clock_that_went_back_forgets_what_was_read() {
     let mut history = usual();
-    read(&mut history, Usage::Open, NOW - 100, NOW - 100);
+    // Two readings in the other order are no such clock, and the older one says nothing new.
+    read(&mut history, Usage::Closed, NOW - LATE, NOW - LATE);
+    assert_eq!(history, usual());
+    read(&mut history, Usage::Open, NOW - LATE - 1, NOW - LATE - 1);
     assert_eq!(history.spans().len(), 1);
     assert_eq!(ask(&RULE, &history, B + 5), Err(Hold::NeverClosed));
     history.read(Reading {
@@ -422,6 +431,49 @@ fn an_allowance_that_closed_twice_counts_each_time_for_itself() {
     for (updated, closed) in [(B + 5, B), (B + 1300, B + 1260)] {
         let due = ask(&RULE, &history, updated).unwrap();
         assert_eq!(due.stopped().closed_at(), closed);
+    }
+}
+
+#[test]
+fn a_short_opening_does_not_end_a_closed_time() {
+    let me = me();
+    let blinked = |gap: i64| {
+        let mut history = History::default();
+        read(&mut history, Usage::Open, A, A);
+        read(&mut history, Usage::Closed, B, B + 600);
+        read(&mut history, Usage::Open, B + 660, B + 660);
+        read(&mut history, Usage::Closed, B + 600 + gap, C);
+        history
+    };
+    let mut history = blinked(BLINK);
+    assert_eq!(history.closing(&me), Some(B));
+    // The first activity, and what our own message was answered with once the limit refused it: one name, one permission.
+    for updated in [B + 5, B + 1300] {
+        let stopped = RULE.stopped(&history, &look(&me, updated, NOW)).unwrap();
+        assert_eq!((stopped.closed_at(), stopped.opened_at()), (B, None));
+    }
+    assert_eq!(ask(&RULE, &history, B + 700), Err(Hold::Outside));
+    read(&mut history, Usage::Open, D, NOW);
+    let due = ask(&RULE, &history, B + 5).unwrap();
+    assert_eq!((due.stopped().closed_at(), due.opened_at()), (B, D));
+    assert_eq!(blinked(BLINK + 1).closing(&me), Some(B + 601 + BLINK));
+    // It leaves as a whole too.
+    let mut history = blinked(BLINK);
+    read(&mut history, Usage::Open, B + HORIZON, B + HORIZON);
+    assert_eq!(history.spans().len(), 1);
+}
+
+#[test]
+fn the_capability_is_offered_only_with_a_rule_that_finds_cut_turns() {
+    use crate::{cloud, measured, registry};
+    use car_adv_machine::vocabulary::Measurement;
+    let mut passed = measured::table();
+    passed.insert(Measurement::Mcloud, (Verdict::Pass, String::new().into()));
+    for (rule, offered) in [(RULE, false), (CUT, true)] {
+        let ids = |table| registry::passing(registry::product_waiting(), table, &rule);
+        let has = |table| ids(table).iter().any(|def| def.id == cloud::ID);
+        assert_eq!(has(&passed), offered);
+        assert!(!has(&measured::table()));
     }
 }
 

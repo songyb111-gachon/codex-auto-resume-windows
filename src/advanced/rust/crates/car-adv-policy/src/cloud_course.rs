@@ -7,13 +7,13 @@
 use std::collections::HashMap;
 
 use crate::cloud_time::{
-    AFTER_OPENING, APART, Due, History, Hold, LOOK_AGE, Look, Owner, READING_AGE, RULE, Shown,
-    Stopped, Usage,
+    AFTER_OPENING, APART, BLINK, Due, History, Hold, LOOK_AGE, Look, Owner, READING_AGE, RULE,
+    Shown, Stopped, Usage,
 };
 
 /// From this percentage on the closing may come any minute.
 pub const NEAR: f64 = 95.0;
-/// Seconds between two readings: near the limit, while closed, and else. Each is a little under its round number, so that
+/// Seconds between two readings: near the limit and right after an opening, which may be a short one, while closed, and else. Each is a little under its round number, so that
 /// a reading that took its time still joins the one before it. A reading that failed is tried again after `READ_FAILED`.
 pub const READ_NEAR: i64 = 55;
 pub const READ_CLOSED: i64 = 280;
@@ -53,7 +53,8 @@ pub struct Row<'a> {
 pub struct World<'a> {
     /// The switch is on and the capability is offered.
     pub armed: bool,
-    /// None: who is signed in is not proved yet. A reading proves it.
+    /// None: who is signed in is not proved yet. A reading proves it. Its home is the default Codex home: the history is one,
+    /// and the readings of a second home in turn would leave no closed time whole.
     pub owner: Option<&'a Owner>,
     pub history: &'a History,
     pub rows: &'a [Row<'a>],
@@ -65,8 +66,6 @@ pub enum Why {
     Hold(Hold),
     /// Not in a whole list any more.
     Gone,
-    /// Usage has been back for too long.
-    Late,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,10 +90,6 @@ pub enum Next {
     /// Claimed and never handed over. Nothing says what became of it.
     Settle {
         id: String,
-    },
-    Cancel {
-        id: String,
-        why: Why,
     },
     Wait {
         until: i64,
@@ -179,11 +174,13 @@ impl Course {
     pub fn reading_due(&self, owner: Option<&Owner>, history: &History) -> i64 {
         let Some(read) = self.read else { return 0 };
         let last = owner.and_then(|owner| history.last(owner));
+        let opened = owner.and_then(|owner| history.opening(owner));
         read.at
             + match last {
                 _ if !read.kept => READ_FAILED,
                 Some(Usage::Closed) => READ_CLOSED,
                 _ if read.percent.is_some_and(|p| p >= NEAR) => READ_NEAR,
+                Some(Usage::Open) if opened.is_some_and(|at| read.at - at < BLINK) => READ_NEAR,
                 _ => READ_OPEN,
             }
     }
@@ -249,12 +246,6 @@ impl Course {
             };
         };
         let waiting = || rows.iter().filter(|row| row.place == Place::Waiting);
-        for row in waiting() {
-            if let Some(why) = over(history, owner, row, now) {
-                let id = row.id.to_owned();
-                return Next::Cancel { id, why };
-            }
-        }
         let last_claim = rows.iter().filter_map(|row| row.claimed_at).max();
         let free = last_claim.map_or(0, |at| at + BETWEEN);
         let open = mine.is_none() && history.last(owner) == Some(Usage::Open);
@@ -434,13 +425,13 @@ impl Course {
     }
 }
 
-/// Whether a waiting row has lost what it stands on, or its time.
-fn over(history: &History, owner: &Owner, row: &Row<'_>, now: i64) -> Option<Why> {
+/// Whether a waiting row has lost what it stands on, or usage has been back for too long. The store asks it at each reading.
+pub fn over(history: &History, owner: &Owner, row: &Row<'_>, now: i64) -> bool {
     match RULE.closed(history, owner, row.updated_at) {
-        Err(hold) => Some(Why::Hold(hold)),
-        Ok((closed, _)) if closed != row.closed_at => Some(Why::Hold(Hold::Outside)),
-        Ok((_, Some(opened))) if now - opened > AFTER_OPENING => Some(Why::Late),
-        Ok(_) => None,
+        Ok((closed, opened)) => {
+            closed != row.closed_at || opened.is_some_and(|at| now - at > AFTER_OPENING)
+        }
+        Err(_) => true,
     }
 }
 

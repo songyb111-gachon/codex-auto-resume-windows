@@ -4,7 +4,8 @@ use super::cloud::{Recovery, exactly_one};
 use super::cloud_schema::{self, Stage};
 use super::{AdvancedState, Error, Result, sql::string};
 use car_adv_policy::cloud::ID;
-use car_adv_policy::cloud_course::{Place, Row};
+use car_adv_policy::cloud_course::{Place, Row, over};
+use car_adv_policy::cloud_time::{History, Owner};
 use rusqlite::{Connection, params};
 
 impl Recovery {
@@ -46,22 +47,64 @@ impl AdvancedState {
             if !cloud_schema::present(db)? {
                 return Ok(false);
             }
-            let changed = db.execute(
-                "UPDATE sqliteCloud_recoveries SET stage='cancelled',ended_at=?
-                 WHERE record_id=? AND stage IN ('limit_seen','reset_known') AND failed_at<=?",
-                params![now, id, now],
-            )?;
-            if changed == 0 {
-                return Ok(false);
-            }
-            exactly_one(db.execute(
-                "UPDATE records SET state='cancelled',finished_at=?
-                 WHERE record_id=? AND capability=? AND state='waiting' AND claims=0",
-                params![now, id, ID],
-            )?)?;
-            self.note_cloud(db, Stage::Cancelled.word(), now)?;
-            Ok(true)
+            self.cancel_in(db, id, now)
         })
+    }
+
+    fn cancel_in(&self, db: &Connection, id: &str, now: i64) -> Result<bool> {
+        let changed = db.execute(
+            "UPDATE sqliteCloud_recoveries SET stage='cancelled',ended_at=?
+             WHERE record_id=? AND stage IN ('limit_seen','reset_known') AND failed_at<=?",
+            params![now, id, now],
+        )?;
+        if changed == 0 {
+            return Ok(false);
+        }
+        exactly_one(db.execute(
+            "UPDATE records SET state='cancelled',finished_at=?
+             WHERE record_id=? AND capability=? AND state='waiting' AND claims=0",
+            params![now, id, ID],
+        )?)?;
+        self.note_cloud(db, Stage::Cancelled.word(), now)?;
+        Ok(true)
+    }
+
+    /// A waiting row known by its time ends when the readings no longer hold it, or a day after the opening. Else such rows
+    /// would fill the places of those to come.
+    pub(super) fn end_lost(
+        &self,
+        db: &Connection,
+        history: &History,
+        owner: &Owner,
+        now: i64,
+    ) -> Result<()> {
+        if !cloud_schema::present(db)? {
+            return Ok(());
+        }
+        let mut stmt = db.prepare(
+            "SELECT record_id,thread_id,failed_at,blocked_at FROM sqliteCloud_recoveries
+             WHERE scope=? AND stage IN ('limit_seen','reset_known') AND turn_id GLOB 'closed-at:*'",
+        )?;
+        let mut rows = stmt.query([owner.scope()])?;
+        let mut lost = Vec::new();
+        while let Some(row) = rows.next()? {
+            let (id, thread, updated_at, closed_at): (String, String, i64, i64) = row.try_into()?;
+            let row = Row {
+                id: &id,
+                thread: &thread,
+                updated_at,
+                closed_at,
+                claimed_at: None,
+                place: Place::Waiting,
+            };
+            if over(history, owner, &row, now) {
+                lost.push(id);
+            }
+        }
+        for id in lost {
+            self.cancel_in(db, &id, now)?;
+        }
+        Ok(())
     }
 
     /// What was seen of a claimed row, or how it ended. False where its stage does not allow it. An end is never left

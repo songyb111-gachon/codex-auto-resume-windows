@@ -29,6 +29,8 @@ pub use cloud_schema::Stage;
 const DAY: i64 = 86400;
 const PER_SCOPE: i64 = 256;
 const TOTAL: i64 = 4096;
+/// Activity this soon after a claim is our own message, refused or barely begun. It earns no other one.
+const OWN: i64 = 180;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub struct Occurrence<'a> {
@@ -300,7 +302,7 @@ impl AdvancedState {
         Ok(Admission::Added(row.id.clone()))
     }
 
-    /// Keep one more usage reading. Nothing is kept while the switch is off, and turning it off forgets them all.
+    /// Keep one more usage reading, and end the waiting rows that have nothing left to wait for. Nothing is kept while the switch is off, and turning it off forgets them all.
     pub fn note_cloud_usage(&self, reading: Reading) -> Result<History> {
         if !self.registry.contains_capability(ID) {
             return Ok(History::default());
@@ -313,8 +315,10 @@ impl AdvancedState {
                 return Ok(History::default());
             }
             let mut history = cloud_schema::history(db)?;
+            let (owner, now) = (reading.owner.clone(), reading.at);
             history.read(reading);
             cloud_schema::keep(db, &history)?;
+            self.end_lost(db, &history, &owner, now)?;
             Ok(history)
         })
     }
@@ -343,7 +347,8 @@ impl AdvancedState {
     }
 
     /// A conversation that stands still by the time alone. `Duplicate`: this closed time or this last activity has its
-    /// record. While that one still waits it takes the newer activity and the opening, and an ended one stays ended.
+    /// record, or it is the activity of our own message. While its record waits it takes the newer activity and the opening
+    /// as the readings have it now, which is none where it closed again. An ended one stays ended.
     pub fn observe_stopped(&self, stopped: &Stopped, now: i64) -> Result<Admission> {
         let (updated, closed) = (stopped.updated_at(), stopped.closed_at());
         if !self.registry.contains_capability(ID)
@@ -374,8 +379,8 @@ impl AdvancedState {
                 self.note_cloud(db, Stage::ResetKnown.word(), now)?;
             }
             db.execute(
-                "UPDATE sqliteCloud_recoveries SET failed_at=max(failed_at,?1),reset_at=coalesce(reset_at,?2),
-                 stage=CASE WHEN reset_at IS NULL AND ?2 IS NULL THEN stage ELSE 'reset_known' END
+                "UPDATE sqliteCloud_recoveries SET failed_at=max(failed_at,?1),reset_at=?2,
+                 stage=CASE WHEN ?2 IS NULL THEN 'limit_seen' ELSE 'reset_known' END
                  WHERE record_id=?3 AND stage IN ('limit_seen','reset_known')",
                 params![updated, stopped.opened_at(), id],
             )?;
@@ -383,9 +388,10 @@ impl AdvancedState {
                 .prepare(
                     "SELECT 1 FROM records WHERE record_id=?1 UNION ALL
                      SELECT 1 FROM sqliteCloud_recoveries
-                     WHERE record_id=?1 OR (scope=?2 AND thread_id=?3 AND failed_at=?4)",
+                     WHERE record_id=?1 OR (scope=?2 AND thread_id=?3 AND
+                      (failed_at=?4 OR ?4 BETWEEN claimed_at AND claimed_at+?5))",
                 )?
-                .exists(params![id, stopped.scope(), stopped.thread(), updated])?
+                .exists(params![id, stopped.scope(), stopped.thread(), updated, OWN])?
             {
                 return Ok(Admission::Duplicate);
             }

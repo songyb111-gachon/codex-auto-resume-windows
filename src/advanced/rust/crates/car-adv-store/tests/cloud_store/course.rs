@@ -8,7 +8,7 @@ use car_adv_policy::cloud_time::{Look, Owner, Reading, Shown, Usage};
 const OTHER: &str = "22222222-2222-4222-8222-222222222222";
 const CLOSES: i64 = AT + 300;
 const OPENS: i64 = AT + 2400;
-const END: i64 = AT + 6000;
+const END: i64 = OPENS + 900;
 
 #[derive(Clone, Copy, Debug)]
 enum Event {
@@ -43,6 +43,8 @@ struct Codex {
     /// What the picker prints beyond UTC. None: it prints ages alone.
     zone: Option<i64>,
     refuses: bool,
+    /// The opening was a short one: the first message is refused by the limit, which opens again for good at this time.
+    again: Option<i64>,
     sent: Vec<(i64, String)>,
     lists: usize,
     /// How many more steps the process lives.
@@ -69,6 +71,7 @@ impl Codex {
             account: 0,
             zone: Some(0),
             refuses: false,
+            again: None,
             sent: vec![],
             lists: 0,
             fuel: None,
@@ -237,17 +240,19 @@ impl Codex {
                 chat.unwrap().1 = self.now;
                 self.sent.push((self.now, row.thread));
                 self.tick()?;
-                for stage in [Stage::Sent, Stage::Answering, Stage::Finished] {
+                let mut ways = [Stage::Sent, Stage::Answering, Stage::Finished];
+                if let Some(at) = self.again.take() {
+                    self.usage = Usage::Closed;
+                    self.events.push((at, OPEN));
+                    ways = [Stage::Sent, Stage::Answering, Stage::LimitAgain];
+                }
+                for stage in ways {
                     assert!(self.state.move_cloud(&id, stage, self.now).unwrap());
                     self.tick()?;
                     self.pass(self.now + 20);
                 }
             }
             Next::Settle { .. } => panic!("it is handed over at once"),
-            Next::Cancel { id, .. } => {
-                assert!(self.state.cancel_cloud(&id, now).unwrap());
-                self.tick()?;
-            }
             Next::Wait { until } => {
                 assert!(until > now, "it would ask for ever");
                 self.pass(until);
@@ -380,7 +385,7 @@ fn every_way_to_carry_such_a_time_ends_in_one_message_or_none() {
         ),
         (
             "way 15 credits",
-            usual(&[(AT + 900, touch), (OPENS - 60, PAID)]),
+            usual(&[(AT + 900, touch), (OPENS - 400, PAID)]),
             None,
             0,
         ),
@@ -406,7 +411,14 @@ fn every_way_to_carry_such_a_time_ends_in_one_message_or_none() {
         if way.starts_with("way 14") || way.starts_with("way 16") {
             assert_eq!(codex.lists, 0, "{way}");
         }
-        let rows = codex.state.cloud_rows(&codex.scopes[0]).unwrap();
+        let mut rows = codex.state.cloud_rows(&codex.scopes[0]).unwrap();
+        if way == "way 06 archived between the looks" {
+            // The search finds nothing any more and no list says why. A day after the opening the row ends by itself.
+            assert!(rows[0].ended_at.is_none());
+            codex.now = OPENS + 86400;
+            assert!(!codex.run(OPENS + 88000));
+            rows = codex.state.cloud_rows(&codex.scopes[0]).unwrap();
+        }
         assert!(rows.iter().all(|row| row.ended_at.is_some()), "{way}");
         assert_eq!(
             rows.iter().filter(|row| row.claimed_at.is_some()).count(),
@@ -433,10 +445,22 @@ fn a_time_that_cannot_be_trusted_and_a_running_turn_get_no_message() {
     assert_eq!(codex.sent, []);
     let rows = codex.state.cloud_rows(&codex.scopes[0]).unwrap();
     assert_eq!((rows.len(), rows[0].state), (1, Stage::NotSent));
-    assert_eq!(
-        codex.words(),
-        ["limit_seen", "reset_known", "claimed", "given_up"]
-    );
+    assert_eq!(codex.words(), ["reset_known", "claimed", "given_up"]);
+}
+
+#[test]
+fn a_message_that_a_short_opening_refused_is_not_followed_by_another() {
+    let events = usual(&[(AT + 900, Touch(THREAD)), (AT + 1000, Touch(OTHER))]);
+    let mut codex = Codex::new("short", &events);
+    codex.again = Some(OPENS + 1800);
+    assert!(!codex.run(OPENS + 3000));
+    // The other conversation was still waiting and gets its one message at the true opening.
+    let threads: Vec<_> = codex.sent.iter().map(|(_, id)| id.as_str()).collect();
+    assert_eq!(threads, [THREAD, OTHER]);
+    assert!(codex.sent[1].0 > OPENS + 1800);
+    let rows = codex.state.cloud_rows(&codex.scopes[0]).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].blocked_at, rows[1].blocked_at);
 }
 
 #[test]
@@ -448,14 +472,14 @@ fn two_conversations_and_two_closed_times_are_each_continued_once() {
         (AT + 3900, Touch(THREAD)),
         (AT + 4500, OPEN),
     ]);
-    let mut codex = Codex::new("twice", &events);
-    assert!(!codex.run(END));
+    let mut codex = Codex::new("two", &events);
+    assert!(!codex.run(AT + 5400));
     let threads: Vec<_> = codex.sent.iter().map(|(_, id)| id.as_str()).collect();
     assert_eq!(threads, [THREAD, OTHER, THREAD]);
     assert!(codex.sent.windows(2).all(|two| two[1].0 - two[0].0 >= 150));
     let words = ["claimed", "sent", "seen_answered", "done"];
     let seen = codex.words();
-    for word in words.iter().chain(&["limit_seen", "reset_known"]) {
+    for word in words.iter().chain(&["reset_known"]) {
         assert_eq!(seen.iter().filter(|w| w == word).count(), 3, "{word}");
     }
     let start = seen.iter().position(|word| word == "claimed").unwrap();

@@ -142,16 +142,12 @@ pub fn observe(
             percent = Some(percent.map_or(used, |most| most.max(used)));
         }
     }
-    let usage = if spending {
-        Usage::Paid
-    } else {
-        let credits = Some(credits.ok_or(Hold::Credits)?);
-        match Usage::of(percent, allowed, credits) {
-            // A limit is reported and nothing else says which: neither open nor closed.
-            Some(Usage::Open) if reported => return Err(Hold::Permission),
-            Some(usage) => usage,
-            None => return Err(Hold::Permission),
-        }
+    let usage = match Usage::of(percent, allowed, credits, spending) {
+        // A limit is reported and nothing else says which: neither open nor closed.
+        Some(Usage::Open) if reported => return Err(Hold::Permission),
+        Some(usage) => usage,
+        None if credits.is_none() => return Err(Hold::Credits),
+        None => return Err(Hold::Permission),
     };
     Ok(Observed {
         reading: cloud_time::Reading {
@@ -189,7 +185,7 @@ impl<'a> Reading<'a> {
             }
             reported |= terms.reported;
             if let Some(has) = terms.credits {
-                credits = Some(credits.unwrap_or(true) && has);
+                credits = Some(credits.unwrap_or(false) || has);
             }
             Ok(())
         };
