@@ -30,7 +30,7 @@ v0.6.0).
 
 |  |  |
 | --- | --- |
-| **Recovers** | Codex usage limits, and these when Codex records a specific error code for them: rate limits (HTTP 429) · network failures · timeouts · temporary server errors (5xx) · dropped response streams. Codex 0.153.4 records many timeouts, dropped streams and 502/503/504 errors with a generic code; one that carries no HTTP status is not retried, and one that carries a status is classified from it (429 a rate limit, 408 and 425 a timeout, 500-599 a server error, any other 4xx permanent). An HTTP 429 it has given up retrying is recorded as `responseTooManyFailedAttempts`, and that one is recovered as a rate limit; the same code with any other status, or none, is not |
+| **Recovers** | Codex usage limits, and these when Codex's error code or HTTP status names them - or, where Codex records no structured error at all, when its message names a timeout, a connection failure or a dropped stream: rate limits (HTTP 429) · network failures · timeouts · temporary server errors (5xx) · dropped response streams. Codex 0.153.4 records many timeouts, dropped streams and 502/503/504 errors with a generic code; one that carries no HTTP status is not retried, and one that carries a status is classified from it (429 a rate limit, 408 and 425 a timeout, 500-599 a server error, any other 4xx permanent). An HTTP 429 it has given up retrying is recorded as `responseTooManyFailedAttempts`, and that one is recovered as a rate limit; the same code with any other status, or none, is not |
 | **Never touches** | user cancellation · permission · approval · content policy · invalid requests · context length · permanent authentication failures · anything unclassified |
 | **Identity** | the exact conversation UUID only — never `--last`, never "the most recent one", never a title or a folder name |
 | **Configure it** | a Windows window from the Start Menu — from v0.6.0, a Dashboard whose settings are one of its six pages — a settings panel inside Codex, or the command line |
@@ -926,7 +926,8 @@ This program never sends `/compact`: a queued "/compact" reaches Codex as plain 
 Classification is structural: it reads the `codexErrorInfo` variant Codex writes, then an HTTP status
 carried by that variant. Message text is consulted only when there is no structured code at all, and
 only for transport failures that have none. A structured code is never overridden by message text.
-If Codex gives an unknown code, the watcher can still classify the failure as a usage limit when
+If Codex gives an unknown code, an HTTP status that came with it still decides: 429 is a rate limit, 503 a
+server error. Without one, the watcher can still classify the failure as a usage limit when
 the usage snapshot or a live check confirms the limit. Otherwise it leaves that failure alone.
 
 By default, recovery stops after 4 attempts per interruption (adjustable from 1 to 20), 3 consecutive
@@ -1888,11 +1889,12 @@ entry to name; uninstalling removes the entry, only while it names this installa
 
 Design rules enforced in code:
 
-- **No network code.** The recovery runtime opens no connection of its own. The Rust core's only
-  network request is car-platform's WinHTTP call, which only the advanced edition's courier makes; and
-  in the Python engine it was ported from, a test fails if an import line in a tracked Python file under
-  `src/` or `scripts/` names one of the common networking modules (`socket`, `ssl`, `http`,
-  `urllib.request` and others). What does reach the network, and through what, is listed under [Privacy](#privacy).
+- **No network code.** The recovery runtime opens no connection of its own. In the Rust core only the
+  advanced edition's courier reaches the network, over HTTPS through Windows' WinHTTP and, for e-mail, over SMTP; and
+  in the Python engine it was ported from, a test fails if an import line names one of the common
+  networking modules (`socket`, `ssl`, `http`, `urllib.request` and others). It reads the tracked Python files under
+  `src/` and `scripts/`, but for the build tools in `scripts/build/`, the advanced edition's courier and
+  `scripts/codex_early.py`, a check of new Codex versions that runs on GitHub and is in no release. What does reach the network, and through what, is listed under [Privacy](#privacy).
 - **Opens no Codex file for writing.** Codex databases are opened with `mode=ro` and
   `query_only`, and no Codex database, rollout or configuration file is opened for writing. For a
   database in SQLite's WAL mode, a read-only reader may still update the shared-memory index
@@ -1908,8 +1910,10 @@ Design rules enforced in code:
   interruption, and only one watcher at a time can run against the same state directory
   within a Windows session.
 - **Exact thread only.** Thread ids are validated as canonical UUIDs and passed as separate argv
-  elements. The Rust core starts every process from one place, with an argument list and no
-  shell, and a test reads its source for any other start; in the Python engine no code uses
+  elements. The Rust programs start every process from one place, with an argument list and no
+  shell, and a test reads their source for any other start. The one exception is the setup program's
+  start of the archive's `Install.cmd`: a batch file needs the system's `cmd.exe` (`/d /s /v:off /c`), and that
+  command line is built only from a checked path and plain switches. In the Python engine no code uses
   `shell=True`, `os.system`, `eval` or `exec`, and every subprocess gets an argument list.
 - **Only what it can classify.** A failure it cannot classify is not retried, and neither is any
   category listed as never recovered under
@@ -1947,10 +1951,9 @@ Nothing is sent to this project: there is no telemetry, analytics, crash reporti
 update check or automatic compatibility refresh, and no server of this project's to receive
 them. The tool itself transmits none of your prompts, the assistant's replies, tool input or
 output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime, the Rust core,
-makes no network request in the standard edition: its only one is the advanced edition's courier's. In the
-Python engine it was ported from (`src/`, `scripts/*.py`), a test fails if an import line in a tracked
-Python file names one of the common networking modules (`socket`, `ssl`, `http`, `urllib.request` and
-others).
+makes no network request in the standard edition: only the advanced edition's courier makes any. In the
+Python engine it was ported from, a test fails if an import line names a networking module, with the
+exceptions *No network code* names above.
 
 What this tool causes to reach the network, as far as has been checked, goes to OpenAI and
 GitHub and, if a Git marketplace registration survives setup, to its host. Older installers
@@ -2049,11 +2052,13 @@ python -m unittest discover -s tests
 ```
 
 These tests use fakes and temporary directories. They never contact the ChatGPT app and never send a
-message to any conversation, so they are safe to run anywhere and are what CI runs. CI runs every one
-of them on the Python engine on Python 3.13, 3.14 and 3.15, each of which has to pass, and each job takes
-the newest release of its line there is, so the source is always tested on the newest Python. A second
-workflow builds the Rust core and runs the same suite on it (`tests/rustdiff/rust_lanes.py`), the advanced
-edition's own tests file by file against the Python engine, beside the Rust workspaces' own checks - `cargo fmt --check`,
+message to any conversation, so they are safe to run anywhere and are what CI runs. On every push that
+changes more than documents, CI
+builds the Rust core and runs the suite on it (`tests/rustdiff/rust_lanes.py`), with the advanced
+edition's own tests file by file against the Python engine. The files that need the Python engine run on
+it, on Python 3.14.10, and one job compiles every source and runs the tools' own tests on the newest
+Python 3.15. The whole suite runs on the Python engine once a week and on request. 3.13 stays the oldest Python the
+sources are written for, but no job runs the suite on it. CI also runs the Rust workspaces' own checks - `cargo fmt --check`,
 `cargo clippy`, `cargo test` and `cargo deny` - and the installer's proofs on scratch folders. The Rust
 workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/advanced/rust/`.
 

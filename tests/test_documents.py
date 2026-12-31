@@ -120,6 +120,7 @@ class ReadersTests(unittest.TestCase):
             "tests/test_prose.py": '"""Reads docs/GUIDE.md, it says."""\n# README.md\nX = 1\n',
             "tests/test_nothing.py": "import plain_helper\n",
             "tests/test_through_a_test.py": "from test_names import TEXT\n",
+            "tests/test_two_tests_away.py": "import test_through\n",
             "tests/reading_helper.py": 'PATH = "README.md"\n',
             "tests/plain_helper.py": "PATH = 'src/x.py'\n",
             "scripts/tool.py": 'PATH = "CHANGELOG.md"\n',
@@ -134,14 +135,15 @@ class ReadersTests(unittest.TestCase):
         self.assertEqual(documents.readers(self.root), {
             "tests/test_names.py", "tests/test_folder.py", "tests/test_table.py", "tests/test_lists.py", "tests/test_through.py",
             "tests/test_through_a_test.py", "tests/test_picks.py", "tests/test_two_tools_away.py",
-            "tests/test_starts.py", "tests/test_says_so.py", "src/advanced/tests/test_advanced_names.py"})
+            "tests/test_two_tests_away.py", "tests/test_starts.py", "tests/test_says_so.py", "src/advanced/tests/test_advanced_names.py"})
 
     def test_what_the_first_runs_on_github_found_stays_found(self):
-        """Every module the guard named in the first two whole runs: what each opens, something it loads or picks up opens."""
+        """Every module the guard named in the first whole runs: what each opens, something it loads or picks up opens."""
         self.assertLessEqual({"tests/test_%s.py" % name for name in (
             "rustdiff_soak", "smoke_archive", "reported_counts", "release_unread_modules", "release_tags", "network_allow_list",
             "motion_press_keeps_hover", "install_motion_own_still", "install_motion_clock", "gui_setup_start",
-            "bootstrap_dashboard_start")}, documents.readers())
+            "bootstrap_dashboard_start", "rev_install", "revb2_review", "rust_install_undo_state", "review9_install",
+            "rust_edition_left", "bughunt_install", "rust_instfix")}, documents.readers())
 
     def test_a_rust_source_is_found_where_it_names_one_and_reaches_the_repository(self):
         crates = "src/rust/crates/"
@@ -383,6 +385,13 @@ class DecideTests(unittest.TestCase):
                          "no commit before this one has a green whole run")
         self.assertEqual(len([path for path in asked if "/jobs?" in path]), documents.LOOKS)
         self.assertEqual(self.decide([self.run_of(self.words, 300), *old], jobs={each["id"]: short for each in old})[:2], (300, self.words))
+
+    def test_a_slow_github_is_a_whole_run_and_not_a_job_that_ends(self):
+        clock = iter(range(0, 10_000, 25))
+        asked = []
+        with unittest.mock.patch.object(documents.time, "monotonic", lambda: next(clock)):
+            self.assertEqual(self.decide([self.run_of(self.base)], asked=asked), "GitHub has not answered everything in 60 seconds")
+        self.assertEqual(len(asked), 2)
 
     def test_code_that_no_whole_run_passed_is_not_hidden_behind_a_document(self):
         """The commit before this one is the wrong thing to compare with: its own run may have been red, or superseded."""

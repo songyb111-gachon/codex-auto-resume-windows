@@ -56,7 +56,9 @@ That runs the suite against the Python sources in `src/`. From v0.6.27 the same 
 also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
 --release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
-the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
+the engine and the advanced package to the Rust builds. There a test that skips because a program is not built
+fails the run, and names the program: the installers' tests also need the test programs the job `builds` in
+`.github/workflows/rust.yml` makes. The crates have tests of their own: in each
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
 --all-targets -- -D warnings`, `cargo test --locked` and `cargo deny --locked check`, as CI runs them.
 
@@ -66,7 +68,7 @@ workspaces; the rebuild check, which builds the standard binaries with and witho
 folders and compares them byte for byte; the packaging job, which builds both archives and setup
 programs, runs the edition audit, every published bootstrap and the installer's proofs; each edition's
 program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
-seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
+seven parts per edition, beside the advanced proxy's files in three - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
 core only the release lane's files no Rust job runs ([Which job runs which tests](#which-job-runs-which-tests)), on both trees, and one
 tooling job on the newest Python. A pull request from a fork runs what this paragraph names, with a read-only
@@ -75,7 +77,7 @@ only a push to `dev` or `main` and a release run, nor `rustdiff.yml`, which comp
 Python one every week and in a release: a green pull request says nothing about either. `rust.yml` also runs by
 itself on a push to the Rust work branches.
 
-What waits for what: three build jobs run beside each other and are joined into the one Rust build every
+What waits for what: the build jobs run beside each other and are joined into the one Rust build every
 suite part takes. The advanced edition's twenty-four simulated days, over an hour by themselves, are
 `.github/workflows/long-days.yml`, beside every push to `dev` and `main`; a release asks for a green run
 of it on the tagged commit and runs the days itself when there is none.
@@ -134,7 +136,7 @@ each file goes, or to run the same things yourself after both release builds:
 ```bash
 python -X utf8 tests/rustdiff/rust_lanes.py --inventory              # each file of the rest and why; how many the others run
 python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 1/7 -v
-python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/4       # the advanced proxy's files
+python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/3       # the advanced proxy's files
 python -X utf8 tests/rustdiff/rust_lanes.py --release-rest --part 1/2
 ```
 
@@ -300,7 +302,8 @@ release exists: "the build works" and "what people download works" are different
 and only the second is a promise to anybody.
 
 Releases are published by the tagged GitHub Actions workflow, not from a developer machine.
-From v0.6.0 it has two jobs. `build` runs the repository's code - the tests and the build
+From v0.6.0 building and publishing are separate jobs, and the jobs beside them, which test the
+tagged commit, can write nothing either. `build` runs the repository's code - the tests and the build
 scripts - with a read-only token that checkout does not leave on disk. `publish` holds the
 rights to create the release and attest it, runs none of the repository's scripts or tests, and
 runs only on a tag push. Every action the workflows use is pinned to a full commit SHA.
@@ -378,21 +381,24 @@ relies on:
   Windows, Python 3.14 and later use zlib-ng, which can compress the same files to
   different bytes.
 - **Line endings.** The archive packs source files, so their line endings are part of its
-  bytes. `.gitattributes` checks every text file out with CRLF whatever the machine's
-  `core.autocrlf` says; the repository still stores LF.
+  bytes. `.gitattributes` checks text files out with CRLF whatever the machine's
+  `core.autocrlf` says, but for the two Rust workspaces, which are LF everywhere and are not packed;
+  the repository still stores LF.
 - **Checked, not assumed.** The release workflow builds the executables twice and refuses to
   continue if the digests differ, its edition audit builds the standard archive again from
   `git archive` in another folder and refuses one that is not the same file, and `tests/test_reproducible.py` compiles a real program
   twice with the real compiler and holds the normaliser to the two-field claim. It also
-  compiles a program with a long string `switch` and checks the normaliser refuses it, and
-  holds the window's own source to having no such `switch`. That rule was learned from the
+  compiles a program with a long string `switch` and checks the normaliser refuses it. That rule was learned from the
   first v0.6.3 release run, whose two builds differed and which published nothing.
 
 How far that has been verified: two local builds, and a build from a separate clone,
 produced identical executables; the archive writer reproduced a published archive byte
-for byte from its entries with the same zlib (1.3.1). Whether GitHub's runner produces the
-same bytes as a local build has not been verified. It depends on the build of the in-box
-compiler up to v0.6.29-beta.3, which is why `make_gui.ps1` prints it, and on the Python that writes the archive.
+for byte from its entries with the same zlib (1.3.1). For v0.6.0, the archive GitHub's runner
+published and a rebuild of the tag on another Windows machine were the same bytes, with the same build of the
+in-box compiler on both
+([`docs/evidence/reproducible-build-2026-09-13.json`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/evidence/reproducible-build-2026-09-13.json)).
+No such comparison is recorded for a later release. It depends on the compilers - the in-box one up to v0.6.29-beta.3,
+which is why `make_gui.ps1` prints it, and from v0.6.27 Rust's and the MSVC linker - and on the Python that writes the archive.
 
 ### Rebuilding a tag and comparing digests
 
@@ -432,7 +438,7 @@ placeholder, which the bootstrap treats the same as no entry; v0.5.0 and v0.5.1,
 before the table existed, have none at all). The archive contains `release.json`
 itself, so it cannot carry its own digest, and the pin is taken from the published file
 rather than from a local rebuild because it has to describe the bytes people download - and
-a runner build matching a local one is the part that has not been verified. Absent and
+a runner build matching a local one was compared for v0.6.0 alone. Absent and
 `null` mean the same thing to the bootstrap, so there is no placeholder to add before
 tagging and none to find afterwards: publishing adds the key.
 
@@ -659,22 +665,10 @@ process of its own: the windows' jobs all at once, and the others half the proce
 never more than eight (`--jobs N` says how many). Stopping a run - Ctrl+C, or a job the run cannot
 read - ends every job it started and starts no other, and a job ended so closes its windows with it;
 a run killed outright takes its jobs with it too, since they run in a Windows job of the run's.
-Since v0.6.20 the window's stills are drawn offscreen at a pinned 150 %, with nothing on the screen (BRAND.md, *Redrawing anything*). What follows holds for `--capture`, which photographs real windows and needs a monitor at 150 % as the primary.
-The window is photographed as soon as it says that the page it opened on is drawn from the bridge's
-answers and holds still, rather than a fixed fifteen seconds after it started:
-`scripts/build/capture_window.ps1` hands it the name of an event to set, through a variable only the capture
-sets, and still waits no longer than those fifteen seconds; a window still busy then is photographed
-once it answers, as before, and the picture is the same. A capture is given up only thirty minutes
-after its window started: it was five, and a machine whose processors were all taken by other work
-outran that with windows that were only slow. One window is on screen at a time unless
-`--windows N` asks for more (`python scripts/build/make_screenshots.py --windows 2`): a window spends most
-of its start drawing text through parts of Windows every process shares, a dozen started together
-each took two minutes, and a session once crashed while several windows were being captured at
-once. Each is photographed with PrintWindow, which draws a window whatever
-covers it, and one at a time from the moment its caption is painted inactive to the moment it is
-closed. None of them takes the foreground - a new window otherwise does once nobody has typed for a
-while, and the foreground window's caption comes out active - and a picture whose caption is active
-all the same is taken again, and after five tries not kept.
+Since v0.6.20 the window's stills are drawn offscreen at a pinned 150 %, with nothing on the screen (BRAND.md, *Redrawing
+anything*). One window is drawn at a time across every run on the machine, unless `--windows N` asks for more
+(`python scripts/build/make_screenshots.py --windows 2`). The generator photographs no real window any more and has no
+`--capture`; `scripts/build/capture_window.ps1` still does, started by hand.
 
 Use Windows with the workspace's Rust toolchain and Microsoft Edge for the panel.
 The Dashboard uses the `dashboard_job` example in `car-window`.
@@ -704,7 +698,7 @@ To see what a `<bridge envelope:*>` entry is made of, run this from the reposito
 prints the questions and the replies the digest is taken over:
 
 ```
-python -X utf8 -c "import sys; sys.path.insert(0, 'build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
+python -X utf8 -c "import sys; sys.path.insert(0, 'scripts/build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
 ```
 
 **The notification card is rendered, not photographed.** The generator draws it off-screen

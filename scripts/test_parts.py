@@ -271,7 +271,7 @@ class Recorder(unittest.TextTestResult):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.outcomes, self.modules = {}, {}
+        self.outcomes, self.modules, self.skips = {}, {}, {}
         self.clock = time.perf_counter()
 
     def startTestRun(self):
@@ -304,6 +304,7 @@ class Recorder(unittest.TextTestResult):
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self._put(test, "skip")
+        self.skips[test.id()] = str(reason)
 
     def addExpectedFailure(self, test, err):
         super().addExpectedFailure(test, err)
@@ -404,6 +405,7 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
         print("::error title=a module that reads a document::" + line, flush=True)
     record = {
         "outcomes": result.outcomes,
+        "skips": result.skips,
         "seconds": {"%s/%s.py" % (suite, module): round(value, 3) for module, value in result.modules.items()
                     if module + ".py" in mine},
         "counts": counts_of(result),
@@ -500,7 +502,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
     mine = set(files if part is None else deal(files, count, load_durations(lane))[part - 1])
     where = ("the whole suite" if part is None else "part %d of %d" % (part, count)) + (
         "" if window else " without the window modules")
-    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
+    merged = {"outcomes": {}, "skips": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
               "files": [name for name in files if name in mine]}
     if part is not None:
         merged["part"] = "%d/%d" % (part, count)
@@ -523,6 +525,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
             if key in merged["outcomes"]:
                 raise Refused("%s ran in two suites of one part" % key)
             merged["outcomes"][key] = word
+        merged["skips"].update(record.get("skips", {}))
         merged["seconds"].update(record.get("seconds", {}))
         for name, value in record.get("counts", {}).items():
             merged["counts"][name] = merged["counts"].get(name, 0) + value
@@ -685,9 +688,9 @@ def check(counts: list[int]) -> tuple[bool, list]:
 
 def write_outcomes(path: str, lane: str, parts, merged: dict) -> None:
     """Every test id's outcome, and the files the run ran: the lane's, or one part's (`part`, `files`); a run
-    of parts at once also keeps which part ran which file (`deal`)."""
+    of parts at once also keeps which part ran which file (`deal`), and one part why each test it skipped was (`skips`)."""
     document = {"lane": lane, "parts": parts, "python": sys.version.split()[0]}
-    document.update({key: merged[key] for key in ("part", "files", "deal", "window") if key in merged})
+    document.update({key: merged[key] for key in ("part", "files", "deal", "window", "skips") if key in merged})
     document.update({"counts": merged["counts"], "outcomes": dict(sorted(merged["outcomes"].items())),
                      "seconds": dict(sorted(merged["seconds"].items()))})
     Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")

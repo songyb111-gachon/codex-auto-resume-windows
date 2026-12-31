@@ -23,6 +23,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -150,10 +151,14 @@ def helpers(root: Path = ROOT) -> dict:
 @functools.lru_cache(maxsize=None)
 def readers(root: Path = ROOT) -> frozenset:
     """Every test module that reads a document, `<suite>/<name>`: its own text names one, lists the tree or picks its JSON
-    files, or it loads a helper, a tool or another test module whose text does."""
+    files, or it loads a helper, a tool or another test module that does, however many test modules lie between: one that
+    installs through test_rust_install's stage reads what the stage packs."""
     modules = [(suite, path) for suite in SUITES for path in sorted((root / suite).glob("test_*.py"))]
-    known = {*helpers(root), *(path.stem for _suite, path in modules if source(path)[0])}
-    return frozenset("%s/%s" % (suite, path.name) for suite, path in modules if source(path)[0] or source(path)[2] & known)
+    known, found = set(helpers(root)), set()
+    while more := {each for each in modules if each not in found and (source(each[1])[0] or source(each[1])[2] & known)}:
+        found |= more
+        known |= {path.stem for _suite, path in more}
+    return frozenset("%s/%s" % (suite, path.name) for suite, path in found)
 
 
 # --- the Rust tests that read one -------------------------------------------------------------------------------------
@@ -259,7 +264,7 @@ def git(root, *words) -> bytes:
 def api(path: str):
     """GitHub's answer to a question that changes nothing."""
     try:
-        return json.loads(subprocess.run(["gh", "api", path], capture_output=True, timeout=60, check=True,
+        return json.loads(subprocess.run(["gh", "api", path], capture_output=True, timeout=20, check=True,
                                          creationflags=NO_WINDOW).stdout)
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         raise Whole("GitHub's answer cannot be read (%s)" % type(error).__name__)
@@ -290,6 +295,8 @@ def changed(root, base: str, head: str) -> list:
 # How many green runs are asked whether they were whole ones, nearest first. Each question takes a second or more, and two
 # hundred of them outlasted the job (2026-12-31); past these the push runs everything.
 LOOKS = 12
+# And for how many seconds in all: GitHub slow to answer is a whole run too, never a job that ends with no test run.
+ASKING = 60
 
 
 def green_whole_runs(ask, repository: str) -> list:
@@ -328,16 +335,23 @@ def decide(environment, ask=api, root=ROOT) -> tuple:
     head = git(root, "rev-parse", "HEAD").decode().strip()
     if head != environment.get("GITHUB_SHA"):
         raise Whole("the checkout is not the pushed commit")
+    begun = time.monotonic()
+
+    def asked(path):
+        if time.monotonic() - begun > ASKING:
+            raise Whole("GitHub has not answered everything in %d seconds" % ASKING)
+        return ask(path)
+
     try:
         place = {commit: at for at, commit in enumerate(git(root, "rev-list", "--topo-order", head).decode().split())}
-        behind = sorted((place[commit], -run, commit) for commit, run in green_whole_runs(ask, repository) if commit in place)
+        behind = sorted((place[commit], -run, commit) for commit, run in green_whole_runs(asked, repository) if commit in place)
         for _, run, commit in behind[:LOOKS]:
-            if was_whole(ask, repository, -run):
+            if was_whole(asked, repository, -run):
                 break
         else:
             raise Whole("no commit before this one has a green whole run")
         paths = changed(root, commit, head)
-        kept = ask("repos/%s/actions/runs/%d/artifacts?name=%s" % (repository, -run, BUILD))["artifacts"]
+        kept = asked("repos/%s/actions/runs/%d/artifacts?name=%s" % (repository, -run, BUILD))["artifacts"]
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise Whole("GitHub's answer cannot be read (%s)" % type(error).__name__)
     if [each.get("expired") for each in kept if each.get("name") == BUILD] != [False]:

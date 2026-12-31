@@ -143,9 +143,10 @@ someone decides it does. Everything below was tried against 3.15.2 while the run
 list and nothing else, in one change on `dev`:
 
 1. **The pin.** `PYTHON_VERSION` and `PYTHON_SHA256` in `scripts/build/make_release.py`, the digest copied from python.org's release file
-   list and compared with the file it serves. `bundled_runtime` and `release_build` in `scripts/python_support.json`, and the
-   three exact versions in `.github/workflows/` (`release.yml` twice, `test.yml` once) that `tests/test_python_support.py` holds
-   to it. The pin in `tests/test_python315_switch.py` (the committed list is still 3.14's) goes with it.
+   list and compared with the file it serves. `bundled_runtime` and `release_build` in `scripts/python_support.json`, and
+   every place in `.github/workflows/` that writes the exact version (`git grep` for the old one finds them all).
+   `tests/test_python_support.py` holds those in `release.yml`, `test.yml`, the jobs `rust-core` and `rust-proxy` of `rust.yml` and
+   `lanes` of `python-lanes.yml` to it; nothing checks the others. The pin in `tests/test_python315_switch.py` (the committed list is still 3.14's) goes with it.
 2. **What stays of the runtime.** `python scripts/build/runtime_keep.py <the embed zip> --python X.Y.Z --sha256 <digest> --out <file>`, then
    copy the file over `scripts/build/runtime_keep.json`. The tool renames what carries a version, keeps what the zip still has, adds what
    the shipped modules fail without, and carries over each reason that still applies. What it prints under "to read" (it exits 3

@@ -140,8 +140,9 @@ v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 �
 
 1. **고정값.** `scripts/build/make_release.py`의 `PYTHON_VERSION`과 `PYTHON_SHA256`(다이제스트는 python.org 릴리스 파일 목록에서 옮겨
    적고 실제로 받은 파일과 비교합니다). `scripts/python_support.json`의 `bundled_runtime`과 `release_build`, 그리고
-   `tests/test_python_support.py`가 그것과 맞추어 지키는 `.github/workflows/`의 정확한 버전 세 곳(`release.yml` 둘, `test.yml`
-   하나). `tests/test_python315_switch.py`의 고정(커밋된 목록은 아직 3.14의 것)도 함께 바꿉니다.
+   `.github/workflows/`에서 정확한 버전을 적은 모든 곳(`git grep`으로 예전 버전을 찾으면 다 나옵니다). 그 가운데 `release.yml`,
+   `test.yml`, `rust.yml`의 `rust-core`와 `rust-proxy`, `python-lanes.yml`의 `lanes`는 `tests/test_python_support.py`가 맞는지
+   확인하고, 나머지는 아무것도 확인하지 않습니다. `tests/test_python315_switch.py`의 고정(커밋된 목록은 아직 3.14의 것)도 함께 바꿉니다.
 2. **런타임에 남길 것.** `python scripts/build/runtime_keep.py <embed zip> --python X.Y.Z --sha256 <digest> --out <파일>`을 실행한 뒤
    그 파일을 `scripts/build/runtime_keep.json` 위에 복사합니다. 도구는 버전이 붙은 이름을 바꾸고, zip에 아직 있는 것을 남기고, 배포되는
    모듈이 없어서 실패하는 것을 더하고, 아직 맞는 사유를 옮겨 적습니다. "to read" 아래에 찍히는 것(있는 동안 종료 코드는 3)은

@@ -1158,12 +1158,12 @@ class WorkflowPartsTests(unittest.TestCase):
 
         jobs = re.findall(r"(?m)^  ([a-z-]+):\s*$", rust[rust.index("\njobs:\n"):])
         called = {name: parts_of(name) for name in jobs if name != "release-gate"}
-        self.assertEqual(called, {"rust": 2, "rust-tests": 1, "rebuild": 1, "package": 1, "builds": 3, "rust-build": 1, "rust-core": 14,
+        self.assertEqual(called, {"rust": 2, "rust-tests": 1, "rebuild": 1, "package": 1, "builds": 5, "rust-build": 1, "rust-core": 14,
                                   "rust-proxy": 3, "rust-main-view": 7, "rust-main-view-proxy": 3, "fast-check": 4})
         tooling = job(self.source, "tooling")
         versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', tooling).group(1).split(",")
         own = 2 * declared_parts(self.rest) + len(versions)
-        self.assertEqual((sum(called.values()), own), (40, 5))
+        self.assertEqual((sum(called.values()), own), (42, 5))
         # The short run of a push that changed only documents is another run's jobs, never beside these; `decide` is before both.
         self.assertEqual(waited_for(self.rest), ["decide"])
         # Of the rest's four, three at once (`max-parallel`); a job of a matrix that waits for a runner of its own is not running.

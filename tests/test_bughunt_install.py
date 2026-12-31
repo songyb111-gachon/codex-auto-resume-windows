@@ -126,8 +126,9 @@ class BoundaryRetries(Installs):
     """Stop the scratch installer without running its finally block, then replay the unmodified installer."""
 
     boundaries = (
-        ("record", "Save-PendingInstall -From"),
-        ("handover", "if ($upgrade) { $script:WatcherStoppedForUpdate = $true }"),
+        ("record", "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion -Fresh:$fresh"),
+        ("choice", "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion -Fresh -CommitChoice"),
+        ("handover", "if ($upgrade -and $runningNow) { $script:WatcherStoppedForUpdate = $true }"),
         ("journal", "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan }"),
         ("move app", "$moved += @{ from = $aside; to = $pair.dst }"),
         ("move runtime", "if ($pair.src -eq 'app') { Set-InstallTag }"),
@@ -149,6 +150,8 @@ class BoundaryRetries(Installs):
             for label, anchor in self.boundaries:
                 if route == "first" and label in ("handover", "journal", "move app"):
                     continue  # no previous watcher or trees
+                if route != "first" and label == "choice":
+                    continue  # the start at sign-in is chosen by a first installation alone
                 with self.subTest(route=route, after=label):
                     with tempfile.TemporaryDirectory(dir=base) as folder:
                         self.scratch = proofs.Scratch(Path(folder))
@@ -220,7 +223,9 @@ class BoundaryRetries(Installs):
         words = self.setups()[-1]
         # After setup completed, even a first install is a repair. Never enable
         # again or re-enter an edition where the person can now make choices.
-        completed = anchor in ("Remove-SignInLeft", "Set-DesktopShortcut", "$null = Invoke-Setup @('doctor')")
+        # Over an installation that can be put back, the plugin is registered only after its setup.
+        completed = anchor in ("Remove-SignInLeft", "Set-DesktopShortcut", "$null = Invoke-Setup @('doctor')") or (
+            route != "first" and anchor == "Progress 'plugin' 3 3")
         self.assertEqual("--keep-state" in words, route != "first" or completed)
         self.assertNotIn("--watcher-was-stopped", words)
         self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
@@ -280,7 +285,10 @@ class UpdateRunAgain(Installs):
         self.assertEqual(self.scratch.running_as(), "rust")
         first = self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup")
         self.assertEqual(first.returncode, 1, self.said(first))
-        self.assertIn("or run this again.", first.stdout)
+        # The installation that was there is put back; its own setup, asked to fail too, leaves its watcher stopped.
+        self.assertIn("Its watcher, stopped for this update, is not running, so nothing is being recovered now.", first.stdout)
+        self.assertIn("Install that version again", first.stdout)
+        self.assertIsNone(self.scratch.running_as(), self.said(first))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertEqual(self.scratch.running_as(), "rust", self.said(again))
@@ -325,7 +333,9 @@ class EditionChangeRunAgain(Installs):
         proofs.add_state(self.scratch, "advanced")  # what an earlier advanced installation left
         first = self.scratch.install(advanced, "-Silent", "-AllowEditionChange", CAR_DOUBLE_FAIL="core:setup")
         self.assertEqual(first.returncode, 1, self.said(first))
-        self.assertIn("--edition-from standard", self.setups()[-1])
+        # The advanced edition's setup was told, and then the standard installation, put back, ran its own.
+        self.assertIn("--edition-from standard", self.setups()[-2])
+        self.assertEqual(self.setups()[-1], "setup --keep-state")
         again = self.scratch.install(advanced, "-Silent", "-AllowEditionChange")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertIn("--edition-from standard", self.setups()[-1], self.said(again))

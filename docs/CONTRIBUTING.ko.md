@@ -49,7 +49,9 @@ python -m unittest discover -s tests
 이 명령은 `src/`의 Python 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
 Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`src/rust/`와 `src/advanced/rust/`에서 `. tools/rustflags.sh release &&
 cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane standard --part 1/7 -v`가 `CODEX_AR_CORE=rust`로
-한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
+한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 거기서는 프로그램이
+빌드되어 있지 않아 건너뛴 테스트가 있으면 실행이 실패하고 그 프로그램의 이름을 알려 줍니다. 설치 프로그램의 테스트에는
+`.github/workflows/rust.yml`의 `builds` 작업이 만드는 테스트용 프로그램도 필요합니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
 `. tools/rustflags.sh`를 불러온 뒤 CI처럼 `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`, `cargo deny --locked check`를 실행하세요.
 
@@ -57,7 +59,7 @@ CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `mai
 릴리스가 하듯 `.github/workflows/rust.yml`을 부릅니다. 두 작업 공간의 cargo 검사, 표준판 바이너리를 `src/advanced/`가 있을 때와
 없을 때 두 폴더에서 빌드해 바이트 단위로 비교하는 다시 빌드 검사, 두 압축 파일과 설치 마법사를 빌드해 판 감사와 공개된 모든
 부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 판마다 그 프로그램을 임시 홈에서 설치, 상태, 제거까지 돌려 보는
-검사, 그리고 Rust 코어를 대상으로 판마다 일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일입니다. 트리가
+검사, 그리고 Rust 코어를 대상으로 판마다 일곱 부분으로 나눈 테스트 모음과 세 부분으로 나눈 고급판 프록시 파일입니다. 트리가
 아직 main의 것이 아니면 표준 레인과 프록시를 main의 트리에서 한 번 더 돌립니다. 그 옆에서 test.yml은 Rust 작업이 돌리지 않는
 릴리스 레인의 파일만([어느 작업이 어느 테스트를 돌리나](#어느-작업이-어느-테스트를-돌리나)) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
 돌립니다. fork에서 온 풀 리퀘스트는 이 문단에 적은 것을 읽기 전용 토큰으로, 비밀값 없이, 캐시를 쓰지 않고 돌립니다.
@@ -65,7 +67,7 @@ CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `mai
 견주는 `rustdiff.yml`은 돌지 않습니다. 그러니 풀 리퀘스트가 초록불이어도 이 둘에 대해서는 아무것도 말해 주지 않습니다.
 `rust.yml`은 Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
-무엇이 무엇을 기다리는지는 이렇습니다. 빌드 작업 셋이 나란히 돌고, 그 결과를 하나로 합친 Rust 빌드를 테스트의 모든 부분이
+무엇이 무엇을 기다리는지는 이렇습니다. 빌드 작업들이 나란히 돌고, 그 결과를 하나로 합친 Rust 빌드를 테스트의 모든 부분이
 받아 씁니다. 혼자서 한 시간이 넘는 고급판의 모의 24일은 `.github/workflows/long-days.yml`이 `dev`와 `main`에 푸시할 때마다 따로
 돌립니다. 릴리스는 태그한 커밋에서 이 실행이 초록불이었는지 묻고, 없으면 직접 24일을 돌립니다.
 
@@ -120,7 +122,7 @@ Python 패키지 자체를 시험하는 파일이 여기에 남습니다. 파일
 ```bash
 python -X utf8 tests/rustdiff/rust_lanes.py --inventory              # 나머지 파일과 그 이유, 다른 작업이 돌리는 파일 수
 python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 1/7 -v
-python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/4       # 고급판 프록시의 파일
+python -X utf8 tests/rustdiff/rust_lanes.py --proxy --part 1/3       # 고급판 프록시의 파일
 python -X utf8 tests/rustdiff/rust_lanes.py --release-rest --part 1/2
 ```
 
@@ -268,7 +270,7 @@ v0.6.29-beta.4부터의 릴리스 워크플로 순서입니다. 처음 둘은 �
 된다"는 서로 다른 문장이고, 누구에게든 약속이 되는 것은 두 번째뿐입니다.
 
 릴리스는 개발자 PC가 아니라 태그로 실행되는 GitHub Actions 워크플로가 공개합니다. v0.6.0부터 이
-워크플로의 작업(job)은 둘입니다. `build`는 저장소의 코드 - 테스트와 빌드 스크립트 - 를 실행하며, 읽기 전용
+워크플로는 빌드와 공개를 서로 다른 작업(job)으로 나눕니다. 그 옆에서 태그한 커밋을 시험하는 작업들도 쓰기 권한이 없습니다. `build`는 저장소의 코드 - 테스트와 빌드 스크립트 - 를 실행하며, 읽기 전용
 토큰을 쓰고 checkout은 그 토큰을 디스크에 남기지 않습니다. `publish`는 릴리스를 만들고 attestation을
 기록할 권한을 가지지만 저장소의 스크립트나 테스트는 하나도 실행하지 않고, 태그 push일 때만 실행됩니다. 모든
 워크플로가 쓰는 action은 전부 전체 커밋 SHA로 고정되어 있습니다. Dependabot이 업데이트를 pull request로
@@ -338,20 +340,23 @@ v0.6.29-beta.3까지는 같은 빌드의 기본 포함 컴파일러로 빌드하
   빌드를 쓰세요. Windows에서 Python 3.14 이상은 zlib-ng를 쓰고, 이것은 같은 파일들을 다른 바이트로
   압축할 수 있습니다.
 - **줄 끝.** 압축 파일에는 소스 파일이 들어가므로 그 줄 끝도 압축 파일 바이트의 일부입니다.
-  `.gitattributes`가 기기의 `core.autocrlf` 설정과 상관없이 모든 텍스트 파일을 CRLF로 체크아웃합니다.
+  `.gitattributes`가 기기의 `core.autocrlf` 설정과 상관없이 텍스트 파일을 CRLF로 체크아웃합니다. 두 Rust 작업 공간만은
+  어디서나 LF이며, 압축 파일에 들어가지 않습니다.
   저장소 자체에는 여전히 LF로 저장됩니다.
 - **가정이 아니라 확인.** 릴리스 워크플로는 실행 파일을 두 번 빌드하고 다이제스트가 다르면 더 진행하지
   않으며, 판 감사는 표준판 압축 파일을 `git archive`에서 다른 폴더에 다시 빌드해 같은 파일이 아니면 거부합니다. `tests/test_reproducible.py`는 실제 컴파일러로 실제 프로그램을 두 번 컴파일해, 다른 곳은
   두 필드뿐이라는 주장을 normalizer가 지키는지 확인합니다. 긴 문자열 `switch`가 든 프로그램을 컴파일해
-  normalizer가 거부하는지, 창 소스에 그런 `switch`가 없는지도 확인합니다. 이 규칙은 v0.6.3의 첫 릴리스
+  normalizer가 거부하는지도 확인합니다. 이 규칙은 v0.6.3의 첫 릴리스
   실행에서 배웠습니다. 두 빌드가 달랐고, 그 실행은 아무것도 공개하지 않았습니다.
 
 어디까지 확인되었는지도 적어 둡니다. 로컬 빌드 두 번과, 따로 clone한 사본에서 한 빌드가 똑같은 실행
 파일을 만들었습니다. 그리고 압축 파일을 쓰는 코드가 같은 zlib(1.3.1)로, 공개된 압축 파일 하나를 그
-항목들로부터 바이트 하나까지 똑같이 다시 만들어 냈습니다. GitHub의 runner가 로컬 빌드와 같은
-바이트를 만드는지는 확인되지 않았습니다. 그것은 v0.6.29-beta.3까지는 Windows에 기본 포함된 컴파일러의 빌드에 달려
-있고(`make_gui.ps1`이 컴파일러를 출력하는 이유가 그것입니다), 압축 파일을 쓰는 Python에도 달려
-있습니다.
+항목들로부터 바이트 하나까지 똑같이 다시 만들어 냈습니다. v0.6.0에서는 GitHub의 runner가 공개한
+압축 파일과 다른 Windows 컴퓨터에서 그 태그를 다시 빌드한 것이 바이트까지 같았고, 두 곳의 기본 포함 컴파일러 빌드도 같았습니다
+([`docs/evidence/reproducible-build-2026-09-13.json`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/evidence/reproducible-build-2026-09-13.json)).
+그 뒤의 릴리스에 대해서는 이런 비교 기록이 없습니다. 결과는 컴파일러에 달려 있습니다. v0.6.29-beta.3까지는 Windows에 기본
+포함된 컴파일러이고(`make_gui.ps1`이 컴파일러를 출력하는 이유가 그것입니다), v0.6.27부터는 Rust 컴파일러와 MSVC 링커입니다. 압축 파일을 쓰는
+Python에도 달려 있습니다.
 
 ### 태그를 다시 빌드해 다이제스트 비교하기
 
@@ -386,8 +391,8 @@ Codex 플러그인은 릴리스를 내려받아 설치하므로, 그 압축 파�
 없는 것과 똑같이 봅니다. 그 표가 생기기 전에 공개된 v0.5.0과 v0.5.1은 항목이 아예 없습니다). 압축
 파일 안에 `release.json` 자체가 들어 있으므로 압축 파일은 자기
 다이제스트를 담을 수 없습니다. 그리고 고정값은 로컬에서 다시 빌드한 결과가 아니라 공개된 파일에서
-가져옵니다. 사람들이 내려받는 바로 그 바이트를 설명해야 하고, runner 빌드가 로컬 빌드와 일치하는지가
-확인되지 않은 부분이기 때문입니다. bootstrap에게는 항목이 없는 것과 `null`이 같은 뜻이므로,
+가져옵니다. 사람들이 내려받는 바로 그 바이트를 설명해야 하고, runner 빌드와 로컬 빌드를
+견주어 본 것은 v0.6.0뿐이기 때문입니다. bootstrap에게는 항목이 없는 것과 `null`이 같은 뜻이므로,
 태그를 붙이기 전에 넣어 둘 자리표시자도 없고 나중에 찾아야 할 자리표시자도 없습니다. 키는 공개가
 추가합니다.
 
@@ -589,20 +594,10 @@ APNG로 움직이고, 그 첫 프레임이 애니메이션을 보여 주지 않�
 한꺼번에 돕니다. `--jobs N`으로 그 수를 정합니다. 실행을 멈추면(Ctrl+C, 또는 실행이 읽지 못하는 결과를
 낸 작업) 시작한 작업을 모두 끝내고 더는 시작하지 않으며, 그렇게 끝난 작업은 자기 창도 함께 닫습니다.
 실행이 밖에서 바로 종료되어도 작업은 실행의 Windows 작업 개체 안에서 돌므로 함께 끝납니다.
-v0.6.20부터 창의 스틸은 화면에 아무것도 띄우지 않고 고정된 150 %로 오프스크린에서 그립니다(BRAND.ko.md, *다시 그리기*). 아래 내용은 실제 창을 찍는 `--capture`에 해당하며, 그때는 주 모니터가 150 %여야 합니다.
-창은 시작하고 정해진 15초 뒤가 아니라, 처음 연 페이지를 브리지의 답으로 다 그리고 멈춰 있다고 창이 알리는
-즉시 찍습니다. `scripts/build/capture_window.ps1`이
-캡처만 설정하는 변수로 창에 이벤트 이름을 건네고, 그래도 그 15초보다 오래 기다리지는 않습니다. 그때도
-바쁜 창은 예전처럼 응답하는 대로 찍고, 그림은 같습니다. 캡처는 창을 시작하고 30분이 지나야
-포기합니다. 예전에는 5분이었는데, 다른 작업이 프로세서를 모두 차지한 컴퓨터에서는 멈춘 것이 아니라
-느리기만 한 창이 그 5분을 넘겼습니다. 화면에는 창이 한 번에 하나만 뜨고, `--windows N`으로 더 띄울 수
-있습니다(`python scripts/build/make_screenshots.py --windows 2`). 창은 시작하는 시간 대부분을 모든 프로세스가
-함께 쓰는 Windows의 부분을 거쳐 글자를 그리는 데 쓰므로, 열두 개를 한꺼번에 띄우자 저마다 2분씩
-걸렸습니다. 여러 창을 한꺼번에 찍는 동안 세션이 비정상 종료된 적도 있습니다. 창마다 무엇이 가리든 창을 그려 내는 PrintWindow로 찍고, 제목
-표시줄을 비활성으로 칠하는 순간부터 창을 닫는 순간까지는 한 번에 하나씩 찍습니다. 어느 창도 전경 창이
-되지 않습니다. 그러지 않으면 한동안 아무도 입력하지 않았을 때 새 창이 전경을 가져가고, 전경 창의 제목
-표시줄은 활성으로 찍힙니다. 그래도 제목 표시줄이 활성으로 찍힌 그림은 다시 찍고, 다섯 번 만에도 그러면
-남기지 않습니다.
+v0.6.20부터 창의 스틸은 화면에 아무것도 띄우지 않고 고정된 150 %로 오프스크린에서 그립니다(BRAND.ko.md, *다시 그리기*).
+창은 그 컴퓨터에서 도는 모든 실행을 통틀어 한 번에 하나씩 그리며, `--windows N`으로 늘릴 수 있습니다
+(`python scripts/build/make_screenshots.py --windows 2`). 생성기는 이제 실제 창을 찍지 않고 `--capture`도 없습니다. 실제 창은
+`scripts/build/capture_window.ps1`을 손으로 실행해 찍습니다.
 
 Windows에서 작업 공간에 고정된 Rust 도구 체인과 패널용 Microsoft Edge를 씁니다.
 대시보드에는 `car-window`의 `dashboard_job` 예제를 씁니다.
@@ -629,7 +624,7 @@ Windows에서 작업 공간에 고정된 Rust 도구 체인과 패널용 Microso
 만드는 데 쓰인 질문과 응답이 그대로 출력됩니다.
 
 ```
-python -X utf8 -c "import sys; sys.path.insert(0, 'build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
+python -X utf8 -c "import sys; sys.path.insert(0, 'scripts/build'); import make_screenshots as m; print(m.bridge_envelope('en'))"
 ```
 
 **알림 카드는 찍지 않고 렌더링합니다.** 생성기는 `tests/test_notice_card.py`가 그리는 방식 그대로,
