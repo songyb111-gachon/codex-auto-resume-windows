@@ -126,6 +126,40 @@ fn reports_hide_whole_relative_names_and_keep_the_error() {
 }
 
 #[test]
+fn a_name_that_begins_as_an_escape_does_is_still_a_path() {
+    let r = Redactor {
+        key: vec![0; 16],
+        user: None,
+    };
+    for (line, expected) in [
+        (r"open Clients\notes.txt failed", "open <path> failed"),
+        (r"open 'Clients\notes' failed", "open '<path>' failed"),
+        (r"open Clients\reports\notes failed", "open <path> failed"),
+        (
+            r"read Clients\reports\notes.txt: denied",
+            "read <path>: denied",
+        ),
+        (r"Clients\backup\final.DOCX.zip", "<path>"),
+        (
+            r#"{"error":"open Clients\\notes.txt failed"}"#,
+            r#"{"error":"open <path> failed"}"#,
+        ),
+        // The words of a log, whose line breaks were written out.
+        (r"failed\nretry", r"failed\nretry"),
+        (r"open failed\nretry", r"open failed\nretry"),
+        (r"timed out\r\ntry 3/5", r"timed out\r\ntry 3/5"),
+        (r"code\u0041b\tnext", r"code\u0041b\tnext"),
+        (
+            r"open Clients\notes.txt failed\nretry",
+            r"open <path> failed\nretry",
+        ),
+    ] {
+        assert_eq!(r.report_text(line), expected, "{line}");
+        assert_eq!(r.text(line), expected, "{line}");
+    }
+}
+
+#[test]
 fn truncated_operation_is_safe() {
     let r = Redactor {
         key: vec![0; 16],

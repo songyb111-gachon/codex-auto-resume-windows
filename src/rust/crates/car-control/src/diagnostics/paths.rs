@@ -311,6 +311,21 @@ fn said_by_codex(chars: &[char]) -> bool {
     }) || each.all(|word| !word.is_empty() && word.iter().all(char::is_ascii_digit))
 }
 
+/// The ends of the names a log's paths have.
+const SUFFIXES: [&str; 14] = [
+    ".txt", ".log", ".json", ".jsonl", ".toml", ".sqlite", ".db", ".csv", ".md", ".rs", ".py",
+    ".ps1", ".exe", ".zip",
+];
+
+/// Whether a file operation right before `at` says that a name begins there, in a quote or not.
+fn operation(chars: &[char], at: usize) -> bool {
+    let at = at - usize::from(matches!(before(chars, at), Some('\'' | '"')));
+    ["open ", "file ", "path=", "folder "].iter().any(|prefix| {
+        at.checked_sub(prefix.len())
+            .is_some_and(|start| word(chars, start, prefix).is_some())
+    })
+}
+
 /// Unlike a backslash, a slash also joins words, fractions, media types and
 /// host names. A file operation or a known file suffix disambiguates it.
 fn relative(chars: &[char], at: usize, export: bool) -> Option<usize> {
@@ -338,24 +353,11 @@ fn relative(chars: &[char], at: usize, export: bool) -> Option<usize> {
     if export {
         return (!said_by_codex(&chars[at..end])).then_some(end);
     }
-    let follows = |prefix: &str| {
-        at.checked_sub(prefix.len())
-            .is_some_and(|start| word(chars, start, prefix).is_some())
-    };
     let suffix = |ext: &str| {
         end.checked_sub(ext.len())
             .is_some_and(|start| start > first && word(chars, start, ext).is_some())
     };
-    (["open ", "file ", "path=", "folder "]
-        .into_iter()
-        .any(follows)
-        || [
-            ".txt", ".log", ".json", ".jsonl", ".toml", ".sqlite", ".db", ".csv", ".md", ".rs",
-            ".py", ".ps1", ".exe", ".zip",
-        ]
-        .into_iter()
-        .any(suffix))
-    .then_some(end)
+    (operation(chars, at) || SUFFIXES.into_iter().any(suffix)).then_some(end)
 }
 
 // A word of the log following an unquoted name. Keep counts and method
@@ -470,6 +472,22 @@ fn written_out(text: &[char]) -> bool {
                 _ => false,
             }
     })
+}
+
+/// Whether folders and a file say it is a path all the same, though each of their names begins as an escape does:
+/// `Clients\notes.txt`. The words of a log before a line break are neither.
+fn named(chars: &[char], at: usize, end: usize) -> bool {
+    let outcome = ["failed", "denied", "refused", "missing", "error"]
+        .iter()
+        .any(|text| word(chars, at, text).is_some_and(|next| is(chars, next, '\\')));
+    (operation(chars, at) && !outcome)
+        || chars[at..end].split(|c| *c == '\\').skip(1).any(|file| {
+            SUFFIXES.iter().any(|ext| {
+                file.len()
+                    .checked_sub(ext.len())
+                    .is_some_and(|start| start > 0 && word(file, start, ext).is_some())
+            })
+        })
 }
 
 fn registry(chars: &[char], at: usize) -> bool {
@@ -665,7 +683,7 @@ pub(super) fn find(chars: &[char], known: &[Literal], spans: &mut Vec<Span>, exp
                 at = end;
                 continue;
             }
-            if written_out(&chars[at..end]) {
+            if written_out(&chars[at..end]) && !named(chars, at, end) {
                 at += 1;
                 continue;
             }

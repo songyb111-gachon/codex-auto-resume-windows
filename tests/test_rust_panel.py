@@ -31,6 +31,7 @@ from rustdiff import panelscript  # noqa: E402
 import test_mcp_sidepanel as sidepanel  # noqa: E402
 import test_mcpui_v063 as v063  # noqa: E402
 import test_mcpui_v064 as v064  # noqa: E402
+from codex_auto_resume import settings as policy  # noqa: E402
 from test_mcpui_v064 import run_page, say, snapshot  # noqa: E402
 
 NODE = shutil.which("node")
@@ -252,6 +253,128 @@ class SaveOnAnOldPageTests(unittest.TestCase):
                         + say("{note: footerNote().textContent, draft: DRAFT, primary: saveButton().className}"))
         self.assertEqual(seen["note"], ENGLISH["panel.not_saved"].format(reason=ENGLISH["error.store_unavailable"]))
         self.assertEqual((seen["draft"], seen["primary"]), ({"notify_result": False}, "primary"))
+
+
+OUT = """
+  var WAITING = [], ask = HOST.callTool;
+  HOST.callTool = function (name, args) {
+    if (name !== 'update_settings' && name !== 'get_status') return ask(name, args);
+    return new Promise(function (resolve, reject) {
+      WAITING.push({name: name, args: args, lost: function () { ask(name, args); reject(new Error('gone')); },
+                    answer: function () { resolve(ask(name, args)); }});
+    });
+  };
+  function redrawn() {
+    var row = byId('%s'); row.checked = false; row.fire('change'); byId('%s-cancel').onclick();
+  }
+  function observing() {
+    return {on: byId('car-observe_only').checked, stored: window.__STORED__.observe_only,
+            save: [!!saveButton().disabled, saveButton().className], note: footerNote().textContent};
+  }
+""" % (ROW, ROW)
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class OneSaveAtATimeTests(unittest.TestCase):
+    def test_a_switch_turned_back_on_while_its_turning_off_is_saved_is_not_lost(self):
+        seen = run_page(ELSEWHERE + OUT + """
+            choose('car-observe_only', false); saveButton().onclick(); await settle(); redrawn();
+            var out = observing(); choose('car-observe_only', true);
+            if (!saveButton().disabled) saveButton().onclick();
+            await settle(); while (WAITING.length) { WAITING.shift().answer(); await settle(); }
+            var first = observing(); if (!saveButton().disabled) saveButton().onclick();
+            await settle(); while (WAITING.length) { WAITING.shift().answer(); await settle(); }"""
+                        + say("{out: out, first: first, last: observing(), draft: DRAFT}"), data=snapshot(observe_only=True))
+        self.assertEqual(seen["out"]["save"][0], True)
+        self.assertEqual(seen["out"]["note"], ENGLISH["panel.saving"])
+        self.assertEqual((seen["first"]["on"], seen["first"]["save"]), (True, [False, "primary"]))
+        self.assertEqual(seen["last"], {"on": True, "stored": True, "save": [False, ""], "note": ENGLISH["panel.saved"]})
+        self.assertEqual(seen["draft"], {})
+
+    def test_the_answer_is_said_on_the_page_drawn_meanwhile(self):
+        for end, note, save in (("answer", ENGLISH["panel.saved"], [False, ""]),
+                                ("lost", ENGLISH["panel.not_saved"].format(reason="gone"), [False, "primary"])):
+            with self.subTest(end):
+                seen = run_page(ELSEWHERE + OUT + "choose('car-notify_result', false); saveButton().onclick();"
+                                " await settle(); redrawn(); WAITING.shift().%s(); await settle();" % end
+                                + say("observing()"), data=snapshot(observe_only=True))
+                self.assertEqual((seen["note"], seen["save"]), (note, save))
+
+    def test_a_switch_put_back_after_a_save_nobody_answered_is_sent(self):
+        """The Save may have been carried out all the same: what the page knew from before proves nothing of it."""
+        seen = run_page(ELSEWHERE + OUT + """
+            choose('car-observe_only', false); saveButton().onclick(); await settle(); WAITING.shift().lost(); await settle();
+            var lost = observing(); choose('car-observe_only', true); var back = observing();
+            saveButton().onclick(); await settle(); WAITING.shift().answer(); await settle();"""
+                        + say("{lost: lost, back: back, last: observing()}"), data=snapshot(observe_only=True))
+        self.assertEqual(seen["lost"]["stored"], False)
+        self.assertEqual(seen["back"]["save"], [False, "primary"])
+        self.assertEqual((seen["last"]["on"], seen["last"]["stored"], seen["last"]["save"]), (True, True, [False, ""]))
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class NothingChosenTests(unittest.TestCase):
+    def test_no_quiet_day_chosen_is_not_every_day_after_the_page_is_drawn_anew(self):
+        seen = run_page(ELSEWHERE + """
+            choose('car-quiet_days', OWN_ITEM);
+            ROOT_NODE.all(function (n) { return n.type === 'checkbox' && /^car-quiet_days-own-/.test(n.id); })
+              .forEach(function (n) { if (n.checked) choose(n.id, false); });
+            var before = [byId('car-quiet_days').value, EDITORS.quiet_days()]; render();
+            var after = [byId('car-quiet_days').value, EDITORS.quiet_days()], open = !byId('car-quiet_days-own-mon').parentNode.parentNode.hidden;
+            saveButton().onclick(); await settle();"""
+                        + say("{before: before, after: after, open: open, sent: calls('update_settings')}"),
+                        data=snapshot(quiet_days="weekdays"))
+        self.assertEqual(seen["before"], ["\x01own", ""])
+        self.assertEqual(seen["after"], ["\x01own", ""])
+        self.assertTrue(seen["open"])
+        # As it was sent before the page was drawn anew: the store refuses it.
+        self.assertEqual(seen["sent"], [{"quiet_days": ""}])
+        with self.assertRaises(Exception):
+            policy.validate(dict(policy.defaults(), quiet_days=""))
+
+    def test_an_emptied_number_stays_empty(self):
+        entries = [entry["name"] for entry in policy.describe()
+                   if (entry.get("custom") or {}).get("kind") == "count" and not entry["custom"].get("prefix")]
+        self.assertTrue(entries)
+        for name in entries:
+            with self.subTest(name):
+                seen = run_page(ELSEWHERE + "choose('car-%s', OWN_ITEM); choose('car-%s-own', ''); render();" % (name, name)
+                                + say("[byId('car-%s').value, EDITORS['%s'](), byId('car-%s-own').value]" % (name, name, name)))
+                self.assertEqual(seen, ["\x01own", "", ""])
+
+
+PREVIEWS = """
+  var ASKED = [], text = 'first', other = HOST.callTool;
+  HOST.callTool = function (name, args) {
+    if (name !== 'preview_recovery_message') return other(name, args);
+    var says = args.category + ': ' + text;
+    return new Promise(function (resolve) {
+      ASKED.push(function () { resolve({structuredContent: {preview: {text: says, source: 'global'}}}); });
+    });
+  };
+  async function all() { await settle(); while (ASKED.length) { ASKED.shift()(); await settle(); } }
+  function pick(reason) { byId('car-preview-reason').value = reason; byId('car-preview-reason').fire('change'); }
+  function shows() { return PREVIEW.nodes.text.textContent; }
+  PREVIEW.last = null; PREVIEW.asking = '';
+"""
+
+
+@unittest.skipUnless(NODE, "needs Node to run the panel's own code")
+class PreviewTests(unittest.TestCase):
+    def test_a_late_answer_does_not_replace_the_one_chosen_again(self):
+        first, second = reasons.RECOVERABLE[:2]
+        seen = run_page(PREVIEWS + "pick('%s'); await all(); var before = shows(); pick('%s'); pick('%s'); await all();"
+                        " var late = shows(); pick('%s'); await all();" % (first, second, first, second)
+                        + say("[before, late, shows(), PREVIEW.nodes.frame.getAttribute('aria-busy')]"))
+        self.assertEqual(seen, [first + ": first", first + ": first", second + ": first", None])
+
+    def test_words_changed_elsewhere_are_asked_for_again(self):
+        first = reasons.RECOVERABLE[0]
+        seen = run_page(PREVIEWS + """pick('%s'); await all(); var before = shows(); text = 'second';
+            render(); await all(); var same = shows();
+            var fresh = JSON.parse(JSON.stringify(DATA)); fresh.settings.custom_message = 'Other words';
+            drawState(fresh); await all();""" % first + say("[before, same, shows()]"))
+        self.assertEqual(seen, [first + ": first", first + ": first", first + ": second"])
 
 
 # --------------------------------------------------------------------------------------------------- the keyboard

@@ -50,6 +50,13 @@ var DRAFT = {};
 // Which folding sections are open, for the same reason.
 var OPEN = {};
 var HOOKS = {};
+// The Save still out: when it was sent, or null. One goes at a time: a second sent before the first is answered would
+// be measured against what stood before the first, and leave out a choice put back to that.
+var SAVING = null;
+// The settings a Save sent and no answer told of. A choice made of one since is sent, whatever the page knew before.
+var UNSURE = {};
+// The save bar drawn now. An answer is said there, whichever page was drawn when it was asked.
+var FOOTER = null;
 // The pending row whose "turn off" is being confirmed, by its exact interruption id.
 var CONFIRM_ROW = '';
 // What each pending row's switch showed when the page was last drawn, by interruption id - the
@@ -60,7 +67,8 @@ var CONFIRM_ROW = '';
 var WAS = {};
 var SHOWN = {};
 var GLIDES = [];
-var PREVIEW = {reason: '', nodes: null, last: null, asking: ''};
+// `turn` counts what was asked: an answer to an earlier turn is not taken.
+var PREVIEW = {reason: '', nodes: null, last: null, asking: '', turn: 0};
 // The settings whose unsaved value changes the Preview.
 var PREVIEW_FIELDS = ['interface_language', 'continuation_language', 'continuation_style',
                       'custom_message_mode'];
@@ -288,13 +296,15 @@ function callTool(name, args) {
 }
 
 function saveSettings(changes) {
+  var turn = typeof SAVING === 'object' ? SAVING : null;
   return callTool('update_settings', changes).then(function (payload) {
     if (!payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
       throw new Error(t('panel.refused', 'refused'));
     }
     // A later pause re-renders the panel. Keep the acknowledged settings so that
     // re-render cannot restore the values from the original open_settings snapshot.
-    DATA.settings = payload.settings;
+    // Not over a newer answer, where this one was no longer waited for.
+    if (typeof SAVING !== 'object' || SAVING === turn) DATA.settings = payload.settings;
     return payload;
   });
 }
@@ -598,10 +608,15 @@ function edited(name) {
   if (PREVIEW_FIELDS.indexOf(name) >= 0) refreshPreview();
 }
 
+// Whether a choice made on this page may differ from what is stored though the page shows no difference.
+function unsure(name) {
+  return has(DRAFT, name) && has(UNSURE, name);
+}
+
 function unsaved(schema) {
   var saved = DATA.settings || {};
   var changes = collectChanges(EDITORS, schema);
-  return Object.keys(changes).some(function (name) { return changes[name] !== saved[name]; });
+  return Object.keys(changes).some(function (name) { return changes[name] !== saved[name] || unsure(name); });
 }
 
 function settingRow(title, help, control, className) {
@@ -1054,10 +1069,13 @@ function choiceField(entry, options, help, onChange) {
   var chosen = value(entry.name);
   // v0.6.11: a value of the person's own, and Custom... last, where the schema offers one (ownvalues.py).
   if (entry.custom) options = ownOptions(entry.custom, options, chosen);
+  // Nothing chosen in Custom... yet is still Custom..., and refused when it is saved: a list with no item picked shows its
+  // first one, which nobody chose.
+  var none = !!entry.custom && chosen === '' && !options.some(function (option) { return option.value === ''; });
   options.forEach(function (option) {
     var node = element('option', null, option.text);
     node.value = option.value;
-    if (option.value === chosen) node.selected = true;
+    if (option.value === (none ? OWN_ITEM : chosen)) node.selected = true;
     input.appendChild(node);
   });
   input.disabled = !HOST || !!entry.managed;
@@ -1269,6 +1287,10 @@ function ownEditor(entry, select, onChange) {
       return unit ? unit.value + digits : (custom.prefix || '') + digits;
     };
     start = function (from) {
+      if (from === '') {
+        number.value = '';
+        return;
+      }
       var amount = ownAmount(custom, from);
       if (amount < 0) amount = custom.min;
       if (!unit) {
@@ -2554,25 +2576,32 @@ function refreshPreview() {
     return;
   }
   var request = previewArguments(PREVIEW.reason, read);
-  var key = JSON.stringify(request);
+  // And the words stored for it, which the Dashboard may have changed since.
+  var stored = DATA.settings || {};
+  var key = JSON.stringify([request, Object.keys(stored).filter(function (name) {
+    return /^custom_message/.test(name);
+  }).sort().map(function (name) { return [name, stored[name]]; })]);
   if (PREVIEW.last && PREVIEW.last.key === key) {
+    PREVIEW.asking = '';
+    PREVIEW.turn += 1;
     showPreview(PREVIEW.last);
     return;
   }
   PREVIEW.nodes.frame.setAttribute('aria-busy', 'true');
   if (PREVIEW.asking === key) return;
   PREVIEW.asking = key;
+  var turn = PREVIEW.turn += 1;
   callTool('preview_recovery_message', request).then(function (payload) {
     var preview = payload.preview;
     if (!preview || typeof preview.text !== 'string') throw new Error(t('panel.refused', 'refused'));
     return {key: key, text: preview.text, source: preview.source || null};
   }).then(function (shown) {
-    if (PREVIEW.asking !== key) return;
+    if (PREVIEW.turn !== turn) return;
     PREVIEW.asking = '';
     PREVIEW.last = shown;
     showPreview(shown);
   }, function () {
-    if (PREVIEW.asking !== key) return;
+    if (PREVIEW.turn !== turn) return;
     PREVIEW.asking = '';
     showPreview(null);
   });
@@ -2647,7 +2676,12 @@ function renderFooter(schema) {
   HOOKS.dirty = function () { save.className = unsaved(schema) ? 'primary' : ''; };
   HOOKS.dirty();
   HOOKS.save = save;
+  if (SAVING) {
+    save.disabled = true;
+    message.textContent = t('panel.saving', 'Saving...');
+  }
   var footer = {node: bar, save: save, message: message, beside: beside};
+  FOOTER = footer;
   if (beside) beside.onclick = function () { openBeside(footer); };
   return footer;
 }
@@ -2785,6 +2819,7 @@ function render() {
   GLIDES = [];
   HERO = null;
   BESIDE = null;
+  FOOTER = null;
   if (!DATA) {
     root.appendChild(element('p', 'note',
       t('panel.unavailable', 'Settings are not available in this view.')));
@@ -2849,11 +2884,16 @@ function render() {
     // Only what this panel may write, whatever else a control happens to hold.
     var changes = collectChanges(EDITORS, schema);
     // Nor anything this page merely shows: it may have changed elsewhere since the page was drawn.
-    unedited(changes, before, DRAFT).forEach(function (name) { delete changes[name]; });
+    unedited(changes, before, DRAFT).forEach(function (name) { if (!unsure(name)) delete changes[name]; });
     var keep = keyboardAt();
+    var turn = SAVING = {at: Date.now()};
     save.disabled = true;
     footer.message.textContent = t('panel.saving', 'Saving...');
+    Object.keys(changes).forEach(function (name) { UNSURE[name] = true; });
     (Object.keys(changes).length ? saveSettings(changes) : readSettings()).then(function (payload) {
+      if (SAVING !== turn) return;
+      SAVING = null;
+      Object.keys(changes).forEach(function (name) { delete UNSURE[name]; });
       var behind = settleDraft(changes, before, payload.settings);
       var switched = before.interface_language !== undefined
                      && payload.settings.interface_language !== before.interface_language;
@@ -2867,17 +2907,20 @@ function render() {
       }
       // Only a language this page has no words for still waits for the next time it opens.
       var waits = switched && !localeFor(payload.settings.interface_language, DATA.system_language, CATALOGS);
-      footer.message.textContent = waits
+      FOOTER.message.textContent = waits
         ? t('settings.language_changed', 'Language changed. Anything already open changes the next time it opens.')
         : t('panel.saved', 'Saved.');
-      save.disabled = false;
+      FOOTER.save.disabled = false;
       regain(keep);
       if (HOOKS.dirty) HOOKS.dirty();
     }, function (error) {
-      footer.message.textContent = fill('panel.not_saved', 'Not saved: {reason}',
+      if (SAVING !== turn) return;
+      SAVING = null;
+      FOOTER.message.textContent = fill('panel.not_saved', 'Not saved: {reason}',
         {reason: refusal(error)});
-      save.disabled = false;
+      FOOTER.save.disabled = false;
       regain(keep);
+      if (HOOKS.dirty) HOOKS.dirty();
     });
   };
 
@@ -3110,6 +3153,9 @@ function hostChanged(event) {
 // theme and language applied first, since it is what is true now, and the page drawn from it.
 function drawState(state) {
   DATA = state;
+  // What is stored is known again.
+  SAVING = null;
+  UNSURE = {};
   READ_AT = readAt(DATA, Date.now() / 1000);
   adopt(DATA.settings);
   render();
