@@ -115,21 +115,22 @@ impl Bar {
     }
     fn next(&mut self, now: f64, out: &mut Vec<Effect>) {
         // Reads are idempotent. A lost reply must not hold the other reads behind it.
-        if now >= self.deadline
+        if due(now, self.deadline, READ_TIMEOUT)
             && let Some(cmd) = self.reading.take()
         {
             self.queue(cmd);
         }
         let owed = self.shared.borrow().owed.clone();
-        for &(cmd, _) in owed.iter().filter(|(_, until)| now >= *until) {
+        for &(cmd, _) in owed.iter().filter(|(_, until)| due(now, *until, ASK_AGAIN)) {
             self.shared.borrow_mut().owe(cmd, None);
             self.queue(cmd);
         }
         if self.reading.is_none()
-            && let Some(at) = self
-                .reads
-                .iter()
-                .position(|cmd| !owed.iter().any(|(key, until)| key == cmd && now < *until))
+            && let Some(at) = self.reads.iter().position(|cmd| {
+                !owed
+                    .iter()
+                    .any(|(key, until)| key == cmd && !due(now, *until, ASK_AGAIN))
+            })
             && let Some(cmd) = self.reads.remove(at)
         {
             let args = if cmd == "advanced-words" {
