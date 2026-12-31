@@ -413,7 +413,7 @@ fn f2_not_taken_is_taken_back_and_released_once_nothing_ran() {
             .contains(&(released.to_owned(), Value::from("not_delivered_on_open")))
     );
     assert_eq!(core.world.deleted.get(), 1);
-    // A second interruption tries again: P23 holds no memory of its own (Q1), core asks it every pass.
+    // A second interruption tries again: P23 holds no memory of its own, core asks it every pass.
     core.world.rows.borrow_mut().clear();
     core.moves.clear();
     core.logs.clear();
@@ -472,7 +472,7 @@ fn f7a_deleted_but_history_stale_ends_unknown() {
 
 #[test]
 fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
-    // REVIEW-gf GFR-1 (seat GF2): the settle window counts from the first delete, so a P23 take-back whose item came
+    // The settle window counts from the first delete, so a P23 take-back whose item came
     // back is never released - deleted again, unknown, never sent again.
     let (plug, _) = stub(true);
     let mut core = Core::new(plug);
@@ -499,7 +499,7 @@ fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
 
 use receipts::withdrawn;
 
-/// DECISIONS.md "GFR-1's rule goes core-wide (maintainer, 2026-12-02 ~04:10)": every family of withdrawal - the releasable ones
+/// Every family of withdrawal - the releasable ones
 /// (a Pause, Observe only, a window ended, queue_for_open's / other_sessions' not_delivered_on_open, the Goal try's
 /// channel_not_taken) and the settled ones (cancel, superseded, expired) - whose item comes back is deleted again and
 /// ends `submission_unknown` / `withdraw_unconfirmed`, never released, never sent again (v0.6.26 kept the window from
