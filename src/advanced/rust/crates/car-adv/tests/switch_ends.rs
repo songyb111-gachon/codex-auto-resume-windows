@@ -82,7 +82,7 @@ impl Host for Seal {
 struct Quiet {
     tokens: Counter,
     system: car_codex::system::Platform,
-    inventory: Box<dyn Fn() -> Option<Vec<Value>>>,
+    inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
 }
 impl Quiet {
     /// The first `others` looks at the processes find a Codex of somebody else.

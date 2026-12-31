@@ -100,7 +100,7 @@ fn exercise(root: &Path) {
             .begin(&from, &from, &from, &none, &none, &none, &none)
             .unwrap();
     };
-    let mut kept_out = || {
+    let kept_out = || {
         let mut told = Vec::new();
         hands.list(&owner, &going, &mut |whole, seen| {
             told.push((whole, seen.len()))
