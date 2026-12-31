@@ -1,6 +1,7 @@
 //! A save interrupted while placing pictures is not a hold that Go on can release.
 use super::{Result, prompts::When, sql};
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use rusqlite::Connection;
 
 /// Only placement holds have no reason. The older writer left no placing option,
@@ -102,11 +103,7 @@ impl When {
                 std::slice::from_ref(id),
             )?;
             if !images.is_empty() || sql::truthy(&self.held) {
-                let ids = images
-                    .iter()
-                    .map(super::py::py_str)
-                    .collect::<Vec<_>>()
-                    .join(",");
+                let ids = images.iter().map(scalar_text).collect::<Vec<_>>().join(",");
                 sql::exec(
                     db,
                     "INSERT INTO options(capability,choice,value) VALUES ('prompt_queue','pictures:'||?||':'||?,?)",
@@ -152,7 +149,7 @@ pub(super) fn placed(db: &Connection, id: &Value, folder: &std::path::Path) -> R
         db,
         "SELECT 1 FROM options WHERE capability='prompt_queue' AND choice='placing:'||?",
         std::slice::from_ref(id),
-    )? || pictures_missing(db, "main", folder, &super::py::py_str(id), None, false)?
+    )? || pictures_missing(db, "main", folder, &scalar_text(id), None, false)?
     {
         return Ok(false);
     }
@@ -441,7 +438,7 @@ impl When {
                 return Err(super::Error::stale());
             }
         }
-        let prompt = super::py::py_str(id);
+        let prompt = scalar_text(id);
         if let Some(Value::Array(images)) = old.get("images") {
             let ids = crate::images::of(folder, &prompt);
             if images.len()!=ids.len() || images.iter().zip(ids).any(|(im,(id,_))|
@@ -532,7 +529,7 @@ pub(super) fn digest(path: &str) -> String {
 
 // A home is its path. Replacing the directory at that path does not change the home.
 pub(crate) fn note(id: &Value, path: &str) -> String {
-    format!("home:{}:{}", super::py::py_str(id), digest(path))
+    format!("home:{}:{}", scalar_text(id), digest(path))
 }
 
 impl super::AdvancedState {

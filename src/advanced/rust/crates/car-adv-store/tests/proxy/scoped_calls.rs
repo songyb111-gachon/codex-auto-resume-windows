@@ -68,7 +68,7 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
         | "resets.retry_credit_spend"
         | "resets.drop_credit_spend"
         | "resets.carry_message" => {
-            handle.resets_writing()?;
+            handle.writing()?;
             call(state, &name["resets.".len()..], c)?
         }
         "resets.carried_message" => boolean(
@@ -86,7 +86,7 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             maybe(state.last_continuation(&c.need(Some(0), "thread_id")?, mine)?)
         }
         "continuations.add" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             boolean(state.add_continuation(
                 &c.need(Some(0), "key")?,
                 mine,
@@ -99,7 +99,7 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             )?)
         }
         "continuations.hold" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             boolean(state.add_held_continuation(
                 &c.need(Some(0), "key")?,
                 mine,
@@ -111,7 +111,7 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             )?)
         }
         "continuations.note" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             boolean(state.note_continuation(
                 &c.need(Some(0), "key")?,
                 mine,
@@ -124,7 +124,7 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             )?)
         }
         "continuations.end" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             int(state.end_continuations(
                 &c.need(Some(0), "reason")?,
                 mine,
@@ -133,20 +133,20 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             )?)
         }
         "continuations.unword" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             boolean(state.hold_continuation(&c.need(Some(0), "answer_id")?, mine)?)
         }
         "continuations.doubt" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             boolean(state.doubt_continuation(&c.need(Some(0), "answer_id")?, mine, &n)?)
         }
         "continuations.kept" => state.keep_going(&c.opt(Some(0), "thread_id"))?,
         "continuations.kept_used" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             call(state, "keep_going_used", c)?
         }
         "continuations.stop_kept" => {
-            handle.continuations_writing()?;
+            handle.writing()?;
             int(state.stop_keep_going(
                 &c.need(Some(0), "reason")?,
                 &c.opt(None, "thread_id"),
@@ -163,12 +163,12 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
             &c.need(Some(3), "due_at")?,
         )?),
         "prompts.change" => {
-            handle.prompts_writing()?;
+            handle.writing()?;
             call(state, "change_prompt", c)?
         }
         "prompts.drop" => boolean(handle.prompts_drop(&c.need(Some(0), "key")?)?),
         "prompts.end" => {
-            handle.prompts_writing()?;
+            handle.writing()?;
             int(state.end_prompts(&c.need(Some(0), "reason")?, &c.opt(None, "thread_id"), &n)?)
         }
         // meter
@@ -230,18 +230,18 @@ pub fn scoped_call(scoped: &Scoped<'_>, name: &str, c: Call<'_>) -> Result<Value
         // opens
         "opens.opens" => call(state, "opens", c)?,
         "opens.add_open" => {
-            handle.table_writing()?;
+            handle.writing()?;
             call(state, "add_open", c)?
         }
         "opens.settle_open" => {
-            handle.table_writing()?;
+            handle.writing()?;
             call(state, "settle_open", c)?
         }
         // steers
         "steers.steers" => call(state, "steers", c)?,
         "steers.waiting" => rows(state.waiting_steers()?),
         "steers.claim" => {
-            handle.table_writing()?;
+            handle.writing()?;
             call(state, "claim_steer", c)?
         }
         "steers.settle" => boolean(handle.steers_settle(

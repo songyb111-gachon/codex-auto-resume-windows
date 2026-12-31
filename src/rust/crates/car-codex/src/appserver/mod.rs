@@ -13,9 +13,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use car_machine::chars::{decimal_value, is_space};
 use car_machine::compat::{LoadsError, loads, raw_decode};
 use car_machine::json::{Int, Map, Options, Str, Value, to_string};
-use car_machine::pytext::{decimal_value, is_space};
 use car_machine::pyval;
 
 use crate::errors::{Error, Result};

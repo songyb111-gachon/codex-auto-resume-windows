@@ -10,7 +10,9 @@ pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     }
     let store = saved(runtime.paths());
     let home = home_of(runtime);
-    let now = now.unwrap_or_else(wall).trunc() as i64;
+    let now = now
+        .unwrap_or_else(crate::state::session::wall_clock)
+        .trunc() as i64;
     {
         let mut held = hold();
         if held
@@ -70,7 +72,13 @@ pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
                     (world.accounts_read_one)(&paths, store, profile_id, now)
                 };
                 let ended = car_machine::caught::catch(|| {
-                    read_all(&store, &reading_home, &run, &read_real, &wall)
+                    read_all(
+                        &store,
+                        &reading_home,
+                        &run,
+                        &read_real,
+                        &crate::state::session::wall_clock,
+                    )
                 });
                 Some(
                     ended

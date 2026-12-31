@@ -245,7 +245,7 @@ fn ea_look(args: &[Value]) -> Out {
     };
     if let Value::Array(steps) = arg(args, 4) {
         for step in steps {
-            let at = car_machine::pytext::to_float(step).unwrap_or(0.0);
+            let at = car_machine::scalar::number_of(step).unwrap_or(0.0);
             set_now(at);
             if let Err(fault) = code.look(&scoped, &view, at) {
                 log(vec![text("raised"), crate::class_of(&fault)]);
@@ -500,11 +500,11 @@ fn ec_look(args: &[Value]) -> Out {
             let (kind, at) = match step {
                 Value::Array(parts) => (
                     car_machine::pytext::py_str(arg(parts, 0)),
-                    car_machine::pytext::to_float(arg(parts, 1)).unwrap_or(0.0),
+                    car_machine::scalar::number_of(arg(parts, 1)).unwrap_or(0.0),
                 ),
                 other => (
                     "look".to_owned(),
-                    car_machine::pytext::to_float(other).unwrap_or(0.0),
+                    car_machine::scalar::number_of(other).unwrap_or(0.0),
                 ),
             };
             set_now(at);

@@ -15,8 +15,7 @@ use std::time::Duration;
 
 const ALL: Name = "setting.custom_message";
 const ONE: Name = "custom.per_reason";
-type Scene = super::super::super::Scene;
-type Surface<'a> = super::super::super::Surface<'a>;
+use super::super::super::{Scene, Surface};
 
 /// Settings with a text of its own for each reason, high enough that nothing is scrolled away.
 fn written(surface: &mut Surface<'_>, s: &mut Scene, d: &mut Data) {

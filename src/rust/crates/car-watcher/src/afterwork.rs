@@ -143,7 +143,7 @@ fn key(armed: &Value, name: &str) -> Res<Value> {
 }
 
 fn number(value: &Value) -> Res<f64> {
-    car_machine::pytext::to_float(value).map_err(|class| Fault::named(class, ""))
+    car_machine::scalar::number_of(value).map_err(|kind| Fault::named(kind.class(), ""))
 }
 
 fn map<const N: usize>(pairs: [(&str, Value); N]) -> Map {

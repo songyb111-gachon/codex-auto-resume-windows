@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use car_config::winpath;
-use car_machine::pytext::decimal_value;
+use car_machine::chars::decimal_value;
 use car_policy::settings::os::Os;
 
 use crate::errors::{Error, Result};

@@ -79,7 +79,7 @@ pub const LOG_PREFIX: &str = "weekly update check: ";
 pub fn last(printed: &str, name: &str) -> Option<String> {
     let mut found = None;
     for line in printed.replace('\r', "").split('\n') {
-        let line = car_machine::pytext::strip(line);
+        let line = car_machine::chars::strip(line);
         if let Some(rest) = line.strip_prefix(name) {
             found = Some(rest.to_owned());
         }

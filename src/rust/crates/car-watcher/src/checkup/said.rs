@@ -1,9 +1,10 @@
 //! The check's result in words. What it holds is read once, cell by cell, into what each line needs; a cell of a kind
 //! nobody writes says what it always said.
 
-use super::{HOURS, NEWEST, ago, get, number, percent_g, reason, t, text, truthy, within};
+use super::{HOURS, NEWEST, ago, get, number, percent_g, reason, t, text, within};
 use car_machine::json::Value;
 use car_machine::pytext::py_str;
+use car_machine::pyval::truthy;
 
 /// A cell that says something, in its own words.
 fn told(value: &Value) -> Option<String> {

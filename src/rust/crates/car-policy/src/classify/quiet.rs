@@ -12,7 +12,7 @@ use car_machine::scalar;
 
 use super::clock::LocalClock;
 use super::value::{dict_or_empty, get};
-pub use super::vocab_gen::quiet::{DAYS as DAY_CHOICES, MORNING, OFF, PRESETS, STARTS, TIMES};
+pub use super::vocab_gen::quiet::{DAYS, MORNING, OFF, PRESETS, STARTS, TIMES};
 use crate::settings::ownvalues::{Measured, Own, OwnKind, amount};
 
 pub const DEFAULT_START: &str = OFF;

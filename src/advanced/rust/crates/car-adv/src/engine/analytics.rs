@@ -442,11 +442,6 @@ impl Code for UsageAnalytics {
     }
 }
 
-/// A state error as the reference raises it (for the probe).
-pub fn class_of(error: &crate::state::Error) -> Raised {
-    raised(error)
-}
-
 /// `make(paths)`.
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(made(paths)))

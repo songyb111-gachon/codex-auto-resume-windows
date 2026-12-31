@@ -10,7 +10,7 @@ use car_machine::pyval::{self, Py};
 pub use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 
 use super::text;
-use super::value::{Row, dict_get, get, in_set, object, truthy};
+use super::value::{Row, get, in_set, object, truthy};
 pub use super::vocab_gen::failures::{
     ADMISSIBLE, CATEGORIES, CONTEXT_FULL, DECISION_FRAGMENTS, RESERVED, TERMINAL, TRANSIENT,
     UNKNOWN, USAGE_LIMIT,
@@ -392,7 +392,7 @@ pub fn unknown_code(entry: &Value) -> Py<Value> {
     let Value::Object(facts) = facts else {
         return Ok(Value::Null);
     };
-    if !pyval::is(dict_get(entry, "category")?, UNKNOWN)
+    if !pyval::is(pyval::get(entry, "category")?, UNKNOWN)
         || !pyval::is(get(facts, "form"), FailureForm::Tagged.as_str())
     {
         return Ok(Value::Null);
@@ -411,8 +411,8 @@ fn status_between(status: &Value, low: i64, high: i64) -> Py<bool> {
 
 /// `_plain_code(facts)`: a code of Codex's this product does not know, naming no decision, and no 4xx beside it.
 fn plain_code(facts: &Value, status: &Value) -> Py<bool> {
-    let code = dict_get(facts, "code")?;
-    if !pyval::is(dict_get(facts, "form")?, FailureForm::Tagged.as_str()) {
+    let code = pyval::get(facts, "code")?;
+    if !pyval::is(pyval::get(facts, "form")?, FailureForm::Tagged.as_str()) {
         return Ok(false);
     }
     let Value::Str(code_text) = code else {
@@ -433,9 +433,9 @@ fn paced(answer: &Value) -> Py<Option<&'static str>> {
 /// `admits(facts, answer)`: whether core would carry out `answer` for the failure `facts` describe (a category and
 /// its `shape`), whatever a plug says.
 pub fn admits(facts: &Value, answer: &Value) -> Py<bool> {
-    let category = dict_get(facts, "category")?;
-    let code = dict_get(facts, "code")?;
-    let status = dict_get(facts, "status")?;
+    let category = pyval::get(facts, "category")?;
+    let code = pyval::get(facts, "code")?;
+    let status = pyval::get(facts, "status")?;
     if pyval::is(answer, Alternative::Capacity.as_str()) {
         return Ok(pyval::is(category, "server_5xx") && pyval::is(code, "serverOverloaded"));
     }

@@ -281,7 +281,7 @@ fn why_held(world: &mut dyn LauncherWorld, home: &Path) -> Option<String> {
     let word = held.as_str()?;
     // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic.
     let letters: String = word.chars().filter(|c| *c != '_').collect();
-    car_machine::pytext::is_alpha(&letters).then(|| word.to_owned())
+    car_machine::chars::is_alpha(&letters).then(|| word.to_owned())
 }
 
 /// `_start_answer(here, home)`: (the answer, why no supervisor was named where one was asked for).

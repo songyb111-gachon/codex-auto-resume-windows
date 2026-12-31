@@ -42,7 +42,7 @@ fn current_writer(source: &Reader, thread: &Value) -> Option<Writer> {
     }
     let lock = std::path::Path::new(&local.home)
         .join("thread-writer-locks")
-        .join(format!("{}.lock", crate::state::py::py_str(thread)));
+        .join(format!("{}.lock", car_machine::scalar::scalar_text(thread)));
     let system = Platform::new();
     let users = system
         .resource_users(&[lock.to_string_lossy().into_owned()])
@@ -91,7 +91,7 @@ pub(super) fn add(
                 return;
             };
             if let Some(kind) = kind {
-                found.insert(Str::new(&crate::state::py::py_str(&id)), text(kind));
+                found.insert(Str::new(&car_machine::scalar::scalar_text(&id)), text(kind));
             }
             kind
         } else {

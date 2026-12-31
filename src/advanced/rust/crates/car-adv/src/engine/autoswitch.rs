@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval;
+use car_machine::{pyval, scalar};
 use car_policy::plug::{
     Answer, Errand, Guards, HookFailed, ScheduleDecision, ScheduleQuestion, View,
 };
@@ -531,7 +531,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 }
             })
             .unwrap_or(Value::Null);
-        let at = car_machine::pytext::to_float(&first).unwrap_or(0.0).trunc() as i64;
+        let at = scalar::number_of(&first).unwrap_or(0.0).trunc() as i64;
         let mut notice = Map::new();
         notice.insert(Str::new("key"), text(&format!("autoswitch:{at}")));
         inner.notice = Some(Value::Object(notice));

@@ -309,7 +309,7 @@ impl AdvancedState {
             if !matches!(sql::get(&row, "finished_at"), Value::Null) {
                 return Ok(None);
             }
-            let movement = py::py_str(movement);
+            let movement = car_machine::scalar::scalar_text(movement);
             if self.of_another(connection, record_id, &movement)? {
                 return Ok(None);
             }

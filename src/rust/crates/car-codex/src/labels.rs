@@ -4,8 +4,8 @@
 //! reaches a log. `str.isprintable` is Python's own Unicode answer, a table made from the reference interpreter
 //! (`tests/rustdiff/gen_codex.py`).
 
+use car_machine::chars;
 use car_machine::json::{Str, Value};
-use car_machine::pytext;
 
 use crate::printable_gen::PRINTABLE;
 
@@ -44,7 +44,7 @@ pub fn label_of(text: &Str) -> Option<String> {
         .filter(|point| is_printable(*point))
         .filter_map(char::from_u32)
         .collect();
-    let cleaned = pytext::strip(&kept);
+    let cleaned = chars::strip(&kept);
     if cleaned.is_empty()
         || text
             .code_points()
@@ -55,7 +55,7 @@ pub fn label_of(text: &Str) -> Option<String> {
     let characters: Vec<char> = cleaned.chars().collect();
     if characters.len() > MAX_LABEL_CHARS {
         let cut: String = characters[..MAX_LABEL_CHARS - 1].iter().collect();
-        let trimmed = cut.trim_end_matches(pytext::is_space);
+        let trimmed = cut.trim_end_matches(chars::is_space);
         return Some(format!("{trimmed}\u{2026}"));
     }
     Some(cleaned.to_owned())

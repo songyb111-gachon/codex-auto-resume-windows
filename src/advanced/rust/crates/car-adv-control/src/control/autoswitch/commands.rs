@@ -199,7 +199,7 @@ pub fn switch(runtime: &dyn Context, argument: &Value) -> Result<Value> {
     let kept_mask = mask.clone();
     let kept_id = profile_id.clone();
     let job = Box::new(move || {
-        let at = wall().trunc() as i64;
+        let at = crate::state::session::wall_clock().trunc() as i64;
         // `try: outcome, _closed = code.put_in(...) except Exception: outcome = "failed"`.
         let outcome = car_machine::caught::catch(|| {
             (world.accounts_put_in)(&paths, &codex, &profile_text, at)

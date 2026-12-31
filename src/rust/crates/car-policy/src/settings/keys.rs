@@ -237,7 +237,7 @@ schema! {
     Object custom_message_by_thread(C::ByThread),
     Text quiet_hours_start(quiet::DEFAULT_START, C::Own(quiet::STARTS, &quiet::OWN_CLOCK)),
     Text quiet_hours_end(quiet::DEFAULT_END, C::Own(quiet::TIMES, &quiet::OWN_CLOCK)),
-    Text quiet_hours_days(quiet::DEFAULT_DAYS, C::Own(quiet::DAY_CHOICES, &quiet::OWN_DAYS)),
+    Text quiet_hours_days(quiet::DEFAULT_DAYS, C::Own(quiet::DAYS, &quiet::OWN_DAYS)),
     Choice default_tier(Tier::Automatic),
     Integer objection_minutes(5, 1, 60),
     Switch observe_only(false),

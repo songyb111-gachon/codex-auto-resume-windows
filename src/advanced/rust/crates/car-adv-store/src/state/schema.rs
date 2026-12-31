@@ -132,7 +132,7 @@ pub fn widen_words(connection: &Connection) -> Result<()> {
         let columns: Vec<String> =
             sql::tuples(connection, &format!("PRAGMA table_info({table})"), &[])?
                 .into_iter()
-                .map(|row| py::py_str(row.get(1).unwrap_or(&Value::Null)))
+                .map(|row| car_machine::scalar::scalar_text(row.get(1).unwrap_or(&Value::Null)))
                 .collect();
         let columns = columns.join(", ");
         let counter = sql::first(
@@ -184,10 +184,10 @@ pub fn widen_words(connection: &Connection) -> Result<()> {
 /// matching its other case - with the three Unicode letters `re.I` also takes (U+0130 and U+0131 for `i`, U+212A
 /// for `k`, U+017F for `s`).
 pub mod pattern {
-    use car_machine::pytext;
+    use car_machine::chars;
 
     fn space(point: char) -> bool {
-        pytext::is_space(point)
+        chars::is_space(point)
     }
 
     /// `letter` (an ASCII letter of a pattern) matched by `found` under `re.I`.
@@ -296,7 +296,7 @@ pub mod pattern {
             };
             let digits: Vec<u32> = points[end..]
                 .iter()
-                .map_while(|point| pytext::decimal_value(*point))
+                .map_while(|point| chars::decimal_value(*point))
                 .collect();
             if digits.is_empty() {
                 continue;

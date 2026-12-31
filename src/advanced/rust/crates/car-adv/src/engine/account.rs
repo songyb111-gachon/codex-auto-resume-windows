@@ -324,7 +324,7 @@ fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
             ("base".to_owned(), Value::Null),
             ("adopted_at".to_owned(), Value::Null),
         ];
-        if scoped.handle().resets_writing().is_err() {
+        if scoped.handle().writing().is_err() {
             continue;
         }
         if let Ok(true) = scoped.state.change_rule(

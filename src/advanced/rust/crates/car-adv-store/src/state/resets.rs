@@ -2,7 +2,7 @@
 //! their spends. A message's own record is a row of `records`, which the one claim counts with core's rows; its words
 //! are here, held only while it is still to be sent.
 
-use car_machine::json::Value;
+use car_machine::{json::Value, scalar::scalar_text};
 use rusqlite::Connection;
 
 use super::attempts::Back;
@@ -440,10 +440,10 @@ impl AdvancedState {
             set(&mut values, "words", Value::Null);
         }
         let expected: Vec<Value> = match expect {
-            Value::Str(_) => vec![string(&py::py_str(expect))],
+            Value::Str(_) => vec![string(&scalar_text(expect))],
             other if sql::truthy(other) => super::arming::iterate(other)?
                 .iter()
-                .map(|each| string(&py::py_str(each)))
+                .map(|each| string(&scalar_text(each)))
                 .collect(),
             _ => pending_words(),
         };
@@ -628,7 +628,7 @@ impl AdvancedState {
         queue_id: &Value,
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
-        let movement = py::py_str(movement);
+        let movement = scalar_text(movement);
         let now = self.now(at)?;
         self.transaction(false, |connection| {
             let Some(connection) = connection else {

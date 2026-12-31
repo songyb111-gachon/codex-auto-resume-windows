@@ -263,7 +263,7 @@ fn restart_of(script: &Value) -> impl FnMut(Between) -> Result<Option<(Value, Va
 fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Null => None,
-        other => car_machine::pytext::to_float(other).ok(),
+        other => car_machine::scalar::number_of(other).ok(),
     }
 }
 

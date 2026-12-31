@@ -7,8 +7,8 @@ use super::{
     Context, Found, M2B_PROMPT, MeasureSession, Res, SAMPLE_ORDINARY_CLIENT_ID, await_taken,
     blocked, get, object, observed, text,
 };
+use car_machine::chars::strip;
 use car_machine::json::Value;
-use car_machine::pytext::strip;
 use car_machine::pyval::truthy;
 
 pub const WS_URL: &str = "CODEX_APP_SERVER_WS_URL";

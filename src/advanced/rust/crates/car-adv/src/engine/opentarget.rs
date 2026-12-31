@@ -350,7 +350,7 @@ impl Look {
         if handle.turned_off().map_err(|_| ())? {
             return Ok(());
         }
-        handle.table_writing().map_err(|_| ())?;
+        handle.writing().map_err(|_| ())?;
         let opened = scoped
             .state
             .add_open(&thread, &word(&record), &Value::Float(now))
@@ -363,7 +363,7 @@ impl Look {
         };
         guards(&mut body).map_err(|_| ())?;
         if !handed {
-            handle.table_writing().map_err(|_| ())?;
+            handle.writing().map_err(|_| ())?;
             scoped
                 .state
                 .settle_open(&Value::from(opened), &word(OpenOutcome::Refused.as_str()))
@@ -399,7 +399,7 @@ fn settle(scoped: &Scoped<'_>, memory: &mut Memory, found: &[Candidate]) {
             continue;
         };
         memory.pending.remove(&open);
-        let settled = scoped.handle().table_writing().and_then(|()| {
+        let settled = scoped.handle().writing().and_then(|()| {
             scoped
                 .state
                 .settle_open(&Value::from(open), &word(outcome.as_str()))

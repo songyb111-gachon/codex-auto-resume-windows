@@ -170,9 +170,3 @@ pub fn parse(text: &Value) -> (Option<&'static str>, Option<String>) {
     }
     (None, None)
 }
-
-/// `readable(reply)`: the updates of a getUpdates reply, or None for a reply that cannot be read as one. `Err` is the
-/// RecursionError of a reply nested too deep.
-pub fn readable(reply: &[u8]) -> Result<Option<Vec<Map>>, ()> {
-    channels::readable(reply)
-}

@@ -13,6 +13,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Str, Value};
+use car_machine::scalar::scalar_text;
 
 use super::context::Context;
 use super::kit::{field, int, object, text};
@@ -183,11 +184,11 @@ pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     } else {
         OK
     });
-    let mine = casefold(&crate::state::py::py_str(&alias));
+    let mine = casefold(&scalar_text(&alias));
     let peers: Vec<Value> = match &field(&seen, "peers") {
         Value::Array(items) => items
             .iter()
-            .filter(|each| casefold(&crate::state::py::py_str(&field(each, "alias"))) != mine)
+            .filter(|each| casefold(&scalar_text(&field(each, "alias"))) != mine)
             .map(|each| peers::shown(each, now))
             .collect(),
         _ => Vec::new(),
@@ -256,10 +257,7 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
         && car_machine::pyval::eq(&was_folder, folder)
         && alias_valid(&was_alias)
     {
-        let (folder, old) = (
-            crate::state::py::py_str(folder),
-            crate::state::py::py_str(&was_alias),
-        );
+        let (folder, old) = (scalar_text(folder), scalar_text(&was_alias));
         let files = runtime.fleet();
         let _ = bounded(move || files.remove_old_name(&folder, &old, &proof), None);
     }

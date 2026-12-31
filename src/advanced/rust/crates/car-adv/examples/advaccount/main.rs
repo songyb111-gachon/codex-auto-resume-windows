@@ -42,7 +42,7 @@ pub fn folder(value: &Value) -> PathBuf {
 }
 
 fn number(value: &Value) -> f64 {
-    car_machine::pytext::to_float(value).unwrap_or(0.0)
+    car_machine::scalar::number_of(value).unwrap_or(0.0)
 }
 
 // ------------------------------------------------------------------------------------------------ account

@@ -17,7 +17,7 @@ use car_machine::compat::{LoadsError, loads};
 use car_machine::domain::ids;
 use car_machine::json::{Map, Value};
 
-use super::turns::{Failure, Read, SharedOs, connect, is_alpha, thread_id_text, unavailable};
+use super::turns::{Failure, Read, SharedOs, connect, thread_id_text, unavailable};
 
 pub const THREAD_COLUMNS: &[&str] = &[
     "id",
@@ -38,7 +38,7 @@ pub fn word(value: Option<&Value>) -> String {
     if let Some(Value::Str(text)) = value
         && let Some(text) = text.as_str()
         && (1..=WORD_MAX).contains(&text.chars().count())
-        && is_alpha(&text.replace('_', ""))
+        && car_machine::chars::is_alpha(&text.replace('_', ""))
     {
         return text.to_owned();
     }

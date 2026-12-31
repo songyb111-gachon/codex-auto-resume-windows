@@ -205,7 +205,7 @@ fn shape_ok(
         let id = field(task, "thread_id");
         if !ids::is_uuid(&id)
             || !ids::is_uuid(&field(task, "turn_id"))
-            || !distinct.insert(crate::state::py::py_str(&id))
+            || !distinct.insert(car_machine::scalar::scalar_text(&id))
         {
             return false;
         }

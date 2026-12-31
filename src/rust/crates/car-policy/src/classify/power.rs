@@ -6,7 +6,7 @@ use car_machine::json::{Str, Value};
 use car_machine::pyval::{self, Py};
 use car_machine::scalar;
 
-use super::value::{dict_get, dict_or_empty, get, in_tuple, text, truthy};
+use super::value::{dict_or_empty, get, in_tuple, text, truthy};
 pub use super::vocab_gen::power::{HOLD, OFFLINE};
 use crate::settings::ownvalues::{Own, OwnKind, WEEK, amount};
 
@@ -116,7 +116,8 @@ pub fn waiting(rows: &Value) -> Py<i64> {
     };
     let mut count = 0;
     for row in rows {
-        if !matches!(eligible_at(row)?, Value::Null) && !truthy(dict_get(row, "cancel_requested")?)
+        if !matches!(eligible_at(row)?, Value::Null)
+            && !truthy(pyval::get(row, "cancel_requested")?)
         {
             count += 1;
         }

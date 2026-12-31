@@ -379,14 +379,14 @@ impl Resets {
     pub fn save_windows(&self, rows: Vec<Row>) -> Result<(), Failed> {
         let rows = Value::Array(rows.into_iter().map(Value::Object).collect());
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.save_windows(&rows)
         })
     }
 
     pub fn set_reading(&self, values: &[(String, Value)]) -> Result<(), Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.set_reading(values)
         })
     }
@@ -402,7 +402,7 @@ impl Resets {
             .map(|(name, value)| ((*name).to_owned(), value.clone()))
             .collect();
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.change_rule(rule_id, expect, &changes)
         })
     }
@@ -427,7 +427,7 @@ impl Resets {
     ) -> Result<Option<i64>, Failed> {
         let key = Value::from(key);
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped
                 .state
                 .add_credit_spend(rule_id, bucket, minutes, occasion, &key, &Null)
@@ -437,28 +437,28 @@ impl Resets {
     pub fn finish_credit_spend(&self, spend_id: &Value, outcome: &str) -> Result<bool, Failed> {
         let outcome = Value::from(outcome);
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.finish_credit_spend(spend_id, &outcome, &Null)
         })
     }
 
     pub fn retry_credit_spend(&self, spend_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.retry_credit_spend(spend_id)
         })
     }
 
     pub fn drop_credit_spend(&self, spend_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.drop_credit_spend(spend_id)
         })
     }
 
     pub fn carry_message(&self, rule_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.carry_message(rule_id, &Null)
         })
     }

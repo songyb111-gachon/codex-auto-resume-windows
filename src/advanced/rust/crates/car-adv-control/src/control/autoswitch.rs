@@ -98,10 +98,6 @@ pub fn saved(paths: &Paths) -> Profiles {
     crate::codex::live_profiles::live_profiles(Path::new(&paths.home))
 }
 
-fn wall() -> f64 {
-    crate::state::session::wall_clock()
-}
-
 fn fault(error: Fault) -> Error {
     Error::python(super::resets::class_of(&error.class), error.message)
 }
@@ -172,7 +168,12 @@ fn usable_by(
 fn sweep(store: &Profiles) {
     quietly(|| {
         let _ = store.locked(0.0, || {
-            authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
+            authfile::sweep(
+                &store.directory,
+                None,
+                crate::state::session::wall_clock(),
+                authfile::SCRATCH_STALE,
+            );
             Ok(())
         });
     });
@@ -263,7 +264,7 @@ pub fn view(
     ])
     .into_object()
     .unwrap_or_default();
-    let now = now.unwrap_or_else(wall);
+    let now = now.unwrap_or_else(crate::state::session::wall_clock);
     for (key, value) in meters(runtime, store, &reading, now, usage)? {
         answer.insert(key, value);
     }

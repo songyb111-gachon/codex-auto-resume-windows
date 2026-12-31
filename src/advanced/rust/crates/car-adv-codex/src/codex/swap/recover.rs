@@ -45,7 +45,7 @@ pub fn put_back(
         }
     };
     if let Some((outcome, _)) = &outcome
-        && word(outcome, restarts::NOT_RUNNING)
+        && pyval::is(outcome, restarts::NOT_RUNNING)
     {
         match back() {
             Ok(()) => {}
@@ -157,7 +157,7 @@ fn recover_held(
             store.mark_switched(email.as_str().unwrap_or_default())?;
             return Ok(SWITCHED);
         }
-        if !word(&step, BACK) && !known(&found)? && !copies.is_empty() && is_text(&from) {
+        if !pyval::is(&step, BACK) && !known(&found)? && !copies.is_empty() && is_text(&from) {
             kept = true; // no answer, nothing undone - read again next look
             return Ok(UNVERIFIED);
         }
@@ -174,7 +174,7 @@ fn recover_held(
                 Ok(false) => {}
                 Err(fault) if fault.is_os() => {
                     kept = true; // what is in place is not known: looked at again next look
-                    return Ok(if word(&step, BACK) {
+                    return Ok(if pyval::is(&step, BACK) {
                         NOT_PUT_BACK
                     } else {
                         UNVERIFIED
@@ -186,7 +186,7 @@ fn recover_held(
         let Some(put_in) = in_place else {
             return Ok(LEFT);
         };
-        if word(&step, VERIFY) && target.is_some() {
+        if pyval::is(&step, VERIFY) && target.is_some() {
             let stamp = Value::from(clock(store).trunc() as i64);
             let _ = store.update(&to, &pairs(vec![("failed_at", stamp)])); // unwritten, the put-back still goes on
         }

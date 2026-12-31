@@ -261,7 +261,7 @@ impl Edges for FakeEdges {
         match words {
             Value::Str(each) => {
                 let each = each.as_str().unwrap_or("");
-                if car_machine::pytext::strip(each).is_empty() {
+                if car_machine::chars::strip(each).is_empty() {
                     Some("empty".to_owned())
                 } else if each.chars().count() > 30 {
                     Some("too_long".to_owned())

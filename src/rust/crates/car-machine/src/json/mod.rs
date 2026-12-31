@@ -37,7 +37,7 @@
 
 pub(crate) mod depth;
 mod float;
-pub(crate) use float::push_repr as push_float;
+pub(crate) use float::push_repr;
 mod read;
 mod text;
 mod value;

@@ -1405,10 +1405,6 @@ fn int_value(value: &Value) -> Option<i64> {
     }
 }
 
-fn number_value(value: &Value) -> Option<f64> {
-    crate::control::meter::number(value)
-}
-
 impl WindowAnchor {
     pub fn new(
         paths: car_config::Paths,
@@ -1599,7 +1595,8 @@ impl WindowAnchor {
                 return Ok(false);
             }
             if let Some(pending) = pending {
-                let at = number_value(field(&pending.first, "at")).unwrap_or(f64::NAN);
+                let at =
+                    crate::control::meter::number(field(&pending.first, "at")).unwrap_or(f64::NAN);
                 return Ok(now - at >= STEADY_GAP);
             }
             let looked = self.memory().looked;
@@ -1785,7 +1782,8 @@ impl WindowAnchor {
         if why == VERIFY {
             return self.verified(found, &reading, &pending);
         }
-        let first_at = number_value(field(&pending.first, "at")).unwrap_or(f64::NAN);
+        let first_at =
+            crate::control::meter::number(field(&pending.first, "at")).unwrap_or(f64::NAN);
         if !(0.0 <= now - first_at && now - first_at <= SLOT_GRACE as f64) {
             return self.skip(why, occurrence, "unreadable", None);
         }

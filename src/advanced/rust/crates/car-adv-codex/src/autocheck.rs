@@ -641,11 +641,6 @@ pub fn due(record: Option<&Value>, key: Option<&Value>, now: f64) -> Py<bool> {
     Ok(since >= AT_MOST_EVERY)
 }
 
-/// `_schema_of(folder)`: car-codex's, the same code.
-fn schema_of(folder: &Path) -> Py<Option<Value>> {
-    car_codex::schema::schema_of(folder)
-}
-
 /// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
 fn decode_text(bytes: &[u8]) -> String {
     let mut text = String::new();
@@ -774,7 +769,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         .map_err(AskError::Raised)?
         .is_some();
     let document = if asked.schema_answered {
-        schema_of(&asked.out).map_err(AskError::Raised)?
+        car_codex::schema::schema_of(&asked.out).map_err(AskError::Raised)?
     } else {
         None
     };

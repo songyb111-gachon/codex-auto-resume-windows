@@ -21,7 +21,7 @@ impl UsageWrapUp {
         let mut kept = Vec::new();
         for row in waiting {
             let thread = cell(&row, "thread_id").clone();
-            let latest = match source.latest(&self.world, &thread_text(&thread)) {
+            let latest = match source.latest(&self.world, &car_machine::scalar::scalar_text(&thread)) {
                 Ok(latest) => latest,
                 Err(_) => {
                     kept.push(row);
@@ -29,7 +29,7 @@ impl UsageWrapUp {
                 }
             };
             let running = latest.as_ref().is_some_and(|latest| {
-                eq(field(latest, "ordinal"), cell(&row, "ordinal"))
+                pyval::eq(field(latest, "ordinal"), cell(&row, "ordinal"))
                     && is_word(field(latest, "status"), "inProgress")
             });
             if running {
@@ -64,7 +64,7 @@ impl UsageWrapUp {
 /// `row` ends: what it says is of a turn or a window that is over.
 fn end(bound: &Bound, row: &Row) {
     let _ = bound.call(|scoped| {
-        scoped.handle().continuations_writing()?;
+        scoped.handle().writing()?;
         scoped
             .state
             .end_answer(cell(row, "answer_id"), &scoped.capability, "superseded")
@@ -76,7 +76,7 @@ fn window_now(row: &Row, read: &[Row], wrap: &Wrap<'_>, on: &[i64], now: f64) ->
     for window in read {
         let minutes = cell(window, "minutes");
         let lately = number(cell(window, "read_at")).is_some_and(|at| now - at <= FRESH);
-        if !lately || !eq(minutes, cell(row, "chain")) {
+        if !lately || !pyval::eq(minutes, cell(row, "chain")) {
             continue;
         }
         if is_word(

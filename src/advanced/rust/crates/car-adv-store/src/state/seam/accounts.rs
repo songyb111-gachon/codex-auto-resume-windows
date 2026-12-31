@@ -167,7 +167,7 @@ fn parts(email: &Value) -> Option<(Vec<u32>, Vec<u32>)> {
     if points.iter().filter(|point| **point == at).count() != 1 {
         return None;
     }
-    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::pytext::is_space);
+    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::chars::is_space);
     let start = points
         .iter()
         .position(|point| !space(point))

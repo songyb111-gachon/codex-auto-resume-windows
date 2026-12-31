@@ -185,7 +185,7 @@ pub fn build(
     };
     let noted = note_text
         .as_deref()
-        .is_some_and(|found| !car_machine::pytext::strip(found).is_empty());
+        .is_some_and(|found| !car_machine::chars::strip(found).is_empty());
     if verdict != Verdict::Pass && !noted {
         return Err(Fault::Evidence(
             "a verdict that is not a pass needs a note saying what happened",

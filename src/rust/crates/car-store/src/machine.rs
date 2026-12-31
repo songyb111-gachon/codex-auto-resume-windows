@@ -170,27 +170,15 @@ pub mod ids {
         })
     }
 
-    /// `ids.is_digest(value)`.
-    pub fn is_digest(value: &Value) -> bool {
-        domain_ids::is_digest(value)
-    }
-
     /// `ids.is_digest` of a text.
     pub fn is_digest_text(candidate: &str) -> bool {
         domain_ids::is_digest(&string(candidate))
     }
 
-    /// `ids.is_interruption_id(value, as_stored=...)`.
-    pub fn is_interruption_id(value: &Value, as_stored: bool) -> bool {
-        domain_ids::is_interruption_id(value, as_stored)
-    }
-
-    /// `ids.is_client_id(value)`.
-    pub fn is_client_id(value: &Value) -> bool {
-        domain_ids::is_client_id(value)
-    }
-
-    pub use domain_ids::{continuation_client_id, marker, record_markers, short_marker};
+    pub use domain_ids::{
+        continuation_client_id, is_client_id, is_digest, is_interruption_id, marker,
+        record_markers, short_marker,
+    };
 }
 
 /// The last usage reading, as the watcher's heartbeat keeps it.

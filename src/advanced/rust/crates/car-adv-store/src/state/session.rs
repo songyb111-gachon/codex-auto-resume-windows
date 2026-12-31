@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use car_config::paths::{OWNER_MARKER, OWNER_TEXT, Paths, is_link};
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use rusqlite::Connection;
 
 use super::ask::DefinitionAsked;
@@ -34,10 +35,7 @@ use crate::registry::Registry;
 /// The state's clock: seconds since 1970 (`time.time`), or what a test pins.
 pub type Clock = Box<dyn Fn() -> f64 + Send + Sync>;
 
-/// `time.time()`.
-pub fn wall_clock() -> f64 {
-    car_store::session::wall_clock()
-}
+pub use car_store::session::wall_clock;
 
 /// One installation's advanced state, for one process: opened when first needed (`AdvancedState`).
 pub struct AdvancedState {
@@ -238,10 +236,10 @@ impl AdvancedState {
         )?;
         let mut found = Shape::new();
         for row in names {
-            let name = py::py_str(row.first().unwrap_or(&Value::Null));
+            let name = scalar_text(row.first().unwrap_or(&Value::Null));
             let columns = sql::tuples(connection, &format!("PRAGMA table_info({name})"), &[])?
                 .into_iter()
-                .map(|column| py::py_str(column.get(1).unwrap_or(&Value::Null)))
+                .map(|column| scalar_text(column.get(1).unwrap_or(&Value::Null)))
                 .collect();
             found.push((name, columns));
         }
@@ -379,7 +377,7 @@ impl AdvancedState {
         )?;
         let mut held: Vec<((String, String), Value)> = Vec::new();
         for row in rows {
-            let pair = (py::py_str(&row[0]), py::py_str(&row[1]));
+            let pair = (scalar_text(&row[0]), scalar_text(&row[1]));
             let value = row[2].clone();
             match held.iter_mut().find(|(each, _)| *each == pair) {
                 Some(entry) => entry.1 = value,

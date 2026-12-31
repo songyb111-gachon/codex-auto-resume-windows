@@ -552,7 +552,7 @@ pub fn turn_running(paths: &Paths) -> TurnRunning {
 }
 
 // ------------------------------------------------------------------ the seams the runtime's defaults name
-type Raised = crate::capabilities::Raised;
+use crate::capabilities::Raised;
 
 struct SettingsHome<'a>(&'a Paths);
 

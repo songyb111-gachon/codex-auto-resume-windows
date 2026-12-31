@@ -172,7 +172,7 @@ pub fn quiet_window(text: &Value) -> Option<Map> {
     if !quiet::TIMES.contains(&start.as_str())
         || !quiet::TIMES.contains(&end.as_str())
         || start == end
-        || !quiet::DAY_CHOICES.contains(&days.as_str())
+        || !quiet::DAYS.contains(&days.as_str())
     {
         return None;
     }

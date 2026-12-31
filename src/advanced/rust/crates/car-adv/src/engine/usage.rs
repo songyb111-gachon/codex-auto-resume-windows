@@ -22,6 +22,7 @@ use car_config::Paths;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
+use car_machine::pyval;
 use car_policy::plug::{
     Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
 };
@@ -161,12 +162,8 @@ fn or_zero(value: &Value) -> Result<f64, Raised> {
     }
 }
 
-fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
-
 fn same_family(one: &Family, other: &Family) -> bool {
-    eq(&one.0, &other.0) && eq(&one.1, &other.1)
+    pyval::eq(&one.0, &other.0) && pyval::eq(&one.1, &other.1)
 }
 
 fn family_of(row: &Row) -> Family {
@@ -420,7 +417,7 @@ pub fn windows(rows: &[(Family, Row)]) -> Vec<Row> {
 pub(super) fn first_window<'a>(rows: &'a [(Family, Row)], minutes: &Value) -> Option<&'a Row> {
     rows.iter()
         .map(|(_, row)| row)
-        .find(|row| in_windows(cell(row, "minutes")) && eq(cell(row, "minutes"), minutes))
+        .find(|row| in_windows(cell(row, "minutes")) && pyval::eq(cell(row, "minutes"), minutes))
 }
 
 /// The meter's rows (`scoped.meter.rows()`).
@@ -647,7 +644,7 @@ pub fn previews(
     let mut rows: Vec<(Value, Row)> = Vec::new();
     for row in windows(&meter) {
         let minutes = cell(&row, "minutes").clone();
-        if !rows.iter().any(|(held, _)| eq(held, &minutes)) {
+        if !rows.iter().any(|(held, _)| pyval::eq(held, &minutes)) {
             rows.push((minutes, row));
         }
     }
@@ -657,7 +654,7 @@ pub fn previews(
         let at = Value::from(minutes);
         let row = rows
             .iter()
-            .find(|(held, _)| eq(held, &at))
+            .find(|(held, _)| pyval::eq(held, &at))
             .map(|(_, row)| row);
         let live = match row {
             Some(row) => {
@@ -939,7 +936,7 @@ impl MeterInner {
             }
             let threshold = warnings.threshold(minutes);
             if reached(&row, threshold, now)?
-                && !eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
+                && !pyval::eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_mark(
@@ -1066,10 +1063,6 @@ pub fn enabled_latest(
     Ok(Some(world.codex.latest(&source.home, thread)?))
 }
 
-fn thread_text(value: &Value) -> String {
-    car_machine::pytext::py_str(value)
-}
-
 /// `UsageWrapUp(paths, home=None)`: usage_wrap_up's code - at P8 the conversations to ask, at P2 the messages waiting.
 pub struct UsageWrapUp {
     pub paths: Paths,
@@ -1190,7 +1183,7 @@ impl UsageWrapUp {
                     continue;
                 }
                 let added = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.add_continuation(
                         &key,
                         &scoped.capability,
@@ -1267,7 +1260,7 @@ impl UsageWrapUp {
             {
                 continue;
             }
-            let thread = thread_text(&thread_value);
+            let thread = car_machine::scalar::scalar_text(&thread_value);
             let Ok(Some(Some(latest))) = enabled_latest(&self.world, view, &source, &thread) else {
                 continue;
             };
@@ -1285,7 +1278,7 @@ impl UsageWrapUp {
             };
             let note = |reason: &str| {
                 bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.note_continuation(
                         &key,
                         &scoped.capability,
@@ -1317,7 +1310,7 @@ impl UsageWrapUp {
             }
             let said = words.clone().flatten().map_or(Value::Null, Value::from);
             let added = bound.call(|scoped| {
-                scoped.handle().continuations_writing()?;
+                scoped.handle().writing()?;
                 scoped.state.add_continuation(
                     &key,
                     &scoped.capability,
@@ -1503,7 +1496,7 @@ impl PauseCore {
             let over = acted && fresh && reached(row, pause.threshold(minutes), now)?;
             let held = cell(row, "paused_reset_at");
             let reset = cell(row, "reset_at");
-            if over && !eq(held, reset) {
+            if over && !pyval::eq(held, reset) {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;
                     scoped.state.mark_meter(
@@ -1521,7 +1514,7 @@ impl PauseCore {
                 }
             } else if !matches!(held, Value::Null)
                 && !over
-                && (!acted || !fresh || !eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
+                && (!acted || !fresh || !pyval::eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;

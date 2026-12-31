@@ -391,8 +391,8 @@ fn predecessor(world: &mut dyn World, store: &Store, health: Option<&Health>) {
                 .as_ref()
                 .and_then(|status| status.get("pid"))
                 .map_or("None".to_owned(), car_machine::pytext::py_str);
-            let seen =
-                car_machine::pytext::to_float(&seen).map_err(|class| Fault::named(class, ""))?;
+            let seen = car_machine::scalar::number_of(&seen)
+                .map_err(|kind| Fault::named(kind.class(), ""))?;
             world.info(&format!(
                 "the watcher before this one (pid {pid}, last seen {}) ended without stopping, in this start of Windows",
                 world.clock_text(seen)

@@ -16,8 +16,8 @@ use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 
 use car_config::winpath;
+use car_machine::chars;
 use car_machine::hash;
-use car_machine::pytext;
 
 pub const MAX_HEAD_BYTES: usize = 4096;
 pub const NONE: &str = "none";
@@ -78,10 +78,10 @@ fn stat_of(found: &std::fs::Metadata) -> Stat {
 /// `_local_folder(text)`: a local, absolute folder, or None: no extended-path prefix, no share, nothing that is not
 /// a path.
 fn local_folder(text: &str) -> Option<String> {
-    if text.trim_matches(pytext::is_space).is_empty() || text.contains(['\r', '\n', '\0']) {
+    if text.trim_matches(chars::is_space).is_empty() || text.contains(['\r', '\n', '\0']) {
         return None;
     }
-    let mut plain = pytext::strip(text).to_owned();
+    let mut plain = chars::strip(text).to_owned();
     if let Some(rest) = plain.strip_prefix("\\\\?\\") {
         plain = rest.to_owned();
         let head: String = plain.chars().take(4).collect();
@@ -167,12 +167,12 @@ fn git_folder(folder: &str) -> Holder {
     let line = if blank {
         ""
     } else {
-        pytext::strip(first_line(text))
+        chars::strip(first_line(text))
     };
     let Some(target) = line.strip_prefix("gitdir:") else {
         return Holder::Unreadable;
     };
-    let target = pytext::strip(target);
+    let target = chars::strip(target);
     if target.is_empty() || target.replace('/', "\\").starts_with("\\\\") {
         return Holder::Unreadable;
     }

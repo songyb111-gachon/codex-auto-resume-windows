@@ -8,6 +8,7 @@
 //! HOLD is all this can say. It never grants anything core would refuse.
 
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 use car_policy::classify::ladder::RESET_PER_DAY;
 use rusqlite::Connection;
 
@@ -224,7 +225,7 @@ impl ClaimLedger<'_> {
         )?;
         let mut paid: Vec<i64> = Vec::new();
         let mut at: Option<f64> = None;
-        acted.sort_by_key(|a| py::py_str(&a.0));
+        acted.sort_by_key(|a| scalar_text(&a.0));
         for (capability, words) in &acted {
             let definition = self.state.registry.get_value(capability).cloned();
             let row = sql::first(
@@ -308,7 +309,7 @@ impl ClaimLedger<'_> {
             if !found.assigned(connection, &mut home)? {
                 return Ok(Answer::Hold);
             }
-            let prompt = py::py_str(&found.row);
+            let prompt = scalar_text(&found.row);
             if crate::state::prompt_save::pictures_missing(
                 connection,
                 ATTACHED,

@@ -111,11 +111,6 @@ pub fn fits(config_read: &Value, account_read: &Value) -> bool {
     account_kind(account_read).as_deref() == Some("chatgpt")
 }
 
-/// `in_force(now)`: the settings our own servers start with for this capability now, or none.
-pub fn in_force(now: Option<f64>) -> Vec<(String, String)> {
-    crate::codex::headless::retry_settings(now)
-}
-
 fn hold(settings: Vec<(String, String)>, now: f64) {
     let until = if settings.is_empty() {
         0.0

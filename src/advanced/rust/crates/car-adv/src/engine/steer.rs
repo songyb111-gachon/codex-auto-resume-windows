@@ -150,7 +150,7 @@ impl Look {
         if let Some(reason) = self.refusal(scoped, view, row)? {
             return settle(scoped, &steer_id, SteerState::Refused, Some(reason));
         }
-        scoped.handle().table_writing().map_err(|_| ())?;
+        scoped.handle().writing().map_err(|_| ())?;
         // A test's replacement of the reference's `AdvancedState.claim_steer` answers first (crate::asked; never in
         // the product): its truth, or its raise.
         #[cfg(feature = "proxy-test")]

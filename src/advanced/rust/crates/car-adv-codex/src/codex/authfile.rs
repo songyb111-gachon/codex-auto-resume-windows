@@ -285,10 +285,7 @@ pub fn replace(codex_home: &Path, data: &[u8], tokens: &dyn Tokens) -> Result<()
     })
 }
 
-/// `confined(directory)`: no link or junction, and it resolves where it stands, under its own parent.
-pub fn confined(directory: &Path) -> bool {
-    crate::state::seam::accounts::confined(directory)
-}
+pub use crate::state::seam::accounts::confined;
 
 /// `own_folder(directory)`: made where it is not, refused where it is a link, the provenance marker written once and
 /// the folder then made private (`private`, the reference's `private(directory)`).

@@ -311,7 +311,7 @@ fn loaded_bucket(seconds: Option<f64>) -> Value {
 /// `str.isalnum()` of one character, as Python's Unicode database says.
 fn is_alnum(c: char) -> bool {
     let mut buffer = [0u8; 4];
-    crate::codex::turns::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
+    car_machine::chars::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
 }
 
 /// `_letters(word)`: its letters and digits, lower case; "" for anything but a text.
@@ -1191,10 +1191,6 @@ fn after_steer(ctx: &mut Context<'_>, client_id: &str, running: &Turn, seen_map:
     );
 }
 
-fn holders_value(found: Option<usize>) -> Value {
-    count_or_null(found)
-}
-
 pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
     if !ctx.thread_given {
         return blocked(
@@ -1213,7 +1209,7 @@ pub(super) fn msteer(ctx: &mut Context<'_>) -> Res<Found> {
         ("turn_in_progress", Value::Bool(true)),
         ("steer_calls", Value::from(0i64)),
         ("held_by_app", Value::Bool(seen.0)),
-        ("holders", holders_value(seen.1)),
+        ("holders", count_or_null(seen.1)),
     ]);
     let answered = ctx.with_session(|_ctx, session| {
         Ok(session.call(
@@ -1304,7 +1300,7 @@ pub(super) fn msteer2(ctx: &mut Context<'_>) -> Res<Found> {
         ("turn_in_progress", Value::Bool(true)),
         ("steer_calls", Value::from(0i64)),
         ("held_by_app", Value::Bool(seen.0)),
-        ("holders", holders_value(seen.1)),
+        ("holders", count_or_null(seen.1)),
     ]);
     let (called, word) = steer_over_ipc(ctx, &thread);
     if !called {

@@ -401,7 +401,7 @@ impl StopInner {
         }
         if !going {
             bound.call(|scoped| {
-                scoped.handle().continuations_writing()?;
+                scoped.handle().writing()?;
                 scoped.state.add_held_continuation(
                     &key,
                     &scoped.capability,
@@ -422,7 +422,7 @@ impl StopInner {
             return Ok(false);
         }
         bound.call(|scoped| {
-            scoped.handle().continuations_writing()?;
+            scoped.handle().writing()?;
             scoped.state.add_continuation(
                 &key,
                 &scoped.capability,
@@ -467,7 +467,7 @@ impl StopInner {
             return Ok(());
         };
         bound.call(|scoped| {
-            scoped.handle().continuations_writing()?;
+            scoped.handle().writing()?;
             scoped.state.end_answer(record, &scoped.capability, reason)
         })?;
         Ok(())
@@ -604,7 +604,7 @@ impl StopInner {
             }
             if found == CONTINUE && !(going && worded) && worded {
                 let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped
                         .state
                         .hold_continuation(cell(&row, "answer_id"), &scoped.capability)
@@ -638,7 +638,7 @@ impl StopInner {
             let ipc = self.world().ipc.clone();
             let mark = |at: Option<f64>, seen: Option<f64>| {
                 bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.launch_continuation(
                         cell(&row, "answer_id"),
                         &scoped.capability,
@@ -793,7 +793,7 @@ impl StopInner {
                 put(&mut self.unsure, &record, false);
                 self.backoff_after(&record, failures, now);
                 let _ = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.doubt_continuation(
                         cell(row, "answer_id"),
                         &scoped.capability,

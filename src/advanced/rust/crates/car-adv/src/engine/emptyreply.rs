@@ -164,7 +164,7 @@ impl Continuations<'_, '_> {
         ordinal: &Value,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.add_continuation(
             key,
             &self.scoped.capability,
@@ -187,7 +187,7 @@ impl Continuations<'_, '_> {
         ordinal: &Value,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.note_continuation(
             key,
             &self.scoped.capability,
@@ -202,7 +202,7 @@ impl Continuations<'_, '_> {
 
     /// `end(reason, *, thread_id=None)`.
     pub fn end(&self, reason: ContinuationReason, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.end_continuations(
             &word(reason.as_str()),
             &self.scoped.capability,
@@ -226,7 +226,7 @@ impl Continuations<'_, '_> {
 
     /// `stop_kept(reason, *, thread_id=None)`.
     pub fn stop_kept(&self, reason: &str, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped
             .state
             .stop_keep_going(&word(reason), thread_id, &Value::Null)
@@ -251,7 +251,7 @@ pub(crate) fn int(number: i128) -> Value {
 pub(crate) fn thread_key(thread: &Value) -> String {
     match thread {
         Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 

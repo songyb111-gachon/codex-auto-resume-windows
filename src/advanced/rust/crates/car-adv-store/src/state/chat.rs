@@ -292,7 +292,7 @@ impl AdvancedState {
         queue_id: &Value,
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
-        let movement = py::py_str(movement);
+        let movement = car_machine::scalar::scalar_text(movement);
         if self.chat_by_record(record_id)?.is_none() {
             return Ok(None);
         }

@@ -2,11 +2,7 @@
 //! Python's dicts keep them. Split out of usagestop.rs (I15).
 
 use car_machine::json::Value;
-
-/// Python's `==`.
-pub(super) fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
+pub(super) use car_machine::pyval::eq;
 
 /// What `list` keeps under `key`.
 pub(super) fn find<'a, T>(list: &'a [(Value, T)], key: &Value) -> Option<&'a T> {

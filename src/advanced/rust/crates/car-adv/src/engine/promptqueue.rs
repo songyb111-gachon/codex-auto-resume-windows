@@ -267,7 +267,7 @@ impl PromptQueue {
     }
 
     fn change(&self, scoped: &Scoped<'_>, row: &Row, fields: &[(&str, Value)]) -> StateResult<()> {
-        scoped.handle().prompts_writing()?;
+        scoped.handle().writing()?;
         let changes: Vec<(String, Value)> = fields
             .iter()
             .map(|(name, value)| ((*name).to_owned(), value.clone()))
@@ -360,7 +360,7 @@ impl PromptQueue {
         match enabled(view, thread) {
             None => return Err(()),
             Some(false) => {
-                scoped.handle().prompts_writing().map_err(|_| ())?;
+                scoped.handle().writing().map_err(|_| ())?;
                 let path = home.into_inner().flatten().ok_or(())?;
                 scoped
                     .state

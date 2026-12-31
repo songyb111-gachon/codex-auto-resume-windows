@@ -6,7 +6,7 @@
 //! past a float's reach (`NumberOverflow`).
 
 use crate::chars::{decimal_value, is_space};
-use crate::json::{Int, Value, push_float};
+use crate::json::{Int, Value, push_repr};
 use crate::lax::FaultKind;
 
 /// The most decimal digits a whole number is read with; underscores are not counted, zeros in front are. Base 16 has no
@@ -109,7 +109,7 @@ pub fn float_text(x: f64) -> String {
         if x < 0.0 { "-inf" } else { "inf" }.into()
     } else {
         let mut out = String::new();
-        push_float(&mut out, x);
+        push_repr(&mut out, x);
         out
     }
 }

@@ -303,7 +303,7 @@ pub fn write(os: &dyn Os, target: &Path, value: &Value) -> Py<()> {
     let data = text.replace('\n', "\r\n").into_bytes();
     let folder = target.parent().unwrap_or(Path::new("."));
     let (temporary, mut file) =
-        temporary_beside(folder, "status.").map_err(|error| FileFault::of(&error).class())?;
+        super::temporary_named(folder, "status.").map_err(|error| FileFault::of(&error).class())?;
     let written = file
         .write_all(&data)
         .and_then(|_| file.flush())
@@ -326,12 +326,4 @@ pub fn remove(os: &dyn Os, target: &Path) -> Py<bool> {
         return Ok(false);
     }
     Ok(std::fs::remove_file(target).is_ok())
-}
-
-/// A new file in `folder` named `<prefix><random>.json.tmp`, made exclusively (`tempfile.mkstemp`).
-pub(crate) fn temporary_beside(
-    folder: &Path,
-    prefix: &str,
-) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
-    super::temporary_named(folder, prefix)
 }

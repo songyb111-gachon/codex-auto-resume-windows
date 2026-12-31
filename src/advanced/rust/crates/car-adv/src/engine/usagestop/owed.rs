@@ -4,10 +4,10 @@
 //! again each tick, for OWED_FOR. It is marked beside the choices too, from the tick the window becomes held until the stop
 //! has been made, so a watcher that ends in between leaves it to the next one.
 
+use car_machine::pyval::eq;
 use car_policy::plug::View;
 
 use super::super::resetwatch::Row;
-use super::super::stopkept::eq;
 use super::super::usage::{Bound, cell, is_time, meter_rows, windows};
 use super::{StopInner, Targets};
 

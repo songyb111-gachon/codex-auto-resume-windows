@@ -532,7 +532,7 @@ pub fn meter_view(runtime: &dyn Live) -> Result<Map> {
         {
             let key = format!(
                 "{}:{}:{}",
-                crate::state::py::py_str(bucket),
+                car_machine::scalar::scalar_text(bucket),
                 crate::state::freshness::number_of(minutes).map_or(0, |at| at.trunc() as i64),
                 crate::state::freshness::number_of(&reset).map_or(0, |at| at.trunc() as i64)
             );

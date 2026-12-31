@@ -776,7 +776,7 @@ fn is_alnum_text(word: &str) -> bool {
     !word.is_empty()
         && word.chars().all(|c| {
             let mut buffer = [0u8; 4];
-            turns::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
+            car_machine::chars::is_alpha(c.encode_utf8(&mut buffer)) || c.is_numeric()
         })
 }
 

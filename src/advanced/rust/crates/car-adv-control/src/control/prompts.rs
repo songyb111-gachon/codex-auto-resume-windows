@@ -72,7 +72,7 @@ fn placed(runtime: &dyn Context, prompt: &Value) -> bool {
 fn key(prompt: &Value) -> String {
     match prompt {
         Value::Int(number) => number.to_string(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 

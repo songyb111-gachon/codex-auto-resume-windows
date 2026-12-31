@@ -264,7 +264,7 @@ impl AdvancedState {
 fn grouped(rows: Vec<Vec<Value>>) -> Row {
     let mut found = Row::new();
     for row in rows {
-        let name = Str::new(&py::py_str(&row[0]));
+        let name = Str::new(&car_machine::scalar::scalar_text(&row[0]));
         let at = row.get(1).cloned().unwrap_or(Value::Null);
         match found.get_mut(&name) {
             Some(Value::Array(times)) => times.push(at),

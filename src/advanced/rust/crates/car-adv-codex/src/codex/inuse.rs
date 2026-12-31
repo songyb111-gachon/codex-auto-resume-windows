@@ -40,11 +40,6 @@ fn key(home: &str) -> String {
     path_str(home).to_lowercase()
 }
 
-/// `os.path.normcase(str(path))`.
-fn normcase(path: &str) -> String {
-    car_platform::paths::normcase(path)
-}
-
 /// `tell(paths, codex_exe, codex_home)`: what the watcher of the installation at `home` drives; what was seen elsewhere
 /// is forgotten. `Err` where `Path.resolve()` raises (the Windows error number).
 pub fn tell(home: &str, codex_exe: &str, codex_home: &str, os: &Os) -> Result<(), i32> {
@@ -96,7 +91,7 @@ pub fn saw(home: Option<&str>, backend: &dyn Looked) {
     let Some(exe) = backend.codex_exe() else {
         return;
     };
-    if normcase(&exe) != normcase(&found.0) {
+    if car_platform::paths::normcase(&exe) != car_platform::paths::normcase(&found.0) {
         return;
     }
     let seen: BTreeSet<String> = backend.served_elsewhere().into_iter().collect();
