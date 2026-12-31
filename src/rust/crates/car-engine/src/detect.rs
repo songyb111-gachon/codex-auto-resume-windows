@@ -231,18 +231,15 @@ impl Engine {
                 record = offered;
             }
             let Some(record) = record else { continue };
-            // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
-            // leaves it (looked at, not recovered) and never stops the read for the other conversations.
+            // A corroborated failure that could not be registered never stops the read for the other conversations. A
+            // busy database and a refusal read alike here, and neither says anything of the failure: it is said once
+            // and tried again at the next look.
             if let Some(hint) = hint {
                 if self
                     .collect_one(&record, &shape, admissible, asking, Some(hint))
                     .is_err()
                 {
-                    if self.uncorroborated.len() > 512 {
-                        self.uncorroborated.clear();
-                    }
-                    let key = record.as_ref().id().or_empty().to_owned();
-                    self.uncorroborated.insert(key);
+                    self.unjudged_turn(record.as_ref());
                 }
                 continue;
             }
