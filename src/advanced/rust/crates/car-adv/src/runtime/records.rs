@@ -106,6 +106,12 @@ impl Runtime {
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
             let chats = read("chats_in_flight", &|| self.state.chats_in_flight())?;
+            self.chats.borrow_mut().clear();
+            self.chats_handed(
+                chats
+                    .iter()
+                    .map(|row| crate::state::sql::get(row, "record_id")),
+            );
             for row in self.at_home(CHAT, "chat_id", chats, current(), &mut over)? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
@@ -184,6 +190,10 @@ impl Runtime {
                 Said::Tuple(found) => Some(found),
                 _ => None,
             };
+            if definition.id == CHAT {
+                let ids = found.iter().flatten();
+                self.chats_handed(ids.map(|record| field(record, "record_id")));
+            }
             due.extend(found);
         }
         let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
@@ -237,6 +247,11 @@ impl Runtime {
                 )
             })
         })
+    }
+
+    /// The records with these ids are the chat's.
+    fn chats_handed<'a>(&self, ids: impl Iterator<Item = &'a Value>) {
+        self.chats.borrow_mut().extend(ids.map(key_value));
     }
 
     /// `_watched_records(definition, view)`: P2 for a watched capability - each row it would hand core now, as its
@@ -308,14 +323,12 @@ impl Runtime {
         let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
         if point == Point::Delivery || (point == Point::Sender && armed) {
             let definition = self.registry.get(CHAT);
+            // One handed out as a chat's stays one while its row cannot be read: looked for under another proof, it
+            // would seem somebody else's, and be over while Codex still holds it.
+            let id = field(record.as_value(), "record_id");
             let owned = definition.is_some()
-                && matches!(
-                    caught(
-                        self.state
-                            .chat_by_record(field(record.as_value(), "record_id"))
-                    ),
-                    Ok(Some(Some(_)))
-                );
+                && (self.chats.borrow().contains(&key_value(id))
+                    || matches!(caught(self.state.chat_by_record(id)), Ok(Some(Some(_)))));
             if let (true, Some(definition)) = (owned, definition) {
                 return Ok(self.call(definition, |code| hook(code, point, &[record.as_value()]))?);
             }
