@@ -111,6 +111,8 @@ fn under(v: &View<'_>, w: &Words<'_>, r: &Map, g: &Map) -> String {
     }
     if yes(r, "once_words") {
         parts.push(w.s("explain.once_words"))
+    } else if crate::actions::unread_words(r) {
+        parts.push(crate::actions::unread_said(w))
     }
     parts.retain(|s| !s.is_empty());
     parts.join("\n")

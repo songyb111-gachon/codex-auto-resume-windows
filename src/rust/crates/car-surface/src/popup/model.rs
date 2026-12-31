@@ -17,6 +17,7 @@ use car_policy::classify::reasons;
 use car_words::words::{countdown, usage_line};
 use std::borrow::Borrow;
 
+use super::once;
 use super::words::{kept, one_line, say};
 use crate::popup::words::display_value;
 use crate::py::{self, object};
@@ -405,15 +406,17 @@ pub fn task_item(
         "postponed",
         Value::Bool(pyval::greater(postponed, now)?),
     );
-    put(
-        &mut item,
-        "once_words",
-        Value::Bool(matches!(pyval::get(row, "once_words")?, Value::Bool(true))),
-    );
+    put(&mut item, "once_words", once::held(row)?);
     Ok(item)
 }
 
-fn entry(text: String, action: Value, enabled: bool, checked: bool, items: Value) -> Value {
+pub(super) fn entry(
+    text: String,
+    action: Value,
+    enabled: bool,
+    checked: bool,
+    items: Value,
+) -> Value {
     object([
         ("text", Value::from(text)),
         ("action", action),
@@ -423,7 +426,7 @@ fn entry(text: String, action: Value, enabled: bool, checked: bool, items: Value
     ])
 }
 
-fn tuple(items: Vec<Value>) -> Value {
+pub(super) fn tuple(items: Vec<Value>) -> Value {
     Value::Array(items)
 }
 
@@ -472,7 +475,6 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
         .find(|tier| pyval::is(default_tier, tier))
         .unwrap_or(IMPORTANCE_TIERS[0]);
     let own = pyval::get(task, "tier")?.clone();
-    let worded = matches!(pyval::get(task, "once_words")?, Value::Bool(true));
     let mut writing = vec![
         Value::Null,
         entry(
@@ -487,36 +489,8 @@ pub fn row_menu(task: &Value, strings: &Map, default_tier: &Value) -> Py<Value> 
             false,
             Value::Null,
         ),
-        entry(
-            say(
-                strings,
-                if worded {
-                    "menu.once_words_change"
-                } else {
-                    "menu.once_words_add"
-                },
-                &[],
-            ),
-            tuple(vec![
-                Value::from("dashboard_row"),
-                Value::from("once_words"),
-                key.clone(),
-                thread.clone(),
-            ]),
-            waiting,
-            false,
-            Value::Null,
-        ),
     ];
-    if worded {
-        writing.push(entry(
-            say(strings, "menu.once_words_remove", &[]),
-            tuple(vec![Value::from("unsay"), key.clone(), thread.clone()]),
-            true,
-            false,
-            Value::Null,
-        ));
-    }
+    writing.extend(once::entries(task, strings, &key, &thread, waiting)?);
     let mut tiers = vec![entry(
         say(
             strings,

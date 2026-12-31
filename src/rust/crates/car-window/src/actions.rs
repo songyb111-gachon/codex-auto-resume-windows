@@ -81,6 +81,13 @@ pub(crate) fn retry(m: &Map, now: f64) -> bool {
             .any(|s| overlay(m, s))
         && number(m, "not_before") <= now
 }
+/// The row's words for this time cannot be read now, which is not to have none.
+pub(crate) fn unread_words(m: &Map) -> bool {
+    m.get("once_words") == Some(&Value::Null)
+}
+pub(crate) fn unread_said(w: &Words<'_>) -> String {
+    format!("{} · {}", w.s("once.title"), w.s("pending.unavailable"))
+}
 pub(crate) fn cancel_word(w: &Words<'_>) -> String {
     w.data
         .lookup(w.locale, "action.cancel_recovery")
@@ -122,7 +129,8 @@ impl Action {
             Cancel => !yes(r, "cancel_requested"),
             Timeline => true,
             Thread | Switch | Message => thread,
-            Postpone(_) | Once => thread && waiting(r),
+            Postpone(_) => thread && waiting(r),
+            Once => thread && waiting(r) && !unread_words(r),
             Unpostpone => thread && waiting(r) && number(r, "postponed_until") > now,
             Release => {
                 thread

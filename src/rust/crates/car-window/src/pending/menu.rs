@@ -91,11 +91,13 @@ fn entries(w: &Words<'_>, r: &Map, commands: &mut Vec<Action>) -> Vec<Item> {
         Item::rule(),
         item(w.s("menu.conversation_message"), Action::Message),
         item(
-            w.s(if worded {
-                "menu.once_words_change"
+            if actions::unread_words(r) {
+                actions::unread_said(w)
+            } else if worded {
+                w.s("menu.once_words_change")
             } else {
-                "menu.once_words_add"
-            }),
+                w.s("menu.once_words_add")
+            },
             Action::Once,
         ),
     ];
@@ -364,6 +366,10 @@ impl Popup {
         (true, None)
     }
 }
+#[cfg(test)]
+#[path = "unread_words_tests.rs"]
+mod unread_words;
+
 #[cfg(test)]
 #[test]
 fn branches_follow_the_record() {
