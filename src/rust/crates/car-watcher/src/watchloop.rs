@@ -303,18 +303,6 @@ fn with_wake(
     code
 }
 
-/// `_poll_interval(store, poll)`: a transient store read here must NOT end the watcher.
-pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
-    let interval = poll
-        .filter(|poll| *poll != 0)
-        .map_or_else(|| guarded(|| Ok(store.settings_facts()?.poll_seconds)), Ok)
-        .unwrap_or_else(|failed| {
-            world.record_failure("poll interval read", &failed);
-            DEFAULT_POLL
-        });
-    interval.clamp(MIN_POLL, MAX_POLL)
-}
-
 /// `_open_for_watcher(stop)`: the watcher's store, upgraded under the mutex it holds, retried with backoff. A Store,
 /// or an exit code.
 fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
@@ -562,6 +550,7 @@ fn new_reading(
 
 mod wait;
 use wait::between_ticks;
+pub use wait::poll_interval;
 
 /// The tick's own body: what the reference's one `try:` covers.
 fn tick_body(

@@ -51,8 +51,6 @@ MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY, RETIRED
 PLACED = {
     "cloud": POLICY, "cloud_failure": POLICY, "cloud_time": POLICY,
     "cloud_time::tests": POLICY, "cloud_course": POLICY, "cloud_course::tests": POLICY,
-    # the Cloud capability at the tick, and what it asks of Codex
-    "engine::cloud": ENGINE, "engine::cloud::hands": ENGINE,
     # the capability's code, its make table and the two codes the table names (plug.py's hooks and registry's makes)
     "capabilities": ENGINE, "capabilities::report": ENGINE, "capabilities::stophook": ENGINE,
     "capabilities::codexstart": ENGINE, "capabilities::sendnow": ENGINE, "capabilities::opencodex": ENGINE,

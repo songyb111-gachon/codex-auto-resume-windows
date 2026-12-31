@@ -308,7 +308,7 @@ impl Watcher {
                 .create(true)
                 .append(true)
                 .open(&path)?;
-            let when = crate::app::stamp_now();
+            let when = crate::clock::stamp_now();
             let text = format!("{when}{label}\n{class}: {detail}\n");
             stream.write_all(text.replace('\n', "\r\n").as_bytes())?;
             drop(stream);
