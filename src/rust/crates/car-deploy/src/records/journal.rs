@@ -70,7 +70,7 @@ fn time_ok(value: &str) -> bool {
 fn target(home: &str, tree: Tree) -> String {
     format!("{}\\{}", home.trim_end_matches('\\'), tree.name())
 }
-/// One folder in two spellings: another letter case, or the long form of a path.
+/// One folder in two spellings: another letter case, the long form of a path, or a short name in it (`RUNNER~1`).
 fn same(left: &str, right: &str) -> bool {
     let plain = |path: &str| {
         let path = path.strip_prefix(r"\\?\").map_or_else(
@@ -82,7 +82,13 @@ fn same(left: &str, right: &str) -> bool {
         );
         car_platform::paths::normcase(path.trim_end_matches('\\'))
     };
+    let whole = |path: &str| {
+        car_platform::setup::long_path(Path::new(path))
+            .and_then(|long| long.to_str().map(plain))
+            .unwrap_or_else(|| plain(path))
+    };
     plain(left) == plain(right)
+        || ([left, right].iter().any(|path| path.contains('~')) && whole(left) == whole(right))
 }
 impl Journal {
     pub fn new(stamp: Stamp, trees: &[Tree], written: &str, copied: bool) -> Result<Self> {

@@ -3,7 +3,8 @@ use car_platform::registry::{FakeRegistry, Root, TYPE_SZ};
 
 #[test]
 fn historical_and_current_commands_require_this_location_and_this_script() {
-    let scratch = std::env::temp_dir().join(format!("car entry 한글 [{}]", std::process::id()));
+    let scratch =
+        car_platform::setup::temp().join(format!("car entry 한글 [{}]", std::process::id()));
     std::fs::create_dir(&scratch).unwrap();
     let root = scratch.display().to_string();
     let script = format!(r#""{root}\uninstall\install.ps1""#);

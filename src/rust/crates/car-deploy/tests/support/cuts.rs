@@ -107,7 +107,7 @@ fn worker() {
             .split('-')
             .all(|word| word.parse::<u32>().is_ok())
     );
-    let s = ManuallyDrop::new(Scratch(std::env::temp_dir().join(name)));
+    let s = ManuallyDrop::new(Scratch(car_platform::setup::temp().join(name)));
     assert_eq!(
         fs::read(s.path("untouched")).unwrap(),
         b"not part of the installation"

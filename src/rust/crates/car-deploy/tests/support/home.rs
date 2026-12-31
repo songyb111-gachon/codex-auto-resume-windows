@@ -34,7 +34,8 @@ impl Scratch {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("car-deploy-{}-{id}", std::process::id()));
+        let path =
+            car_platform::setup::temp().join(format!("car-deploy-{}-{id}", std::process::id()));
         fs::create_dir(&path).unwrap();
         Self(path)
     }

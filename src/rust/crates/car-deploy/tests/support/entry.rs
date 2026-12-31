@@ -8,8 +8,8 @@ impl Scratch {
     fn new() -> Self {
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("car-deploy-entry-{}-{id}", std::process::id()));
+        let path = car_platform::setup::temp()
+            .join(format!("car-deploy-entry-{}-{id}", std::process::id()));
         for folder in ["profile", "archive/install"] {
             fs::create_dir_all(path.join(folder)).unwrap();
         }

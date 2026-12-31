@@ -14,7 +14,8 @@ fn places(root: &Path) -> Places {
     }
 }
 fn folder(name: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!("car-deploy-cores-{name}-{}", std::process::id()));
+    let path =
+        car_platform::setup::temp().join(format!("car-deploy-cores-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     path
 }

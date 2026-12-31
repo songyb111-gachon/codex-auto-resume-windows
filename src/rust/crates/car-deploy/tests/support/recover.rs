@@ -107,6 +107,21 @@ fn recover_boundaries() {
     }
     recovered(&interrupt(true, "copied"), true);
 }
+
+/// Windows gives a folder with a long name a second, short one (`RUNNER~1`), and a variable may hold either. The
+/// home is the same one, whichever a run is given.
+#[test]
+fn a_home_is_recovered_by_its_short_name() {
+    for (event, old) in [("moved", true), ("copied", true), ("shortcut", false)] {
+        let s = interrupt(false, event);
+        let Some(short) = car_platform::setup::short_path(&s.0).filter(|p| *p != s.0) else {
+            return; // this volume keeps no short names
+        };
+        let named = std::mem::ManuallyDrop::new(Scratch(short));
+        let case = recovered(&named, false);
+        assert_eq!(case.restored, old, "{event} {:?}", case.lines);
+    }
+}
 #[test]
 fn unknown_never_clears_a_watcher() {
     let s = seed(false);

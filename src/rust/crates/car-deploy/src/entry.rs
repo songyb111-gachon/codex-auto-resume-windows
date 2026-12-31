@@ -285,6 +285,8 @@ fn under_lock(
     if !there && std::fs::create_dir_all(&root).is_err() {
         return stop(out, Failure::InvalidLocation);
     }
+    // A variable may hold a short name (RUNNER~1). What is recorded, and what Codex is told, has the whole one.
+    let root = car_platform::setup::long_path(&root).unwrap_or(root);
     let code = match Folder::open(&root) {
         Err(_) => stop(out, Failure::InvalidLocation),
         Ok(home) => {
