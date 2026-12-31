@@ -83,17 +83,19 @@ impl Raised {
         self.refusal.clone()
     }
 
-    /// A command delegated to the host can return its own actionable refusal.
-    pub(crate) fn into_command_failure(self) -> Failure {
-        match self.refusal {
-            Some(error) => Failure::Control(error),
-            None => self.into_failure(),
-        }
-    }
-
     /// The failure by its name alone. A refusal met here is not the caller's own, so it is none to answer with.
     pub(crate) fn into_failure(self) -> Failure {
         Failure::Other(self.class)
+    }
+}
+
+/// A command handed on to the host is answered with the host's own refusal where it gave one, which says what to do.
+impl From<Raised> for Failure {
+    fn from(mut raised: Raised) -> Self {
+        match raised.refusal.take() {
+            Some(error) => Self::Control(error),
+            None => raised.into_failure(),
+        }
     }
 }
 

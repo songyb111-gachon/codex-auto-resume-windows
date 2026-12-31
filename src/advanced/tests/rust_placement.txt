@@ -1,4 +1,6 @@
 policy arming jsonx kept raised vocabulary
+policy arming_keys
+policy arming_keys_tests
 policy arming_localproof
 policy arming_nu9_tests vocabulary
 policy arming_nur_tests vocabulary
@@ -7,6 +9,7 @@ policy arming_raising
 policy arming_words_tests
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
+codex autocheck::exit
 engine capabilities raised registry state::scoped
 engine capabilities::codexstart control::codexstart
 engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::sql surfaces vocabulary
@@ -107,12 +110,14 @@ courier courier::http
 courier courier::idna
 courier courier::keep credentials state state::py state::sql
 courier courier::launch state::session
+courier courier::launch::waits
 courier courier::main arming credentials registry state state::sql statement vocabulary
 courier courier::nameprep_gen
 courier courier::outbox state state::py state::sql vocabulary
 courier courier::page
 courier courier::remote jsonx state::py state::sql
 courier courier::resident state::sql vocabulary
+courier courier::resident::waits
 courier courier::scoped state::errors state::scoped state::sql
 courier courier::telegram credentials state state::py state::sql statement vocabulary
 courier courier::telegram::messages state

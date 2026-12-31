@@ -96,6 +96,8 @@ PLACED = {
     "arming_localproof": POLICY, "arming_owed": POLICY,
     # arming.rs's operations for the callers that take an answer alone
     "arming_raising": POLICY,
+    # the keys of arming's answers, which the registry's own words lend
+    "arming_keys": POLICY, "arming_keys_tests": POLICY,
     "proof": POLICY, "proof_view": POLICY, "try_result": POLICY,
     # eec9034c9: the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
     # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file

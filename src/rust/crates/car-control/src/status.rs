@@ -115,31 +115,28 @@ pub fn worded_in(mut found: Value, locale: &str) -> Value {
     found
 }
 
-/// The running watcher's self-check, or null where there is none to read.
-fn read_self_check(control: &Control, status: Option<&Map>) -> Res<Value> {
+/// The self-check file's document, or None where there is none to read.
+fn stored_self_check(control: &Control) -> Option<Value> {
     let path = control.paths.path(car_config::Which::SelfCheckFile);
-    let Ok(info) = std::fs::metadata(path) else {
-        return Ok(Value::Null);
-    };
+    let info = std::fs::metadata(path).ok()?;
     if !info.is_file() || control.host.is_symlink(path) || info.len() > 4096 {
-        return Ok(Value::Null);
+        return None;
     }
-    let Ok(bytes) = control.host.read_file(path) else {
-        return Ok(Value::Null);
-    };
-    let Ok(text) = String::from_utf8(bytes) else {
-        return Ok(Value::Null);
-    };
-    let Ok(document) = car_machine::compat::loads(&text) else {
-        return Ok(Value::Null);
-    };
-    let started = status
-        .and_then(|row| row.get("started_at"))
-        .cloned()
-        .unwrap_or(Value::Null);
-    // An unrepresentable start cannot identify this watcher.
-    let found = selfcheck::self_check(&document, &started).unwrap_or(Value::Null);
-    Ok(worded(control, found))
+    let text = String::from_utf8(control.host.read_file(path).ok()?).ok()?;
+    car_machine::compat::loads(&text).ok()
+}
+
+/// The running watcher's self-check, or null where there is none to read.
+fn read_self_check(control: &Control, status: Option<&Map>) -> Value {
+    let found = stored_self_check(control).and_then(|document| {
+        let started = status
+            .and_then(|row| row.get("started_at"))
+            .cloned()
+            .unwrap_or(Value::Null);
+        // A start that is no usable time cannot say which watcher wrote it.
+        selfcheck::self_check(&document, &started).ok()
+    });
+    found.map_or(Value::Null, |found| worded(control, found))
 }
 
 /// What the file of an armed power action says.
@@ -217,7 +214,7 @@ impl Control {
             ended: Lax::decode(ended),
             ended_at: Lax::decode(ended_at),
             self_check: if running == Some(true) {
-                read_self_check(self, status)?
+                read_self_check(self, status)
             } else {
                 Value::Null
             },

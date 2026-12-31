@@ -138,23 +138,26 @@ fn read_checked(
     {
         return Err(unavailable(std::io::ErrorKind::InvalidData.into()));
     }
-    if editing
-        && let Value::Object(map) = &raw
-        && let Some(Value::Int(v)) = map.get("config_version")
-        && !v.to_string().starts_with('-')
-        && v.as_i64().is_none_or(|n| n > CONFIG_VERSION)
-    {
-        return Err(SettingsError::refused(
-            "the settings file is from a newer version".to_owned(),
-        ));
-    }
-    if !matches!(&raw, Value::Object(map) if !matches!(
-        map.get("config_version"), Some(Value::Int(v)) if v.as_i64().is_none()
-    )) {
-        return Err(SettingsError::Unreadable {
-            reason: "ValueError".into(),
-            transient: false,
-        });
+    let damaged = || SettingsError::Unreadable {
+        reason: "ValueError".into(),
+        transient: false,
+    };
+    let Value::Object(settings) = &raw else {
+        return Err(damaged());
+    };
+    if let Some(Value::Int(version)) = settings.get("config_version") {
+        let ours = version.as_i64();
+        if editing
+            && !version.to_string().starts_with('-')
+            && ours.is_none_or(|n| n > CONFIG_VERSION)
+        {
+            return Err(SettingsError::refused(
+                "the settings file is from a newer version".to_owned(),
+            ));
+        }
+        if ours.is_none() {
+            return Err(damaged());
+        }
     }
     let values = Settings::read(os, &Value::Object(migrate(&raw)));
     Ok((values, stamp))

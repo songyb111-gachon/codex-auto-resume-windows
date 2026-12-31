@@ -4,7 +4,7 @@ use car_store::actions::{RECHECKED, RETIRED, UNRESOLVED};
 use car_store::schedule::USAGE_BY_RESCAN;
 
 use super::*;
-use crate::host::{Judge, Raised};
+use crate::host::Judge;
 
 /// A record that moved meanwhile, which Rescan leaves as it is.
 pub const CHANGED: &str = "changed";
@@ -42,10 +42,7 @@ impl Control {
     /// The Dashboard's Rescan and reconcile, judged by the watcher's own rules.
     pub fn rescan(&self, actor: &str, read_usage: bool) -> Res<Value> {
         let home = std::path::PathBuf::from(&self.paths.home);
-        let mut judge = self
-            .host
-            .rescan_judge(&home)
-            .map_err(Raised::into_command_failure)?;
+        let mut judge = self.host.rescan_judge(&home)?;
         self.rescan_pending(&mut *judge, actor, read_usage)
     }
 
