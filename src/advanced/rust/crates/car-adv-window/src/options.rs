@@ -357,6 +357,9 @@ impl Features {
         if slot == "courier.port" {
             self.courier.port587 = index == 1;
         }
+        if slot == crate::analytics::ORDER {
+            self.analytics.order.pick(value)
+        }
         self.draft.pick(slot, index);
         self.pick_rule(slot, index, value);
         self.choose(slot, Some(value), out);

@@ -171,6 +171,8 @@
   "page.analytics.save": "Uložit jako CSV...",
   "page.analytics.show": "Zobrazit konverzace",
   "page.analytics.tokens": "Tokeny za posledních {n} dní",
+  "page.analytics.order": "Pořadí",
+  "page.analytics.by_name": "Podle názvu",
   "page.analytics.total": "Celkem",
   "page.analytics.left": "{window}: zbývá {percent} %",
   "page.anchor.fixed": "Příští obnovení limitu: {time}.",

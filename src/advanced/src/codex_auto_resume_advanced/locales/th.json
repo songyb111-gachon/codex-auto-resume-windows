@@ -171,6 +171,8 @@
   "page.analytics.save": "บันทึกเป็น CSV...",
   "page.analytics.show": "แสดงการสนทนา",
   "page.analytics.tokens": "โทเค็นใน {n} วันที่ผ่านมา",
+  "page.analytics.order": "ลำดับ",
+  "page.analytics.by_name": "ตามชื่อ",
   "page.analytics.total": "รวม",
   "page.analytics.left": "{window}: เหลือ {percent}%",
   "page.anchor.fixed": "การรีเซ็ตครั้งถัดไปกำหนดไว้ที่ {time}",

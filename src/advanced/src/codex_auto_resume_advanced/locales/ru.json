@@ -171,6 +171,8 @@
   "page.analytics.save": "Сохранить как CSV...",
   "page.analytics.show": "Показать беседы",
   "page.analytics.tokens": "Токены за последние {n} дн.",
+  "page.analytics.order": "Порядок",
+  "page.analytics.by_name": "По названию",
   "page.analytics.total": "Итого",
   "page.analytics.left": "{window}: осталось {percent}%",
   "page.anchor.fixed": "Следующий сброс назначен на {time}.",

@@ -42,13 +42,14 @@ impl Catalog {
         let mut rows: Vec<_> = maps(m, "peers").map(|r| (r, self.peer(w, r))).collect();
         let waiting = |r: &Map| (standing(r) > 0).then(|| int(r, "pending").into());
         let written = |r: &Map| stamp(r, "written_at").filter(|_| get(r, "seen") != "clock");
+        let times = |a, b, down| known(a, b, down, f64::total_cmp);
         if let Some((column, down)) = order {
             rows.sort_by(|(a, _), (b, _)| match column {
                 0 => turned(compare(w.locale, get(a, "alias"), get(b, "alias")), down),
                 1 => turned(standing(a).cmp(&standing(b)), down),
-                2 => known(waiting(a), waiting(b), down),
-                3 => known(stamp(a, "next_check_at"), stamp(b, "next_check_at"), down),
-                _ => known(written(a), written(b), down),
+                2 => times(waiting(a), waiting(b), down),
+                3 => times(stamp(a, "next_check_at"), stamp(b, "next_check_at"), down),
+                _ => times(written(a), written(b), down),
             });
         }
         rows.into_iter().map(|(_, row)| row).collect()

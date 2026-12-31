@@ -171,6 +171,8 @@
   "page.analytics.save": "Lưu thành CSV...",
   "page.analytics.show": "Hiện cuộc trò chuyện",
   "page.analytics.tokens": "Token trong {n} ngày qua",
+  "page.analytics.order": "Thứ tự",
+  "page.analytics.by_name": "Theo tên",
   "page.analytics.total": "Tổng",
   "page.analytics.left": "{window}: còn {percent}%",
   "page.anchor.fixed": "Lần đặt lại tiếp theo được cố định lúc {time}.",

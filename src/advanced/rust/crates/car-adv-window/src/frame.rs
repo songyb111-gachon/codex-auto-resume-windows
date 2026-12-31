@@ -65,6 +65,7 @@ impl Widget for Rail {
 }
 pub const LIST: Key = "advanced.list";
 pub(crate) mod order;
+mod place;
 const COMMANDS: [Key; 4] = ["turn_on", "watch", "turn_off", "all_off"];
 pub fn column(gap: f32) -> Style {
     Style::of(Kind::Column {
@@ -370,13 +371,7 @@ impl Features {
             });
             if let Some(scroll) = v.nodes.scroll {
                 // Book restores before our inner viewport has its extents.
-                let y = if let Some(y) = self.courier_top(v, scroll) {
-                    y
-                } else if self.scroll_top {
-                    0
-                } else {
-                    (self.last_y * v.room.scale).round_ties_even() as i32
-                };
+                let y = self.column_top(v, scroll);
                 v.tree.scroll(scroll, |p| p.jump(y));
                 self.scroll_top = false;
             }
@@ -384,7 +379,9 @@ impl Features {
         if place.rect.h > 0.
             && let Some(scroller) = v.nodes.scroll.and_then(|s| v.tree.page(s))
         {
-            self.last_y = scroller.target() as f32 / v.room.scale;
+            let top = scroller.target();
+            self.last_y = top as f32 / v.room.scale;
+            self.analytics.order.read_at(v.tree, top);
         }
         v.tree.change::<List>(id, |l| {
             if (l.touch().press().focus() != Focus::Away) == focus {
@@ -400,18 +397,6 @@ impl Features {
             )
             .change
         });
-    }
-    /// AdvancedCourier.cs LandOnCourier: where the column is scrolled to for the courier's card, as it stands now. With push
-    /// notices off there is no card, and the column stays at its top, where Turn on is.
-    fn courier_top(&mut self, v: &View<'_>, scroll: Id) -> Option<i32> {
-        if self.landing != crate::page::Landing::Now {
-            return None;
-        }
-        self.landing = Default::default();
-        let card = v.nodes.id("courier.card")?;
-        let stack = std::iter::successors(Some(card), |id| v.tree.holder(*id))
-            .find(|id| v.tree.holder(*id) == Some(scroll))?;
-        Some(v.tree.pixels(card).y - v.tree.pixels(stack).y)
     }
     fn cards(&self, v: &mut View<'_>, p: Id, m: &Map) {
         let c = &self.c;

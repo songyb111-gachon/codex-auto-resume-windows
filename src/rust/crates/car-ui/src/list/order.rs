@@ -16,9 +16,14 @@ pub fn turned(cmp: Ordering, down: bool) -> Ordering {
     if down { cmp.reverse() } else { cmp }
 }
 /// By a value that a row may lack: such a row stands last in both directions.
-pub fn known(a: Option<f64>, b: Option<f64>, down: bool) -> Ordering {
-    match (a, b) {
-        (Some(a), Some(b)) => turned(a.total_cmp(&b), down),
+pub fn known<T>(
+    a: Option<T>,
+    b: Option<T>,
+    down: bool,
+    cmp: impl FnOnce(&T, &T) -> Ordering,
+) -> Ordering {
+    match (&a, &b) {
+        (Some(a), Some(b)) => turned(cmp(a, b), down),
         _ => b.is_some().cmp(&a.is_some()),
     }
 }
@@ -55,7 +60,7 @@ fn three_presses_come_back_and_what_is_missing_stands_last() {
         (true, [Some(7.), Some(3.), Some(0.), None, None]),
     ] {
         let mut values = [None, Some(3.), None, Some(7.), Some(0.)];
-        values.sort_by(|a, b| known(*a, *b, down));
+        values.sort_by(|a, b| known(*a, *b, down, f64::total_cmp));
         assert_eq!(values, sorted);
     }
 }

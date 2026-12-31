@@ -171,6 +171,8 @@
   "page.analytics.save": "שמירה כ-CSV...",
   "page.analytics.show": "הצגת שיחות",
   "page.analytics.tokens": "טוקנים ב-{n} הימים האחרונים",
+  "page.analytics.order": "סדר",
+  "page.analytics.by_name": "לפי שם",
   "page.analytics.total": "סך הכול",
   "page.analytics.left": "{window}: נותרו {percent}%",
   "page.anchor.fixed": "האיפוס הבא נקבע ל-{time}.",

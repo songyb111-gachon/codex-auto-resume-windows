@@ -171,6 +171,8 @@
   "page.analytics.save": "Mentés CSV-ként...",
   "page.analytics.show": "Beszélgetések megjelenítése",
   "page.analytics.tokens": "Tokenek az elmúlt {n} napban",
+  "page.analytics.order": "Sorrend",
+  "page.analytics.by_name": "Név szerint",
   "page.analytics.total": "Összesen",
   "page.analytics.left": "{window}: {percent}% maradt",
   "page.anchor.fixed": "A következő visszaállás rögzítve: {time}.",

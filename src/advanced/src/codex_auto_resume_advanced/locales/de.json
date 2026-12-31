@@ -171,6 +171,8 @@
   "page.analytics.save": "Als CSV speichern...",
   "page.analytics.show": "Unterhaltungen zeigen",
   "page.analytics.tokens": "Tokens der letzten {n} Tage",
+  "page.analytics.order": "Reihenfolge",
+  "page.analytics.by_name": "Nach Name",
   "page.analytics.total": "Gesamt",
   "page.analytics.left": "{window}: {percent} % übrig",
   "page.anchor.fixed": "Nächstes Zurücksetzen festgelegt auf {time}.",

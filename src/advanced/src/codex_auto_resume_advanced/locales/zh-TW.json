@@ -171,6 +171,8 @@
   "page.analytics.save": "另存為 CSV...",
   "page.analytics.show": "顯示對話",
   "page.analytics.tokens": "最近 {n} 天的 Token",
+  "page.analytics.order": "排序",
+  "page.analytics.by_name": "依名稱",
   "page.analytics.total": "合計",
   "page.analytics.left": "{window}：剩餘 {percent}%",
   "page.anchor.fixed": "下次重設已固定在 {time}。",

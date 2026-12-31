@@ -21,7 +21,7 @@ fn stamp(r: &Record, field: &str) -> f64 {
 }
 fn times(a: f64, b: f64, down: bool) -> Ordering {
     let stamp = |at: f64| (at > 0.).then_some(at);
-    known(stamp(a), stamp(b), down)
+    known(stamp(a), stamp(b), down, f64::total_cmp)
 }
 impl Order {
     pub fn click(&mut self, col: usize) {

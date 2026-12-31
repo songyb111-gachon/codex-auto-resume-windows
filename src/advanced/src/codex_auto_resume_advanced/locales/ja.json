@@ -171,6 +171,8 @@
   "page.analytics.save": "CSV として保存...",
   "page.analytics.show": "会話を表示",
   "page.analytics.tokens": "直近 {n} 日のトークン",
+  "page.analytics.order": "並び順",
+  "page.analytics.by_name": "名前順",
   "page.analytics.total": "合計",
   "page.analytics.left": "{window}: 残り {percent}%",
   "page.anchor.fixed": "次のリセットは {time} に固定されました。",

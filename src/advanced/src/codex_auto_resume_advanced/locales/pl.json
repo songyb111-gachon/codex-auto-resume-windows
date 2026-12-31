@@ -171,6 +171,8 @@
   "page.analytics.save": "Zapisz jako CSV...",
   "page.analytics.show": "Pokaż rozmowy",
   "page.analytics.tokens": "Tokeny z ostatnich {n} dni",
+  "page.analytics.order": "Kolejność",
+  "page.analytics.by_name": "Według nazwy",
   "page.analytics.total": "Razem",
   "page.analytics.left": "{window}: zostało {percent}%",
   "page.anchor.fixed": "Następny reset ustalony na {time}.",
