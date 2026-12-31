@@ -3,6 +3,7 @@
 mod twin_machine;
 
 use car_machine::json::{Map, Str, Value};
+use car_store::open::Windows;
 use twin_machine::{Knobs, Recording, cli, fresh, guards, machine, nothing_else_reached};
 
 const THREAD: &str = "0a1b2c3d-0001-7000-8000-000000000001";
