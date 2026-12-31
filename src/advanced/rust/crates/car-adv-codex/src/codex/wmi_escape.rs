@@ -324,7 +324,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let mut job = chain.create_job_object();
     let mut helper: Option<i64> = None;
     let mut helper_handle: Handle = 0;
-    let mut heartbeat_pid: Option<i64> = None;
+    let mut seen: Handle = 0; // the heartbeat, held from when it was first seen: its number stays its own
     let outcome = (|| -> Result<Facts, Raised> {
         if job == 0
             || !chain.set_information_job_object(
@@ -356,7 +356,9 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         let Value::Object(heartbeat) = &heartbeat else {
             return Err(Raised(FaultKind::MissingAttribute.class()));
         };
-        heartbeat_pid = int_pid(heartbeat.get("pid"));
+        if let Some(pid) = int_pid(heartbeat.get("pid")) {
+            seen = chain.open_process(ALIVE_ACCESS | PROCESS_TERMINATE, false, pid);
+        }
         facts.in_job = Some(truthy(heartbeat.get("in_job")));
         facts.job_kills_on_close = Some(truthy(heartbeat.get("kill_on_close")));
         let helper_alive_before = alive(chain, pid);
@@ -364,14 +366,14 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         job = 0;
         chain.sleep(tuned().settle_seconds);
         facts.kill_on_close = helper_alive_before && !alive(chain, pid);
-        facts.survived = match heartbeat_pid {
-            Some(pid) => alive(chain, pid),
-            None => false,
-        };
+        facts.survived = seen != 0 && chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT;
         Ok(facts.clone())
     })();
-    if let Some(pid) = heartbeat_pid {
-        terminate(chain, pid);
+    if seen != 0 {
+        if chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT {
+            chain.terminate_process(seen, 1);
+        }
+        chain.close_handle(seen);
     }
     if let Some(pid) = helper
         && chain.wait_child(pid, 1.0).is_err()
@@ -386,65 +388,6 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     }
     chain.remove(&workdir);
     outcome
-}
-
-/// The reference command and both waits for the comparison harness.
-pub struct HelperPlan {
-    pub command: String,
-    pub timeout: f64,
-    pub then_sleep: f64,
-}
-
-/// `_helper_main(src_paths, workdir, pythonw, bootstrap)`, as a plan: nothing is run.
-pub fn helper_plan(src_paths: &str, workdir: &str, launcher: &str, bootstrap: &str) -> HelperPlan {
-    let options: Vec<String> = NO_REMOTE_DEBUG
-        .iter()
-        .map(|each| (*each).to_owned())
-        .collect();
-    HelperPlan {
-        command: heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
-        timeout: tuned().wmi_timeout,
-        then_sleep: tuned().helper_seconds,
-    }
-}
-
-pub fn python_helper_main(
-    hands: &mut dyn RoleHands,
-    src_paths: &str,
-    workdir: &str,
-    launcher: &str,
-    bootstrap: &str,
-) {
-    let plan = helper_plan(src_paths, workdir, launcher, bootstrap);
-    if returned(hands.create(&plan.command, plan.timeout)) {
-        hands.sleep(plan.then_sleep);
-    }
-}
-
-/// Which hand `_role(role, src_paths, rest)` calls on the reference's route, nothing run: `_helper_main(src_paths,
-/// rest[0], rest[1], rest[2])`, `_heartbeat_main(rest[0])`, or nothing for another word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PythonRole {
-    Helper,
-    Heartbeat,
-    Nothing,
-}
-
-/// `_role`'s dispatch on the reference's route over `rest`'s length: IndexError where the hand's words are not all there.
-pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
-    let given = |wanted: usize, found: PythonRole| {
-        if rest < wanted {
-            return Err(Raised(FaultKind::OutOfBounds.class()));
-        }
-        Ok(found)
-    };
-    match role {
-        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => given(3, PythonRole::Helper),
-        Value::Str(word) if word.as_str() == Some(HEARTBEAT_ROLE) => {
-            given(1, PythonRole::Heartbeat)
-        }
-        _ => Ok(PythonRole::Nothing),
-    }
 }
 
 // ------------------------------------------------------------------------------------------------ the started roles
@@ -793,3 +736,8 @@ mod role_tests {
         }
     }
 }
+
+mod python;
+#[cfg(test)]
+mod tests;
+pub use python::*;
