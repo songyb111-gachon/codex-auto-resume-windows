@@ -57,6 +57,8 @@ pub const STATE_NEWER: &str = "state_newer";
 pub const STATE_OLDER: &str = "state_older";
 pub const STATE_UNREADABLE: &str = "state_unreadable";
 pub const STATE_BUSY: &str = "state_busy";
+/// A log that is there and cannot be read may name another version around any of the records.
+pub const LOG_UNREADABLE: &str = "log_unreadable";
 pub const LEDGER_NEWER: &str = "ledger_newer";
 pub const LEDGER_UNREADABLE: &str = "ledger_unreadable";
 pub const NO_ENGINE_VERSION: &str = "no_engine_version";
@@ -315,6 +317,17 @@ pub fn log_lines_with(
     evidence::log_lines(&texts, clock)
 }
 
+/// The log's lines, or None where a copy that is there cannot be read now.
+pub fn whole_log(control: &Control, clock: &dyn LocalClock) -> Option<Vec<(f64, String)>> {
+    let failed = std::cell::Cell::new(false);
+    let lines = log_lines_with(&control.paths, clock, &|path| {
+        let read = control.host.read_file(path);
+        failed.set(failed.get() || read.is_err());
+        read
+    });
+    (!failed.get()).then_some(lines)
+}
+
 /// `watcher_view(paths)`: the watcher's own report as every reader takes it, or None.
 pub fn watcher_view(control: &Control) -> Option<Value> {
     let os = control.host.os();
@@ -460,9 +473,7 @@ pub(super) fn collect_report(
     // The Dashboard's report reads no spend ledger: `by_route(rows, {}, reach)`.
     let (rows, routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
     let clock = control.host.local_clock();
-    let lines = log_lines_with(&control.paths, &*clock, &|path| {
-        control.host.read_file(path)
-    });
+    let lines = whole_log(control, &*clock).ok_or(Refused::Code(LOG_UNREADABLE))?;
     let view = match view {
         Some(given) => given,
         None => watcher_view(control),

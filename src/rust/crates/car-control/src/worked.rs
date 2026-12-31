@@ -292,19 +292,11 @@ impl Control {
         let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
-        let failed = std::cell::Cell::new(false);
-        let lines = reading::log_lines_with(&self.paths, &*clock, &|path| {
-            let read = self.host.read_file(path);
-            if read.is_err() {
-                failed.set(true);
-            }
-            read
-        });
         // The log that is missing may name another version around any of the records.
-        if failed.into_inner() {
+        let Some(lines) = reading::whole_log(self, &*clock) else {
             *unread = true;
             return Worked::unavailable();
-        }
+        };
         let timeline = evidence::engine_timeline(&lines);
         let (placed, _elsewhere, _unplaced) = evidence::place(&rows, &timeline, version, version);
         if unknown > 0
