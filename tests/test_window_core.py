@@ -39,14 +39,13 @@ class SourceTests(unittest.TestCase):
                     if not line.lstrip().startswith("//"):
                         for literal in re.findall(r'"([^"]*\.pyw?\b[^"]*)"', line):
                             found.setdefault(path.relative_to(CRATES).as_posix(), []).append(literal)
-        # Edition sentinels, their negative case and the catalog test's Python reference.
+        # Edition sentinels and their negative case.
         self.assertEqual(found, {
             "car-window/src/app/pill_tests.rs": ["__init__.py"],
             "car-installer/src/archive.rs": ["payload/app/src/{ADVANCED_PACKAGE}/__init__.py",
                                              "__init__.py", "other.py", "__init__.py"],
             "car-installer/src/look.rs": ["__init__.py"] * 3,
             "car-installer/src/contracts/choices.rs": ["__init__.py"],
-            "car-installer/src/contracts/language.rs": ["../../../../../codex_auto_resume/l10n.py"],
         })
 
     def test_the_build_scripts_keep_the_obsolete_launchers_out(self):
@@ -147,6 +146,18 @@ class SourceTests(unittest.TestCase):
             (b'"help.project_policy"',
              b'"help.allow_agent_created_threads": "This also recovers turns started by the Codex queue or a goal '
              b'and uses your allowance.",'),
+        ):
+            self.assertEqual(expected.count(b"          " + before), 1)
+            expected = expected.replace(b"          " + before, b"          " + line + b"\n          " + before, 1)
+        # From c717f7282 (v0.6.31): what a changed message asks before it is closed, and when a last check is tried again.
+        # And from dc09986f6: the installer that finishes an installation begun with other options.
+        for before, line in (
+            (b'"confirm.clear"', b'"confirm.close_message": "Close without saving your changes to the message?",'),
+            (b'"pending.unavailable"',
+             b'"pending.retry_message": "Could not finish the last check before sending. Next try at {time}.",'),
+            (b'"installer.maintain.heading"',
+             b'"installer.done.continue_with": "Continue with the original account and options using the v{version} '
+             b'{edition} installer.",'),
         ):
             self.assertEqual(expected.count(b"          " + before), 1)
             expected = expected.replace(b"          " + before, b"          " + line + b"\n          " + before, 1)
