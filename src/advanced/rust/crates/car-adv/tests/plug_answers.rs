@@ -769,11 +769,22 @@ fn taken_up(homes: &Homes, out: &mut String) {
     }
 }
 
+/// A hook, the points it hangs on, what they answer, what they answer in vain, where the capability stands, and the
+/// questions put.
+type Optional<'a> = (
+    &'a str,
+    &'a [&'a str],
+    &'a str,
+    &'a str,
+    ArmingState,
+    &'a [Step<'a>],
+);
+
 /// The hooks a code may lack, each answering everything there is.
 fn optional(homes: &Homes, out: &mut String) {
     let plain = format!("[{}]", record(""));
     let due = format!("[{}, 1.0]", record(""));
-    let cases: &[(&str, &[&str], &str, &str, ArmingState, &[Step<'_>])] = &[
+    let cases: &[Optional<'_>] = &[
         (
             "carries",
             &["unloaded", "sender"],
