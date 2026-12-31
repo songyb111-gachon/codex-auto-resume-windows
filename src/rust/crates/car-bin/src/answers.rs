@@ -1,5 +1,5 @@
-//! What the setup program asks before install.ps1 starts, and hands on (v0.6.28-beta.2, seat nostart; DESIGN.md of
-//! plans/v0628-nops, stage 1): the home's claim and the canary, in one deliberate start of the new core by the program
+//! What the setup program asks before install.ps1 starts, and hands on (v0.6.28-beta.2):
+//! the home's claim and the canary, in one deliberate start of the new core by the program
 //! that installs - where until now PowerShell started it, out of a temporary folder, and security programs take exactly
 //! that for an attack (issue #80).
 //!
@@ -30,7 +30,7 @@ use crate::setup::{EXIT_OK, PLUGIN_NAME};
 pub const CLAIMED_HOME: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME";
 /// The program that said so, by its full path: the archive's own core, which has started and answered on this PC.
 pub const CLAIMED_CORE: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE";
-/// This run's token: 32 random hexadecimal digits, also written to [`TOKEN_FILE`] in the home (review finding 2).
+/// This run's token: 32 random hexadecimal digits, also written to [`TOKEN_FILE`] in the home.
 pub const CLAIMED_TOKEN: &str = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN";
 /// Beside the home's marker; install.ps1 reads it once and removes it, whatever the variables say.
 pub const TOKEN_FILE: &str = ".setup-claim";
@@ -258,7 +258,7 @@ fn refusal(why: &str, installed: bool) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    /// Review finding 4 (2026-12-21): a core given up on at the time limit ends with everything it started. The
+    /// A core given up on at the time limit ends with everything it started. The
     /// stand-in is a hidden cmd.exe that starts a child holding a file open and then waits far past the limit: once the
     /// limit has passed, nothing holds the file. Killing the one process left that child running (the file stayed held).
     #[test]

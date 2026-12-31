@@ -1,4 +1,4 @@
-"""S7.2a: the advanced plug's runtime against the v0.6.26 tag's (P7-DESIGN 3.2 `diffs_advplug_*`, 3.4 layer (2)).
+"""The advanced plug's runtime against the v0.6.26 tag's).
 
 Each scenario is run by the tag's own `Runtime` and by car-adv's (`advtrace`) over the tests' own capability, scripted the
 same on both sides (`advplug.py`): every answer, every hook asked of every code in order, and every row of advanced.sqlite
@@ -106,7 +106,7 @@ def corpus() -> list:
                  [ARM, ARM_OTHER, ["tick"], ["run"], ["states", True], ["tick"]]),
         scenario("an_errand_that_raises_trips_its_own", one, {"test_wake": {"tick": {"errand": {"raise": "OSError"}}}},
                  [ARM, ["tick"], ["run"], ["states", True]]),
-        # seat proxy5h2: the errand's own class in the watcher's log (`_said_raised`), never a bare "Exception"
+        # The errand's own class in the watcher's log (`_said_raised`), never a bare "Exception"
         scenario("an_errand_that_raises_is_said_with_its_class", [definition(), other(points=["tick"])],
                  {"test_wake": {"tick": {"errand": {"raise": "OSError"}}},
                   "test_other": {"tick": {"errand": {"raise": "KeyError"}}}},
@@ -201,7 +201,7 @@ class AdvPlugDiff(unittest.TestCase):
         catalogs = scratch / "catalogs"
         reference = advplug.run_reference(made, scratch / "reference-home", catalogs, scratch)
         rust = advplug.run_rust(made, scratch / "rust-home", catalogs)
-        # "said": the watcher's log lines (`_said_raised`), where a scenario asks for them (seat proxy5h2)
+        # "said": the watcher's log lines (`_said_raised`), where a scenario asks for them
         for part in ("results", "asked") + (("said",) if made.get("said") else ()):
             if json.dumps(reference[part]) != json.dumps(rust[part]):
                 self.fail("%s %s: %s" % (made["name"], part,

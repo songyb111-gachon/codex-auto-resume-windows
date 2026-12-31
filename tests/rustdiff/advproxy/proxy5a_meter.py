@@ -1,4 +1,4 @@
-"""Seat proxy5a: `engine.usage.UsageMeter` a test makes itself (`usage.UsageMeter(paths)`, `UsageMeter(paths,
+"""`engine.usage.UsageMeter` a test makes itself (`usage.UsageMeter(paths)`, `UsageMeter(paths,
 app_running=...)`) is car-adv's (advserve call `p5a`, ops_proxy5a.rs `meter.*`), one per instance, by its session -
 and `codex.inuse`'s `saw` / `elsewhere`, which that meter's look writes and core's plug reads.
 

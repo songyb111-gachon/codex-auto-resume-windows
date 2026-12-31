@@ -1,5 +1,5 @@
 //! What tests/test_gui_compat.py, test_gui_compat_local.py and test_gui_skeleton.py held of the C# window's
-//! compatibility card (ledger LED4).
+//! compatibility card.
 use super::*;
 use crate::{
     actions::tests::{matrix, mount, view},

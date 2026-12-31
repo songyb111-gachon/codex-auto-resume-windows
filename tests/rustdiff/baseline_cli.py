@@ -18,7 +18,7 @@ The Python side runs behind refguard.py (a reference run never reaches this PC's
 tag's modules to every Python number: `boot` is that cost, stated. Every run is on a scratch home with the engine named where
 no codex.exe is; `--exe` may be any program that takes the same words after its name (the harness's `car-core-stub`).
 
-The goal (RUSTIFY-DESIGN 5): at most a tenth of v0.6.26's and at most 50 ms median.
+The goal: at most a tenth of v0.6.26's and at most 50 ms median.
 """
 from __future__ import annotations
 

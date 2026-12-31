@@ -17,6 +17,7 @@
 //! reference's. car-adv's `product::measuring::SystemChain` fills [`Chain`] with car-platform's job and process calls
 //! and `SystemRoleHands` fills [`RoleHands`]; the diffs' stand-ins record every call.
 
+#[cfg(feature = "proxy-test")]
 use std::sync::{Mutex, PoisonError};
 
 use car_machine::json::{Map, Value};
@@ -42,9 +43,6 @@ pub const ALIVE_ACCESS: u32 = 0x0010_0000 | 0x1000;
 pub const PROCESS_TERMINATE: u32 = 0x0001;
 pub const PROCESS_ALL_ACCESS: u32 = 0x1F_0FFF;
 pub const WAIT_TIMEOUT: u32 = 0x0000_0102;
-/// The module's waits as a test has them patched (`patch.object(wmi_escape, "_HEARTBEAT_SECONDS", 0.0)`): a test seam of
-/// the advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
-/// product sets it ([`tune`]), so every use is the constant above there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuned {
     pub heartbeat_seconds: f64,
@@ -62,22 +60,23 @@ impl Tuned {
     };
 }
 
+#[cfg(feature = "proxy-test")]
 static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
 
 /// From now on these waits (None: the shipped ones); the ones before, for the caller to put back.
+#[cfg(feature = "proxy-test")]
 pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
-    std::mem::replace(
-        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
-        found,
-    )
+    let mut held = TUNED.lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *held, found)
 }
 
 /// The waits in force.
 pub fn tuned() -> Tuned {
-    TUNED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .unwrap_or(Tuned::SHIPPED)
+    #[cfg(feature = "proxy-test")]
+    if let Some(value) = *TUNED.lock().unwrap_or_else(PoisonError::into_inner) {
+        return value;
+    }
+    Tuned::SHIPPED
 }
 
 /// The temporary folder's prefix (`tempfile.mkdtemp(prefix=...)`).

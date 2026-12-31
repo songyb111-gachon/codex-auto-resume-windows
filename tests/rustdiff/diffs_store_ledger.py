@@ -1,4 +1,4 @@
-"""Seat nu-c (COVERAGE.md T2 #1 and #4): car-store's claim ledger (P11) and errand guard (P8), asked by a scripted
+"""car-store's claim ledger (P11) and errand guard (P8), asked by a scripted
 ledger, held to the reference's store (`store/ledger.py`, `store/plugclaims.py`).
 
 covcases reached car-engine's claim path over the TEST's Python store (the scenario proxy keeps it), so car-store's own

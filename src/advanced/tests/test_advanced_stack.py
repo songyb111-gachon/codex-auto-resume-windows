@@ -2,7 +2,7 @@
 
 `tests/test_stack.py` places every module of `src/` on one item and holds the crate graph the imports make.
 This is that test for `src/advanced/src`, which it does not read (it places `srcscan.modules()`, and that is `src/`
-only). The v0.6.27 port gives the advanced edition one crate in the alpha, `car-adv` (D19), because the nine groups
+only). The v0.6.27 port gives the advanced edition one crate in the alpha, `car-adv`, because the nine groups
 its modules fall into make one cycle through seven of them: `arming.py` reads `engine.usage`, `state/schema.py`
 reads `registry`, `engine/push.py` reads `report.records`, `courier/api.py` reads `control.remote`, `ledger.py` reads
 `engine.hookclaims`. Splitting it is v0.6.27 final work, and starts by cutting that cycle - which this holds, so the
@@ -10,10 +10,10 @@ cuts are listed here, each with the modules that make it, before any of them is 
 
 So it places, holds and lists, the way test_stack does:
 
-  * `ITEM` - every module on exactly one item: the nine groups crate-map.md names for them (machine, policy, store,
+  * `ITEM` - every module on exactly one item: the nine groups (machine, policy, store,
     codex, platform, engine, control, courier, hook - the first six are core's items too), and two items that are no
-    crate: `retired` (the Pythons page's backend and the python.org downloads, which the Rust edition does not have,
-    D8) and `tooling` (the measurement harness and the evidence writer, which a person runs from a checkout, D10).
+    crate: `retired` (the Pythons page's backend and the python.org downloads, which the Rust edition does not have)
+    and `tooling` (the measurement harness and the evidence writer, which a person runs from a checkout).
   * `EDGES` - which item calls which, as the imports run today, held both ways.
   * `CYCLES` - the strongly connected groups of the graph, as it is. A cycle that is gone fails: take it off.
   * `UNWANTED` - the edges that make the cycles, read against `ORDER` (lowest layer first: an edge may call down).
@@ -98,9 +98,9 @@ ITEM = {_q(name): item for item, names in {
     # What a capability is and who turns it on: the registry, the arming, the statements, the standards a
     # capability may depart from, what an administrator's keys allow, and the build-time table of measurements.
     POLICY: ("registry", "arming", "policy", "standards", "statement", "measured"),
-    # D8: no Python picker in the Rust edition.
+    # No Python picker in the Rust edition.
     RETIRED: ("control.pythons", "courier.pythonorg", "pythoncheck"),
-    # D10: run from a checkout by a person.
+    # run from a checkout by a person.
     TOOLING: ("measure", "evidence"),
 }.items() for name in names}
 
@@ -284,7 +284,7 @@ class PlacementTests(unittest.TestCase):
         self.assertEqual(sorted(ORDER), sorted(ITEMS))
 
     def test_the_package_is_the_one_whose_marker_stays_in_the_archive(self):
-        # The marker stub (`__init__`, D9) is the engine's: it names nothing and imports nothing.
+        # The marker stub (`__init__`) is the engine's: it names nothing and imports nothing.
         self.assertEqual(ITEM[PACKAGE], ENGINE)
         self.assertEqual(imports(PACKAGE), ())
 

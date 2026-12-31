@@ -1,4 +1,4 @@
-"""Every compatibility data sequence and report count file the repository holds, for the S3.3 registry diffs.
+"""Every compatibility data sequence and report count file the repository holds, for the registry diffs.
 
 `documents()`: the bundled data at every commit that changed it (git history of src/codex_auto_resume/data/
 codex_compat.json), the frozen fixture, the advanced edition's data, the community fixtures, and documents made from
@@ -61,7 +61,7 @@ def broken(document: dict) -> list[tuple[str, dict]]:
     out.append(("an advisory with no range", copy(advisories=[{"id": "CAR-2026-0003", "affects": {},
                                                                "capabilities": ["queue_withdraw"],
                                                                "reason": "delivery_unverified"}])))
-    # Seat covstd: the two above are refused by both readers (no "state", no "match"), so no advisory was ever in
+    # The two above are refused by both readers (no "state", no "match"), so no advisory was ever in
     # force and `_in_range` never ran; these are advisories as the schema has them: a closed range, an open top, an
     # open bottom, a prerelease bound, an unknown reason word and a capability no one knows.
     in_force = [{"id": "CAR-2026-0011", "state": "INCOMPATIBLE",

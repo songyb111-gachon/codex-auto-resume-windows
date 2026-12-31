@@ -4,7 +4,7 @@
 //! The supervisor holds one handle of its own to the watcher's named, manual-reset stop event from the start
 //! ([`StopFlag::hold`]) and after the watcher ends looks at it without waiting ([`StopFlag::signalled`]), or waits on
 //! it instead of sleeping ([`StopFlag::wait`]). Nothing is signalled or reset here: the event is only held and looked
-//! at. The Windows calls are car-platform's `wake::EventKernel` (D3); a test hands in a stand-in.
+//! at. The Windows calls are car-platform's `wake::EventKernel`; a test hands in a stand-in.
 
 use car_machine::domain::errors::AdapterError;
 use car_platform::paths::pathlib_text;

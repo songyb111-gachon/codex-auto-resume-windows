@@ -54,8 +54,8 @@ A lane runs in one of two shapes (the maintainer, 2026-12-08): whole, as above, 
 tests/data/window_modules.json, every test of which needs the settings window compiled (tests/windowscan.py says which;
 tests/test_window_modules.py holds the list to it). The window is C#, the same bytes whichever Python compiles it, so
 test.yml ran each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
-and dealt 3.14's and 3.15's parts from the rest (`--window-modules without`); since gate 2 came to dev (seat gate2int,
-2026-12-12) every job that runs the suite runs it on the release's Python alone, whole, and `without` is a run by hand's.
+and dealt 3.14's and 3.15's parts from the rest (`--window-modules without`); since
+2026-12-12 every job that runs the suite runs it on the release's Python alone, whole, and `without` is a run by hand's.
 `--check` proves both shapes: for every
 count, the whole lane's parts are exactly the discovered suite, and the parts without the window modules exactly the
 suite less their tests; so every test id still runs at least once per edition. A tree with no list (the release archive
@@ -739,10 +739,10 @@ def compare(first: str, second: str) -> int:
 
 # --- the tooling job: the tools and the runner on the newest Python -----------------------------------
 #
-# From v0.6.27-beta.3 (Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md; the maintainer's T2 of 2026-12-06) the suite runs on
+# From v0.6.27-beta.3 the suite runs on
 # the Python the release bundles, to the patch, and on the Rust core; one job of test.yml keeps the newest Python, so a
-# Python that breaks this runner or the repository's tools is seen when it comes out (the maintainer's "CI newest",
-# 2026-10-31). Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
+# Python that breaks this runner or the repository's tools is seen when it comes out.
+# Not a lane: a lane is dealt by a durations table, and these files are one job of about a minute and a
 # half. They also run in every lane, so nothing here is held only here.
 TOOLING = ("test_build_tooling_audit.py", "test_durations_refresh.py", "test_private_release.py",
            "test_python_support.py", "test_rust_ci_deal.py", "test_rust_lanes.py", "test_rustdiff_*.py",
@@ -770,8 +770,8 @@ def run_tooling(verbose: bool, annotate: bool) -> dict:
 
 # --- the gate's proof that no test id is lost (--held) ------------------------------------------------
 #
-# Stage 1 takes test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job: the maintainer's
-# rule (TESTS-RUST-DESIGN section 6, "all gains, no loss"). Commit A of the gate seat runs both in one run; this reads
+# Remove test.yml's Python-core lanes off CI only once every test id they ran is held by a kept job.
+# Run both sets of jobs together. This reads
 # that run's artifacts (`gh run download <run> -D DIR`, a folder per artifact) and answers, for every test id each old
 # lane ran - with its edition and the tree it ran on (dev's, or main's with the Korean taken off) - where a kept job ran
 # it with the same edition on the same tree, and how it came out there.
@@ -779,11 +779,11 @@ def run_tooling(verbose: bool, annotate: bool) -> dict:
 # Each artifact's folder says what it holds. An outcomes file in a folder of no name here refuses the proof, so no
 # file is left unread; a folder that holds no outcomes (seconds, the Rust build) is passed over.
 HELD_ARTIFACTS = (
-    # the Python-core lanes Stage 1 removes
+    # The Python-core lanes being removed
     (r"outcomes-(?:standard|advanced)-3\.\d+-\d+", "old", "dev", "python"),
     (r"outcomes-release-main-tree-\d+", "old", "main", "python"),
-    # the same standard and advanced lanes as python-lanes.yml runs them weekly on dev since beta.3 (the maintainer's answer
-    # of 2026-12-07): scripts/test_parts.py's parts on the Python core and the release's Python, so no version in the name.
+    # The same standard and advanced lanes as python-lanes.yml runs them weekly on dev since beta.3:
+    # scripts/test_parts.py's parts on the Python core and the release's Python, so no version in the name.
     # It has no main-tree lane: beside a tests run it shows dev's tree only, and the main view's old ids come from a
     # side-by-side run that kept outcomes-release-main-tree (the proof says which trees the old lanes ran).
     (r"outcomes-(?:standard|advanced)-\d+", "old", "dev", "python"),
@@ -1294,7 +1294,7 @@ def parse_parts(text: str) -> int | dict[str, int]:
 
 def parse_parts_without_window(text: str) -> dict[str, int]:
     """--parts-without-window: each lane's part count without its window modules, for lanes run in that shape:
-    `standard=3,advanced=5`. A lane it does not name has no such shape (no workflow runs one since seat gate2int)."""
+    `standard=3,advanced=5`. A lane it does not name has no such shape (no workflow runs one)."""
     return named_counts(text, "--parts-without-window")
 
 
@@ -1321,7 +1321,7 @@ def refresh_seconds(paths, count, path: Path | None = None, without: dict | None
     written. Returns whether the durations were written, and a line for each lane saying what its longest
     part would be, then a `refused:` line for each lane the fresh table leaves uneven. `count` is every
     lane's part count, or each lane's own: test.yml deals the standard lane into 3 and the others into 4.
-    `without` is each lane's part count without its window modules (none in CI since seat gate2int): those deals are
+    `without` is each lane's part count without its window modules (none in CI): those deals are
     weighed and held even too, a line each (`lane X without the window modules: ...`)."""
     counts = lane_counts(count)
     without = dict(without or {})

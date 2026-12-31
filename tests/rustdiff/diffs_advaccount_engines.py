@@ -1,4 +1,4 @@
-"""S7.2b: the two capabilities' codes - account_switch's watch (`engine/account.py`: the salted digest, the change of
+"""The two capabilities' codes - account_switch's watch (`engine/account.py`: the salted digest, the change of
 account holding core's waits and the counting reset rules, `forget`) and account_auto_switch (`engine/autoswitch.py`: the
 look, its reasons not to act, the episode, the 24-hour ceiling, the choice of the account with most room, the switch,
 what a switch left settled, the person's own put-in, P7's early answer) - each made with scripted seams over a real
@@ -99,7 +99,7 @@ class AutoSwitchDiff(AdvAccountDiff):
         base = {"home": "st", "codex": "codex", "saved": saved(TGT, CUR)}
         cases = []
 
-        # Armed as the watcher has it (v0.6.29, seat fixadv): a home with no row of its own has no state file yet, and
+        # Armed as the watcher has it (v0.6.29): a home with no row of its own has no state file yet, and
         # whether one is made before the first count is not what this is about.
         armed = [["move", ["account_auto_switch", "armed"], {"actor": "dashboard", "at": 100.0}]]
 

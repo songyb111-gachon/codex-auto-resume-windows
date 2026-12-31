@@ -98,7 +98,7 @@ pub const ROOMS: [Room; NAMES.len()] = [
     room(i64::MAX),
 ];
 
-/// What a whole window moves by with nothing of ours kept, over the 8 to 24 repetitions judged (STEP-REPWIN.md). `native`:
+/// What a whole window moves by with nothing of ours kept, over the 8 to 24 repetitions judged. `native`:
 /// letters, brushes and layouts of Windows' own, 1.8 MB up and 1.4 MB down again. `outside`: a card's driver took about 14 MB
 /// more at once, two or three times in a process, at any moment. `handles`: what draws keeps some for each of its threads,
 /// which come and go, on a card and with Windows' own device: up to 12 more in one stretch, and then none. One left behind by

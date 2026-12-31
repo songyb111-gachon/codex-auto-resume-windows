@@ -146,7 +146,7 @@ Write-Output "pending=$([bool](Get-PendingInstall $OwnedHome))"
 Write-Output ($setupArgs -join ' ')
 $watcherUnconfirmed = $false
 """ + success + finish)
-        # The version is in place: nothing is unfinished, and another version may be picked (review 1227).
+        # The version is in place: nothing is unfinished, and another version may be picked.
         self.assertIn("pending=False", got)
         self.assertIn("setup --keep-state --no-startup", got)
         self.assertNotIn("--watcher-was-stopped", got)

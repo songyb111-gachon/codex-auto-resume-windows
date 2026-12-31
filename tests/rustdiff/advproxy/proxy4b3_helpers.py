@@ -1,4 +1,4 @@
-"""A private helper of the reference's `measure` a test replaced, asked back (seat proxy4b3, advserve ops_proxy4b3.rs).
+"""A private helper of the reference's `measure` a test replaced, asked back (advserve ops_proxy4b3.rs).
 
 `patch.object(measure, "_look", lambda ctx, thread: (True, 1))` replaces what the reference's probes call by name; under
 the proxy the probe is car-adv's, so each `measure.run` names the helpers a test has replaced (`replaced`) and car-adv's
@@ -29,7 +29,7 @@ def replaced() -> list:
     module = sys.modules.get(MODULE)
     if module is None:
         return []
-    from . import proxy5f_measure        # seat proxy5f: Turns.latest replaced
+    from . import proxy5f_measure        # Turns.latest replaced
     return [name for name in HELPERS if hasattr(module, name) and not _own(module, name)] + proxy5f_measure.replaced()
 
 

@@ -1,5 +1,5 @@
-//! Rust twins of what seat amend2 dropped from tests/test_cli.py on the Rust core (tests/tag_amendments.json class W-d;
-//! DECISIONS.md "Two maintainer answers", 2026-12-01). Each tag test below hands the command line a Python object the stub
+//! Rust twins of checks removed from tests/test_cli.py on the Rust core (tests/tag_amendments.json class
+//! W-d). Each tag test below hands the command line a Python object the stub
 //! cannot see (a FakeWinreg read back, `App.watcher_running`, `startup.aumid_registration` / `unregister_aumid`,
 //! `shortcut.uninstall`, `edition.plug`, the logging module's handlers, `compat_probes.source_checks`, `notify.show`).
 //! Here car-bin's command line runs in process on tests/twin_machine's host and outside, over this process's private
@@ -14,7 +14,7 @@
 //!
 //! Not twinned, as they are not the patch's alone: CliTests
 //! `test_switching_a_conversation_off_...` and UninstallSafetyTests `test_an_uninstall_that_keeps_the_state_says_which_
-//! edition_it_took_away` [advanced] are port gaps, DiscoveryTests reads the seats' own CODEX_AUTO_RESUME_CODEX_EXE.
+//! edition_it_took_away` [advanced] are port gaps, DiscoveryTests reads the tests' CODEX_AUTO_RESUME_CODEX_EXE.
 
 mod twin_machine;
 

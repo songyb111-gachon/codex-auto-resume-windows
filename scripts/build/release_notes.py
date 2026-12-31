@@ -185,7 +185,7 @@ def download_block(version: str, repository=None) -> str:
             % (link("Standard", "standard"), link("Advanced", "advanced"), base))
 
 
-# The longest release body this project publishes (the car-release checklist's rule, held here since v0.6.26, audit4 F4):
+# The longest release body this project publishes (the car-release checklist's rule, held here since v0.6.26,):
 # GitHub itself refuses a body over 125,000 characters, and only once the release is being made; the margin keeps a body
 # that grows on the way clear of that refusal. The largest so far is v0.6.11's, 58,350 characters.
 BODY_MAX = 100000
@@ -207,8 +207,8 @@ def notes(text: str, version: str, repository=None) -> str:
     return body
 
 
-# The special days and the hidden presses stay out of the release notes as out of every document (the maintainer, 2026-11-16;
-# audit4 F4). The words are taken from the code, not written here: brand/days.py's DAY_LOOKS (each day's name, as written
+# The special days and the hidden presses stay out of the release notes as out of every document.
+#). The words are taken from the code, not written here: brand/days.py's DAY_LOOKS (each day's name, as written
 # and with a space or a hyphen for its underscore, and its colours), the catalogs' status.aside keys and every sentence
 # they give in every language, and the phrases tests/test_gui_v0623_days.py already keeps out of the documents
 # (HIDDEN_PHRASES, held to that test by tests/test_release_notes_hidden.py). A word counts only whole, in any case, so
@@ -243,7 +243,7 @@ def hidden_words() -> tuple:
     return tuple(sorted(words, key=lambda word: (-len(word), word)))
 
 
-# What the words alone miss (v0.6.26 review R2): a plain description of a press, or a day's name inflected or spelled
+# What the words alone miss in v0.6.26: a plain description of a press, or a day's name inflected or spelled
 # apart. From the egg code (src/gui/SoftEggs.cs: its header calls them "the version's easter eggs", PressRun plays the special
 # one at the sixth press - Wanted = 6 - and ConfettiBurst throws the confetti) and the day tables (DAY_LOOKS' names and
 # the Korean names the ko catalog's status.aside_day_* sentences give them). Each pattern is matched whole, in any case.

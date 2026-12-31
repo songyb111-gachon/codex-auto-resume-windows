@@ -1,9 +1,9 @@
-"""rust.yml's Rust-core lanes (gate check 2, seat gate2ci) and tests/rustdiff/rust_lanes.py, which they run.
+"""rust.yml's Rust-core lanes and tests/rustdiff/rust_lanes.py, which they run.
 
-Gate check 2 (DECISIONS.md "When the port may go to dev and main") asks the existing tests unedited on Rust: the whole
-standard suite and the advanced files left after D8 by the advanced proxy. rust.yml has three jobs for it: one release
+CI runs the existing tests unedited on Rust: the whole
+standard suite and the advanced files left after removing the Python picker by the advanced proxy. rust.yml has three jobs for it: one release
 build of both workspaces, the standard suite in each edition's lane on it in parts, and the proxy's GREEN files - and from
-v0.6.27-beta.3 (seat gate) they are test.yml's suite on dev, main and pull requests, with main's view of the same (the
+v0.6.27-beta.3 they are test.yml's suite on dev, main and pull requests, with main's view of the same (the
 standard lane and the proxy on main's tree), where the Python core's lanes ran until then. Held here: the lanes'
 shape (parts, the build before the suite, the tags fetched, the token not left, the guard), and the script's rules (which
 files a lane runs, with what, and that a test which skips only without a cargo build fails the lane where it skips).
@@ -82,7 +82,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                      "--example surface_probe)",
                      "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv "
                      "--example advserve)",
-                     # seat coreharness: the advanced lane's stub, with the advanced edition's plug
+                     # The advanced lane's stub, with the advanced edition's plug
                      "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin "
                      "--example car-core-stub)"):
             self.assertIn(line + "\n", step + "\n")
@@ -169,7 +169,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                                      '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
                                      '--seconds "$env:RUNNER_TEMP\\seconds.json" '
                                      '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
-        # test.yml's advanced lane's schema opt-in (seat gate) runs here, not skip.
+        # test.yml's advanced lane's schema opt-in runs here, not skip.
         self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema", step)
         page = _step(proxy, "The advanced window test that reads the real MCP launcher")
         # once in the run: in the last part only
@@ -328,7 +328,7 @@ class ProxyTests(unittest.TestCase):
                     lanes.main(["--proxy", *extra])
 
 
-# --- the Rust gate: test.yml's call, main's view, the Rust CLI smoke (seat gate, v0.6.27-beta.3) -------------------------
+# --- the Rust gate: test.yml's call, main's view, the Rust CLI smoke (v0.6.27-beta.3) -------------------------
 
 MAIN_VIEW = ("rust-main-view", "rust-main-view-proxy")
 TESTS = ROOT / ".github" / "workflows" / "test.yml"
@@ -485,7 +485,7 @@ class RustSmokeTests(unittest.TestCase):
                     self.assertIn('%s: "%s"' % (name, value), self.step)
 
 
-# --- the release run (seat relrust) ------------------------------------------------------------------------------------
+# --- the release run ------------------------------------------------------------------------------------
 
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 PUBLIC = "songyb111-gachon/codex-auto-resume-windows"
@@ -514,7 +514,7 @@ def _needs(job: str) -> list:
 
 
 class ReleaseCallTests(unittest.TestCase):
-    """From the v0.6.27 first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") the release run's tests are rust.yml's jobs,
+    """From the v0.6.27 first beta the release run's tests are rust.yml's jobs,
     called by release.yml's `rust` job, and `build` waits for them: one definition of each Rust check on dev and on the tag.
     Each test here fails when the release could build without them, lose a lane, run them in a private copy, or have them
     cancelled."""
@@ -571,7 +571,7 @@ class ReleaseCallTests(unittest.TestCase):
         build = jobs["build"]
         self.assertIn("rust", _needs(build))
         self.assertIn("test", _needs(build))
-        # publish waits for the build and the rustdiff call (seat diffci; tests/test_rust_diff_ci.py ReleaseTests).
+        # publish waits for the build and the rustdiff call (tests/test_rust_diff_ci.py ReleaseTests).
         self.assertEqual(_needs(jobs["publish"]), ["build", "rustdiff"])
 
         def builds(rust, tested, test="success", private=False, cancelled=False):
@@ -615,7 +615,7 @@ class ReleaseCallTests(unittest.TestCase):
                 self.assertEqual(rendered(None, ref), "rust-" + ref)
                 self.assertNotEqual(rendered(True, ref), rendered(None, ref), "a push of the same ref would cancel it")
                 self.assertNotEqual(rendered(True, ref), "release-" + ref, "release.yml's own group")
-                # test.yml's call (seat gate) is a group of its own: a push of a branch rust.yml's trigger takes and a
+                # test.yml's call is a group of its own: a push of a branch rust.yml's trigger takes and a
                 # dispatched test.yml run on it never cancel each other, and a release's call is never test.yml's.
                 self.assertEqual(rendered(None, ref, gate=True), "rust-gate-" + ref)
                 self.assertNotIn(rendered(None, ref, gate=True), (rendered(None, ref), rendered(True, ref),
@@ -730,14 +730,14 @@ class ReleaseCallTests(unittest.TestCase):
 
 
 class RetiredT8Tests(unittest.TestCase):
-    """DECISIONS.md T8 (the maintainer's yes of 2026-12-06, "the 8 reference-only advanced files kept until the final, then
-    retired with dated entries"), brought into beta.8 by the maintainer's answer of 2026-12-14 (seat t8). A retired file
+    """The eight reference-only advanced files were
+    retired with dated entries in beta.8. A retired file
     leaves release.yml's `test` and test.yml's `rest` only: it stays in the tree, unedited (test_tag_amendments), and runs
     on in python-lanes.yml's weekly advanced lane on the Python reference; each of its test ids is RETIRED in
     tests/held_ledger.json by the same dated word, so the --held proof finds none of them lost. A reference-only file that
-    still covers what car-adv ships is not T8's to retire: it stays in REFERENCE_ONLY until the maintainer says."""
+    still covers what car-adv ships stays in REFERENCE_ONLY."""
 
-    # Reference-only files whose subject car-adv ships (seat t8): the capability pairs (#42's rule, car-adv's own pairs
+    # Reference-only files whose subject car-adv ships: the capability pairs (#42's rule, car-adv's own pairs
     # are not reached), the manual switch and the GitHub report (each waits for a product seam beta.8 may not add).
     KEPT = {"test_advanced_capability_pairs.py", "test_advanced_manual_switch.py", "test_advanced_report_github.py"}
     DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")

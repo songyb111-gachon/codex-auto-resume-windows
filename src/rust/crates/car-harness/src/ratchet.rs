@@ -1,4 +1,4 @@
-//! The emulation ratchet (RUSTIFY-DESIGN 3.3, seat R0): how much of Python's behaviour each shipped crate still carries,
+//! The emulation ratchet: how much of Python's behaviour each shipped crate still carries,
 //! counted and held. A count may fall (the restructure removes emulation); it may not grow past the baseline file.
 //!
 //! What is counted, per shipped crate of both workspaces: the lines of its `src/` that spell

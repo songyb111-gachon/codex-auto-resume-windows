@@ -1,4 +1,4 @@
-"""Seat proxy4a's asked world: window_anchor's (advserve worlds_proxy4a.rs). Each seam answers with what the test set on
+"""The window_anchor test environment (advserve worlds_proxy4a.rs). Each seam answers with what the test set on
 the code (`code._session`, `_told`, `_make_backend`, `_begin`, `_log`), else the reference's own default for it - but
 never a process or a Codex session of this PC: the request starts through `subprocess.Popen` only where the test
 patched it (`worlds._patched`'s rule), and a usage read with no session of the test's refuses (no Codex is opened).

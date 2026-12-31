@@ -1,4 +1,4 @@
-"""The command line, plugin_setup.py's commands and the dispatcher (seat S5.2, car-bin): the same `codex-auto-resume.exe
+"""The command line, plugin_setup.py's commands and the dispatcher: the same `codex-auto-resume.exe
 <argv>` through the reference tag's `cli.main` / `plugin_setup.main` (cliworld.HOOK) and through car-bin (car-harness
 `cli.run`), over the same scratch installation and world. Compared byte for byte: stdout, the exit code, stderr (where
 the reference did not end in a traceback, whose text is Python's own), every file under the workspace (the settings,
@@ -32,7 +32,7 @@ import wiregolden as wg
 T1, T2, T3 = wg.T1, wg.T2, wg.T3
 RESET, BACKOFF, RECOVERED, EXHAUSTED = wg.WAITING_RESET, wg.WAITING_BACKOFF, wg.RECOVERED, wg.EXHAUSTED
 COUNTS = {"runs": 0, "calls": 0}
-# Seat stopfix (REVRACE inherited 3 in the command line): `stop`, `uninstall` and `downgrade-state --stop-watcher` (or an
+# `stop`, `uninstall` and `downgrade-state --stop-watcher` (or an
 # abbreviation of it) ask the watcher to stop again while its mutex is held and no signal has landed (car-control
 # `StopAsking`), so their Host calls go through the intended differences' rails.
 STOP_ASKING = ("stop", "uninstall")
@@ -409,7 +409,7 @@ class SetupDiff(CliBase):
             (["uninstall"], {"watcher_running": True}, None),
         ]
         for argv, world, tune in cases:
-            # F7: a Run value whose program is not there names no installation, so setup goes on.
+            # A Run value whose program is not there names no installation, so setup goes on.
             stale = argv == ["setup"] and "watcher-launcher.py" in world.get("startup_value", "")
             with self.subTest(argv=argv, world=world):
                 self.run_cli(argv, world=world, tune=tune, told=in_outline,
@@ -425,7 +425,7 @@ class SetupDiff(CliBase):
                                                                                              COUNTS["calls"]))
 
     def failed_pick(self, name, tune):
-        """O2 (the maintainer's answer of 2026-11-28; seat auditleft): a stopped watcher plus a failed pick. v0.6.26's own
+        """A stopped watcher plus a failed pick. v0.6.26's own
         bootstrap (scripts/bootstrap.ps1, from the tag) asks the installed version `watcher-running`
         (Test-CurrentWatcherStopped), and Restore-AfterFailedPick runs `setup --keep-state`, with `--watcher-was-stopped`
         only where that said 1. Each side's own exit code goes in, and each side's own setup runs the words the

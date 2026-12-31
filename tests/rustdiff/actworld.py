@@ -1,4 +1,4 @@
-"""The acting half of the bridge's diffs' world (seat S5.1b, car-control): the stand-ins the tag's modules are
+"""The acting half of the bridge's diffs' world (car-control): the stand-ins the tag's modules are
 patched to for every call car-control makes through its Host seam beyond the quiet commands' - signals, the Run key,
 the launch and its poll, the clock's waits, the power port, the network, the tokens, the process context, the
 registry's live check, import and refresh, the watcher's check and its Rescan judge - and the record of those calls,

@@ -1,4 +1,4 @@
-"""Seat coreport2: the SystemOutside seams of the command line that answered the trait's defaults - the app's pairing,
+"""The SystemOutside seams of the command line that answered the trait's defaults - the app's pairing,
 whether the app runs, the Restart Manager, the history, the engine's signature, the power stop and the Dashboard's
 openers, and the watcher's lines on stderr - against v0.6.26.
 
@@ -41,7 +41,7 @@ RUST_INSTALL = core.ROOT / "src" / "setup" / "rust" / "install.ps1"
 def setup_last_words(code: int, lines: list) -> str:
     """src/setup/rust/install.ps1's closing block, from the health check to the last word, with its setup answering
     the doctor's exit code and lines given - test_doctor_engine_elsewhere SetupsLastWordTests.last_words, on the Rust
-    core's installer and the Rust core's doctor (seat heldfix)."""
+    core's installer and the Rust core's doctor."""
     from test_installer import VOICE, block
     from test_setup_words import RepairIsToldFromUpdateTests, run_powershell
     said = ", ".join("'%s'" % line.replace("'", "''") for line in lines)
@@ -206,7 +206,7 @@ class OutsideBase(CliEngineBase):
         found = super().environment()
         found.update({"ProgramW6432": str(self.place), "CAR_NO_REAL_LAUNCH": str(self.place / "launches.txt"),
                       "CAR_NO_REAL_POWER": str(self.place / "power.txt"),
-                      # Seat guardfix's guards (no-ops on a tree without them): the stub's process list is the case's
+                      # Process guards (no-ops on a tree without them): the stub's process list is the case's
                       # stand-in file, written from the planted processes' own facts (`list_processes`).
                       "CAR_NO_REAL_PROCESSES": str(self.place / "processes.txt"),
                       "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"})
@@ -363,7 +363,7 @@ class PairingDiff(OutsideBase):
         self.assertEqual(theirs["code"], 1)
         self.assertEqual(theirs["out"][-1],
                          "health check     : problem - ChatGPT app : running, but its Codex server could not be matched")
-        # SetupsLastWordTests.test_an_unofficial_one_still_warns (seat heldfix): the Rust installer's last word on what
+        # SetupsLastWordTests.test_an_unofficial_one_still_warns: the Rust installer's last word on what
         # the Rust core's doctor answered warns, and names the doctor's problem in place of "Nothing else to do.".
         said = setup_last_words(mine["code"], mine["out"])
         self.assertIn("[!]  The health check reported a problem", said)
@@ -582,7 +582,7 @@ class ActivateDiff(OutsideBase):
 
 
 
-# O4 (AUDIT-v0628.md, maintainer 2026-11-28): car-watcher watchloop.rs POWER_TURNED_OFF_LINE, logged once at a watcher's start
+# car-watcher watchloop.rs POWER_TURNED_OFF_LINE, logged once at a watcher's start
 # while CAR_NO_POWER_ACTION is set; v0.6.26 had no such switch and logs nothing of the kind.
 POWER_TURNED_OFF_LINE = ("power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC "
                          "to sleep, hibernates it or shuts it down")
@@ -603,7 +603,7 @@ class RunConsoleDiff(OutsideBase):
                     shutil.rmtree(home, ignore_errors=True)
                 theirs, mine = self.both("run", "--once", named=False, quiet=quiet)
                 self.assertEqual(mine["code"], theirs["code"], mine["err"])
-                # Through the intended rails (beta.2 integration): O4's one start line while CAR_NO_POWER_ACTION is
+                # Through the intended rails (beta.2 integration): one start line while CAR_NO_POWER_ACTION is
                 # set (this family sets it on both sides) is the Rust watcher's alone; every other line is held equal.
                 intended.held(self, "the power line in run --once's log (quiet=%s)" % quiet,
                               without_power_line(theirs["log"]) != theirs["log"],

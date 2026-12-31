@@ -1,12 +1,12 @@
-"""The forwarders of seat proxy5b4 (proxy completion part 5, the REST, fourth sitting): remote control over Telegram,
+"""The forwarders: remote control over Telegram,
 car-adv's through advserve's `p5b4` call (examples/advserve/ops_proxy5b4.rs), each with the reference's signature.
 
     courier.telegram  parse, readable, updates, Poller, run      (car_adv::courier::telegram)
     courier.resident  Roles, serve - a test's own poller run     (car_adv::courier::resident)
 
 **The poller.** `Poller(runtime, secrets=, opener=, layer=, clock=, locale=)` a test makes itself is car-adv's, one per
-forwarder; every read it makes is asked back here on the test's own thread: the test's Secrets (proxy5b's asked
-backend), its opener as `_opener` holds it at the ask (proxy4b4's; a poller handed none reaches no network: its read
+forwarder; every read it makes is asked back here on the test's own thread: the test's Secrets (asked
+backend), its opener as `_opener` holds it at the ask (a poller handed none reaches no network: its read
 fails as one with no answer), core's layer and the module's `pending_rows` / `status_document` as patched
 (proxy5b3_remote's `_LayerAsker` over `layer`, which falls back to the reference's `remote.control(paths)` as the
 reference's does), its clock, the process's language, and the test's stop (`once(stop)`), looked at after the read.

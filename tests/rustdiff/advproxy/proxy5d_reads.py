@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5d for `codex.conversation` and `codex.threads`: `Conversation(home).view(thread_id)` and
+"""The forwarders for `codex.conversation` and `codex.threads`: `Conversation(home).view(thread_id)` and
 `Threads(home).own(limit, skip)`, car-adv's (`codex::conversation`, `codex::threads`) through advserve's `p5d` call
 (examples/advserve/ops_proxy5d/reads.rs) over the test's own Codex home - one call per read, nothing kept between them.
 A refusal is the reference's `TurnsUnavailable`; the real Codex home of this PC is refused before anything is read.

@@ -1,5 +1,5 @@
-//! A settings window or Dashboard of an earlier version, still open across the update: its bridges' lines (the
-//! maintainer's decision 8, 2026-12-10), known by their exact words and handed to the core's `bridge`. Nothing of a line
+//! A settings window or Dashboard of an earlier version, still open across the update: its bridges' lines,
+//! known by their exact words and handed to the core's `bridge`. Nothing of a line
 //! is run or looked into.
 
 use std::path::Path;

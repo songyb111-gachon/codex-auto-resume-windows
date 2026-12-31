@@ -122,12 +122,14 @@ struct Inner {
     looked: Mutex<Option<f64>>,
     /// The bytes one pass reads in all where a harness hands them (test seam, seat proxy5g: a test's patch of the
     /// module's PASS_BYTES); `tokens::PASS_BYTES` otherwise.
+    #[cfg(feature = "proxy-test")]
     pass_bytes: Option<PassBytes>,
     /// The local evidence (beta.2, seat nt-c); None: v0.6.26's narrowing and nothing kept.
     proof: Option<ProofSeam>,
 }
 
 /// `tokens.PASS_BYTES` as a harness has it now (test seam, seat proxy5g).
+#[cfg(feature = "proxy-test")]
 pub type PassBytes = Box<dyn Fn() -> i64 + Send + Sync>;
 
 /// How MTOK stands for the Codex in force, and that Codex (`crate::proof::standing` over the view and the table in
@@ -176,6 +178,7 @@ impl UsageAnalytics {
                 local,
                 os,
                 looked: Mutex::new(None),
+                #[cfg(feature = "proxy-test")]
                 pass_bytes: None,
                 proof: None,
             }),
@@ -191,6 +194,7 @@ impl UsageAnalytics {
     }
 
     /// The code with a pass's bytes asked of a harness (test seam, seat proxy5g); the product never hands any.
+    #[cfg(feature = "proxy-test")]
     pub fn with_pass_bytes(mut self, pass_bytes: PassBytes) -> UsageAnalytics {
         if let Some(inner) = Arc::get_mut(&mut self.inner) {
             inner.pass_bytes = Some(pass_bytes);
@@ -304,11 +308,14 @@ impl UsageAnalytics {
             return stamp_last(&bound);
         }
         let started = (self.inner.clock)();
+        #[cfg(feature = "proxy-test")]
         let mut budget = self
             .inner
             .pass_bytes
             .as_ref()
             .map_or(tokens::PASS_BYTES, |asked| asked());
+        #[cfg(not(feature = "proxy-test"))]
+        let mut budget = tokens::PASS_BYTES;
         let known = bound.read(|scoped| scoped.handle().analytics_files())?;
         let mut projects: HashMap<String, Option<String>> = HashMap::new();
         let (mut capped, mut unreadable, mut ingested) = (false, false, false);

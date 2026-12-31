@@ -1,4 +1,4 @@
-"""The advanced surfaces (seat S7.3a): every answer of `surfaces.answer` over the scenarios of advsurface.py, the
+"""The advanced surfaces: every answer of `surfaces.answer` over the scenarios of advsurface.py, the
 reference tag's on its own and car-adv's through the advanced proxy, line by line (advsurface.py says how)."""
 from __future__ import annotations
 

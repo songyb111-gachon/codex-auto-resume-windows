@@ -1,4 +1,4 @@
-//! Ledger W1c behaviour tests: focus ring colour/thickness across controls,
+//! focus ring colour/thickness across controls,
 //! RTL locales & full-width List hairlines, Motion::of truth table, Light/Tab/
 //! High Contrast/List/Layout design parity across Soft/Classic/Plain, Menu
 //! card/pill/scale rendering and fade/rise motion, Combo keyboard/placement/

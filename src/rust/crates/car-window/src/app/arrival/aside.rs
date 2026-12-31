@@ -1,4 +1,4 @@
-//! What the version's pill says when it is pressed, and when: ledger LED6, the days' and the eggs' rows.
+//! What the version's pill says when it is pressed, and when, on ordinary days and on special ones.
 use super::*;
 use crate::plug::NoPlug;
 use car_ui::{
@@ -49,7 +49,7 @@ fn sweeps(s: &Scene) -> bool {
     light.0.sweeps(&s.clock)
 }
 
-// tests/test_gui_day_one_press.py and tests/test_gui_day_six_presses.py: the maintainer's words.
+// tests/test_gui_day_one_press.py and tests/test_gui_day_six_presses.py: the words as they were chosen for each day.
 #[test]
 fn each_days_presses_say_the_maintainers_own_words() {
     let en = [

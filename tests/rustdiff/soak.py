@@ -1,4 +1,4 @@
-"""The soak (gate check 6, DECISIONS.md "When the port may go to dev and main"): a watcher on a scratch home for hours, a
+"""The soak: a watcher on a scratch home for hours, a
 scripted day of Codex events, its private commit sampled every minute, a verdict.
 
     python -X utf8 tests/rustdiff/soak.py --engine rust   --hours 24 --report-dir <folder outside the repository>
@@ -41,24 +41,24 @@ an event with no answer by its deadline, a second send for one conversation, or 
 The report (JSON and text) holds counts, kinds, times and numbers, no conversation id, no text and no path of a person.
 Verdict: no crash, memory at parity (`parity_verdict`), every event answered. The processes it started are ended by pid.
 
-The memory rule (the owner, DECISIONS.md "Two maintainer answers (2026-12-01 ~19:35)"): PARITY with v0.6.26. On the same script,
+The memory rule: PARITY with v0.6.26. On the same script,
 the Rust watcher's private-commit rise - the last window's median against the reference window's - is at most the v0.6.26
 watcher's rise, floored at 0, plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
 v0.6.26 run is made beside the Rust one by `--paired` (its own world, the same script, `<report>-reference.json`), or an
 earlier one is named by `--reference-report`. A Rust run with neither is "not judged", never passed. A `--engine python`
 run is the reference: its memory is reported, not judged. Judged against a reference, both runs' reference windows open
-after the warm-up they share (seat soakgrow): the later of their first recoveries answered, when each watcher has paid the
+after the warm-up they share: the later of their first recoveries answered, when each watcher has paid the
 one-time cost of its first continuation (`first_recovery_answered`); for 24 hours that is long before the second hour.
 
     python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
 
-`--probe` (seat soakmem): the watcher is given CAR_SOAK_PROBE, naming `<report>-probe.jsonl` beside the report. A core built
+`--probe`: the watcher is given CAR_SOAK_PROBE, naming `<report>-probe.jsonl` beside the report. A core built
 with car-host's feature `soak-probe` (`cargo build --release --locked -p car-host --features soak-probe --target-dir
 target/soakprobe`, then `--core-dir target/soakprobe/release`) appends one line there every 30 s: the bytes Rust holds, what
 SQLite holds, every heap's summary and every long-lived collection's size (car-watcher's src/probe.rs). A shipped core
 writes nothing there; the report then says no probe line was written.
 
-`--edition advanced` (seat advsoak; soak_advanced.py holds its layout, its armed capabilities and its proof): the watcher is
+`--edition advanced` (soak_advanced.py holds its layout, its armed capabilities and its proof): the watcher is
 the advanced edition's - the same host beside the advanced workspace's core (`--core-dir`: src/advanced/rust/target/release), or
 v0.6.26's advanced package out of git - in a world of its own with the same script, the same rule and the same thresholds. The
 run ends at its start, with no report, where the watcher did not load the advanced edition; the reference of a pair too.
@@ -273,7 +273,7 @@ def windows(total_seconds: float, warmed=None) -> tuple:
     For 24 hours: the second hour and the last hour. Shorter runs scale the same way (a twelfth of the run is the warmup,
     at most an hour; a window is a third of what is left, at most an hour). `warmed`: when the watcher's first-use
     warm-up ended (`first_recovery_answered`, the later of a pair's two runs); the reference window never opens before
-    it (seat soakgrow)."""
+    it."""
     warmup = max(min(3600.0, total_seconds / 12.0), warmed or 0.0)
     width = min(3600.0, max(total_seconds - warmup, 0.0) / 3.0)
     return warmup, width
@@ -294,7 +294,7 @@ def first_recovery_answered(events: list):
 # The rule: the Rust watcher's rise of median private commit from the reference window to the last is
 # at most the v0.6.26 watcher's rise on the same script plus PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
 # HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
-# maintainer: the soak's world grows without end, and v0.6.26 rises the same way.)
+# The soak's world grows without end, and v0.6.26 rises the same way.)
 PARITY_SLACK_BYTES = 1 << 20
 # The release the rule compares with: the paired run's Python is this tag's (`start_reference`).
 PARITY_REFERENCE = "v0.6.26"
@@ -338,7 +338,7 @@ def memory_verdict(samples: list, total_seconds: float, warmed=None) -> dict:
 
 
 def parity_verdict(memory: dict, reference) -> dict:
-    """The maintainer's rule: `memory` (a Rust run's memory_verdict) against `reference` (the v0.6.26 run's on the same script,
+    """`memory` (a Rust run's memory_verdict) against `reference` (the v0.6.26 run's on the same script,
     or None). Adds parity (judged, rises, the allowed rise) and sets flat and why: True only at parity with the counts
     in their limits; None ("not judged") where there is no usable reference; False otherwise."""
     out = dict(memory)
@@ -349,7 +349,7 @@ def parity_verdict(memory: dict, reference) -> dict:
         why = "no v0.6.26 run" if reference is None else "the v0.6.26 run has %s" % reference.get("why")
         out.update(flat=None, judged=False, why="not judged: %s to compare with" % why)
         return out
-    # The main session's reading of the maintainer's rule (DECISIONS.md "Two maintainer answers"): v0.6.26's rise is floored at 0
+    # v0.6.26's rise is floored at 0
     # first, so a reference that fell by noise never leaves the Rust run less than PARITY_SLACK_BYTES of room.
     allowed = max(reference["rise"], 0) + PARITY_SLACK_BYTES
     reasons = []
@@ -494,7 +494,7 @@ def apply_reference(report: dict, reference_report) -> dict:
         else:
             reference = reference_report.get("samples") or []
     total = report["hours"] * 3600.0
-    # The warm-up both runs share (seat soakgrow): the later of the two first recoveries answered.
+    # The warm-up both runs share: the later of the two first recoveries answered.
     mine = first_recovery_answered(report.get("events"))
     theirs = None if reference is None else first_recovery_answered(reference_report.get("events"))
     known = [at for at in (mine, theirs) if at is not None]
@@ -632,7 +632,7 @@ def writable_db(root: Path, name: str, patience: float = None):
 
     SQLite opens a database read-only, silently, where its read-write open is refused (a sharing violation from another
     handle on the file), and the first write then fails with "attempt to write a readonly database": the accelerated soak
-    of 2026-12-01 (seat soakmem) ended on one after 3480 s, the watcher healthy, on a PC busy with builds. Here the
+    of 2026-12-01 ended on one after 3480 s, the watcher healthy, on a PC busy with builds. Here the
     connection takes its write lock and writes its own user_version back unchanged first (a read-only open refuses that
     write); refused, it is closed and
     opened again every 50 ms, and after SHARED_WRITE_PATIENCE the error is raised as before. The body then runs inside
@@ -759,7 +759,7 @@ class World:
                    CODEX_AUTO_RESUME_HOME=str(self.home), CODEX_AUTO_RESUME_CODEX_EXE=str(self.engine_exe),
                    # The core's real-engine guard: nothing of this PC's installed Codex is found, listed or started.
                    CAR_NO_REAL_ENGINE="1", PYTHONPATH=str(self.src),
-                   # The Rust lane's other guards (seat coreport2): no power action, no program or window started for a person.
+                   # The Rust lane's other guards: no power action, no program or window started for a person.
                    CAR_NO_REAL_POWER="1", CAR_NO_REAL_LAUNCH="1", CAR_NO_REAL_REGISTRY=str(base / "registry"))
         if self.probe is not None:
             env["CAR_SOAK_PROBE"] = str(self.probe)

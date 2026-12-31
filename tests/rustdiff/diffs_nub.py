@@ -1,19 +1,19 @@
-"""Seat nu-b (v0.6.27 beta.2; NO-UPKEEP-PLAN NU7 and NU9; DECISIONS.md "The no-upkeep plan's questions"): the two places
+"""v0.6.27 beta.2: the two places
 the beta's no-upkeep answers make car-adv differ from the v0.6.26 final, each case through the intended differences'
 rails (`intended.held`, every case named), and every neighbouring case held equal.
 
-* `OldDataDiff` (NU7, Q4): the advanced compatibility data's expiry is a label. Homes holding a download, an adopted and
+* `OldDataDiff`: the advanced compatibility data's expiry is a label. Homes holding a download, an adopted and
   a bundled document in the orders that matter are run through `cd.table_for` (which adopts), `cd.in_force`, `cd.read` of
   the adopted file, and the files left, by the tag's advanced edition and by car-adv's `advcodex` probe in a world that
   keeps old data as the product does (`"keep_old": true`; the reference ignores the key). Only an expired download with a
   higher sequence, beside no fresh adopted document, differs: Rust adopts it (its FAILs kept for the engine in force, its
   PASSes lapsed), v0.6.26 removed it.
-* `ReacknowledgeDiff` (NU9, Q7): `arming.standing` against car-adv's `standing_beta` for the automatic check's four
+* `ReacknowledgeDiff`: `arming.standing` against car-adv's `standing_beta` for the automatic check's four
   words, over capabilities and rows around a Codex update. The reference answers the tag's `standing` for every word;
   only a capability on, not kept on, acknowledged for the old version, with nothing tripping, differs - held
   (`compat_unknown`, nothing written) while the check is to come, on with the `engine_changed` notice once it ran or
-  could not tell (seat nufix). Where the new version trips a warning the person confirmed for the OLD one (seat nufix,
-  REVIEW-nu NUR-1), it is off as in v0.6.26, with the tripping reason in place of `engine_changed` once the check's word
+  could not tell. Where the new version trips a warning the person confirmed for the OLD one,
+  it is off as in v0.6.26, with the tripping reason in place of `engine_changed` once the check's word
   is not v0.6.26's own (entry NUR1-confirmed-warning-trips).
 
 Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_nub`. `CAR_NUB_DUMP=<file>` writes
@@ -45,7 +45,7 @@ def dump(family: str, name: str, reference, rust) -> None:
         Path(where).write_text(json.dumps(DUMP, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-# ------------------------------------------------------------------------------------------------------------- NU7
+# ------------------------------------------------------------------------------------------- Old data
 
 def iso(seconds) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
@@ -73,8 +73,8 @@ def future(sequence) -> bytes:
 
 
 # (name, download, adopted, bundled): the orders around the one difference. Every document that stays beside the download
-# holds passes only, so O1 (an expired document's FAILs kept, diffs_audit0's entry) never shows here; the download's FAIL
-# is what NU7 keeps.
+# holds passes only, so retaining an expired document's FAILs never shows here; the download's FAIL
+# is what the new code keeps.
 PASS_ONLY = (("mopen", "pass"),)
 HOMES = (
     ("expired newer, nothing adopted", expired(5), None, None),
@@ -91,7 +91,7 @@ HOMES = (
 
 
 class OldDataDiff(advcodex.AdvCodexDiff):
-    """NU7: what the product adopts and lays over its table, against v0.6.26, home by home."""
+    """Data the product adopts and applies to its table, against v0.6.26, home by home."""
 
     def test_an_expired_newer_download_is_kept_as_old(self):
         world = {"keep_old": True}
@@ -133,7 +133,7 @@ class OldDataDiff(advcodex.AdvCodexDiff):
         RECORD.append("nub old data: %d homes, %d cases through the rails" % (len(HOMES), reached))
 
 
-# ------------------------------------------------------------------------------------------------------------- NU9
+# ------------------------------------------------------------------------------------------- Acknowledgement
 
 STANDING = r'''
 from codex_auto_resume_advanced import arming, registry, policy as policy_module
@@ -217,7 +217,7 @@ sys.stdout.write(json.dumps({"names": names, "cases": cases,
 
 
 class ReacknowledgeDiff(advdiff.AdvDiff):
-    """NU9: arming's standing around a Codex update, the tag's against car-adv's standing_beta, case by case."""
+    """Arming before and after a Codex update, the tag's against car-adv's standing_beta, case by case."""
 
     def test_a_new_version_checked_clean_keeps_it_on(self):
         profile = Path(tempfile.mkdtemp(prefix="advdiff-nub-", dir=self.reference_scratch))

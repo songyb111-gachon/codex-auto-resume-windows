@@ -1,4 +1,4 @@
-"""tests/rustdiff/reach.py (Stage 0 of the Rust-centred tests) and rust_lanes.py's --reach.
+"""tests/rustdiff/reach.py (Rust-centred tests) and rust_lanes.py's --reach.
 
 The recorder is run for real - sys.monitoring over a planted product package and a planted route - on planted tests: one that
 only calls a routed entry, one that only runs the product's Python, one that does both, one that touches neither, one whose

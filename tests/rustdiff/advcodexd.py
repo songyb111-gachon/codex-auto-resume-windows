@@ -1,8 +1,8 @@
-"""What the S7.2c-remainder diffs (seat adv72d) share: `win/stopflag`, `win/waketimer`, `codex/tokens`,
+"""What the remaining Codex diffs share: `win/stopflag`, `win/waketimer`, `codex/tokens`,
 `codex/wmi_escape`, `protocol.Session`/`submitted`, `codex/headless`, `codex/ipc` and `turns.booted_of`, run by the
 v0.6.26 final's own advanced edition and by car-adv's `advcodex` probe on the same inputs, held equal.
 
-The shape is S7.2c's (`advcodex.py`): a request `{"world": {...}, "cases": [[op, arg, ...], ...]}` answered
+As in `advcodex.py`: a request `{"world": {...}, "cases": [[op, arg, ...], ...]}` answered
 `{"results": [{"ok": value} | {"error": class[, "code": code]}]}` by both sides; the probe is the same `advcodex`
 example, the reference this module's own script (`REFERENCE`), run by `advref.run` under the tag with every home a
 scratch folder. Windows is never asked anything real: the wake timer, the power settings and the stop event are
@@ -661,7 +661,7 @@ def ask_reference(request: dict, profile: Path) -> list:
 
 
 def snapshot(folders) -> dict:
-    """S7.2c's snapshot, with a SQLite database that opens taken as its dump (schema and rows): two engines' pages
+    """advcodex's snapshot, dumping readable SQLite databases (schema and rows): two engines' pages
     may differ in bytes the store never reads (the change counter, free pages) and car-store's own diffs compare
     dumps too. A file that does not open as a database stays its bytes."""
     found = advcodex.snapshot(folders)
@@ -685,7 +685,7 @@ def snapshot(folders) -> dict:
 
 
 class AdvCodexRestDiff(advcodex.AdvCodexDiff):
-    """S7.2c's `AdvCodexDiff` with this module's reference script."""
+    """`AdvCodexDiff` with this module's reference script."""
 
     def same(self, label: str, cases: list, *, world: dict | None = None, profile: Path | None = None,
              chunk: int = 4000) -> list:
@@ -700,7 +700,7 @@ class AdvCodexRestDiff(advcodex.AdvCodexDiff):
 
     def scene(self, label: str, cases: list, setup, folders, *, world: dict | None = None, engines=(),
               profile: Path | None = None) -> tuple:
-        """S7.2c's `scene` with this module's reference: the reference on the folders `setup()` made, then the probe
+        """`scene` with this module's reference: the reference on the folders `setup()` made, then the probe
         on them made again; the answers, the files left and what each engine was asked, equal."""
         profile = profile or self.fresh(label)
         request = {"world": world or {}, "cases": cases}

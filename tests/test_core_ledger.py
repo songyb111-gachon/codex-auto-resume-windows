@@ -1,4 +1,4 @@
-"""The core proxy's ledger (TESTS-RUST-DESIGN 6 and 8 row 3a): every CORE-LEDGER row is checked against the tree, and the
+"""The core proxy's ledger: every CORE-LEDGER row is checked against the tree, and the
 proxy's table against both sides it joins - the reference's classes and car-harness's Rust.
 
 tests/rustdiff/coreproxy/CORE-LEDGER says, per test file, how many of its test ids passed on the reference lane and on the
@@ -7,7 +7,7 @@ and never lowered, as tests/test_surface_ledger.py holds its ceiling. A row leav
 
 Reads files and imports the reference's store module. GuardPipeTests and RegistryFolderTests alone start a program: a
 bare `car-harness serve` where one is built (every CAR_NO_REAL_* guard set, its homes in a temporary folder), to hold the
-guard and the asked-back ledger (seat 3a2) to their protocol and the proxy's TEMP clean; skipped where none is built.
+guard and the asked-back ledger to their protocol and the proxy's TEMP clean; skipped where none is built.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PROXY = ROOT / "tests" / "rustdiff" / "coreproxy"
 HARNESS = ROOT / "src" / "rust" / "crates" / "car-harness" / "src"
-# Raised with each row a seat proves; never lowered (a row leaves only with its forward).
+# Raised with each verified row; never lowered (a row leaves only with its forward).
 FLOOR_ROWS = 139
 FLOOR_HELD = 3375
 
@@ -70,7 +70,7 @@ class LedgerRowTests(unittest.TestCase):
         seats = {each.seat for each in self.table.MODULES.values()}
         forwarded = {"%s.%s" % (module, name) for module, each in self.table.MODULES.items() for name in each.forwards}
         for row in self.rows:
-            # a file two seats' forwards reach is one row naming both (comma-separated, the first prover first)
+            # A file two areas' forwards reach is one row naming both (comma-separated, the first prover first)
             for seat in row["seat"].split(","):
                 self.assertIn(seat, seats, row)
             for name in row["forwards"].split(","):
@@ -94,7 +94,7 @@ class LedgerRowTests(unittest.TestCase):
         files = {row["file"][:-3] for row in self.rows}
         # the store's switches (coreproxy_store.rs `faulted`: its methods, guards, LegacyStore's and the downgrade),
         # another area's named by its own module (`FAULTS`: codex.py, classify.py, compat.py), and the platform's and the
-        # toasts' named module.function (platform.py, surface.py `FORWARDED`); the settings seat's are SETTINGS_KILLS
+        # toasts' named module.function (platform.py, surface.py `FORWARDED`); the settings area's are SETTINGS_KILLS
         # (test_core_ledger_settings.py)
         platform = importlib.import_module("rustdiff_coreproxy.platform")
         surface = importlib.import_module("rustdiff_coreproxy.surface")
@@ -159,7 +159,7 @@ class TableTests(unittest.TestCase):
 
     def test_waits_name_only_what_the_reference_has(self):
         for module, row in self.table.MODULES.items():
-            reference = importlib.import_module(module)     # each row's own module (seat coreproxy-platform)
+            reference = importlib.import_module(module)     # each row's own module
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):

@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [features]
+proxy-test = ["car-adv-codex/proxy-test", "car-adv-control/proxy-test", "car-adv-store/proxy-test"]
 # Seat advmem: the soak's memory probe, car-host's feature of that name, over this edition: src/memprobe.rs hands
 # car-watcher's probe this edition's own collections and its state connection's page cache. Never in a shipped build.
 soak-probe = ["car-adv-codex/soak-probe", "car-adv-store/soak-probe", "car-adv-policy/soak-probe", "car-store/soak-probe", "car-watcher/soak-probe"]
@@ -44,6 +45,8 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 # (STANDARDS A1, tests/test_rust_structure.py ENGINE_DEPENDENTS), and the engine check's world is an engine. The memory
 # probes (soak-probe) of the crates it reads, as car-harness's; car-watcher's stays off, as there.
 [dev-dependencies]
+# Enable injection for integration tests and examples, including optimized advserve.
+car-adv = { path = ".", features = ["proxy-test"] }
 car-adv-host = { path = "../car-adv-host" }
 car-codex = { path = "../../../../rust/crates/car-codex", features = ["soak-probe"] }
 car-engine = { path = "../../../../rust/crates/car-engine", features = ["soak-probe"] }

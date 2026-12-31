@@ -19,6 +19,8 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{Py, truthy};
 
 use super::Args;
+use crate::facade::{brand_number as number, looked_up, real, text_of};
+use car_machine::pyval::text as compared;
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
     let mut map = Map::new();
@@ -74,51 +76,6 @@ fn data(value: &'static D) -> Value {
             }
             Value::Object(map)
         }
-    }
-}
-
-fn number(value: &Value) -> Py<Num> {
-    match value {
-        Value::Int(int) => int.as_i64().map(Num::I).ok_or("OverflowError"),
-        Value::Float(x) => Ok(Num::F(*x)),
-        Value::Bool(flag) => Ok(Num::I(i64::from(*flag))),
-        _ => Err("TypeError"),
-    }
-}
-
-fn real(value: &Value) -> Py<f64> {
-    number(value).map(Num::f)
-}
-
-/// A value compared with `==` against names: its text, or None for anything that is not a str.
-fn compared(value: &Value) -> Option<&str> {
-    match value {
-        Value::Str(text) => text.as_str(),
-        _ => None,
-    }
-}
-
-/// A value looked up as a dict's key: its text, None for a hashable non-str, TypeError for a list or a dict.
-fn looked_up(value: &Value) -> Py<Option<&str>> {
-    match value {
-        Value::Array(_) | Value::Object(_) => Err("TypeError"),
-        other => Ok(compared(other)),
-    }
-}
-
-/// A theme or a design argument, its default when absent.
-fn named<'a>(args: &'a Args, at: usize, default: &'a str) -> Option<&'a str> {
-    if at >= args.0.len() {
-        Some(default)
-    } else {
-        compared(args.get(at))
-    }
-}
-
-fn text_of(value: &Value) -> Py<&str> {
-    match value {
-        Value::Str(text) => text.as_str().ok_or("ValueError"),
-        _ => Err("TypeError"),
     }
 }
 
@@ -368,7 +325,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         })(),
         "brand.theme_name" => tokens::theme_name(compared(a.get(0))).map(Value::from),
         "brand.design_name" => tokens::design_name(compared(a.get(0))).map(Value::from),
-        "brand.palette" => tokens::palette(named(a, 0, "light"), named(a, 1, "soft")).map(data),
+        "brand.palette" => tokens::palette(a.named(0, "light"), a.named(1, "soft")).map(data),
         "brand.tables" => Ok(object(vec![
             ("RAMP", data(&tokens::RAMP)),
             ("BRAND", data(&tokens::BRAND)),
@@ -396,12 +353,10 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "brand.padding" => text_of(a.get(0))
             .and_then(scale::padding)
             .map(|values| nums(&values)),
-        "brand.design_depth" => design::design_depth(named(a, 0, "soft")).map(Value::Bool),
-        "brand.design_glow" => design::design_glow(named(a, 0, "soft")).map(Value::Bool),
-        "brand.design_accent_bar" => {
-            design::design_accent_bar(named(a, 0, "soft")).map(Value::Bool)
-        }
-        "brand.design_radii" => design::design_radii(named(a, 0, "soft")).map(data),
+        "brand.design_depth" => design::design_depth(a.named(0, "soft")).map(Value::Bool),
+        "brand.design_glow" => design::design_glow(a.named(0, "soft")).map(Value::Bool),
+        "brand.design_accent_bar" => design::design_accent_bar(a.named(0, "soft")).map(Value::Bool),
+        "brand.design_radii" => design::design_radii(a.named(0, "soft")).map(data),
         "brand.ease" => real(a.get(0)).map(|progress| float(motion::ease(progress))),
         "brand._bezier" => (|| {
             Ok(float(motion::bezier(
@@ -412,15 +367,12 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         })(),
         // ---------------------------------------------------------------- elevation
         "brand.shadows" => (|| {
-            let found = elevation::shadows(
-                text_of(a.get(0))?,
-                named(a, 1, "light"),
-                named(a, 2, "soft"),
-            )?;
+            let found =
+                elevation::shadows(text_of(a.get(0))?, a.named(1, "light"), a.named(2, "soft"))?;
             Ok(Value::Array(found.iter().map(shadow_value).collect()))
         })(),
         "brand.card_ground" => {
-            elevation::card_ground(named(a, 0, "light"), named(a, 1, "soft")).map(Value::from)
+            elevation::card_ground(a.named(0, "light"), a.named(1, "soft")).map(Value::from)
         }
         "brand.shadow_offset" => (|| {
             Ok(num(elevation::shadow_offset(
@@ -463,7 +415,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             let factor = if a.0.len() > 2 { real(a.get(2))? } else { 1.0 };
             Ok(ints(&elevation::reach(
                 text_of(a.get(0))?,
-                named(a, 1, "light"),
+                a.named(1, "light"),
                 factor,
             )?))
         })(),
@@ -665,7 +617,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             .map(Value::from)
         })(),
         // ---------------------------------------------------------------- the corner
-        "shape.design_smoothing" => shape::design_smoothing(named(a, 0, "soft")).map(float),
+        "shape.design_smoothing" => shape::design_smoothing(a.named(0, "soft")).map(float),
         "shape.corner" => (|| {
             Ok(corner_value(&shape::corner(
                 real(a.get(0))?,

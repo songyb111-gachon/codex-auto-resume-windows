@@ -1,4 +1,4 @@
-"""S7.2e1: the run kinds and the retry settings against the v0.6.26 tag's (P7-DESIGN 3.2 `diffs_advturns_*`):
+"""The run kinds and the retry settings against the v0.6.26 tag's:
 headless_run (P16, P8), compact_continue (P17, P3, P16, P8), model_fallback (P16, P8 and its errand) and
 codex_retry_settings (P8), each through the runtime over the scenario's fakes (`advturnsworld.py`): the routes handed
 core (capability, key, seconds, mode), the run bookkeeping every run kind shares (`follow_up`: the live row, a Stop

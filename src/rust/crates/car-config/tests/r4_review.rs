@@ -1,4 +1,4 @@
-//! The review of v0.6.29 step R4: `Paths::path` for homes that are relative, long, missing or not ASCII.
+//! v0.6.29: `Paths::path` for homes that are relative, long, missing or not ASCII.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -10,7 +10,7 @@ pub(super) fn file(root: &Folder, name: impl AsRef<Path>) -> Answer<bool> {
         Some(Kind::File(_))
     ))
 }
-pub(super) fn edition(root: &Folder) -> Answer<Edition> {
+pub(crate) fn edition(root: &Folder) -> Answer<Edition> {
     let src = Path::new(r"app\src");
     let mut found = false;
     if Home::inspect(root, src)? == Some(Kind::Directory) {
@@ -27,7 +27,7 @@ pub(super) fn edition(root: &Folder) -> Answer<Edition> {
         },
     )
 }
-pub(super) fn version(root: &Folder) -> Option<String> {
+pub(crate) fn version(root: &Folder) -> Option<String> {
     manifest_version(root, records::MANIFEST)
 }
 pub(super) fn manifest_version(root: &Folder, name: &str) -> Option<String> {

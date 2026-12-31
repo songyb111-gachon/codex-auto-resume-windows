@@ -1,4 +1,4 @@
-"""Seat proxy5f3: the pipe's floor - which thread may write to advserve and read from it now (pipe.py).
+"""The pipe's floor - which thread may write to advserve and read from it now (pipe.py).
 
 advserve answers one line at a time and handles a request that comes while it waits for an answer as nested inside
 that wait (wire.rs): its calls form a stack, innermost last. The pipe used to hold one lock for a whole request, so a

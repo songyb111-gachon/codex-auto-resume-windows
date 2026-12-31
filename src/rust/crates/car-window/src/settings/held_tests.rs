@@ -1,4 +1,4 @@
-//! What a person sees of a section when it is drawn: ledger LED5, the Settings rows.
+//! What a person sees of a section when it is drawn.
 use super::{
     interaction::{key, page},
     power_tests::labels,

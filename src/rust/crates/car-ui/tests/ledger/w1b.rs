@@ -1,4 +1,4 @@
-//! Ledger W1b behaviour tests: brand sweep timing, Choice text wrapping,
+//! brand sweep timing, Choice text wrapping,
 //! High Contrast system highlight colours, status light High Contrast dot and
 //! colour mapping, Primary button hover/pressed tokens and glide, Check brand
 //! looks, Scroller glides, Switch press widening & turn glide, Number/Editor

@@ -1,4 +1,4 @@
-"""Seat proxy5j (proxy completion part 5, the P11-host files): car-adv's ledger and state on the test's OWN connection.
+"""car-adv's ledger and state on the test's OWN connection.
 
 P11 runs inside core's claim, on core's connection (`_LedgerConnection`: `execute` only, under its authorizer, inside
 its `BEGIN IMMEDIATE` and a savepoint); a test also hands its own (`with store._transaction() as connection:

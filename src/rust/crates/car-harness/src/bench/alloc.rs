@@ -1,4 +1,4 @@
-//! The counting allocator (RUSTIFY-DESIGN 3.3, seat R0): it exists only in car-harness. A binary that wants its
+//! The counting allocator: it exists only in car-harness. A binary that wants its
 //! allocations counted names it as its `#[global_allocator]` (`main.rs` does; no shipped crate ever does), and
 //! [`start`] / [`stop`] bracket what is counted. Not counting costs one relaxed load per allocation.
 //!

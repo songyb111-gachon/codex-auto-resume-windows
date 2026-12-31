@@ -1,4 +1,4 @@
-"""Engine traces (S4.1): one scenario run step by step on one side - the reference's Engine, or car-engine's through
+"""Engine traces: one scenario run step by step on one side - the reference's Engine, or car-engine's through
 car-harness - and everything the product would use recorded after each step.
 
 This file is run in two interpreters, so it imports nothing of the product and nothing of this checkout's tests: the
@@ -47,7 +47,7 @@ def plain(value):
 
 def float_tagged(value):
     """`value` with every NaN and infinity as car-harness's {"$float": ...} tag (diffs.tagged; car-harness reads an
-    engine request's line with `leaves::untag`), so an engine option may be one (seat heldfix: a budget of NaN)."""
+    engine request's line with `leaves::untag`), so an engine option may be one (a budget of NaN)."""
     if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
         return {"$float": "nan" if value != value else "inf" if value > 0 else "-inf"}
     if isinstance(value, dict):
@@ -175,7 +175,7 @@ class Recorder:
 
     def __init__(self, sim, calls):
         self.sim, self.calls = sim, calls
-        # The attributes the engine reads with getattr(backend, name, default) (review 6, S4): absent until a scenario
+        # The attributes the engine reads with getattr(backend, name, default): absent until a scenario
         # names one (`backend` step, `attrs`); `holder` is a conversation -> answer map, called as backend.holder(t).
         self.attrs = {}
 
@@ -221,7 +221,7 @@ class ScriptRaise(Exception):
 
 
 class ScriptPanic(Exception):
-    """A scripted hook that panics (D15): on the reference's side it is an exception like any other."""
+    """A scripted hook that panics: on the reference's side it is an exception like any other."""
 
 
 def norm(value):
@@ -238,7 +238,7 @@ def norm(value):
 
 
 class Script:
-    """The scripted plug's answers (review 6, S3), one object for both sides: the reference's Engine is handed a
+    """The scripted plug's answers, one object for both sides: the reference's Engine is handed a
     `domain.plug.Plug` that asks it, and car-engine's plug asks it back over the pipe (`plug.<hook>`).
 
     `spec` = {"wants": [point words the plug wants], "rules": {hook: [rule, ...]}}; a hook is one of gate, text, outcome,
@@ -350,10 +350,10 @@ def scripted_plug(script):
             script.answer("notice", [facts])
             return DEFER
 
-        def records(self, view):                    # P2 (seat S7.2a2): handed over by the script
+        def records(self, view):                    # P2: handed over by the script
             return said(script.answer("records", []))
 
-        def claim_ledger(self, connection, record, now, carried):     # P11 (seat S7.2a2)
+        def claim_ledger(self, connection, record, now, carried):     # P11
             return said(script.answer("claim_ledger", [record, now, carried]))
 
         def wants(self, point):
@@ -363,7 +363,7 @@ def scripted_plug(script):
 
 
 def judge(step) -> dict:
-    """engine/impossible.py, pure (review 6, S4): a fresh Judge run through `script` - ["look", now, app_runs, facts],
+    """engine/impossible.py, pure: a fresh Judge run through `script` - ["look", now, app_runs, facts],
     ["tick", app_runs, facts], ["word", now] - and `usage_reason` / `recovery_facts` over their cases."""
     from codex_auto_resume.engine import impossible
     found, words = impossible.Judge(), []

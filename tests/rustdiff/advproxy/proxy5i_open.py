@@ -1,4 +1,4 @@
-"""Seat proxy5i: open_to_send (engine.opentarget) - its code's world asked of the test, and the module's two candidate
+"""open_to_send (engine.opentarget) - its code's world asked of the test, and the module's two candidate
 rules car-adv's (advserve ops_proxy5i.rs, worlds.rs `open_world`).
 
 The runtime's open_to_send code is car-adv's `OpenTarget` with a world whose five hands are the reference module's own

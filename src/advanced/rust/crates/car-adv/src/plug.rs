@@ -117,7 +117,7 @@ fn failed<T>(result: Result<T, Raise>) -> Result<T, HookFailed> {
 }
 
 /// A decision point's answer as core takes it: a word of its closed set, else DEFER (core checks it again).
-fn decided(said: Said) -> Answer<Alternative> {
+pub(crate) fn decided(said: Said) -> Answer<Alternative> {
     match said.text().and_then(Alternative::parse) {
         Some(word) => Answer::Is(word),
         None => Answer::Defer,

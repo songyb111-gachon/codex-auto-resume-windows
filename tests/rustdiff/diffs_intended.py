@@ -1,17 +1,17 @@
-"""The intended differences' own rails (seat audit0, intended.py): the shape of intended.json, and the four verdicts.
+"""The intended differences' own rails (intended.py): the shape of intended.json, and the four verdicts.
 
-* IntendedShape  - every entry has its keys; no id twice; its source text is the maintainer's word (found in AUDIT-v0628.md
-                   under "Intended differences the maintainer accepted", or a DECISIONS.md heading); its family is a diff
+* IntendedShape  - every entry has its keys; no id twice; its source text must match the cited passage
+                   or heading; its family is a diff
                    module of this folder (or a test_* module of tests/ that compares with the reference itself) and
                    its test a method of that module; every case states both sides' results,
                    and they differ.
 * IntendedVerdicts - EQUAL, INTENDED, DIFFER (no entry, a drift, a moved reference) and STALE, on entries made here.
-* Nu13Parts      - nu13's parts beyond NU13's own (seat gate1fix): a whole Korean catalog of this checkout is the tag's
-                   once NU13's words, the moved words, the installer's words and the Checked sentence are taken out, each
+* Nu13Parts      - additional catalog groups: a whole Korean catalog of this checkout is the tag's
+                   once the beta words, the moved words, the installer's words and the Checked sentence are taken out, each
                    counted under its own label; so is every language's once the saved reset's sentence is put back
-                   too (seat resetname); the popup's counts are explained only by exactly the words added.
+                   too; the popup's counts are explained only by exactly the words added.
 
-The plans folder (AUDIT-v0628.md, DECISIONS.md) is outside the repository: CODEX_AR_PLANS, else
+The plans folder is outside the repository: CODEX_AR_PLANS, else
 <worktree>/../plans/v0627-rust. On CI, where it is not checked out, the source check is skipped and says so; anywhere
 else a missing folder fails. Run by run.py; never by the lanes' discovery.
 """
@@ -182,7 +182,7 @@ class IntendedVerdicts(unittest.TestCase):
         self.assertTrue(problems([ENTRY, ENTRY], None))                                               # id twice
         self.assertTrue(problems([dict(ENTRY, family="diffs_nothing")], None))
         self.assertTrue(problems([dict(ENTRY, test="IntendedVerdicts.test_gone")], None))
-        # A test module of tests/ (seat pyword: test_rust_updown's listing), read for its class and method.
+        # A test module of tests/ (test_rust_updown's listing), read for its class and method.
         updown = dict(ENTRY, family="test_rust_updown",
                       test="UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything")
         self.assertEqual(problems([updown], None), [])
@@ -219,7 +219,7 @@ class Nu13Parts(unittest.TestCase):
                                 "read_words": len(nu13.READ_WORDS), "weekly_sentence": 1})
 
     def test_every_catalog_is_the_tags_once_the_saved_resets_sentence_is_put_back(self):
-        # Seat resetname: the sentence changed in every language, once in each catalog and under a count of its own.
+        # The sentence changed in every language, once in each catalog and under a count of its own.
         from rustdiff import nu13
         self.assertEqual(len(nu13.pairs()), 22)
         for ours, old in nu13.pairs():
@@ -231,7 +231,7 @@ class Nu13Parts(unittest.TestCase):
                 self.assertEqual(made["maker_sentence"], int(ours[nu13.MAKER] != old[nu13.MAKER]))
 
     def test_the_reference_speaks_the_reviewed_values_and_nothing_else_of_ours(self):
-        # Seat l10n: the reference's tree is the tag's own, file for file, but for the values nu13.changed names in the 22
+        # The reference's tree is the tag's own, file for file, but for the values nu13.changed names in the 22
         # catalogs - each this checkout's, under the tag's keys in the tag's order.
         import released
         from rustdiff import nu13, reference

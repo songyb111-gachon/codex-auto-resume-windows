@@ -6,7 +6,7 @@
 //! * **the registrations** (`startup.register_aumid`, `install_protocol`, `shortcut.*`, `addremove.*`): car-platform's,
 //!   which [`SystemOutside`] calls over `WinRegistry::current_user()` and PowerShell;
 //! * **the engine and the watcher** (`App.backend()`, the app's pairing, `compatio.engine_word`, the Restart Manager,
-//!   the history's readability, `App.run`, the notifier, opening the Dashboard): S3.3's (car-codex `codex/pairing`,
+//!   the history's readability, `App.run`, the notifier, opening the Dashboard): (car-codex `codex/pairing`,
 //!   `compat/*`), P6's (car-watcher `runtime/app.py`) and car-surface's. A method's default refuses
 //!   as the reference meets a failure of that call; [`SystemOutside`] asks the real ones.
 //!
@@ -131,7 +131,7 @@ pub trait Outside: Send + Sync {
         Ok(Box::new(Held(mutex)))
     }
 
-    // ------------------------------------------------------------------ the engine and the watcher (S3.3, P6)
+    // ------------------------------------------------------------------ the engine and the watcher
     /// `app.backend()`: the engine, or the ConfigError/AdapterError it raised (`str(exc)`). `app` names the override
     /// (`app.codex_exe_override`) and the Codex home.
     fn backend(&self, app: &App) -> Result<Backend, Raised>;
@@ -145,7 +145,7 @@ pub trait Outside: Send + Sync {
         let _ = (app, version);
         None
     }
-    /// NU11: whether the engine [`Outside::backend`] found was accepted on the second route (Codex's app server,
+    /// whether the engine [`Outside::backend`] found was accepted on the second route (Codex's app server,
     /// `codex queue` having changed), for the words of `status` and `doctor`. A seam that has no engine says false.
     fn engine_on_app_server(&self) -> bool {
         false
@@ -200,7 +200,7 @@ pub trait Outside: Send + Sync {
         let _ = (app, uri, log);
         "refused".to_owned()
     }
-    /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told (S3.3's).
+    /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told.
     fn official_engine(&self, path: &Path) -> Option<(bool, String)> {
         let _ = path;
         None
@@ -219,7 +219,7 @@ impl Drop for Held {
 }
 
 /// The real machine: car-platform's registrations over `HKCU`; the engine found, checked and asked as the reference's
-/// command line does (car-watcher `cliengine`, seat coreport), the watcher run in this process, and the cancel's
+/// command line does (car-watcher `cliengine`), the watcher run in this process, and the cancel's
 /// notice raised as Windows' toast. The pairing, the history, the Dashboard and the power stop are asked of this machine
 /// as well.
 pub struct SystemOutside;
@@ -447,7 +447,7 @@ impl Outside for SystemOutside {
         .map_err(|class| Raised::new(&class, ""))
     }
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
-        // Seat guardfix (REVIEW-gate2 NOTE 1): a `run` that would draw the watcher's icon runs it in the home's host,
+        // A `run` that would draw the watcher's icon runs it in the home's host,
         // which alone draws it in the Rust product; where the host cannot be started, here as before.
         let setting = match keys::codex_exe().lookup(&app.settings) {
             Some(Value::Str(named)) => named.as_str(),

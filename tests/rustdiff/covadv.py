@@ -1,5 +1,5 @@
-"""Seat covadv's family (diffs_covadv.py): car-adv capability code the coverage seat found no test or diff reaching
-(outputs/plans/v0627-rust/COVERAGE-unreached.md, T5), held to v0.6.26 the way advsurface.py holds the surfaces.
+"""diffs_covadv.py covers car-adv capability code that no test or diff reached,
+held to v0.6.26 the way advsurface.py holds the surfaces.
 
 One scenario script per group, each run twice on the reference tag's own trees and on the reference's Python
 (advref.run): once as the tag ships (every answer the tag's), once with tests/rustdiff/shim.py installed under

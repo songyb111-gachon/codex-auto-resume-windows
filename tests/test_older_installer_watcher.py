@@ -2,7 +2,7 @@ r"""The Rust watcher around an older version's installer (scripts/bootstrap.ps1)
 found it on 2026-12-08.
 
 * Stop-WatcherBeforeOlder reads only the core's 1 ("none can run": its mutex was free) as not running. The core answers 2
-  when it cannot tell (O2, an intended difference from v0.6.26), and a core that fails gives some other code: both are
+  when it cannot tell (an intended difference from v0.6.26), and a core that fails gives some other code: both are
   asked to stop and watched until the core answers 1, so the older installer never runs beside a Rust watcher the
   bootstrap could not see.
 * After a pick that converted the state for an older version (state schema 3 or 4), the watcher that ran when the pick
@@ -116,7 +116,7 @@ class StopBeforeOlderReadsOnlyOneAsStopped(unittest.TestCase):
 
 @unittest.skipUnless(audit.WINDOWS and audit.POWERSHELL.is_file(), "the bootstrap is PowerShell on Windows")
 class StartAgainAfterAConversionForOlder(unittest.TestCase):
-    """The region after the older installer, run on its own (as test_installer_v0623_audit's N2 runs the one before it)."""
+    """The region after the older installer, run on its own (as test_installer_v0623_audit runs the one before it)."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="car-olderstart-"))

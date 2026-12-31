@@ -3,13 +3,13 @@
     python -X utf8 tests/rustdiff/gen_catalogs.py --write | --check
 
 The Rust workspace builds from an archive of `src/rust/` alone (the edition rebuild check), so the catalogs it speaks
-are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones, the
-words seat's text). They have the reference tag's keys, in its order, except for `AMENDED`: the nine values the beta adds or
-extends (NU13's "Worked here", NU11's "Send route", the Compatible meaning's one sentence) and the four words the
-v0.6.27 betas kept in car-words' beta.rs until seat catjson moved them into the catalogs (`MOVED`; the maintainer,
+are copies of this checkout's `src/codex_auto_resume/locales/` (LF; the Python catalogs are the canonical ones).
+They have the reference tag's keys, in its order, except for `AMENDED`: the nine values the beta adds or
+extends ("Worked here", "Send route", the Compatible meaning's one sentence) and the four words the
+v0.6.27 betas kept in car-words' beta.rs before moving them into the catalogs (`MOVED`,
 2026-12-09: one source per language, the JSON catalogs). `--check` fails when a copy is not the checkout's file, and
 when a checkout catalog differs from the tag's anywhere else in a key or in the order of the keys. A value may differ:
-v0.6.29 took a review of every translation and of the English sentences against the code (seat l10n), and what holds a
+v0.6.29 took a review of every translation and of the English sentences against the code, and what holds a
 value from then on is scripts/build/l10n.py's basis (each translation made from the English as it is) and the words diff
 (diffs_leaves_words.py): it compares what Rust embeds with the tag's files, and its only differences are these values,
 named in intended.json (NU13-meaning-compatible, catjson-moved-words; l10n-reviewed-words, by a digest per language). One sentence more differs from the checkout's catalogs (NOPY below): the copies drop the
@@ -26,23 +26,22 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "src" / "rust" / "crates" / "car-words" / "locales"
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
-# The keys the beta adds to every catalog, and the one it extends (NU11-13-DESIGN 1.8 and 3.4).
+# The keys the beta adds to every catalog, and the one it extends.
 AMENDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
            "compat.route.queue", "compat.route.app_server", "compat.route.meaning", "compat.meaning.COMPATIBLE")
-# The words the v0.6.27 betas had kept in car-words' beta.rs (O4's turned-off power line, P23's taken-back reason, NU5's
-# unknown-label lines), moved into every catalog by seat catjson, each right after the last key of its family
-# (power.unavailable.no_power_action where beta.rs laid it into the Dashboard's strings). Amended keys as NU13's are.
+# The words the v0.6.27 betas had kept in car-words' beta.rs (turned-off power line, P23's taken-back reason,
+# unknown-label lines), moved into every catalog, each right after the last key of its family
+# (power.unavailable.no_power_action where beta.rs laid it into the Dashboard's strings). Amended keys as the beta keys are.
 MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
          "selfcheck.unknown_label.pointer")
 AMENDED += MOVED
-# Seat setupsmall (the maintainer's decisions 6 of 2026-12-10, DECISIONS.md "The maintainer's answers to the waiting list"):
 # the setup window's words for the uninstall's wait on Codex and for a plugin it left registered, added to every catalog
 # right after their families' keys (installer.step.unregister, installer.steps.unregister, installer.done.started_again).
 SETUP_WORDS = ("installer.step.codex_wait", "installer.steps.codex_wait", "installer.done.plugin_left")
-# Seat setupfive (v0.6.27-beta.6; the beta.2 live acceptance's second round, note 4): the Options page's line for a
+# v0.6.27-beta.6: the Options page's line for a
 # reinstall over an advanced installation's kept choices, right after installer.options.advanced_help.
 SETUP_WORDS += ("installer.options.advanced_help_kept",)
-# Seat inst (v0.6.28, issue #80): the Finish page's sentence where a security program may have stopped or removed one of our
+# v0.6.28 (issue #80): the Finish page's sentence where a security program may have stopped or removed one of our
 # programs, right after installer.done.plugin_left. The setup window alone says it.
 SETUP_WORDS += ("installer.done.blocked",)
 # v0.6.30: what the Dashboard says when it holds an install back because Settings is not saved, right after
@@ -54,12 +53,12 @@ SETUP_WORDS += ("installer.done.continue_with",)
 # The Dashboard asks before closing with unsaved changes.
 SETUP_WORDS += ("dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
 AMENDED += SETUP_WORDS
-# Seat hist76 (v0.6.27-beta.8; DECISIONS.md "Discussion #76 goes into beta.8"): History's filter row - its three "all"
+# v0.6.27-beta.8 (Discussion #76): History's filter row - its three "all"
 # choices, Clear filters, the last day's range and the line for a list the filters have emptied - added to every catalog
 # right after history.empty. The Dashboard alone says them; the core never does.
 HISTORY_WORDS = ("history.filter.all_conversations", "history.filter.all_kinds", "history.filter.all_outcomes",
                  "history.filter.clear", "history.filter.day", "history.filter.none")
-# Seat histrange (v0.6.27; the maintainer 2026-12-15: History's date filter takes a period of the person's own, set in a
+# v0.6.27 (History's date filter takes a period of the person's own, set in a
 # pop-up): the date filter's Custom... and the words it says a period in, and the Custom period dialog's title, its two
 # choices, their inputs' names and units, the line that refuses a first day after the last and Apply - in key order among
 # History's filter words. The Dashboard alone says them.
@@ -67,11 +66,11 @@ HISTORY_WORDS += tuple("history.filter." + _word for _word in (
     "apply", "count", "custom", "days", "from", "last", "last_days", "last_days_one", "last_hours", "last_hours_one",
     "period", "range", "range_refused", "to"))
 AMENDED += HISTORY_WORDS
-# Seat logs76 (v0.6.27-beta.8, Discussion #76; the maintainer's "0.6.27 beta.8에 같이 넣자", 2026-12-14): a feature card's View
+# v0.6.27-beta.8 (Discussion #76): a feature card's View
 # logs... button, right after the Log dialog's own words (logs.note).
 LOGS76_WORDS = ("logs.view",)
 AMENDED += LOGS76_WORDS
-# Seat memnow (v0.6.27; the maintainer 2026-12-16: a peak alone reads as if the watcher used that much all the time): the
+# v0.6.27 (a peak alone reads as if the watcher used that much all the time): the
 # Dashboard's Diagnostics row for what the watcher holds now, right after its peak (diag.memory_peak). The Dashboard alone says it.
 MEMNOW_WORDS = ("diag.memory_now",)
 AMENDED += MEMNOW_WORDS

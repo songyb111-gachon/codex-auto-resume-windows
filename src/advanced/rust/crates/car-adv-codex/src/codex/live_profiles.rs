@@ -25,23 +25,28 @@ pub struct Windows {
 /// A test seam (the advanced proxy, seat proxy5c): the seal (`true`) and its opening (`false`) the product's own host
 /// uses in place of DPAPI, so a harness never seals with Windows' data protection and reads what its own stand-in
 /// sealed. The product installs none: every seal is `win::dpapi`'s.
+#[cfg(feature = "proxy-test")]
 pub type Seal = dyn Fn(&[u8], bool) -> Result<Vec<u8>, Failure> + Send + Sync;
 
+#[cfg(feature = "proxy-test")]
 static SEAL: std::sync::OnceLock<Box<Seal>> = std::sync::OnceLock::new();
 
 /// Install the test seam [`Seal`], once (advserve).
+#[cfg(feature = "proxy-test")]
 pub fn install_seal(seal: Box<Seal>) {
     let _ = SEAL.set(seal);
 }
 
 impl Host for Windows {
     fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure> {
+        #[cfg(feature = "proxy-test")]
         if let Some(seal) = SEAL.get() {
             return seal(data, true);
         }
         crate::win::dpapi::protect(data).map_err(|error| Failure(format!("{error:?}")))
     }
     fn open(&self, blob: &[u8]) -> Result<Vec<u8>, Failure> {
+        #[cfg(feature = "proxy-test")]
         if let Some(seal) = SEAL.get() {
             return seal(blob, false);
         }

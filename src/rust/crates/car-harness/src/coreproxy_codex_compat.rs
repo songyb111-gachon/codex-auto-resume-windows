@@ -1,4 +1,4 @@
-//! The core proxy's compatibility model (seat cpcodex, TESTS-RUST-DESIGN 8 row 3b): `coreproxy.codex.fn` cases named
+//! The core proxy's compatibility model: `coreproxy.codex.fn` cases named
 //! `compat.*`, each the car-codex / car-machine function the reference's `compat` names (tests/rustdiff/coreproxy/
 //! compat.py is the Python side), as `registry.rs` answers the `registry.*` diffs.
 //!

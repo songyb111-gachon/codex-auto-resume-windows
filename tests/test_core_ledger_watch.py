@@ -1,6 +1,6 @@
-"""The core proxy's watcher-side seat (seat watchproxy, plans/v0627-rust/WATCHPROXY.md) against the tree: every function
+"""The core proxy's watcher area against the tree: every function
 its table rows forward has a case in car-harness, its families are registered with their fault switch, every mutation
-kill names a forward and a test of a ledger file, every DIFFER of this seat is explained, and the forwarders' own rules
+kill names a forward and a test of a ledger file, every DIFFER of this area is explained, and the forwarders' own rules
 (what JSON, car-words or car-control cannot be handed is refused, never converted or answered in Python) hold.
 
 Reads files and imports the reference's modules; starts nothing (no harness, no product program).
@@ -147,7 +147,7 @@ def _control():
 
 
 def _forwarded():
-    """Every name this seat's forwards answer and its fault switch names (CAR_COREPROXY_FAULT)."""
+    """Every name this area's forwards answer and its fault switch names (CAR_COREPROXY_FAULT)."""
     return tuple(_words().FORWARDED) + tuple(_control().FORWARDED)
 
 

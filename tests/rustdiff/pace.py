@@ -1,4 +1,4 @@
-"""PROM-10 (v0.6.29): the word of a wait for a conversation's spacing or its five a day.
+"""v0.6.29: the word of a wait for a conversation's spacing or its five a day.
 
 The reference says of every such wait that continuations went to the conversation (`thread_submission_cooldown`,
 `daily_submission_cap`), also where the claim it counts did not go: its launch did not start, or it was taken back out of

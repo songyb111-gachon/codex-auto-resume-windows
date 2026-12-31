@@ -1,17 +1,17 @@
-"""The forwarders of seat proxy5b for the courier's rounds: car-adv's `courier::channels`, `courier::outbox` and
+"""The forwarders for the courier's rounds: car-adv's `courier::channels`, `courier::outbox` and
 `courier::main` through advserve's `p5b` call (examples/advserve/ops_proxy5b2.rs), each with the reference's signature.
 
-What the test hands is asked back here: its Secrets (proxy5b_courier's asked backend), its opener (seat proxy4b4's
+What the test hands is asked back here: its Secrets (proxy5b_courier's asked backend), its opener (the
 asked opener), its smtplib stand-in at the session's level - `SMTP(host, port, timeout=)` / `SMTP_SSL(..., context=)`,
 `starttls(context=)`, `login`, `send_message` (the message car-adv flattened, parsed back into an EmailMessage),
 `quit` - what it raises sorted in the order of the reference's `except` clauses; and `courier.main`'s seams (the runtime
 its factory makes, the mutex, `paused`, `clock`, `sleep`). Nothing handed: no opener (refused), no SMTP (a wire that
 connects nowhere), no courier process, no Credential Manager.
 
-    courier.channels  lines, send, test, drain, pair    (car_adv::courier::channels; `mail` is proxy4b4's)
+    courier.channels  lines, send, test, drain, pair    (car_adv::courier::channels; separate `mail`)
     courier.outbox    enqueue, refusals_today          (car_adv::courier::outbox)
-    courier.__main__  main                             (car_adv::courier::main::main_with; `--serve` too, seat
-                                                        proxy5b3: the resident's mutex here, `server=` and `rounds`)
+    courier.__main__  main                             (car_adv::courier::main::main_with; `--serve` too:
+                                                        the resident's mutex here, `server=` and `rounds`)
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ class _Asker(_courier._Asker):
         if name in ("runtime", "paused", "lock", "unlock", "work"):
             return self._main(name, line)
         if name in ("server", "close", "addresses"):
-            # `--serve`'s server factory, the test's (seat proxy5b3): asked with the runtime main made
+            # `--serve`'s server factory, the test's: asked with the runtime main made
             if self.serving is None:
                 from .proxy5b3_resident import ServeAsker
                 self.serving = ServeAsker(None, self.seams.get("server"))
@@ -155,7 +155,7 @@ class _Asker(_courier._Asker):
             return found if isinstance(found, bool) else None
         if name == "lock":
             paths = self._paths(line)
-            # `--serve` takes the resident's own mutex (seat proxy5b3), as the reference's main does
+            # `--serve` takes the resident's own mutex, as the reference's main does
             default = _reference("courier.resident", "mutex") if line.get("serve") else _reference("courier.__main__",
                                                                                                    "mutex")
             made = (seams.get("mutex") or default)(paths)

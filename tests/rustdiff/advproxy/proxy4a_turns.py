@@ -1,4 +1,4 @@
-"""Seat proxy4a2: `codex.turns` forwarded - a test's `Turns(home)` reads the test's own Codex home with car-adv's
+"""`codex.turns` forwarded - a test's `Turns(home)` reads the test's own Codex home with car-adv's
 `codex::turns::Turns` (advserve op `proxy4a.turns.*`, one call per read; nothing is kept between them, as the
 reference keeps nothing but the home), and `booted_of(paths)` is car-adv's read of the watcher's heartbeat in the
 test's state folder; `codex.lineage.Lineage(home)` the same way (`children`).

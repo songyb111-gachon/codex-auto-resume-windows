@@ -1,4 +1,4 @@
-"""Seat fixb: the audit's F16 and F20 (advfixb.py says how) - every line through the intended differences' rails, named
+"""Runtime and surface failures (advfixb.py says how) - every line through the intended differences' rails, named
 by its label: the tag's old answer and car-adv's new one are entries of intended.json, every other line equal."""
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from rustdiff import advfixb, intended
 
 
 class AdvFixbDiff(unittest.TestCase):
-    """F16's two ticks and F20's refusals, the reference lane and the advanced proxy, on the bundled reference Python."""
+    """Two ticks and the surface refusals, the reference lane and the advanced proxy, on the bundled reference Python."""
 
     def test_the_audit_fixes_and_nothing_else(self):
         python, python_error, python_rc = advfixb.run(False)

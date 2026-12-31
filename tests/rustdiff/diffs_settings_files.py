@@ -1,4 +1,4 @@
-"""S2.2, the settings file held to the tag: read, load, save and update, byte for byte, over the files earlier
+"""The settings file held to the tag: read, load, save and update, byte for byte, over the files earlier
 versions wrote, the files the settings tests write, and generated ones - every encoding and BOM, no JSON, too large,
 nested past the reader, a NaN, an int of 4,301 digits, half of a surrogate pair, a folder in its place, a file held
 open with no sharing, a read-only one - and config.py's three settings functions (cut C2) on a home of their own.

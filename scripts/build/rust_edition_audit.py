@@ -1,4 +1,4 @@
-"""The edition audit over the Rust-shaped archives (PLAN 1.1, seat S8.1): scripts/build/edition_audit.py's checks, unchanged,
+"""The edition audit over the Rust-shaped archives: scripts/build/edition_audit.py's checks, unchanged,
 with the Rust payload's executables read as (d) reads ours.
 
 scripts/build/edition_audit.py proves from the Python release's bytes that the standard archive holds nothing of the advanced
@@ -11,10 +11,10 @@ is made of, and each difference is the same allowance the Python audit already m
       - codex-auto-resume.exe and car_core.dll link car-policy's edition look (plug/edition.rs), which tells an
         installation's edition by whether the package's folder is beside the core, as edition.py does: the allowance
         ALLOWED gives edition.py itself (src/rust/tools/check_groundwork.py allows the same line in the source);
-      - codex-auto-resume-setup.exe refuses an edition change without -AllowEditionChange (BRIDGE.md section 4) and
+      - codex-auto-resume-setup.exe refuses an edition change without -AllowEditionChange and
         so tells which edition is installed by the package's folder, as install.ps1 and the installer window do: the
         allowance EXECUTABLE_ALLOWED gives the window and SETUP_ALLOWED the setup program.
-    car-legacy (runtime/) has none: it names no edition. In a Rust binary - app/bin, car-legacy and, since D18, the
+    car-legacy (runtime/) has none: it names no edition. In a Rust binary - app/bin, car-legacy and the
     MCP launcher (rust_release.RUST_BUILT) - (d) leaves out the window's literals that are one plain lowercase word,
     which the standard library's own messages carry (`plain_word`), by the rule edition_audit.one_word gives (c).
   * (b), (c), (d) and (h) know the advanced Rust workspace too (`inventory`): the bytes of its every file, the names its
@@ -30,15 +30,15 @@ is made of, and each difference is the same allowance the Python audit already m
         catalogs' words (client_id, inProgress, five_hour, Sent to Codex, ...) as core's Python and C# always did;
     A literal only the advanced tree declares is still found in any of them, as a planted one is (tests/test_rust_release.py).
   * (f) lets the editions differ where each builds its own: the window and the manifest's display name as before, and
-    (D2) the three binaries of app/bin, and the handover marker's `edition` (BRIDGE.md: the edition the archive is).
+    the three binaries of app/bin, and the handover marker's `edition` (the edition the archive is).
     The advanced archive adds only in its own places, and has the package's __init__.py, which is all an old
     Test-Archive and edition reader look for (the Rust core has no plug.py to require).
-  * (g) and (c) read every other entry as they always do. The stubs of D9 are text and spell no advanced name.
+  * (g) and (c) read every other entry as they always do. The stubs are text and spell no advanced name.
   * (e) builds the standard archive again from `git archive HEAD` with src/advanced/ deleted - the Rust workspace
     and this archive - in another folder, and needs the same bytes (`--rebuild`; slow). That is also the
     reproducibility proof: two builds, two folders, one archive.
-  * (h) reads the one-file Setup exes around the two archives where they are in the dist folder (S8.2's choice:
-    scripts/build/make_setup.py's Rust carrier, which `rust_release.py --setup` builds): each carries its own
+  * (h) reads the one-file Setup exes around the two archives where they are in the dist folder
+    (scripts/build/make_setup.py's Rust carrier, which `rust_release.py --setup` builds): each carries its own
     edition's archive byte for byte with its SHA-256, and the standard one holds nothing of the advanced edition
     outside it - edition_audit.check_setups, as the Python audit reads them; with --rebuild, the standard one is built
     again around (e)'s rebuilt archive and must be the same file. `--setups` makes them required.
@@ -89,14 +89,14 @@ REQUIRED_ADVANCED = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PA
 # (a) and (f): what only the advanced archive carries (rust_release.ADVANCED_BINARIES: MW's helper program). A standard
 # archive holding it - at its place, under another name, or its bytes anywhere - is refused; the advanced one must have it.
 ADVANCED_ONLY = tuple(rust_release.ADVANCED_BINARIES.values())
-# (f): the two programs that link car-adv in the advanced build (D2, S7.3d: the core and the DLL the host loads). The
+# (f): the two programs that link car-adv in the advanced build (the core and the DLL the host loads). The
 # advanced archive's copy of either being the standard one's bytes is an advanced archive without the advanced edition.
 ADVANCED_CORES = (CORE, DLL)
 
 
 # One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard library's own
 # messages ("capacity overflow"). One rule with scripts/build/edition_audit.py's (d), which reads the Rust-built MCP launcher
-# by it too (seat ui4).
+# by it too.
 plain_word = audit.plain_word
 
 

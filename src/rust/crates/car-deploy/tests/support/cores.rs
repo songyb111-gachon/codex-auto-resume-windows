@@ -80,6 +80,10 @@ fn a_hint_reaches_its_own_call_alone() {
         ["PATH", ENGLISH, PROGRESS]
     );
     assert_eq!(names(Role::Doctor, false, false), ["PATH", ENGLISH]);
+    assert_eq!(
+        names(Role::Uninstall(Removal::Keep), true, false),
+        ["PATH", ENGLISH, KEEP_ENTRY_ENV]
+    );
     let setup = Role::Setup {
         keep: true,
         skip_startup: false,

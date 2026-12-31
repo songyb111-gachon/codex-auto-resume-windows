@@ -1,4 +1,4 @@
-"""What the S6.0 diffs (diffs_surface_*.py) share: car-surface's cases, run through the reference and through Rust.
+"""What the diffs (diffs_surface_*.py) share: car-surface's cases, run through the reference and through Rust.
 
 A family is a script that runs under the reference tag's own Python and prints the cases it made and what the tag
 answered (`leaves.PRELUDE`'s `finish`); the same cases go to `car-harness serve` as `surface.batch` calls, and every
@@ -103,7 +103,7 @@ class Recorder:
 '''
 
 
-# S6.0 was ported from the v0.6.26 final (D17): ui/popup/model.py changed after beta.2 and the final added
+# Based on the v0.6.26 final: ui/popup/model.py changed after beta.2 and the final added
 # domain/usage.newest, so where the harness's reference is still the beta.2 stand-in these diffs read the final.
 FINAL = "v0.6.26"
 
@@ -117,7 +117,7 @@ class Surface(Leaves):
     """A diff of car-surface: `family(script)` runs the script in the reference and the same cases in Rust."""
 
     def family(self, script: str, *arguments, label: str, expect_ops: int = 1, chunk: int = 2000, judge=None) -> dict:
-        """`judge(index, case, want, got)` (seat gate1fix), where given, is asked about a case whose two answers differ;
+        """`judge(index, case, want, got)`, where given, is asked about a case whose two answers differ;
         True means it judged the case through intended.held (the popup's word counts: nu13.settle_counts)."""
         profile = self.profile("reference-%s" % label)
         made = reference.run(PRELUDE + SURFACE + script, *arguments, profile=profile, tag=surface_tag())

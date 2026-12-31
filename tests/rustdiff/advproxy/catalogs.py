@@ -1,4 +1,4 @@
-"""`statement.Catalogs` forwarded (seat proxy3, step 4): one directory of catalogs, its rendering car-adv's
+"""`statement.Catalogs` forwarded: one directory of catalogs, its rendering car-adv's
 (`car_adv::statement::Catalogs`, advserve `op` statement.*), with the reference's constructor and names.
 
 Every call asks advserve with the directory and the process's current locale (`l10n.current()` at the call, as the

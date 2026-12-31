@@ -1,4 +1,4 @@
-//! The Stop hook launcher's work (`gui/HookLauncher.cs` of v0.6.26, retargeted by P6 Q4): find the installation, start
+//! The Stop hook launcher's work (`gui/HookLauncher.cs` of v0.6.26): find the installation, start
 //! its core's Stop hook handler, hand it Codex's one JSON object, and relay its one answer - whole, and only from a
 //! handler that ended 0 within the bound.
 //!
@@ -67,9 +67,8 @@ pub fn installed(home: &str) -> bool {
 
 /// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
 /// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
-/// `bInheritHandles` TRUE with no list, Codex's pipes among them). The maintainer's decision 3 of 2026-12-10 (DECISIONS.md
-/// "Gate 1: the seven harmless differences accepted, decision 3 carried out in beta.6") undoes beta.3's AUDIT-LEFT W5,
-/// which had handed the core only its own three pipes.
+/// `bInheritHandles` TRUE with no list, Codex's pipes among them). Handing the core only its
+/// own three pipes would differ from what v0.6.26 did.
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
@@ -96,7 +95,7 @@ fn pump(from: &mut dyn Read, to: &mut dyn Write) {
     }
 }
 
-/// One relay thread's [`pump`], a panic in it caught (D15): that relay ends where it was, as one whose read or write
+/// One relay thread's [`pump`], a panic in it caught: that relay ends where it was, as one whose read or write
 /// failed does; the launcher goes on to its answer (0 whatever happened, the guarded path's).
 fn pumped(from: &mut dyn Read, to: &mut dyn Write) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pump(from, to)));
@@ -117,9 +116,9 @@ fn relay_thread(
 }
 
 /// `Thread.Join(wait)`: waits for the thread to end, or for `wait`, whichever is first; never more. A wait on the
-/// thread's end, as .NET's is, not a poll: seat rdfix found a 10 ms poll here (and on the exit) taking the answer up to
+/// thread's end, as .NET's is, not a poll: a 10 ms poll here (and on the exit) took the answer up to
 /// some tens of milliseconds after the C# launcher's `answer.ToArray()`, so a held pipe's late bytes were relayed where
-/// v0.6.26 had already let them go (rustdiff run 48917070890, diffs_covinst held-past-join).
+/// v0.6.26 had already let them go.
 fn join_within(end: &Receiver<()>, wait: Duration) {
     let _ = end.recv_timeout(wait);
 }
@@ -384,10 +383,9 @@ mod tests {
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
     }
 
-    // Decision 3 (2026-12-10; DECISIONS.md "Gate 1: ... decision 3 carried out in beta.6"): gui/HookLauncher.cs's
-    // `Process.Start` handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), Codex's
-    // pipes among them, and the relay's start does too again (beta.3's AUDIT-LEFT W5 undone); Popen's start of the same
-    // program holds nothing of it. The child is this test binary in its marker role.
+    // gui/HookLauncher.cs's `Process.Start` handed the core every inheritable handle of the launcher
+    // (`bInheritHandles` TRUE, no list), Codex's pipes among them, and the relay's start does too; Popen's start of the
+    // same program holds nothing of it. The child is this test binary in its marker role.
     const MARK: &str = "\u{1}car-hook-relay\u{1}";
 
     fn argument(name: &str) -> Option<String> {

@@ -15,14 +15,14 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use car_machine::json::{
-    Map,
-    Value::{self, Bool, Object},
-};
+use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 
 use crate::Engine;
-use crate::py::row;
+use crate::delivery::{Outcome, Receipt};
+use crate::lags::available;
+use crate::py::{field, row};
+use crate::rec::columns;
 use crate::seam::{Consent, GuardBody, GuardReply, LaunchGuard};
 use car_machine::lax::Fault;
 
@@ -83,9 +83,7 @@ impl<'a> SubmissionGuard<'a> {
     /// Distinguish a check we could not complete from a real refusal of consent.
     /// Never turn a missing receipt into evidence of non-launch.
     pub(crate) fn receipt(&self, mut response: Map) -> Map {
-        if self.local_refusal.get()
-            && crate::py::text_of(&response, "outcome") == Some("not_started")
-        {
+        if self.local_refusal.get() && Receipt::of(&response).outcome() == Outcome::NotStarted {
             response.insert("error_code".into(), "local_refusal".into());
         }
         response
@@ -128,9 +126,10 @@ impl LaunchUsage {
         if age.max(elapsed) <= reuse {
             return true;
         }
-        let allowed = e.backend.try_usage().is_ok_and(
-            |r| matches!(r.0, Object(ref map) if map.get("available") == Some(&Bool(true))),
-        );
+        let allowed = e
+            .backend
+            .try_usage()
+            .is_ok_and(|reply| field(&reply.0, "available").ok().and_then(available) == Some(true));
         if !allowed || !e.same_image() {
             // Every consumer of the cached reading requires its image.
             // Revoke it for the entire engine, including later sends this tick.
@@ -157,18 +156,19 @@ impl Engine {
         mut valid: impl FnMut(&Map) -> bool,
         refresh: impl FnOnce() -> bool,
     ) -> bool {
-        use crate::py::{eq, s};
-        let thread = s(claim, "thread_id");
+        use crate::py::eq;
+        let claim = columns(claim);
+        let (thread, marker) = (claim.thread_id().or_empty(), claim.marker().or_empty());
         // An unloaded route has its own holder predicate. Its conversation
         // still needs the same independent check after opening.
         if let Some(app) = app
             && (!self
                 .backend
-                .try_app_for_thread(&thread)
+                .try_app_for_thread(thread)
                 .is_ok_and(|id| eq(&id, app))
                 || !self
                     .backend
-                    .try_loaded(&thread, app)
+                    .try_loaded(thread, app)
                     .is_ok_and(|loaded| car_machine::pyval::is(&loaded, "loaded")))
         {
             return false;
@@ -178,7 +178,7 @@ impl Engine {
             let clear = refresh()
                 && self
                     .source
-                    .try_launch_clear(&thread, proof, &s(claim, "marker"), &mut valid, &mut queued)
+                    .try_launch_clear(thread, proof, marker, &mut valid, &mut queued)
                     .unwrap_or(false);
             if queued {
                 self.glimpsed.set(true);
@@ -188,30 +188,29 @@ impl Engine {
         if app.is_none() {
             return refresh();
         }
-        self.source.discard_snapshot(&thread);
-        let Ok(Some(latest)) = self.source.try_latest(&thread) else {
+        self.source.discard_snapshot(thread);
+        let Ok(Some(latest)) = self.source.try_latest(thread) else {
             return false;
         };
         if !valid(latest.as_ref().to_row()) {
             return false;
         }
-        let Ok(projection) = self.source.try_projection(&thread) else {
+        let Ok(projection) = self.source.try_projection(thread) else {
             return false;
         };
         let clear = |token: &str| {
             self.source
-                .try_marker_presence(&thread, token)
+                .try_marker_presence(thread, token)
                 .is_ok_and(|seen| !self.stands(seen.as_ref().to_row()))
         };
-        let marker = s(claim, "marker");
-        let absent = || clear(proof) && (marker == proof || clear(&marker));
+        let absent = || clear(proof) && (marker == proof || clear(marker));
         if !projection.fresh_for_launch() || !absent() || !refresh() {
             return false;
         }
-        self.source.try_foreign_queued(&thread, proof) == Ok(0)
+        self.source.try_foreign_queued(thread, proof) == Ok(0)
             // A queued message can become the latest turn while we inspect the queue.
-            && self.source.try_latest(&thread) == Ok(Some(latest))
-            && self.source.try_projection(&thread) == Ok(projection)
+            && self.source.try_latest(thread) == Ok(Some(latest))
+            && self.source.try_projection(thread) == Ok(projection)
             // A switch during file reads needs the witnessed path next time.
             && !self.documented_reads()
             && (self.home_lock)() == Ok(true)

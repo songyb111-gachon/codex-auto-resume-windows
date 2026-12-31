@@ -661,51 +661,11 @@ fn decode_text(bytes: &[u8]) -> String {
     text
 }
 
-/// A test seam of the advanced proxy (advserve `ops_proxy5d2`): the probe's engine as a test stands in for it - the
-/// signature's answer, core's engine check and the children. The product stands none in: car-codex's own and
-/// car-platform's starter answer ([`stand_in`] is never called outside advserve).
-pub trait Hands {
-    /// `pairing.official_engine(exe)[0] is True`; None: car-codex's own answer.
-    fn official(&self, exe: &str) -> Option<bool>;
-    /// `backend._compatible()` on the backend made for the scratch home: the `engine_version` it left (a value, as the
-    /// reference's `safe_version` reads it), or the class it raised.
-    fn compatible(&self, backend: &Backend) -> Result<Value, &'static str>;
-    /// `subprocess.run(argv, ...)` for one child (`keep`: its output piped as text, as `_child`'s; else
-    /// `_bare_schema`'s): (whether its `returncode == 0`, the `stdout` text it answered), None where it could not
-    /// start (OSError, SubprocessError, ValueError) or answered no text where it was kept, or the class of any other
-    /// raise.
-    fn child(
-        &self,
-        argv: &[String],
-        cwd: &Path,
-        env: &[(std::ffi::OsString, std::ffi::OsString)],
-        keep: bool,
-    ) -> Result<Option<(bool, String)>, &'static str>;
-}
-
-thread_local! {
-    /// The hands a test stands in for the probe's engine with, on this thread ([`stand_in`]).
-    static HANDS: std::cell::RefCell<Option<std::rc::Rc<dyn Hands>>> = const { std::cell::RefCell::new(None) };
-}
-
-/// The hands stand while this lives; the ones before come back after.
-pub struct Standing(Option<std::rc::Rc<dyn Hands>>);
-
-impl Drop for Standing {
-    fn drop(&mut self) {
-        let before = self.0.take();
-        HANDS.with(|hands| *hands.borrow_mut() = before);
-    }
-}
-
-/// Stand `hands` in for the probe's engine on this thread (advserve's test seam).
-pub fn stand_in(hands: std::rc::Rc<dyn Hands>) -> Standing {
-    Standing(HANDS.with(|held| held.borrow_mut().replace(hands)))
-}
-
-fn hands() -> Option<std::rc::Rc<dyn Hands>> {
-    HANDS.with(|hands| hands.borrow().clone())
-}
+#[cfg(feature = "proxy-test")]
+#[path = "../tests/proxy/autocheck.rs"]
+mod proxy;
+#[cfg(feature = "proxy-test")]
+pub use proxy::{Hands, Standing, stand_in};
 
 /// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
 /// panic caught (D15).
@@ -764,7 +724,8 @@ fn child(
 ) -> Result<Option<String>, &'static str> {
     let mut argv = backend.argv();
     argv.extend(arguments.iter().cloned());
-    if let Some(hands) = hands() {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
         let answered = hands.child(&argv, scratch, &backend.environment(), true)?;
         return Ok(answered.and_then(|(passed, printed)| passed.then_some(printed)));
     }
@@ -780,6 +741,26 @@ pub struct World {
     pub system: Arc<dyn System>,
     /// `config.version()`: what the backend tells the engine it is.
     pub product_version: String,
+}
+
+fn compatible(backend: &mut Backend) -> Result<Value, AskError> {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
+        let engine = hands.compatible(backend).map_err(AskError::Raised)?;
+        backend.engine_version = match &engine {
+            Value::Str(text) => text.as_str().map(str::to_owned),
+            _ => None,
+        };
+        return Ok(engine);
+    }
+    backend.compatible().map_err(|error| match error {
+        car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
+        other => AskError::Adapter(format!("{other:?}")),
+    })?;
+    Ok(backend
+        .engine_version
+        .as_ref()
+        .map_or(Value::Null, |version| Value::from(version.as_str())))
 }
 
 /// `ask_engine(exe, scratch)`'s answer.
@@ -816,26 +797,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         false,
         &world.product_version,
     );
-    let engine = match hands() {
-        Some(hands) => {
-            let engine = hands.compatible(&backend).map_err(AskError::Raised)?;
-            backend.engine_version = match &engine {
-                Value::Str(text) => text.as_str().map(str::to_owned),
-                _ => None,
-            };
-            engine
-        }
-        None => {
-            backend.compatible().map_err(|error| match error {
-                car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
-                other => AskError::Adapter(format!("{other:?}")),
-            })?;
-            backend
-                .engine_version
-                .as_ref()
-                .map_or(Value::Null, |version| Value::from(version.as_str()))
-        }
-    };
+    let engine = compatible(&mut backend)?;
     let version = safe_version(&engine).map(str::to_owned);
     let mut asked = Asked {
         backend,
@@ -909,7 +871,8 @@ fn bare_schema(
     }
     let mut argv = arguments;
     argv.push(out.to_string_lossy().into_owned());
-    if let Some(hands) = hands() {
+    #[cfg(feature = "proxy-test")]
+    if let Some(hands) = proxy::hands() {
         let answered = hands.child(&argv, scratch, &backend.environment(), false)?;
         return Ok(answered.is_some_and(|(passed, _)| passed));
     }
@@ -940,9 +903,12 @@ fn files_under(folder: &Path) -> usize {
 
 /// `probe_engine(exe)`: the check's own commands on the real engine, for MAUTO, on a scratch home removed after.
 pub fn probe_engine(world: &World, exe: &str) -> Value {
-    let official = hands()
+    #[cfg(feature = "proxy-test")]
+    let official = proxy::hands()
         .and_then(|hands| hands.official(exe))
         .unwrap_or_else(|| car_codex::pairing::official_engine(world.system.as_ref(), exe).0);
+    #[cfg(not(feature = "proxy-test"))]
+    let official = car_codex::pairing::official_engine(world.system.as_ref(), exe).0;
     let mut found: Vec<(&str, Value)> = vec![
         ("official", Value::Bool(official)),
         ("engine_accepted", Value::Bool(false)),

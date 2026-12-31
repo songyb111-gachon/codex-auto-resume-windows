@@ -1,4 +1,4 @@
-"""Dependabot looks once a month and brings one pull request for the ecosystem (NO-UPKEEP-PLAN Q10, maintainer's decision).
+"""Dependabot looks once a month and brings one pull request for the ecosystem.
 
 Every ecosystem the file covers is still covered, a person still merges (tests/test_workflow_pins.py holds the file to
 having no auto-merge and the artifact pair to being proposed together), and the rest of what the ecosystem proposes is

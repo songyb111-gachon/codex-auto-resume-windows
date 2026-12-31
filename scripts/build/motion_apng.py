@@ -5,7 +5,7 @@ Generalised from make_screenshots.write_apng_patches and make_social.write_motio
 exactly the still - and every later frame as the one rectangle that changed since the frame before, drawn over it
 (APNG_KEEP, APNG_OVER; every pixel opaque, so it is exact) - or, where its changes lie far apart, one rectangle
 each, all but the last shown for the shortest time a browser keeps (`patches`). A frame the same as the one before
-only lengthens it. v0.6.26 (audit M1): a frame marked `whole` - one the product paints in one go, a cut of a plan's
+only lengthens it. v0.6.26: a frame marked `whole` - one the product paints in one go, a cut of a plan's
 state: the window reopened in another language, a refresh's snapshot, a page of the setup window - is always the one
 rectangle round its changes: cut in pieces, a viewer saw for 15 ms each states the product never shows (Korean words
 under an English header, "paused" beside "on"). Only what moves by itself between two such cuts - a light, the tray
@@ -18,7 +18,7 @@ A picture whose ground is clear - the window on its own, the card on its own, th
 (`alpha=True`): every frame's rectangle then replaces what was there (APNG_SOURCE) instead of being laid over it,
 so a pixel that turns clearer - a card fading out - is clear and not the frame before showing through.
 
-The budget (APNG-storyboard.md section 2) is a target and a hard cap: over the cap the file is not written and
+The budget is a target and a hard cap: over the cap the file is not written and
 BudgetExceeded names the bytes each scene took, largest first, so the levers can be pulled where they count; over the
 target it is written and the report says so. The same frames make the same bytes: nothing here reads a clock, a
 machine or a random number, and zlib is asked for one fixed level.

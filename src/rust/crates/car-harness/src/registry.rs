@@ -324,11 +324,10 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
                 Value::Array(vec![Value::from(standing), table_value(&table)])
             })
         }
-        "registry.reported_lookup" => {
-            with_py(reported::lookup(&arg(0), &text_of(&arg(1))), |found| {
-                found.to_value()
-            })
-        }
+        "registry.reported_lookup" => with_py(
+            reported::lookup(pyval::text(&arg(0)), &text_of(&arg(1))),
+            |found| found.to_value(),
+        ),
         "registry.read_capped" => {
             let limit = number(&arg(1)) as usize;
             match files::read_capped(&text_of(&arg(0)), limit) {
@@ -502,7 +501,11 @@ pub fn run(case: &mut Case, op: &str, args: &[Value]) -> Value {
         }
         "registry.reported_for" => {
             let registry = registry_of(&arg(0), Arc::clone(&world));
-            with_py(views::reported_for(&registry, &arg(1)), |found| found)
+            let view = arg(1);
+            let version = crate::facade::reported_version(&view);
+            with_py(reported::lookup(version, &registry.reported), |found| {
+                found.to_value()
+            })
         }
         "registry.assemble" => {
             let product = text_of(&arg(5));

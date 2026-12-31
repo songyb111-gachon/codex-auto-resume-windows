@@ -1,4 +1,4 @@
-"""S3.3: car-codex's transport and App Server helper held to the reference (`codex/transport.py`, `codex/appserver.py`)
+"""car-codex's transport and App Server helper held to the reference (`codex/transport.py`, `codex/appserver.py`)
 over real processes - `car-fake-codex` copies in a scratch bin folder, started by both sides with no window.
 
 Every request either side writes to the helper is compared byte for byte (the bytes the fake engine kept, CRLF
@@ -214,7 +214,7 @@ class TransportDiff(AppBase):
                       {"enter": False, "exit": "raise"}):
             made.append(self.case(script(), [op("backend.send", THREAD, "keep going", guard)] + later))
         made.append(self.case(script(), [op("backend.send", "not-a-uuid", "keep going", None)] + later))
-        # Integration 6: the engine's send (car-engine's Transport, a guard that runs its body inside), every guard,
+        # The engine's send (car-engine's Transport, a guard that runs its body inside), every guard,
         # a refused prompt and id, and the receipts it then reads.
         for guard in ({"enter": True}, {"enter": False}, {"enter": 1}, {"enter": "raise"}, {"enter": True, "exit": "raise"},
                       {"enter": False, "exit": "raise"}):

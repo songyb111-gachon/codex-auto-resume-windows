@@ -1,4 +1,4 @@
-"""The advanced edition's own roles of `codex-auto-resume.exe` (car-adv-bin, seat S7.3d) held to the tag's entry points.
+"""The advanced edition's own roles of `codex-auto-resume.exe` (car-adv-bin) held to the tag's entry points.
 
 `codex-auto-resume.exe hook --home <home>` stands in for `python -m codex_auto_resume_advanced.hook` (the Stop hook's
 launcher starts it), `codex-auto-resume.exe courier ...` for `python -m codex_auto_resume_advanced.courier`. Each case runs

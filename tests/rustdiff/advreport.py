@@ -1,4 +1,4 @@
-"""What the compatibility report's and the Stop hook's diffs share (seat S7.3c): the reference runner, the Rust example, a family.
+"""What the compatibility report's and the Stop hook's diffs share: the reference runner, the Rust example, a family.
 
 A family is a script run under the reference tag's own advanced edition (`advref.run`, the lane `src/advanced/tests` runs in:
 the tag's core and advanced trees, CODEX_AR_EDITION=advanced, every home a scratch folder). It makes the homes a case
@@ -186,7 +186,7 @@ class ReportDiff(unittest.TestCase):
         from rustdiff import intended
         for index, (want, got) in enumerate(zip(expected, actual)):
             want, got = untag(want), untag(got)
-            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            # Through the intended differences' rails, each case named by its label and content.
             intended.held_where_named(
                 self, label, cases[index], want, got, diffs.encode(want) == diffs.encode(got),
                 "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(want, got),

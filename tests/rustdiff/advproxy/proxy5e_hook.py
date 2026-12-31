@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5e for the Stop hook: its format, its handler and its declaration, car-adv's (advserve
+"""The forwarders for the Stop hook: its format, its handler and its declaration, car-adv's (advserve
 `p5e`, examples/advserve/ops_proxy5e_hook.rs), each with the reference's signature.
 
     hook.format          allowed_keys, declaration, commands_in, answer             (car_adv::hook::format)

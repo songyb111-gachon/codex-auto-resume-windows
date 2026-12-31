@@ -1,5 +1,7 @@
 #[path = "replacement.rs"]
 mod replacement;
+#[path = "uninstall.rs"]
+mod uninstall;
 use super::*;
 use crate::event::{Engine, EngineRole as Role, EngineSource, Event, Identity, Output};
 use crate::forward::*;

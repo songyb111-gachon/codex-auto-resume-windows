@@ -1,5 +1,5 @@
-"""S7.4: the measurement harness (`measure.py`, `evidence.py`) of the v0.6.26 final, held equal on car-adv's
-`advmeasure` probe over the tests' kind of fakes only - never a real Codex, turn or Codex home (the maintainer's Q2 (a)).
+"""The measurement harness (`measure.py`, `evidence.py`) of the v0.6.26 final, held equal on car-adv's
+`advmeasure` probe over the tests' kind of fakes only - never a real Codex, turn or Codex home.
 
 Each test sends one batch of cases to both sides (`advmeasure.both`) and compares, case by case, the answer (or the
 class raised) and every call the fakes saw in order, then every file left in the evidence folders, byte for byte.
@@ -225,7 +225,7 @@ class MeasureProbeDiff(Compare):
         cases.append(run_case("M2b", {"replies": {"thread/goal/get": goals[0], "thread/queue/list": queues[0]}},
                               timing={"m2b_queue": 2.5, "m2b_poll": 0.7}, thread=THREAD))
         cases += self.m2b_identity()
-        # The audit's F22 (seat fixb): a set that does not leave the goal active queues nothing.
+        # A set that does not leave the goal active queues nothing.
         for after_set in ({"goal": {"status": "paused"}}, {"goal": None}, {}, RAISES[0]):
             cases.append(run_case("M2b", {"replies": {"thread/goal/get": [goals[0], after_set, goals[0]],
                                                       "thread/queue/list": queues[0]}},
@@ -234,7 +234,7 @@ class MeasureProbeDiff(Compare):
 
     @staticmethod
     def m2b_identity():
-        """The audit's F21 (seat fixb): the goal that reads active after is the one the probe set - its id read from
+        """The goal that reads active after is the one the probe set - its id read from
         Codex's goals database (never written), so a goal replaced mid-run, or one whose id cannot be read, is no
         `goal_active_after`. The reference reads the status alone: those cases are intended differences."""
         table = ("CREATE TABLE thread_goals (thread_id TEXT PRIMARY KEY NOT NULL, goal_id TEXT NOT NULL, "

@@ -1,4 +1,4 @@
-//! car-policy's classifier half (S2.1), one case at a time through `leaves.batch`.
+//! car-policy's classifier half, one case at a time through `leaves.batch`.
 //!
 //! Each case is `[name, arg, ...]` as `tests/rustdiff/diffs_classify_*.py` writes it, and the answer is what the
 //! family script's reference side writes for the same case: a set as a sorted list, a tuple as a list, a refusal
@@ -12,15 +12,15 @@ use car_machine::vocab;
 use car_platform::localclock::Crt;
 use car_policy::classify::clock::{LocalClock, Tm};
 use car_policy::classify::continuation::{self, Environ, Settings};
-use car_policy::classify::gates::{self, Limits, Vector};
+use car_policy::classify::gates;
 use car_policy::classify::{
     failures, guards, ladder, needsyou, permits, power, projects, quiet, reasons, selfcheck, text,
     vocab_gen,
 };
 use car_policy::plug::vocab_gen::domain_plug::{PACED_AS, TAKE_UP};
-use car_policy::settings::ownvalues::{self, Measured, Own, OwnKind};
+use car_policy::settings::ownvalues::{self, Measured};
 
-use crate::leaves::Args;
+use crate::facade::{self, Args, float, limits, row, vector};
 
 /// A test's zone: a fixed offset, and summer time of `dst` seconds between two days of the UTC year.
 pub struct Zone {
@@ -172,51 +172,6 @@ impl LocalClock for Clock {
     }
 }
 
-fn row(value: &Value) -> Map {
-    match value {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    }
-}
-
-fn float(value: &Value) -> f64 {
-    car_policy::classify::value::number(value).unwrap_or(0.0)
-}
-
-fn limits(value: &Value) -> Option<Limits> {
-    let Value::Object(map) = value else {
-        return None;
-    };
-    let number = |name: &str| map.get(name).and_then(car_policy::classify::value::number);
-    Some(Limits {
-        max_no_progress: number("max_no_progress").unwrap_or(0.0),
-        max_chain_continuations: number("max_chain_continuations").unwrap_or(0.0),
-        max_recovery_attempts: number("max_recovery_attempts").unwrap_or(0.0),
-        max_chain_seconds: number("max_chain_seconds"),
-        managed_max_recovery_attempts: None,
-    })
-}
-
-fn vector(value: &Value) -> Vector {
-    let mut found = Vector::default();
-    if let Value::Object(map) = value {
-        for (name, pair) in map {
-            if let (Some(name), Value::Array(pair)) = (name.as_str(), pair)
-                && let [Value::Str(result), Value::Str(reason)] = pair.as_slice()
-            {
-                found.set(
-                    name,
-                    (
-                        result.as_str().unwrap_or_default().to_owned(),
-                        reason.as_str().unwrap_or_default().to_owned(),
-                    ),
-                );
-            }
-        }
-    }
-    found
-}
-
 fn pair(gate: (String, String)) -> Value {
     Value::Array(vec![Value::from(gate.0), Value::from(gate.1)])
 }
@@ -227,51 +182,6 @@ fn words(items: &[&str]) -> Value {
 
 fn option<T: Into<Value>>(found: Option<T>) -> Value {
     found.map_or(Value::Null, Into::into)
-}
-
-fn spec(value: &Value) -> Own {
-    let items = match value {
-        Value::Array(items) => items.clone(),
-        _ => Vec::new(),
-    };
-    let text = |at: usize| -> &'static str {
-        let said = items
-            .get(at)
-            .and_then(|each| car_policy::classify::value::text(each))
-            .unwrap_or("");
-        Box::leak(said.to_owned().into_boxed_str())
-    };
-    let number = |at: usize| match items.get(at) {
-        Some(Value::Int(n)) => n.as_i64().unwrap_or(0),
-        _ => 0,
-    };
-    let units: Vec<&'static str> = match items.get(3) {
-        Some(Value::Array(units)) => units
-            .iter()
-            .map(|each| -> &'static str {
-                Box::leak(
-                    car_policy::classify::value::text(each)
-                        .unwrap_or("")
-                        .to_owned()
-                        .into_boxed_str(),
-                )
-            })
-            .collect(),
-        _ => Vec::new(),
-    };
-    let kind = match text(0) {
-        "duration" => OwnKind::Duration,
-        "clock" => OwnKind::Clock,
-        "days" => OwnKind::Days,
-        _ => OwnKind::Count,
-    };
-    Own::new(
-        kind,
-        number(1),
-        number(2),
-        Box::leak(units.into_boxed_slice()),
-    )
-    .prefix(text(4))
 }
 
 fn measured(found: Option<Measured>) -> Value {
@@ -480,26 +390,22 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             ]))
         }
         // failures
-        "failures.classify" => Ok(Value::from(failures::classify(a.get(0), a.get(1)))),
+        "failures.classify" => {
+            let failure = failures::CodexFailure::decode(a.get(0), a.get(1));
+            Ok(Value::from(failures::classify_typed(&failure).as_str()))
+        }
         "failures.shape" => Ok(failures::shape(a.get(0), a.get(1))),
         "failures.retry_after" => Ok(option(failures::retry_after(a.get(0)))),
         "failures.wait_seconds" => Ok(option(failures::wait_seconds(a.get(0)))),
-        "failures.is_recoverable" => failures::is_recoverable_value(a.get(0)).map(Value::Bool),
+        "failures.is_recoverable" => facade::looked_up(a.get(0))
+            .map(|name| Value::Bool(name.is_some_and(failures::is_recoverable))),
         "failures.tag_shape" => a.text(0).map(|code| Value::Bool(failures::tag_shape(code))),
         "failures.decision_tag" => Ok(Value::Bool(failures::decision_tag(a.get(0)))),
         "failures.unknown_code" => failures::unknown_code(a.get(0)),
         "failures.admits" => failures::admits(a.get(0), a.get(1)).map(Value::Bool),
         "failures.takes" => {
-            let on: Vec<String> = match a.get(1) {
-                Value::Array(items) => items
-                    .iter()
-                    .filter_map(car_policy::classify::value::text)
-                    .map(str::to_owned)
-                    .collect(),
-                _ => Vec::new(),
-            };
-            failures::takes(a.get(0), &|kind| on.iter().any(|each| each == kind))
-                .map(|found| words(&found))
+            let on = a.words(1);
+            failures::takes(a.get(0), &|kind| on.contains(&kind)).map(|found| words(&found))
         }
         "failures.readmits" => failures::readmits(a.get(0), a.get(1)).map(Value::Bool),
         "failures.reset_verified" => {
@@ -514,10 +420,17 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             .text(0)
             .map(|category| Value::Bool(failures::is_recoverable(category))),
         // reasons
-        "reasons.entry" => reasons::get_value(a.get(0)).map(reason_entry),
-        "reasons.is_recoverable" => reasons::is_recoverable(a.get(0)).map(Value::Bool),
-        "reasons.label_key" => reasons::label_key(a.get(0)).map(Value::from),
-        "reasons.has_reset_time" => reasons::has_reset_time(a.get(0)).map(Value::Bool),
+        "reasons.entry" => facade::reason(a.get(0)).map(reason_entry),
+        "reasons.is_recoverable" => facade::looked_up(a.get(0)).map(|name| {
+            Value::Bool(
+                name.and_then(reasons::find)
+                    .is_some_and(|entry| entry.recoverable),
+            )
+        }),
+        "reasons.label_key" => facade::reason(a.get(0)).map(|entry| Value::from(entry.label_key())),
+        "reasons.has_reset_time" => {
+            facade::reason(a.get(0)).map(|entry| Value::Bool(entry.has_reset_time))
+        }
         "reasons.configurable" => Ok(words(&reasons::configurable())),
         // self-check
         "public.self_check" => selfcheck::self_check(a.get(0), a.get(1)),
@@ -773,14 +686,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             None => Value::Null,
         }),
         "projects.format_keys" => {
-            let keys: Vec<String> = match a.get(0) {
-                Value::Array(items) => items
-                    .iter()
-                    .filter_map(car_policy::classify::value::text)
-                    .map(str::to_owned)
-                    .collect(),
-                _ => Vec::new(),
-            };
+            let keys = a.strings(0);
             Ok(Value::from(projects::format_keys(&keys)))
         }
         "projects.coerce_keys" => Ok(projects::coerce_keys(a.get(0), a.get(1))),
@@ -833,17 +739,11 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             ]))
         }
         // ownvalues and the plug's words (S2.2's, which the classifier reads)
-        "own.amount" => Ok(measured(ownvalues::amount(&spec(a.get(0)), a.get(1)))),
+        "own.amount" => Ok(measured(ownvalues::amount(&a.spec(0), a.get(1)))),
         "own.canonical" => {
-            let choices: Vec<&str> = match a.get(2) {
-                Value::Array(items) => items
-                    .iter()
-                    .filter_map(car_policy::classify::value::text)
-                    .collect(),
-                _ => Vec::new(),
-            };
+            let choices = a.words(2);
             Ok(option(ownvalues::canonical(
-                Some(&spec(a.get(0))),
+                Some(&a.spec(0)),
                 a.get(1),
                 &choices,
             )))

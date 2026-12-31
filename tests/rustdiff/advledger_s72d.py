@@ -1,13 +1,13 @@
-"""S7.2d's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `advanced/tests/test_*.py` of the
-reference tag that imports one of S7.2d's modules (engine/usage, usagestop, resetmessage, resetwatch, credits, earlyreset,
+"""Every `advanced/tests/test_*.py` of the
+reference tag that imports one of these modules (engine/usage, usagestop, resetmessage, resetwatch, credits, earlyreset,
 wrapwords, continued, capacity), what holds its subject now and what it still waits for to run unedited on Rust.
 
     python -X utf8 tests/rustdiff/advledger_s72d.py [--tag v0.6.26] [--markdown]
 
 The subjects are held now by `diffs_advusage_pure.py` and `diffs_advusage_codes.py` (the codes' hooks over a scripted
-world, against the tag's own classes). No file runs unedited on Rust yet: that is the advanced proxy's (S7.2a3, being
-built beside this seat in car-v0627-s72a) - its serve loop, then forwarders for each S7.2d class. A file that also
-needs a later seat waits for it too (`unlock`, S7.2a's rule: the latest seat in the waves). The table only shrinks.
+world, against the tag's own classes). Running the files unedited requires the advanced proxy,
+its serve loop and forwarders for each class. A file that also
+imports other modules waits for the last of them (`unlock`). The table only shrinks.
 Reads the tag out of git; runs nothing of it.
 """
 from __future__ import annotations

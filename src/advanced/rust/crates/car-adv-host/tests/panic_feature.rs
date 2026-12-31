@@ -1,4 +1,4 @@
-//! The panic test (P6-DESIGN 1.3, D15) over the advanced edition's `car_core.dll`, as car-host's `panic_feature` over
+//! The panic test over the advanced edition's `car_core.dll`, as car-host's `panic_feature` over
 //! the standard one: built with the feature `panic-test`, `CAR_CORE_PANIC` makes the first tick and the first
 //! `car_bridge` panic on purpose. The tick's panic costs that tick - it is recorded as an exception is, and the next
 //! tick runs; the export answers `panic`, the panic is recorded in the watcher's log and `errors.log`, and the next call
@@ -105,7 +105,7 @@ fn the_release_dll_has_no_panic_wire() {
     }
 }
 
-/// Seat advmem: the shipped advanced DLL carries no soak probe (the feature `soak-probe` names `CAR_SOAK_PROBE` and writes
+/// The shipped advanced DLL carries no soak probe (the feature `soak-probe` names `CAR_SOAK_PROBE` and writes
 /// `rust_live` and `adv_cache`), as car-host's `the_release_dll_has_no_soak_probe` holds for the standard one; read as
 /// the panic wire is.
 #[test]

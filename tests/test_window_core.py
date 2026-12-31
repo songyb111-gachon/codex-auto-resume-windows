@@ -79,35 +79,35 @@ class SourceTests(unittest.TestCase):
                 self.assertNotEqual(words["dashboard.close.keep"], words["dashboard.close.discard"])
 
     def test_the_wire_the_window_reads_is_untouched(self):
-        """D12: the replies are the bridge's, byte for byte; the consumer-fields test is the reference's and unchanged."""
-        # From 0622dbeb3 (S6.3): the consumer-field scan leaves the host's surfaces out, which read the core's events
+        """The replies are the bridge's, byte for byte; the consumer-fields test is the reference's and unchanged."""
+        # From 0622dbeb3: the consumer-field scan leaves the host's surfaces out, which read the core's events
         # (car-host's tables, test_host_contract), not a bridge answer; nothing of the wire changed with it. From 2017a395d
-        # (Integration 12): the host shell's two receivers (car_start's reply, a pump event) placed in LOCAL, for the same
-        # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (beta.2, NU5): one KNOWN_DRIFT field, the
-        # unknown-label sentence the status reply carries only while the self-check names one. From 33434e951 (O4, the
-        # maintainer's audit answers): strings.json carries the power card's no_power_action line, an intended difference
+        # the host shell's two receivers (car_start's reply, a pump event) placed in LOCAL, for the same
+        # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (beta.2): one KNOWN_DRIFT field, the
+        # unknown-label sentence the status reply carries only while the self-check names one. From 33434e951:
+        # strings.json carries the power card's no_power_action line, an intended difference
         # (tests/tag_amendments.json, decision audit-O); every other bridge golden is still 0622dbeb3's. From 109b2b939
-        # (beta.3): seat nusurf's 8c5539850 names the Worked here and Send route reads (NU13's `local`, NU11's
+        # (beta.3): 8c5539850 names the Worked here and Send route reads (`local`,
         # `checks.protocol_queue_add_method`) in KNOWN_DRIFT, carried by the Rust core's view and not by the tag's goldens,
         # which stay as they were; and maintword's d0da80e95 rewords its comments. The file as the beta.3 merge left it.
         # From 44fa089e3 (beta.3): strings.json carries the eight Worked here and Send route words and the longer
-        # Compatible meaning (6de56802b, decision beta-features) and the three words catjson moved into every catalog
+        # Compatible meaning (6de56802b, decision beta-features) and the three words moved into every catalog
         # (decision catjson) - added words of the strings reply, which the window looks up by key; every other bridge
         # golden is still 0622dbeb3's. From 43eccb34d (beta.5, decision codex-wait): strings.json carries the three
         # installer words of the uninstall's wait for Codex (tests/tag_amendments.json) - added words of the strings
         # reply, every other bridge golden still 0622dbeb3's. From e02231221 (beta.6, decision setupfive): strings.json
         # carries installer.options.advanced_help_kept, the Options page's line for kept advanced choices - an added word,
         # every other bridge golden still 0622dbeb3's. From 0a3764e74 (beta.8, Discussion #76, decision beta-features):
-        # strings.json carries History's six filter words (seat hist76) and View logs (seat logs76) - added words of the
+        # strings.json carries History's six filter words and View logs - added words of the
         # strings reply, every other bridge golden still 0622dbeb3's. From d8b732a1a (the v0.6.27 final, decision histrange):
-        # strings.json carries the date filter's words of the person's own period (seat histrange), and from 343b7cc25 the
-        # fourteen of its Custom period dialog; and from 1ed106322 (seat memnow, DECISIONS.md "Diagnostics shows the
-        # watcher's memory now beside its peak") diag.memory_now, Diagnostics' Current memory row - added words of the
+        # strings.json carries the date filter's words of the person's own period, and from 343b7cc25 the
+        # fourteen of its Custom period dialog; and from 1ed106322
+        # diag.memory_now, Diagnostics' Current memory row - added words of the
         # strings reply, every other bridge golden still 0622dbeb3's. From 5484fb714 (the same row) the consumer-fields test
         # names the dashboard reply's watcher.memory_now in KNOWN_DRIFT: carried by the Rust core alone, no golden changed.
         # From 0bf1d54ed (issue #80): strings.json carries installer.done.blocked, the Finish page's sentence where a security
         # program may have taken one of our programs - an added word, every other bridge golden still 0622dbeb3's.
-        # From 6fdd5812e (v0.6.29, decision words0629, seat l10n): twenty-four sentences of strings.json are the catalog's
+        # From 6fdd5812e (v0.6.29, decision words0629): twenty-four sentences of strings.json are the catalog's
         # reviewed ones, no key added, taken away or moved - words the window looks up by key; every other bridge golden is
         # still 0622dbeb3's.
         # From 838bbae96 (v0.6.30, standards J10): the notes of reset-budget.json and retry-now.json say that every safety

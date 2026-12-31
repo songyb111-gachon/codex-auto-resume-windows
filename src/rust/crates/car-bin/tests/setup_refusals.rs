@@ -1,6 +1,6 @@
 //! `plugin_setup`'s commands where something is in the way: a folder that is somebody's is not claimed, a switch that
-//! was not made is not said to be, and an edition that could not be entered starts nothing (REV-INST-1, WCORE-1,
-//! REV-INST-3, and `enter-edition` for REV-INST-2). In process on tests/twin_machine's host, outside and private
+//! was not made is not said to be, and an edition that could not be entered starts nothing.
+//! In process on tests/twin_machine's host, outside and private
 //! registry, as twin_cli.rs runs the command line.
 
 #[path = "setup_refusals/installation.rs"]

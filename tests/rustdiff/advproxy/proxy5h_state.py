@@ -1,4 +1,4 @@
-"""Seat proxy5h: a state method a test replaced on the runtime's state, met by car-adv's codes as the reference's.
+"""A state method a test replaced on the runtime's state, met by car-adv's codes as the reference's.
 
 `patch.object(runtime.state, "stamped", failing)` replaces the method on that one AdvancedState, and the reference's
 `Scoped` closures look it up there at each call (`state.stamped(capability, key)`), so a code's own reads and writes meet

@@ -6,19 +6,24 @@
 //! is made for from then on; `presend_problem` is the last look, after the claim. The standard edition's plug always
 //! defers, so every record it sends carries its marker.
 
+mod receipt;
 mod words;
+pub(crate) use receipt::{Outcome, Receipt};
 pub use words::WordWait;
 
 use crate::RecordState;
 use car_machine::domain::ids;
+use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
+use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::USAGE_LIMIT;
 use car_policy::plug::{Alternative, Answer};
 
 use crate::options::{LimitsMap, backoff_delay};
-use crate::py::{self, get, row, s, text, text_of, truthy, with};
+use crate::py::{self, WRONG_KIND, get, row, with};
+use crate::rec::{columns, state_of};
 use crate::{Engine, Row};
 
 /// (target, reason, delay) to give a claim back.
@@ -27,14 +32,13 @@ pub type Problem = (String, String, f64);
 impl Engine {
     /// `proof(row)`: the client id a marker-free continuation was queued under, or its marker.
     pub fn proof_of(row: &Row) -> String {
-        let client = get(row, "recovery_client_id");
-        if let Some(client) = text(client)
-            && client
-                == ids::continuation_client_id(text_of(row, "interruption_id").unwrap_or_default())
+        let row = columns(row);
+        if let Some(client) = row.recovery_client_id().as_str()
+            && client == ids::continuation_client_id(row.id().or_empty())
         {
             return client.to_owned();
         }
-        s(row, "marker")
+        row.marker().or_empty().to_owned()
     }
 
     /// `proof(row)`.
@@ -52,34 +56,34 @@ impl Engine {
     ) -> Py<Option<Option<String>>> {
         let row = rec.row();
         let answer = self.plug.delivery(rec.whole());
-        let key = s(row, "interruption_id");
-        let derived = ids::continuation_client_id(&key);
+        let key = rec.key();
+        let derived = ids::continuation_client_id(key);
         let client =
             (answer == Answer::Is(Alternative::ClientId) && channel).then(|| derived.clone());
         if resend {
-            let marker_free = self.proof(row) != s(row, "marker");
+            let marker_free = self.proof(row) != rec.as_ref().marker().or_empty();
             return Ok(if client.is_some() == marker_free {
                 Some(client)
             } else {
                 None
             });
         }
-        let held = get(row, "recovery_client_id");
+        let held = rec.as_ref().recovery_client_id().as_str();
         if let Some(client) = &client
-            && text(held) != Some(client.as_str())
+            && held != Some(client.as_str())
         {
             let at = self.now();
             self.store.update(
-                &key,
+                key,
                 &row_of("recovery_client_id", Value::from(client.as_str())),
                 Some(at),
                 None,
                 0,
             )?;
-        } else if client.is_none() && text(held) == Some(derived.as_str()) {
+        } else if client.is_none() && held == Some(derived.as_str()) {
             let at = self.now();
             self.store.update(
-                &key,
+                key,
                 &row_of("recovery_client_id", Value::Null),
                 Some(at),
                 None,
@@ -103,7 +107,7 @@ impl Engine {
             "released_before_send".into(),
             self.options.state_poll_seconds,
         ));
-        let Ok(Some(claim)) = self.store.get(&s(current, "interruption_id")) else {
+        let Ok(Some(claim)) = self.store.get(columns(current).id().or_empty()) else {
             let claim = with(
                 current,
                 vec![
@@ -115,7 +119,8 @@ impl Engine {
             return Ok((claim, back));
         };
         self.source.recorded_turns(&mut std::iter::once(&claim));
-        self.source.discard_snapshot(&s(&claim, "thread_id"));
+        let thread = columns(&claim).thread_id().or_empty();
+        self.source.discard_snapshot(thread);
         self.source.begin_last_look();
         let problem = match self.presend_problem_replaced.as_mut() {
             Some(replaced) => replaced(Some(&claim), forced),
@@ -135,16 +140,16 @@ impl Engine {
         let Some(claim) = claim else {
             return back("waiting_retry", "released_before_send", poll);
         };
-        if crate::rec::state_of(claim) != Some(RecordState::Submitting)
-            || !matches!(get(claim, "queue_id"), Value::Null)
-        {
+        if !unsent(claim) {
             return back("waiting_retry", "released_before_send", poll);
         }
-        if truthy(get(claim, "cancel_requested")) {
+        let reserved = columns(claim);
+        if reserved.cancel_requested().coerced() {
             return back("cancelled", "user_cancelled", 0.0);
         }
         let now = self.now();
-        let postponed = !forced && py::or_zero(get(claim, "not_before")) > now; // schema 4's, and
+        // schema 4's, and
+        let postponed = !forced && reserved.timestamp(Timestamp::NotBefore).or_zero() > now;
         if !self.allowed(claim)? || postponed || self.quiet_until(now)?.is_some() {
             // quiet hours
             let state = self.waiting_state(claim)?;
@@ -153,21 +158,21 @@ impl Engine {
         if let Some(problem) = self.unsendable(claim)? {
             return Ok(Some(problem));
         }
-        let thread = s(claim, "thread_id");
-        if self.projection_now(&thread) != Some(true) {
+        let thread = reserved.thread_id().or_empty();
+        if self.projection_now(thread) != Some(true) {
             return back("waiting_for_loaded_thread", "projection_stale", poll);
         }
         let proof = self.proof(claim);
-        if self.source.foreign_queued(&thread, &proof)? != 0 {
+        if self.source.foreign_queued(thread, &proof)? != 0 {
             return back("waiting_retry", "user_input_queued", poll);
         }
-        let marker = s(claim, "marker");
-        let mut tokens = vec![proof];
-        if tokens[0] != marker {
+        let marker = reserved.marker().or_empty();
+        let mut tokens = vec![proof.as_str()];
+        if proof != marker {
             tokens.push(marker);
         }
         for token in tokens {
-            if self.stands(&self.source.marker_presence(&thread, &token)?) {
+            if self.stands(&self.source.marker_presence(thread, token)?) {
                 return back("superseded", "duplicate_owner", 0.0);
             }
         }
@@ -245,9 +250,7 @@ impl Engine {
         if resend && car_policy::classify::gates::was_resent(claim) {
             // Only a freshly read claim carries this gate. A refund
             // would reopen the resend window after a policy refusal.
-            if crate::rec::state_of(claim) != Some(RecordState::Submitting)
-                || !matches!(get(claim, "queue_id"), Value::Null)
-            {
+            if !unsent(claim) {
                 return Ok(());
             }
             return self.transition(claim, target, Some(why), Some(1.0), None, Row::new());
@@ -256,14 +259,15 @@ impl Engine {
             self.refund_launch(before, claim, target, why)?;
         } else {
             self.release(
-                &s(claim, "interruption_id"),
+                columns(claim).id().or_empty(),
                 Some(claim),
                 target,
                 why,
                 delay,
             )?;
         }
-        self.log(Some(&s(claim, "thread_id")), target, Value::from(why));
+        let thread = columns(claim).thread_id().or_empty();
+        self.log(Some(thread), target, Value::from(why));
         Ok(())
     }
 
@@ -281,21 +285,22 @@ impl Engine {
         let words = if marker_free {
             message
         } else {
-            format!("{message}\n\n{}", s(claim, "marker"))
+            format!("{message}\n\n{}", columns(claim).marker().or_empty())
         };
         if self.source.queue_fingerprints() {
-            let key = s(claim, "interruption_id");
+            let key = columns(claim).id().or_empty();
             let bind = || -> Py<()> {
                 // A session may have bound its owner since the claim.
-                let current = self.store.get(&key)?.ok_or("ValueError")?;
-                let prefix = text_of(&current, "gate_eval")
+                let current = self.store.get(key)?.ok_or("ValueError")?;
+                let gates = columns(&current).gate_eval().as_str();
+                let prefix = gates
                     .and_then(|g| g.strip_suffix('}'))
                     .ok_or("ValueError")?;
                 let digest = crate::recordchannel::words_hash(&words);
                 let more = if prefix == "{" { "" } else { "," };
                 let updated = format!(r#"{prefix}{more}"words_hash":"{digest}"}}"#);
                 self.store.update(
-                    &key,
+                    key,
                     &row_of("gate_eval", Value::from(updated)),
                     None,
                     None,
@@ -321,15 +326,10 @@ impl Engine {
     // A local refusal proves non-launch even if reads are now blocked.
     // The refund checks the original stamp and cancellation atomically.
     pub(crate) fn settlement_row(&self, key: &str, claim: &Row, response: &Map) -> Py<Row> {
-        if text_of(response, "outcome") == Some("not_started")
-            && matches!(
-                text_of(response, "error_code"),
-                Some("local_refusal" | "engine_incompatible")
-            )
-        {
+        if Receipt::of(response).refused_here() {
             return Ok(claim.clone());
         }
-        self.store.get(key)?.ok_or("TypeError")
+        self.store.get(key)?.ok_or(WRONG_KIND)
     }
 
     /// `_after_send(row, response, resend)`: what came of a send.
@@ -340,24 +340,19 @@ impl Engine {
         response: &Map,
         resend: bool,
     ) -> Py<()> {
-        let key = s(row, "interruption_id");
-        let thread = s(row, "thread_id");
-        let outcome = get(response, "outcome").clone();
-        let outcome_is = |word: &str| text(&outcome) == Some(word);
+        let (key, thread) = (columns(row).id(), columns(row).thread_id());
+        let (key, thread) = (key.or_empty(), thread.or_empty());
+        let receipt = Receipt::of(response);
+        let outcome = receipt.outcome();
         // Before anything that can fail: the words were sent or were not, whatever the store says next.
-        self.finish_once_words(&key, outcome_is("not_started"));
-        self.source.discard_snapshot(&thread);
-        let reserved = self.settlement_row(&key, claim, response)?;
-        if crate::rec::state_of(&reserved) != Some(RecordState::Submitting) {
+        self.finish_once_words(key, outcome == Outcome::NotStarted);
+        self.source.discard_snapshot(thread);
+        let reserved = self.settlement_row(key, claim, response)?;
+        if state_of(&reserved) != Some(RecordState::Submitting) {
             return Ok(()); // The queue watch has already settled this claim.
         }
-        if resend
-            && outcome_is("not_started")
-            && matches!(
-                text_of(response, "error_code"),
-                Some("engine_incompatible" | "local_refusal")
-            )
-        {
+        let kept = columns(&reserved);
+        if resend && receipt.refused_here() {
             return self.refund_launch(
                 row,
                 &reserved,
@@ -365,12 +360,17 @@ impl Engine {
                 "released_before_send",
             );
         }
-        if resend && !outcome_is("accepted") {
-            return self.after_resend(&reserved, &outcome);
+        if resend && outcome != Outcome::Accepted {
+            return self.after_resend(&reserved, outcome);
         }
-        if outcome_is("accepted") {
+        if outcome == Outcome::Accepted {
             let now = self.now();
-            let first = py::or(get(&reserved, "first_queued_at"), Value::Float(now));
+            let first = kept.timestamp(Timestamp::FirstQueued);
+            let first = if first.is_set() {
+                first.to_cell()
+            } else {
+                Value::Float(now)
+            };
             self.transition(
                 &reserved,
                 "queued",
@@ -378,22 +378,22 @@ impl Engine {
                 Some(1.0),
                 Some("submitted"),
                 row_pairs(vec![
-                    ("queue_id", get(response, "queue_id").clone()),
+                    ("queue_id", receipt.queue_id().to_cell()),
                     ("first_queued_at", first),
                 ]),
             )?;
-            self.log(Some(&thread), "continuation_submitted", Value::Null);
+            self.log(Some(thread), "continuation_submitted", Value::Null);
             let told = self.told_of(row);
             self.announce("starting", &reserved, told); // a Tell's line (engine/guard.rs)
             return Ok(());
         }
-        if outcome_is("not_started") {
+        if outcome == Outcome::NotStarted {
             let poll = self.options.state_poll_seconds;
             if let Some(
                 code @ ("queue_consent_refused" | "engine_incompatible" | "local_refusal"),
-            ) = text(get(response, "error_code"))
+            ) = receipt.code()
             {
-                let (target, reason) = if truthy(get(&reserved, "cancel_requested")) {
+                let (target, reason) = if kept.cancel_requested().coerced() {
                     ("cancelled".to_owned(), "user_cancelled")
                 } else if code == "engine_incompatible" {
                     ("waiting_for_app".to_owned(), code)
@@ -401,17 +401,23 @@ impl Engine {
                     (self.waiting_state(&reserved)?, "released_before_send")
                 };
                 if target == "cancelled" || code == "queue_consent_refused" {
-                    self.release(&key, Some(&reserved), &target, reason, poll)?;
+                    self.release(key, Some(&reserved), &target, reason, poll)?;
                 } else {
                     self.refund_launch(row, &reserved, &target, reason)?;
                 }
-                self.log(Some(&thread), &target, Value::from(reason));
+                self.log(Some(thread), &target, Value::from(reason));
                 return Ok(());
             }
-            if truthy(get(&reserved, "cancel_requested")) {
-                return self.release(&key, Some(&reserved), "cancelled", "user_cancelled", 0.0);
+            if kept.cancel_requested().coerced() {
+                return self.release(key, Some(&reserved), "cancelled", "user_cancelled", 0.0);
             }
-            let retry = py::plus_one(get(&reserved, "retry_count"))?;
+            let retry = match kept.retry_count().required() {
+                Ok(count) => count
+                    .checked_add(1)
+                    .map(Value::from)
+                    .ok_or(FaultKind::NumberOverflow.class()),
+                Err(odd) => py::plus_one(odd),
+            }?;
             let count = py::int_of(&retry)?;
             if (count as f64) >= self.options.max_queue_retries {
                 return self.transition(
@@ -423,8 +429,12 @@ impl Engine {
                     row_pairs(vec![("retry_count", retry), ("submitted_at", Value::Null)]),
                 );
             }
-            let delay = if text_of(&reserved, "category") != Some(USAGE_LIMIT) {
-                py::num(&self.delay_for(py::int_of(get(&reserved, "recovery_attempts"))?))?
+            let delay = if kept.category_text().as_str() != Some(USAGE_LIMIT) {
+                let attempt = match kept.recovery_attempts().required() {
+                    Ok(attempts) => attempts,
+                    Err(odd) => py::int_of(odd)?,
+                };
+                py::num(&self.delay_for(attempt))?
             } else {
                 backoff_delay(count) as f64
             };
@@ -439,12 +449,12 @@ impl Engine {
         }
         if !self.plug.is_null()
             && self.own_sends.len() < crate::resend::REMEMBERED
-            && let Some(at) = py::arithmetic(get(claim, "submitted_at"))
+            && let Some(at) = columns(claim).timestamp(Timestamp::Submitted).arithmetic()
         {
             self.own_sends.insert(
-                key,
+                key.to_owned(),
                 crate::resend::Original {
-                    thread: thread.clone(),
+                    thread: thread.to_owned(),
                     at,
                     reserved: None,
                 },
@@ -460,23 +470,18 @@ impl Engine {
             Row::new(),
         )?;
         // CLI receipt diagnostics are fixed vocabulary only: never CLI output.
-        if text(get(response, "error_code")) == Some("queue_response_unconfirmed") {
-            match text(get(response, "receipt_detail")) {
+        if receipt.code() == Some("queue_response_unconfirmed") {
+            match receipt.detail() {
                 Some("nonzero_exit") => {
-                    let code = match get(response, "exit_code") {
-                        Value::Int(code) => code
-                            .as_i64()
-                            .filter(|code| (0..=255).contains(code))
-                            .map_or(Value::Null, |code| Value::from(code.to_string())),
-                        _ => Value::Null,
-                    };
-                    self.log(Some(&thread), "queue_receipt_exit_nonzero", code);
+                    let code = receipt.exit_code();
+                    let code = code.map_or(Value::Null, |code| Value::from(code.to_string()));
+                    self.log(Some(thread), "queue_receipt_exit_nonzero", code);
                 }
                 Some("empty_stdout") => {
-                    self.log(Some(&thread), "queue_receipt_empty_stdout", Value::Null)
+                    self.log(Some(thread), "queue_receipt_empty_stdout", Value::Null)
                 }
                 Some("unrecognized_stdout") => self.log(
-                    Some(&thread),
+                    Some(thread),
                     "queue_receipt_unrecognized_stdout",
                     Value::Null,
                 ),
@@ -500,6 +505,11 @@ impl Engine {
             workers
         }
     }
+}
+
+/// Whether the claim still stands and Codex has taken nothing under it.
+fn unsent(claim: &Row) -> bool {
+    state_of(claim) == Some(RecordState::Submitting) && columns(claim).queue_id().absent()
 }
 
 fn row_of(name: &str, value: Value) -> Row {
@@ -558,8 +568,8 @@ impl Engine {
         let held = self.dispatch_lock.clone();
         let _held = held.as_ref().map(|lock| lock.lock());
         if self.after_send(current, claim, response, resend).is_err() {
-            let thread = crate::py::s(current, "thread_id");
-            self.log(Some(&thread), "post_send_bookkeeping_failed", Value::Null);
+            let thread = columns(current).thread_id().or_empty();
+            self.log(Some(thread), "post_send_bookkeeping_failed", Value::Null);
         }
     }
 }

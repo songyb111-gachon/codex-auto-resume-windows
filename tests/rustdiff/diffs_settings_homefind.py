@@ -1,7 +1,7 @@
-"""S2.2, `homefind.coerce_dismissed` held to the tag on its own.
+"""`homefind.coerce_dismissed` held to the tag on its own.
 
 The function is the one thing of `homefind.py` the settings read (the coercer of `home_suggestions_dismissed`). It sat in
-a seam of car-policy's settings because neither seat's list named it; it is ported as the reference has it
+a seam of car-policy's settings because neither list named it; it is ported as the reference has it
 (`settings/homefind.rs`). `diffs_settings_values.py` already sends `DISMISSED` through every field as the settings' coercer;
 this sends it, and more, straight to the function: lists of 0 to 18 folders, a relative path, a share, a drive-relative one,
 a non-text entry, half of a surrogate pair, two spellings of one folder (case, a slash, a trailing dot, `..`), a dict, and

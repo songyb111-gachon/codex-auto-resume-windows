@@ -1,8 +1,8 @@
-"""S7.2c: codex/inuse.py as the v0.6.26 final has it, and codex/protocol.py's tables and refusals, held equal to the tag.
+"""codex/inuse.py as the v0.6.26 final has it, and codex/protocol.py's tables and refusals, held equal to the tag.
 
 inuse: random walks of `tell`, `told`, `forget`, `saw`, `elsewhere` and `home` over two installations (each named in
 several spellings: case, slashes), three engines (case and slash variants of the told one, and others) and the paths a
-look saw the app main run instead - the final's units (FINAL-DELTA rows 20-23): what is kept only where the look was
+look saw the app main run instead - the final's units: what is kept only where the look was
 made on the told codex.exe (case-folded), forgotten on every new telling and on `forget`, and what core's
 `_served_elsewhere` would read back through the plug (`elsewhere`). The cases of src/advanced/tests/
 test_advanced_meter_engine_elsewhere.py's `LiveCaseTests` (:125, :163, :171) are walks of these. Then `backend`: the

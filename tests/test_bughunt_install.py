@@ -1,4 +1,4 @@
-"""Interrupted installs and removals (INST-1 to INST-11).
+"""Interrupted installs and removals.
 
 Every install test runs install.ps1 whole on a scratch home, as tests/test_rust_install.py does - its Scratch, its stages,
 its stand-ins (the JSON registry, test-only mutex and lock names, the outside gate and Codex stood in). Nothing here shows
@@ -227,7 +227,7 @@ class BoundaryRetries(Installs):
 
 
 class FirstInstallRunAgain(Installs):
-    """INST-1: a first installation that did not finish, run again as the installer says to, is taken for an update of one
+    """A first installation that did not finish, run again as the installer says to, is taken for an update of one
     that did: install.ps1 reads `$upgrade` from app\\ being there. Setup gets --keep-state --watcher-was-stopped, so the
     start at sign-in is never registered and the watcher is left stopped, under exit 0."""
 
@@ -250,7 +250,7 @@ class FirstInstallRunAgain(Installs):
 
 
 class FirstInstallHalfCopied(Installs):
-    """INST-2: a copy that fails part way on a first installation leaves the half-copied app\\ behind and says "The existing
+    """A copy that fails part way on a first installation leaves the half-copied app\\ behind and says "The existing
     installation was put back; nothing was changed." An advanced archive's half copy then reads as the standard edition, and
     the same archive run again - what that line tells the person to do - is refused as an edition change (exit 14)."""
 
@@ -271,7 +271,7 @@ class FirstInstallHalfCopied(Installs):
 
 
 class UpdateRunAgain(Installs):
-    """INST-3: an update whose setup failed after the running watcher was stopped, run again as its last lines say. The
+    """An update whose setup failed after the running watcher was stopped, run again as its last lines say. The
     second run sees no watcher, so it says the person had it stopped and leaves it so - where the start at sign-in is off."""
 
     def test_a_watcher_stopped_by_a_failed_update_runs_after_the_update_is_run_again(self):
@@ -314,7 +314,7 @@ class UpdatePutBack(Installs):
 
 
 class EditionChangeRunAgain(Installs):
-    """INST-4: a change to the advanced edition whose setup did not complete, run again: the program files are the advanced
+    """A change to the advanced edition whose setup did not complete, run again: the program files are the advanced
     ones already, so the run is no edition change and setup is never told --edition-from standard. Entering the advanced
     edition is what starts every advanced feature off; without it, what an earlier advanced installation left armed in
     config\\advanced comes back on."""
@@ -362,7 +362,7 @@ class EditionChangeRunAgain(Installs):
 
 
 class PurgeAfterACutOffMigration(Installs):
-    """INST-5: a migration from v0.6.26 cut off at its setup, then removed with its data: the `.migrating` copies at the
+    """A migration from v0.6.26 cut off at its setup, then removed with its data: the `.migrating` copies at the
     root of the home are on no removal list, so they and the folder stay after "Removed, including settings"."""
 
     v0626_installed = proofs.InstallerProofs.v0626_installed
@@ -380,7 +380,7 @@ class PurgeAfterACutOffMigration(Installs):
 
 
 class UninstallStoppedByAHeldFile(Installs):
-    """INST-9: an uninstall that finds a file of app\\ held stops, says "run this again", and keeps its entry in Settings >
+    """An uninstall that finds a file of app\\ held stops, says "run this again", and keeps its entry in Settings >
     Apps for that. The entry starts CodexAutoResumeSettings.exe, which the uninstall removed before it looked at app\\, so
     Windows' Uninstall button starts nothing from then on."""
 
@@ -407,7 +407,7 @@ class UninstallStoppedByAHeldFile(Installs):
 
 
 class UninstallAfterACutOffCopy(Installs):
-    """INST-10: an update cut off between its move-aside and its copy leaves app\\ and runtime\\ under their `.old-` names
+    """An update cut off between its move-aside and its copy leaves app\\ and runtime\\ under their `.old-` names
     with the journal. An uninstall from the archive then finds "No installed runtime", skips the core's part though the
     archive carries a core that could do it, sweeps the set-aside trees and says "Removed." with exit 0: the start at
     sign-in and the link handler stay, naming programs that are gone."""
@@ -436,7 +436,7 @@ class UninstallAfterACutOffCopy(Installs):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "the bootstrap is PowerShell on Windows")
 class PickRefusedAfterItsConversion(older_route.Scratch):
-    """INST-7: "Install another version" converts the state for the older version, then looks at the watcher once more. Where
+    """"Install another version" converts the state for the older version, then looks at the watcher once more. Where
     that look answers that a watcher runs (one started since) or cannot be told, the pick ends 15 with "Nothing was
     installed." and leaves the state converted - every other failure after the conversion puts the state back
     (Restore-AfterFailedPick)."""
@@ -458,7 +458,7 @@ class PickRefusedAfterItsConversion(older_route.Scratch):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
 class UninstallRunAgain(unittest.TestCase):
-    """INST-8: an uninstall that keeps the data and stops after the core's part - Codex would not let go of the plugin, a
+    """An uninstall that keeps the data and stops after the core's part - Codex would not let go of the plugin, a
     file was held - says "run this again". The core already took the start at sign-in away in the first run, so the second
     run's line does not name it and Save-SignInLeft writes `off` over the `on` of the first: the reinstall's window then
     starts "Run at Windows sign-in" off for a person who had it on."""
@@ -478,7 +478,7 @@ class UninstallRunAgain(unittest.TestCase):
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "install.ps1 is Windows PowerShell")
 class HomeWithABracket(unittest.TestCase):
-    """INST-11: Windows PowerShell's Get-Item -LiteralPath of a path that is not there, below a folder whose name holds
+    """Windows PowerShell's Get-Item -LiteralPath of a path that is not there, below a folder whose name holds
     `[1]`, gives nothing instead of an error. Resolve-Canonical goes on with that nothing and throws, so an installation
     root there (CODEX_AUTO_RESUME_PLUGIN_HOME) cannot be installed into - tests/test_installer_literal_paths.py says a
     `[` is a character."""

@@ -1,5 +1,5 @@
-"""The bootstrap's account of the advanced data it fetches says what the advanced edition does with it since the
-no-upkeep plan's NU7 (v0.6.27 beta.2; DECISIONS.md "The no-upkeep plan's questions" Q4): a valid, newer download that has
+"""The bootstrap's account of the advanced data it fetches says what the advanced edition does with it since
+v0.6.27 beta.2: a valid, newer download that has
 expired is kept as an 'old' label - its FAILs still narrow on the Codex in force, its PASSes lapse - while what it has
 is not fresh, and is no longer only removed. The comment is the only place in the bootstrap that says what happens to the
 file after it lands (the body never parses it), so a reader of scripts/bootstrap.ps1 must not be told v0.6.26's rule.

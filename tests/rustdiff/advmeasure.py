@@ -1,4 +1,4 @@
-"""What the S7.4 diffs (diffs_advmeasure*.py) share: the measurement harness (`measure.py`, `evidence.py`) run by the
+"""What the diffs (diffs_advmeasure*.py) share: the measurement harness (`measure.py`, `evidence.py`) run by the
 v0.6.26 final's own advanced edition and by car-adv's `advmeasure` probe on the same cases, held equal.
 
 A request is `{"cases": [case, ...]}`; both sides answer `{"results": [{"answer": {"ok": value} | {"raised": class},
@@ -10,7 +10,7 @@ it refuses a method its measurement did not declare as the tests' FakeSession do
 by the probe's own sleeps; `uuid.uuid4` is a counter. Each side writes its records to its own scratch folder; the
 diff compares the answers with the folder's name taken out, and every file left, byte for byte.
 
-Never a real Codex, a real turn or a real Codex home (the maintainer's Q2 (a)).
+Never a real Codex, a real turn or a real Codex home.
 Not a test module (no `test` in its name, and not `diffs_*`).
 """
 from __future__ import annotations
@@ -495,7 +495,7 @@ def build_home(root: Path, spec: dict) -> Path:
     for sql in spec.get("after_sql") or ():
         home.state(*rooted(sql))
     for sql in spec.get("goals_sql") or ():
-        # Codex's goals database (codex/goals): the goal's id the audit's F21 compares (seat fixb).
+        # Codex's goals database (codex/goals): the goal's id compared by the test.
         import sqlite3
         connection = sqlite3.connect(root / "goals_1.sqlite")
         try:

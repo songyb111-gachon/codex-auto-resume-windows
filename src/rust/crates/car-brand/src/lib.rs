@@ -1,4 +1,4 @@
-//! car-brand: the one place a colour is decided (PLAN 1.2 row 3) - the palette, the scale, the designs, the
+//! car-brand: the one place a colour is decided - the palette, the scale, the designs, the
 //! motion curve, the shadows, the check box, the status light, the mark and its rasteriser, the corner's shape, the
 //! special days, the panel's CSS and the generator of src/gui/Brand.cs.
 //!

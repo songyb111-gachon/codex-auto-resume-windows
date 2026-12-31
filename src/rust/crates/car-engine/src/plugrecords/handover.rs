@@ -6,7 +6,8 @@ use car_machine::json::{
 use car_machine::pyval::Py;
 use car_policy::plug::{Edition, RecordPurpose};
 
-use super::{Engine, FINAL, purpose_is, text_field, text_of};
+use super::{Engine, Handed, has_ended};
+use crate::rec::columns;
 use crate::seam::{GuardBody, GuardReply, LaunchGuard};
 
 /// The launch guard of a record of the plug's own: `store.record_guard(record, plug, now)`, entered when the send
@@ -47,9 +48,7 @@ impl LaunchGuard for RecordGuard<'_> {
             &proof,
             |latest| {
                 if self.check_age.get() {
-                    self.idle.set(Some(
-                        text_of(latest, "status").is_some_and(|s| FINAL.contains(&s)),
-                    ));
+                    self.idle.set(Some(has_ended(columns(latest))));
                 }
                 // Opening a session can change idle status. The ledger checks that
                 // separately under lock, but the turn must still be the same.
@@ -89,13 +88,13 @@ impl LaunchGuard for RecordGuard<'_> {
             record.insert("opening".into(), Bool(true));
         }
         if self.engine.plug.edition() == Edition::Advanced
-            && purpose_is(&record, RecordPurpose::Message)?
+            && Handed::of(&record).has_purpose(RecordPurpose::Message)?
         {
             let idle = if let Some(idle) = self.idle.take() {
                 // The witnessed answer already passed the full turn comparison.
                 idle
             } else {
-                let thread = text_field(&record, "thread_id")?;
+                let thread = Handed::of(&record).known_thread()?;
                 let Ok(Some(row)) = self.engine.source.try_latest(thread) else {
                     return Ok(body(false));
                 };
@@ -106,7 +105,7 @@ impl LaunchGuard for RecordGuard<'_> {
                 {
                     return Ok(body(false));
                 }
-                text_of(row, "status").is_some_and(|s| FINAL.contains(&s))
+                has_ended(columns(row))
             };
             record.insert("turn_idle".into(), Bool(idle));
         }

@@ -1,4 +1,4 @@
-"""S1.1, car-brand: the panel's CSS, the reference palette and every function of `brand/` the surfaces read, held to the tag.
+"""car-brand: the panel's CSS, the reference palette and every function of `brand/` the surfaces read, held to the tag.
 
 * BrandCsDiff - The reference palette as car-brand writes it (the port of scripts/build/make_brand.py's `render()`) matches the v0.6.26 file
   (LF, with the approved wording) and what the tag's own make_brand.py renders, byte for byte; and `mark_frames` for every size

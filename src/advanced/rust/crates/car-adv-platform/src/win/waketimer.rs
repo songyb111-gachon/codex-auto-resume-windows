@@ -3,9 +3,9 @@
 //! [`WakeTimer::set`] makes one unnamed waitable timer of this process's own and sets it for an absolute time with
 //! fResume; [`WakeTimer::cancel`] takes it back; [`WakeTimer::close`] closes its handle, and with it the timer.
 //! [`WakeTimer::allowed`] reads the active scheme's *Allow wake timers* for the power source in use now: only 1,
-//! Enable, allows it. Read, never written (F1).
+//! Enable, allows it. Read, never written.
 //!
-//! The Windows calls are car-platform's `wake` traits (D3): the product hands in `SystemTimer`/`SystemPower`, a test
+//! The Windows calls are car-platform's `wake` traits: the product hands in `SystemTimer`/`SystemPower`, a test
 //! a stand-in that records the calls. No real timer is set and no power setting read in a test.
 
 use car_machine::lax::FaultKind;
@@ -49,7 +49,7 @@ pub fn filetime(epoch_seconds: f64) -> Option<i64> {
 }
 
 /// `filetime(epoch_seconds)` as the reference's function answers it, a Python integer of any size, in decimal digits:
-/// the epoch's FILETIME plus `int(round(seconds * 10_000_000))` (test seam, seat proxy5g: the advanced proxy hands a
+/// the epoch's FILETIME plus `int(round(seconds * 10_000_000))` (test seam: the advanced proxy hands a
 /// test the function's own value; the timer itself passes [`filetime`], the c_longlong). `round` of an infinity raises
 /// OverflowError, of a NaN ValueError.
 pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
@@ -166,7 +166,7 @@ impl WakeTimer {
             return Ok(false);
         };
         if code != 0 {
-            // The audit's F11 (seat fixb): a scheme Windows handed back with a failing code is freed too - the
+            // A scheme Windows handed back with a failing code is freed too - the
             // reference returned before its `LocalFree`, and the scheme leaked.
             self.kernel.local_free(&scheme)?;
             return Ok(false);
@@ -290,7 +290,7 @@ mod tests {
         }
     }
 
-    /// The audit's F11 (seat fixb): a scheme handed back with a failing code is freed once, as a good one is.
+    /// A scheme handed back with a failing code is freed once, as a good one is.
     #[test]
     fn a_scheme_with_a_failing_code_is_freed() {
         for (code, allowed) in [(0, true), (2, false)] {

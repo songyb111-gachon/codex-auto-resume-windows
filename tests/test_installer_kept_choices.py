@@ -1,5 +1,5 @@
 r"""A reinstall of the advanced edition over the data an advanced installation kept says its features come back as they
-were left (v0.6.27-beta.6, seat setupfive; the beta.2 live acceptance's second round, note 4: the Options page said
+were left (v0.6.27-beta.6; in beta.2: the Options page said
 "each feature starts off" while the reinstall rightly kept all 20 armed and kept-on choices).
 
 install.ps1 (both installers) keeps the advanced choices of a home with no program in it where config\advanced is there

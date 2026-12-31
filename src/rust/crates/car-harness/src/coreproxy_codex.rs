@@ -1,4 +1,4 @@
-//! The core proxy's codex area (seat cpcodex, TESTS-RUST-DESIGN 8 row 3b): the Python `LocalSource` and `ChainMemory` a
+//! The core proxy's codex area: the Python `LocalSource` and `ChainMemory` a
 //! test builds under CODEX_AR_CORE=rust are car-codex's own, held here across requests, and the reader's and the
 //! classifier's pure functions are car-codex's and car-policy's (tests/rustdiff/coreproxy/codex.py and classify.py are
 //! the Python side).
@@ -40,7 +40,7 @@ thread_local! {
 }
 
 /// `body` of the `LocalSource` a Python object of this process holds (its `_coreproxy_session`), or of none where that
-/// session is not open: what another area hands car-control for the labels (seat watchproxy, coreproxy_control.rs).
+/// session is not open: what another area hands car-control for the labels (coreproxy_control.rs).
 pub(crate) fn with_source<R>(session: i64, body: impl FnOnce(Option<&LocalSource>) -> R) -> R {
     SOURCES.with(|sources| body(sources.borrow().get(&session)))
 }

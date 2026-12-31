@@ -1,4 +1,4 @@
-"""S7.2c: autocheck.py (the automatic compatibility check) held equal to the v0.6.26 final.
+"""autocheck.py (the automatic compatibility check) held equal to the v0.6.26 final.
 
 * the whole CHECKS table, row by row (the reach, every method, param, request, field, word and feature);
 * `judge` over generated schemas: a whole one (every call and word each row asks, ClientRequest past SANE_COUNT), each
@@ -308,7 +308,7 @@ class AutocheckDiff(AdvCodexDiff):
                                ("a file", lambda home: ((home / "config").mkdir(parents=True),
                                                         (home / "config" / "advanced").write_text("x", encoding="utf-8"))),
                                # config/ a file: Paths.ensure() raises FileExistsError at its mkdir and makes no logs/
-                               # (car-config since Integration 8, as the reference's).
+                               # (car-config, as the reference's).
                                ("config is a file", lambda home: (home / "config").write_text("x", encoding="utf-8")),
                                ("over a record", lambda home: ((home / "config" / "advanced").mkdir(parents=True),
                                                                (home / "config" / "advanced" / "autocheck.json").write_text("{}", encoding="utf-8")))):
@@ -360,7 +360,7 @@ class AutocheckDiff(AdvCodexDiff):
         RECORD.append("autocheck: tend over 5 engines and 17 ticks each, the record byte for byte")
 
     def test_the_temporary_folder(self):
-        r"""W1 (AUDIT-LEFT row 364): `tempfile.gettempdir()` and the folder `tempfile.mkdtemp` makes its folder in, held
+        r"""`tempfile.gettempdir()` and the folder `tempfile.mkdtemp` makes its folder in, held
         equal across the variables' every state - TMPDIR, TEMP and TMP missing, empty, a file, a folder with a trailing
         separator or a `..`, a relative one - and, with all three unset, the profile's `AppData\Local\Temp` (USERPROFILE,
         else HOMEDRIVE + HOMEPATH) and `%SYSTEMROOT%\Temp`. Every folder, SYSTEMROOT too, is under this class's scratch

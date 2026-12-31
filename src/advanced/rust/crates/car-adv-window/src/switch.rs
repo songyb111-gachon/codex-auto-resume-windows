@@ -1,5 +1,5 @@
 //! C# NewRow puts the caption beside the switch, where a drop-down's
-//! caption would go. The stock W1 switch handles every gesture and paints
+//! caption would go. The stock switch handles every gesture and paints
 //! the track. Expose the same caption as the switch's automation name.
 use car_platform::ui::Rect;
 use car_ui::{

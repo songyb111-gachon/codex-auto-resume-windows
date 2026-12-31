@@ -1,4 +1,4 @@
-//! Pending as a person meets it: ledger LED6.
+//! Pending as a person meets it.
 use super::*;
 use crate::{
     actions::tests::{data, map, matrix, mount, view},

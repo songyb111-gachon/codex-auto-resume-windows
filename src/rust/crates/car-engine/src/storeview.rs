@@ -5,9 +5,13 @@
 //! (`records_in` and `claimed_on_thread` with its home key), and `last_usage` is the engine's own last usage reading.
 
 use car_machine::domain::ids;
+use car_machine::domain::newtypes::{HomeKey, InterruptionId};
 use car_machine::domain::record::{Record, RecordRef};
+use car_machine::domain::states::RecordState;
+use car_machine::domain::usage::LastUsage;
 use car_machine::json::Value;
-use car_machine::lax::Fault;
+use car_machine::lax::{Fault, Lax, Number};
+use car_policy::plug::{Read, SessionSettings as ViewSettings};
 use car_policy::plug::{ReadFailed, View};
 
 use crate::py::get;
@@ -116,7 +120,7 @@ pub const VIEW_READS: &[&str] = &[
 pub struct StoreView<'a> {
     store: &'a dyn Store,
     now: f64,
-    last_usage: Value,
+    last_usage: Option<LastUsage>,
     home_key: &'a str,
 }
 
@@ -128,10 +132,7 @@ impl<'a> StoreView<'a> {
         last_usage: Option<(f64, Vec<Value>)>,
         home_key: &'a str,
     ) -> StoreView<'a> {
-        let last_usage = match last_usage {
-            Some((at, windows)) => Value::Array(vec![Value::Float(at), Value::Array(windows)]),
-            None => Value::Null,
-        };
+        let last_usage = last_usage.map(|(at, windows)| LastUsage { at, windows });
         StoreView {
             store,
             now,
@@ -141,8 +142,11 @@ impl<'a> StoreView<'a> {
     }
 }
 
-fn read<T>(found: car_machine::pyval::Py<T>) -> Result<T, ReadFailed> {
-    found.map_err(ReadFailed)
+fn rows(records: Vec<Record>) -> Vec<Value> {
+    records
+        .into_iter()
+        .map(|r| Value::Object(r.into_row()))
+        .collect()
 }
 
 impl View for StoreView<'_> {
@@ -150,53 +154,98 @@ impl View for StoreView<'_> {
         self.now
     }
 
-    fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
-        Ok(read(self.store.get(interruption_id))?.map_or(Value::Null, Value::Object))
+    fn read_record(&self, id: &str) -> Read<Option<Record>> {
+        self.store.record(&InterruptionId::new(id.into()))
     }
 
-    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
-        Ok(read(
-            self.store
-                .records_where(states, Some(self.home_key), &mut |_| true),
-        )?
-        .into_iter()
-        .map(Value::Object)
-        .collect())
+    fn read_records(&self, states: &[RecordState]) -> Read<Vec<Record>> {
+        self.store
+            .records_with(states, Some(&HomeKey::new(self.home_key.into())))
     }
 
-    fn settings(&self) -> Result<Value, ReadFailed> {
-        read(self.store.settings()).map(Value::Object)
+    fn read_settings(&self) -> Read<ViewSettings> {
+        self.store
+            .session_settings()
+            .map(|settings| ViewSettings::from_value(Value::Object(settings.into_row())))
     }
 
-    fn thread_enabled(&self, thread_id: &str) -> Result<bool, ReadFailed> {
-        read(self.store.thread_enabled(thread_id))
+    fn read_thread_enabled(&self, thread: &str) -> Read<bool> {
+        self.store.try_thread_enabled(thread)
     }
 
-    fn others_in_flight(&self, thread_id: &str, exclude: &str) -> Result<i64, ReadFailed> {
-        read(self.store.others_in_flight(thread_id, exclude))
+    fn read_others_in_flight(&self, thread: &str, exclude: &str) -> Read<i64> {
+        self.store.try_others_in_flight(thread, exclude)
     }
 
-    fn recent_claims(&self, thread_id: &str, since: f64) -> Result<Vec<Value>, ReadFailed> {
-        read(self.store.recent_claims(thread_id, since))
+    fn read_claims(&self, thread: &str, since: f64) -> Read<Vec<Lax<Number>>> {
+        self.store.try_recent_claims(thread, since)
     }
 
-    fn recent_claim_count(&self, thread_id: &str, since: f64) -> Result<i64, ReadFailed> {
-        read(self.store.recent_claim_count(thread_id, since))
+    fn read_claim_count(&self, thread: &str, since: f64) -> Read<i64> {
+        self.store.try_recent_claim_count(thread, since)
     }
 
-    fn claimed_on_thread(&self, thread_id: &str) -> Result<Vec<Value>, ReadFailed> {
-        let home = self.home_key;
+    fn read_claimed(&self, thread: &str) -> Read<Vec<Record>> {
         Ok(self
             .store
-            .try_claimed_on_thread(thread_id)
-            .map_err(|fault| ReadFailed(fault.class()))?
+            .try_claimed_on_thread(thread)?
             .into_iter()
-            .filter(|row| row.as_ref().home_key().as_str() == Some(home))
-            .map(|row| Value::Object(row.into_row()))
+            .filter(|row| row.as_ref().home_key().as_str() == Some(self.home_key))
             .collect())
     }
 
-    fn last_usage(&self) -> Value {
+    fn usage_reading(&self) -> Option<LastUsage> {
         self.last_usage.clone()
+    }
+
+    fn get(&self, id: &str) -> Result<Value, ReadFailed> {
+        Ok(self
+            .read_record(id)?
+            .map_or(Value::Null, |r| Value::Object(r.into_row())))
+    }
+
+    fn records_in(&self, states: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+        // Older callers can ask for names outside the closed vocabulary.
+        self.store
+            .records_where(states, Some(self.home_key), &mut |_| true)
+            .map(|found| found.into_iter().map(Value::Object).collect())
+            .map_err(ReadFailed)
+    }
+
+    fn settings(&self) -> Result<Value, ReadFailed> {
+        Ok(self.read_settings()?.into_value())
+    }
+
+    fn thread_enabled(&self, thread: &str) -> Result<bool, ReadFailed> {
+        Ok(self.read_thread_enabled(thread)?)
+    }
+
+    fn others_in_flight(&self, thread: &str, exclude: &str) -> Result<i64, ReadFailed> {
+        Ok(self.read_others_in_flight(thread, exclude)?)
+    }
+
+    fn recent_claims(&self, thread: &str, since: f64) -> Result<Vec<Value>, ReadFailed> {
+        Ok(self
+            .read_claims(thread, since)?
+            .iter()
+            .map(Lax::to_value)
+            .collect())
+    }
+
+    fn recent_claim_count(&self, thread: &str, since: f64) -> Result<i64, ReadFailed> {
+        Ok(self.read_claim_count(thread, since)?)
+    }
+
+    fn claimed_on_thread(&self, thread: &str) -> Result<Vec<Value>, ReadFailed> {
+        Ok(rows(self.read_claimed(thread)?))
+    }
+
+    fn last_usage(&self) -> Value {
+        self.usage_reading().map_or(Value::Null, |reading| {
+            Value::Array(vec![
+                Value::Float(reading.at),
+                Value::Array(reading.windows),
+            ])
+        })
     }
 }

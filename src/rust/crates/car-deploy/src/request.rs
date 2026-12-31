@@ -262,6 +262,9 @@ impl Flags<'_> {
     // Presentation switches can change on retry. A saved off answer
     // survives omission of SkipStartup by a silent caller.
     pub(crate) fn binding(&self, origin: &Origin<'_>) -> String {
+        self.binding_for(origin, self.purge)
+    }
+    pub(crate) fn binding_for(&self, origin: &Origin<'_>, purge: bool) -> String {
         use car_machine::hash::{hex, sha256};
         let source = match origin {
             Origin::Setup { .. } => "setup",
@@ -271,7 +274,7 @@ impl Flags<'_> {
         let plugin = self.plugin.unwrap_or("codex-auto-resume");
         let operation = (
             self.uninstall,
-            self.purge,
+            purge,
             self.allow,
             self.delete,
             self.make,

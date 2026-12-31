@@ -1,4 +1,4 @@
-"""The edition an uninstall notes (seat edfix): `uninstall --keep-state` through the tag's `commands/install.py` and
+"""The edition an uninstall notes: `uninstall --keep-state` through the tag's `commands/install.py` and
 through car-bin, on a standard and on an advanced installation.
 
 v0.6.26's `_note_edition_left` writes the edition that RUNS - `edition.name().value`, text mode, so `advanced\\r\\n` on

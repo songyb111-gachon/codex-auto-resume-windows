@@ -68,7 +68,7 @@ use car_machine::pyval::Py;
 use car_machine::textset::TextSet;
 use car_machine::vocab_gen::domain_skips::RECOVERY_OFF;
 use car_policy::classify::clock::LocalClock;
-use car_policy::plug::{Alternative, Answer, Guarded, Point};
+use car_policy::plug::{Alternative, Answer, Guarded, Point, ResidentQuestion, TickQuestion};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 
@@ -513,7 +513,7 @@ impl Engine {
         let now = self.now();
         let errand = {
             let view = self.view(now);
-            self.plug.tick(&view)
+            self.plug.tick_question(TickQuestion { view: &view })
         };
         let result = self.tick_recover(now);
         if let Answer::Is(errand) = errand {
@@ -601,7 +601,8 @@ impl Engine {
         let now = self.now();
         let errand = {
             let view = self.view(now);
-            self.plug.resident(&view)
+            self.plug
+                .resident_question(ResidentQuestion { view: &view })
         };
         if let Answer::Is(errand) = errand {
             self.errand(errand, now);

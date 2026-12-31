@@ -1,4 +1,4 @@
-//! car-surface's calls (S6.0): `surface.batch` takes `cases`, a list of `[name, arg, ...]`, and answers one entry per
+//! car-surface's calls: `surface.batch` takes `cases`, a list of `[name, arg, ...]`, and answers one entry per
 //! case, `{"ok": value}` or `{"error": "ExceptionName"}`, as tests/rustdiff/surface.py's reference side writes them.
 //!
 //! The stand-ins are the ones that file describes, written here a second time: PowerShell and explorer.exe record what
@@ -1334,7 +1334,7 @@ fn popup_case(name: &str, a: &Args) -> Option<Py<Value>> {
         }
         "popup.urgency" => model::urgency(v(0)).map(Value::Array),
         "popup.is_waiting" => model::is_waiting(v(0)).map(Value::Bool),
-        // Integration 12: the v0.6.26 final's `newest_reading`, for test_status_newest_usage through surfaceproxy.
+        // The v0.6.26 final's `newest_reading`, for test_status_newest_usage through surfaceproxy.
         "popup.newest_reading" => model::newest_reading(v(0)),
         "popup.blocked" => Ok(Value::Bool(model::blocked(v(0)))),
         "popup.task" => {

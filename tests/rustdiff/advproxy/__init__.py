@@ -1,17 +1,17 @@
-"""CODEX_AR_CORE=rust for the advanced edition (seat S7.2a3, maintainer Q3 (c)): the package `codex_auto_resume_advanced` as it
+"""CODEX_AR_CORE=rust for the advanced edition: the package `codex_auto_resume_advanced` as it
 loads, with each name table.py forwards replaced by car-adv's over a pipe (`advserve`), so `src/advanced/tests` run
-unedited on Rust - S4.2's scenario proxy (tests/rustdiff/engineproxy.py) widened from core's `Engine` to the advanced
+unedited on Rust - the scenario proxy (tests/rustdiff/engineproxy.py) widened from core's `Engine` to the advanced
 edition, module by module.
 
 `tests/rustdiff/shim.py` (the core shim) hands every `codex_auto_resume_advanced.*` module this package's `patch` as it
 loads: a module table.py names has its forwarded names replaced, at once, before anything imports from it; every other
-module is the reference's own, unchanged, until its seat adds its row. Loaded by path (`rustdiff_advproxy`), stdlib
+module is the reference's own, unchanged, until it has a row. Loaded by path (`rustdiff_advproxy`), stdlib
 only at import: the product's modules are imported where used.
 
-    table.py     THE place: every module of the package, its seat, and what of it is forwarded (or why not yet)
+    table.py     Each package module, its group, and what of it is forwarded (or why not yet)
     pipe.py      the pipe to advserve, the questions car-adv asks back, the JSON rule
-    runtime.py   S7.2a3's forwarders: Runtime (and so AdvancedPlug's runtime), its state and arming, AdvancedState
-    ledger.py    every advanced test file: "green on Rust" or "waits for <seat>", and why (python -X utf8 ...)
+    runtime.py   Forwarders: Runtime (and so AdvancedPlug's runtime), its state and arming, AdvancedState
+    ledger.py    every advanced test file: "green on Rust" or "waits for <group>", and why (python -X utf8 ...)
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def wanted_module(name: str) -> bool:
 
 def patch(module) -> None:
     """Replace the forwarded names of `module` (table.py), once. The first module of the package starts advserve
-    (`Pipe.warm`, seat proxy5b3), so no test's clock runs while it starts."""
+    (`Pipe.warm`), so no test's clock runs while it starts."""
     from . import table
     from .pipe import PIPE
     PIPE.warm()

@@ -244,7 +244,7 @@ fn migration(
     Ok(())
 }
 
-fn pick(
+pub(crate) fn pick(
     home: &Folder,
     store: &Store<'_>,
     site: &Installation<'_>,

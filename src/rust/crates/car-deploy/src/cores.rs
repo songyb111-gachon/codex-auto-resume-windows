@@ -10,6 +10,7 @@ use crate::output::{Detail, Line, Message as M, Name, refusal};
 use crate::plugin;
 use crate::request::Removal;
 use crate::windows::{self, Catalog, Desktop, Release, System, Timer, Wait};
+use car_platform::addremove::KEEP_ENTRY_ENV;
 use car_platform::deployment::{Folder, Program, child_created};
 use car_platform::job::run_tree;
 use car_platform::kernel::PackageRecord;
@@ -184,12 +185,16 @@ impl Places {
         if negotiated {
             own.extend(NEGOTIATED);
         }
+        if matches!(role, Role::Uninstall(_)) {
+            // The entry in Settings > Apps goes last, by a question of its own.
+            own.push(KEEP_ENTRY_ENV);
+        }
         let mut all: Vec<_> = self
             .environment
             .iter()
             .filter(|(name, _)| {
                 let name = name.to_string_lossy();
-                ![ENGLISH, PROGRESS]
+                ![ENGLISH, PROGRESS, KEEP_ENTRY_ENV]
                     .iter()
                     .chain(&NEGOTIATED)
                     .any(|each| name.eq_ignore_ascii_case(each))
@@ -292,6 +297,17 @@ fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
 impl Engine for Cores<'_> {
     fn run(&mut self, source: Source<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
         let line = match source {
+            // The core of the folder itself, and no other program there, before it has said whose the folder is.
+            Source::Verifier(home) => {
+                if home::canonical(home.path())? != home::canonical(&self.places.home)? {
+                    return Err(Unreadable::Changed);
+                }
+                let core = self.places.home.join(CORE);
+                match core.is_file() {
+                    true => Some(vec![core.to_str().ok_or(Unreadable::Invalid)?.to_owned()]),
+                    false => None,
+                }
+            }
             Source::Archive => Some(vec![
                 self.places
                     .core(plugin::Core::Archive)

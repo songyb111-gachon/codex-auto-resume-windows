@@ -1,4 +1,4 @@
-//! Shared single-card dialog, button strip and routing for W1 controls.
+//! Shared single-card dialog, button strip and routing for the tools' controls.
 use super::*;
 use car_platform::ui::{
     Rect,

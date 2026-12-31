@@ -181,12 +181,18 @@ fn a_refusal_names_the_installer_to_go_on_with() {
             w.words = Words::new(locale);
             w.hear(&c, "  [x]  Continue with the original account and options using the v0.6.31 advanced installer.");
             w.ended(&c, code, false);
-            let edition = w.words.say("edition.advanced");
-            let said = w.rows(w.page).into_iter().any(|r| {
-                matches!(r.item, Item::Callout)
-                    && r.text.contains("v0.6.31")
-                    && r.text.contains(&edition)
-            });
+            let line = w.words.fill(
+                "installer.done.continue_with",
+                &[
+                    ("version", "0.6.31"),
+                    ("edition", &w.words.say("edition.advanced")),
+                ],
+            );
+            assert!(line.contains("0.6.31") && !line.contains('{'), "{locale}");
+            let said = w
+                .rows(w.page)
+                .into_iter()
+                .any(|r| matches!(r.item, Item::Callout) && r.text == line);
             assert_eq!(said, code != 0, "{locale}");
         }
     }
