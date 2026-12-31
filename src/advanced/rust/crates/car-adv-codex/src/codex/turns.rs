@@ -1,6 +1,5 @@
 //! `codex/turns.py`: Codex's turn history, read-only - what kinds of item a conversation's latest turn left, which
-//! conversations finished a turn lately, which run now, and the statuses of a plan's steps; never what any of it says
-//! (seat S7.2c).
+//! conversations finished a turn lately, which run now, and the statuses of a plan's steps; never what any of it says.
 //!
 //! The file is found as core finds every Codex database (car-codex's `paths::newest_generation`): the newest
 //! generation, a link never followed, the columns read required, opened read-only with `query_only` on and
@@ -10,7 +9,7 @@
 //! the reference does not catch is [`Failure::Raised`].
 //!
 //! [`booted_of`] (the watcher's heartbeat's boot time, read from core's store as the reference reads it) is what a
-//! caller hands [`Turns::running`] (seat adv72d).
+//! caller hands [`Turns::running`].
 
 use std::collections::BTreeMap;
 use std::path::Path;

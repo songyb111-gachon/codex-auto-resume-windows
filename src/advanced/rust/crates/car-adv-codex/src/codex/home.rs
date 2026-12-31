@@ -54,7 +54,7 @@ pub fn codex_os() -> crate::codex::turns::SharedOs {
 
 /// What each file said, kept while its size and time stay as they were: a waiting conversation is asked about at every
 /// look and at every refresh of the page, and one here is over a gigabyte. A file that could not be read said nothing,
-/// and nothing about it is kept: another program letting go of it moves neither its size nor its time (bug hunt ADVE-5).
+/// and nothing about it is kept: another program letting go of it moves neither its size nor its time.
 type Read = HashMap<String, (u64, SystemTime, bool)>;
 const READ_FILES: usize = 256;
 

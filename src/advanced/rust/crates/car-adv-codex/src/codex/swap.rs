@@ -1,4 +1,4 @@
-//! `codex/swap.py` (seat S7.2b): account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
+//! `codex/swap.py`: account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
 //! Codex app to it.
 //!
 //! [`read_profile`] reads one saved account on a scratch Codex home made from its sealed copy (`authfile::Scratch`):
@@ -885,7 +885,7 @@ fn switch_held(
         }
         let previous = || -> Result<_, Fault> { Ok(auth_of(&store.get(&source)?)) };
         if !known(&after)? {
-            // R1: no answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
+            // No answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
             begin(VERIFY, &previous()?)?;
             done.kept = true;
             return Ok(UNVERIFIED);
@@ -917,7 +917,7 @@ fn switch_held(
 // ------------------------------------------------------------------------------------------------ the product's world
 /// The product's own world for the switch: random names from the system, the private access list, real pauses, core's
 /// process list read afresh, Windows through car-codex's Platform, the monotonic clock, and `pairing._OWN`'s pids
-/// (car-codex `pairing::own_pids`, Integration 10): an app server this process holds is not another engine.
+/// (car-codex `pairing::own_pids`): an app server this process holds is not another engine.
 pub struct Live {
     pub system: std::sync::Arc<car_codex::system::Platform>,
     inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,

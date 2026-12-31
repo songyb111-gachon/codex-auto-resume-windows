@@ -22,7 +22,7 @@ pub struct Windows {
     pub directory: PathBuf,
 }
 
-/// A test seam (the advanced proxy, seat proxy5c): the seal (`true`) and its opening (`false`) the product's own host
+/// A test seam (the advanced proxy): the seal (`true`) and its opening (`false`) the product's own host
 /// uses in place of DPAPI, so a harness never seals with Windows' data protection and reads what its own stand-in
 /// sealed. The product installs none: every seal is `win::dpapi`'s.
 #[cfg(feature = "proxy-test")]

@@ -1,5 +1,5 @@
 //! `codex/tokens.py`: the tokens a conversation used, read from its rollout - four numbers and a count, never a word
-//! (v0.6.20, usage_analytics; seat adv72d).
+//! (v0.6.20, usage_analytics).
 //!
 //! Only `token_count` and `task_started` events are parsed, and only a line at most [`LINE_BYTES`] that holds the bytes
 //! `"token_count"` or `"task_started"`; of them only the four counts and the local day the event fell on are kept. Each
@@ -35,11 +35,11 @@ pub const FILE_BYTES: i64 = 2 * 1024 * 1024;
 
 #[cfg(feature = "proxy-test")]
 thread_local! {
-    /// The module's FILE_BYTES as a test has it patched (test seam, seat proxy5a); None in the product.
+    /// The module's FILE_BYTES as a test has it patched (test seam); None in the product.
     static FILE_BYTES_SET: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
 }
 
-/// Test seam (seat proxy5a): the advanced proxy hands the reference module's FILE_BYTES as a test patched it
+/// Test seam: the advanced proxy hands the reference module's FILE_BYTES as a test patched it
 /// (`mock.patch.object(tokens, "FILE_BYTES", ...)`) for the one `read` it forwards; the product never sets one.
 #[cfg(feature = "proxy-test")]
 pub fn set_file_bytes(value: Option<i64>) {
@@ -68,7 +68,7 @@ pub const LOOK_BACK: i64 = 256 * 1024;
 pub const KEEP_DAYS: i64 = 90;
 pub const TOKEN_BYTES: &[u8] = b"\"token_count\"";
 pub const TURN_BYTES: &[u8] = b"\"task_started\"";
-/// A turn's end, read for the runtime check only (beta.6, seat ntc): core's own word for it (`rollout::scan`).
+/// A turn's end, read for the runtime check only (beta.6): core's own word for it (`rollout::scan`).
 pub const ENDED_BYTES: &[u8] = b"\"task_complete\"";
 /// The four kinds kept, in the order a day holds them.
 pub const KINDS: [&str; 4] = [
@@ -105,15 +105,15 @@ pub const CHECK_KEYS: [&str; 5] = [
     "total_tokens",
 ];
 
-/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.6 "UA"): what MTOK's automatic half would have seen of the bytes one
-/// pass read of one file - its token count events with a `total_token_usage` object, whether every one of them holds
-/// [`CHECK_KEYS`] as whole numbers, and whether `total_tokens` never went down from one to the next. Read beside the
-/// numbers, never instead of them: nothing the reader keeps or answers changes.
+/// v0.6.27 beta.2: what MTOK's automatic half would have seen of the bytes one pass read of one file - its token count
+/// events with a `total_token_usage` object, whether every one of them holds [`CHECK_KEYS`] as whole numbers, and
+/// whether `total_tokens` never went down from one to the next. Read beside the numbers, never instead of them: nothing
+/// the reader keeps or answers changes.
 ///
-/// v0.6.27 beta.6 (seat ntc; NARROW-TRY-DESIGN 2.6 "for an idle conversation the last total equal to its
-/// `tokens_used`"): beside them the last `total_tokens` read (`last`), whether the turn ended after it in the bytes read
-/// (`ended`: a `task_complete` after the last count and no `task_started` since), and what the pass found comparing that
-/// total with Codex's own `threads.tokens_used` (`used_matches`, [`Check::compare_used`]; None where it was not compared).
+/// v0.6.27 beta.6: beside them the last `total_tokens` read (`last`), whether the turn ended after it in the bytes read
+/// (`ended`: a `task_complete` after the last count and no `task_started` since), and what the pass found comparing
+/// that total with Codex's own `threads.tokens_used` (`used_matches`, [`Check::compare_used`]; None where it was not
+/// compared).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Check {
     pub events: i64,
@@ -178,7 +178,7 @@ impl Check {
     }
 }
 
-/// Whether `line` is a turn's end (`event_msg` `task_complete`) - for the runtime check only (beta.6, seat ntc).
+/// Whether `line` is a turn's end (`event_msg` `task_complete`) - for the runtime check only (beta.6).
 fn turn_ended(line: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(line) else {
         return false;
@@ -206,7 +206,7 @@ pub struct Read {
     pub project_key: Option<String>,
     pub outcome: &'static str,
     pub consumed: i64,
-    /// What MTOK's automatic half would have seen of the bytes read (beta.2, seat nt-c): [`Check::NONE`] where none were.
+    /// What MTOK's automatic half would have seen of the bytes read (beta.2): [`Check::NONE`] where none were.
     pub check: Check,
 }
 
@@ -617,7 +617,7 @@ pub fn read(
             && !contains(line, TURN_BYTES)
             && contains(line, ENDED_BYTES)
         {
-            // beta.6 (seat ntc): a turn's end, seen by the check alone; nothing the reader keeps changes.
+            // beta.6: a turn's end, seen by the check alone; nothing the reader keeps changes.
             if turn_ended(line) {
                 check.ended = true;
             }

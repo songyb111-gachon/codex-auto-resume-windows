@@ -158,7 +158,7 @@ fn recover_held(
             return Ok(SWITCHED);
         }
         if !word(&step, BACK) && !known(&found)? && !copies.is_empty() && is_text(&from) {
-            kept = true; // R1: no answer, nothing undone - read again next look
+            kept = true; // no answer, nothing undone - read again next look
             return Ok(UNVERIFIED);
         }
         if !is_text(&from) {

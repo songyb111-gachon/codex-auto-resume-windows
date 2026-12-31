@@ -1,8 +1,7 @@
-//! v0.6.27 beta.2, seat nu-b (NO-UPKEEP-PLAN NU7; DECISIONS.md "The no-upkeep plan's questions" Q4): the advanced data's
-//! expiry is a label. Where the caller keeps old documents (the product), a valid, newer download that has already expired
-//! is adopted as an old document while the adopted one is not fresh; its FAILs stand for the engine in force (O1), its
-//! PASSes lapse and this PC's own evidence decides the route; Diagnostics labels it `old`. With `keep_old` false every
-//! answer is v0.6.26's (the reference worlds').
+//! v0.6.27 beta.2: the advanced data's expiry is a label. Where the caller keeps old documents (the product), a valid,
+//! newer download that has already expired is adopted as an old document while the adopted one is not fresh; its FAILs
+//! stand for the engine in force, its PASSes lapse and this PC's own evidence decides the route; Diagnostics labels it
+//! `old`. With `keep_old` false every answer is v0.6.26's (the reference worlds').
 
 use super::*;
 use crate::proof::{self, Because, Outcome, Record, Route, Standing};

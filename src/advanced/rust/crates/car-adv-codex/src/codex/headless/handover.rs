@@ -52,7 +52,7 @@ impl Follower {
             let Some((session, run)) = take(&given) else {
                 return;
             };
-            // D15: what escapes the follower (`told`, as the reference calls it unguarded) ends its thread quietly
+            // What escapes the follower (`told`, as the reference calls it unguarded) ends its thread quietly
             let _ = car_machine::caught::catch(|| follower.follow(session, run));
         });
         if followed.is_ok() {

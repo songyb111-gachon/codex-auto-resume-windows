@@ -1,10 +1,9 @@
 //! `codex/sessions.py`: where a conversation came from, the kinds of its rollout's newest events, and where its rollout
-//! is - for the measurements MO, MC2, MTOK and MGAVE alone, never what any of it says (seat S7.2c). Paths are used,
+//! is - for the measurements MO, MC2, MTOK and MGAVE alone, never what any of it says. Paths are used,
 //! never returned to a caller that keeps them.
 //!
-//! `names()` walks the sessions folders as `Path.rglob` does on the reference's 3.13: a symbolic link is never followed;
-//! a junction is (`AUDIT-v0628.md` has the line - std's `FileType` calls a junction a link, so the walk asks
-//! car-platform's reparse tag).
+//! `names()` walks the sessions folders as `Path.rglob` does on the reference's 3.13: a symbolic link is never
+//! followed; a junction is (std's `FileType` calls a junction a link, so the walk asks car-platform's reparse tag).
 
 #[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
@@ -78,7 +77,7 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
 }
 
 /// A replaced `Origins._row(thread_id)` (the reference reads it from the class at each call, so a test's
-/// `patch.object(Origins, "_row", ...)` is what every read meets): a test seam of the advanced proxy (seat proxy5d),
+/// `patch.object(Origins, "_row", ...)` is what every read meets): a test seam of the advanced proxy,
 /// handed the home and the id. Nothing in the product sets one ([`replace_row`]), so every read is [`Origins`]' own.
 #[cfg(feature = "proxy-test")]
 pub type ReplacedRow = Box<dyn Fn(&str, &Value) -> Read<Option<Map>>>;

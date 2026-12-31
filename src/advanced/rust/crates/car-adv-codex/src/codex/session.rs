@@ -1,6 +1,6 @@
-//! `codex/protocol.py`'s `Session` and `submitted` (seat adv72d): the one-turn App Server helper over
-//! `codex app-server --stdio`, opened for one measurement or one capability, the methods it may call fixed by
-//! [`protocol::methods_for`] / [`protocol::methods_for_capability`].
+//! `codex/protocol.py`'s `Session` and `submitted`: the one-turn App Server helper over `codex app-server --stdio`,
+//! opened for one measurement or one capability, the methods it may call fixed by [`protocol::methods_for`] /
+//! [`protocol::methods_for_capability`].
 //!
 //! It initialises and checks the home as the reference does (not the platform: that is core's helper's), answers every
 //! request Codex makes with that request's own refusal ([`protocol::reply_to`]) and counts it by method, queues the
@@ -133,7 +133,7 @@ fn keep<T>(events: &mut VecDeque<T>, value: T, ends: impl Fn(&T) -> bool) {
     events.push_back(value);
 }
 
-/// The reader's thread: [`read`], a panic in it caught (D15) - it ends the reader as the reference's `_read` ends on any
+/// The reader's thread: [`read`], a panic in it caught - it ends the reader as the reference's `_read` ends on any
 /// exception it does not catch: the answers' sender dropped, so a call waiting sees the stream closed.
 fn reading(
     stdout: impl std::io::Read,
@@ -468,9 +468,9 @@ impl Session {
                 match car_adv_machine::without_runtime_turns(|| answers.recv_timeout(left)) {
                     Ok(response) => response,
                     Err(RecvTimeoutError::Timeout) => return Err(unavailable),
-                    // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
-                    // line nested too deep) answers protocol_unavailable at once - the reference's queue.get waited its whole
-                    // time for nothing, on this call and every later one. A real timeout still waits.
+                    // A reader that has ended (the helper exited, or sent a line nested too deep) answers
+                    // protocol_unavailable at once - the reference's queue.get waited its whole time for nothing, on
+                    // this call and every later one. A real timeout still waits.
                     Err(RecvTimeoutError::Disconnected) => return Err(unavailable),
                 };
             if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &wanted) {
@@ -652,7 +652,7 @@ pub fn submitted(session: &mut dyn Channel, method: &str, params: Option<Value>)
 
 #[cfg(test)]
 mod reader_ended_tests {
-    //! The audit's F6, its advanced half (seat fixb): `receive` on a reader that has ended answers at once.
+    //! `receive` on a reader that has ended answers at once.
     use super::*;
 
     #[test]

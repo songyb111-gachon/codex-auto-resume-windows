@@ -1,5 +1,5 @@
 //! `codex/headless.py`: one turn of a conversation nothing holds, run here on our own app server, every approval
-//! declined (v0.6.16-beta.4; seat adv72d).
+//! declined (v0.6.16-beta.4).
 //!
 //! [`HeadlessRun::resume`] is the route core calls at P16, inside its launch guard: a session of the asking
 //! capability's own methods, `thread/resume` with no override, the saved settings checked against an allow-list
@@ -11,7 +11,7 @@
 //!
 //! The session is any [`Channel`] (car-adv's `session::Session` live, a stand-in in a test); the follower's clock and
 //! poll are its own, as the reference's are. The reference's `atexit` hook ([`stop_all`]) is the runtime's to call at
-//! exit (S7.2a): Rust has no `atexit`.
+//! exit: Rust has no `atexit`.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -258,12 +258,12 @@ impl Follower {
     }
 
     fn follow(&self, mut session: Box<dyn Channel>, mut run: Run) {
-        // D15: a panic in the follower costs its own run, as the reference's `except Exception` does.
+        // A panic in the follower costs its own run, as the reference's `except Exception` does.
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.until_end(session.as_mut(), &mut run)
         }));
         let end = done.unwrap_or(RunEnd::Lost);
-        // the reference's `finally`, each step caught as it catches it (D15): `_restore`'s `except Exception: return
+        // the reference's `finally`, each step caught as it catches it: `_restore`'s `except Exception: return
         // False`, the unsubscribe's `except Exception: pass` and `_close`'s - so the run is always let go
         let restored = run.restore.as_deref().map(|model| {
             car_machine::caught::catch(|| restore(session.as_mut(), &run.thread_id, model))
@@ -717,7 +717,7 @@ impl Channel for Spent {
 }
 
 /// The `config` every server `live_session` starts takes: HEADLESS_CONFIG, then the retry settings in force at `now`
-/// (this process's monotonic clock where None). A test seam too (seat proxy5i): the proxy's `live_session` asks it at
+/// (this process's monotonic clock where None). A test seam too: the proxy's `live_session` asks it at
 /// the reference's clock.
 pub fn live_config(now: Option<f64>) -> Vec<(String, String)> {
     let mut config: Vec<(String, String)> = HEADLESS_CONFIG

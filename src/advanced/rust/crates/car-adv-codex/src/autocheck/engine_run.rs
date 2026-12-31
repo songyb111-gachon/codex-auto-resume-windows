@@ -12,7 +12,7 @@ use crate::codex::session::Deadline;
 pub(super) const LIMIT: Duration = Duration::from_secs(super::CHILD_SECONDS as u64);
 
 /// A child's output read to its end on a thread of its own (`communicate`'s reader): what was read before a panic, the
-/// panic caught (D15).
+/// panic caught.
 fn read_out(mut stdout: impl std::io::Read + Send + 'static) -> Receiver<Vec<u8>> {
     let (send, whole) = sync_channel(1);
     std::thread::spawn(move || {

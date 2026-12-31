@@ -1,5 +1,5 @@
 //! `codex/lineage.py`: which subagents a conversation spawned, and how each one's latest turn ended, read-only - never
-//! what either says (seat S7.2c). A failed turn's error is classified by core (car-codex `values::normalize`) and dropped
+//! what either says. A failed turn's error is classified by core (car-codex `values::normalize`) and dropped
 //! to its category word at once.
 
 use car_codex::sql::{self, Cell, Param};

@@ -1,5 +1,5 @@
-//! `codex/conversation.py`: a conversation's messages and replies, read-only, for the Dashboard's Chat page alone (seat
-//! S7.2c): the last TURNS turns, each turn's status, the text of its `userMessage` and `agentMessage` items (each cut at
+//! `codex/conversation.py`: a conversation's messages and replies, read-only, for the Dashboard's Chat page alone:
+//! the last TURNS turns, each turn's status, the text of its `userMessage` and `agentMessage` items (each cut at
 //! ITEM_BYTES, a view at VIEW_BYTES, this product's marker taken out) and how many commands, file changes and tool calls
 //! it made, as counts.
 

@@ -1,4 +1,4 @@
-//! `codex/authfile.py` (seat S7.2b): Codex's sign-in file, for account_auto_switch alone.
+//! `codex/authfile.py`: Codex's sign-in file, for account_auto_switch alone.
 //!
 //! Every other part of the product never reads Codex's sign-in file, a token or a cookie (standard B11). This
 //! capability departs from that, and only it may: it copies `auth.json` into a sealed profile (`profiles`) and puts
@@ -34,7 +34,7 @@ pub const SCRATCH_STALE: f64 = 1200.0;
 pub const TEMPORARY_STALE: f64 = 60.0;
 /// The Python frames on the stack when `store_mode` enters `tomllib.loads` from a direct call (the diffs' script: the
 /// module, the case's function and `store_mode` itself). The reference's recursion limit counts the caller's frames
-/// too, so how deeply nested a config may be before it is a RecursionError depends on who asked (AUDIT-v0628).
+/// too, so how deeply nested a config may be before it is a RecursionError depends on who asked.
 pub const FRAMES: usize = 3;
 
 /// What went wrong with the saved accounts or the sign-in file: a refusal of our own, or a shared kind.
@@ -197,8 +197,8 @@ pub fn store_mode_at(codex_home: &Path, frames: usize) -> Result<Option<&'static
 /// `usable(codex_home)`: USABLE where the sign-in at `codex_home` is a file this capability may copy and replace;
 /// otherwise why not.
 pub fn usable(codex_home: &Path) -> Result<&'static str, Fault> {
-    // The audit's F7 (seat fixb): a config that is not UTF-8 is one that cannot be read - UNREADABLE, so a switch is
-    // refused with its code; the tag let UnicodeDecodeError out of `usable`.
+    // A config that is not UTF-8 is one that cannot be read - UNREADABLE, so a switch is refused with its code; the tag
+    // let UnicodeDecodeError out of `usable`.
     let mode = match store_mode_at(codex_home, FRAMES + 2) {
         Err(fault) if fault.is(FaultKind::Decoding) => return Ok(UNREADABLE),
         found => found?,
