@@ -6,17 +6,18 @@ use crate::{
 use car_machine::json::Map;
 use car_platform::ui::window::Event;
 use car_surface::wire::Reply;
-use car_ui::dialog::Outcome;
+use car_ui::dialog::{Outcome, Session};
 use car_window::{
     bridge::Answer,
     data::Data,
     display::yes,
-    page::{Effect, Key, Message, Page, ResultOf, View},
+    page::{DialogAction, Effect, Key, Message, Page, ResultOf, View},
     prompts,
 };
 use std::collections::VecDeque;
 
 mod changes;
+mod dialogs;
 
 /// The page's own Find. The editor's has the command's name, and each answer goes to the one that asked.
 pub const FIND: Key = "reset.conversations";
@@ -296,7 +297,8 @@ impl Features {
         }
         if cmd == FIND {
             if self.finding.take().as_ref() == Some(&self.c.open) && !self.hidden {
-                let sheet = crate::find::Sheet::find(&self.c, &crate::schedule::result(a));
+                let sheet = crate::find::Sheet::find(&self.c, &crate::schedule::result(a))
+                    .ordered(self.shared.as_ref());
                 out.push(sheet.ask(&self.c, "reset.find"));
                 self.draft.find = Some(sheet);
             }
@@ -558,32 +560,11 @@ impl Page for Features {
     ) -> bool {
         self.field_input(e, key, v, out) || self.list_input(e, key, v, out)
     }
-    fn dialog(
-        &mut self,
-        key: Key,
-        s: &car_ui::dialog::Session,
-        e: Option<&Event>,
-        _: &Data,
-        _: &mut Vec<Effect>,
-    ) {
-        if let Some(editor) = &mut self.editor {
-            editor.route(key, s, e)
-        }
-        if key == "examples"
-            && let Some(e) = e
-        {
-            self.examples.route(s, e)
-        }
-        if key == "reset.find"
-            && let Some(f) = &mut self.draft.find
-        {
-            f.route(s, e)
-        }
-        if key == "custom"
-            && let Some(c) = self.custom.as_mut()
-        {
-            c.route(s, e)
-        }
+    fn dialog(&mut self, key: Key, s: &Session, e: Option<&Event>, _: &Data, _: &mut Vec<Effect>) {
+        self.told(key, s, e)
+    }
+    fn dialog_access(&mut self, key: Key, s: &Session, r: &DialogAction) -> bool {
+        self.asked(key, s, r)
     }
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
         if let Some(editor) = &mut self.editor

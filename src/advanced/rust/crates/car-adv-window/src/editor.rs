@@ -305,7 +305,7 @@ pub struct Editor {
     initial: Initial,
     pub draft: Rc<RefCell<Draft>>,
     pub ui: crate::compose::Form,
-    find: Option<Sheet>,
+    pub(crate) find: Option<Sheet>,
     finding: bool,
     saving: Option<(Key, Initial)>,
     /// What the last Save asked for: the row read after it is ours only while it says the same.
@@ -631,7 +631,7 @@ impl Editor {
             Message::Reply(FIND, answer) => {
                 self.finding = false;
                 if !self.closed && self.draft.borrow().id.is_none() {
-                    let sheet = Sheet::find(c, &result(answer));
+                    let sheet = Sheet::find(c, &result(answer)).ordered(shared);
                     out.push(car_window::prompts::over(sheet.ask(c, "compose.find")));
                     self.find = Some(sheet)
                 }

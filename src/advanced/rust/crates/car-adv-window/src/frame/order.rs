@@ -1,7 +1,10 @@
 //! Only the displayed rows move. The catalog keeps its original order.
 use super::{Features, List, Token, View, Where, get};
 use car_platform::ui::popup::compare;
-use car_ui::list::Row;
+use car_ui::list::{
+    Row,
+    order::{self, Order, turned},
+};
 
 /// The place of the chosen feature among the rows as they stand.
 pub(super) fn chosen(list: &List) -> Option<usize> {
@@ -10,7 +13,7 @@ pub(super) fn chosen(list: &List) -> Option<usize> {
 }
 #[derive(Default)]
 pub(crate) struct Bookmark {
-    order: Option<(usize, bool)>,
+    order: Order,
     selected: String,
 }
 impl Bookmark {
@@ -90,15 +93,13 @@ impl Features {
                 } else {
                     left.cmp(right)
                 };
-                if down { cmp.reverse() } else { cmp }
+                turned(cmp, down)
             });
         }
         rows.into_iter().map(|(_, row)| row).collect()
     }
     pub(super) fn headings(&self, list: &mut List) {
-        for (i, col) in list.columns.iter_mut().enumerate() {
-            col.descending = self.order.filter(|&(j, _)| i == j).map(|(_, down)| down);
-        }
+        list.mark(self.order);
     }
     pub(super) fn remember_top(&mut self, list: &List, scrolling: bool) {
         let first = list.first_row();
@@ -172,10 +173,7 @@ impl Features {
         true
     }
     pub(super) fn sort(&mut self, list: &mut List, pos: Where<'_>, i: usize) {
-        self.order = match self.order {
-            Some((j, down)) if i == j => (!down).then_some((i, true)),
-            _ => Some((i, false)),
-        };
+        self.order = order::press(self.order, i);
         self.remember_view();
         self.headings(list);
         list.replace(pos, self.feature_rows());

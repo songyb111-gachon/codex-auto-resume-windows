@@ -22,6 +22,8 @@ pub struct State {
     /// The readings that failed, each with the time from which whichever bar is shown asks for it again.
     pub owed: Vec<(Key, f64)>,
     pub view: crate::frame::order::Bookmark,
+    /// The order Find a conversation was last put in.
+    pub found: Rc<std::cell::Cell<car_ui::list::order::Order>>,
     pub c: Catalog,
     pub status: Map,
     pub prompts: Map,

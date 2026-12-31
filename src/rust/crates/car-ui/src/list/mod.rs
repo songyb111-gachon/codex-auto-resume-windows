@@ -14,6 +14,7 @@ mod gallery;
 #[cfg(test)]
 mod held_tests;
 pub(crate) mod layer;
+pub mod order;
 pub mod providers;
 #[cfg(test)]
 mod review;
