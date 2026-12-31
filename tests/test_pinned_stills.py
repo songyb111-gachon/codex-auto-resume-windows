@@ -83,7 +83,7 @@ class PinTests(unittest.TestCase):
         job = (UI / "render_job.rs").read_text(encoding="utf-8")
         self.assertIn('asked["text"].as_f64().unwrap_or(1.0)', job)
         self.assertIn("scale as f32 * crate::theme::TextSize::new(text).factor()", job)
-        page = (CRATES / "car-window/src/page.rs").read_text(encoding="utf-8")
+        page = (CRATES / "car-window/src/page/view.rs").read_text(encoding="utf-8")
         self.assertIn("setter.set_scale(room.scale)", page)
         self.assertIn("scale: room.scale", page)
 
