@@ -414,6 +414,17 @@ class Starts(unittest.TestCase):
         self.assertEqual(Path(starts[0]), setup)
         return code, log, starts
 
+    def alone(self) -> None:
+        """A home's claim reads this PC's own Add or remove programs, and an installation there forbids a second one."""
+        import winreg
+        for name in ("CodexAutoResume", "CodexAutoResumeAdvanced"):
+            try:
+                winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                               r"Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + name).Close()
+            except FileNotFoundError:
+                continue
+            self.skipTest("this PC has an installation of its own")
+
     def out_of_temp(self, world: World, starts: list) -> list:
         temp = world.folder / "temp"
         return [str(Path(each).relative_to(temp)) for each in starts[1:] if Path(each).is_relative_to(temp)]
@@ -435,6 +446,7 @@ class Starts(unittest.TestCase):
             self.assertTrue(world.running(), said)
 
     def test_a_first_installation_starts_none_either(self):
+        self.alone()
         with self.pc() as world:
             code, log, starts = self.handed_over(world, self.archive(world), "install", "-Silent")
             said = "\n".join(log + starts)
@@ -462,6 +474,7 @@ class Starts(unittest.TestCase):
             self.assertEqual(world.running_as(), "rust", said)
 
     def test_a_first_installation_whose_core_windows_does_not_start_leaves_no_program(self):
+        self.alone()
         with self.pc() as world:
             code, log, starts = self.handed_over(world, self.archive(world, b"not a program"), "install", "-Silent")
             said = "\n".join(log + starts)
