@@ -2,7 +2,7 @@
 //! an installation of ours set aside under a name of its own. A real folder only,
 //! never what a link leads to, and each one that stays is named.
 use crate::event::{Answer, VerifiedHome};
-use crate::home::{Data, Home, marked, staged_accounts};
+use crate::home::{Data, Home, marked, staged_accounts, staged_approval};
 use crate::output::{Location, Message};
 use car_platform::deployment::{Folder, Kind};
 use std::path::{Path, PathBuf};
@@ -71,6 +71,16 @@ pub struct Left {
 pub fn everything(proof: &VerifiedHome<'_>, home: &Folder) -> Answer<Vec<Left>> {
     proof.check(home)?;
     let mut left = Vec::new();
+    let mut notes = Vec::new();
+    Home::visit(home, None, &mut |name| {
+        if staged_approval(name) {
+            notes.push(name.to_owned());
+        }
+        true
+    })?;
+    for note in notes {
+        let _ = home.retire(Path::new(&note));
+    }
     for name in collect(home)? {
         let link = match Home::inspect(home, &name)? {
             None => continue,

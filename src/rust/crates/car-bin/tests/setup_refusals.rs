@@ -150,6 +150,25 @@ fn standalone_setup_claims_before_the_first_launcher_write() {
 }
 
 #[test]
+fn setup_writes_its_own_file_and_not_through_a_second_name() {
+    let _one = held();
+    let place = guards("refusals");
+    let home = laid_out(&place, "linked");
+    let theirs = home.with_extension("theirs");
+    for name in ["runtime.json", "codex-auto-resume.ico"] {
+        let _ = std::fs::remove_file(&theirs);
+        std::fs::write(&theirs, "somebody's").unwrap();
+        let own = home.join(name);
+        let _ = std::fs::remove_file(&own);
+        std::fs::hard_link(&theirs, &own).unwrap();
+        let here = on(&Knobs::new(), &home, car_watcher::api::null);
+        let answer = asked(&here, &["setup", "--no-startup"]);
+        assert_eq!(std::fs::read(&theirs).unwrap(), b"somebody's", "{answer:?}");
+        assert!(name != "runtime.json" || own.is_file(), "{answer:?}");
+    }
+}
+
+#[test]
 fn a_switch_that_was_refused_is_not_said_to_be_made() {
     let _one = held();
     let place = guards("refusals");

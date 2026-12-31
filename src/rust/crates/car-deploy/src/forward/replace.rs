@@ -23,16 +23,33 @@ impl From<io::Error> for Stop {
 impl Run<'_> {
     // The journal gate ran on entry. Preserve any name selected by this
     // transaction and never sweep an only remaining copy.
+    /// Program trees a run of another place or another owner kept under a name that says no time. Beside a whole
+    /// installation nothing needs them.
+    fn sweep_kept(&self) {
+        let mut names = Vec::new();
+        let _ = self.home.visit(None, |name| {
+            if kept_tree(name) {
+                names.push(name.to_owned());
+            }
+            Ok(true)
+        });
+        for name in names {
+            let path = Path::new(&name);
+            if let Ok(proof @ Evidence::Folder(..)) = self.home.evidence(path) {
+                let _ = self.retire_tree(path, &proof);
+            }
+        }
+    }
+
     pub(super) fn sweep(&self, directories: bool) -> Result<()> {
         if directories && self.store.journal()?.is_some() {
             return Err(Fault::Damaged.into());
         }
-        if directories
-            && (self.intent().inventory.asides.is_empty()
-                || version(self.home).is_none()
-                || home::payload(self.home) != Ok(true))
-        {
-            return Ok(());
+        if directories {
+            if version(self.home).is_none() || home::payload(self.home) != Ok(true) {
+                return Ok(());
+            }
+            self.sweep_kept();
         }
         for aside in &self.intent().inventory.asides {
             let Some(item) = aside.stale(self.intent().stamp) else {
@@ -173,7 +190,7 @@ impl Run<'_> {
                 return Err(self.copy_error(out, &M::Payload(Location(name)).line().text));
             }
         }
-        if self.home.inspect(Path::new(r"app\src\codex_auto_resume"))? != Some(Kind::Directory) {
+        if self.home.inspect(Path::new(home::PACKAGE))? != Some(Kind::Directory) {
             return Err(self.copy_error(out, &M::MissingPackage.line().text));
         }
         if version(self.home).as_ref() != Some(&self.target.version)
@@ -367,7 +384,7 @@ pub(super) fn leftovers(home: &Folder) {
     }
 }
 
-/// Saved accounts whose removal was approved and begun by an earlier setup.
+/// Saved accounts whose removal was approved and begun by an earlier setup. The name alone approves nothing.
 pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
     let mut names = Vec::new();
     let _ = home.visit(None, |name| {
@@ -381,8 +398,21 @@ pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
         if !matches!(home.inspect(path), Ok(Some(Kind::Directory))) {
             continue;
         }
-        if retire_named(home, path).is_ok() {
-            say(out, M::AccountsDeleted);
+        let note = format!("{name}{}", home::APPROVED);
+        let approved = match home.record(Path::new(&note), 8 * 1024 * 1024) {
+            Ok(Some((bytes, _))) => String::from_utf8(bytes).ok(),
+            _ => None,
+        };
+        let done = approved.and_then(|id| match retire_approved(home, path, &id).ok()? {
+            false => Some(M::AccountsDeleted.line()),
+            true => {
+                let back = home.path().join(super::setup::set_back(home, path).ok()?);
+                Some(M::AccountsChanged(Location(&back.to_string_lossy())).line())
+            }
+        });
+        if let Some(line) = done {
+            lines(out, [line]);
+            let _ = home.retire(Path::new(&note));
         } else {
             let left = home.path().join(path);
             say(out, M::AccountsLeft(Location(&left.to_string_lossy())));

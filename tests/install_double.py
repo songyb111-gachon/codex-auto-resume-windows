@@ -38,7 +38,8 @@ the tag (CAR_DOUBLE_REFERENCE, tests/released.py's package). Nothing real is tou
 * the registry is a JSON file (CAR_DOUBLE_REGISTRY): {"run", "protocol", "entries": {name: {InstallLocation,
   UninstallString}}} - never HKCU;
 * the mutex and the stop event carry CAR_DOUBLE_NAMES, a test-only prefix, in place of the product's
-  `Local\\codex-auto-resume-` (the digest after it is the naming rule's own); a watcher ends by itself after CAR_DOUBLE_LIFETIME seconds (600);
+  `Local\\codex-auto-resume-` (the digest after it is the naming rule's own); a watcher ends by itself after
+  CAR_DOUBLE_LIFETIME seconds (600), and within a moment of the end of the process CAR_DOUBLE_OWNER names, the test that was cut off;
 * every child is started with CREATE_NO_WINDOW and no inherited handle.
 
 CAR_DOUBLE_FAIL lists `role:command` pairs that end with 1 (a setup that does not complete). CAR_DOUBLE_RUN_NO_HOME=1
@@ -237,6 +238,12 @@ def wait_ended(pid: int, seconds: float) -> bool:
         _kernel.CloseHandle(handle)
 
 
+def alone() -> bool:
+    """Whether the test this double works for has ended without stopping it."""
+    owner = os.environ.get("CAR_DOUBLE_OWNER", "")
+    return owner.isdigit() and wait_ended(int(owner), 0)
+
+
 def signal_stop(event_name: str) -> bool:
     handle = _kernel.OpenEventW(EVENT_MODIFY_STATE, False, event_name)
     if not handle:
@@ -403,6 +410,9 @@ def watch(words: list) -> int:
             break
         if started_as is not None and own_image(image) != started_as:
             outcome = "moved aside"
+            break
+        if alone():
+            outcome = "left alone"
             break
     _kernel.ReleaseMutex(mutex)
     _kernel.CloseHandle(mutex)

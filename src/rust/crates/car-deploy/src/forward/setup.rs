@@ -366,7 +366,11 @@ impl Run<'_> {
                     kept(out, &stays);
                     return Ok(());
                 }
-                Err(_) => {}
+                // The record ends with this setup. What was approved has to outlive it.
+                Err(_) => {
+                    let note = format!("{name}{}", home::APPROVED);
+                    let _ = self.home.publish(Path::new(&note), id.as_bytes(), true);
+                }
             }
         }
         let path = self.home.path().join(path);

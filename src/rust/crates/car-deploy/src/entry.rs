@@ -5,7 +5,7 @@
 //! calls from the same thread, is let in as today's script is, and holds it still when this returns.
 use crate::cores::{Cores, Here, PROGRESS, Places, Refusals};
 use crate::event::{Answer, Event, Output, Unreadable};
-use crate::forward::{Input, Recovery, Resolution, Services, Stop};
+use crate::forward::{Input, Recovery, Services, Stop};
 use crate::home;
 use crate::outcome::{Failure, Outcome};
 use crate::output::{Line, Message as M, Stream};
@@ -127,8 +127,6 @@ impl Expected {
 /// Every line of the run, the refusals of a question that has no output of its own before the line that follows it.
 struct Relay<'a> {
     refusals: &'a Refusals,
-    /// Whether any line has asked for another run yet.
-    again: bool,
     said: &'a mut dyn FnMut(&Line),
 }
 impl Relay<'_> {
@@ -136,9 +134,6 @@ impl Relay<'_> {
         for owed in self.refusals.take() {
             (self.said)(&owed);
         }
-        self.again |= [M::RetryInstaller, M::RetrySetup, M::RepairAgain]
-            .into_iter()
-            .any(|m| m.line().text == line.text);
         (self.said)(line);
     }
     fn say(&mut self, lines: impl IntoIterator<Item = Line>) {
@@ -231,7 +226,6 @@ pub fn install(
     let refusals = Refusals::default();
     let mut out = Relay {
         refusals: &refusals,
-        again: false,
         said,
     };
     let locked = match installer.enter(|_| Ok(())) {
@@ -421,6 +415,9 @@ impl Run<'_> {
                 stamp,
                 written: &written,
                 reopen: reopen.take(),
+                // A cut found from before is put back and installed over; a failure of this run's own ends it.
+                goes_on: !settling,
+                followed: None,
             };
             let mut services = Services {
                 environment: &environment,
@@ -434,13 +431,7 @@ impl Run<'_> {
                 out: &mut *out,
             };
             match locked.resume(input, &mut services) {
-                Ok(done) => {
-                    // What an earlier run left is settled, and that is all this run did.
-                    if !settling && matches!(done, Resolution::Restored(_)) && !out.again {
-                        out.say([M::RetryInstaller.line()]);
-                    }
-                    return done.code();
-                }
+                Ok(done) => return done.code(),
                 Err(mut stopped) => {
                     // The next run needs no reason. Whoever reads the log does.
                     out.say(stopped.fault.map(|fault| Line {

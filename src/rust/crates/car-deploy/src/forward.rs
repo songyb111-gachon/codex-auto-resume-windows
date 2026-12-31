@@ -49,6 +49,17 @@ pub struct Input<'a> {
     pub written: &'a str,
     /// What an earlier call in this process still owes (Stop::reopen).
     pub reopen: Option<windows::Reopen>,
+    /// What an earlier run left is only put back, and the installation that was asked for follows. Without it the
+    /// version put back is set up again and that is the end: this very run had failed.
+    pub goes_on: bool,
+    pub(crate) followed: Option<Followed>,
+}
+
+/// What the recovery has already said and asked for the installation that follows it.
+#[derive(Default)]
+pub(crate) struct Followed {
+    /// The core that owns this home, as it answered.
+    core: Option<String>,
 }
 
 pub enum ClaimReply {
@@ -181,6 +192,7 @@ struct Run<'a> {
     originals: replace::Originals,
     uninstaller: Option<&'a [u8]>,
     reopen: Option<windows::Reopen>,
+    goes_on: bool,
 }
 
 impl Run<'_> {
@@ -254,7 +266,20 @@ fn retained(home: &Folder, out: &mut dyn Output) {
     }
 }
 
+/// `app`, `runtime` or an earlier copy of either, kept by `Folder::preserve`.
+fn kept_tree(name: &str) -> bool {
+    name.rsplit_once(".retained-").is_some_and(|(base, token)| {
+        token.len() == 32
+            && token.bytes().all(|b| b.is_ascii_hexdigit())
+            && (matches!(base, "app" | "runtime")
+                || records::backup::Aside::parse(base).is_some_and(|a| a.tree()))
+    })
+}
+
 fn retained_name(dir: &str, name: &str) -> bool {
+    if kept_tree(name) {
+        return false; // The next sweep takes it.
+    }
     let token = |text: &str| text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit());
     let slot = |text: &str| token(text) || matches!(text.as_bytes(), [b'0'..=b'7']);
     if dir == "config"

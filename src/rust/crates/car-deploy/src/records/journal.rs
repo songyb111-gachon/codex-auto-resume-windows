@@ -36,6 +36,11 @@ impl Stamp {
     pub fn digits(&self) -> &str {
         std::str::from_utf8(&self.0).expect("decimal stamp")
     }
+    /// This one and the hundred numbers below it: a name that is taken has a neighbour that is not.
+    pub(crate) fn neighbours(self) -> impl Iterator<Item = Self> {
+        let number: u64 = self.digits().parse().unwrap_or_default();
+        (0..100).filter_map(move |n| Self::parse(&format!("{:014}", number.checked_sub(n)?)).ok())
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -541,3 +541,77 @@ fn saved_accounts_that_could_not_be_deleted_are_deleted_by_the_next_setup() {
     assert_eq!(staged(&s), None);
     assert_eq!(fs::read(s.path(r"home\accounts\later")).unwrap(), b"mine");
 }
+
+/// The name alone says nothing about who put it there or what was approved.
+#[test]
+fn a_folder_named_like_staged_accounts_is_not_deleted_for_its_name() {
+    let s = seed(false);
+    let folder = r"home\.accounts-0123456789abcdef0123456789abcdef";
+    s.put(&format!(r"{folder}\mine"), b"mine");
+    let left = s.path(folder);
+    for (switches, ends) in [(&[][..], false), (ARGS, true)] {
+        let mut case = Case {
+            running: 1,
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, switches, false);
+        assert_eq!(answer.is_ok(), ends, "{answer:?} {:?}", case.lines);
+        assert_eq!(
+            said(&case, M::AccountsLeft(Location(left.to_str().unwrap()))),
+            1,
+            "{:?}",
+            case.lines
+        );
+        assert_eq!(fs::read(left.join("mine")).unwrap(), b"mine");
+    }
+}
+
+/// The accounts were to go with one change of edition, not with whatever came after it.
+#[test]
+fn accounts_stay_where_another_version_took_the_place_of_the_accepted_one() {
+    let s = interrupt(false, "swept");
+    s.put(&format!(r"home\{MANIFEST}"), br#"{"version":"1.1.5"}"#);
+    let mut case = again();
+    case.problem = "later";
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert_eq!(said(&case, M::AccountsDeleted), 0, "{:?}", case.lines);
+    assert!(s.path(r"home\accounts\scratch").exists());
+    assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+}
+
+#[test]
+fn a_package_lost_after_setup_is_installed_again() {
+    let s = interrupt(false, "deleted");
+    let package = mapped(&s, "home", crate::home::PACKAGE);
+    fs::remove_dir_all(&package).unwrap();
+    let mut case = again();
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert!(package.join("__init__.py").exists());
+    consistent(&s, false, false);
+}
+
+/// The installer before this one copies the settings first and writes its journal after. A cut in that copy leaves the
+/// originals where they are, and a part of them beside.
+#[test]
+fn half_a_copy_of_the_settings_does_not_take_their_place() {
+    let s = seed(false);
+    fs::remove_file(mapped(&s, "home", REQUIRED[0])).unwrap();
+    let database = settings_db(&s);
+    let settings = database.parent().unwrap();
+    let name = database.file_name().unwrap().to_str().unwrap();
+    let copy = records::backup::SETTINGS_BACKUP;
+    fs::write(settings.join("second"), b"two").unwrap();
+    s.put(&format!(r"home\{copy}\{name}"), b"half");
+    let mut case = again();
+    let _ = case.run_install(&s, ARGS, false);
+    assert_eq!(fs::read(settings.join("second")).unwrap(), b"two");
+    assert_eq!(fs::read(&database).unwrap(), b"history");
+    let copy = fs::read_dir(s.path(r"home\config"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.to_string_lossy().contains(".migrating.retained-"))
+        .unwrap();
+    assert_eq!(fs::read(copy.join(name)).unwrap(), b"half");
+}

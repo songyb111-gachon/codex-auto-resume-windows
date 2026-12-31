@@ -108,12 +108,140 @@ fn recover_boundaries() {
     recovered(&interrupt(true, "copied"), true);
 }
 
+/// What no installation needs any more, whoever left it.
+pub(super) fn leftovers(s: &Scratch) -> Vec<String> {
+    let mut found = Vec::new();
+    for folder in ["home", r"home\config", r"home\uninstall"] {
+        for entry in fs::read_dir(s.path(folder)).into_iter().flatten() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            if [
+                ".old-",
+                ".retained",
+                ".migrating",
+                ".writing",
+                ".restoring",
+                ".accounts-",
+            ]
+            .iter()
+            .any(|word| name.contains(word))
+            {
+                found.push(name);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The person who asks for an update again is not told to ask a third time.
+fn goes_on(s: &Scratch, fresh: bool, what: &str) -> Case {
+    let mut case = Case {
+        recover: true,
+        goes_on: true,
+        running: 1,
+        problem: "later",
+        ..Default::default()
+    };
+    let answer = case.run_install(s, flags(fresh), false);
+    assert!(answer.is_ok(), "{what} {answer:?} {:?}", case.lines);
+    consistent(s, fresh, false);
+    let said = |m: M<'_>| {
+        let text = m.line().text;
+        case.lines.iter().filter(|line| **line == text).count()
+    };
+    assert_eq!(said(M::Title), 1, "{what} {:?}", case.lines);
+    for not in [
+        M::Restored,
+        M::RetryInstaller,
+        M::RegisteredAgain,
+        M::FilesRestored,
+    ] {
+        assert_eq!(said(not), 0, "{what} {:?}", case.lines);
+    }
+    case
+}
+
+#[test]
+fn one_run_puts_back_what_a_cut_left_and_installs() {
+    for event in ["stop", "moved", "copied", "replaced", "exit", "deleted"] {
+        let s = interrupt(false, event);
+        let case = goes_on(&s, false, event);
+        let back = M::Restoring(crate::output::Name("app")).line().text;
+        assert_eq!(
+            case.lines.contains(&back),
+            !matches!(event, "stop" | "deleted"),
+            "{event} {:?}",
+            case.lines
+        );
+        assert_eq!(leftovers(&s), [""; 0], "{event}");
+    }
+    goes_on(&interrupt(true, "copied"), true, "first");
+}
+
+/// The process is gone at that point: nothing of it runs any more, only what the next run does counts.
+#[test]
+fn a_second_run_leaves_no_copy_behind_wherever_the_first_was_cut() {
+    for fresh in [false, true] {
+        let mut seen = std::collections::BTreeSet::new();
+        for event in trace(fresh) {
+            let step = event.split(':').next().unwrap().to_owned();
+            // One file, one record in the making stands for all; the kill at each is another test's.
+            let one = matches!(
+                step.as_str(),
+                "file" | "copy" | "directory" | "created" | "flushed"
+            );
+            if !seen.insert(if one { step } else { event.clone() }) {
+                continue;
+            }
+            let s = seed(fresh);
+            let at = event.clone();
+            let guard = crate::points::observe(move |action, name| {
+                if format!("{action}:{name}") == at {
+                    std::panic::resume_unwind(Box::new(()));
+                }
+                Ok(())
+            });
+            let cut = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _ = scenario(fresh).run_install(&s, flags(fresh), false);
+            }));
+            assert!(cut.is_err(), "{event}");
+            drop(guard);
+            goes_on(&s, fresh, &event);
+            assert_eq!(leftovers(&s), [""; 0], "{event}");
+        }
+    }
+}
+
+/// A program of the half-made version may still run in its tree. What stays has the name every sweep takes.
+#[test]
+fn a_tree_that_is_held_stays_under_a_name_the_next_sweep_takes() {
+    let s = interrupt(false, "copied");
+    let held = Rc::new(RefCell::new(None));
+    let (keep, home) = (Rc::clone(&held), s.path("home"));
+    let guard = crate::points::observe(move |action, name| {
+        if action == "reversed" && name.contains("app.old-") {
+            let file = fs::OpenOptions::new()
+                .read(true)
+                .share_mode(3)
+                .open(home.join(name).join("extra"));
+            *keep.borrow_mut() = Some(file.unwrap());
+        }
+        Ok(())
+    });
+    goes_on(&s, false, "held");
+    drop(guard);
+    assert_eq!(leftovers(&s), ["app.old-20260101121314.sweep"]);
+    assert!(held.borrow_mut().take().is_some());
+    goes_on(&s, false, "again");
+    assert_eq!(leftovers(&s), [""; 0]);
+}
+
 /// After a cut the older version's own installer may be used, and finish: it knows nothing of this one's record.
 /// What that record planned is over. It neither stops the next installation nor decides anything in it.
 #[test]
 fn another_installation_after_a_cut_ends_what_the_record_says() {
     for event in [
-        "stop", "moved", "copied", "replaced", "exit", "staged", "shortcut",
+        "stop", "moved", "copied", "replaced", "exit", "swept", "staged", "shortcut",
     ] {
         let s = interrupt(false, event);
         for entry in fs::read_dir(s.path("home")).unwrap() {
@@ -208,8 +336,8 @@ fn a_second_cut_during_recovery() {
     let events = trace(false);
     for (first, second) in [
         ("exit:setup", "undo checkpoint:Reversing"),
-        ("exit:setup", "reversed:app.old-20260101121314-new"),
-        ("exit:setup", "reversed:runtime.old-20260101121314-new"),
+        ("exit:setup", "reversed:app.old-20260101121314.sweep"),
+        ("exit:setup", "reversed:runtime.old-20260101121314.sweep"),
         ("exit:setup", "reversed:app"),
         ("exit:setup", "reversed:runtime"),
         ("exit:setup", "root restored:CodexAutoResumeSettings.exe"),

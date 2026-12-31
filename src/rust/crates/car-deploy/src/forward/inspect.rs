@@ -132,6 +132,10 @@ pub(super) fn links(home: &Folder) -> Answer<Vec<std::path::PathBuf>> {
     Ok(found)
 }
 
+pub(super) fn title(out: &mut dyn Output) {
+    lines(out, [M::Blank, M::Title, M::Blank].map(M::line));
+}
+
 /// The Python layout, whose interpreter is gone from every later one.
 pub(super) fn legacy(home: &Folder) -> Answer<bool> {
     Ok(!file(home, CORE)? && file(home, r"app\src\codex_auto_resume\__init__.py")?)
@@ -172,10 +176,14 @@ impl Locked<'_> {
             written,
             uninstaller,
             reopen,
+            goes_on: _,
+            followed,
         } = input;
         let mut flags =
             Request::switches(&origin, switches).map_err(|e| end(io.out, Outcome::Refused(e)))?;
-        lines(io.out, [M::Blank, M::Title, M::Blank].map(M::line));
+        if followed.is_none() {
+            title(io.out);
+        }
         let root = home::canonical(home.path())?;
         let archive = home::canonical(payload.path())?;
         if home::inside(&root, &archive)
@@ -275,7 +283,8 @@ impl Locked<'_> {
         let proof = if let Some(token) = consumed {
             self.verify(home, Authority::Answer(token))
         } else {
-            match io.worker.claim(home)? {
+            let core = followed.and_then(|f| f.core).map(ClaimReply::Owned);
+            match core.map_or_else(|| io.worker.claim(home), Ok)? {
                 ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path)),
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
                 ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
@@ -430,6 +439,7 @@ impl Locked<'_> {
             written,
             uninstaller,
             reopen,
+            goes_on: false,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));
