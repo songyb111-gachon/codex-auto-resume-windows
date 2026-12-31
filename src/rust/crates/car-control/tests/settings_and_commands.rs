@@ -10,6 +10,8 @@ mod cancelled;
 mod clocks;
 #[path = "settings_and_commands/held_project.rs"]
 mod held_project;
+#[path = "settings_and_commands/home_look.rs"]
+mod home_look;
 #[path = "settings_and_commands/once_words.rs"]
 mod once_words;
 #[path = "settings_and_commands/replies.rs"]
