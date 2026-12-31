@@ -291,7 +291,7 @@ const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
 /// Whether Windows takes this run for a part of an app installed as a package - a parent of it is one - and so keeps
 /// what it registers inside that app. The bootstrap has tried to get out by now, so what is left is to say it, once.
 /// The mark goes no further than this run.
-fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> {
+pub fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> {
     use car_platform::kernel::{HostState, host_app};
     let mark = |name: &OsString| name.eq_ignore_ascii_case(OUTSIDE);
     let marked = environment

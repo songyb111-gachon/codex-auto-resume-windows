@@ -102,7 +102,7 @@ plain_word = audit.plain_word
 
 # ------------------------------------------------------------------------------------- what the core declares
 # The standard workspace targets in the archive and the separately published setup carrier.
-SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy", "car-window", "car-tray", "car-installer")
+SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy", "car-window", "car-tray", "car-installer", "car-setup")
 STANDARD_WORKSPACE = "src/rust"
 _RAW = re.compile(r'[bc]?r(#*)"')
 _CHAR = re.compile(r"b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]{1,8}\}|.)|[^'\\\n])'")

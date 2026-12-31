@@ -25,6 +25,7 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -406,13 +407,49 @@ class Starts(unittest.TestCase):
     def handed_over(self, world: World, archive: Path, *words: str) -> tuple:
         """(code, the setup log's lines, every program that was started, the setup program first)."""
         setup = archive / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe"
-        code, starts = process_starts.recorded(
-            [str(setup), "-Handover", *words], 900, cwd=str(world.folder), stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=proofs.NO_WINDOW,
-            env=world.env(CAR_PROOF_LOCK=world.lock, CAR_PROOF_ANSWERS="1", CODEX_AUTO_RESUME_OUTSIDE="1"))
+        code, _, starts = self.started(world, setup, "-Handover", *words)
         log = (world.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8-sig").splitlines()
-        self.assertEqual(Path(starts[0]), setup)
         return code, log, starts
+
+    def started(self, world: World, program: Path, *words: str) -> tuple:
+        """(code, what it said, every program that was started, itself first)."""
+        output = world.folder / "said.txt"
+        # A file, not a pipe: the watcher it leaves running keeps nobody waiting for its end.
+        with open(output, "wb") as said:
+            code, starts = process_starts.recorded(
+                [str(program), *words], 900, cwd=str(world.folder), stdin=subprocess.DEVNULL, stdout=said,
+                stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW,
+                env=world.env(CAR_PROOF_LOCK=world.lock, CAR_PROOF_ANSWERS="1", CODEX_AUTO_RESUME_OUTSIDE="1"))
+        self.assertEqual(Path(starts[0]), program)
+        return code, output.read_text(encoding="utf-8-sig", errors="replace").splitlines(), starts
+
+    def one_file(self, world: World) -> Path:
+        """This version's one-file Setup around its archive, where a download stands."""
+        import setup_native
+        stage = world.stage("new")
+        archive = world.folder / "CodexAutoResume-new.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as bundle:
+            for path in sorted(stage.rglob("*")):
+                if path.is_file():
+                    bundle.write(path, path.relative_to(stage).as_posix())
+        return setup_native.build(archive, world.folder / "Downloads", "standard", NEW)
+
+    @unittest.skipUnless(shutil.which("cargo"), "the Rust toolchain is not available")
+    def test_the_one_file_setup_updates_in_its_own_process(self):
+        """The archive stays as it was: its Install.cmd is there for a person, and nobody starts it here."""
+        with self.pc() as world:
+            self.assertEqual(world.step("old", "-Silent", {})["code"], ["0"])
+            setup = self.one_file(world)
+            code, lines, starts = self.started(world, setup, "-Silent")
+            said = "\n".join(lines + starts)
+            self.assertEqual(code, 0, said)
+            self.quiet(world, starts, said)
+            self.assertNotIn(str(setup), starts[1:], said)
+            self.assertIn("unpacking CodexAutoResume-new.zip into", lines[0])
+            self.assertEqual(lines[-2:], ["Installed and running.", ""], said)
+            self.assertEqual([each.name for each in (world.folder / "temp").glob("CodexAutoResume-Setup-*")], [], said)
+            self.assertTrue((world.home / "app" / "new-only.txt").is_file(), said)
+            self.assertTrue(world.running(), said)
 
     def alone(self) -> None:
         """A home's claim reads this PC's own Add or remove programs, and an installation there forbids a second one."""

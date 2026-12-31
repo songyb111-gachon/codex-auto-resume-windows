@@ -68,7 +68,7 @@ fn answered(asked: &Asked<'_>) -> Reply {
 }
 
 /// `word` asked of the archive at `root`, with this process's own variables, by its setup program: its code and lines.
-pub(crate) fn ask(asks: Asks, root: &Path, word: &str) -> Option<(i32, String)> {
+pub fn ask(asks: Asks, root: &Path, word: &str) -> Option<(i32, String)> {
     let environment: Vec<_> = std::env::vars_os().collect();
     let reply = asks(&Asked {
         app: &root.join("payload").join("app"),

@@ -19,7 +19,7 @@ class CaptureTests(unittest.TestCase):
         self.assertIn("Bitmap::new(d, width, height, room.scale, Ground::Opaque)", job)
         self.assertIn("picture(&d, &skin, &t, clock, &mut view)?", job)
         self.assertNotRegex(job, r"CreateWindow|HWND|window::open|desktop::|activate\(")
-        live = (INSTALLER / "src/bin/car-setup-carrier.rs").read_text(encoding="utf-8")
+        live = (INSTALLER.parent / "car-setup/src/bin/car-setup-carrier.rs").read_text(encoding="utf-8")
         self.assertIn("car_installer::live::setup", live)
         self.assertNotIn("CODEX_AR_STILL_READY", live)
         self.assertNotIn("render_job::run", live)

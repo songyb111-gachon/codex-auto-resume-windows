@@ -1,9 +1,10 @@
-//! Ask only the unpacked release's core, in this process, then start the one
-//! batch file. Its two streams are drained concurrently.
+//! Ask what the unpacked release's core would answer, then install in this process. Where only the archive's script can,
+//! start its one batch file and drain its two streams concurrently.
 pub(crate) mod shortcut;
 use crate::{
     SCRIPT_MS, STILL_RUNNING,
     carrier::{NOT_STARTED, Output, home},
+    own::{self, Given, Own, Work},
     progress::VARIABLE,
 };
 use car_platform::{
@@ -92,10 +93,9 @@ fn deadline(
     None
 }
 
-fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
+fn run(spawn: &Spawn, wait: Wait, got: impl FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
     let mut child = SystemStarter.launch(spawn)?;
     let (send, receive) = mpsc::sync_channel(16);
-    let started = Instant::now();
     let readers = |child: &mut Child| -> io::Result<()> {
         if let Some(pipe) = child.stdout.take() {
             pump(pipe, false, send.clone())?
@@ -109,6 +109,45 @@ fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i3
         // A live installer must not lose its working directory.
         return Ok(STILL_RUNNING);
     }
+    listen(&receive, wait, got, || {
+        Ok(child.try_wait()?.map(|s| s.code().unwrap_or(1)))
+    })
+}
+
+/// The installation in this process, on a thread of its own, with the same waits. Where they end before it does, it goes
+/// on and this process stays for it ([`own::wait`]).
+fn here(work: Work, wait: Wait, got: &mut dyn FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
+    let (send, receive) = mpsc::sync_channel(16);
+    let thread = car_machine::stack::try_spawn_deep("setup installation", move || {
+        work(&mut |err, bytes| {
+            let _ = send.send((err, bytes.to_vec()));
+        })
+    })
+    .map_err(SpawnError::Os)?;
+    let mut thread = Some(thread);
+    let result = listen(&receive, wait, got, || {
+        Ok(match thread.take() {
+            Some(t) if t.is_finished() => Some(t.join().unwrap_or(1)),
+            t => {
+                thread = t;
+                None
+            }
+        })
+    });
+    if let Some(thread) = thread {
+        own::leave(thread)
+    }
+    result
+}
+
+/// What is said, until the code is there and both streams have ended, or `wait` gives up.
+fn listen(
+    receive: &mpsc::Receiver<(bool, Vec<u8>)>,
+    wait: Wait,
+    mut got: impl FnMut(bool, &[u8]),
+    mut code: impl FnMut() -> io::Result<Option<i32>>,
+) -> Result<i32, SpawnError> {
+    let started = Instant::now();
     let mut closed = None;
     let mut ended = None;
     let mut eof = false;
@@ -122,9 +161,9 @@ fn run(spawn: &Spawn, wait: Wait, mut got: impl FnMut(bool, &[u8])) -> Result<i3
                 return Ok(code);
             }
         } else {
-            match child.try_wait() {
-                Ok(Some(s)) => {
-                    ended = Some((s.code().unwrap_or(1), now));
+            match code() {
+                Ok(Some(code)) => {
+                    ended = Some((code, now));
                     continue;
                 }
                 Err(_) => return Ok(STILL_RUNNING),
@@ -156,13 +195,14 @@ type Ask<'a> = dyn FnMut(&Path, &Path, Environment) -> Answers + 'a;
 
 // The archive's setup program is this build's too, and could be asked. Starting it for that is one more unknown program
 // out of the temporary folder, which security programs stop, so the same questions are asked here.
-fn ask(folder: &Path, installed: &Path, env: Environment) -> Answers {
+fn ask(folder: &Path, installed: &Path, env: Environment, own: Option<Own>) -> Answers {
+    let here = own.map(|own| move |word: &str| (own.answers)(folder, word));
     let question = Question {
         root: folder,
         home: Some(installed),
         update: false,
         env: Some(env),
-        here: None,
+        here: here.as_ref().map(|here| here as _),
     };
     question.ask(&setup::closing)
 }
@@ -247,9 +287,31 @@ fn pass(
     code
 }
 
-pub(crate) fn install(folder: &Path, args: &[String], out: &mut Output<'_>) -> i32 {
+pub(crate) fn install(
+    folder: &Path,
+    args: &[String],
+    own: Option<Own>,
+    out: &mut Output<'_>,
+) -> i32 {
     setup::outlive_ctrl_c();
-    install_with(folder, args, out, &home(), &mut ask, &mut launch)
+    install_with(
+        folder,
+        args,
+        out,
+        &home(),
+        &mut |folder, installed, env| ask(folder, installed, env, own),
+        &mut |plan, wait, sink| {
+            let given = Given {
+                folder,
+                switches: args,
+                environment: plan.env().unwrap_or_default(),
+            };
+            match own.and_then(|own| (own.install)(&given)) {
+                Some(work) => here(work, wait, sink),
+                None => launch(plan, wait, sink),
+            }
+        },
+    )
 }
 
 // The answer belongs to this setup until a live installer takes it.
