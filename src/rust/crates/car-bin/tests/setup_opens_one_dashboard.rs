@@ -6,7 +6,7 @@
 //! process of that very program - with no window yet - is left to show itself, and only otherwise is one started.
 //!
 //! The runs here are the built setup program in a scratch archive whose install.ps1 is a stand-in around the REAL
-//! Open-ClosedDashboard, read from src/setup/rust/install.ps1, with a reopen record in a scratch home; the Dashboard
+//! Open-ClosedDashboard, read from tests/data/last_script_installer.ps1, with a reopen record in a scratch home; the Dashboard
 //! there is a windowless stand-in of this test (compiled by Windows' own C# compiler) that writes what it was started
 //! with and waits. Every start of ours by the setup program and every open request to a window is refused by the launch
 //! guard (CAR_NO_REAL_LAUNCH, a file here) and recorded; the stand-ins this test started are ended by their process ids.
@@ -149,11 +149,12 @@ fn stand_in_dashboard(home: &Path) -> PathBuf {
     program
 }
 
-/// The real install.ps1's Open-ClosedDashboard, as the update runs it at its end.
+/// Open-ClosedDashboard of the last install.ps1 that installed by itself: what opens the window again at an update's end
+/// here, in place of the installation.
 fn open_closed_dashboard() -> String {
     let text = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../../src/setup/rust/install.ps1"
+        "/../../../../tests/data/last_script_installer.ps1"
     ));
     let start = text
         .find("function Open-ClosedDashboard {")

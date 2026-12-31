@@ -69,7 +69,7 @@ class Round(unittest.TestCase):
             self.home = self.pc.home
             self.old = pub.Stage(self.pc, archive, edition, version)
             current = pub.release.version()
-            self.new = pub.Stage(self.pc, dist / pub.release.archive_name(edition, current), edition, current, True)
+            self.new = pub.Stage(self.pc, dist / pub.release.archive_name(edition, current), edition, current)
             try:
                 self.trip()
                 self.interruptions()
@@ -79,11 +79,13 @@ class Round(unittest.TestCase):
 
     def install(self, stage, message=None, cut="", may_refuse=False):
         before = self.pc.snapshot()
-        done = self.pc.install(stage.path, "-Silent", CAR_CUT=cut, **pub.GUARDS)
+        if cut:
+            self.pc.cut(stage.path, cut, "-Silent", **pub.GUARDS)
+        else:
+            done = self.pc.install(stage.path, "-Silent", **pub.GUARDS)
         if before:
             self.assertEqual(before, self.pc.snapshot(), f"{stage.version} {cut} changed the person's files")
         if cut:
-            self.assertEqual(done.returncode, pub.CUT_EXIT, cut + done.stdout + done.stderr)
             return
         if may_refuse and done.returncode:
             self.assertIn(done.returncode, (1, 14), done.stdout + done.stderr)

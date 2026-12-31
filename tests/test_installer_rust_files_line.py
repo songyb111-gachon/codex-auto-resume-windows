@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts" / "build") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts" / "build"))
 
-from setup_native import milestones  # noqa: E402
+from setup_native import installs, milestones, source  # noqa: E402
 
 RUST_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
 MOTION = ROOT / "scripts" / "build" / "motion"
@@ -33,7 +33,8 @@ LINE = "The program files are in place"
 OLD = "[ok] Bundled Python"
 SCENES = ("install-scenes.json", "update-preview-scenes.json")
 PYTHON = re.compile(r"python|interpreter", re.I)
-# What a person reads from the Rust installer, by its own printers: Step, Ok, Warn, Fail and Write-Host with a literal.
+# What a person reads from the script around the installation, by its own printers: Step, Ok, Warn, Fail and Write-Host
+# with a literal. The installation's own sentences are car-deploy's (setup_native.installs).
 PRINTED = re.compile(r"(?:^|[{;])\s*(?:Step|Ok|Warn|Fail|Write-Host)\s+\(?'((?:[^']|'')*)'", re.M)
 # The printed lines that name Python and are true of the Rust build: each is about a
 # Python version that was installed here before - a migration from it put back where the new setup did not complete -
@@ -62,18 +63,22 @@ def advance(table: str, line: str, at: float, step: str) -> tuple:
 
 
 def printed() -> list:
-    return [text.replace("''", "'") for text in PRINTED.findall(RUST_PS1)]
+    said = [re.sub(r"^ *(?:\[(?:ok|!|x)\] +)?", "", line) for line in installs()]
+    return [text.replace("''", "'") for text in PRINTED.findall(RUST_PS1)] + said
 
 
 class RustInstallerLineTests(unittest.TestCase):
     def test_the_line_after_the_copy_is_the_program_files_and_names_no_python(self):
-        copy = RUST_PS1.index("Step 'Copying the program files into place'")
-        plugin = RUST_PS1.index("Step 'Registering the Codex plugin'", copy)
-        between = [text for text in PRINTED.findall(RUST_PS1[copy:plugin])]
-        self.assertIn(LINE, between)
-        self.assertIn("Ok '%s'" % LINE, RUST_PS1[copy:plugin])
-        self.assertEqual([text for text in between if PYTHON.search(text)], [])
-        self.assertNotIn("Bundled Python", RUST_PS1.replace("[ok] Bundled Python", ""))
+        self.assertIn("  [ok] " + LINE, installs())
+        work = source("forward/install", "deploy")
+        copy, placed = work.index("say(out, M::CopyFiles);"), work.index("say(out, M::InPlace);")
+        self.assertLess(copy, placed)
+        self.assertEqual(re.findall(r"say\(out, M::(\w+)\);", work[copy:placed + 30])[-1], "InPlace")
+        table = source("output", "deploy")
+        self.assertIn('    InPlace => "  [ok] %s",' % LINE, table)
+        self.assertIn('    CopyFiles => "  Copying the program files into place",', table)
+        self.assertEqual([line for line in installs() if "Bundled Python" in line], [])
+        self.assertNotIn("Bundled Python", RUST_PS1)
 
     def test_every_line_it_prints_that_names_python_is_about_a_python_version_that_was_installed(self):
         named = sorted(text for text in printed() if PYTHON.search(text))
@@ -87,9 +92,10 @@ class RustInstallerLineTests(unittest.TestCase):
         printed that part of the Python version "is removed by the next update or repair", but what holds it is the
         waiting earlier Dashboard, and the new Dashboard's sweep (car-watcher setaside.rs) or the watcher's next start
         removes it within minutes of that window closing - the line says so, and promises no later update."""
-        body = re.search(r"^function Complete-Migration \{.*?^\}\r?$", RUST_PS1, re.M | re.S).group(0)
-        self.assertNotIn("next update or repair", body)
-        self.assertIn("removed after that program has closed", body)
+        held = [line for line in installs() if line.strip().startswith("Part of the Python version is still open")]
+        self.assertEqual(len(held), 1)
+        self.assertNotIn("next update or repair", held[0])
+        self.assertIn("removed after that program has closed", held[0])
 
 
 class MilestoneTests(unittest.TestCase):
@@ -142,7 +148,7 @@ class MotionScriptTests(unittest.TestCase):
                 self.assertEqual(lines[at + 1], "Registering the Codex plugin")
 
     def test_the_files_count_is_the_rust_payloads_own(self):
-        """The copy counts every file of the payload's app\\ and runtime\\ (install.ps1, Get-PayloadTree): the standard
+        """The copy counts every file of the payload's app\\ and runtime\\ (car-deploy, forward/replace.rs): the standard
         archive's as scripts/build/rust_release.py stages them - its app tree (collect_app), the programs it puts in app\\bin
         and app\\mcp and car-legacy's two in runtime\\."""
         import rust_release

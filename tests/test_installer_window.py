@@ -16,13 +16,14 @@ import unittest
 import current_words
 
 from codex_auto_resume import l10n
-from setup_native import CRATES, ROOT, milestones, source
+from setup_native import CRATES, ROOT, installs, milestones, source
 import test_setup as setup
 
 INSTALL_PS1 = (ROOT / "src" / "setup" / "python" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
-# The Rust installer (v0.6.27 on), which the window reads as it reads an earlier version's own.
-RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8")
+# The installer of the archive: the script, which removes, and the setup program, which installs. The window reads both as
+# it reads an earlier version's own.
+RUST_INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encoding="utf-8") + "\n".join(installs())
 
 
 class ScriptTests(unittest.TestCase):

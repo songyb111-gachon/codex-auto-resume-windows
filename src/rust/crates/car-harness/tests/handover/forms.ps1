@@ -12,7 +12,7 @@ function Step {}
 function Ok {}
 function Fail { throw $args[0] }
 function Warn { throw $args[0] }
-$source = if ($Mode -in 'installer','purge','bad-installer','putback','previous-core') { 'src/setup/rust/install.ps1' } else { 'scripts/bootstrap.ps1' }
+$source = if ($Mode -in 'installer','purge','bad-installer','previous-core') { 'src/setup/rust/install.ps1' } else { 'scripts/bootstrap.ps1' }
 $text = Get-Content -LiteralPath (Join-Path $repo $source) -Raw -Encoding UTF8
 $text = $text.Replace('Local\CodexAutoResume.Install', "Local\car-forms-$PID").Replace(
     'Join-Path $Home_ ''app\bin\codex-auto-resume.exe''', "'Test-Ready'")
@@ -21,7 +21,7 @@ foreach ($fn in $tree.EndBlock.Statements) {
     if ($fn -is [Management.Automation.Language.FunctionDefinitionAst] -and $fn.Name -in @(
         'Test-BetaFourIdle','Get-StateForm','Find-NewStateBackup','Restore-AfterFailedPick','Resume-InterruptedPick',
         'Remove-PickRecord','Test-OrdinaryFile','Restore-PickedState',
-        'Convert-StateForPutBack','Get-VersionParts','Compare-ProductVersion','Get-SinceValue','Get-VersionVerdict',
+        'Get-VersionParts','Compare-ProductVersion','Get-SinceValue','Get-VersionVerdict',
         'Write-RemovalFile','Remove-PurgeRemainder','Enter-InstallMutex','Complete-ReaderStart','Confirm-OlderReader','Save-PickRecord','Get-StateBackupKeys'
     )) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }
@@ -123,20 +123,6 @@ switch ($Mode) {
         if (-not (Test-BetaFourIdle $root older)) { throw 'refused placeholder' }
         $kind = 'Junction'
         if (Test-BetaFourIdle $root older) { throw 'followed junction' }
-    }
-    'putback' {
-        $OwnedHome = $root
-        $Core = $PSCommandPath
-        foreach ($line in ($text -split "\n")) {
-            if ($line -cmatch '^\$StateSchemaSince = ') { . ([scriptblock]::Create($line)) }
-        }
-        function Invoke-Setup {
-            param($Arguments)
-            if (($Arguments -join ' ') -cne 'prepare-change schema5') { throw 'wrong target' }
-            $script:SetupLines = @('downgrade: converted 1 0 0 0 0')
-            return 0
-        }
-        if ((Convert-StateForPutBack '0.6.17') -cne 'converted 1 0 0 0 0') { throw 'left form 6' }
     }
     'previous-core' {
         $OwnedHome = $root

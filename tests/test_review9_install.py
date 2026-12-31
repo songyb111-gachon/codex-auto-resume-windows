@@ -38,6 +38,7 @@ import test_rust_install as proofs  # noqa: E402
 WRAPPER = r'''import os, sys, time
 sys.path.insert(0, %(tests)r)
 import install_double
+import native_install_core
 words = sys.argv[1:]
 mode = os.environ.get("CAR_REVIEW9_MODE", "").split(",")
 if words[:1] == ["stop"] and "stop-returns-early" in mode:
@@ -47,7 +48,7 @@ if words[:1] == ["setup"] and "kill-at-setup" in mode:
     open(os.environ["CAR_REVIEW9_MARK"], "w").close()
     time.sleep(20)
     sys.exit(1)
-code = install_double.main(words)
+code = native_install_core.main(words)
 if words[:1] == ["setup"] and "setup-fails-after" in mode:
     print("error: the state could not be prepared (v0.6.26's `incomplete`, after registering and starting)")
     sys.exit(1)

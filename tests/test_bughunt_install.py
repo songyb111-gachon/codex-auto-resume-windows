@@ -27,6 +27,8 @@ import test_installer_signin_kept as signin  # noqa: E402
 import test_review9_install as review9  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
+WRITER = Path(_TESTS) / "data" / "last_script_installer.ps1"
+
 
 @unittest.skipUnless(older_route.ON_WINDOWS, "Windows PowerShell")
 class InstallRecord(unittest.TestCase):
@@ -34,7 +36,8 @@ class InstallRecord(unittest.TestCase):
     def test_an_old_installer_replacing_the_tree_supersedes_the_pending_record(self):
         # Run both readers. Earlier scripts carry no tag into the new app tree.
         bootstrap = proofs.function_text(older_route.BOOTSTRAP_PS1, "Get-PendingInstall")
-        installer = proofs.function_text(signin.INSTALL_PS1, "Get-PendingInstall")
+        # The setup program writes and reads these bytes; car-deploy compares it with this script.
+        installer = proofs.function_text(WRITER.read_text(encoding="utf-8"), "Get-PendingInstall")
         self.assertEqual(bootstrap, installer)
         with tempfile.TemporaryDirectory() as folder:
             code, output = signin.run_ps(r"""
@@ -56,7 +59,7 @@ if ((Get-PendingInstall $OwnedHome).From -cne 'standard') { throw 'move lost the
 $null = [IO.Directory]::CreateDirectory((Join-Path $AppDir '.codex-plugin'))
 [IO.File]::WriteAllText((Join-Path $AppDir '.codex-plugin\plugin.json'), '{}')
 if (Get-PendingInstall $OwnedHome) { throw 'stale record' }
-""", Path(folder))
+""", Path(folder), WRITER)
             self.assertEqual(code, 0, output)
 
 
@@ -116,51 +119,39 @@ class Installs(unittest.TestCase):
                 time.sleep(0.2)
             self.assertTrue(mark.exists(), "the installer never reached its setup")
         finally:
-            if installer.poll() is None:
-                installer.kill()  # the PowerShell this test started, and nothing else
-            installer.wait(30)
-        time.sleep(21)  # the wrapper (the stub core's child) ends by itself
+            proofs.end(installer)
+
+    def cut(self, stage: Path, at: str, *switches: str, **env) -> str:
+        return self.scratch.cut(stage, at, "-Silent", *switches, **env)
 
 
 class BoundaryRetries(Installs):
-    """Stop the scratch installer without running its finally block, then replay the unmodified installer."""
+    """End the scratch installation at everything it asks its core, then run the same one again. Every point
+    between two of them is cut in the setup program's own tests
+    (car-deploy, a_second_run_leaves_no_copy_behind_wherever_the_first_was_cut)."""
 
-    boundaries = (
-        ("record", "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion -Fresh:$fresh"),
-        ("choice", "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion -Fresh -CommitChoice"),
-        ("handover", "if ($upgrade -and $runningNow) { $script:WatcherStoppedForUpdate = $true }"),
-        ("journal", "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan }"),
-        ("move app", "$moved += @{ from = $aside; to = $pair.dst }"),
-        ("move runtime", "if ($pair.src -eq 'app') { Set-InstallTag }"),
-        ("copy", "$copied++"),
-        ("trees", "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }"),
-        ("root", "Copy-Item -LiteralPath $source -Destination $target -Force -ErrorAction Stop"),
-        ("plugin", "Progress 'plugin' 3 3"),
-        ("uninstaller", "$null = Install-KeptUninstaller -Source $PSCommandPath"),
-        ("setup", "Remove-SignInLeft"),
-        ("shortcut", "Set-DesktopShortcut"),
-        ("doctor", "$null = Invoke-Setup @('doctor')"),
-    )
+    asked = {
+        "first": ("claim-home:after", "verify-home:before", "setup:before", "setup:after", "doctor:before"),
+        "update": ("claim-home:after", "stop:after", "verify-home:before", "setup:before", "setup:after", "doctor:before"),
+        "change": ("claim-home:after", "enter-edition:before", "stop:after", "verify-home:before", "setup:before",
+                   "setup:after", "doctor:before"),
+    }
 
     def test_retry_at_each_boundary(self):
         self.maxDiff = 2000
         base = self.scratch.folder
         stages = {edition: self.stage(edition) for edition in ("standard", "advanced")}
-        for route in ("first", "update", "change"):
-            for label, anchor in self.boundaries:
-                if route == "first" and label in ("handover", "journal", "move app"):
-                    continue  # no previous watcher or trees
-                if route != "first" and label == "choice":
-                    continue  # the start at sign-in is chosen by a first installation alone
-                with self.subTest(route=route, after=label):
+        for route, asked in self.asked.items():
+            for at in asked:
+                with self.subTest(route=route, cut=at):
                     with tempfile.TemporaryDirectory(dir=base) as folder:
                         self.scratch = proofs.Scratch(Path(folder))
                         try:
-                            self.retry(stages, route, anchor)
+                            self.retry(stages, route, at)
                         finally:
                             self.scratch.stop()
 
-    def retry(self, stages, route, anchor):
+    def retry(self, stages, route, at):
         scratch = self.scratch
         home = scratch.home
         if route != "first":
@@ -178,12 +169,12 @@ class BoundaryRetries(Installs):
         wrapper.write_text(
             "import sqlite3, sys\n"
             "sys.path.insert(0, %r)\n" % _TESTS
-            + "import install_double\n"
+            + "import install_double\nimport native_install_core\n"
             "args = sys.argv[1:]\n"
             "if args[:1] == ['setup'] and '--edition-from' in args and args[args.index('--edition-from')+1] == 'standard':\n"
             "    with sqlite3.connect(install_double.home_path() / 'config/advanced/advanced.sqlite') as db:\n"
             "        db.execute('DELETE FROM armed')\n"
-            "sys.exit(install_double.main(args))\n", encoding="utf-8")
+            "sys.exit(native_install_core.main(args))\n", encoding="utf-8")
         env = {"CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(wrapper)}
         if route == "change":
             advanced = home / "config/advanced/advanced.sqlite"
@@ -193,21 +184,13 @@ class BoundaryRetries(Installs):
             del before["config/advanced/advanced.sqlite"]
         edition = "advanced" if route == "change" else "standard"
         stage = stages[edition]
-        script = stage / "install/install.ps1"
-        whole = script.read_bytes()
-        lines = whole.splitlines(keepends=True)
-        hits = [k for k, line in enumerate(lines) if line.strip().startswith(anchor.encode())]
-        self.assertEqual(len(hits), 1, anchor)
-        lines.insert(hits[0] + 1, b"        [Environment]::Exit(86)\r\n")
         flags = ("-Silent", "-AllowEditionChange")
-        try:
-            script.write_bytes(b"".join(lines))
-            cut = scratch.install(stage, *flags, **env)
-        finally:
-            script.write_bytes(whole)
-        self.assertEqual(cut.returncode, 86, self.said(cut))
+        self.cut(stage, at, *flags[1:], **env)
         marker = ".codex-auto-resume-installing"
-        self.assertTrue((home / marker).is_file())
+        begun = self.setups()
+        completed = at == "doctor:before"  # setup has answered
+        if at.startswith("setup") or completed:
+            self.assertTrue((home / marker).is_file() or (home / ".codex-auto-resume-deploy").is_file(), "a run nobody finished")
         done = scratch.install(stage, *flags, **env)
         self.assertEqual(done.returncode, 0, self.said(done))
         self.assertFalse((home / marker).exists())
@@ -220,15 +203,12 @@ class BoundaryRetries(Installs):
         after = scratch.snapshot()
         for name, data in before.items():
             self.assertEqual(after[name], data, name)
-        words = self.setups()[-1]
         # After setup completed, even a first install is a repair. Never enable
         # again or re-enter an edition where the person can now make choices.
-        # Over an installation that can be put back, the plugin is registered only after its setup.
-        completed = anchor in ("Remove-SignInLeft", "Set-DesktopShortcut", "$null = Invoke-Setup @('doctor')") or (
-            route != "first" and anchor == "Progress 'plugin' 3 3")
-        self.assertEqual("--keep-state" in words, route != "first" or completed)
-        self.assertNotIn("--watcher-was-stopped", words)
-        self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
+        for words in self.setups()[len(begun):] if completed else self.setups()[-1:]:
+            self.assertEqual("--keep-state" in words, route != "first" or completed)
+            self.assertNotIn("--watcher-was-stopped", words)
+            self.assertEqual("--edition-from standard" in words, route == "change" and not completed)
 
 
 class FirstInstallRunAgain(Installs):
@@ -315,7 +295,9 @@ class UpdatePutBack(Installs):
         self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
         self.assertEqual(self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup").returncode, 1)
         failed = self.install_with_a_held_file(stage)
-        self.assertEqual(len(self.records()), 2, self.said(failed))
+        # The version that was put back is owed its watcher, and nothing else keeps another one from being picked, which
+        # is what the last lines ask for.
+        self.assertEqual(self.records(), [str(self.scratch.home / ".codex-auto-resume-installing")], self.said(failed))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertEqual((self.scratch.running_as(), self.records()), ("rust", []), self.said(again))

@@ -34,12 +34,13 @@ from rustdiff import core, diffs, intended, reference
 from rustdiff.diffs_coreport import CliEngineBase, fake_binary
 
 PUBLISHER = "2p2nqsd0c76g0"
-# The installer the Rust core ships with (scripts/build_rust_archive.py's), whose closing block reads the doctor's answer.
-RUST_INSTALL = core.ROOT / "src" / "setup" / "rust" / "install.ps1"
+# The last installer that was a script, whose closing block read the doctor's answer. The setup program says the same
+# lines (car-deploy's contract `qualified_results_and_notices`).
+RUST_INSTALL = core.ROOT / "tests" / "data" / "last_script_installer.ps1"
 
 
 def setup_last_words(code: int, lines: list) -> str:
-    """src/setup/rust/install.ps1's closing block, from the health check to the last word, with its setup answering
+    """The last script installer's closing block, from the health check to the last word, with its setup answering
     the doctor's exit code and lines given - test_doctor_engine_elsewhere SetupsLastWordTests.last_words, on the Rust
     core's installer and the Rust core's doctor."""
     from test_installer import VOICE, block

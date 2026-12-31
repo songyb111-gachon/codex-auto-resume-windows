@@ -2741,18 +2741,15 @@
       ],
       "source": [
         "[switch]$Silent,             # for Install.cmd and Uninstall.cmd, which ask nothing and wait for no key with it",
-        "$outsideSwitches = @(foreach ($name in 'SkipStartup', 'Uninstall', 'Purge', 'AllowEditionChange', 'Silent',",
         "'DesktopShortcut', 'NoDesktopShortcut', 'DeleteSavedAccounts') {",
-        "$outsideCode = Resolve-OutsideRun -Script $PSCommandPath -Switches $outsideSwitches `",
+        "$code = Resolve-OutsideRun -Script $PSCommandPath -Switches $switches `",
         "-Values @{ PluginName = $PluginName; MarketplaceName = $MarketplaceName }",
         "try { & $Core @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
         "try { & $Python -X disable-remote-debug $setup @Arguments | ForEach-Object { $script:SetupLines.Add([string]$_); Write-Host ('    ' + $_) } }",
         "$setupArgs = @('uninstall')",
         "$setupArgs += '--purge'",
         "$code = Invoke-Setup $setupArgs -Program $verifier",
-        "} else { $code = Invoke-InstalledEngine $setupArgs }",
-        "Write-Host '       Install.cmd asks before it changes it; run by hand, add -AllowEditionChange.'",
-        "try { $code = Invoke-Setup $setupArgs }"
+        "} else { $code = Invoke-InstalledEngine $setupArgs }"
       ]
     }
   ],

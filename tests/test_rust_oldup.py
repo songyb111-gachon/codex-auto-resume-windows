@@ -134,6 +134,8 @@ def rust_archive_stage(folder: Path, edition: str, release: str, lock: str) -> P
                                        host=base.RELEASE["standard"] / "pythonw.exe")
     base.copy_python(stage / "payload" / "app" / "bin", host=True)
     shutil.copyfile(base.RELEASE["standard"] / base.PROOF_CORE, stage / "payload" / "app" / "bin" / "codex-auto-resume.exe")
+    shutil.copyfile(base.RELEASE["standard"] / base.PROOF_SETUP,
+                    stage / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe")
     installer = stage / "install" / "install.ps1"
     installer.write_bytes(base.compose(installer.read_bytes().decode("utf-8"), lock).encode("utf-8"))
     return stage
@@ -306,7 +308,7 @@ class OlderVersionProofs(unittest.TestCase):
         self.assertEqual(done.returncode, 1, self.said(done))
         self.assertIn("[ok] The Python version that was installed here was put back as it was", done.stdout)
         self.assertIn("[ok] Its watcher was started again", done.stdout)
-        self.assertEqual(self.scratch.calls("engine")[-1], "setup")
+        self.assertEqual([said for said in self.scratch.calls("engine") if said.startswith("setup")][-1], "setup")
         self.assertEqual(self.scratch.running_as(), "python", self.said(done))
         registry = self.scratch.registered()
         self.assertIn("watcher-launcher.py", registry["run"])

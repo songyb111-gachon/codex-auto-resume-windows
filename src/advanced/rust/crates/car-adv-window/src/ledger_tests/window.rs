@@ -271,14 +271,14 @@ fn the_window_reopens_on_either_page_of_the_edition() {
         };
         request
     };
-    let script =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../setup/rust/install.ps1");
-    let script = std::fs::read_to_string(script).unwrap();
-    let pages = script
+    let reader = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../rust/crates/car-deploy/src/windows/grammar.rs");
+    let reader = std::fs::read_to_string(reader).unwrap();
+    let pages = reader
         .lines()
-        .skip_while(|l| !l.starts_with("function Open-ClosedDashboard "))
+        .skip_while(|l| !l.starts_with("pub(super) fn known("))
         .take_while(|l| !l.starts_with('}'))
-        .find_map(|l| l.trim().strip_prefix("$pages = '")?.strip_suffix('\''))
+        .find(|l| l.contains("matches!(s, "))
         .expect("the pages it opens again");
     for page in ["advanced", "chat"] {
         let request = parse(vec![format!("--page={page}")]);
@@ -286,7 +286,7 @@ fn the_window_reopens_on_either_page_of_the_edition() {
         let line = request.arguments(&plug.reopen_arguments(&request), false, false);
         assert_eq!(line.iter().filter(|a| a.starts_with("--page=")).count(), 1);
         assert_eq!(parse(line).page.as_deref(), Some(page));
-        assert!(pages.split('|').any(|name| name == page), "{pages}");
+        assert!(pages.contains(&format!("\"{page}\"")), "{pages}");
     }
 }
 

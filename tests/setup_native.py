@@ -1,6 +1,7 @@
 """Build the setup carrier around a test archive and read its Rust sources."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -26,6 +27,16 @@ QUICK = {"CARGO_PROFILE_RELEASE_LTO": "off", "CARGO_PROFILE_RELEASE_CODEGEN_UNIT
 
 def source(name: str, crate: str = "installer") -> str:
     return (CRATES / ("car-" + crate) / "src" / (name + ".rs")).read_text(encoding="utf-8")
+
+
+def installs() -> list[str]:
+    """Every sentence the installation prints, as car-deploy says it, in the order of its table; `{...}` where a line
+    names something."""
+    text = source("output", "deploy")
+    found = [json.loads('"%s"' % said) for said in re.findall(r'^    \w+(?:\([^\n]*?\))? => "((?:[^"\\]|\\.)*)",$', text, re.M)]
+    if len(found) < 100:
+        raise AssertionError("the installation's sentences were not read")
+    return found
 
 
 def build(archive: Path, out: Path, edition: str, version: str) -> Path:

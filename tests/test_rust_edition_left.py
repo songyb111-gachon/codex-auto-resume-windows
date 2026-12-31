@@ -55,6 +55,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 WRAPPER = r'''import os, sqlite3, subprocess, sys
 sys.path.insert(0, %(tests)r)
 import install_double
+import native_install_core
 words = sys.argv[1:]
 home = install_double.home_path()
 if words[:1] == ["setup"]:
@@ -65,9 +66,9 @@ if words[:1] == ["setup"]:
         db.execute("UPDATE capabilities SET armed = 0")
         db.commit()
         db.close()
-    sys.exit(install_double.main(words))
+    sys.exit(native_install_core.main(words))
 if words[:1] == ["uninstall"]:
-    code = install_double.main(words)
+    code = native_install_core.main(words)
     if code != 0:
         sys.exit(code)
     # The REAL advanced core's own uninstall, on this scratch home, its registry the scratch hive (never HKCU).
@@ -81,7 +82,7 @@ if words[:1] == ["uninstall"]:
     sys.stdout.write(done.stdout.decode("utf-8", "replace"))
     sys.stderr.write(done.stderr.decode("utf-8", "replace"))
     sys.exit(done.returncode)
-sys.exit(install_double.main(words))
+sys.exit(native_install_core.main(words))
 '''
 
 

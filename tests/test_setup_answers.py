@@ -1,14 +1,16 @@
-r"""The setup program asks the new core before install.ps1 starts, and install.ps1 believes only what it can see for itself
+r"""The setup program asks the new core before anything is installed, and the installation believes only what it can see for itself
 (v0.6.28-beta.2, issue #80).
 
 * WordsTests - install.ps1 against tests/data/start_refusals.json. The same table holds both Rust windows in
   car-installer's the_setup_and_dashboard_quote_the_shared_refusal_table and the setup program in car-bin.
 * AnswerTests - the whole installer on a scratch PC (tests/test_rust_install.py's stages, stand-ins and double): the
   answer is used where the claim's marker is there and it is this root and this archive's core, and every other answer is
-  asked of the core as before; the two variables are gone before anything is started.
-* WatcherFileTests - an archive or an installation without CodexAutoResume.exe or car_core.dll is named wherever #81's checks
-  meet it, in the words of a blocked program: before the claim, after the copy (undone), after setup and at the last word.
-* EngineTests - a Store-only Codex: nothing says its engine may run but a core, the installed one after the copy.
+  asked of the core as before. That the variables go no further than the installation is car-deploy's
+  `what_was_said_to_this_run_goes_no_further`.
+* WatcherFileTests - an archive without CodexAutoResume.exe or car_core.dll is named before the claim, in the words of a
+  blocked program. One that goes later - after the copy (undone), after setup, at the last word - is car-deploy's
+  `disappearance_overrides_success`; which core may say that a Store-only Codex's engine runs, its
+  `only_a_deferred_engine_needs_the_installed_verifier`.
 * SetupExeTests - the one-file Setup, built around a test archive: it asks the archive's core itself, starts no second
   setup program, hands the answer on, and stops where the core did not start.
 
@@ -31,6 +33,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+from setup_native import installs  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 import test_setup as setup_tests  # noqa: E402
 
@@ -62,8 +65,7 @@ Set-StrictMode -Version 2.0
 $script:lines = @()
 function Write-Host { param($m) $script:lines += [string]$m }
 function Fail { param([string]$m) Write-Host ('  [x]  ' + $m) }
-""" + "\n".join(proofs.function_text(INSTALL_PS1, name) for name in ("Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal",
-                                                               "Write-MissingWatcherFile")) + r"""
+""" + "\n".join(proofs.function_text(INSTALL_PS1, name) for name in ("Get-StartRefusal", "Get-NoAnswer", "Write-StartRefusal")) + r"""
 $table = ConvertFrom-Json $env:CAR_TABLE
 $said = @{ not_started = @{}; no_answer = @{} }
 foreach ($code in $table.not_started.PSObject.Properties.Name) {
@@ -74,9 +76,6 @@ foreach ($code in $table.not_started.PSObject.Properties.Name) {
 foreach ($code in $table.no_answer.PSObject.Properties.Name) { $said.no_answer[$code] = Get-NoAnswer -Program $env:CAR_PROGRAM -Code ([int]$code) }
 Write-StartRefusal -Why 'why' -Then 'then'
 $said.lines = $script:lines
-$script:lines = @()
-Write-MissingWatcherFile -Missing 'bin\car_core.dll' -From 'this installer came with it' -Then 'then'
-$said.came = $script:lines[0]
 $said | ConvertTo-Json -Depth 4 -Compress
 """
 
@@ -95,18 +94,14 @@ class WordsTests(unittest.TestCase):
         said = json.loads(done.stdout)
         self.assertEqual(said["not_started"], TABLE["not_started"])
         self.assertEqual(said["no_answer"], TABLE["no_answer"])
-        self.assertEqual(said["came"], "  [x]  " + TABLE["came_with"].replace("codex-auto-resume.exe", "car_core.dll"))
         self.assertEqual(said["lines"], ["  [x]  why", "       then"] + TABLE["more"])
-        for line in (TABLE["nothing_installed"], TABLE["nothing_changed"]):
-            self.assertIn("$nothingChanged = '" + line.strip() + "'", INSTALL_PS1)
 
-
-def add_line(stage: Path, anchor: str, line: str) -> None:
-    script = stage / "install" / "install.ps1"
-    text = script.read_bytes().decode("utf-8").replace("\r\n", "\n")
-    if text.count(anchor) != 1:
-        raise AssertionError("%d times: %s" % (text.count(anchor), anchor))
-    script.write_bytes(text.replace(anchor, line + anchor).replace("\n", "\r\n").encode("utf-8"))
+    def test_the_installation_says_the_tables_text(self):
+        said = installs()
+        for line in (TABLE["nothing_installed"], TABLE["nothing_changed"], *TABLE["more"]):
+            self.assertIn(line, said)
+        self.assertIn("  [x]  " + TABLE["came_with"].replace("codex-auto-resume.exe", "{name}")
+                      .replace("this installer came with it", "{from}"), said)
 
 
 class Proof(proofs.InstallerProofs):
@@ -144,20 +139,9 @@ class AnswerTests(Proof):
         stage = self.stage()
         self.claimed()
         self.install(stage, self.scratch.home, self.payload_core(stage))
-        self.assertEqual(self.scratch.calls("core")[0], "setup", "the first start of the core by this script")
+        self.assertEqual(self.scratch.calls("core")[:2], ["verify-home", "setup"], "the first starts are of the core in its place")
         self.assertEqual(self.claims(), 0)
         self.assert_rust_installed("standard", stage)
-
-    def test_the_answer_is_gone_before_anything_is_started(self):
-        stage = self.stage()
-        self.claimed()
-        kept = self.scratch.folder / "left.txt"
-        # Before the first program this script starts: whatever it starts from here on inherits this environment.
-        add_line(stage, "$codex = Get-CodexCli\nif ($null -eq $codex) {\n",
-                 "[IO.File]::WriteAllText('%s', [string]$env:%s + '|' + [string]$env:%s)\n" % (kept, HOME, CORE))
-        self.install(stage, self.scratch.home, self.payload_core(stage))
-        self.assertEqual(kept.read_text(encoding="utf-8"), "|")
-        self.assertEqual(self.claims(), 0, "and it was used all the same")
 
     def test_a_pair_without_this_runs_token_is_asked_again(self):
         """A pair a person's shell or a bootstrap inherited - every other check agreeing - is no answer
@@ -255,36 +239,6 @@ class WatcherFileTests(Proof):
         self.assertIn("Nothing was changed: the version installed here is as it was and goes on.", done.stdout)
         self.assertEqual((self.scratch.running_as(), self.scratch.snapshot()), ("rust", kept))
 
-    def take(self, stage: Path, anchor: str, name: str) -> None:
-        add_line(stage, anchor, "Remove-Item -LiteralPath (Join-Path $AppDir 'bin\\%s') -Force\n" % name)
-
-    def test_one_taken_after_the_copy_undoes_the_copy(self):
-        stage = self.stage()
-        self.assertEqual(self.scratch.install(stage, "-Silent").returncode, 0)
-        kept = self.scratch.home / "app" / "bin" / "before.txt"
-        kept.write_text("the version that was here", encoding="utf-8")
-        self.take(stage, "        # Keep this inside the existing copy rollback", "CodexAutoResume.exe")
-        done = self.scratch.install(stage, "-Silent")
-        self.assert_named(done, "CodexAutoResume.exe", "it was copied into place", "Incomplete watcher copy")
-        self.assertIn("The existing installation was put back; nothing was changed.", done.stdout)
-        self.assertTrue(kept.is_file() and kept.with_name("CodexAutoResume.exe").is_file())
-
-    def test_one_taken_before_or_during_setup_is_the_reason_setup_failed(self):
-        stage = self.stage()
-        self.take(stage, "    Step 'Setting up the watcher'\n", "car_core.dll")
-        done = self.scratch.install(stage, "-Silent")
-        self.assert_named(done, "car_core.dll", "it was installed", "Watcher file missing or invalid after setup")
-        self.assertIn("Nothing is being watched yet.", done.stdout)
-
-    def test_one_taken_by_the_health_check_is_the_last_word(self):
-        stage = self.stage()
-        # The library: the host runs by then, and Windows does not delete a running program.
-        self.take(stage, "    Step 'Checking the installation'\n", "car_core.dll")
-        done = self.scratch.install(stage, "-Silent")
-        self.assert_named(done, "car_core.dll", "it was installed", "Watcher file missing or invalid after the health check")
-        self.assertIn("The watcher cannot run without it, so nothing is being watched.", done.stdout)
-        self.assertEqual(done.stdout.rstrip().splitlines()[-1], "Finished with problems. See the messages above.")
-
 
 class BootstrapWordsTests(unittest.TestCase):
     @unittest.skipUnless(proofs.POWERSHELL.is_file(), "Windows PowerShell")
@@ -319,88 +273,6 @@ class BootstrapWordsTests(unittest.TestCase):
                                  "Nothing was downloaded and nothing was changed. Add -Force to install this version over it.", "docs/VERIFY.md#code-signing"):
                         self.assertIn(line, done.stdout)
                     (bin_ / name).write_bytes(b"MZ")
-
-
-STORE = r"""function Get-AppxPackage {
-    param([string]$Name, $ErrorAction)
-    return [pscustomobject]@{ PackageFamilyName = 'OpenAI.Codex_2p2nqsd0c76g0'; Status = 'Ok'; SignatureKind = 'Store'
-                              IsDevelopmentMode = $false; InstallLocation = $env:CAR_STORE }
-}
-"""
-
-
-@unittest.skipIf(proofs.SKIP, proofs.SKIP or "")
-class EngineTests(Proof):
-    """install.ps1 with its own Get-CodexCli, over a scratch Store package."""
-
-    def setUp(self):
-        super().setUp()
-        self.scratch.engine.unlink()  # only the Store's is there to be found
-        self.store = self.scratch.folder / "store"
-        (self.store / "app" / "resources").mkdir(parents=True)
-        (self.store / "app" / "resources" / "codex.exe").write_bytes(b"MZ")
-        self.built = self.stage()
-        script = self.built / "install" / "install.ps1"
-        text = script.read_bytes().decode("utf-8").replace("\r\n", "\n")
-        stand_in = proofs.STAND_INS["Get-CodexCli"]
-        self.assertEqual(text.count(stand_in), 1)
-        text = text.replace(stand_in, STORE + proofs.function_text(INSTALL_PS1, "Get-CodexCli") + "\n")
-        script.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
-
-    def install(self, answered: bool, trusted: bool, own: bool = True):
-        more = {"CAR_STORE": str(self.store)}
-        if answered:
-            self.scratch.home.mkdir(parents=True, exist_ok=True)
-            (self.scratch.home / MARKER).write_text("ours\n", encoding="utf-8")
-            more.update({HOME: str(self.scratch.home), CORE: str(self.payload_core(self.built))})
-            more.update(own_run(self.scratch.home, RUN_DIGITS if own else None))
-        if trusted:
-            more["CAR_DOUBLE_ENGINE_TRUSTED"] = "1"
-        return self.scratch.install(self.built, "-Silent", **more)
-
-    def asked(self) -> list:
-        """Who was asked about the engine: the core of the archive, or the installed one."""
-        return ["installed" if Path(record["core"]).resolve().is_relative_to(self.scratch.home.resolve()) else "archive"
-                for record in self.scratch.records() if record["role"] == "core" and record["words"][0] == "engine-trusted"]
-
-    def codex_calls(self) -> list:
-        return self.scratch.codex_log.read_text(encoding="utf-8-sig").splitlines() if self.scratch.codex_log.is_file() else []
-
-    def test_with_an_answer_the_installed_core_is_asked_before_the_engine_is_started(self):
-        done = self.install(answered=True, trusted=True)
-        self.assertEqual(done.returncode, 0, self.said(done))
-        self.assertEqual(self.asked(), ["installed"])
-        self.assertIn("[ok] Codex plugin installed", done.stdout)
-        self.assertNotIn("plugin --help", self.codex_calls(), "it was not started before it was asked about")
-        self.assertTrue(self.codex_calls()[0].startswith("plugin marketplace add"), self.codex_calls())
-
-    def test_with_an_answer_an_engine_nobody_knows_is_never_started(self):
-        done = self.install(answered=True, trusted=False)
-        self.assertEqual(done.returncode, 0, self.said(done))
-        self.assertEqual(self.asked(), ["installed"])
-        self.assertEqual(self.codex_calls(), [])
-        self.assertIn("is not one this installer may start", done.stdout)
-        self.assertNotIn("[ok] Codex plugin installed", done.stdout)
-
-    def test_an_inherited_pair_still_has_plugin_support_known_before_a_file_moves(self):
-        """The pair without this run's token, over a trusted Store engine: the archive's core is asked
-        about the engine and `codex plugin --help` runs before the copy, as on every road without the setup program."""
-        done = self.install(answered=True, trusted=True, own=False)
-        self.assertEqual(done.returncode, 0, self.said(done))
-        self.assertEqual(self.asked()[0], "archive")
-        calls = self.codex_calls()
-        self.assertTrue(calls and calls[0].endswith("plugin --help"), calls)
-        self.assertLess(done.stdout.index("[ok] Found Codex"), done.stdout.index("The program files are in place"))
-
-    def test_without_an_answer_the_archives_core_is_asked_first_as_before(self):
-        done = self.install(answered=False, trusted=False)
-        self.assertEqual(done.returncode, 1, self.said(done))
-        self.assertEqual((self.asked(), self.codex_calls()), (["archive"], []))
-        self.assertIn("The ChatGPT/Codex desktop app was not found.", done.stdout)
-        self.assertFalse(self.scratch.home.exists(), "refused before the home is claimed")
-        done = self.install(answered=False, trusted=True)
-        self.assertEqual(done.returncode, 0, self.said(done))
-        self.assertEqual(self.codex_calls()[0], "plugin --help")
 
 
 # The archive's core, for the one-file Setup's tests: it keeps its words and says what the test tells it to.

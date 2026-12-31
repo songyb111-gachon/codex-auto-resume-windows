@@ -352,103 +352,8 @@ $installed = $foundVersion; $code = 9
                 self.assertEqual("REPLACE" in out, not code)
                 self.assertEqual("pick: refused state" in out, bool(code))
 
-    def test_an_edition_change_must_pass_before_either_tree_moves(self):
-        folder = self.config / "advanced"
-        folder.mkdir()
-        (folder / "advanced.sqlite").touch()
-        app = self.home / "app"
-        (app / "scripts").mkdir()
-        (app / "core").touch()
-        gate = region(script, "    # Settle before moving", "    # Advanced settings an earlier")
-        self.assertLess(script.index(gate), script.index("    $entersAdvanced ="))
-        body = r"""
-$editionChange = $upgrade = $true
-$previousEdition = 'advanced'
-$pending = $previousWatcherStillRunning = $false
-$Core = Join-Path $AppDir 'core'
-$PayloadCore = 'archive'
-function Invoke-Setup { param($Arguments, $Program)
-    Write-Host ($Program + ' ' + ($Arguments -join ' '))
-    return [int]$env:CODE
-}
-""" + gate + "Write-Host 'REPLACE'\n"
-        for checker in ("archive", "core"):
-            if checker == "core":
-                (app / "scripts/bootstrap.ps1").write_text(bootstrap, encoding="utf-8")
-            for code in (1, 0):
-                out = self.run_body(INSTALL, body, code, CODE=str(code))
-                self.assertIn(checker + " prepare-change edition", out)
-                self.assertEqual("REPLACE" in out, not code)
-
 
 class Install(Scratch):
-    prelude = r"""
-$edition = 'standard'
-$Core = Join-Path $AppDir 'bin\codex-auto-resume.exe'
-$advancedLeft = $fromPython = $SkipStartup = $script:SignInAnswered = $false
-$SignInLeftName = 'sign-in-left.txt'
-$Payload = $OwnedHome
-$pendingPath = Join-Path $OwnedHome '.codex-auto-resume-installing'
-$installTag = Join-Path $AppDir '.codex-auto-resume-installing'
-function Get-OwnedWatcherProcess { return ,@() }
-function Remove-LeftLauncher {}
-function Remove-SignInLeft {}
-function Remove-OwnedItem { param($path) [IO.File]::Delete($path); return $true }
-"""
-    decision = region(script, "    $upgrade = Test-Path -LiteralPath $AppDir", "    # Sweep up copies")
-    args = region(script, "    $setupArgs = @('setup')", "    # 2 means everything was done")
-
-    def test_health_check_cut(self):
-        success = region(script, "    # The new setup has run:", "    foreach ($name in @($PickRecord,")
-        got = self.run_body(INSTALL, self.prelude + """
-Save-PendingInstall -From first -Running $false -Version ''
-$upgrade = $false
-""" + success + self.decision + self.args + r"""
-# Paused and signed out of startup while the installer was gone, as cmd_setup sees it.
-$enabled = $registered = $false
-if ($setupArgs -notcontains '--keep-state') {
-    $enabled = $true
-    if ($setupArgs -notcontains '--no-startup') { $registered = $true }
-}
-Write-Output "$enabled $registered"
-""")
-        self.assertIn("False False", got)
-
-    def test_watcher_before_pick(self):
-        got = self.run_body(INSTALL, self.prelude + """
-foreach ($stopped in @($false, $true)) {
-    [IO.File]::WriteAllText((Join-Path $OwnedHome $PickRecord),
-        (ConvertTo-Json @{ installed='0.6.29'; stopped=$stopped; before=@() }))
-""" + self.decision + self.args + """
-    Write-Output ($setupArgs -join ' ')
-    Complete-InstallRecord
-}
-""")
-        self.assertEqual(got.splitlines(), ["setup --keep-state", "setup --keep-state --watcher-was-stopped"])
-
-    def test_missing_runtime_before_copy_commit(self):
-        check = region(script, "        # Keep this inside the existing copy rollback", "        # Every file is in place:")
-        got = self.run_body(INSTALL, r"""
-function Write-MissingWatcherFile {}
-$bin = [IO.Directory]::CreateDirectory((Join-Path $AppDir 'bin')).FullName
-foreach ($name in 'CodexAutoResume.exe','car_core.dll','codex-auto-resume.exe') {
-    [IO.File]::WriteAllText((Join-Path $bin $name), 'ok')
-}
-$null = [IO.Directory]::CreateDirectory((Join-Path $AppDir 'src\codex_auto_resume'))
-foreach ($missingName in 'pythonw.exe','python.exe','none') {
-    foreach ($name in 'pythonw.exe','python.exe') {
-        $path = Join-Path $RunDir $name
-        if ($missingName -eq $name) { [IO.File]::Delete($path) }
-        else { [IO.File]::WriteAllText($path, 'ok') }
-    }
-    try {
-""" + check + """
-        'commit'
-    } catch { 'rollback' }
-}
-""")
-        self.assertEqual(got.splitlines(), ["rollback", "rollback", "commit"])
-
     def test_newer_core_without_compatibility_program(self):
         (self.home / "runtime/python.exe").unlink()
         (self.home / "app/bin").mkdir()
@@ -470,8 +375,7 @@ if (Get-ReplacedMeanwhile $OwnedHome '0.6.27' standard '0.6.28' standard) { 'sto
 
     def test_changed_after_handover(self):
         hand = region(bootstrap, "        $mode = 'install'", "        Step ('Handing over")
-        check = region(script, "$edition = Get-Edition -Src (Join-Path $Payload", "$script:SetupClaim = Get-SetupClaim")
-        self.run_body(BOOT, self.prelude + """
+        self.run_body(BOOT, """
 $unpacked = $OwnedHome
 $foundVersion = '0.6.27'
 $targetEdition = $foundEdition = 'standard'
@@ -479,34 +383,23 @@ $Force = $Pick = $NoStartup = $DeleteSavedAccounts = $false
 $Update = $true
 $plan = @{ Verdict='same' }
 """ + hand)
-        for after in ("same", "removed", "newer", "other edition"):
-            with self.subTest(after):
-                pick.installation(self.home, "0.6.27")
-                if after == "removed":
-                    (self.home / "app/.codex-plugin/plugin.json").unlink()
-                elif after == "newer":
-                    pick.installation(self.home, "0.6.29")
-                elif after == "other edition":
-                    pick.installation(self.home, "0.6.27", "advanced")
-                got = self.run_body(INSTALL, self.prelude + """
-$Payload = Join-Path $OwnedHome 'payload'
-""" + check + "'passed'", expected=int(after != "same"))
-                self.assertEqual("passed" in got, after == "same")
+        # What the archive's installation holds the home to once it has the lock: car-deploy compares each of them
+        # (`confirmation_and_expected_home`, `a_damaged_expectation_refuses`).
+        said = json.loads((self.home / ".codex-auto-resume-expected.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual((said["edition"], said["version"], said.get("pending") or ""), ("standard", "0.6.27", ""))
 
     def test_wait_includes_stop(self):
-        for source, stop in [(script, "$null = Invoke-InstalledEngine @('stop')"),
-                             (bootstrap, "$null = @(& $core 'stop' 2>$null)")]:
-            with self.subTest(stop):
-                at = source.index(stop)
-                loop = source[at:source.index("Start-Sleep", at)]
-                self.assertIn("[Diagnostics.Stopwatch]::StartNew()", source[at-160:at])
-                self.assertNotIn("Get-Date", loop)
-                self.assertNotIn("StartNew()", loop)
+        stop = "$null = @(& $core 'stop' 2>$null)"
+        at = bootstrap.index(stop)
+        loop = bootstrap[at:bootstrap.index("Start-Sleep", at)]
+        self.assertIn("[Diagnostics.Stopwatch]::StartNew()", bootstrap[at-160:at])
+        self.assertNotIn("Get-Date", loop)
+        self.assertNotIn("StartNew()", loop)
 
     def test_slow_stop_and_clock_set_back(self):
-        install = region(script, "        # The version installed now stops its own:", "        if ((Get-OwnedWatcherProcess).Count -gt 0)")
         older = region(bootstrap, "    if ($LASTEXITCODE -eq 1) { return 'not-running' }", "\n}")
-        for chunk in (install, older):
+        # The installation's own wait runs in car-deploy (`watcher_stop_uses_the_script_clock_and_installed_engine`).
+        for chunk in (older,):
             with self.subTest(chunk=chunk[:60]):
                 # Stand in for the two clocks, the running core and its ten-second stop request.
                 chunk = chunk.replace("[Diagnostics.Stopwatch]::StartNew()", "(Start-Clock)")
@@ -588,7 +481,7 @@ function Invoke-Codex($Exe, $Arguments) {
     return @{ Code=0; Out='' }
 }
 """
-    tail = region(script, "    } else {\n        Fail 'The uninstaller could not start.", "\n}\n\n# ---").split("    }\n", 1)[1]
+    tail = script[script.index("        Fail 'The uninstaller could not start."):script.rindex("\n}")].split("    }\n", 1)[1]
 
     def setUp(self):
         super().setUp()
@@ -659,14 +552,6 @@ function Invoke-Codex($Exe, $Arguments) {
         for file in (logs / "auto-resume.log", self.config / "personal.txt"):
             self.assertEqual(file.read_bytes(), b"keep")
 
-    def test_installation_location_distinguishes_redirected_appdata(self):
-        self.run_body(INSTALL, """
-foreach ($folder in @($env:LOCALAPPDATA, $env:APPDATA, (Join-Path $OwnedHome 'AppData'))) {
-    if (Test-InstallationLocation (Join-Path $folder 'copy')) { throw 'accepted' }
-}
-if (-not (Test-InstallationLocation (Join-Path $OwnedHome 'AppData-other'))) { throw 'refused' }
-""", APPDATA=str(self.root / "roaming"))
-
     def test_purge_requires_an_absolute_local_app_data_folder(self):
         lock = self.home / "local/codex-auto-resume/homes" / ("d" * 64 + ".lock")
         lock.parent.mkdir(parents=True)
@@ -712,9 +597,8 @@ Remove-HomeLocks -Local 'local'
                 self.run_body(INSTALL, body, expected=code, CASE="error")
                 self.assertEqual(note.read_bytes(), b"purge\r\n")
                 self.assertTrue(self.db.exists())
-        got = self.run_body(INSTALL, Install.prelude + Install.decision + Install.args +
-                            "Write-Output ($setupArgs -join ' ')\n")
-        self.assertIn("setup --keep-state", got)
+        # An installation after it keeps the data that is there still: car-deploy
+        # `a_home_left_by_a_half_done_removal_is_set_up_by_what_is_still_there`.
 
     def test_a_purge_that_never_began_leaves_no_note(self):
         asks = region(script, "        $setupArgs = @('uninstall')", "        $env:CODEX_AUTO_RESUME_KEEP_ENTRY = '1'")
@@ -730,11 +614,9 @@ Remove-HomeLocks -Local 'local'
         self.run_body(INSTALL, self.prelude + "$Purge = $true\n" + self.tail, expected=1, CASE="error")
         self.assertFalse(pending.exists())
         self.assertEqual((self.home / ".codex-auto-resume-removing").read_text(encoding="utf-8").strip(), "purge")
-        got = self.run_body(INSTALL, Install.prelude + Install.decision + Install.args +
-                            "Write-Output ($setupArgs -join ' ')\n")
-        self.assertEqual(got.strip(), "setup")
-        self.assertTrue(pending.read_text(encoding="utf-8").startswith("first "))
-        self.assertFalse((self.home / ".codex-auto-resume-removing").exists())
+        # Nothing left to keep: the later installation is a new one (car-deploy
+        # `a_home_left_by_a_half_done_removal_is_set_up_by_what_is_still_there`).
+        self.assertFalse(self.db.exists())
 
     def test_reinstall_after_older_update_and_removal_preserves_sign_in(self):
         pending = self.home / ".codex-auto-resume-installing"
@@ -742,6 +624,6 @@ Remove-HomeLocks -Local 'local'
         (self.home / "app" / pending.name).touch()
         (self.config / "sign-in-left.txt").write_text("on", encoding="ascii")
         self.remove("error", 1)
-        got = self.run_body(INSTALL, Install.prelude + Install.decision + Install.args +
-                            "Write-Output ($setupArgs -join ' ')\n")
-        self.assertEqual(got.strip(), "setup")
+        self.assertFalse(pending.exists())
+        self.assertTrue(self.db.exists())
+        self.assertEqual((self.config / "sign-in-left.txt").read_text(encoding="ascii"), "on")

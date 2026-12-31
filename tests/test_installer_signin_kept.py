@@ -3,9 +3,10 @@ the switch defaulted on although the
 installation had not started at sign-in, for the choice lived only in the Run value the uninstall removes).
 
 * src/setup/rust/install.ps1 Save-SignInLeft writes config\sign-in-left.txt (`on`/`off`) from the engine's
-  `removed:` line after an uninstall that keeps the data, and Remove-SignInLeft takes it away once an installation has
-  been set up again - lifted out of the script and run against scratch folders (no registry, no engine, no Codex).
-* The Rust carrier reads that same sign-in record.
+  `removed:` line after an uninstall that keeps the data - lifted out of the script and run against scratch folders (no
+  registry, no engine, no Codex).
+* The Rust carrier and the installation read that same sign-in record, and the installation takes it away once it is set
+  up again (car-deploy `retained_answers_follow_the_installed_script`: every answer, and the record gone after it).
 """
 from __future__ import annotations
 
@@ -46,11 +47,11 @@ $OwnedHome = $env:CAR_HOME
 """
 
 
-def run_ps(body: str, home: Path) -> tuple[int, str]:
+def run_ps(body: str, home: Path, script: Path = INSTALL) -> tuple[int, str]:
     done = subprocess.run([str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
                            LIFT + body], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace", timeout=180, creationflags=NO_WINDOW,
-                          env=dict(os.environ, CAR_SCRIPT=str(INSTALL), CAR_HOME=str(home)))
+                          env=dict(os.environ, CAR_SCRIPT=str(script), CAR_HOME=str(home)))
     return done.returncode, done.stdout
 
 
@@ -90,12 +91,6 @@ class InstallerRecordTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertFalse((self.home / "config").exists())
 
-    def test_the_record_goes_once_an_installation_is_set_up_again(self):
-        self.record.write_bytes(b"off\r\n")
-        code, output = run_ps("Remove-SignInLeft\n", self.home)
-        self.assertEqual(code, 0, output)
-        self.assertFalse(self.record.exists())
-
 
 class InstallerSourceTests(unittest.TestCase):
     def test_the_uninstall_keeps_the_choice_only_where_it_keeps_the_data(self):
@@ -105,9 +100,12 @@ class InstallerSourceTests(unittest.TestCase):
                       branch)
 
     def test_the_record_is_taken_away_after_the_new_setup_has_run(self):
-        self.assertIn("    Remove-LeftLauncher\r\n    Remove-SignInLeft\r\n" if "\r\n" in INSTALL_PS1
-                      else "    Remove-LeftLauncher\n    Remove-SignInLeft\n", INSTALL_PS1)
+        setup = source("forward/setup", "deploy")
+        self.assertGreater(setup.index("self.store.forget_notes();"),
+                           setup.index("self.begin(Committing", setup.index("fn commit(")))
+        self.assertIn("let _ = self.home.retire(SIGN_IN);", source("records/left", "deploy"))
 
     def test_the_window_and_the_installer_name_the_same_file(self):
         self.assertIn('small(&config.join("sign-in-left.txt")).as_deref()', source("look"))
         self.assertIn("$SignInLeftName = 'sign-in-left.txt'", INSTALL_PS1)
+        self.assertIn(r'pub const SIGN_IN: &str = r"config\sign-in-left.txt";', source("records/left", "deploy"))

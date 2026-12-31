@@ -1,7 +1,7 @@
 r"""The Rust edition's shipped scripts hold no control byte.
 
 v0.6.26's src/setup/python/install.ps1 carries a BEL byte (0x07) in a comment: `app\app.old-<stamp>` was written with an `\a`
-that became the control byte. The Rust installer (src/setup/rust/install.ps1) says what the comment meant, and no
+that became the control byte. No
 script of the Rust payload holds a C0 control other than TAB, CR or LF. The Python tree's installer is frozen at
 v0.6.26 and keeps its byte.
 """
@@ -29,10 +29,6 @@ class ShippedScriptBytesTests(unittest.TestCase):
         self.assertTrue(scripts)
         for path in scripts:
             self.assertEqual(controls(path.read_bytes()), [], "%s holds a control byte" % path)
-
-    def test_the_comment_is_written_as_meant(self):
-        text = rust_release.INSTALLER.read_text(encoding="utf-8")
-        self.assertIn("(app" + chr(92) + "app.old-<stamp>)", text)
 
 
 if __name__ == "__main__":

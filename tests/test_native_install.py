@@ -1,5 +1,7 @@
-"""Today's install.ps1 and the native installation, run over the same scratch PC, step by step: the exit codes, the lines,
-the files, the records, the registry stand-in and what each asked of the core, of Codex and of the watchers.
+"""The last install.ps1 that installed by itself (tests/data/last_script_installer.ps1) and the native installation, run
+over the same scratch PC, step by step: the exit codes, the lines, the files, the records, the registry stand-in and what
+each asked of the core, of Codex and of the watchers. The native side is started as a person or an older version's updater
+starts it, by today's install.ps1; a run that is to be cut is started by itself, since it is that program which is ended.
 
 Where the two differ the difference is written down in tests/data/native_install.json, with its reason, and any other is
 a failure. `python -X utf8 tests/test_native_install.py --write` writes what differs now (a reason stays with its text).
@@ -35,6 +37,10 @@ import test_rust_install as proofs  # noqa: E402  (it puts scripts/build on the 
 import rust_release  # noqa: E402
 
 DATA = HERE / "data" / "native_install.json"
+# install.ps1 as it was when it still did the whole installation, and its place beside today's in a scratch archive.
+LAST = HERE / "data" / "last_script_installer.ps1"
+WHOLE = "whole.ps1"
+FROM = b"# from the archive "
 TARGET = proofs.ROOT / "src" / "rust" / "target"
 OLD, NEW = "0.6.30", "0.6.31"
 ASPECTS = ("code", "lines", "files", "registry", "core", "codex", "watchers")
@@ -101,6 +107,21 @@ for command, moment in (("stop", "after"), ("setup", "before"), ("setup", "after
         ("new", "-Silent", {"cut": command + ":" + moment}), ("old", "-Silent", {"by": "script"}), ("new", "-Silent", {})))
 
 
+# An older version's Install another version: it holds the installer's lock and calls the archive's script on that thread.
+PICK = r"""
+$ErrorActionPreference = 'Stop'
+$lock = New-Object Threading.Mutex($false, '<lock>')
+if (-not $lock.WaitOne(0)) { exit 90 }
+$arguments = @{ Silent = $true }
+& '<script>' @arguments
+$code = $LASTEXITCODE
+$lock.ReleaseMutex()
+Write-Host 'released'
+try { $lock.ReleaseMutex(); Write-Host 'held twice' } catch { }
+exit $code
+"""
+
+
 class World(proofs.Scratch):
     """A scratch PC with its archives; `native` says which of the two installs on it."""
 
@@ -118,9 +139,9 @@ class World(proofs.Scratch):
             self.stages[which] = make_stage(self, which)
         return self.stages[which]
 
-    def command(self, stage: Path, switches: str) -> list:
-        script = str(stage / "install" / "install.ps1")
-        if self.native:
+    def command(self, stage: Path, switches: str, cut: bool = False) -> list:
+        script = str(stage / "install" / ("install.ps1" if self.native else WHOLE))
+        if self.native and cut:
             return [str(BUILDS / "car-install.exe"), self.lock, script, *switches.split()]
         text = "Set-StrictMode -Version 2.0; & '%s' %s; exit $LASTEXITCODE" % (script.replace("'", "''"), switches)
         return [str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -179,7 +200,7 @@ class World(proofs.Scratch):
         codex = self.codex_log.read_text(encoding="utf-8").splitlines() if self.codex_log.is_file() else []
         before = {"records": len(self.records()), "codex": len(codex)}
         try:
-            code, said = self.run(self.command(stage, switches), special)
+            code, said = self.run(self.command(stage, switches, "cut" in special), special)
         finally:
             self.native = native
             if held:
@@ -195,8 +216,7 @@ class World(proofs.Scratch):
 
 
 def tree(home: Path, lock: str) -> list:
-    """Every file with what it holds: a digest, and for the installer's own records their text. The kept script names its
-    scratch's own lock, which is no difference."""
+    """Every file with what it holds: a digest, and for the installer's own records their text."""
     found = []
     for path in sorted(home.rglob("*")) if home.is_dir() else []:
         name = path.relative_to(home).as_posix()
@@ -213,6 +233,11 @@ def tree(home: Path, lock: str) -> list:
 
 
 def digest(path: Path, lock: str) -> str:
+    """Of a kept script only which archive it is from: the two sides start different ones, each naming its scratch's lock."""
+    if path.name in ("install.ps1", WHOLE):
+        said = path.read_bytes().splitlines()[-1]
+        if said.startswith(FROM):
+            return hashlib.sha256(said).hexdigest()[:12]
     return hashlib.sha256(path.read_bytes().replace(lock.encode(), b"")).hexdigest()[:12]
 
 
@@ -243,10 +268,15 @@ def make_stage(world: World, which: str) -> Path:
     app = stage / "payload" / "app"
     proofs.copy_python(app / "bin", host=True)
     shutil.copyfile(BUILDS / proofs.PROOF_CORE, app / "bin" / "codex-auto-resume.exe")
+    # Today's script starts it. The product's own would take this PC's lock and read this person's registry.
+    shutil.copyfile(BUILDS / proofs.PROOF_SETUP, app / "bin" / "codex-auto-resume-setup.exe")
     (app / "held.txt").write_text(which, encoding="utf-8")
     (app / (which + "-only.txt")).write_text(which, encoding="utf-8")
-    installer = stage / "install" / "install.ps1"
-    installer.write_bytes(proofs.compose(installer.read_bytes().decode("utf-8"), world.lock).encode("utf-8"))
+    today = stage / "install" / "install.ps1"
+    whole = LAST.read_text(encoding="utf-8")
+    # The older version has no other script than the whole one, whoever starts it.
+    for name, text in ((WHOLE, whole), ("install.ps1", whole if which == "old" else today.read_text(encoding="utf-8"))):
+        today.with_name(name).write_bytes(proofs.compose(text, world.lock).encode("utf-8") + b"\r\n" + FROM + which.encode())
     return stage
 
 
@@ -339,7 +369,27 @@ class NativeInstallation(unittest.TestCase):
                 self.assertEqual(found, known[name]["differences"])
                 self.assertEqual(bool(known[name]["why"]), bool(found), "a difference has its reason")
 
+    def test_a_script_that_holds_the_lock_lets_the_setup_program_in_and_has_it_back(self):
+        """What an older version's Install another version meets: its script holds the installer's lock, and holds it
+        again, once, when the call returns. ReleaseMutex refuses a thread that does not."""
+        with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder, patched():
+            world = World(Path(folder), True)
+            self.addCleanup(world.stop)
+            text = PICK.replace("<script>", str(world.stage("new") / "install" / "install.ps1").replace("'", "''"))
+            text = text.replace("<lock>", world.lock)
+            script = world.folder / "pick.ps1"
+            script.write_text(text, encoding="utf-8-sig")
+            code, said = world.run([str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                                    "Bypass", "-File", str(script)], {})
+            self.assertEqual(code, 0, said)
+            self.assertIn("Installed and running.", said)
+            self.assertIn("released", said)
+            self.assertNotIn("held twice", said)
+            self.assertTrue(world.running())
+            world.stop()
 
+
+@unittest.skipIf(SKIP, SKIP or "")
 class Starts(unittest.TestCase):
     """What the setup program starts, once an updater or a person has started it out of the temporary folder. A program
     nobody knows that runs out of there is what a security program stops, and so are a console and a compiler."""

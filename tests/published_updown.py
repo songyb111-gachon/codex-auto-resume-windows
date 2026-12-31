@@ -85,26 +85,14 @@ def recovery_states(version=None):
     return names("STATES"), names("WAITING")
 
 
-# Exit without unwinding the installer's finally (which would put the original back).
-# Each anchor must still occur exactly once in the installer in the built archive.
-CUTS = {
-    "record": "else { [IO.File]::Move($temp, $pendingPath) }",
-    "tag": "Save-PendingInstall -From $origin -Running $watcherWasRunning -Version $installedVersion "
-           "-Fresh:$fresh -Keep:$retainStartup -CommitChoice:(-not $provisional)",
-    "journal": "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan }",
-    "moved": "$moved += @{ from = $aside; to = $pair.dst }",
-    "both": "if ($pair.src -eq 'app') { Set-InstallTag }",
-    "copied": "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }",
-    "committed": "if ($canRestore) { Complete-Migration -Moved $moved }",
-    "configured": "Save-PendingInstall -Version (Get-AppVersion -Root $AppDir) -From $edition -Running $needStart",
-    "finished": "[IO.File]::Delete($pendingPath)",
-}
-CUT_EXIT = 86
+# Where a run of this tree's installer ends without a word: before or after what it asks its core. Everything between two of
+# them is cut in the setup program's own tests. No watcher runs here, so none is asked to stop (test_bughunt_install has that).
+CUTS = ("claim-home:after", "verify-home:before", "setup:before", "setup:after", "doctor:before")
 
 
 class Stage:
     """The archive's own script, assets and binaries. Only the installer gets Scratch's registry and watcher."""
-    def __init__(self, scratch, archive, edition, version, interrupt=False):
+    def __init__(self, scratch, archive, edition, version):
         import test_rust_install as proofs
 
         self.version = version
@@ -119,16 +107,11 @@ class Stage:
         self.core = (programs / "codex-auto-resume.exe").replace(self.path / "core.exe")
         self.host = (programs / release.HOST_EXE).replace(self.path / "host.exe")
         shutil.copyfile(proofs.RELEASE["standard"] / proofs.PROOF_CORE, programs / "codex-auto-resume.exe")
+        shutil.copyfile(proofs.RELEASE["standard"] / proofs.PROOF_SETUP, programs / "codex-auto-resume-setup.exe")
         proofs.copy_python(programs, host=True)
         (payload / "CodexAutoResumeSettings.exe").write_bytes(proofs.window(b"published"))
         installer = self.path / "install/install.ps1"
         script = proofs.compose(installer.read_bytes().decode("utf-8"), scratch.lock)
-        if interrupt:
-            for name, anchor in CUTS.items():
-                if script.count(anchor) != 1:
-                    raise AssertionError(f"check the {name} interruption point in {archive}")
-                script = script.replace(anchor, anchor + "\r\n" +
-                                        "if ($env:CAR_CUT -ceq '%s') { [Environment]::Exit(%d) }" % (name, CUT_EXIT))
         installer.write_bytes(script.encode("utf-8"))
 
 

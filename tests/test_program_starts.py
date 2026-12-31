@@ -115,17 +115,14 @@ BOOTSTRAP = {
 INSTALL = {
     "Invoke-Outside": (_OUTSIDE, "started inside a packaged app: this script again outside its private registry"),
     "Get-OutsideSource": ("run (", "what that run outside executes: this script"),
-    "Get-ProcessTable": ("compile", "three calls of Windows that say whether a packaged app is an ancestor"),
+    "Invoke-SetupProgram": ("start, start x2", "this archive's setup program does the installation, or says that this runs inside a packaged app"),
     "Remove-OwnUninstallEntry": ("bypass, powershell", "starts nothing: the line it looks for in Windows' list of programs"),
     "Invoke-Codex": ("start", "Codex registers or forgets the plugin, and its limit of time is kept"),
     "Get-CodexCli": ("run $RuntimeCore", "the installed core says whether the Store's Codex is signed by OpenAI"),
     "Invoke-Setup": ("run $Core", "the installed core sets up, repairs or removes the installation"),
     "Invoke-InstalledEngine": ("run $Python", "the same for an installation that is still Python"),
-    "Wait-WatcherEnded": ("run $Core", "the installed core says whether the watcher has ended"),
-    "Open-ClosedDashboard": ("start, start x3", "the Dashboards it closed are opened again, each on its page"),
     "Remove-PurgeRemainder": ("run $temporary", "starts nothing: a block of this script that reads a name"),
-    "(script)": ("run $PayloadCore, run $registerPlugin, run $verifier",
-                 "the archive's core claims a new home, and an installation's core or this archive's proves whose it is"),
+    "(script)": ("run $verifier", "an installation's core or this archive's proves whose it is before it is removed"),
 }
 BATCH = {
     "Install.cmd": ("bypass, chcp, powershell", "what a person runs by hand: install.ps1 with UTF-8 in the console"),

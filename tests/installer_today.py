@@ -13,6 +13,8 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 DATA = HERE / "data/installer_today.json"
+# The script whose transaction this is: the last one that installed by itself. The setup program is compared with it.
+SCRIPT = HERE / "data/last_script_installer.ps1"
 
 
 # The answers used by install_double.py, in-process as in test_setup_hunt.
@@ -138,7 +140,7 @@ def stage(pc, edition, version):
     import test_edition_bootstrap as archive
     import test_rust_install as proofs
 
-    source = (ROOT / "src/setup/rust/install.ps1").read_text("utf-8")
+    source = SCRIPT.read_text("utf-8")
     script = instrument(proofs.compose(source, pc.lock).replace("\r\n", "\n"))
     extra = ["payload/app/bin/" + name for name in ("codex-auto-resume.exe", "car_core.dll", "CodexAutoResume.exe")]
     extra.append("payload/runtime/pythonw.exe")

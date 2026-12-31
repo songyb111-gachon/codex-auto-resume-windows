@@ -1,4 +1,5 @@
-"""Freeze the script transaction before replacing it. All live runs use scratch PCs."""
+"""The transaction of the last script that installed by itself, which the setup program is compared with, and who calls
+the installer. All live runs use scratch PCs."""
 import json
 import os
 from pathlib import Path
@@ -115,7 +116,7 @@ def fixtures():
         "v0.6.29-beta.4": "Native installer window.",
         "v0.6.29": "Last published origin.",
     }
-    source = (today.ROOT / "src/setup/rust/install.ps1").read_text(encoding="utf-8")
+    source = today.SCRIPT.read_text(encoding="utf-8")
     for table in ("StateSchemaSince", "AdvancedStateSince"):
         body = source.split("$" + table + " = ", 1)[1].split("\n$", 1)[0]
         for version, schema in re.findall(r"@\('([^']+)', (\d+)\)", body):

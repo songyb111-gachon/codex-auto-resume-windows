@@ -8,6 +8,9 @@ converts the state first, through the new core's `downgrade-state --to <that ver
 scripts/bootstrap.ps1's Convert-StateForOlder does before an older version is installed (keeping the Rust version where
 that fails), and puts the advanced settings back from a copy taken before the Rust setup ran.
 
+That is the setup program's work (car-deploy forward/recover/reader.rs), which holds the table and the reading of the
+`downgrade:` line in tests of its own (car-deploy's tests/support/reader.rs).
+
 Every scenario runs the installers whole on a scratch home, as tests/test_rust_install.py and
 tests/test_review9_install.py do - their Scratch, stages and stand-ins - with the wrapper's `setup-fails-after`
 (v0.6.26's cmd_setup when its `install` step fails: it registers, starts the watcher, and returns 1). This module's
@@ -25,6 +28,7 @@ from __future__ import annotations
 from contextlib import closing
 import json
 from pathlib import Path
+import re
 import sqlite3
 import subprocess
 import sys
@@ -44,6 +48,7 @@ REAL_CORE = proofs.RELEASE["standard"] / "codex-auto-resume.exe"
 WRAPPER = r'''import os, sqlite3, subprocess, sys, time
 sys.path.insert(0, %(tests)r)
 import install_double
+import native_install_core
 words = sys.argv[1:]
 mode = os.environ.get("CAR_UNDO_MODE", "").split(",")
 home = install_double.home_path()
@@ -74,7 +79,7 @@ if words[:1] == ["setup"]:
             db.execute("PRAGMA user_version = 9")
         db.commit()
         db.close()
-    code = install_double.main(words)
+    code = native_install_core.main(words)
     print("error: the state could not be prepared (v0.6.26's `incomplete`, after registering and starting)")
     sys.exit(1)
 if words[:1] == ["downgrade-state"]:
@@ -95,7 +100,7 @@ if words[:1] == ["downgrade-state"]:
     sys.stdout.write(done.stdout.decode("utf-8", "replace"))
     sys.stderr.write(done.stderr.decode("utf-8", "replace"))
     sys.exit(done.returncode)
-sys.exit(install_double.main(words))
+sys.exit(native_install_core.main(words))
 '''
 
 # One waiting record, written through a tagged release's own store; and what that store makes of the state.
@@ -324,11 +329,10 @@ class UndoStateProofs(unittest.TestCase):
         self.assert_python_back(done)
 
 
-class CopiedTablesTests(unittest.TestCase):
-    """The put-back's tables and version functions are scripts/bootstrap.ps1's at v0.6.26, line for line."""
+class TableTests(unittest.TestCase):
+    """The versions the put-back converts for, and the settings it leaves them, are scripts/bootstrap.ps1's at v0.6.26."""
 
-    LINES = ("$StateSchemaSince = ", "$AdvancedStateSince = ", "$AdvancedReadableFrom = ", "$AdvancedMarkSince = ")
-    FUNCTIONS = ("Get-VersionParts", "Compare-ProductVersion", "Get-SinceValue")
+    READER = ROOT / "src" / "rust" / "crates" / "car-deploy" / "src" / "forward" / "recover" / "reader.rs"
 
     @classmethod
     def setUpClass(cls):
@@ -337,105 +341,21 @@ class CopiedTablesTests(unittest.TestCase):
         if shown.returncode != 0:
             raise unittest.SkipTest("%s is not in this checkout" % proofs.REFERENCE)
         cls.tag = shown.stdout.decode("utf-8").replace("\r\n", "\n")
-        cls.ours = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
+        cls.ours = cls.READER.read_text(encoding="utf-8")
 
-    @staticmethod
-    def statement(text: str, start: str) -> str:
-        """The assignment that starts a line with `start`, with the lines that continue it (indented)."""
-        lines = text.split("\n")
-        found = [index for index, line in enumerate(lines) if line.startswith(start)]
-        if len(found) != 1:
-            raise AssertionError("%r starts %d lines" % (start, len(found)))
-        index = found[0]
-        taken = [lines[index]]
-        while lines[index + 1].startswith(" " * 8) and not lines[index + 1].lstrip().startswith("#"):
-            index += 1
-            taken.append(lines[index])
-        return "\n".join(taken)
+    def rows(self, name: str) -> list:
+        table = self.tag.split("\n$%s = " % name, 1)[1].split("))", 1)[0]
+        return re.findall(r"@\('([^']+)', ([0-9]+)", table)
 
-    def test_every_table_is_the_tags(self):
-        for start in self.LINES:
-            self.assertEqual(self.statement(self.ours, start), self.statement(self.tag, start), start)
+    def test_the_schemas_are_the_tags(self):
+        body = self.ours.split("fn schema(", 1)[1].split("\n}", 1)[0]
+        self.assertEqual(re.findall(r'\("([^"]+)", ([0-9]+)\)', body), self.rows("StateSchemaSince"))
 
-    def test_every_function_that_reads_them_is_the_tags(self):
-        for name in self.FUNCTIONS:
-            self.assertEqual(proofs.function_text(self.ours, name), proofs.function_text(self.tag, name), name)
-
-
-@unittest.skipUnless(proofs.POWERSHELL.is_file(), "Windows PowerShell")
-class ConvertStateForPutBackTests(unittest.TestCase):
-    """Convert-StateForPutBack alone, with the core stood in: which schema each Python version is converted to, and how
-    the one `downgrade:` line is read (Convert-StateForOlder's rule)."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.text = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_bytes().decode("utf-8").replace("\r\n", "\n")
-        cls.tables = "\n".join(CopiedTablesTests.statement(cls.text, start)
-                               for start in CopiedTablesTests.LINES + ("$StateSchemaBefore = ",))
-        cls.functions = "\n".join(proofs.function_text(cls.text, name) for name in
-                                  CopiedTablesTests.FUNCTIONS + ("Convert-StateForPutBack",))
-
-    def convert(self, version: str, lines=("downgrade: converted 1 0 0 0 0",), code: int = 0, state: bool = True):
-        with tempfile.TemporaryDirectory(prefix="car-undo-state-convert-") as folder:
-            home = Path(folder)
-            (home / "config").mkdir()
-            if state:
-                (home / "config" / "state.sqlite").write_bytes(b"")
-            core = home / "core.exe"
-            core.write_bytes(b"")
-            said = "".join("$script:SetupLines.Add('%s')\n" % line.replace("'", "''") for line in lines)
-            script = ("Set-StrictMode -Version 2.0\n$ErrorActionPreference = 'Stop'\n" + self.tables + "\n"
-                      + self.functions + "\n"
-                      + "$OwnedHome = '%s'\n$Core = '%s'\n" % (home, core)
-                      + "function Invoke-Setup {\n    param([string[]]$Arguments)\n"
-                      + "    Write-Host ('asked ' + (@($Arguments) -join ' '))\n"
-                      + "    $script:SetupLines = New-Object System.Collections.Generic.List[string]\n"
-                      + said + "    return %d\n}\n" % code
-                      + "Write-Host ('answer ' + (Convert-StateForPutBack -Version '%s'))\n" % version)
-            done = subprocess.run([str(proofs.POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-                                   "Bypass", "-Command", script], capture_output=True, encoding="utf-8",
-                                  errors="replace", timeout=120, creationflags=proofs.NO_WINDOW,
-                                  stdin=subprocess.DEVNULL)
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        asked = [line[len("asked "):] for line in done.stdout.splitlines() if line.startswith("asked ")]
-        answer = [line[len("answer "):] for line in done.stdout.splitlines() if line.startswith("answer ")]
-        return asked, answer[0]
-
-    def test_each_version_is_converted_to_its_own_schema(self):
-        cases = {"0.5.2": 2, "0.5.7": 2, "0.6.0": 3, "0.6.10": 3, "0.6.11-alpha": 3, "0.6.11-alpha.2": 3,
-                 "0.6.11-beta": 4, "0.6.14": 4, "0.6.15": 4, "0.6.16-alpha": 4}
-        for version, schema in cases.items():
-            asked, answer = self.convert(version)
-            self.assertEqual(asked, ["downgrade-state --to %d --stop-watcher" % schema], version)
-            self.assertEqual(answer, "converted 1 0 0 0 0", version)
-
-    def test_a_version_on_schema_5_asks_nothing(self):
-        for version in ("0.6.15-beta", "0.6.16-beta", "0.6.16", "0.6.20-beta.3", "0.6.26"):
-            self.assertEqual(self.convert(version), ([], "kept"), version)
-
-    def test_no_state_or_an_unread_version_asks_nothing(self):
-        self.assertEqual(self.convert("0.6.10", state=False), ([], "kept"))
-        for version in ("", "0.6", "0.6.10-dev", "v0.6.10"):
-            self.assertEqual(self.convert(version), ([], "unread"), version)
-
-    def test_the_line_is_read_as_the_bootstrap_reads_it(self):
-        cases = [
-            (("downgrade: converted 007 1 2 3 1",), 0, "converted 7 1 2 3 1"),
-            (("downgrade: nothing",), 0, "nothing"),
-            (("downgrade: watcher-running",), 3, "watcher-running"),
-            (("downgrade: failed",), 1, "failed"),
-            (("downgrade: nothing",), 1, "failed"),
-            (("downgrade: watcher-running",), 0, "failed"),
-            (("downgrade: converted 1 0 0 0 0",), 2, "failed"),
-            (("downgrade: converted 1 0 0 0 2",), 0, "failed"),
-            (("downgrade: converted 1 0 0 0",), 0, "failed"),
-            (("downgrade: nothing", "downgrade: nothing"), 0, "failed"),
-            ((), 0, "failed"),
-            (("state rewritten as schema 3",), 0, "failed"),
-            (("Downgrade: nothing",), 0, "failed"),
-        ]
-        for lines, code, answer in cases:
-            self.assertEqual(self.convert("0.6.10", lines=lines, code=code)[1], answer, (lines, code))
+    def test_the_settings_are_left_to_the_versions_that_read_them(self):
+        self.assertIn("\n$AdvancedReadableFrom = 7\n", self.tag)
+        self.assertIn("\n$AdvancedMarkSince = '0.6.17'\n", self.tag)
+        self.assertIn('since(version, "0.6.17")', self.ours.split("fn reads_settings(", 1)[1].split("\n}", 1)[0])
+        self.assertLess([version for version, form in self.rows("AdvancedStateSince") if int(form) >= 7][-1], "0.6.17")
 
 
 if __name__ == "__main__":

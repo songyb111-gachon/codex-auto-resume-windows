@@ -116,33 +116,6 @@ function Get-CimInstance {
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "1")
 
-    def test_a_possible_legacy_watcher_is_checked_but_only_a_confirmed_one_is_restarted(self):
-        start = INSTALL.index("    $candidates = Get-OwnedWatcherProcess")
-        before = INSTALL[start:INSTALL.index("    $watcherWasRunning =", start)]
-        stop = INSTALL[INSTALL.index("    $previousWatcherStillRunning = $false", start):
-                       INSTALL.index("    # The Dashboard, as the watcher", start)]
-        probe = r"""
-$ErrorActionPreference = 'Stop'
-$script:stopped = $script:WatcherStoppedForUpdate = $false
-$upgrade = $true
-function Get-OwnedWatcherProcess {
-    if ($script:stopped) { return ,@() }
-    return ,@([pscustomobject]@{Name='pythonw.exe'})
-}
-function Invoke-InstalledEngine {
-    if ($args[0] -eq 'watcher-running') { return [int]$env:CAR_RESULT }
-    if ($args[0] -ne 'stop') { throw 'unexpected' }
-    $script:stopped = $true
-    return 0
-}
-function Step {}
-function Ok {}
-"""
-        for answer in (0, 1, 2):
-            result = run_ps(probe + before + stop + '\n$stopped; $WatcherStoppedForUpdate', CAR_RESULT=str(answer))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.splitlines(), ['True', str(answer == 0)])
-
     def test_another_marketplace_is_refused_before_setup(self):
         head = INSTALL[INSTALL.index("param("):INSTALL.index("$ErrorActionPreference = 'Stop'")]
         for name in ("another", "", "  ", "codex-auto-resume-windows"):
@@ -150,42 +123,6 @@ function Ok {}
                 result = run_ps("$ErrorActionPreference='Stop'\n& {\n" + head +
                                 "\n'accepted' } -MarketplaceName $env:CAR_NAME", CAR_NAME=name)
                 self.assertEqual("accepted" in result.stdout, name == "codex-auto-resume-windows", result.stderr)
-
-    def test_only_the_verified_local_registration_is_used(self):
-        work = INSTALL[INSTALL.index("    $notRun =", INSTALL.index("Step 'Registering the Codex plugin'")):
-                       INSTALL.index("    Progress 'plugin' 3 3")]
-        probe = r"""
-$ErrorActionPreference = 'Stop'
-$MarketplaceName = 'codex-auto-resume-windows'
-$PluginName = 'codex-auto-resume'
-$AppDir = 'C:\fixture\app'
-$codex = 'stand-in'
-$editionChange = $false
-function Warn {}
-function Step {}
-function Ok {}
-function Progress {}
-function Write-PluginNotUpdated {}
-function Resolve-Canonical($path) { return $path }
-function Get-MarketplaceRoot { return $env:CAR_ROOT }
-function Invoke-Codex($exe, $words) {
-    $line = $words -join ' '
-    [Console]::WriteLine($line)
-    if ($line -like 'plugin marketplace add *' -and $env:CAR_FAIL -eq '1') {
-        return @{Code=1; Err='already added from a different source'; Out=''}
-    }
-    return @{Code=0; Err=''; Out=''}
-}
-"""
-        for path, failed, expect in [(r"C:\fixture\app", "1", False), (r"C:\elsewhere", "0", False),
-                                     ("", "0", False), (r"C:\fixture\app", "0", True)]:
-            with self.subTest(path=path, failed=failed):
-                result = run_ps(probe + work, CAR_ROOT=path, CAR_FAIL=failed)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn("plugin marketplace add", result.stdout)
-                self.assertEqual("plugin add " in result.stdout, expect, result.stdout)
-                if not expect:
-                    self.assertNotIn("plugin marketplace upgrade", result.stdout)
 
     def test_check_only_with_unreadable_local_metadata(self):
         start = SCRIPT.index("# Not $version:")
@@ -306,12 +243,15 @@ class WatcherStartup(unittest.TestCase):
         self.assertIn("self.host.lock(&path.to_string_lossy(), timeout)", write)
 
     def test_both_upgrade_waits_count_the_stop_request(self):
-        for script, stop in ((INSTALL, "Invoke-InstalledEngine @('stop')"),
-                             (SCRIPT, "@(& $core 'stop' 2>$null)")):
-            at = script.index(stop, script.index("function Stop-WatcherBeforeOlder") if script == SCRIPT else
-                              script.index("Step 'Stopping the running watcher"))
-            self.assertIn("[Diagnostics.Stopwatch]::StartNew()", script[at - 150:at])
-            self.assertIn("$clock.ElapsedMilliseconds", script[at:at + 550])
+        at = SCRIPT.index("@(& $core 'stop' 2>$null)", SCRIPT.index("function Stop-WatcherBeforeOlder"))
+        self.assertIn("[Diagnostics.Stopwatch]::StartNew()", SCRIPT[at - 150:at])
+        self.assertIn("$clock.ElapsedMilliseconds", SCRIPT[at:at + 550])
+        # The installation's own: the clock is read before the old version is asked. A slow answer runs in car-deploy
+        # (`watcher_stop_uses_the_script_clock_and_installed_engine`), as does which watcher counts as one that ran.
+        wait = (ROOT / "src/rust/crates/car-deploy/src/windows/watcher.rs").read_text(encoding="utf-8")
+        ask = wait.index("RoleCall::Stop, out)")
+        self.assertIn("let deadline = site.clock.now().saturating_add(Duration::from_secs(60));", wait[ask - 250:ask])
+        self.assertIn("if site.clock.now() >= deadline {", wait[ask:ask + 200])
 
 
 class WrittenPromises(unittest.TestCase):

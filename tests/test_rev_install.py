@@ -23,7 +23,7 @@ import test_bughunt_install as bughunt  # noqa: E402
 import test_installer_signin_kept as signin  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
-COPIED = "if ($plan.Count -gt 0) { Write-CopyJournal -Path $Journal -Root $OwnedHome -Entries $plan -Copied }"
+COPIED = "setup:before"  # every file is in place, and nothing of the new version has been set up
 
 
 class Installs(bughunt.Installs):
@@ -31,22 +31,6 @@ class Installs(bughunt.Installs):
         done = self.scratch.install(stage, "-Silent", *switches, **env)
         self.assertEqual(done.returncode, 0, self.said(done))
         return done
-
-    def cut_after(self, stage: Path, anchor: str, *switches: str, **env):
-        """The run ends right after the line that starts with `anchor`, without its `finally`: the power goes."""
-        script = stage / "install" / "install.ps1"
-        whole = script.read_bytes()
-        lines = whole.splitlines(keepends=True)
-        hits = [at for at, line in enumerate(lines) if line.strip().startswith(anchor.encode())]
-        self.assertEqual(len(hits), 1, anchor)
-        lines.insert(hits[0] + 1, b"        [Environment]::Exit(86)\r\n")
-        try:
-            script.write_bytes(b"".join(lines))
-            cut = self.scratch.install(stage, "-Silent", *switches, **env)
-        finally:
-            script.write_bytes(whole)
-        self.assertEqual(cut.returncode, 86, self.said(cut))
-        return cut
 
     def words(self, name: str) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == name]
@@ -113,14 +97,14 @@ class AdvancedEntered(Installs):
     def test_a_restart_between_the_copy_and_setup_finds_every_feature_off(self):
         self.ok(self.standard)
         self.arm()
-        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.cut(self.advanced, COPIED, "-AllowEditionChange")
         self.assertTrue(self.scratch.registered()["run"], "the sign-in value starts what is in app\\bin now")
         self.assertFalse(self.armed.exists(), "the advanced watcher would run what was left armed")
 
     def test_an_uninstall_after_that_restart_does_not_bring_them_back(self):
         self.ok(self.standard)
         self.arm()
-        self.cut_after(self.advanced, COPIED, "-AllowEditionChange")
+        self.cut(self.advanced, COPIED, "-AllowEditionChange")
         self.ok(self.advanced, "-Uninstall")
         self.assertEqual((self.scratch.home / "config/edition-left.txt").read_text(encoding="ascii").strip(), "advanced")
         self.ok(self.advanced)
@@ -130,7 +114,7 @@ class AdvancedEntered(Installs):
         self.ok(self.standard)
         self.arm()
         self.ok(self.standard, "-Uninstall")
-        self.cut_after(self.advanced, COPIED)
+        self.cut(self.advanced, COPIED)
         self.assertFalse(self.armed.exists())
 
     def test_where_they_cannot_be_turned_off_nothing_is_installed(self):
@@ -310,11 +294,11 @@ class SignInChoice(Installs):
         stage = self.stage("standard")
         for counted in ({}, {"CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}):
             with self.subTest(**counted):
-                self.cut_after(stage, COPIED, "-SkipStartup")
+                self.cut(stage, COPIED, "-SkipStartup")
                 done = self.ok(stage, **counted)
                 self.assertFalse(self.runs_at_sign_in(), self.said(done))
                 self.ok(stage, "-Uninstall", "-Purge")
-        self.cut_after(stage, COPIED, "-SkipStartup")
+        self.cut(stage, COPIED, "-SkipStartup")
         self.ok(stage, **self.ASKED)
         self.assertTrue(self.runs_at_sign_in(), "asked again, and ticked")
 
@@ -371,10 +355,7 @@ class Records(unittest.TestCase):
                 self.assertEqual(said(), wanted, output)
                 self.assertTrue(record.is_file(), "until the installation is set up")
                 self.assertFalse((config / "state.sqlite.restoring").exists())
-        script = signin.INSTALL_PS1.replace("\r\n", "\n")
-        self.assertLess(script.index("    Restore-PickedState -Root $OwnedHome"),
-                        script.index("    # Move everything aside first, copy second"))
-        self.assertLess(script.index("Step 'Setting up the watcher'"), script.index("foreach ($name in @($PickRecord,"))
+        # When an installation asks for it: car-deploy, interrupted_pick_rechecks_counter_and_writers.
 
     def test_a_stale_record_never_comes_true_again(self):
         # A first installation's record, a complete tree an older installer put there since, and a new run that
@@ -395,7 +376,7 @@ $held = [IO.File]::Open($pendingPath, 'Open', 'Read', 'None')
 try { Save-PendingInstall -From standard -Running $true -Version '0.6.28' } catch { } finally { $held.Dispose() }
 $now = Get-PendingInstall $OwnedHome
 if ($now -and $now.From -ceq 'first') { throw 'the stale first installation is true again' }
-""", self.home)
+""", self.home, bughunt.WRITER)
         self.assertEqual(code, 0, output)
 
 

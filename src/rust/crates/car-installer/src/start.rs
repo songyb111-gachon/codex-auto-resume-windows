@@ -345,18 +345,23 @@ mod tests {
         assert!(held(&dir.path.join("gone.exe")).unwrap().is_none());
     }
     #[test]
-    fn live_outside_gates_are_identical_and_repair_first_holds_the_lock() {
+    fn the_scripts_leave_an_app_the_same_way_and_repair_first_holds_the_lock() {
         let bootstrap = include_str!("../../../../../scripts/bootstrap.ps1").replace("\r\n", "\n");
         let setup = include_str!("../../../../setup/rust/install.ps1").replace("\r\n", "\n");
-        fn gate(s: &str) -> &str {
-            s.split_once("$script:HostAppSource = @'")
-                .unwrap()
-                .1
-                .split_once("# <<< the outside gate")
-                .unwrap()
-                .0
+        // Who asks differs: the installer's script asks its setup program, so nothing in it is compiled.
+        fn body<'a>(s: &'a str, name: &str) -> &'a str {
+            let (_, body) = s.split_once(&format!("\nfunction {name} {{\n")).unwrap();
+            body.split_once("\n}\n").unwrap().0
         }
-        assert_eq!(gate(&bootstrap), gate(&setup));
+        for name in [
+            "Get-OutsideSource",
+            "Get-OutsideVariables",
+            "Send-OutsideLines",
+            "Invoke-Outside",
+        ] {
+            assert_eq!(body(&bootstrap, name), body(&setup, name), "{name}");
+        }
+        assert!(!setup.contains("Add-Type -TypeDefinition") && !setup.contains("HostAppSource"));
         let repair = bootstrap.split_once("Step 'Checking it over'").unwrap().1;
         let (_, after) = repair.split_once("$held = $lock.WaitOne(0)").unwrap();
         let (before, _) = after
