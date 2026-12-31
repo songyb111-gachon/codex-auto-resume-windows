@@ -3,6 +3,10 @@
 mod night;
 #[path = "uncertain/refunds.rs"]
 mod refunds;
+#[path = "uncertain/takeover.rs"]
+mod takeover;
+#[path = "uncertain/unreadable.rs"]
+mod unreadable;
 #[path = "repeat/world.rs"]
 mod world;
 

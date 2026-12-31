@@ -4,44 +4,31 @@
 //! twice is the same record - and a record whose turn is no longer the thread's latest is superseded rather than
 //! recovered. v0.6.14: the edition's plug is asked at P17 about a failure core never recovers alone (engine/relaxed.rs).
 
-use std::collections::BTreeSet;
-
 use crate::RecordState;
 use car_machine::domain::record::{RecordRef, Timestamp};
 use car_machine::domain::{skips, states};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::py_str;
 use car_machine::pyval;
-use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF, NOT_RECOVERED};
-use car_policy::classify::failures::{self, ADMISSIBLE, UNKNOWN, USAGE_LIMIT};
+use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF};
+use car_policy::classify::failures::{self, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
 use car_policy::plug::{Alternative, Answer, Point, paced_as};
 use car_scheduler::TurnRow;
 
-use crate::compaction::COMPACTED;
 use crate::lags::available;
 use crate::options::limits_of;
-use crate::py::{self, WRONG_KIND, field, get, row, text};
+use crate::py::{self, WRONG_KIND, field, get, next_count, row};
 use crate::rec::{columns, state_of};
 use crate::relaxed::UNADMITTED_SECONDS;
 use crate::seam::{Register, ResetHint};
 use crate::{Detection, Engine, Rec, Res, Row};
 
-/// v0.6.16-beta.3 (issue #27): how far before the look-back window failed turns are still read, to say once that each
-/// came before it (A16) - the longest look-back Settings allow.
-pub const PASSED_OVER_SECONDS: f64 = 7.0 * 86400.0;
-/// The most (turn, reason) pairs and explained turns kept, the oldest let go first; and the most skip lines one check
-/// writes - the rest are counted in one line.
-pub const SKIPS_KEPT: usize = 20000;
-pub const SKIPS_AT_ONCE: usize = 20;
+mod passed;
+pub use passed::{PASSED_OVER_SECONDS, SKIPS_AT_ONCE, SKIPS_KEPT};
+use passed::{UNJUDGED, turn_key};
 
 /// `(reason, kind word)` of domain/skips.py.
 pub type Why = (String, Value);
-
-/// A turn id as a key of what was said.
-fn turn_key(value: &Value) -> String {
-    text(value).map_or_else(|| py_str(value), str::to_owned)
-}
 
 impl Engine {
     /// `waiting_state(row)`: the wait a record returns to when it goes back to waiting now.
@@ -136,83 +123,6 @@ impl Engine {
         None
     }
 
-    /// `_skip(thread_id, turn_id, reason, kind)`: one line for a failed turn not taken up, once per turn and reason.
-    pub(crate) fn skip(&mut self, thread_id: &str, turn_id: &Value, reason: &str, kind: &Value) {
-        if self
-            .skips_told
-            .keep_pair(&turn_key(turn_id), reason, SKIPS_KEPT)
-        {
-            let detail = Value::Array(vec![turn_id.clone(), Value::from(reason), kind.clone()]);
-            self.log(Some(thread_id), "not_taken_up", detail);
-        }
-    }
-
-    /// `_say_passed_over(since, asking)`: why each failed turn the history did not bring was passed over, once per
-    /// turn; and how many failed turns the check saw, when that number changes. Never costs the tick.
-    fn say_passed_over(&mut self, since: f64, asking: bool) {
-        let before = if self.passed_since != Some(since) {
-            0.0_f64.max(since - PASSED_OVER_SECONDS)
-        } else {
-            since
-        };
-        self.passed_since = Some(since);
-        let known: BTreeSet<String> = self.passed_known.keys().map(str::to_owned).collect();
-        let Ok(read) = self.source.try_passed_over(since, before, &known) else {
-            return;
-        };
-        let mut said: Vec<RecordRef<'_>> = Vec::new();
-        for entry in read.passed() {
-            if entry.reason().as_str() == Some(NOT_RECOVERED)
-                && asking
-                && entry
-                    .category_text()
-                    .as_str()
-                    .is_some_and(|c| ADMISSIBLE.contains(&c) && c != COMPACTED)
-            {
-                continue;
-            }
-            // Explained once, and only where a reason is given: an empty one still is.
-            let turn = turn_key(get(entry.to_row(), "turn_id"));
-            if self.passed_known.keep(&turn, SKIPS_KEPT) && !entry.reason().absent() {
-                said.push(entry);
-            }
-        }
-        // The newest first, SKIPS_AT_ONCE of them, and how many more in one line. No time, or none that is a number,
-        // is the oldest.
-        let at =
-            |entry: &RecordRef<'_>| entry.timestamp(Timestamp::Completed).or(0.0).unwrap_or(0.0);
-        car_machine::pyval::sort_by(&mut said, &mut |a, b| {
-            at(b)
-                .partial_cmp(&at(a))
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        for (index, entry) in said.iter().enumerate() {
-            // The history's own words, printed as they are where they are no text.
-            let row = entry.to_row();
-            let (turn, reason) = (get(row, "turn_id"), py_str(get(row, "reason")));
-            if index < SKIPS_AT_ONCE {
-                let thread = entry.thread_id().or_empty();
-                self.skip(thread, turn, &reason, get(row, "kind"));
-            } else {
-                self.skips_told
-                    .keep_pair(&turn_key(turn), &reason, SKIPS_KEPT);
-            }
-        }
-        if said.len() > SKIPS_AT_ONCE {
-            let more = (said.len() - SKIPS_AT_ONCE).to_string();
-            self.log(None, "not_taken_up_more", Value::from(more));
-        }
-        let seen = read.seen();
-        if self
-            .seen_failed
-            .as_ref()
-            .is_none_or(|old| !py::eq(old, seen))
-        {
-            self.seen_failed = Some(seen.clone());
-            self.log(None, "failed_turns_seen", Value::from(py_str(seen)));
-        }
-    }
-
     // --------------------------------------------------------------- collect
     /// `_owner(thread_id, turn_id)`: which of our records put its continuation into this turn, if any.
     pub fn owner(&mut self, thread_id: &str, turn_id: &str) -> Res<Option<String>> {
@@ -248,7 +158,7 @@ impl Engine {
         if progress.answered() {
             return Ok(Value::Null); // something happened; the chain starts over
         }
-        py::plus_one(get(last, "no_progress_count"))
+        next_count(get(last, "no_progress_count"))
     }
 
     pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Res<()> {
@@ -295,13 +205,16 @@ impl Engine {
             let shape = row.shift_remove("shape").unwrap_or(Value::Null);
             row.shift_remove("admissible");
             *turn = TurnRow::from_row(row); // tell_needs_you still reads the stripped rows
-            let failure = &*turn;
-            let detected = self.source.try_detect(failure);
-            let mut record = self.known_here(detected.map_err(|error| error.class())?)?;
+            let detected = self.source.try_detect(turn).map_err(|e| e.class())?;
+            // A failed read still stops detection. A key that cannot be made belongs to this turn alone.
+            let Ok(mut record) = self.known_here(detected) else {
+                self.unjudged_turn(turn.as_ref());
+                continue;
+            };
             let mut hint = None;
             if record.is_none()
                 && let Some((found, corroborated)) =
-                    self.corroborated(failure.as_ref(), &shape, quiet)?
+                    self.corroborated(turn.as_ref(), &shape, quiet)?
             {
                 // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
                 // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
@@ -311,26 +224,32 @@ impl Engine {
             }
             let admissible = record.is_none() && admissible;
             if admissible {
-                let offered = self.source.try_admissible(failure);
-                record = self.known_here(offered.map_err(|error| error.class())?)?;
+                let offered = self.source.try_admissible(turn).map_err(|e| e.class())?;
+                let Ok(offered) = self.known_here(offered) else {
+                    self.unjudged_turn(turn.as_ref());
+                    continue;
+                };
+                record = offered;
             }
             let Some(record) = record else { continue };
-            // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
-            // leaves it (looked at, not recovered) and never stops the read for the other conversations.
+            // A corroborated failure that could not be registered never stops the read for the other conversations. A
+            // busy database and a refusal read alike here, and neither says anything of the failure: it is said once
+            // and tried again at the next look.
             if let Some(hint) = hint {
                 if self
                     .collect_one(&record, &shape, admissible, asking, Some(hint))
                     .is_err()
                 {
-                    if self.uncorroborated.len() > 512 {
-                        self.uncorroborated.clear();
-                    }
-                    let key = record.as_ref().id().or_empty().to_owned();
-                    self.uncorroborated.insert(key);
+                    self.unjudged_turn(record.as_ref());
                 }
                 continue;
             }
-            self.collect_one(&record, &shape, admissible, asking, None)?;
+            if let Err(error) = self.collect_one(&record, &shape, admissible, asking, None) {
+                if !self.damaged(record.as_ref().thread_id().or_empty()) {
+                    return Err(error);
+                }
+                self.unjudged_turn(record.as_ref());
+            }
         }
         // v0.6.16-beta.3: and why every other failed turn of the read was passed over (issue #27).
         self.say_passed_over(since, asking);
@@ -363,7 +282,8 @@ impl Engine {
         }
         let mut record = failure.to_row().clone();
         record.insert(Str::from("category"), Value::from(USAGE_LIMIT));
-        let Some(record) = self.known_here(Some(Detection::from_row(record)))? else {
+        let Ok(Some(record)) = self.known_here(Some(Detection::from_row(record))) else {
+            self.unjudged_turn(failure);
             return Ok(None);
         };
         let known = record.as_ref();
@@ -372,14 +292,22 @@ impl Engine {
         if self.uncorroborated.contains(&key)
             || self.known_otherwise.contains(&key)
             || !self.store.thread_enabled(thread)?
-            || self.store.get(&key)?.is_some()
         {
             return Ok(None);
         }
-        let completed = known
-            .timestamp(Timestamp::Completed)
-            .arithmetic()
-            .ok_or(WRONG_KIND)?;
+        match self.store.get(&key) {
+            Ok(None) => {}
+            Ok(Some(_)) => return Ok(None),
+            Err(error) if !self.damaged(thread) => return Err(error.into()),
+            Err(_) => {
+                self.unjudged_turn(failure);
+                return Ok(None);
+            }
+        }
+        let Some(completed) = known.timestamp(Timestamp::Completed).arithmetic() else {
+            self.unjudged_turn(failure);
+            return Ok(None);
+        };
         let snapshot = self
             .source
             .try_failure_snapshot(thread, known.turn_id().or_empty())
@@ -474,8 +402,10 @@ impl Engine {
         }
         let now = self.now();
         if admissible {
-            let completed = found.timestamp(Timestamp::Completed).arithmetic();
-            let completed = completed.ok_or(WRONG_KIND)?;
+            let Some(completed) = found.timestamp(Timestamp::Completed).arithmetic() else {
+                self.unjudged(thread, turn_id, UNJUDGED);
+                return Ok(());
+            };
             let asked = self.unadmitted.get(&key).copied().unwrap_or(-1e18);
             if completed < now - ladder::ADMISSION_MAX_AGE as f64
                 || now - asked < UNADMITTED_SECONDS
@@ -523,11 +453,13 @@ impl Engine {
         let Ok(progress) = self.source.try_turn_progress(thread, turn) else {
             return Ok(());
         };
-        if !matches!(
-            self.child_ready(thread, turn, owner.as_deref(), progress),
-            Ok(true)
-        ) {
-            return Ok(());
+        match self.child_ready(thread, turn, owner.as_deref(), progress) {
+            Ok(true) => {}
+            Ok(false) => return Ok(()),
+            Err(_) => {
+                self.unjudged(thread, turn_id, "outcome_check_unavailable");
+                return Ok(());
+            }
         }
         let carry = if owner.is_some() {
             Value::Null
@@ -553,7 +485,10 @@ impl Engine {
         let poll = self.options.conservative_poll_seconds;
         let (state, when) = if usage {
             if reset.is_set() {
-                let reset_at = reset.arithmetic().ok_or(WRONG_KIND)?;
+                let Some(reset_at) = reset.arithmetic() else {
+                    self.unjudged(thread, turn_id, UNJUDGED); // A damaged hint cannot justify a schedule.
+                    return Ok(());
+                };
                 (
                     RecordState::WaitingReset,
                     (now + 30.0).max(reset_at + self.options.reset_grace_seconds),

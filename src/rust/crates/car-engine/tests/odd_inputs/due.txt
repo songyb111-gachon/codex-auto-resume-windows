@@ -66,19 +66,19 @@ row.category: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 
 row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.hold: = missing null | #27 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
-row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #29 later inf huge | #8 word surrogate listed
-row.reset_at: = missing null | #30 false true 0 -0.0 7 -2 1.5 nan empty list map | #31 later | #32 inf huge | #8 word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #33 later inf huge | #8 word surrogate listed
-row.objection_at: = missing null | #34 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 | #29 later | #30 nan inf huge empty word surrogate list listed map
+row.reset_at: = missing null | #31 false true 0 -0.0 7 -2 1.5 | #32 later | #33 nan inf huge empty word surrogate list listed map
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 | #34 later | #30 nan inf huge empty word surrogate list listed map
+row.objection_at: = missing null | #35 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.task_print: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.detected_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.chain_origin_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.marker: #35 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #36 word
+row.marker: #36 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #37 word
 row.attempt_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.recovery_attempts: = missing null false true 0 -0.0 -2 1.5 empty list map | #37 7 later inf huge | #38 nan word surrogate listed
+row.recovery_attempts: = missing null false true 0 -0.0 | #38 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 session.enabled: #39 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 session.observe_only: = missing null false 0 -0.0 empty list map | #40 true 7 -2 1.5 later nan inf huge word surrogate listed
 
@@ -481,10 +481,14 @@ GATES(KEY,consent/BLOCK/cancel_requested)
 @4 54
 
 #30
+@4 54
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#31
 @57 1
 erver_5xx", "reset_at": <null> <it>
 
-#31
+#32
 @4 47
 usage_check_asked(KEY)
 @52 0
@@ -493,26 +497,22 @@ GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
 UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": 1790000560.0},Some(1790000000.0),None)
 LOG Some("thread") waiting_reset "waiting_reset"
 
-#32
-@4 47
-usage_check_asked(KEY)
-@52 0
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@54 4
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-LOG Some("thread") waiting_reset "waiting_reset"
-
 #33
+@4 54
+usage_check_asked(KEY)
+LOG Some("thread") eligibility_check_failed_no_submission null
+
+#34
 @4 6
 @11 42
 GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
 @54 4
 UPDATE(KEY,{"state": "waiting_retry", "last_error": null},Some(1790000000.0),None)
 
-#34
+#35
 @21 1
 
-#35
+#36
 @15 1
 foreign_queued(thread,<[marker]> 
 @41 2
@@ -521,7 +521,7 @@ marker_presence(thread,<[marker]>
 @46 1
 SEND(thread,<[marker]>
 
-#36
+#37
 @15 1
 foreign_queued(thread,<[marker]> odd
 @41 2
@@ -530,7 +530,7 @@ marker_presence(thread,<[marker]> odd
 @46 1
 SEND(thread,<[marker]> odd
 
-#37
+#38
 @11 41
 GATES(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/BLOCK/recovery_budget no_progress_budget/PASS/ok)
 @53 0
@@ -539,10 +539,6 @@ entered_before(KEY,retry_budget_exhausted)
 UPDATE(KEY,{"state": "retry_budget_exhausted", "last_error": "recovery_budget", "outcome_at": 1790000000.0},Some(1790000000.0),None)
 LOG Some("thread") retry_budget_exhausted "recovery_budget"
 notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "retry_budget_exhausted", "reason": "recovery_budget"})
-
-#38
-@30 0
-LOG Some("thread") continuation_text_fallback null
 
 #39
 @4 54
@@ -1097,11 +1093,11 @@ done
     notify(objection,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "until": 1790000300.0})
 
 row.objection_at: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 nan empty list map | #2 later inf huge | #3 word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 | #2 later | #3 nan inf huge empty word surrogate list listed map
 row.objection_until: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.state: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #3 list listed map
-row.last_error: = missing null | #5 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
-tier: #7 missing | #8 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.state: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #5 list listed map
+row.last_error: = missing null | #6 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty word
+tier: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @21 2
@@ -1150,9 +1146,8 @@ GATES(KEY,consent/PASS/ok schedule/WAIT/postponed)
 UPDATE(KEY,{"state": "waiting_retry", "last_error": null},Some(1790000000.0),None)
 
 #3
-@0 1
-<done> raised TypeError
 @4 25
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #4
 @7 3
@@ -1163,19 +1158,24 @@ g_retry", "last_error": <null, "next_retry_at": 1790000300.0> "other_recovery_in
 <notify(objection,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "until": 1790000300.0})> LOG Some("thread") waiting_retry "other_recovery_in_flight"
 
 #5
+@0 1
+<done> raised TypeError
+@4 25
+
+#6
 @28 0
 LOG Some("thread") waiting_retry null
 
-#6
+#7
 @27 1
 g_retry", "last_error": <null> <it>
 
-#7
+#8
 @0 1
 <done> raised SourceError
 @22 7
 
-#8
+#9
 @22 1
 get(KEY)
 settings()
@@ -1224,7 +1224,7 @@ done
     clock
     UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "usage_probe_at": null},Some(1790000000.0),None)
 
-row.not_before: #1 missing null false true 0 -0.0 7 -2 1.5 nan empty list map | = later inf huge | #2 word surrogate listed
+row.not_before: #1 missing null false true 0 -0.0 7 -2 1.5 | = later | #2 nan inf huge empty word surrogate list listed map
 row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty word
 row.state: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
@@ -1289,9 +1289,8 @@ LOG Some("thread") continuation_submitted null
 notify(starting,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null})
 
 #2
-@0 1
-<done> raised TypeError
 @4 4
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 #3
 @8 0
@@ -1681,7 +1680,7 @@ done
     clock
     CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
 
-row.reset_at: = missing null false 0 -0.0 empty list map | #1 true 7 -2 1.5 nan | #2 later | #3 inf huge | #4 word surrogate listed
+row.reset_at: = missing null false 0 -0.0 | #1 true 7 -2 1.5 | #2 later | #3 nan inf huge empty word surrogate list listed map
 
 #1
 @33 0
@@ -1702,20 +1701,9 @@ UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry
 LOG Some("thread") waiting_reset "waiting_reset"
 
 #3
-@4 16
+@4 29
 usage_check_asked(KEY)
-@21 8
-GATES(KEY,consent/PASS/ok schedule/WAIT/waiting_reset)
-@30 1
-@32 1
-UPDATE(KEY,{"state": "waiting_reset", "last_error": "waiting_reset", "next_retry_at": "inf"},Some(1790000000.0),None)
-LOG Some("thread") waiting_reset "waiting_reset"
-
-#4
-@0 20
-raised TypeError
-@21 2
-@25 8
+LOG Some("thread") eligibility_check_failed_no_submission null
 
 == the claim refused at submission_safe, other_recovery_in_flight
 done

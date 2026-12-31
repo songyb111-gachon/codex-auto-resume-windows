@@ -32,20 +32,37 @@ impl Engine {
         let kinds = needsyou::kinds(&self.policy());
         for failure in failures {
             let turn = failure.as_ref();
-            let done = turn.timestamp(Timestamp::Completed);
             let category = turn.category_text().or_empty();
             let thread = turn.thread_id().or_empty();
-            // A failure with no time is passed by. One whose time is no number ends the look.
+            let Some(done) = turn
+                .timestamp(Timestamp::Completed)
+                .arithmetic()
+                .filter(|at| at.is_finite())
+            else {
+                // Without its time nobody can say whether it is still news: the missing notice is said instead.
+                if kinds.contains(&category) && self.store.thread_enabled(thread)? {
+                    let id = get(turn.to_row(), "turn_id");
+                    self.unjudged(thread, id, "needs_you_unavailable");
+                }
+                continue;
+            };
             if kinds.contains(&category)
-                && !done.absent()
-                && now - done.arithmetic().ok_or(WRONG_KIND)? <= needsyou::WINDOW_SECONDS as f64
+                && now - done <= needsyou::WINDOW_SECONDS as f64
                 && self.store.thread_enabled(thread)?
             {
                 let found = Detection::from_row(turn.to_row().clone());
                 let keyed = self.known_here(Some(found))?.ok_or(WRONG_KIND)?;
-                if self.store.get(keyed.as_ref().id().or_empty())?.is_none() {
-                    let key = turn.id().or_empty();
-                    self.notice(key, thread, category, now, Map::new())?;
+                match self.store.get(keyed.as_ref().id().or_empty()) {
+                    Ok(None) => {
+                        let key = turn.id().or_empty();
+                        self.notice(key, thread, category, now, Map::new())?;
+                    }
+                    Ok(Some(_)) => {}
+                    Err(error) if !self.damaged(thread) => return Err(error.into()),
+                    Err(_) => {
+                        let id = get(turn.to_row(), "turn_id");
+                        self.unjudged(thread, id, "needs_you_unavailable");
+                    }
                 }
             }
         }

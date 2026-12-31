@@ -17,6 +17,7 @@ use crate::machine::policy::USAGE_LIMIT;
 use crate::machine::policy::gates::{Limits, birth_stop, inherited};
 use crate::machine::vocab::STATES;
 use crate::session::Store;
+use crate::swept::{OLDEST_FIRST, home_text, state_words};
 use crate::validate::{self, is_usage, validated_record};
 use crate::value::{
     Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, words,
@@ -109,6 +110,32 @@ pub const UNCONFIRMED_STATES: &[&str] = &[
     RecordState::SubmissionUnknown.as_str(),
     RecordState::OutcomeUnverified.as_str(),
 ];
+
+/// The restriction to these states, this home and what is still followed, with its parameters.
+pub(crate) fn selection(
+    wanted: &[&str],
+    home_key: Option<&str>,
+    follow: Option<(f64, f64)>,
+) -> (String, Vec<Value>) {
+    let mut parameters = words(wanted);
+    let home = match home_key {
+        Some(home) => {
+            parameters.push(string(home));
+            " AND home_key=?"
+        }
+        None => "",
+    };
+    // still_followed: never age out a queue receipt or a missing timestamp.
+    let live = if let Some((now, window)) = follow {
+        parameters.extend([now, now, window].map(Float));
+        " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
+             ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
+    } else {
+        ""
+    };
+    let filter = format!(" AND state IN ({}){home}{live}", marks(wanted.len()));
+    (filter, parameters)
+}
 
 impl Store {
     /// `register(record, now, ...)`: the record with its schedule and its chain, in one transaction. False,
@@ -253,7 +280,7 @@ impl Store {
             set_lit(&mut row, "last_error", crate::value::optional(reason));
             let row = validated_record(row)?;
             let columns = record_columns();
-            let values: Vec<Value> = columns.iter().map(|name| get(&row, name).clone()).collect();
+            let values: Vec<_> = columns.iter().map(|name| get(&row, name).clone()).collect();
             execute(
                 connection,
                 &format!(
@@ -396,13 +423,7 @@ impl Store {
 
     fn all_as<T>(&self, keep: impl Fn(Row) -> T) -> Result<Vec<T>> {
         self.read(|connection| {
-            self.sorted_as(
-                connection,
-                "",
-                " ORDER BY detected_at, interruption_id",
-                &[],
-                |row| Some(keep(row)),
-            )
+            self.sorted_as(connection, "", OLDEST_FIRST, &[], |row| Some(keep(row)))
         })
     }
 
@@ -472,21 +493,11 @@ impl Store {
         follow: Option<(f64, f64)>,
         mut keep: impl FnMut(RecordRef<'_>) -> bool,
     ) -> Result<Vec<Record>> {
-        let wanted: Vec<&str> = STATES
-            .iter()
-            .copied()
-            .filter(|word| states.iter().any(|state| state.as_str() == *word))
-            .collect();
+        let wanted = state_words(states);
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let home = home_key
-            .map(|key| {
-                key.as_text()
-                    .as_str()
-                    .ok_or_else(|| Error::store("Invalid home_key"))
-            })
-            .transpose()?;
+        let home = home_text(home_key)?;
         self.selected_as(&wanted, home, follow, |row| {
             let record = Record::from_row(row);
             keep(record.as_ref()).then_some(record)
@@ -503,31 +514,8 @@ impl Store {
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let mut parameters = words(wanted);
-        let home = match home_key {
-            Some(home) => {
-                parameters.push(string(home));
-                " AND home_key=?"
-            }
-            None => "",
-        };
-        // still_followed: never age out a queue receipt or a missing timestamp.
-        let live = if let Some((now, window)) = follow {
-            parameters.extend([now, now, window].map(Float));
-            " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
-             ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
-        } else {
-            ""
-        };
-        self.read(|connection| {
-            self.sorted_as(
-                connection,
-                &format!(" AND state IN ({}){home}{live}", marks(wanted.len())),
-                " ORDER BY detected_at, interruption_id",
-                &parameters,
-                keep,
-            )
-        })
+        let (filter, parameters) = selection(wanted, home_key, follow);
+        self.read(|connection| self.sorted_as(connection, &filter, OLDEST_FIRST, &parameters, keep))
     }
 
     /// `failure_marks()`: {failed_at, started_at, unconfirmed_at} for the icon.

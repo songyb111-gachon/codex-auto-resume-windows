@@ -22,7 +22,7 @@ use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
-use car_scheduler::{RecordChanges, Row, SessionSettings};
+use car_scheduler::{RecordChanges, Row, SessionSettings, Sweep};
 use car_store::Store;
 use car_store::records::Update;
 
@@ -77,6 +77,18 @@ impl car_scheduler::Store for EngineStore {
         self.0
             .records_at(states, home, Some(time()))
             .map_err(car_store::Error::into_fault)
+    }
+
+    fn swept_records(&self, sweep: &mut Sweep<'_>) -> Result<Vec<Record>, Fault> {
+        let follow = sweep.time.map(|time| time());
+        let found = self
+            .0
+            .swept(sweep.states, sweep.home, follow, sweep.wanted)
+            .map_err(car_store::Error::into_fault)?;
+        for lost in &found.left_out {
+            (sweep.left_out)(&lost.id, &lost.thread);
+        }
+        Ok(found.records)
     }
 
     fn select_records(

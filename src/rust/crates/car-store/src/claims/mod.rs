@@ -65,6 +65,14 @@ fn priced(store: &Store, connection: &Connection, row: &Row, refund: bool) -> Re
     Ok(claim_cost(row, refund, parent.as_ref()))
 }
 
+/// A count that has no next one: SQLite would write the sum as a number no record may hold, and nothing could read the
+/// record again. No budget lets that many go.
+fn counted_out(row: &Row) -> bool {
+    *get(row, "attempt_count") == int(i64::MAX)
+}
+
+const COUNTED_OUT: (&str, &str) = ("attempt_budget", "recovery_budget");
+
 fn refused(name: &str, reason: &str) -> Claimed {
     (false, Some(name.to_string()), Some(reason.to_string()))
 }
@@ -348,6 +356,9 @@ impl Store {
             if options.forced {
                 forced_claim(&row, now, &mut vector, options);
             }
+            if counted_out(&row) {
+                vector.set(COUNTED_OUT.0, gate(BLOCK, COUNTED_OUT.1));
+            }
             let mut refusal = ["consent", "submission_safe", "schedule", "chain_budget", "attempt_budget", "no_progress_budget"]
                 .iter()
                 .find_map(|name| {
@@ -437,6 +448,9 @@ impl Store {
         };
         if !resend_candidate(row, now, window) {
             return Ok(refused("submission_safe", "possibly_sent"));
+        }
+        if counted_out(row) {
+            return Ok(refused(COUNTED_OUT.0, COUNTED_OUT.1));
         }
         let mut vector = gates.clone();
         vector.set("consent", consent(connection, settings, row)?);

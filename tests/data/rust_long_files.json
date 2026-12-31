@@ -49,7 +49,6 @@
   "src/rust/crates/car-codex/src/pairing.rs": 948,
   "src/rust/crates/car-codex/src/transport/mod.rs": 783,
   "src/rust/crates/car-config/src/paths.rs": 711,
-  "src/rust/crates/car-engine/src/dispatch.rs": 714,
   "src/rust/crates/car-host/src/abi.rs": 929,
   "src/rust/crates/car-machine/src/vocab_gen.rs": 964,
   "src/rust/crates/car-platform/src/kernel.rs": 790,

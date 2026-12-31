@@ -12,7 +12,7 @@ use car_policy::classify::gates::{PASS, PLUGGED, Vector, WAIT, decode_gates, gat
 use car_policy::plug::{Alternative, QueuedRoute, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
-use crate::py::{self, get, with};
+use crate::py::{self, get, kept_time, with};
 use crate::rec::{columns, state_of};
 use crate::{Engine, RecordState, Res, Row};
 
@@ -76,7 +76,7 @@ impl Engine {
         self.loaded_since.remove(key);
         // The plug is told the time as it is kept. Null, zero and "" are none: the send counts then, and now after it.
         let kept = |which, name| {
-            let set = record.timestamp(which).is_set();
+            let set = record.timestamp(which).arithmetic().is_some_and(kept_time);
             set.then(|| get(row, name).clone())
         };
         let since = kept(Timestamp::FirstQueued, "first_queued_at")

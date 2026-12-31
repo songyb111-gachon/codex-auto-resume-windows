@@ -32,7 +32,7 @@ const PARENT: &[&str] = &[
     "parent.submitted_at",
 ];
 
-fn listing(odd: &Odd, category: &str, turn: Vec<(&str, Value)>) -> Script {
+pub(super) fn listing(odd: &Odd, category: &str, turn: Vec<(&str, Value)>) -> Script {
     let failure = changed(whole("waiting_retry", category), turn);
     let script = ready(odd, failure.clone());
     script.current.lock().unwrap().take();

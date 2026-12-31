@@ -42,6 +42,7 @@ pub mod impossible;
 pub mod kinds;
 mod lags;
 pub mod launches;
+mod leftout;
 pub mod measurement;
 pub mod notices;
 pub mod options;
@@ -57,6 +58,7 @@ pub mod routes;
 pub mod seam;
 pub mod storeview;
 pub mod tosession;
+mod waits;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -235,6 +237,7 @@ pub struct Engine {
     pub(crate) told: HashSet<String>,
     pub(crate) declined: HashSet<String>,
     pub(crate) skips_told: py::Kept,
+    pub(crate) left_out: leftout::LeftOut,
     pub(crate) passed_known: py::Kept,
     pub(crate) seen_failed: Option<Value>,
     /// A test seam (S4.2's scenario proxy, seat proxy5f2; the product sets none): the reference's private
@@ -386,6 +389,7 @@ impl Engine {
             told: HashSet::new(),
             declined: HashSet::new(),
             skips_told: py::Kept::default(),
+            left_out: Default::default(),
             passed_known: py::Kept::default(),
             seen_failed: None,
             off_told: false,
@@ -462,6 +466,7 @@ impl Engine {
         if let Ok(map) = std::mem::replace(&mut self.tick_policy, Value::Null).into_object() {
             self.policy_values = map;
         }
+        self.say_left_out();
         if self.kept_notice.take() {
             self.log(None, "once_words_kept", Value::Null);
         }

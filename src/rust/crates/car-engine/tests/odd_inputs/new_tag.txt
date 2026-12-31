@@ -42,9 +42,8 @@ reading.windows: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge em
 @5 17
 
 #2
-@0 1
-<done> raised TypeError
-@7 17
+@7 15
+LOG Some("thread") detection_unavailable_no_submission null
 
 #3
 @16 1
@@ -238,16 +237,19 @@ thread") reset_expected <"1790000100"> "1790000500"
 @16 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
 @19 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 #24
 @16 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @19 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 #25
 @16 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "corroborated:codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @19 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 == a window high in the snapshot
 done
@@ -296,9 +298,8 @@ reading.windows: #27 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge 
 @5 21
 
 #2
-@0 1
-<done> raised TypeError
-@7 21
+@7 19
+LOG Some("thread") detection_unavailable_no_submission null
 
 #3
 @9 17
@@ -497,16 +498,19 @@ thread") reset_expected <"1790000100"> "1790000500"
 @20 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
 @23 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 #24
 @20 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @23 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 #25
 @20 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "corroborated:codex:secondary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @23 3
+LOG Some("thread") detection_unavailable_no_submission null
 
 #26
 @11 15

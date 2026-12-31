@@ -11,15 +11,15 @@ use car_machine::pyval;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::{USAGE_LIMIT, reset_carried};
 use car_policy::classify::gates::{
-    BLOCK, PASS, POSTPONED, QUIET_HOURS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets,
-    gate_consent, gate_submission_safe, paced,
+    BLOCK, PASS, UNKNOWN, Vector, WAIT, decode_gates, gate, gate_budgets, gate_consent,
+    gate_submission_safe, paced,
 };
 use car_policy::plug::{Alternative, Answer, Point, QUEUED, Sender};
 
 use crate::lags::available;
-use crate::launches::SubmissionGuard;
+use crate::launches::{Held, SubmissionGuard};
 use crate::options::{LimitsMap, limits_of};
-use crate::py::{self, WRONG_KIND, field, get, truthy};
+use crate::py::{self, field, get, truthy};
 use crate::rec::columns;
 use crate::seam::Claim;
 use crate::{Engine, Rec, RecordState, Res, Row};
@@ -142,22 +142,7 @@ impl Engine {
         let mut forced =
             !is_pass(&vector, "schedule") && self.send_now(rec, &mut vector, now, quiet_until);
         if !is_pass(&vector, "schedule") {
-            let due = rec.as_ref().timestamp(Timestamp::NextRetry).or_zero() <= now;
-            let said = vector.get("schedule").map_or("", |gate| gate.1.as_str());
-            const RESET: &str = "waiting_reset";
-            if said == RESET && due {
-                // A usage reset still ahead is a wait with a reason, never a record that is due every poll.
-                let reset = rec.as_ref().timestamp(Timestamp::Reset).arithmetic();
-                let reset = reset.ok_or(WRONG_KIND)?;
-                let wait = reset + self.options.reset_grace_seconds - now;
-                self.wait(row, RESET, Some(RESET), wait, &mut vector)?;
-            } else if said == POSTPONED && due {
-                self.postponed(rec, &mut vector, now)?;
-            } else if said == QUIET_HOURS {
-                let wait = quiet_until.ok_or(WRONG_KIND)? - now;
-                self.quiet(row, &mut vector, wait)?;
-            }
-            return Ok(());
+            return self.scheduled(rec, &mut vector, now, quiet_until);
         }
         // P7: due by core's schedule, and the plug may say not yet; SEND_NOW here passes the spacing and the attempt
         // budget.
@@ -641,8 +626,8 @@ impl Engine {
         }
         drop(held);
         let response = {
-            let app = route.is_none().then_some(app);
-            let guard = SubmissionGuard::new(self, key, &claim, app);
+            let held = route.map_or(Held::Loaded(app), |_| Held::Routed);
+            let guard = SubmissionGuard::new(self, key, &claim, held, forced);
             let sent = crate::caught::guarded(|| match &sender {
                 Sender::Backend => Ok(self.backend.send(&claimed_thread, &words, &guard)?),
                 // `plughands.Channel.send`: the launch guard entered first, the channel called only where it held.

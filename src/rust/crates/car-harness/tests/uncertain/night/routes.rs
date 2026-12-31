@@ -122,3 +122,124 @@ fn queue_for_open_refreshes_after_a_slow_last_look() {
 fn a_route_refreshes_both_before_and_after_opening() {
     slow_open(false)
 }
+
+/// Something that happens to the conversation once its continuation is on the way.
+type Meanwhile = Arc<std::sync::Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+/// A conversation the app does not hold: its continuation queued for opening, or a route of the edition's own.
+#[derive(Clone)]
+struct Away {
+    queued: bool,
+    act: Meanwhile,
+    sent: Arc<AtomicU64>,
+}
+impl Plug for Away {
+    fn unloaded(&self, _: &Value) -> Hook<Unloaded> {
+        Ok(Answer::Is(if self.queued {
+            Unloaded::Queued(Alternative::QueueForOpen)
+        } else {
+            Unloaded::Route(Box::new(self.clone()))
+        }))
+    }
+}
+impl Route for Away {
+    fn resume(
+        &self,
+        _: &str,
+        still: Option<&dyn Fn() -> bool>,
+        _: Option<&Str>,
+        _: Option<&str>,
+    ) -> Value {
+        if let Some(act) = self.act.lock().unwrap().take() {
+            act();
+        }
+        let ok = still.unwrap()();
+        if ok {
+            self.sent.fetch_add(1, Ordering::SeqCst);
+        }
+        Value::Object(Map::from([(
+            "outcome".into(),
+            if ok { "unknown" } else { "not_started" }.into(),
+        )]))
+    }
+}
+
+/// The queue as the product sends to it: the last look is asked for before the item is written.
+struct Prepares(world::Sim);
+impl Backend for Prepares {
+    fn app_identity(&self) -> Py<Value> {
+        self.0.app_identity()
+    }
+    fn loaded(&self, thread: &str, app: &Value) -> Py<Value> {
+        self.0.loaded(thread, app)
+    }
+    fn usage(&self) -> Py<Value> {
+        self.0.usage()
+    }
+    fn send(&self, t: &str, p: &Str, g: &dyn LaunchGuard) -> Py<Value> {
+        if !g.prepared() {
+            return Ok(Value::Object(Map::from([
+                ("outcome".into(), "not_started".into()),
+                ("error_code".into(), "queue_consent_refused".into()),
+            ])));
+        }
+        self.0.send(t, p, g)
+    }
+    fn delete_queue(&self, t: &str, q: &str) -> Py<Value> {
+        self.0.delete_queue(t, q)
+    }
+}
+
+#[test]
+fn what_a_person_does_while_a_routed_send_is_prepared_stops_it() {
+    for queued in [true, false] {
+        for change in ["nothing", "turn", "message"] {
+            let name = format!("away-{queued}-{change}");
+            let mut w = scratch(&name);
+            let away = Away {
+                queued,
+                act: Arc::default(),
+                sent: Arc::default(),
+            };
+            w.engine.plug = Arc::new(Guarded::new(Box::new(away.clone())));
+            w.engine.backend = Box::new(Prepares(w.sim.clone()));
+            let (thread, id) = due(&mut w, world::QUEUED);
+            w.sim.unloaded.lock().unwrap().insert(thread.clone());
+            let (sim, clock) = (w.sim.clone(), w.clock.clone());
+            *away.act.lock().unwrap() = Some(Box::new(move || match change {
+                "turn" => sim.home().complete(&thread, clock.now()),
+                "message" => {
+                    let queue = sim.home().root.join("queue_1.sqlite");
+                    Connection::open(queue)
+                        .unwrap()
+                        .execute(
+                            "INSERT INTO queued_items(id,thread_id,payload_json,queue_order)
+                             VALUES('other',?1,'{}',1)",
+                            [&thread],
+                        )
+                        .unwrap();
+                }
+                _ => {}
+            }));
+            if queued {
+                let act = away.act.clone();
+                w.engine.log_sink = Box::new(move |_, event, _| {
+                    if event == "queue_submission_started"
+                        && let Some(act) = act.lock().unwrap().take()
+                    {
+                        act();
+                    }
+                });
+            }
+            w.tick(130.);
+            assert!(away.act.lock().unwrap().is_none(), "{name}");
+            let sent = away.sent.load(Ordering::SeqCst) + w.sim.sends.load(Ordering::SeqCst);
+            assert_eq!(sent, u64::from(change == "nothing"), "{name}");
+            if change != "nothing" {
+                let row = w.store.get(&id).unwrap().unwrap();
+                assert_eq!(row["attempt_count"], 0.into(), "{name}");
+                assert_eq!(row["last_claim_at"], Value::Null, "{name}");
+            }
+        }
+    }
+}

@@ -8,7 +8,8 @@
 //! caller hands one (the store validates each write); a record of other types is not one they are asked about.
 
 use car_machine::domain::ids;
-use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::json::Value::{self, Null};
+use car_machine::json::{Map, Options, Str, to_string};
 use car_machine::vocab_gen::domain_states::WAITING;
 
 use super::has;
@@ -97,6 +98,20 @@ pub fn gate_consent(
     pass()
 }
 
+/// Whether a time that is kept is still to come. One that cannot be read is: nothing goes by a time nobody knows.
+pub fn to_come(time: &Value, now: f64) -> bool {
+    !matches!(time, Null) && !arithmetic(time).is_some_and(|at| at <= now)
+}
+
+/// A count against its budget. One that is no whole number from 0 is spent: it earns no further try.
+fn counted(count: &Value) -> f64 {
+    match (count, arithmetic(count)) {
+        (Null, _) => 0.0,
+        (_, Some(count)) if count >= 0.0 && count.fract() == 0.0 => count,
+        _ => f64::INFINITY,
+    }
+}
+
 /// `gate_schedule(record, now, quiet_until=..., early=..., forced=...)`.
 pub fn gate_schedule(
     record: &Row,
@@ -105,15 +120,13 @@ pub fn gate_schedule(
     early: bool,
     forced: bool,
 ) -> Gate {
-    if !(early || forced) && or_zero(get(record, "next_retry_at")) > now {
+    if !(early || forced) && to_come(get(record, "next_retry_at"), now) {
         return gate(WAIT, "not_due");
     }
-    let reset = get(record, "reset_at");
-    if !early && !matches!(reset, Value::Null) && arithmetic(reset).is_some_and(|reset| reset > now)
-    {
+    if !early && to_come(get(record, "reset_at"), now) {
         return gate(WAIT, "waiting_reset");
     }
-    if !forced && or_zero(get(record, "not_before")) > now {
+    if !forced && to_come(get(record, "not_before"), now) {
         return gate(WAIT, POSTPONED);
     }
     if quiet_until.is_some_and(|until| until > now) {
@@ -138,7 +151,7 @@ pub fn gate_submission_safe(record: &Row, others_in_flight: i64) -> Gate {
 
 /// `own_budget_only(record, administrators)`.
 pub fn own_budget_only(record: &Row, administrators: Option<f64>) -> bool {
-    administrators.is_none_or(|limit| or_zero(get(record, "recovery_attempts")) < limit)
+    administrators.is_none_or(|limit| counted(get(record, "recovery_attempts")) < limit)
 }
 
 /// P14's word for a second send that core claimed and proved never left.
@@ -155,7 +168,7 @@ pub fn resend_candidate(record: &Row, now: f64, window: (f64, f64)) -> bool {
     let sent = number(get(record, "submitted_at"));
     let client = get(record, "recovery_client_id");
     let own_client = match (client, text_of(record, "interruption_id")) {
-        (Value::Null, _) => true,
+        (Null, _) => true,
         (Value::Str(_), Some(key)) => {
             text(client) == Some(ids::continuation_client_id(key).as_str())
         }
@@ -287,10 +300,27 @@ pub fn inherited(
     // the count over. v0.6.28 and before kept the parent's, and so counted every one of the chain.
     let count = match failed_turn_progress {
         Value::Bool(true) => 0,
-        _ => arithmetic(get(parent, "no_progress_count")).unwrap_or(0.0) as i64 + 1,
+        _ => (arithmetic(get(parent, "no_progress_count")).unwrap_or(0.0) as i64).saturating_add(1),
     };
     found.push(("no_progress_count", int(count)));
     found
+}
+
+#[test]
+fn inherited_count_stops_at_the_largest_stored_integer() {
+    let count = |stored: Value, progress: bool| {
+        let mut parent = Row::new();
+        parent.insert("no_progress_count".into(), stored);
+        inherited(Some(&parent), &progress.into(), &Value::Null)
+            .into_iter()
+            .find(|(name, _)| *name == "no_progress_count")
+            .unwrap()
+            .1
+    };
+    assert_eq!(count(int(3), false), int(4));
+    assert_eq!(count("bad".into(), false), int(1));
+    assert_eq!(count(int(i64::MAX), true), int(0));
+    assert_eq!(count(int(i64::MAX), false), int(i64::MAX));
 }
 
 /// `birth_stop(parent, failed_turn_progress, limits, usage_category, now=..., legacy_carry=...)`.
@@ -352,7 +382,7 @@ pub fn gate_budgets(
     limits: &Limits,
     usage_category: bool,
 ) -> Vec<(&'static str, Gate)> {
-    let at = |name: &str| arithmetic(get(record, name)).unwrap_or(0.0);
+    let at = |name: &str| counted(get(record, name));
     let chain = if at("chain_continuations") >= limits.max_chain_continuations {
         gate(BLOCK, "chain_cap")
     } else if over_ceiling(record, limits, usage_category) {

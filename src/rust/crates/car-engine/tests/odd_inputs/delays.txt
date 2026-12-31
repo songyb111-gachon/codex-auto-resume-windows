@@ -4,7 +4,7 @@
     claimed(thread)
 
 after: #1 missing null false true 0 -0.0 7 -2 1.5 later nan inf empty word surrogate list listed map | #2 huge
-claimed.recovery_attempts: #3 missing null empty word surrogate list listed map | = false true 0 -0.0 7 -2 1.5 later | #4 nan | #5 inf huge
+claimed.recovery_attempts: #3 missing null empty word surrogate list listed map | = false true 0 -0.0 7 -2 1.5 later huge | #4 nan | #5 inf
 claimed.recovery_turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1

@@ -6,6 +6,8 @@
 //! proves every condition; otherwise it writes nothing. The standard edition's plug never answers RESEND, and nothing
 //! here runs for it: `sighted`, `traceless` and `watch_resent` return at once for NULL.
 
+use car_machine::domain::newtypes::HomeKey;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::{OBSERVING, OUTCOMES};
 use car_policy::classify::failures::{self, USAGE_LIMIT};
@@ -18,7 +20,7 @@ use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, Sch
 use crate::delivery::Outcome;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
-use crate::{Engine, Res, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// How many records the memory of sightings - and of looks that found no trace - holds before it is emptied.
 pub const REMEMBERED: usize = 4096;
@@ -300,19 +302,36 @@ impl Engine {
         }
         self.resent_looked_at = Some(now);
         let window = self.options.unknown_reconcile_window_seconds;
-        let mut states: Vec<&str> = OBSERVING.to_vec();
-        states.extend_from_slice(OUTCOMES);
+        let states: Vec<RecordState> = OBSERVING
+            .iter()
+            .chain(OUTCOMES)
+            .filter_map(|word| RecordState::parse(word))
+            .collect();
         // Every finished record is looked at and few were resent: only those are held, not the whole history at once.
         // Keep a cheap superset while the store holds its read lock. JSON may spell even "resend"
         // with escapes. Decode only after the transaction ends.
-        let mut wanted = |row: &Row| {
+        let mut wanted = |record: RecordRef<'_>| {
+            let row = record.to_row();
             text_of(row, "last_error") != Some("duplicate_marker")
                 && text_of(row, "gate_eval")
                     .is_some_and(|gates| gates.contains(RESEND) || gates.contains('\\'))
         };
-        let home = Some(self.home_key.as_str());
-        for row in self.store.records_where(&states, home, &mut wanted)? {
-            if !was_resent(&row) || now - py::or_number(get(&row, "last_claim_at"), 0.0)? > window {
+        let home = HomeKey::new(self.home_key.as_str().into());
+        for row in self.swept(&states, Some(&home), None, &mut wanted)? {
+            let row = row.into_row();
+            if !was_resent(&row) {
+                continue;
+            }
+            // A claim time that cannot be read hides no duplicate: the submission's own time says as much.
+            let sent = ["last_claim_at", "submitted_at"]
+                .into_iter()
+                .find_map(|name| py::arithmetic(get(&row, name)).filter(|at| at.is_finite()));
+            let Some(sent) = sent else {
+                let id = s(&row, "interruption_id").into();
+                self.unjudged(&s(&row, "thread_id"), &id, "reconciliation_unavailable");
+                continue;
+            };
+            if now - sent > window {
                 continue;
             }
             let looked = (|| -> Res<()> {

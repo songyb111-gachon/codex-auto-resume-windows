@@ -54,6 +54,7 @@ pub mod records;
 pub mod schedule;
 pub mod schema;
 pub mod session;
+pub mod swept;
 mod tx;
 pub mod validate;
 pub mod value;

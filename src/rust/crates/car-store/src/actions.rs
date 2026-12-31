@@ -273,7 +273,7 @@ impl Store {
             let target = waiting_state(&row, now)?;
             execute(
                 connection,
-                "UPDATE interruptions SET state=?, history_hidden_at=NULL, outcome_at=NULL, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=budget_resets+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
+                "UPDATE interruptions SET state=?, history_hidden_at=NULL, outcome_at=NULL, recovery_attempts=0, no_progress_count=0, retry_count=0, chain_continuations=0, budget_resets=min(budget_resets,9223372036854775806)+1, chain_first_detected_at=detected_at, last_error='budget_restored', next_retry_at=? WHERE interruption_id=?",
                 &[string(target), Value::Float(now), string(interruption_id)],
             )?;
             event(connection, now, "reset_budget", Event {
@@ -307,7 +307,7 @@ impl Store {
             }
             execute(
                 connection,
-                "UPDATE interruptions SET next_retry_at=?, retry_now_count=retry_now_count+1, gate_eval=? WHERE interruption_id=?",
+                "UPDATE interruptions SET next_retry_at=?, retry_now_count=min(retry_now_count,9223372036854775806)+1, gate_eval=? WHERE interruption_id=?",
                 &[Value::Float(now), crate::schedule::clicked(&row, now), string(interruption_id)],
             )?;
             event(connection, now, "retry_now", Event {

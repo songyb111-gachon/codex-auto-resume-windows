@@ -72,7 +72,7 @@ after.interruption_id: #8 missing | #9 null false true 0 -0.0 7 -2 1.5 later nan
 after.thread_id: #11 missing | #12 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #13 empty word
 after.state: #14 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-after.first_queued_at: = missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge word surrogate listed
+after.first_queued_at: = missing null false 0 -0.0 -2 nan inf huge empty word surrogate list listed map | #15 true 7 1.5 later
 after.retry_count: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.category: #16 missing | #17 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -263,8 +263,8 @@ after.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge s
 after.state: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.cancel_requested: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
 after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-after.retry_count: #12 missing null nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 -2 | #17 1.5 | #18 later
-after.recovery_attempts: #12 missing null nan inf huge empty word surrogate list listed map | = false true 0 -0.0 -2 1.5 | #19 7 later
+after.retry_count: #12 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 later
+after.recovery_attempts: #17 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false true 0 -0.0 | #18 7 later
 after.category: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -347,8 +347,12 @@ LOG Some(<"thread"> <it>
 RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
 
 #12
-@51 4
-LOG Some("thread") post_send_bookkeeping_failed null
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 5, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
 #13
 @53 1
@@ -367,14 +371,6 @@ LOG Some("thread") failed "queue_launch_retry_limit"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
 #16
-@53 1
-tarted", "retry_count": <1> -1
-
-#17
-@53 1
-tarted", "retry_count": <1> 2.5
-
-#18
 @52 0
 entered_before(KEY,failed)
 @53 2
@@ -382,7 +378,15 @@ UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_
 LOG Some("thread") failed "queue_launch_retry_limit"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
-#19
+#17
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 1, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
+
+#18
 @53 1
 null, "next_retry_at": <1790000005.0> 1790000120.0
 
@@ -457,9 +461,9 @@ after.thread_id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge s
 after.state: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.cancel_requested: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
 after.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-after.retry_count: #12 missing null nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 -2 | #17 1.5 | #18 later
+after.retry_count: #12 missing null -2 1.5 nan inf huge empty word surrogate list listed map | = false 0 | #13 true | #14 -0.0 | #15 7 | #16 later
 after.recovery_attempts: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-after.category: #19 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+after.category: #17 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 after.queue_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
@@ -541,8 +545,12 @@ LOG Some(<"thread"> <it>
 RELEASE(KEY,cancelled,user_cancelled,Some(1790000000.0))
 
 #12
-@51 4
-LOG Some("thread") post_send_bookkeeping_failed null
+@52 0
+entered_before(KEY,failed)
+@53 2
+UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_count": 5, "submitted_at": null, "outcome_at": 1790000000.0},Some(1790000000.0),None)
+LOG Some("thread") failed "queue_launch_retry_limit"
+notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
 #13
 @53 1
@@ -561,14 +569,6 @@ LOG Some("thread") failed "queue_launch_retry_limit"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
 #16
-@53 1
-tarted", "retry_count": <1> -1
-
-#17
-@53 1
-tarted", "retry_count": <1, "submitted_at": null, "next_retry_at": 1790000030.0> 2.5, "submitted_at": null, "next_retry_at": 1790000060.0
-
-#18
 @52 0
 entered_before(KEY,failed)
 @53 2
@@ -576,7 +576,7 @@ UPDATE(KEY,{"state": "failed", "last_error": "queue_launch_retry_limit", "retry_
 LOG Some("thread") failed "queue_launch_retry_limit"
 notify(result,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": null, "state": "failed", "reason": "queue_launch_retry_limit"})
 
-#19
+#17
 @53 1
 null, "next_retry_at": <1790000030.0> 1790000005.0
 

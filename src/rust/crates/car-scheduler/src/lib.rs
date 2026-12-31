@@ -204,6 +204,17 @@ pub struct Withdrawn {
     pub next_retry_at: Option<f64>,
 }
 
+/// One look over the records in `states` that goes on past a stored record that does not hold up.
+pub struct Sweep<'a> {
+    pub states: &'a [RecordState],
+    pub home: Option<&'a HomeKey>,
+    /// Now and the window: only what [`Store::followed_records`] still follows.
+    pub time: Option<&'a dyn Fn() -> (f64, f64)>,
+    pub wanted: &'a mut dyn FnMut(RecordRef<'_>) -> bool,
+    /// Told the id and the conversation of each record left out, as they are written.
+    pub left_out: &'a mut dyn FnMut(&str, &str),
+}
+
 /// What the watch reads and writes of the engine's store (the reference's `Store` methods, keyword for keyword).
 pub trait Store {
     fn get(&self, interruption_id: &str) -> Py<Option<Row>>;
@@ -246,6 +257,15 @@ pub trait Store {
         home_key: Option<&HomeKey>,
     ) -> Result<Vec<Record>, Fault> {
         read_records(self, states, home_key, &mut |_| true)
+    }
+    /// A store that hands its rows over as they are has none to leave out.
+    fn swept_records(&self, sweep: &mut Sweep<'_>) -> Result<Vec<Record>, Fault> {
+        let mut rows = match sweep.time {
+            Some(time) => self.followed_records(sweep.states, sweep.home, time),
+            None => self.records_with(sweep.states, sweep.home),
+        }?;
+        rows.retain(|record| (sweep.wanted)(record.as_ref()));
+        Ok(rows)
     }
     fn update_record(
         &self,

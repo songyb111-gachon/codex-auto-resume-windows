@@ -230,10 +230,10 @@ impl car_scheduler::Store for Script {
         if let Some(Ok(Value::Object(again))) = self.answers.lock().unwrap().get("get again") {
             return Ok(Some(again.clone()));
         }
-        if let Some(Ok(Value::Object(other))) = self.answers.lock().unwrap().get("get other")
+        if let Some(other) = self.answers.lock().unwrap().get("get other")
             && key != KEY
         {
-            return Ok(Some(other.clone()));
+            return maybe(other.clone());
         }
         Ok(self.current.lock().unwrap().clone())
     }

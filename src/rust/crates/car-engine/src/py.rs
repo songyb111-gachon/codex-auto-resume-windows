@@ -81,6 +81,19 @@ pub fn plus_one(value: &Value) -> Res<Value> {
     }
 }
 
+/// Counts carried into a new detection stop at the largest stored integer.
+pub(crate) fn next_count(value: &Value) -> Res<Value> {
+    if let Value::Int(number) = value {
+        if let Some(count) = number.as_i64() {
+            return Ok(count.saturating_add(1).into());
+        }
+        if !number.to_string().starts_with('-') {
+            return Ok(i64::MAX.into());
+        }
+    }
+    plus_one(value)
+}
+
 /// An integer a stored count is (`int(value)`).
 pub fn int_of(value: &Value) -> Res<i64> {
     match value {
@@ -92,6 +105,17 @@ pub fn int_of(value: &Value) -> Res<i64> {
         Value::Float(_) => Err(failed(FaultKind::NumberOverflow)),
         _ => Err(failed(FaultKind::WrongKind)),
     }
+}
+
+/// A count as the store keeps one: a whole number from 0. A boolean and a float that is one still are.
+pub(crate) fn whole(value: &Value) -> Option<i64> {
+    let count = int_of(value).ok()?;
+    (count >= 0 && arithmetic(value) == Some(count as f64)).then_some(count)
+}
+
+/// Whether a stored time says when something was: a number above 0.
+pub(crate) fn kept_time(at: f64) -> bool {
+    at.is_finite() && at > 0.0
 }
 
 /// A `dict` that keeps at most `limit` keys, the oldest let go first, never all at once (engine/detect.py `_keep`).
