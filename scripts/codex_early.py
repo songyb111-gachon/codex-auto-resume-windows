@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import traceback
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -229,7 +230,7 @@ def unpack(blob, integrity, folder):
     with tarfile.open(fileobj=io.BytesIO(blob), mode="r|gz") as archive:
         for i, item in enumerate(archive):
             require(i < 500 and item.offset < 1024 * MIB)
-            if re.fullmatch(r"package/vendor/x86_64-pc-windows-msvc/(?:codex/)?codex\.exe", item.name):
+            if re.fullmatch(r"package/vendor/x86_64-pc-windows-msvc/(?:bin/|codex/)?codex\.exe", item.name):
                 require(item.isfile() and 0 < item.size <= 512 * MIB)
                 data = read_limit(archive.extractfile(item), item.size)
                 require(len(data) == item.size and data.startswith(b"MZ"))
@@ -514,6 +515,7 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1])
     except Exception as error:
-        # A child, registry or GitHub error may contain arbitrary text.
-        print("Codex check stopped:", type(error).__name__, file=sys.stderr)
+        # A child, registry or GitHub error may contain arbitrary text. The lines of this file it came through do not.
+        lines = [str(step.lineno) for step in traceback.extract_tb(error.__traceback__) if step.filename == __file__]
+        print("Codex check stopped:", type(error).__name__, "at line", " > ".join(lines), file=sys.stderr)
         sys.exit(1)

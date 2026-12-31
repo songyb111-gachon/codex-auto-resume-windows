@@ -1,6 +1,7 @@
 """No registry, account, real engine or GitHub in these checks."""
 import base64
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -16,7 +17,19 @@ from test_workflow_privilege import job, text
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+# The script brings the advanced package in from src/advanced/src. Where a run cannot import it, it cannot after this either.
+_alone, _paths = importlib.util.find_spec("codex_auto_resume_advanced") is None, list(sys.path)
 import codex_early as early
+
+
+def leave():
+    if _alone:
+        sys.path[:] = _paths
+        for name in [name for name in sys.modules if name.partition(".")[0] == "codex_auto_resume_advanced"]:
+            del sys.modules[name]
+
+
+leave()
 
 VERSION = "1.2.3"
 TODAY = "2026-12-28"
@@ -213,6 +226,27 @@ class Packages(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     early.unpack(bad, digest, Path(tmp))
 
+    def test_the_program_is_found_in_each_folder_it_was_shipped_in(self):
+        vendor = "package/vendor/x86_64-pc-windows-msvc/"
+
+        def packed(*names):
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode="w:gz") as tar:
+                for name in names:
+                    info = tarfile.TarInfo(vendor + name)
+                    info.size = 2
+                    tar.addfile(info, io.BytesIO(b"MZ"))
+            blob = data.getvalue()
+            return blob, "sha512-" + base64.b64encode(hashlib.sha512(blob).digest()).decode()
+
+        beside = ["bin/codex-code-mode-host.exe", "codex-resources/codex-command-runner.exe", "codex-path/rg.exe"]
+        with tempfile.TemporaryDirectory() as tmp:
+            for place in ["codex.exe", "codex/codex.exe", "bin/codex.exe"]:
+                with self.subTest(place):
+                    self.assertEqual(early.unpack(*packed(*beside, place), Path(tmp)).name, "codex.exe")
+            with self.assertRaisesRegex(ValueError, "no Windows executable"):
+                early.unpack(*packed(*beside, "codex-resources/codex.exe"), Path(tmp))
+
     def test_tags(self):
         index = {"dist-tags": {"latest": VERSION, "alpha": "2.0.0-alpha.9"},
                  "versions": {v: {} for v in [VERSION, "2.0.0-alpha.9", "2.0.0-alpha.10", "3.0.0-linux"]}}
@@ -220,6 +254,11 @@ class Packages(unittest.TestCase):
 
 
 class Processes(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(leave)
+        if _alone:
+            sys.path.append(str(ROOT / "src/advanced/src"))
+
     def test_clean_home(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, GH_TOKEN="private"):
             root = Path(folder)

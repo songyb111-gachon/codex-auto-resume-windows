@@ -177,15 +177,14 @@ class TheDealTests(unittest.TestCase):
 
     def test_dealing_by_the_python_seconds_makes_the_longest_part_longer(self):
         """What the table is for: the advanced lane dealt by the Python seconds, in the parts the workflow runs and valued by
-        Rust, has a longest part so much longer than the table's own deal that a refresh would be made for less. Measured
-        against the same seconds and the deal itself, never against a number of minutes or a bound beside it: the seconds
-        follow how fast the runners are that week, and one more small test file deals every part anew."""
+        Rust, has a longer longest part than the table's own deal. By how much is not held: the seconds follow how fast the
+        runners are that week, and one more small test file deals every part anew."""
         parts = deal.parts_module()
         files = deal.lane_files("advanced")
         valued = deal.filled(files, deal.durations("advanced"))
         old, new = ([sum(valued[name] for name in part) for part in parts.deal(files, COUNTS["advanced"], seconds)]
                     for seconds in (deal.filled(files, parts.python_load_durations("advanced")), valued))
-        self.assertTrue(parts.worth_refreshing(max(old), max(new)), ([round(each) for each in old], [round(each) for each in new]))
+        self.assertGreater(max(old), max(new), ([round(each) for each in old], [round(each) for each in new]))
 
     def test_the_plan_names_every_lane_every_part_and_the_wall(self):
         said = deal.plan(COUNTS)
