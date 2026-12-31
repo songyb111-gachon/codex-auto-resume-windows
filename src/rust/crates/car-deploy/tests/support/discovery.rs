@@ -142,9 +142,6 @@ fn missing_facts_cannot_clear_a_blocker() {
         Ok(false)
     );
     assert!(observe(&proof, &List(vec![hidden.clone(), hidden]), search()).is_err());
-    let mut changed = row(&tmp, "other.exe", 2, 0);
-    changed.name = "old.exe".into();
-    assert!(observe(&proof, &List(vec![changed]), search()).is_err());
     let clear = observe(&proof, &List(vec![]), search()).unwrap();
     assert!(clear.occupants(Role::Holder).unwrap().is_empty());
 }
@@ -233,6 +230,52 @@ fn a_resource_holder_must_still_have_the_observed_birth_time() {
         Err(Unreadable::Denied)
     );
     assert!(scan.file_holders(Path::new(r"..\outside"), &empty).is_err());
+}
+
+/// Between the list and the look at a program its number may be another's, and a file is moved aside while it runs.
+/// Neither ends an installation; what runs in the home counts as what its image says.
+#[test]
+fn a_listed_name_that_is_not_the_images_decides_nothing() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let named = |mut program: Program, name: &str| {
+        program.name = name.into();
+        program
+    };
+    let host = row(&tmp, r"app\bin\CodexAutoResume.exe", 2, 0);
+    let elsewhere = Scratch::new();
+    let list = List(vec![
+        host.clone(),
+        named(row(&elsewhere, "editor.exe", 3, 2), "CodexAutoResume.exe"),
+        named(
+            row(&tmp, r"app\bin\codex-auto-resume.exe", 4, 2),
+            "editor.exe",
+        ),
+        named(
+            row(&tmp, "CodexAutoResumeSettings.exe.old-20260102030405", 5, 0),
+            "CodexAutoResumeSettings.exe",
+        ),
+        named(
+            row(&tmp, r"app\bin\CodexAutoResume.exe", 6, 0),
+            "editor.exe",
+        ),
+    ]);
+    let search = Search {
+        installer: 1,
+        starter: None,
+        cache: None,
+    };
+    let scan = observe(&proof, &list, search).unwrap();
+    assert_eq!(ids(scan.occupants(Role::Watcher).unwrap()), [2, 6]);
+    assert_eq!(ids(scan.occupants(Role::Dashboard).unwrap()), [5]);
+    // The parent told belongs to the name told: it exempts nothing.
+    assert_eq!(ids(scan.occupants(Role::Holder).unwrap()), [4, 5]);
 }
 
 /// A program that was started by a short name keeps it in what Windows says of it.

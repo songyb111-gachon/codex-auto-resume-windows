@@ -85,6 +85,13 @@ impl Row {
     }
 }
 
+fn ours(name: &str) -> bool {
+    [HOST, DASHBOARD, LAUNCHER]
+        .iter()
+        .any(|each| name.eq_ignore_ascii_case(each))
+        || bundled_runtime_name(name)
+}
+
 pub struct Observation<'a> {
     home: &'a VerifiedHome<'a>,
     rows: Vec<Row>,
@@ -128,18 +135,19 @@ pub fn observe<'a>(
             runtime: false,
             spared: false,
         };
-        children.entry(program.parent).or_default().push(index);
+        let mut related = true;
         if let Some(path) = program.image.filter(|s| !s.trim().is_empty()) {
             row.displayed = path;
             let path = &row.displayed;
             let path = Path::new(path);
-            // PID reuse between Toolhelp and the limited-query open.
-            if !path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|v| v.eq_ignore_ascii_case(&row.name))
-            {
-                return Err(Unreadable::Changed);
+            // The list may name an earlier program with this number, whose parent it is then, or the name the
+            // file had before it was moved aside. What runs now is what its image says.
+            let named = path.file_name().and_then(|n| n.to_str());
+            if let Some(named) = named.filter(|n| !n.eq_ignore_ascii_case(&row.name)) {
+                related = false;
+                if ours(named) || !ours(&row.name) {
+                    row.name = named.to_owned();
+                }
             }
             // Avoid opening unrelated paths (including network images).
             let spelling = car_platform::paths::normcase(path.to_str().ok_or(Unreadable::Invalid)?);
@@ -148,7 +156,8 @@ pub fn observe<'a>(
                     || cache.as_ref().is_some_and(|root| inside(spelling, root))
             };
             // A program started by a short name (RUNNER~1) keeps it: only the disk knows whose it is then.
-            let short = spelling.contains('~') && spelling.get(..3) == home.root.get(..3);
+            let short =
+                spelling.contains('~') && spelling.chars().take(3).eq(home.root.chars().take(3));
             let image = if near(&spelling) {
                 canonical(path)?
             } else if short {
@@ -167,6 +176,9 @@ pub fn observe<'a>(
                 roots.push(index);
             }
             row.image = Some(image);
+        }
+        if related {
+            children.entry(program.parent).or_default().push(index);
         }
         rows.push(row);
     }
