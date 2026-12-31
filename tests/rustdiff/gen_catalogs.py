@@ -48,6 +48,9 @@ SETUP_WORDS += ("installer.done.blocked",)
 # v0.6.30: what the Dashboard says when it holds an install back because Settings is not saved, right after
 # installer.done.not_started, which it said until then. The Dashboard alone says it.
 SETUP_WORDS += ("installer.done.unsaved",)
+# v0.6.31: an installation somebody else, or other options, had begun is finished with the installer the sentence names,
+# right after installer.done.blocked. The setup window alone says it.
+SETUP_WORDS += ("installer.done.continue_with",)
 # The Dashboard asks before closing with unsaved changes.
 SETUP_WORDS += ("dashboard.close.unsaved", "dashboard.close.keep", "dashboard.close.discard")
 AMENDED += SETUP_WORDS

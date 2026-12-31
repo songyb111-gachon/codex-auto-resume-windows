@@ -704,6 +704,7 @@
   "installer.done.started_again": "İzleyici daha önce beklenmedik şekilde sona ermişti, bu yüzden yeniden başlatıldı ve çalışıyor.",
   "installer.done.plugin_left": "Codex {minutes} dakika içinde yanıt vermedi, bu yüzden eklenti orada hâlâ kayıtlı olabilir ve kaldırılan klasörü gösterebilir. Codex yeniden yanıt verdiğinde eklentiyi Codex'te kaldırın veya aşağıdaki günlükteki iki komutu çalıştırın.",
   "installer.done.blocked": "Bu bilgisayardaki bir güvenlik programı {file} dosyasını durdurmuş veya kaldırmış olabilir. Bir şeyin değişip değişmediğini ve nereden daha fazla okunabileceğini aşağıdaki günlük söyler.",
+  "installer.done.continue_with": "v{version} {edition} sürüm yükleyicisini kullanarak ilk hesap ve seçeneklerle devam edin.",
   "installer.done.not_started": "Yükleyici başlatılamadı.",
   "installer.done.unsaved": "“{page}” sayfasında kaydedilmemiş değişiklikler var. Kaydedin veya atın, sonra yeniden deneyin.",
   "dashboard.close.unsaved": "“{page}” sayfasında kaydedilmemiş değişiklikler var. Kaydetmeden kapatılsın mı?",

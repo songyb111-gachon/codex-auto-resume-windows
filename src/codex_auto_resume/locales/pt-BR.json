@@ -704,6 +704,7 @@
   "installer.done.started_again": "O monitor tinha terminado de forma inesperada antes, por isso foi iniciado de novo e está em execução.",
   "installer.done.plugin_left": "O Codex não respondeu em {minutes} minutos, então o plugin pode continuar registrado nele e apontar para a pasta removida. Quando o Codex responder de novo, remova o plugin no Codex ou execute os dois comandos do log abaixo.",
   "installer.done.blocked": "Um programa de segurança deste PC pode ter interrompido ou removido {file}. O log abaixo diz se algo foi alterado e onde ler mais.",
+  "installer.done.continue_with": "Continue com a conta e as opções originais usando o instalador v{version} da edição {edition}.",
   "installer.done.not_started": "Não foi possível iniciar o instalador.",
   "installer.done.unsaved": "Há alterações não salvas na página “{page}”. Salve-as ou descarte-as e tente de novo.",
   "dashboard.close.unsaved": "Há alterações não salvas na página “{page}”. Fechar sem salvar?",
