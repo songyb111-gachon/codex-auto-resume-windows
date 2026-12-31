@@ -400,8 +400,10 @@ def write(names: list) -> None:
                         + "\n", encoding="utf-8", newline="\n")
 
 
+if __name__ == "__main__" and sys.argv[1:2] == ["--write"]:
+    write(sys.argv[2:])
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--write"]:
-        write(sys.argv[2:])
-    else:
-        unittest.main()
+    unittest.main()

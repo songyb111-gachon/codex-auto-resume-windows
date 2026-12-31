@@ -260,7 +260,8 @@ def _data_patched() -> dict:
     """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
     from the package's own file (a module not loaded is not patched)."""
     found = {}
-    data = ROOT / "src" / "codex_auto_resume" / "data"
+    source = getattr(sys.modules.get("codex_auto_resume"), "__file__", None)
+    data = (Path(source).parent if source else ROOT / "src/codex_auto_resume") / "data"
     for module, (constant, name) in BUNDLED_DATA.items():
         named = getattr(sys.modules.get(module), constant, None)
         if named is not None and Path(named) != data / name:
@@ -287,7 +288,18 @@ def _place(source: Path, at: Path) -> None:
             shutil.copy2(source, at)
 
 
-def overlay_root(patched: dict) -> Path:
+def advanced_package(src: Path) -> None:
+    """Give the stub the published package marker and the catalogs shipped today."""
+    import shutil
+    from scripts.build import ref26
+
+    package = src / ADVANCED
+    package.mkdir(parents=True)
+    shutil.copyfile(ref26.roots(True)[1] / ADVANCED / "__init__.py", package / "__init__.py")
+    shutil.copytree(ROOT / "src/advanced/src" / ADVANCED / "locales", package / "locales")
+
+
+def overlay_root(patched: dict, *, advanced=False) -> Path:
     """An installation for the stub that is this repository but for the data files a test patched:
     every top-level entry, every entry of `src/` and of the package, and every data file a junction or a link
     to the repository's own, and each patched data file the test's own file instead. The test's patch names the file the
@@ -299,7 +311,9 @@ def overlay_root(patched: dict) -> Path:
             _place(entry, root / entry.name)
     (root / "src").mkdir()
     for entry in (ROOT / "src").iterdir():
-        if entry.name != "codex_auto_resume":
+        if advanced and entry.name == "advanced":
+            advanced_package(root / "src/advanced/src")
+        elif entry.name != "codex_auto_resume":
             _place(entry, root / "src" / entry.name)
     package = root / "src" / "codex_auto_resume"
     package.mkdir()
@@ -328,11 +342,10 @@ def run_stub(argv, stdin: bytes = b""):
     if not environment.get(STUB_PLUG):
         environment[STUB_PLUG] = stub_plug()
     patched, overlay = _data_patched(), None
-    if patched:
-        # A test pointed a bundled data file elsewhere; the stub answers for an installation
-        # whose file it is (overlay_root), the rest the repository's. Removed after the run (shutil.rmtree takes a
-        # junction away without following it).
-        overlay = overlay_root(patched)
+    advanced = environment.get("CODEX_AR_EDITION") == "advanced" and environment[STUB_PLUG] == "advanced"
+    if patched or advanced:
+        # Keep the published marker and patched data in a private installation.
+        overlay = overlay_root(patched, advanced=advanced)
         environment["CODEX_AR_PROJECT_ROOT"] = str(overlay)
     with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
         process = lane_popen()(command, stdin=subprocess.PIPE, stdout=out, stderr=err,

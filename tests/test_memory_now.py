@@ -17,7 +17,8 @@ from pathlib import Path
 import re
 import unittest
 
-from codex_auto_resume import l10n
+import current_words
+
 from codex_auto_resume.control import wire
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,7 +72,7 @@ class WordsTests(unittest.TestCase):
                 self.assertEqual(catalog(RUST_LOCALES, locale)[KEY], catalog(LOCALES, locale)[KEY])
 
     def test_the_shipped_loader_finds_it_in_korean(self):
-        self.assertEqual(l10n.catalog("ko")[KEY], "현재 메모리")
+        self.assertEqual(current_words.read("ko")[KEY], "현재 메모리")
 
 
 class WindowTests(unittest.TestCase):

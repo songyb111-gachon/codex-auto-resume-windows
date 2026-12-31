@@ -13,6 +13,8 @@ import struct
 import tempfile
 import unittest
 
+import current_words
+
 from codex_auto_resume import l10n
 from setup_native import CRATES, ROOT, milestones, source
 import test_setup as setup
@@ -49,7 +51,7 @@ class CatalogTests(unittest.TestCase):
                 if key.startswith("installer.")}
 
     def test_every_word_it_says_is_in_every_catalog_with_its_english_beside_it(self):
-        english = l10n.catalog("en")
+        english = current_words.read("en")
         said = self.said()
         self.assertGreater(len(said), 50)
         for key, fallback in said.items():
@@ -57,7 +59,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(english.get(key), fallback.replace('\\"', '"'))
         for locale in l10n.LOCALES:
             # The file itself: l10n.catalog fills a missing key in with English.
-            own = json.loads((l10n.DIRECTORY / ("%s.json" % locale)).read_text(encoding="utf-8"))
+            own = json.loads((current_words.DIRECTORY / ("%s.json" % locale)).read_text(encoding="utf-8"))
             with self.subTest(locale=locale):
                 self.assertEqual(sorted(key for key in said if key not in own), [])
 
@@ -66,7 +68,7 @@ class CatalogTests(unittest.TestCase):
         both ways, because what comes before it is a value. A sentence is worded so its particle follows a word of
         its own ("0.6.16 버전이"), in every catalog - the advanced edition's too - and in the form a message takes."""
         both = re.compile(r"이\(가\)|가\(이\)|을\(를\)|를\(을\)|은\(는\)|는\(은\)|\(으\)로|와\(과\)|과\(와\)|\(이\)라|\(이\)나")
-        folders = [l10n.DIRECTORY]
+        folders = [current_words.DIRECTORY]
         advanced = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
         if advanced.is_dir():
             folders.append(advanced)

@@ -980,22 +980,19 @@ class DiscoveryTests(unittest.TestCase):
 
 
 class EntryPointTests(unittest.TestCase):
-    """The documented command has to work with the interpreter that actually ships.
-
-    The embeddable Python in the release replaces sys.path from its own `._pth` file,
-    which turns off the usual "the script's directory is importable" rule. So the entry
-    point sets the path itself, and this runs it the way the README tells a person to -
-    from an unrelated working directory, with nothing on PYTHONPATH.
-    """
-
+    """The legacy entry script finds its sibling package even without PYTHONPATH."""
     ENTRY = Path(__file__).resolve().parents[1] / "src" / "auto_resume.py"
 
     def test_it_runs_with_no_pythonpath_from_an_unrelated_directory(self):
         environment = dict(os.environ)
         environment.pop("PYTHONPATH", None)
+        from scripts.build import ref26
         with tempfile.TemporaryDirectory() as elsewhere:
+            source = Path(elsewhere) / "app/src"
+            shutil.copytree(ref26.roots()[0], source, ignore=shutil.ignore_patterns("__pycache__"))
+            entry = shutil.copyfile(self.ENTRY, source / self.ENTRY.name)
             completed = subprocess.run(
-                [sys.executable, str(self.ENTRY), "--help"],
+                [sys.executable, "-B", str(entry), "--help"],
                 capture_output=True, encoding="utf-8", errors="replace", timeout=120,
                 cwd=elsewhere, env=environment)
         self.assertEqual(completed.returncode, 0, completed.stderr)

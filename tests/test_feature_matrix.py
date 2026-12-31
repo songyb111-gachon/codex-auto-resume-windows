@@ -157,7 +157,7 @@ class CitationTests(unittest.TestCase):
         # (`src/gui/*.cs`) names a set rather than a file.
         cited = {path for path in PATH.findall(self.text)
                  if ":" not in path and "*" not in path and "?" not in path}
-        missing = sorted(path for path in cited if not srcscan.source(path).exists())
+        missing = sorted(path for path in cited if not (srcscan.ref26.source(path) if path.endswith("/") else srcscan.source(path)).exists())
         self.assertEqual(missing, [], "the matrix points at files that are not here")
         tracked = self.tracked()
         if tracked is None:

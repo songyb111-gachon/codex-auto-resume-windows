@@ -30,7 +30,7 @@ class PointTests(unittest.TestCase):
         self.assertCountEqual(methods, """
             page_state held_tabs adopt_listing pages take_target adopt_catalog catalog opens
             kept_catalog keep_catalog forget_catalog diagnostics_cards take_read split_page tab_text
-            shared_flag hold_reopen built snapshot usage_asked overview_cards hero usage_note
+            shared_flag closing hold_reopen built snapshot usage_asked overview_cards hero usage_note
             list_ext timeline_line argument reopen_arguments replacement_state restore_view render_state
         """.split())
         overlay = (ROOT / "src/advanced/rust/crates/car-adv-window/src/lib.rs").read_text(encoding="utf-8")

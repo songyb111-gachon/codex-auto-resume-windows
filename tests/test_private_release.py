@@ -24,6 +24,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from scripts.build import ref26
 import unittest.mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -141,13 +143,13 @@ class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
         log = self._git("show", "%s:docs/CHANGELOG.md" % self.TAG)
         if script.returncode != 0 or log.returncode != 0:
             self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
-        # The tag's script, run as the file it was, in build/: its root is this tree, its imports this tree's tools.
-        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
+        # The tag's script, run as the file it was, in build/: its data is the tag's and its imports are this tree's tools.
+        namespace = {"__name__": "release_notes_tag", "__file__": str(ref26.published() / "build" / "release_notes.py")}
         sys.modules.pop("release_notes_tag", None)
         tools = str(ROOT / "scripts" / "build")
         if tools not in sys.path:
             sys.path.insert(0, tools)
-        exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
+        exec(compile(script.stdout, str(ref26.published() / "build" / "release_notes.py"), "exec"), namespace)
         current = _load("release_notes_current", ROOT / "scripts" / "build" / "release_notes.py")
         versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
         self.assertGreater(len(versions), 50)

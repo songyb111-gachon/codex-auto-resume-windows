@@ -2326,29 +2326,6 @@
       ]
     },
     {
-      "path": "src/codex_auto_resume/addremove.py",
-      "versions": [
-        "tree"
-      ],
-      "source": [
-        "KEPT_FOLDER = \"uninstall\"",
-        "KEPT_SCRIPT = \"install.ps1\"",
-        "WINDOW_SWITCH = \"--uninstall\"",
-        "def kept_script(home) -> Path:",
-        "return _plain(Path(home) / KEPT_FOLDER, True) and _plain(kept_script(home), False)",
-        "kept_script(home).unlink()",
-        "return not kept_script(home).exists()",
-        "def uninstall_command(home, silent: bool = False) -> str:",
-        "for argument in (str(window), WINDOW_SWITCH, str(kept_script(home))))",
-        "argv = [str(powershell()), \"-NoLogo\", \"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-File\",",
-        "str(kept_script(home)), \"-Uninstall\"]",
-        "argv.append(\"-Silent\")",
-        "\"QuietUninstallString\": uninstall_command(home, silent=True),",
-        "argv = startup.parse_command(command)",
-        "return any(startup._same_path(argument, kept_script(home)) for argument in argv[1:])"
-      ]
-    },
-    {
       "path": "src/rust/crates/car-bin/src/cli/command.rs",
       "versions": [
         "tree"
@@ -2407,6 +2384,16 @@
         "|| name.eq_ignore_ascii_case(\"install.ps1.writing\"))",
         "if name.eq_ignore_ascii_case(\"uninstall\")",
         "&& let Some(script) = [\"install.ps1\", \"install.ps1.writing\"]"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/cores.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "Role::Uninstall(Removal::Keep) => say(&[\"uninstall\"]),",
+        "Role::Uninstall(Removal::Purge) => say(&[\"uninstall\", \"--purge\"]),"
       ]
     },
     {

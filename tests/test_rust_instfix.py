@@ -173,6 +173,7 @@ def tag_launcher(home: Path, seconds: int) -> None:
     home.mkdir(parents=True, exist_ok=True)
     (home / "watcher-launcher.py").write_text(
         "import sys, time\n"
+        "sys.dont_write_bytecode = True\n"
         "sys.path.insert(0, %r)\n"
         "from pathlib import Path\n"
         "from codex_auto_resume import config\n"
@@ -331,9 +332,10 @@ class HomeFallbackTests(unittest.TestCase):
 
     def test_verify_home_names_the_same_home_as_the_tag(self):
         scratch = Scratch(self, "homepath")
-        source = tag_source()
-        scripts = source.parent / "scripts"
-        scripts.mkdir(exist_ok=True)
+        installation = scratch.folder / "installation"
+        shutil.copytree(tag_source(), installation / "src", ignore=shutil.ignore_patterns("__pycache__"))
+        scripts = installation / "scripts"
+        scripts.mkdir()
         (scripts / "plugin_setup.py").write_bytes(subprocess.run(
             ["git", "-C", str(ROOT), "show", REFERENCE + ":scripts/plugin_setup.py"], capture_output=True, check=True,
             creationflags=NO_WINDOW).stdout)
@@ -347,7 +349,7 @@ class HomeFallbackTests(unittest.TestCase):
                 env.pop("USERPROFILE")
             else:
                 env["USERPROFILE"] = profile
-            tag = run([refpython.interpreter(), "-I", "-X", "utf8", scripts / "plugin_setup.py", "verify-home"], env,
+            tag = run([refpython.interpreter(), "-I", "-B", "-X", "utf8", scripts / "plugin_setup.py", "verify-home"], env,
                       cwd)
             rust = run([CORE, "verify-home"], env, cwd)
             self.assertEqual(rust[:2], tag[:2], (profile, rust, tag))

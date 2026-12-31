@@ -6,6 +6,8 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 import unittest
+
+import current_words
 from unittest.mock import patch
 
 _HERE = str(Path(__file__).resolve().parent)
@@ -22,6 +24,7 @@ class NearLimitWindowNameTests(unittest.TestCase):
         say = lambda key, **fields: l10n.text(key, locale, **fields)  # noqa: E731
         return words.window_name(minutes, say)
 
+    @current_words.installed()
     def test_a_window_is_named_as_the_popup_names_it_in_every_language(self):
         for locale in l10n.LOCALES:
             for minutes in (300, 1440, 2880, 10080, 90, None, 0):
@@ -29,6 +32,7 @@ class NearLimitWindowNameTests(unittest.TestCase):
                     content = notify.near_limit_content(minutes, 90, None)
                     self.assertIn(self.named(minutes, locale), content["body"])
 
+    @current_words.installed()
     def test_a_whole_day_is_said_in_days(self):
         with patch.object(l10n, "current", return_value="en"):
             content = notify.near_limit_content(1440, 90, None)

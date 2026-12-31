@@ -44,9 +44,19 @@ def _files(folder):
             if entry.is_symlink() or entry.is_junction():
                 raise RuntimeError(f"Unexpected link in the {TAG} reference.")
             if entry.is_dir():
-                yield from _files(entry.path)
+                if entry.name != "__pycache__":
+                    yield from _files(entry.path)
             else:
                 yield entry
+
+
+def _unexpected(names):
+    """Only a failed check needs to open the archive to identify an extra member."""
+    with tarfile.open(fileobj=io.BytesIO(_archive())) as archive:
+        expected = {member.name for member in archive if member.isfile()}
+    for name in names:
+        if name not in expected:
+            raise RuntimeError(f"Unexpected file in the {TAG} reference: {name}")
 
 
 def _inventory(folder):
@@ -56,7 +66,8 @@ def _inventory(folder):
     names = {}
     for entry in _files(folder):
         if len(names) >= MEMBERS:
-            raise RuntimeError(f"Unexpected files in the {TAG} reference.")
+            _unexpected([*names, Path(entry.path).relative_to(folder).as_posix()])
+            raise RuntimeError(f"Too many files in the {TAG} reference.")
         info = entry.stat(follow_symlinks=False)
         names[Path(entry.path).relative_to(folder).as_posix()] = (info.st_size, info.st_mtime_ns, info.st_ctime_ns)
     return names
@@ -69,10 +80,13 @@ def file_names(folder):
 def _verify(folder, expected=DIGEST):
     """Bind both the sorted relative names and each file's exact bytes."""
     digest = hashlib.sha256()
-    for name in file_names(folder):
+    names = file_names(folder)
+    for name in names:
         with (folder / name).open("rb") as stream:
             digest.update(name.encode() + b"\0" + hashlib.file_digest(stream, "sha256").digest())
     if digest.hexdigest() != expected:
+        if expected == DIGEST:  # A standard rebuild has no repository to ask.
+            _unexpected(names)
         raise RuntimeError(f"The {TAG} reference in {folder} failed its digest check.")
 
 
@@ -131,7 +145,9 @@ def materialize(cache: Path) -> Path:
                 # A sweep may remove members. Never overwrite a surviving member.
                 present = set(file_names(folder))
                 complete = set(file_names(tree))
-                if not present <= complete or any((tree / name).read_bytes() != (folder / name).read_bytes()
+                if not present <= complete:
+                    _unexpected(sorted(present - complete))
+                if any((tree / name).read_bytes() != (folder / name).read_bytes()
                                                   for name in present):
                     raise RuntimeError(f"The {TAG} reference in {folder} failed its digest check.")
                 for name in complete - present:
@@ -148,7 +164,7 @@ def _checked(standard):
         folder = Path(standard)
         _verify(folder, STANDARD_DIGEST)
     else:
-        folder = materialize(Path(tempfile.gettempdir()) / "car-reference")
+        folder = materialize(Path(tempfile.gettempdir()).resolve() / "car-reference")
     return folder, _inventory(folder)
 
 
@@ -159,7 +175,12 @@ def published(*, optional=False) -> Path:
     standard = os.environ.get("CAR_REF26_STANDARD")
     try:
         folder, verified = _checked(standard)
-        if not folder.is_dir() or _inventory(folder) != verified:
+        current = _inventory(folder) if folder.is_dir() else None
+        if current != verified:
+            if current and standard:
+                for name in current:
+                    if name not in verified:
+                        raise RuntimeError(f"Unexpected file in the {TAG} reference: {name}")
             _checked.cache_clear()
             folder, _ = _checked(standard)
         return folder

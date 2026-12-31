@@ -9,8 +9,7 @@ is made of, and each difference is the same allowance the Python audit already m
     (app/bin, and car-legacy in runtime/) - for the advanced window's names and literals, in UTF-8 and UTF-16.
     RUST_EXECUTABLE_ALLOWED lets three of them spell the package's name and nothing else:
       - codex-auto-resume.exe and car_core.dll link car-policy's edition look (plug/edition.rs), which tells an
-        installation's edition by whether the package's folder is beside the core, as edition.py does: the allowance
-        ALLOWED gives edition.py itself (src/rust/tools/check_groundwork.py allows the same line in the source);
+        installation's edition by whether the package's folder is beside the core;
       - codex-auto-resume-setup.exe refuses an edition change without -AllowEditionChange and
         so tells which edition is installed by the package's folder, as install.ps1 and the installer window do: the
         allowance EXECUTABLE_ALLOWED gives the window and SETUP_ALLOWED the setup program.
@@ -75,7 +74,7 @@ CORE = "payload/app/bin/codex-auto-resume.exe"
 DLL = "payload/app/bin/car_core.dll"
 SETUP = rust_release.SETUP
 RUST_EXECUTABLES = audit.EXECUTABLES + rust_release.BINARIES
-EDITION_LOOK = audit.ALLOWED[("payload/app/src/codex_auto_resume/edition.py", audit.PACKAGE)]
+EDITION_LOOK = "the core identifies an installation by the package beside it"
 RUST_EXECUTABLE_ALLOWED = dict(audit.EXECUTABLE_ALLOWED)
 RUST_EXECUTABLE_ALLOWED.update({
     (CORE, audit.PACKAGE): "car-policy's edition look (plug/edition.rs) - " + EDITION_LOOK,

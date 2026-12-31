@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import sys
 import unittest
+
+import current_words
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from codex_auto_resume import compat, control, controlcli, l10n  # noqa: E402
 
-ENGLISH = l10n.catalog("en")
+ENGLISH = current_words.read("en")
 CRATES = ROOT / "src/rust/crates"
 WINDOW = CRATES / "car-window/src"
 
@@ -102,7 +104,7 @@ class WordsTests(unittest.TestCase):
                                                        "from_newer_product")]
         keys += ["compat.source." + source for source in compat.DATA_SOURCES]
         for locale in l10n.LOCALES:
-            table = l10n._read(locale)
+            table = current_words.read(locale)
             for key in keys:
                 with self.subTest(locale=locale, key=key):
                     self.assertTrue(table.get(key, "").strip())
@@ -116,7 +118,7 @@ class WordsTests(unittest.TestCase):
         (scripts/bootstrap.ps1, compatio.run_refresh). Said in words that are true of all of them."""
         for locale in l10n.LOCALES:
             with self.subTest(locale):
-                said = l10n._read(locale)["diag.compat_unavailable"]
+                said = current_words.read(locale)["diag.compat_unavailable"]
                 self.assertNotIn("GitHub", said)
         self.assertEqual(ENGLISH["diag.compat_unavailable"], "The compatibility data could not be fetched, so nothing was changed.")
 

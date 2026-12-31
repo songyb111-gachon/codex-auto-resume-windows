@@ -8,7 +8,7 @@ and the standard file carries no name of the advanced edition.
 Most of it is held on a small repository of its own made here (src/ and src/advanced/src/ with a few
 vocabularies, a tag, a commit after it and a file edited and not committed), because what matters is what
 is read - the tag and not the working tree - and that nothing is written in the repository the tool is run on.
-One run is on this repository's own HEAD: it parses, it holds the words every other test holds the code to,
+One run is on the published Python tag: it parses, it holds the words every other test holds the code to,
 it is the same bytes twice, and the edition audit's own name check (scripts/build/edition_audit.py, (c)) finds
 nothing in it.
 """
@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+from scripts.build import ref26
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "scripts" / "build" / "vocab_export.py"
@@ -280,7 +282,7 @@ class AdvancedApartTests(Scratch):
 
 
 class ThisRepositoryTests(unittest.TestCase):
-    """The real thing, once: this repository's HEAD."""
+    """The published Python vocabulary, exported from its verified tag."""
 
     @classmethod
     def setUpClass(cls):
@@ -288,7 +290,7 @@ class ThisRepositoryTests(unittest.TestCase):
         cls.out = Path(cls._temp.name)
         cls.before = _state(ROOT, deep=False)
         for name in ("first.json", "second.json"):
-            done = _run("--ref", "HEAD", "--out", str(cls.out / name))
+            done = _run("--ref", ref26.TAG, "--out", str(cls.out / name))
             assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
         cls.after = _state(ROOT, deep=False)
 
@@ -353,7 +355,7 @@ class ThisRepositoryTests(unittest.TestCase):
 
 class ExcludedTests(unittest.TestCase):
     def test_every_excluded_module_is_one_the_tree_has(self):
-        known = {name for name, _ in vocab_export.module_names(ROOT / "src", PACKAGE, (), ())}
+        known = {name for name, _ in vocab_export.module_names(ref26.roots()[0], PACKAGE, (), ())}
         for name in vocab_export.EXCLUDED_MODULES:
             self.assertIn(name, known, "EXCLUDED_MODULES names a module that is gone")
         for package in vocab_export.EXCLUDED_PACKAGES:

@@ -398,14 +398,10 @@ def _plugin_copy(edition_word):
 
 
 def _launch_that_comes_up(context):
-    """The one start `start_watcher` makes, answered by a "process" that holds the scratch
-    installation's watcher mutex from the moment it is made - as a watcher that came up does - with
-    this process in the job `context` describes (windows.process_context), so the reply never
-    depends on what the machine making the golden runs it in. Nothing is started: the mutex is held
-    by the envelope's helper thread (`_watcher_mutex_held`), and let go when the case is done."""
+    """Hold the scratch mutex when the simulated launch succeeds."""
     @contextmanager
     def using(workspace):
-        from codex_auto_resume import config, windows
+        from codex_auto_resume import config, control, windows
 
         paths = config.Paths(workspace / "home")
         with ExitStack() as held:
@@ -414,6 +410,10 @@ def _launch_that_comes_up(context):
 
                 def __init__(self, *_args, **_kwargs):
                     held.enter_context(generator._watcher_mutex_held(paths))
+                    # As in pinned_installation, a restricted desktop may not
+                    # let the probe read the held mutex's integrity label.
+                    if control.Control(paths).watcher_running() is None:
+                        held.enter_context(patch.object(control.Control, "watcher_running", return_value=True))
 
                 def poll(self):
                     return None
@@ -1037,7 +1037,6 @@ def installation(*, watching=True, mcp=False, engine=False):
         stack.enter_context(patch("codex_auto_resume.win.homelock.INSTALL_LOCK", GOLDEN_INSTALL_LOCK))
         surface = stack.enter_context(
             generator.pinned_installation(workspace, watching=watching, engine=engine))
-        # Inside the pinned installation's environment, which is put back whole after it.
         os.environ[l10n.ENV_LANG] = "en"
         if not engine:
             # A LOCALAPPDATA of its own, with no engine in it, so a live compatibility check finds
@@ -1221,17 +1220,16 @@ def expected_files() -> dict:
 def generate(names=None) -> dict:
     """Relative path -> the golden text the code makes now, for `names` (default: all).
 
-    The goldens record core's kinds of notice alone. codex_auto_resume.notice_kinds keeps the kinds an edition registered for
-    the life of a process, so an advanced test run earlier in the same process left the plug's kinds in `describe`
-    (dev CI 40761286107, advanced part 3, after the parts were dealt again): they are held aside while the goldens are made
-    and put back after, as scripts/build/make_screenshots.edition_notice_kinds does for the pictures."""
-    from codex_auto_resume import notice_kinds
+    Hold aside any notice kinds registered by an earlier advanced test."""
+    import current_words
+    from codex_auto_resume import config, notice_kinds
     with notice_kinds._lock:
         held = dict(notice_kinds._registered)
         notice_kinds._registered.clear()
     try:
         files = expected_files()
-        return {name: files[name]() for name in (names if names is not None else files)}
+        with patch.object(config, "PROJECT_ROOT", ROOT), current_words.installed():
+            return {name: current_words.wire(name, files[name]()) for name in (names if names is not None else files)}
     finally:
         with notice_kinds._lock:
             notice_kinds._registered.clear()

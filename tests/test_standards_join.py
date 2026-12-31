@@ -220,6 +220,14 @@ class Guides(unittest.TestCase):
 
 
 class Revalidation(unittest.TestCase):
+    def setUp(self):
+        from codex_auto_resume.control import actions
+        from rustdiff.coreproxy import control
+
+        # The published implementation predates these notes. Ask car-control with
+        # the same store, home, clock and wake signal as the reference fixture.
+        self.native = control.Mixin.__coreproxy_install__(actions.ActionsMixin)
+
     def test_restoring_attempts_with_recovery_on_or_off_keeps_the_checks(self):
         import test_control as fixture
         for enabled in (True, False):
@@ -230,7 +238,7 @@ class Revalidation(unittest.TestCase):
                     case.exhaust()
                     with fixture.Store(case.paths.state_dir) as store:
                         store.set_thread_enabled(fixture.THREAD, enabled)
-                    answer = case.control.reset_recovery_budget(fixture.KEY)
+                    answer = self.native.reset_recovery_budget(case.control, fixture.KEY)
                     self.assertIn("every safety check still applies", answer["note"] or "")
                     self.assertEqual("switch it on" in answer["note"], not enabled)
                 finally:
@@ -248,9 +256,18 @@ class Revalidation(unittest.TestCase):
                     case.register()
                     with fixture.Store(case.paths.state_dir) as store:
                         store.update(fixture.KEY, reset_at=4102444800.)
-                    with patch.object(case.control, "_not_checked", return_value=why), patch.object(
+                        store.set_enabled(why != "paused", 100.)
+                        store.set_thread_enabled(fixture.THREAD, why != "conversation_off")
+                        store.set_observe_only(why == "observe_only")
+                    if why == "quiet_hours":
+                        case.control.update_settings({"quiet_hours_start": "00:00", "quiet_hours_end": "23:00"})
+                    if why == "offline":
+                        case.control.update_settings({"wait_for_network": True})
+                    from rustdiff.coreproxy import control
+                    world = dict(control._world(case.control), now=946728000., internet=False)
+                    with patch.object(control, "_world", return_value=world), patch.object(
                             actions.WakeEvent, "signal", return_value=False):
-                        answer = case.control.request_retry_now(fixture.KEY)
+                        answer = self.native.request_retry_now(case.control, fixture.KEY)
                     self.assertEqual(answer["usage_check"], why or "not_running")
                     self.assertIn("every safety check still applies", answer["note"])
                 finally:
