@@ -35,6 +35,12 @@ pub struct Scratch {
     /// What the next looks at the install lock answer, in order; once spent, no install is in progress.
     pub installing: Mutex<Vec<bool>>,
     pub on_now: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// How far this host's clock has been put forward, or back, from where it stands.
+    pub moved: Mutex<f64>,
+    /// The clock that never goes back.
+    pub elapsed: Mutex<f64>,
+    /// How often the account's CODEX_HOME or the app's list of homes was asked for.
+    pub looked: std::sync::atomic::AtomicUsize,
     pub on_install_check: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// The runtime `python_launcher` names; None: none in a twin's scratch home.
     pub launcher: Mutex<Option<PathBuf>>,
@@ -110,6 +116,7 @@ impl Host for Scratch {
         }
         // An enabled availability probe spans two seconds in this scratch world.
         1_790_000_000.0
+            + *self.moved.lock().unwrap()
             + if self
                 .power_checked
                 .load(std::sync::atomic::Ordering::Relaxed)
@@ -118,6 +125,9 @@ impl Host for Scratch {
             } else {
                 0.
             }
+    }
+    fn monotonic(&self) -> f64 {
+        *self.elapsed.lock().unwrap()
     }
     fn os(&self) -> Arc<dyn Os + Send + Sync> {
         self.inner.os()
@@ -198,9 +208,13 @@ impl Host for Scratch {
         true
     }
     fn account_codex_home(&self) -> Option<String> {
+        self.looked
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.account.lock().unwrap().clone()
     }
     fn app_homes(&self) -> Vec<car_machine::json::Str> {
+        self.looked
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Vec::new()
     }
     fn is_symlink(&self, path: &Path) -> bool {
@@ -303,6 +317,9 @@ pub fn made_with(name: &str, plug: Guarded) -> Made {
         context: Mutex::new(Value::Null),
         installing: Mutex::new(Vec::new()),
         on_now: Mutex::new(None),
+        moved: Mutex::new(0.0),
+        elapsed: Mutex::new(0.0),
+        looked: Default::default(),
         on_install_check: Mutex::new(None),
         launcher: Mutex::new(None),
         account: Mutex::new(None),

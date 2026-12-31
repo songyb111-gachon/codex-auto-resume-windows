@@ -26,6 +26,41 @@ pub const TICK_STALE_SECONDS: f64 = 180.0;
 /// Two readings of when Windows started that differ by no more than this are one start.
 pub const BOOT_SLACK_SECONDS: f64 = 300.0;
 
+/// One heartbeat as this process has seen it, in seconds of the clock that never goes back.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Beat {
+    at: f64,
+    /// When it was first seen, or None where it already lay ahead of the clock then: its age is not known.
+    since: Option<f64>,
+    /// When it was last looked at.
+    looked: f64,
+}
+
+impl Beat {
+    /// The heartbeat `at`, looked at `now` and `elapsed`, after `before`.
+    fn look(before: Option<Beat>, at: f64, now: f64, elapsed: f64) -> Beat {
+        let since = match before {
+            Some(before) if before.at == at => before.since,
+            // It moved since a look that was not long ago, so the watcher ticked, whatever the PC's clock says.
+            Some(before) if elapsed - before.looked < TICK_STALE_SECONDS => Some(elapsed),
+            _ => (at - now < TICK_STALE_SECONDS).then_some(elapsed),
+        };
+        Beat {
+            at,
+            since,
+            looked: elapsed,
+        }
+    }
+
+    /// Young enough by the PC's clock and by the one that never goes back.
+    fn ticking(self, now: f64) -> bool {
+        now - self.at < TICK_STALE_SECONDS
+            && self
+                .since
+                .is_some_and(|since| self.looked - since < TICK_STALE_SECONDS)
+    }
+}
+
 /// How a watcher that is not running ended, and the heartbeat's cell that says when.
 struct Ended {
     how: WatcherEnd,
@@ -183,7 +218,12 @@ impl Control {
         let ticking = status
             .filter(|_| running == Some(true))
             .and_then(ticked_at)
-            .map(|last| self.host.now() - last < TICK_STALE_SECONDS);
+            .map(|last| {
+                let now = self.host.now();
+                let beat = Beat::look(self.beat.get(), last, now, self.host.monotonic());
+                self.beat.set(Some(beat));
+                beat.ticking(now)
+            });
         let boot = self.host.boot();
         let (ended, ended_at) =
             if running == Some(false) && status.is_some_and(|row| !row.is_empty()) {

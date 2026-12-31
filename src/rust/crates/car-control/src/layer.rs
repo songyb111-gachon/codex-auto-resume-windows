@@ -32,6 +32,10 @@ pub struct Control {
     plug: Arc<Guarded>,
     /// The failure-seen file's identity as last read, and what it said.
     pub(crate) seen: std::cell::RefCell<Option<crate::seen::Remembered>>,
+    /// Where this process started, on both clocks.
+    pub(crate) baseline: std::cell::Cell<Option<crate::seen::Baseline>>,
+    /// The heartbeat as last read, on the clock that never goes back.
+    pub(crate) beat: std::cell::Cell<Option<crate::status::Beat>>,
 }
 
 /// What a state open gives, and the legacy marker the callers branch on.
@@ -47,6 +51,8 @@ impl Control {
             host,
             plug,
             seen: std::cell::RefCell::new(None),
+            baseline: std::cell::Cell::new(None),
+            beat: std::cell::Cell::new(None),
         }
     }
 

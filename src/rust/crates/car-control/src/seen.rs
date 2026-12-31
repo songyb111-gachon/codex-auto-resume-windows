@@ -30,6 +30,38 @@ pub struct Remembered {
     answer: (Option<f64>, Why),
 }
 
+/// The start a baseline marks as seen, and what the clocks have said since. A start is a time of the wall clock, and
+/// that can be put back under it.
+#[derive(Clone, Copy, Debug)]
+pub struct Baseline {
+    /// The start, as the wall clock names it: only ever earlier.
+    started: f64,
+    /// How far the wall clock was ahead of the one that never goes back, at first and at the last look.
+    first: f64,
+    last: f64,
+    /// How far ahead a written time may lie and be believed. None once one was believed or written: what is ahead
+    /// after that is a failure the person has seen.
+    ahead: Option<f64>,
+}
+
+impl Baseline {
+    fn look(before: Option<Baseline>, started: f64, now: f64, elapsed: f64) -> Baseline {
+        let offset = now - elapsed;
+        let mut found = before.unwrap_or(Baseline {
+            started,
+            first: offset,
+            last: offset,
+            ahead: Some(SEEN_SKEW),
+        });
+        if offset < found.last - 1.0 {
+            found.started = found.started.min(started + offset - found.first);
+            found.ahead = Some(0.0);
+        }
+        found.last = offset;
+        found
+    }
+}
+
 /// A new file in `folder` whose name starts `prefix` and ends `suffix`, made exclusively (`tempfile.mkstemp`).
 pub(crate) fn temporary(
     host: &dyn Host,
@@ -237,17 +269,44 @@ impl Control {
     /// `acknowledge_failure(now=None, baseline=False)`: record that a person has seen every failure so far. The
     /// time only moves forward, and both processes that write it take one named lock.
     pub fn acknowledge_failure(&self, now: Option<f64>, baseline: bool) -> Res<Value> {
-        self.record_seen(now.unwrap_or_else(|| self.host.now()), baseline, None)
+        let ahead = Some(SEEN_SKEW);
+        self.record_seen(
+            now.unwrap_or_else(|| self.host.now()),
+            baseline,
+            None,
+            ahead,
+        )
     }
     /// A busy lock defers the baseline to another tick. Never mark failures since startup seen.
     pub fn baseline_at(&self, started: f64) -> Res<Value> {
-        self.record_seen(self.host.now(), true, Some(started))
+        let now = self.host.now();
+        let mut base = Baseline::look(self.baseline.get(), started, now, self.host.monotonic());
+        self.baseline.set(Some(base));
+        let reply = self.record_seen(now, true, Some(base.started), base.ahead)?;
+        let seen = car_machine::pyval::get(&reply, "seen_at")
+            .ok()
+            .and_then(number);
+        if let (Some(seen), Some(ahead)) = (seen, base.ahead)
+            && seen <= now + ahead
+        {
+            base.ahead = None;
+            self.baseline.set(Some(base));
+        }
+        Ok(reply)
     }
     /// An icon click acknowledges only the failures in its displayed snapshot.
     pub fn acknowledge_through(&self, through: f64) -> Res<Value> {
-        self.record_seen(self.host.now(), false, Some(through))
+        self.record_seen(self.host.now(), false, Some(through), Some(SEEN_SKEW))
     }
-    fn record_seen(&self, now: f64, baseline: bool, through: Option<f64>) -> Res<Value> {
+    /// `ahead`: how far past now a written time is believed; None, however far.
+    fn record_seen(
+        &self,
+        now: f64,
+        baseline: bool,
+        through: Option<f64>,
+        ahead: Option<f64>,
+    ) -> Res<Value> {
+        let believable = |seen: f64| ahead.is_none_or(|ahead| seen <= now + ahead);
         let path = self.failure_seen_path();
         let reply = |seen: Option<f64>, written: bool| {
             let mut map = Map::new();
@@ -257,8 +316,7 @@ impl Control {
         };
         let (seen, why) = self.seen_file()?;
         let settled = |seen: Option<f64>, why: Why| {
-            baseline
-                && (why == "unreadable" || (why == "ok" && seen.unwrap_or(0.0) <= now + SEEN_SKEW))
+            baseline && (why == "unreadable" || (why == "ok" && believable(seen.unwrap_or(0.0))))
         };
         if settled(seen, why) {
             return Ok(reply(seen, false));
@@ -281,7 +339,7 @@ impl Control {
             if settled(seen, why) {
                 return Ok(reply(seen, false));
             }
-            let believed = seen.filter(|found| *found <= now + SEEN_SKEW);
+            let believed = seen.filter(|found| believable(*found));
             let value = [believed, Some(through.unwrap_or(now)), newest]
                 .into_iter()
                 .flatten()
