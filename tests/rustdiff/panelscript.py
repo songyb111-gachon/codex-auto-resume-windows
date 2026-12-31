@@ -42,7 +42,6 @@ CHANGED = {
     "function renderFooter": ONE_SAVE,
     "function drawState": ONE_SAVE,
     "function choiceField": "a Custom... with nothing chosen stays one when the page is drawn anew",
-    "function ownEditor": "a Custom... with nothing chosen stays one when the page is drawn anew",
     "var PREVIEW": PREVIEWED,
     "function refreshPreview": PREVIEWED,
     "function renderCompatibility": "J13 shows the grade the watcher acts on beside the overall grade",

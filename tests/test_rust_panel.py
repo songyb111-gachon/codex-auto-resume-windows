@@ -316,31 +316,21 @@ class OneSaveAtATimeTests(unittest.TestCase):
 class NothingChosenTests(unittest.TestCase):
     def test_no_quiet_day_chosen_is_not_every_day_after_the_page_is_drawn_anew(self):
         seen = run_page(ELSEWHERE + """
-            choose('car-quiet_days', OWN_ITEM);
-            ROOT_NODE.all(function (n) { return n.type === 'checkbox' && /^car-quiet_days-own-/.test(n.id); })
+            choose('car-quiet_hours_days', OWN_ITEM);
+            ROOT_NODE.all(function (n) { return n.type === 'checkbox' && /^car-quiet_hours_days-own-/.test(n.id); })
               .forEach(function (n) { if (n.checked) choose(n.id, false); });
-            var before = [byId('car-quiet_days').value, EDITORS.quiet_days()]; render();
-            var after = [byId('car-quiet_days').value, EDITORS.quiet_days()], open = !byId('car-quiet_days-own-mon').parentNode.parentNode.hidden;
+            var before = [byId('car-quiet_hours_days').value, EDITORS.quiet_hours_days()]; render();
+            var after = [byId('car-quiet_hours_days').value, EDITORS.quiet_hours_days()], open = !byId('car-quiet_hours_days-own-mon').parentNode.parentNode.hidden;
             saveButton().onclick(); await settle();"""
                         + say("{before: before, after: after, open: open, sent: calls('update_settings')}"),
-                        data=snapshot(quiet_days="weekdays"))
+                        data=snapshot(quiet_hours_days="weekdays"))
         self.assertEqual(seen["before"], ["\x01own", ""])
         self.assertEqual(seen["after"], ["\x01own", ""])
         self.assertTrue(seen["open"])
         # As it was sent before the page was drawn anew: the store refuses it.
-        self.assertEqual(seen["sent"], [{"quiet_days": ""}])
+        self.assertEqual(seen["sent"], [{"quiet_hours_days": ""}])
         with self.assertRaises(Exception):
-            policy.validate(dict(policy.defaults(), quiet_days=""))
-
-    def test_an_emptied_number_stays_empty(self):
-        entries = [entry["name"] for entry in policy.describe()
-                   if (entry.get("custom") or {}).get("kind") == "count" and not entry["custom"].get("prefix")]
-        self.assertTrue(entries)
-        for name in entries:
-            with self.subTest(name):
-                seen = run_page(ELSEWHERE + "choose('car-%s', OWN_ITEM); choose('car-%s-own', ''); render();" % (name, name)
-                                + say("[byId('car-%s').value, EDITORS['%s'](), byId('car-%s-own').value]" % (name, name, name)))
-                self.assertEqual(seen, ["\x01own", "", ""])
+            policy.validate(dict(policy.defaults(), quiet_hours_days=""))
 
 
 PREVIEWS = """

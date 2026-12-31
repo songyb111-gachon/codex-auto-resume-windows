@@ -1287,10 +1287,6 @@ function ownEditor(entry, select, onChange) {
       return unit ? unit.value + digits : (custom.prefix || '') + digits;
     };
     start = function (from) {
-      if (from === '') {
-        number.value = '';
-        return;
-      }
       var amount = ownAmount(custom, from);
       if (amount < 0) amount = custom.min;
       if (!unit) {
