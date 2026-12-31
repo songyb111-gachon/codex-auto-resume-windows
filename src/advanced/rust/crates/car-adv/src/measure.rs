@@ -16,11 +16,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_machine::domain::ids::is_uuid;
-use car_machine::domain::record::RecordRef;
+use car_machine::domain::{ids::is_uuid, record::RecordRef};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::FaultKind;
 use car_machine::pytext::py_str;
+use car_policy::plug;
 
 use crate::codex::protocol::methods_for;
 use crate::codex::session::SessionError;
@@ -1240,9 +1240,8 @@ fn watch_try(
             "queued",
             vec![("now", Value::Float(now))],
         );
-        if let Some(q) = VerifyQuestion::from_told(&queued)
-            && matches!(code.verify(q), Ok(Answer::Is(_)))
-        {
+        let asked = VerifyQuestion::from_told(&queued).map(|q| code.verify(q));
+        if matches!(asked, Some(Ok(Answer::Is(_)))) {
             let why = held
                 .tries
                 .entry(&key, now)
@@ -1263,17 +1262,14 @@ fn watch_try(
 /// the channel it names or DEFER, and a failure for a hook that raised (core's guard then answers DEFER).
 struct TriedPlug(Arc<Mutex<crate::engine::goal::GoalContinuation>>);
 
-impl car_policy::plug::Plug for TriedPlug {
-    fn sender_question(
-        &self,
-        q: car_policy::plug::SenderQuestion<'_>,
-    ) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+impl plug::Plug for TriedPlug {
+    fn sender_question(&self, q: plug::SenderQuestion<'_>) -> plug::Hook<Box<dyn plug::Channel>> {
         use crate::capabilities::Code;
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .sender(q)
-            .map_err(|_| car_policy::plug::HookFailed)
+            .map_err(|_| plug::HookFailed)
     }
 }
 

@@ -22,16 +22,14 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
-use car_machine::domain::ids;
-use car_machine::domain::record::RecordRef;
+use car_machine::domain::{ids, record::RecordRef};
 use car_machine::json::{Map, Str, Value};
 use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::answers::Unloaded;
 use car_policy::plug::{
     Answer, Channel, GateDecision, GateQuestion, Movement, Route, SenderQuestion, Still,
-    UnloadedQuestion, VerifyDecision, VerifyQuestion,
+    UnloadedQuestion, VerifyDecision, VerifyQuestion, answers::Unloaded,
 };
 
 use super::goaltry::{GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
@@ -576,19 +574,16 @@ impl Code for GoalContinuation {
         if word != M2bWord::Pass && word != M2bWord::Unsettled {
             return Ok(Answer::Defer);
         }
-        let attempt = match word {
-            M2bWord::Pass => None,
-            _ => match self.attempt(record) {
-                Some(attempt) => Some(attempt),
-                None => return Ok(Answer::Defer),
-            },
-        };
+        let attempt = (word == M2bWord::Unsettled).then(|| self.attempt(record));
+        if matches!(attempt, Some(None)) {
+            return Ok(Answer::Defer);
+        }
         if self.hands.limited(record).is_none() {
             return Ok(Answer::Defer);
         }
         Ok(Answer::Is(Box::new(GoalChannel {
             hands: self.hands.clone(),
-            attempt,
+            attempt: attempt.flatten(),
         })))
     }
 
@@ -615,10 +610,8 @@ impl Code for GoalContinuation {
 
     /// Whether core is taking `record` back for this try's P23 answer (its entry is TAKING_BACK).
     fn taking_back(&mut self, record: RecordRef<'_>) -> Option<bool> {
-        Some(
-            self.entry(record.as_value(), None)
-                .is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack),
-        )
+        let entry = self.entry(record.as_value(), None);
+        Some(entry.is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack))
     }
 
     /// P14 (E5-E8): what the try came to, once core moved its record.
