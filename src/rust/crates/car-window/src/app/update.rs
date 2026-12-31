@@ -154,6 +154,9 @@ impl Watch {
         if self.leaving() {
             return self.leave(raised, root, book, reopening, record);
         }
+        if (raised || book.close) && book.owes() {
+            return false;
+        }
         let close = std::mem::take(&mut book.close);
         if !raised && !self.signal.heard && !self.signal.after_own && !close {
             return false;
@@ -208,7 +211,7 @@ impl Watch {
         if book.closes() && self.leaving.replace(Leaving::Closed) != Leaving::Closed {
             let _ = std::fs::remove_file(&path);
         }
-        if book.stopping() || reopening {
+        if book.stopping() || book.owes() || reopening {
             return false;
         }
         let previous = self.leaving.replace(Leaving::No);

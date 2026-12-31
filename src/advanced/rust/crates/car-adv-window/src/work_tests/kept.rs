@@ -1,6 +1,8 @@
 //! What a person chose is kept: a conversation that is away for a while, a number whose pause was cut short, the choice that
 //! stands.
 use super::*;
+use car_ui::access::Act;
+use car_window::{page::Book, pages::PageSpec};
 
 fn combo(v: &car_window::page::View<'_>, key: &str) -> Option<usize> {
     let id = v.nodes.id(key).unwrap();
@@ -42,4 +44,39 @@ fn a_draft_keeps_its_conversation_while_that_is_not_offered() {
     f.draft.pick("keep.conversation", 0);
     offer(&["a", "b"]);
     assert_eq!(drawn(&mut f), (Some(0), "a".into()), "another was chosen");
+}
+#[test]
+fn a_number_is_written_when_its_page_is_left() {
+    let plug = Advanced::default();
+    let (mut book, mut d) = (Book::default(), Data::default());
+    d.now = 100.;
+    d.page = "advanced".into();
+    let spec = PageSpec {
+        name: "advanced",
+        tab: "",
+        create: || {
+            let mut f = crate::tests::loaded();
+            f.c.list.insert("global_hourly_default".into(), 10.into());
+            Box::new(f)
+        },
+    };
+    view(&d, &plug, |v| book.mount(spec, v));
+    book.flush(&mut d, 0);
+    d.drain();
+    book.deliver("advanced", Message::Access("hourly", Act::Set(7.)), &d);
+    let written = |book: &mut Book, d: &mut Data| {
+        book.flush(d, 0);
+        let calls = d.drain().into_iter().map(|(_, call)| call);
+        let ceilings = calls.filter(|call| call.command == "advanced-ceiling");
+        ceilings.map(|call| call.argument).collect::<Vec<_>>()
+    };
+    assert!(written(&mut book, &mut d).is_empty(), "its pause runs");
+    d.page = "overview".into();
+    view(&d, &plug, |v| book.mount(car_window::pages::STANDARD[0], v));
+    let ceilings = written(&mut book, &mut d);
+    assert_eq!(ceilings.len(), 1);
+    assert!(ceilings[0].contains(r#""global_hourly":7"#), "{ceilings:?}");
+    d.now += 5.;
+    book.send(Message::Tick, &d);
+    assert!(written(&mut book, &mut d).is_empty(), "once");
 }

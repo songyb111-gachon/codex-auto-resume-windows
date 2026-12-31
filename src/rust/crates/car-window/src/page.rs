@@ -195,6 +195,12 @@ pub trait Page {
     fn dirty(&self) -> bool {
         false
     }
+    /// A value it holds back for a pause is not written yet. Hidden it still receives Tick, and the window does not go.
+    fn owes(&self) -> bool {
+        false
+    }
+    /// The page was left, or the window closes: no more pause.
+    fn hurry(&mut self, _data: &Data, _out: &mut Vec<Effect>) {}
     /// Words typed and not sent or added yet. They hold back a window that would replace this one, never a person's own close.
     fn unsent(&self) -> bool {
         false
@@ -283,6 +289,9 @@ impl Book {
             && let Some(page) = self.pages.get_mut(old)
         {
             page.hidden();
+            let mut out = vec![];
+            guard(|| page.hurry(v.data, &mut out));
+            self.effects.extend(out.into_iter().map(|e| (old, e)));
         }
         self.owners.clear();
         let page = self.page(spec);
@@ -560,7 +569,7 @@ impl Book {
                 .filter_map(|(&k, p)| {
                     (Some(k) != self.current
                         && self.extension.is_none_or(|(e, _)| e != k)
-                        && (p.working() || p.follows() || self.edition.tick(k)))
+                        && (p.working() || p.follows() || p.owes() || self.edition.tick(k)))
                     .then_some(k)
                 })
                 .collect();
@@ -676,10 +685,12 @@ impl Book {
                 _ => {}
             }
         }
-        // Include commands accepted in the same pump as Close, and a pause
-        // that first had to find out whether recovery was enabled.
+        // Commands accepted in the same pump as Close too, and a pause that first asked whether recovery was on.
         if self.close || self.closing {
-            self.closing = self.stopping();
+            if self.hurry(d) {
+                return self.flush(d, ms);
+            }
+            self.closing = self.stopping() || self.owes();
             self.close = !self.closing;
         }
     }

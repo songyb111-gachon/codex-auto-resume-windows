@@ -8,6 +8,9 @@ impl Page for Typed {
     fn unsent(&self) -> bool {
         self.0
     }
+    fn owes(&self) -> bool {
+        !self.0
+    }
 }
 /// Whether the window goes, and what its installer finds.
 fn asked(name: &str, words: bool, raised: bool, close: bool) -> (bool, Option<String>) {
@@ -44,4 +47,12 @@ fn unsent_words_hold_back_a_replacement_and_no_close() {
     assert_eq!(asked("words", true, true, false), (false, unsaved));
     assert_eq!(asked("words-close", true, false, true), (true, None));
     assert_eq!(asked("words-both", true, true, true), (true, None));
+}
+
+/// A number that waits for its pause is written first. Nothing is said until then.
+#[test]
+fn a_number_not_written_yet_is_waited_for() {
+    for (raised, close) in [(true, false), (false, true)] {
+        assert_eq!(asked("number", false, raised, close), (false, None));
+    }
 }
