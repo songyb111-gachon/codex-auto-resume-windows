@@ -469,9 +469,15 @@ impl Store {
                 "Cannot take a copy of the state before upgrading it",
             ));
         }
-        let target = target.to_string_lossy().into_owned();
-        execute(self.connection(), "VACUUM INTO ?", &[string(&target)])
-            .map_err(|_| Error::store("Cannot take a copy of the state before upgrading it"))?;
+        let name = string(&target.to_string_lossy());
+        if execute(self.connection(), "VACUUM INTO ?", &[name]).is_err() {
+            // Half a copy is none, and the next try makes its own.
+            let _ = std::fs::remove_file(&target);
+            return Err(Error::store(
+                "Cannot take a copy of the state before upgrading it",
+            ));
+        }
+        crate::migrations::keep_one_copy(&self.state_dir, version, &target);
         Ok(())
     }
 

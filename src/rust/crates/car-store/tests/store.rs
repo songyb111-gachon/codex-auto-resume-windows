@@ -344,6 +344,44 @@ fn an_existing_file_is_not_a_copy_of_the_state_being_upgraded() {
     assert_eq!(version, 4);
 }
 
+/// An upgrade that keeps failing is tried again for as long as the watcher runs.
+#[test]
+fn an_upgrade_that_keeps_failing_keeps_one_copy_of_one_state() {
+    let home = scratch("failing");
+    let store = Store::open_with(&home, pinned(true)).unwrap();
+    store
+        .register(&record(0, "usage_limit"), NOW, &Register::default())
+        .unwrap();
+    drop(store);
+    car_store::downgrade::downgrade_state(&home, 4, &StdLinks).unwrap();
+    let edit = |sql: &str| {
+        let old = rusqlite::Connection::open(home.join("state.sqlite")).unwrap();
+        old.execute_batch(sql).unwrap();
+    };
+    let copies = || {
+        std::fs::read_dir(&home)
+            .unwrap()
+            .filter(|entry| {
+                let name = entry.as_ref().unwrap().file_name();
+                name.to_string_lossy().starts_with("state.v4-backup-")
+            })
+            .count()
+    };
+    edit("UPDATE interruptions SET state='nonsense'");
+    for _ in 0..3 {
+        assert!(Store::open_with(&home, pinned(true)).is_err());
+        assert_eq!(copies(), 1);
+    }
+    // Another state is another copy, and what was kept of the first stays.
+    edit("UPDATE interruptions SET state='nothing!'");
+    assert!(Store::open_with(&home, pinned(true)).is_err());
+    assert_eq!(copies(), 2);
+    edit("UPDATE interruptions SET state='waiting_poll'");
+    drop(Store::open_with(&home, pinned(true)).unwrap());
+    assert_eq!(copies(), 3);
+    std::fs::remove_dir_all(home).unwrap();
+}
+
 #[test]
 fn state_text_refuses_every_control_character() {
     for c in (0_u8..=31).chain(127..=159) {
