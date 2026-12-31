@@ -119,7 +119,9 @@ class SourceTests(unittest.TestCase):
         # word - and the uninstall's sentence says "may still be"; every other bridge golden still b11752c54's.
         # 609cd9c39 moved the consumer check to Rust and split out the field list. From 202852a71 (v0.6.30) that list names
         # two fields of the shared wait (all_wait in Diagnostics and in the heading), carried by the Rust core alone.
-        for consumer, seen in (("tests/test_consumer_fields.py", "609cd9c39"), ("tests/native_fields.py", "202852a71")):
+        # From f5a263e41 (v0.6.31) it names two counts an order's answer carries only where there is something to say, a sent
+        # message still being taken back and a usage limit not written down, and where a test's own reply is made.
+        for consumer, seen in (("tests/test_consumer_fields.py", "609cd9c39"), ("tests/native_fields.py", "f5a263e41")):
             base = subprocess.run(["git", "show", seen + ":" + consumer], cwd=ROOT, capture_output=True,
                                   timeout=60, creationflags=NO_WINDOW)
             if base.returncode:
