@@ -470,11 +470,10 @@ impl appclose::Kernel for Kernel {
 fn run_appclose(op: &str, args: &[Value]) -> Out {
     let script = std::cell::RefCell::new(Script::new(arg(args, 2)));
     match op {
-        "ap.ask_close" => Ok(Value::Bool(appclose::ask_close(
-            &Rm(script),
-            arg(args, 0),
-            arg(args, 1),
-        ))),
+        "ap.ask_close" => {
+            let asked = appclose::ask_close(&Rm(script), arg(args, 0), arg(args, 1));
+            Ok(Value::Bool(asked == Some(true)))
+        }
         "ap.end_process" => Ok(Value::Bool(appclose::end_process(
             &Kernel(script),
             arg(args, 0),

@@ -229,6 +229,7 @@ pub struct Facts {
 /// What a step of the chain raised: the probe lets it out, after its cleanup, as the reference does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raised(pub &'static str);
+pub type Step<T> = Result<T, Raised>;
 
 /// A handle, 0 for none.
 pub type Handle = isize;
@@ -245,9 +246,9 @@ pub trait Chain {
     /// `startup.python_launcher()`, or None where it raises; on [`Route::Role`], [`ROLE_PROGRAM`] where it is there.
     fn launcher(&mut self) -> Option<String>;
     /// `tempfile.mkdtemp(prefix="car-mw-")`.
-    fn make_workdir(&mut self, prefix: &str) -> Result<String, Raised>;
+    fn make_workdir(&mut self, prefix: &str) -> Step<String>;
     /// `Path(...).write_text(text, encoding="utf-8")`.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     fn create_job_object(&mut self) -> Handle;
     fn set_information_job_object(&mut self, job: Handle, class: i32, limit_flags: u32) -> bool;
     fn assign_process_to_job_object(&mut self, job: Handle, process: Handle) -> bool;
@@ -256,9 +257,9 @@ pub trait Chain {
     fn wait_for_single_object(&mut self, handle: Handle, millis: u32) -> u32;
     fn close_handle(&mut self, handle: Handle) -> bool;
     /// `subprocess.Popen(argv, creationflags=flags, ...)`: the child's pid.
-    fn spawn(&mut self, argv: &[String], flags: u32) -> Result<i64, Raised>;
+    fn spawn(&mut self, argv: &[String], flags: u32) -> Step<i64>;
     /// `helper.wait(timeout=...)`: Err where it did not end in time.
-    fn wait_child(&mut self, pid: i64, timeout: f64) -> Result<(), Raised>;
+    fn wait_child(&mut self, pid: i64, timeout: f64) -> Step<()>;
     /// `NtResumeProcess(handle)`.
     fn resume_process(&mut self, process: Handle);
     /// `_await_json(path, timeout)`: the heartbeat's record once whole, or None.
@@ -302,8 +303,7 @@ fn int_pid(value: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// `probe(paths)`: run the whole chain once and report the heartbeat's job words. `src_paths` is what the reference's
-/// `_src_paths()` answers (its own import roots; unused on [`Route::Role`]).
+/// `probe(paths)`: the whole chain run once, and the heartbeat's job words. `src_paths`: the import roots of [`Route::Python`].
 pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let route = chain.route();
     let mut facts = Facts::default();
@@ -324,7 +324,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let mut job = chain.create_job_object();
     let mut helper: Option<i64> = None;
     let mut helper_handle: Handle = 0;
-    let mut heartbeat_pid: Option<i64> = None;
+    let mut seen: Handle = 0; // the heartbeat, held from when it was first seen: its number stays its own
     let outcome = (|| -> Result<Facts, Raised> {
         if job == 0
             || !chain.set_information_job_object(
@@ -356,7 +356,9 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         let Value::Object(heartbeat) = &heartbeat else {
             return Err(Raised(FaultKind::MissingAttribute.class()));
         };
-        heartbeat_pid = int_pid(heartbeat.get("pid"));
+        if let Some(pid) = int_pid(heartbeat.get("pid")) {
+            seen = chain.open_process(ALIVE_ACCESS | PROCESS_TERMINATE, false, pid);
+        }
         facts.in_job = Some(truthy(heartbeat.get("in_job")));
         facts.job_kills_on_close = Some(truthy(heartbeat.get("kill_on_close")));
         let helper_alive_before = alive(chain, pid);
@@ -364,14 +366,14 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         job = 0;
         chain.sleep(tuned().settle_seconds);
         facts.kill_on_close = helper_alive_before && !alive(chain, pid);
-        facts.survived = match heartbeat_pid {
-            Some(pid) => alive(chain, pid),
-            None => false,
-        };
+        facts.survived = seen != 0 && chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT;
         Ok(facts.clone())
     })();
-    if let Some(pid) = heartbeat_pid {
-        terminate(chain, pid);
+    if seen != 0 {
+        if chain.wait_for_single_object(seen, 0) == WAIT_TIMEOUT {
+            chain.terminate_process(seen, 1);
+        }
+        chain.close_handle(seen);
     }
     if let Some(pid) = helper
         && chain.wait_child(pid, 1.0).is_err()
@@ -388,65 +390,6 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     outcome
 }
 
-/// The reference command and both waits for the comparison harness.
-pub struct HelperPlan {
-    pub command: String,
-    pub timeout: f64,
-    pub then_sleep: f64,
-}
-
-/// `_helper_main(src_paths, workdir, pythonw, bootstrap)`, as a plan: nothing is run.
-pub fn helper_plan(src_paths: &str, workdir: &str, launcher: &str, bootstrap: &str) -> HelperPlan {
-    let options: Vec<String> = NO_REMOTE_DEBUG
-        .iter()
-        .map(|each| (*each).to_owned())
-        .collect();
-    HelperPlan {
-        command: heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
-        timeout: tuned().wmi_timeout,
-        then_sleep: tuned().helper_seconds,
-    }
-}
-
-pub fn python_helper_main(
-    hands: &mut dyn RoleHands,
-    src_paths: &str,
-    workdir: &str,
-    launcher: &str,
-    bootstrap: &str,
-) {
-    let plan = helper_plan(src_paths, workdir, launcher, bootstrap);
-    if returned(hands.create(&plan.command, plan.timeout)) {
-        hands.sleep(plan.then_sleep);
-    }
-}
-
-/// Which hand `_role(role, src_paths, rest)` calls on the reference's route, nothing run: `_helper_main(src_paths,
-/// rest[0], rest[1], rest[2])`, `_heartbeat_main(rest[0])`, or nothing for another word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PythonRole {
-    Helper,
-    Heartbeat,
-    Nothing,
-}
-
-/// `_role`'s dispatch on the reference's route over `rest`'s length: IndexError where the hand's words are not all there.
-pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
-    let given = |wanted: usize, found: PythonRole| {
-        if rest < wanted {
-            return Err(Raised(FaultKind::OutOfBounds.class()));
-        }
-        Ok(found)
-    };
-    match role {
-        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => given(3, PythonRole::Helper),
-        Value::Str(word) if word.as_str() == Some(HEARTBEAT_ROLE) => {
-            given(1, PythonRole::Heartbeat)
-        }
-        _ => Ok(PythonRole::Nothing),
-    }
-}
-
 // ------------------------------------------------------------------------------------------------ the started roles
 /// The helper and heartbeat operations, supplied by the measurement program.
 pub trait RoleHands {
@@ -457,9 +400,9 @@ pub trait RoleHands {
     /// `os.getpid()`.
     fn pid(&mut self) -> i64;
     /// `open(path, "w", encoding="utf-8")` and `json.dump`'s text into it.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     /// `os.replace(from, to)`.
-    fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
+    fn replace(&mut self, from: &str, to: &str) -> Step<()>;
 }
 
 // Wait after a returned exit code, including a refusal or missing reply.
@@ -793,3 +736,8 @@ mod role_tests {
         }
     }
 }
+
+mod python;
+#[cfg(test)]
+mod tests;
+pub use python::*;

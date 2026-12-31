@@ -4,31 +4,32 @@
 //!
 //! It initialises and checks the home as the reference does (not the platform: that is core's helper's), answers every
 //! request Codex makes with that request's own refusal ([`protocol::reply_to`]) and counts it by method, queues the
-//! answers (128, the reader ends when full) and the notifications (1,024, dropped when full), and on exit unsubscribes
-//! from every thread it resumed, closes its input, waits four seconds, ends only its own process, and lets the reader
-//! go. The process is started through car-platform's one starter (`CREATE_NO_WINDOW`), counted as our own app server
-//! by car-codex's `pairing::own_server` for its life. The line reading is car-codex's (`TextReader`, `next_message`:
-//! the text-mode pipe's decoding and the bounded read); a request is written as a text-mode pipe writes it (`\r\n`).
+//! answers (128, the reader ends when full) and the notifications (1,024, dropped when full, the end of a turn never),
+//! and on exit unsubscribes from every thread it resumed, closes its input, waits four seconds, ends only its own
+//! process, and lets the reader go. The process is started through car-platform's one starter (`CREATE_NO_WINDOW`),
+//! counted as our own app server by car-codex's `pairing::own_server` for its life. The line reading is car-codex's
+//! (`TextReader`, `next_message`: the text-mode pipe's decoding and the bounded read); the writing is [`write`]'s.
 //!
 //! [`Channel`] is what [`submitted`] and car-adv's `headless` need of a session; a test's stand-in implements it.
 
 use car_platform::spawn::Child;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::io::Write;
-use std::process::ChildStdin;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, TrySendError, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_codex::appserver::{Message, TextReader, next_message};
 use car_codex::errors::Error;
 use car_codex::transport::Backend;
-use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::json::{Map, Str, Value};
 use car_machine::lax::FaultKind;
 use car_machine::pyval;
 
 use super::protocol;
 use crate::vocabulary::Measurement;
+
+mod write;
+use write::Input;
 
 /// How long `receive` waits by default, and how long the exit waits for the process.
 pub const RECEIVE_SECONDS: f64 = 25.0;
@@ -109,23 +110,6 @@ impl std::fmt::Display for SessionError {
 
 impl std::error::Error for SessionError {}
 
-type Input = Arc<Mutex<Option<ChildStdin>>>;
-
-/// `_write(payload)`: one line as a text-mode pipe writes it (`\n` as `\r\n`, what UTF-8 cannot carry replaced).
-fn write_line(input: &Input, payload: &Value) -> Result<(), SessionError> {
-    let text = to_string(payload, &Options::wire()).map_err(|_| FaultKind::InvalidValue)?;
-    let mut held = input.lock().unwrap_or_else(PoisonError::into_inner);
-    let stream = held.as_mut().ok_or(FaultKind::InvalidValue)?;
-    let bytes = String::from_utf8_lossy(text.as_bytes())
-        .replace('\n', "\r\n")
-        .into_bytes();
-    stream
-        .write_all(&bytes)
-        .and_then(|()| stream.write_all(b"\r\n"))
-        .and_then(|()| stream.flush())
-        .map_err(|_| FaultKind::Io.into())
-}
-
 /// What the reader counts: what was declined with a refusal and what was refused with an error, by method.
 #[derive(Debug, Default)]
 struct Counts {
@@ -136,11 +120,24 @@ struct Counts {
 /// What a session's notifications are kept in.
 type Events = Arc<Mutex<VecDeque<Map>>>;
 
+/// A notification kept. Where there is no more room it is dropped, but for the end of a turn: that takes the place of the
+/// oldest of the others.
+fn keep<T>(events: &mut VecDeque<T>, value: T, ends: impl Fn(&T) -> bool) {
+    if events.len() >= EVENTS {
+        if !ends(&value) {
+            return;
+        }
+        let oldest = events.iter().position(|kept| !ends(kept));
+        events.remove(oldest.unwrap_or(0));
+    }
+    events.push_back(value);
+}
+
 /// The reader's thread: [`read`], a panic in it caught (D15) - it ends the reader as the reference's `_read` ends on any
 /// exception it does not catch: the answers' sender dropped, so a call waiting sees the stream closed.
 fn reading(
     stdout: impl std::io::Read,
-    input: Input,
+    input: Arc<Input>,
     answers: std::sync::mpsc::SyncSender<Map>,
     events: Events,
     counts: Arc<Mutex<Counts>>,
@@ -150,7 +147,7 @@ fn reading(
 
 fn read(
     stdout: impl std::io::Read,
-    input: Input,
+    input: Arc<Input>,
     answers: std::sync::mpsc::SyncSender<Map>,
     events: Events,
     counts: Arc<Mutex<Counts>>,
@@ -165,7 +162,7 @@ fn read(
         };
         if value.contains_key("id") && value.contains_key("method") {
             let reply = protocol::reply_to(&Value::Object(value.clone()));
-            if write_line(&input, &reply).is_err() {
+            if input.post(&reply).is_err() {
                 return;
             }
             let method = match value.get("method") {
@@ -188,10 +185,11 @@ fn read(
                 Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => return,
             }
         } else if value.contains_key("method") {
-            let mut held = events.lock().unwrap_or_else(PoisonError::into_inner);
-            if held.len() < EVENTS {
-                held.push_back(value);
-            }
+            let mut events = events.lock().unwrap_or_else(PoisonError::into_inner);
+            keep(&mut events, value, |kept| {
+                let method = kept.get("method");
+                method.is_some_and(|method| pyval::is(method, "turn/completed"))
+            });
         }
     }
 }
@@ -283,6 +281,10 @@ pub trait Channel: Send {
         self.receive(method, sequence, params.as_ref())
     }
     fn drain_events(&mut self) -> Vec<Value>;
+    /// Whether nothing more can come from Codex: its output has closed. What came before is still to be drained.
+    fn ended(&self) -> bool {
+        false
+    }
     /// `__exit__`: never raises.
     fn exit(&mut self);
 }
@@ -295,7 +297,9 @@ pub struct Session {
     pub measurement: Option<Measurement>,
     pub allowed: BTreeSet<&'static str>,
     process: Option<Child>,
-    input: Input,
+    input: Arc<Input>,
+    /// How long one line may take to be written.
+    patience: Duration,
     sequence: i64,
     responses: Option<Receiver<Map>>,
     events: Events,
@@ -325,7 +329,8 @@ impl Session {
             measurement,
             allowed,
             process: None,
-            input: Arc::new(Mutex::new(None)),
+            input: Arc::default(),
+            patience: Duration::from_secs_f64(RECEIVE_SECONDS),
             sequence: 0,
             responses: None,
             events: Arc::default(),
@@ -363,9 +368,12 @@ impl Session {
         let mut child = car_codex::pairing::start_engine(system, &spawn, cfg!(test))
             .map_err(|_| FaultKind::Io)?;
         let stdout = child.stdout.take();
-        *self.input.lock().unwrap_or_else(PoisonError::into_inner) = child.stdin.take();
+        let stdin = child.stdin.take();
         let pid = Value::from(i64::from(child.id()));
         self.process = Some(child);
+        if let Some(stdin) = stdin {
+            self.input.open(stdin).map_err(|_| FaultKind::Io)?;
+        }
         self.own = car_codex::pairing::own_server(self.backend.system.as_ref(), &pid)?;
         let (send, receive) = sync_channel(RESPONSES);
         self.responses = Some(receive);
@@ -418,7 +426,7 @@ impl Session {
         let mut initialized = Map::new();
         initialized.insert("method".into(), "initialized".into());
         let initialized = Value::Object(initialized);
-        car_adv_machine::outside_the_gil(|| write_line(&self.input, &initialized))
+        car_adv_machine::outside_the_gil(|| self.input.write(&initialized, self.patience))
     }
 
     /// `declined_count()`: how many requests were answered with their refusal so far.
@@ -496,6 +504,8 @@ impl Session {
         let Some(mut process) = self.process.take() else {
             return;
         };
+        // A Codex that reads nothing any more is not waited for as one that does.
+        self.patience = self.patience.min(Duration::from_secs_f64(EXIT_SECONDS));
         let subscribed = self.subscribed.clone();
         if self.allowed.contains("thread/unsubscribe") {
             for thread in subscribed {
@@ -504,14 +514,13 @@ impl Session {
                 let _ = self.call("thread/unsubscribe", Some(Value::Object(params)));
             }
         }
-        drop(
-            self.input
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .take(),
-        );
+        self.input.close();
+        let stuck = self.input.stuck();
         let reader = self.reader.take();
         car_adv_machine::outside_the_gil(move || {
+            if stuck {
+                let _ = process.kill(); // it cannot be told that nothing more comes, nor read what waits
+            }
             stop(&mut process);
             if let Some(reader) = reader {
                 let _ = Deadline::seconds(JOIN_SECONDS).receive(&reader);
@@ -565,7 +574,7 @@ impl Channel for Session {
         request.insert(Str::from("method"), Value::from(method));
         request.insert(Str::from("params"), params);
         let request = Value::Object(request);
-        car_adv_machine::outside_the_gil(|| write_line(&self.input, &request))
+        car_adv_machine::outside_the_gil(|| self.input.write(&request, self.patience))
             .map_err(|_| SessionError::Adapter("protocol_unavailable"))?;
         Ok(sequence)
     }
@@ -587,6 +596,11 @@ impl Channel for Session {
             .drain(..)
             .map(Value::Object)
             .collect()
+    }
+
+    fn ended(&self) -> bool {
+        let reader = self.reader.as_ref();
+        reader.is_some_and(|reader| reader.try_recv() != Err(TryRecvError::Empty))
     }
 
     fn exit(&mut self) {
