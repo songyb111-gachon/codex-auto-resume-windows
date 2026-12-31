@@ -11,6 +11,16 @@ pub struct Demo {
     pub(super) gone: f64,
 }
 impl Data {
+    /// Now, or the newest end History shows if a clock was set back: what ends later is no part of a question put now.
+    pub(crate) fn history_through(&self) -> f64 {
+        use car_surface::wire::Part;
+        let Some(Part::Got(rows)) = self.snapshot.as_ref().map(|s| &s.history) else {
+            return self.now;
+        };
+        rows.iter()
+            .map(|r| crate::display::number(r.record().to_row(), "outcome_at"))
+            .fold(self.now, f64::max)
+    }
     pub(crate) fn demo_tick(&mut self) -> bool {
         let Some(demo) = &mut self.demo else {
             return false;

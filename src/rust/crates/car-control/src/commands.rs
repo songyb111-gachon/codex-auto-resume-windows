@@ -140,7 +140,7 @@ pub fn run(control: &Control, command: Command, payload: &Map) -> Res<Reply> {
         Command::StartWatcher => Reply::named("result", control.start_watcher()?),
         // It asks; it never kills, and it reports what the single-instance mutex said.
         Command::StopWatcher => Reply::named("result", control.stop_watcher()?),
-        Command::ClearHistory => Reply::named("result", control.clear_history("gui")?),
+        Command::ClearHistory => Reply::named("result", control.clear_asked(payload, "gui")?),
         Command::CancelAll => Reply::named("result", control.cancel_all_pending("gui")?),
         Command::Rescan => Reply::named("result", control.rescan("gui", true)?),
         Command::Demo => Reply::named("result", control.show_demo()?),

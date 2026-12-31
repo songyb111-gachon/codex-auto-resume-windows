@@ -70,7 +70,8 @@ pub struct Bar {
     reading: Option<Key>,
     attempt: u64,
     deadline: f64,
-    clear: Option<(Map, bool)>,
+    /// The messages the open question is about, and the recoveries.
+    clear: Option<(Map, Vec<Value>)>,
 }
 impl Bar {
     pub fn new(pending: bool) -> Self {
@@ -201,16 +202,21 @@ impl Bar {
         if ids.is_empty() || s.c.list.is_empty() || !d.shows_history() {
             return;
         }
-        let n = match d.snapshot.as_ref().map(|s| &s.history) {
+        // The number said is the number hidden: these alone, whatever else has ended by the time of the answer.
+        let recoveries: Vec<Value> = match d.snapshot.as_ref().map(|s| &s.history) {
             Some(Part::Got(rows)) => rows
                 .iter()
                 .map(|r| r.record().to_row())
                 .filter(|m| {
                     !yes(m, "demo") && get(m, "row_kind").is_empty() && number(m, "outcome_at") > 0.
                 })
-                .count(),
-            _ => 0,
+                .map(|m| get(m, "interruption_id"))
+                .filter(|id| !id.is_empty())
+                .map(Value::from)
+                .collect(),
+            _ => vec![],
         };
+        let n = recoveries.len();
         let body =
             s.c.fill(
                 if n > 0 {
@@ -229,7 +235,7 @@ impl Bar {
         };
         self.clear = Some((
             fields([("prompts", Value::Array(ids)), ("generation", generation)]),
-            n > 0,
+            recoveries,
         ));
         out.push(prompts::careful(
             &s.c.locale,
@@ -617,12 +623,10 @@ impl Page for Bar {
             Message::Answered("follow", _) => self.follow = None,
             Message::Answered("schedule.clear", r) => {
                 if !d.busy.waiting() && matches!(r, ResultOf::Dialog(Outcome::Accept, _)) {
-                    if self.clear.as_ref().is_some_and(|p| p.1) {
-                        let mut e = call("clear-history", Map::new(), true);
-                        if let Effect::Call(_, c, _) = &mut e {
-                            c.argument.clear()
-                        }
-                        out.push(e)
+                    let hide = self.clear.as_mut().map(|p| std::mem::take(&mut p.1));
+                    if let Some(ids) = hide.filter(|ids| !ids.is_empty()) {
+                        let args = fields([("recoveries", Value::Array(ids))]);
+                        out.push(call("clear-history", args, true))
                     } else {
                         self.clear_messages(out)
                     }

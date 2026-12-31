@@ -68,6 +68,22 @@ pub(crate) fn not_waiting(state: &str) -> &'static str {
 /// (accepted, detail): the answer of a person's action.
 pub type Answer = (bool, Value);
 
+/// What a person was asked to hide: these recoveries alone, or none that ended after the question was put.
+#[derive(Debug, Default)]
+pub struct Question {
+    pub recoveries: Option<Vec<String>>,
+    pub through: Option<f64>,
+}
+impl Question {
+    fn about(&self, row: &Row) -> bool {
+        let listed = self.recoveries.as_ref().is_none_or(|ids| {
+            text_of(row, "interruption_id").is_some_and(|id| ids.iter().any(|each| each == id))
+        });
+        let ended = crate::value::arithmetic(get(row, "outcome_at")).unwrap_or(0.);
+        listed && self.through.is_none_or(|through| ended <= through)
+    }
+}
+
 // At the last instant of reconciliation a late queue receipt can still change the row.
 fn followed(row: &Row, now: f64) -> Result<bool> {
     if text_of(row, "state") != Some(RecordState::SubmissionUnknown.as_str()) {
@@ -385,12 +401,17 @@ impl Store {
 
     /// `hide_history(now, actor="gui")`: {hidden, kept}. Display only; never deletes a row.
     pub fn hide_history(&self, now: f64, actor: &str) -> Result<Row> {
+        self.hide_asked(now, actor, &Question::default())
+    }
+
+    /// Only what the question was about: a recovery it did not stand for is kept.
+    pub fn hide_asked(&self, now: f64, actor: &str, asked: &Question) -> Result<Row> {
         check_now(now)?;
         self.transaction(|connection| {
             let (mut hidden, mut kept) = (0i64, 0i64);
             for row in self.records(connection, " WHERE history_hidden_at IS NULL", &[])? {
                 let state = text_of(&row, "state").unwrap_or_default();
-                if !has(TERMINAL, state) || followed(&row, now)? {
+                if !has(TERMINAL, state) || followed(&row, now)? || !asked.about(&row) {
                     kept += 1;
                     continue;
                 }
