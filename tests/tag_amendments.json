@@ -647,10 +647,11 @@
         "b3797d0ca",
         "d0da80e95",
         "8eadd9640",
-        "8b2d023a8"
+        "8b2d023a8",
+        "c3d17a05a"
       ],
-      "sha256": "31eadf4d7ba13be525aa8606cc431d866fae1e82eb06cfacab7ad2dbb0e3e8b4",
-      "keeps": "Before v0.6.29 (S6.2a): the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens; and, under decision 'rustwindows', every window, flow and audit check is the tag's on the same C# window, built by tests/csharp_setup.py since make_setup.py builds the Rust program; the shipped setup program is still held to the Windows subsystem, now in its Rust source; rustwindows (v0.6.29): native PE with a scratch archive, shared window crate, all milestones and catalog checks (LED8)",
+      "sha256": "f29b1027fb84b0ff8e470408347a27026b98f8c66bbc1c80859844054470c870",
+      "keeps": "Before v0.6.29 (S6.2a): the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (maintainer 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be; nopsci (v0.6.28-beta.2): the Notes page's limit still returns \"running\", now read in the block the limit opens; and, under decision 'rustwindows', every window, flow and audit check is the tag's on the same C# window, built by tests/csharp_setup.py since make_setup.py builds the Rust program; the shipped setup program is still held to the Windows subsystem, now in its Rust source; rustwindows (v0.6.29): native PE with a scratch archive, shared window crate, all milestones and catalog checks (LED8). The setup program's main is read in car-setup, the crate that now links it.",
       "also": [
         "maintainerword"
       ],
@@ -682,10 +683,11 @@
         "5b4f317a1",
         "b8921a2a1",
         "4c4d8baf9",
-        "b12fc456e"
+        "b12fc456e",
+        "c3d17a05a"
       ],
-      "sha256": "475ed7d73d0e353da091ba7c761bb2fc92462c61a688aeac54c772ab5b3aaf03",
-      "keeps": "Before v0.6.29 (S6.2a): every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts; and, under decision 'rustwindows', the shipped setup program is still a Windows program, now by its Rust source and by the reader that refuses a console build, and its build's one start still has CREATE_NO_WINDOW, now cargo's in rust_release.standard_build; Setup.cs's and make_gui.ps1's own checks are untouched; rustwindows (v0.6.29): Check all five native crate trees, every starter site, flags, the launcher subsystems, setup and Dashboard handoff. Keep the full Python and PowerShell checks. csharp1228: Check all launch sites including the borrowed Dashboard command and restrict fixture exceptions to the two isolated counters and the test composer. csharp1228: Follow every native module with the same walker in rustscan and keep every launch check.; and (5b4f317a1) car-installer/src/remove.rs is no longer in the list of files that start a program themselves: from v0.6.31 the uninstaller's copy is started by car-platform (spawn/removal), whose starts the same file's other checks hold The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. and (issue 80) the one-file Setup's second start is gone: install.rs holds one, cmd.exe's, and asks the archive's core in its own process by car-platform's setup/answers.rs, whose one start the same check now holds to the starter that opens no window. The start without a window of what the setup program asks its archive's core is read in the job that now makes it.",
+      "sha256": "32fc03920465a209c3e3287a08ded2eabe92be8c237090feb9d788cb39bd5164",
+      "keeps": "Before v0.6.29 (S6.2a): every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16); the setup's Dashboard start goes through HandOver.OpenOnce, whose one start is HostApp.StartInFront with no Process.Start (under decision 'open-once', fa2358bdb; stricter); and, under decision 'nopowershell': the one-file Setup's source check held one start, cmd.exe's, and now holds two, each with no shell and no window set before it starts; and, under decision 'rustwindows', the shipped setup program is still a Windows program, now by its Rust source and by the reader that refuses a console build, and its build's one start still has CREATE_NO_WINDOW, now cargo's in rust_release.standard_build; Setup.cs's and make_gui.ps1's own checks are untouched; rustwindows (v0.6.29): Check all five native crate trees, every starter site, flags, the launcher subsystems, setup and Dashboard handoff. Keep the full Python and PowerShell checks. csharp1228: Check all launch sites including the borrowed Dashboard command and restrict fixture exceptions to the two isolated counters and the test composer. csharp1228: Follow every native module with the same walker in rustscan and keep every launch check.; and (5b4f317a1) car-installer/src/remove.rs is no longer in the list of files that start a program themselves: from v0.6.31 the uninstaller's copy is started by car-platform (spawn/removal), whose starts the same file's other checks hold The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. and (issue 80) the one-file Setup's second start is gone: install.rs holds one, cmd.exe's, and asks the archive's core in its own process by car-platform's setup/answers.rs, whose one start the same check now holds to the starter that opens no window. The start without a window of what the setup program asks its archive's core is read in the job that now makes it. The setup program's main and its build line are read in car-setup, the crate that now links it.",
       "also": [
         "maintainerword"
       ],
@@ -1069,10 +1071,11 @@
       "commits": [
         "0f3bc1a35",
         "d0da80e95",
-        "8b2d023a8"
+        "8b2d023a8",
+        "c3d17a05a"
       ],
-      "sha256": "e2ce3a6d58c281d5df2f76c3e271d4bc030f900efc077c65733c2e94d8ff9107",
-      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none); and, under decision 'rustwindows', the setup build is still caught before its compiler and shown to be handed no picture shim: exactly the setup program's own cargo target with no feature, so the Rust picture job stays out too Under rustwindows, the picture build is caught at the locked installer example and the same page, progress, button, log and input checks follow car-installer.",
+      "sha256": "4b9ebd51c1a229f66f13a13d764bc9545b459e84ec709c895773eaa49d959b48",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none); and, under decision 'rustwindows', the setup build is still caught before its compiler and shown to be handed no picture shim: exactly the setup program's own cargo target with no feature, so the Rust picture job stays out too Under rustwindows, the picture build is caught at the locked installer example and the same page, progress, button, log and input checks follow car-installer. The setup build is caught at the crate that now links it, car-setup, still with no feature, and that crate's sources are searched for the picture shim too.",
       "also": [
         "maintainerword"
       ],
@@ -3385,10 +3388,11 @@
         "ebd8f5761",
         "49ecb616e",
         "b05e2baba",
-        "b8921a2a1"
+        "b8921a2a1",
+        "c3d17a05a"
       ],
-      "sha256": "0194f1f23c481b22a614f2c808be8399b84cb572efdfbbabfbc41b3406073a03",
-      "keeps": "Before v0.6.29 (nopowershell): every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'rustwindows', every build, hand-over, DLL, long-folder, damage, refusal, exit-code and -Silent case is the tag's, asked of the Rust setup program around the same TEST archive (built without fat LTO); the digest is looked for as the program holds it (ASCII, not UTF-16); the second build is from a copy in another folder, so cargo links again; the loaded modules show CNG and none of .NET's in place of .NET's own; every source test of Setup.cs stays, the DLLs put beside it are every one it names and all that come with them, not PLANTED alone; its own starts leave CAR_NO_REAL_LAUNCH out, which the C# program never knew, and are given scratch folders; a TEMP spelled short is named whole (added); and CarrierSourceTests asks the Rust source the order of its start, its two starts, its elevation and its codes; rustwindows (v0.6.29): carrier startup, exit codes, cleanup and archive checks follow the Rust build (LED9, including car-platform/src/setup/tests.rs for setup-27 and setup-28); and (issue 80) the carrier's source test holds one start again, cmd.exe's, no second setup program and no -Answers, and that the question asked in its own process starts the archive's core alone",
+      "sha256": "1c3ed897f6a1984a81cb81a946542a2855250a5ac98331e137ab632467de908f",
+      "keeps": "Before v0.6.29 (nopowershell): every test is the tag's; the Setup's source check held one start, cmd.exe's, and now holds two, cmd.exe's unchanged and the archive's own setup program by its full path with the switch that only asks; no shell and no window is held for each; and, under decision 'maintainerword', comments, docstrings and messages name the maintainer where they named the owner; and, under decision 'rustwindows', every build, hand-over, DLL, long-folder, damage, refusal, exit-code and -Silent case is the tag's, asked of the Rust setup program around the same TEST archive (built without fat LTO); the digest is looked for as the program holds it (ASCII, not UTF-16); the second build is from a copy in another folder, so cargo links again; the loaded modules show CNG and none of .NET's in place of .NET's own; every source test of Setup.cs stays, the DLLs put beside it are every one it names and all that come with them, not PLANTED alone; its own starts leave CAR_NO_REAL_LAUNCH out, which the C# program never knew, and are given scratch folders; a TEMP spelled short is named whole (added); and CarrierSourceTests asks the Rust source the order of its start, its two starts, its elevation and its codes; rustwindows (v0.6.29): carrier startup, exit codes, cleanup and archive checks follow the Rust build (LED9, including car-platform/src/setup/tests.rs for setup-27 and setup-28); and (issue 80) the carrier's source test holds one start again, cmd.exe's, no second setup program and no -Answers, and that the question asked in its own process starts the archive's core alone. (issue 80) every case of the carrier's own frame - unpacking, refusals, codes, DLLs, long folders, -Silent - is asked of a build whose archive's stand-in Install.cmd installs, as before; the source test now also holds that the shipped build installs in its own process under the product's own lock, and starts Install.cmd for an uninstall and inside a packaged app alone. What it installs in its own process is recorded end to end by tests/test_native_install.py Starts.",
       "also": [
         "maintainerword"
       ],
@@ -3778,10 +3782,11 @@
       "class": "W-i",
       "decision": "csharp1228",
       "commits": [
-        "2e54ae3cc"
+        "2e54ae3cc",
+        "c3d17a05a"
       ],
-      "sha256": "46ca677744f08adf168ce0439f84aaf5a874211765375813d8286f0b7a59be55",
-      "keeps": "csharp1228: Check that the setup picture job accepts only its file and draws offscreen with no activation or live window."
+      "sha256": "453301d59f32bca12c666ad2bbd87e5085c235dc4f70febb28725d19a66e009b",
+      "keeps": "csharp1228: Check that the setup picture job accepts only its file and draws offscreen with no activation or live window. The setup program's main is read in car-setup, the crate that now links it."
     },
     "tests/test_settings.py": {
       "class": "W-i",
