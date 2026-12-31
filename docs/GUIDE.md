@@ -1678,7 +1678,8 @@ Pending, History, the Codex panel and the cards show the alias beside a record o
   run (`%LOCALAPPDATA%\OpenAI\Codex\chrome-native-hosts-v2.json`). A folder is offered only if it could be
   added - a local Codex home with its state database, not the default home or one already listed, under
   any spelling. **Add** adds it as *Add a Codex home...* does, with the same limit of three; with three
-  added the card says so instead. **Not now** sets that folder aside for good. The switch *Suggest Codex
+  added the card says so instead. **Not now** sets that folder aside; once you
+  have set 16 later ones aside, it may be suggested again. The switch *Suggest Codex
   homes found on this PC*, on by default, turns the looking off.
 
 ### Languages

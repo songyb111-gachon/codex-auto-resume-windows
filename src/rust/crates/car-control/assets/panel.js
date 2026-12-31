@@ -50,6 +50,13 @@ var DRAFT = {};
 // Which folding sections are open, for the same reason.
 var OPEN = {};
 var HOOKS = {};
+// The Save still out: when it was sent, or null. One goes at a time: a second sent before the first is answered would
+// be measured against what stood before the first, and leave out a choice put back to that.
+var SAVING = null;
+// The settings a Save sent and no answer told of. A choice made of one since is sent, whatever the page knew before.
+var UNSURE = {};
+// The save bar drawn now. An answer is said there, whichever page was drawn when it was asked.
+var FOOTER = null;
 // The pending row whose "turn off" is being confirmed, by its exact interruption id.
 var CONFIRM_ROW = '';
 // What each pending row's switch showed when the page was last drawn, by interruption id - the
@@ -60,7 +67,8 @@ var CONFIRM_ROW = '';
 var WAS = {};
 var SHOWN = {};
 var GLIDES = [];
-var PREVIEW = {reason: '', nodes: null, last: null, asking: ''};
+// `turn` counts what was asked: an answer to an earlier turn is not taken.
+var PREVIEW = {reason: '', nodes: null, last: null, asking: '', turn: 0, at: 0};
 // The settings whose unsaved value changes the Preview.
 var PREVIEW_FIELDS = ['interface_language', 'continuation_language', 'continuation_style',
                       'custom_message_mode'];
@@ -91,12 +99,25 @@ var READ_AT = readAt(DATA, Date.now() / 1000);
 // the conversation's own item is the page Codex keeps), and at most once every READ_AGAIN_MS of its own
 // asking. ASKED_AT is when it last asked; READ_AT cannot serve, since it is held to one watcher pass after
 // the last one the status names, and a stopped watcher's page would ask on every return. READING is a
-// read still out. OWN_CALLS counts the page's own calls - every one made, and those still out - so a read
+// read still out, and which. OWN_CALLS counts the page's own calls - every one made, and those still out - so a read
 // made before one of them is never drawn over what that call changed.
 var READ_AGAIN_MS = 15000;
 var ASKED_AT = Date.now();
 var READING = false;
-var OWN_CALLS = {made: 0, out: 0};
+var OWN_CALLS = {made: 0, out: 0, at: 0};
+// How long an answer is waited for. After it a return to the page asks again, and an answer that still comes is not taken
+// over what was read since.
+var GIVEN_UP_MS = 60000;
+
+// Whether `at` is less than `most` ago. A clock put back since says nothing of how long ago that was: then it is not.
+function lately(at, most) {
+  var waited = Date.now() - at;
+  return waited >= 0 && waited < most;
+}
+
+function callsOut() {
+  return OWN_CALLS.out > 0 && lately(OWN_CALLS.at, GIVEN_UP_MS);
+}
 
 // Every word on this panel comes from Python, in the language Python resolved. The panel
 // does not consult the browser's language: the notifications, the setup output, the
@@ -276,6 +297,7 @@ function callTool(name, args) {
   if (counted) {
     counted.made += 1;
     counted.out += 1;
+    counted.at = Date.now();
   }
   var call = Promise.resolve().then(function () {
     return HOST.callTool(name, args);
@@ -288,13 +310,15 @@ function callTool(name, args) {
 }
 
 function saveSettings(changes) {
+  var turn = typeof SAVING === 'object' ? SAVING : null;
   return callTool('update_settings', changes).then(function (payload) {
     if (!payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
       throw new Error(t('panel.refused', 'refused'));
     }
     // A later pause re-renders the panel. Keep the acknowledged settings so that
     // re-render cannot restore the values from the original open_settings snapshot.
-    DATA.settings = payload.settings;
+    // Not over a newer answer, where this one was no longer waited for.
+    if (typeof SAVING !== 'object' || SAVING === turn) DATA.settings = payload.settings;
     return payload;
   });
 }
@@ -378,11 +402,12 @@ function unedited(changes, saved, draft) {
 // The settings as they stand now, for a Save with nothing to send: what the page shows may be old, and the
 // answer is what is stored (get_status, a read).
 function readSettings() {
+  var shown = DATA;
   return callTool('get_status', {}).then(function (payload) {
     if (!payload.settings || typeof payload.settings !== 'object' || Array.isArray(payload.settings)) {
       throw new Error(t('panel.refused', 'refused'));
     }
-    DATA.settings = payload.settings;
+    if (DATA === shown) DATA.settings = payload.settings;
     return payload;
   });
 }
@@ -598,10 +623,15 @@ function edited(name) {
   if (PREVIEW_FIELDS.indexOf(name) >= 0) refreshPreview();
 }
 
+// Whether a choice made on this page may differ from what is stored though the page shows no difference.
+function unsure(name) {
+  return has(DRAFT, name) && has(UNSURE, name);
+}
+
 function unsaved(schema) {
   var saved = DATA.settings || {};
   var changes = collectChanges(EDITORS, schema);
-  return Object.keys(changes).some(function (name) { return changes[name] !== saved[name]; });
+  return Object.keys(changes).some(function (name) { return changes[name] !== saved[name] || unsure(name); });
 }
 
 function settingRow(title, help, control, className) {
@@ -1039,6 +1069,10 @@ function numberField(entry, onChange) {
     edited(entry.name);
     if (onChange) onChange();
   });
+  // Once the number is typed the field shows what is saved of it.
+  input.addEventListener('change', function () {
+    if (ceiling !== null && Number(input.value) > ceiling) input.value = ceiling;
+  });
   EDITORS[entry.name] = held;
   var note = ceiling !== null ? fill('settings.managed_ceiling', 'Your administrator allows at most {n}.', {n: ceiling})
     : entry.managed ? t('settings.managed', 'Set by your administrator.') : '';
@@ -1054,10 +1088,13 @@ function choiceField(entry, options, help, onChange) {
   var chosen = value(entry.name);
   // v0.6.11: a value of the person's own, and Custom... last, where the schema offers one (ownvalues.py).
   if (entry.custom) options = ownOptions(entry.custom, options, chosen);
+  // Nothing chosen in Custom... yet is still Custom..., and refused when it is saved: a list with no item picked shows its
+  // first one, which nobody chose.
+  var none = !!entry.custom && chosen === '' && !options.some(function (option) { return option.value === ''; });
   options.forEach(function (option) {
     var node = element('option', null, option.text);
     node.value = option.value;
-    if (option.value === chosen) node.selected = true;
+    if (option.value === (none ? OWN_ITEM : chosen)) node.selected = true;
     input.appendChild(node);
   });
   input.disabled = !HOST || !!entry.managed;
@@ -1985,8 +2022,9 @@ function changeThread(row, shown, enable, controls) {
                                      : t('overlay.thread_disabled', 'off for this conversation'));
     // Turning a conversation off cancels what it had waiting, so the list is read again
     // rather than guessed at. If it cannot be read, the confirmed switch is still shown.
+    var drawn = DATA;
     return callTool('list_pending', {}).then(function (payload) {
-      if (!Array.isArray(payload.pending)) return;
+      if (!Array.isArray(payload.pending) || DATA !== drawn) return;
       DATA.pending = payload.pending;
       delete DATA.pending_error;
       READ_AT = Date.now() / 1000;
@@ -2284,7 +2322,7 @@ function limitHelp(name) {
   return '';
 }
 
-// A wait in the words the rest of the page uses: seconds, minutes and seconds, or hours and minutes.
+// A wait in the words the rest of the page uses: seconds, minutes and seconds, or hours, minutes and seconds.
 function duration(seconds) {
   var total = Math.max(0, Math.round(Number(seconds) || 0));
   if (total < 60) return fill('time.seconds', '{n}s', {n: total});
@@ -2293,7 +2331,8 @@ function duration(seconds) {
       + (total % 60 ? ' ' + fill('time.seconds', '{n}s', {n: total % 60}) : '');
   }
   return fill('time.hours', '{n}h', {n: Math.floor(total / 3600)})
-    + ((total % 3600) >= 60 ? ' ' + fill('time.minutes', '{n}m', {n: Math.floor((total % 3600) / 60)}) : '');
+    + ((total % 3600) >= 60 ? ' ' + fill('time.minutes', '{n}m', {n: Math.floor((total % 3600) / 60)}) : '')
+    + (total % 60 ? ' ' + fill('time.seconds', '{n}s', {n: total % 60}) : '');
 }
 
 // The waits before attempts 1 to 5 as the watcher keeps them (ladder.preview), as the page stands now:
@@ -2554,25 +2593,33 @@ function refreshPreview() {
     return;
   }
   var request = previewArguments(PREVIEW.reason, read);
-  var key = JSON.stringify(request);
+  // And the words stored for it, which the Dashboard may have changed since.
+  var stored = DATA.settings || {};
+  var key = JSON.stringify([request, Object.keys(stored).filter(function (name) {
+    return /^custom_message/.test(name);
+  }).sort().map(function (name) { return [name, stored[name]]; })]);
   if (PREVIEW.last && PREVIEW.last.key === key) {
+    PREVIEW.asking = '';
+    PREVIEW.turn += 1;
     showPreview(PREVIEW.last);
     return;
   }
   PREVIEW.nodes.frame.setAttribute('aria-busy', 'true');
-  if (PREVIEW.asking === key) return;
+  if (PREVIEW.asking === key && lately(PREVIEW.at, GIVEN_UP_MS)) return;
   PREVIEW.asking = key;
+  PREVIEW.at = Date.now();
+  var turn = PREVIEW.turn += 1;
   callTool('preview_recovery_message', request).then(function (payload) {
     var preview = payload.preview;
     if (!preview || typeof preview.text !== 'string') throw new Error(t('panel.refused', 'refused'));
     return {key: key, text: preview.text, source: preview.source || null};
   }).then(function (shown) {
-    if (PREVIEW.asking !== key) return;
+    if (PREVIEW.turn !== turn) return;
     PREVIEW.asking = '';
     PREVIEW.last = shown;
     showPreview(shown);
   }, function () {
-    if (PREVIEW.asking !== key) return;
+    if (PREVIEW.turn !== turn) return;
     PREVIEW.asking = '';
     showPreview(null);
   });
@@ -2647,7 +2694,12 @@ function renderFooter(schema) {
   HOOKS.dirty = function () { save.className = unsaved(schema) ? 'primary' : ''; };
   HOOKS.dirty();
   HOOKS.save = save;
+  if (SAVING && lately(SAVING.at, GIVEN_UP_MS)) {
+    save.disabled = true;
+    message.textContent = t('panel.saving', 'Saving...');
+  }
   var footer = {node: bar, save: save, message: message, beside: beside};
+  FOOTER = footer;
   if (beside) beside.onclick = function () { openBeside(footer); };
   return footer;
 }
@@ -2785,6 +2837,7 @@ function render() {
   GLIDES = [];
   HERO = null;
   BESIDE = null;
+  FOOTER = null;
   if (!DATA) {
     root.appendChild(element('p', 'note',
       t('panel.unavailable', 'Settings are not available in this view.')));
@@ -2849,11 +2902,16 @@ function render() {
     // Only what this panel may write, whatever else a control happens to hold.
     var changes = collectChanges(EDITORS, schema);
     // Nor anything this page merely shows: it may have changed elsewhere since the page was drawn.
-    unedited(changes, before, DRAFT).forEach(function (name) { delete changes[name]; });
+    unedited(changes, before, DRAFT).forEach(function (name) { if (!unsure(name)) delete changes[name]; });
     var keep = keyboardAt();
+    var turn = SAVING = {at: Date.now()};
     save.disabled = true;
     footer.message.textContent = t('panel.saving', 'Saving...');
+    Object.keys(changes).forEach(function (name) { UNSURE[name] = true; });
     (Object.keys(changes).length ? saveSettings(changes) : readSettings()).then(function (payload) {
+      if (SAVING !== turn) return;
+      SAVING = null;
+      Object.keys(changes).forEach(function (name) { delete UNSURE[name]; });
       var behind = settleDraft(changes, before, payload.settings);
       var switched = before.interface_language !== undefined
                      && payload.settings.interface_language !== before.interface_language;
@@ -2867,17 +2925,20 @@ function render() {
       }
       // Only a language this page has no words for still waits for the next time it opens.
       var waits = switched && !localeFor(payload.settings.interface_language, DATA.system_language, CATALOGS);
-      footer.message.textContent = waits
+      FOOTER.message.textContent = waits
         ? t('settings.language_changed', 'Language changed. Anything already open changes the next time it opens.')
         : t('panel.saved', 'Saved.');
-      save.disabled = false;
+      FOOTER.save.disabled = false;
       regain(keep);
       if (HOOKS.dirty) HOOKS.dirty();
     }, function (error) {
-      footer.message.textContent = fill('panel.not_saved', 'Not saved: {reason}',
+      if (SAVING !== turn) return;
+      SAVING = null;
+      FOOTER.message.textContent = fill('panel.not_saved', 'Not saved: {reason}',
         {reason: refusal(error)});
-      save.disabled = false;
+      FOOTER.save.disabled = false;
       regain(keep);
+      if (HOOKS.dirty) HOOKS.dirty();
     });
   };
 
@@ -2941,9 +3002,8 @@ function render() {
 // that is not the panel's state, or one dropped says nothing: the page goes on showing what it showed, and the
 // next return asks again.
 function readAgain() {
-  if (!HOST || READING || displayMode() !== 'fullscreen') return;
-  var now = Date.now();
-  if (now - ASKED_AT < READ_AGAIN_MS || OWN_CALLS.out > 0) return;
+  if (!HOST || displayMode() !== 'fullscreen') return;
+  if (lately(ASKED_AT, READING ? GIVEN_UP_MS : READ_AGAIN_MS) || callsOut()) return;
   stateAgain(busy, '');
 }
 
@@ -2956,19 +3016,23 @@ function readRowsAgain(notice) {
 
 function stateAgain(kept, notice) {
   ASKED_AT = Date.now();
-  READING = true;
+  var turn = READING = {};
   var made = OWN_CALLS.made;
   Promise.resolve().then(function () {
     return HOST.callTool('open_settings', {});
   }).then(toolPayload).then(function (payload) {
+    if (READING !== turn) return;
     READING = false;
-    if (!panelState(payload) || made !== OWN_CALLS.made || OWN_CALLS.out > 0 || kept()) return;
+    if (!panelState(payload) || made !== OWN_CALLS.made || callsOut() || kept()) return;
     var keep = keyboardAt();
     NOTICE = notice;
+    // What is stored is known again - but for a Save given up, which may still be carried out.
+    if (!SAVING) UNSURE = {};
+    SAVING = null;
     drawState(payload);
     keyboardBack(keep);
   }, function () {
-    READING = false;
+    if (READING === turn) READING = false;
   });
 }
 

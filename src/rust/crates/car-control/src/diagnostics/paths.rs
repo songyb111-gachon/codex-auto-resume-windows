@@ -1,6 +1,7 @@
 //! Where a line names a place on this PC: a drive, a share, a folder of WSL, a variable that stands for one, or
 //! relative paths. Every search is bounded or never reads a character twice.
 
+use super::escapes::{SUFFIXES, named, operation, written_out};
 use super::literals::{Literal, holding};
 use super::redact::Span;
 
@@ -81,7 +82,7 @@ fn run(chars: &[char], at: usize, most: usize, take: impl Fn(char) -> bool) -> u
     at + rest.iter().take(most).take_while(|c| take(**c)).count()
 }
 
-fn is(chars: &[char], at: usize, c: char) -> bool {
+pub(super) fn is(chars: &[char], at: usize, c: char) -> bool {
     chars.get(at) == Some(&c)
 }
 
@@ -338,24 +339,11 @@ fn relative(chars: &[char], at: usize, export: bool) -> Option<usize> {
     if export {
         return (!said_by_codex(&chars[at..end])).then_some(end);
     }
-    let follows = |prefix: &str| {
-        at.checked_sub(prefix.len())
-            .is_some_and(|start| word(chars, start, prefix).is_some())
-    };
     let suffix = |ext: &str| {
         end.checked_sub(ext.len())
             .is_some_and(|start| start > first && word(chars, start, ext).is_some())
     };
-    (["open ", "file ", "path=", "folder "]
-        .into_iter()
-        .any(follows)
-        || [
-            ".txt", ".log", ".json", ".jsonl", ".toml", ".sqlite", ".db", ".csv", ".md", ".rs",
-            ".py", ".ps1", ".exe", ".zip",
-        ]
-        .into_iter()
-        .any(suffix))
-    .then_some(end)
+    (operation(chars, at) || SUFFIXES.into_iter().any(suffix)).then_some(end)
 }
 
 // A word of the log following an unquoted name. Keep counts and method
@@ -451,25 +439,6 @@ fn bare(chars: &[char], at: usize) -> Option<usize> {
         found = Some(end);
     }
     found
-}
-
-/// Whether every backslash writes out a line break, a tab or a character: `failed\nretry`.
-fn written_out(text: &[char]) -> bool {
-    text.iter().enumerate().all(|(at, c)| {
-        let hex = |count: usize| {
-            text.len() >= at + 2 + count
-                && text[at + 2..at + 2 + count]
-                    .iter()
-                    .all(char::is_ascii_hexdigit)
-        };
-        *c != '\\'
-            || match text.get(at + 1) {
-                Some('n' | 'r' | 't' | 'b' | 'f' | '0') => true,
-                Some('u') => hex(4),
-                Some('x') => hex(2),
-                _ => false,
-            }
-    })
 }
 
 fn registry(chars: &[char], at: usize) -> bool {
@@ -665,7 +634,7 @@ pub(super) fn find(chars: &[char], known: &[Literal], spans: &mut Vec<Span>, exp
                 at = end;
                 continue;
             }
-            if written_out(&chars[at..end]) {
+            if written_out(&chars[at..end]) && !named(chars, at, end) {
                 at += 1;
                 continue;
             }

@@ -21,6 +21,9 @@ KEYBOARD = "the keyboard stays where the person was when what they pressed draws
 UNREAD = "a list that could not be read is said, not shown as nothing waiting"
 NO_STATE = "a refused or foreign result is no state, and a refusal is said"
 ROWS = "a start, a pause or a resume that was confirmed reads the state again, so no row goes on saying what it undid"
+ONE_SAVE = "one Save goes at a time, and a choice made while one is out or was not answered is never left out of the next"
+PREVIEWED = "the preview shows the answer to what is chosen now, with the words stored now"
+GIVEN_UP = "a clock put back or a call nobody answers does not stop the page from reading its state again"
 CHANGED = {
     "function has": SAVE, "function unedited": SAVE, "function readSettings": SAVE, "function settleDraft": SAVE,
     "function confirmOff": KEYBOARD, "function threadSwitch": KEYBOARD, "function rowKeyboard": KEYBOARD,
@@ -31,6 +34,24 @@ CHANGED = {
     "function hostChanged": NO_STATE,
     "function readAgain": ROWS, "function readRowsAgain": ROWS, "function stateAgain": ROWS, "function busy": ROWS,
     "function handsOn": ROWS,
+    "var SAVING": ONE_SAVE,
+    "var UNSURE": ONE_SAVE,
+    "var FOOTER": ONE_SAVE,
+    "function saveSettings": ONE_SAVE,
+    "function unsure": ONE_SAVE,
+    "function unsaved": ONE_SAVE,
+    "function renderFooter": ONE_SAVE,
+    "function choiceField": "a Custom... with nothing chosen stays one when the page is drawn anew",
+    "var PREVIEW": PREVIEWED,
+    "function refreshPreview": PREVIEWED,
+    "var READ_AGAIN_MS": GIVEN_UP,
+    "var OWN_CALLS": GIVEN_UP,
+    "var GIVEN_UP_MS": GIVEN_UP,
+    "function lately": GIVEN_UP,
+    "function callsOut": GIVEN_UP,
+    "function callTool": GIVEN_UP,
+    "function numberField": "a number past the administrator's ceiling is shown as it is saved",
+    "function duration": "a wait over an hour is said whole",
     "function renderCompatibility": "J13 shows the grade the watcher acts on beside the overall grade",
     "function render": "; ".join((SAVE, KEYBOARD, UNREAD, NO_STATE, ROWS)),
 }
