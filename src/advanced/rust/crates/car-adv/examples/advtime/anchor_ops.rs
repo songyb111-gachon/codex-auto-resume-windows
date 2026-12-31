@@ -355,7 +355,7 @@ fn capability(case: &Map) -> Value {
                 Some(store) => {
                     let ledger = plug.get_or_insert_with(|| {
                         let clock = made.clock.clone();
-                        Guarded::new(Box::new(crate::gil::plug_with(
+                        Guarded::new(Box::new(crate::attach::plug_with(
                             std::path::Path::new(&text(get(case, "home"))),
                             Arc::new(move || *lock(&clock)),
                         )))

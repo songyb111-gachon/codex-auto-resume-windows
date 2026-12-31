@@ -11,13 +11,13 @@
 //! Run: `cargo test --locked -p car-adv --test review7_attach` (in src/advanced/rust).
 //!
 //! The first test calls the state alone, and so was hollow (REVIEW-adv F1): in the product every write of another
-//! thread runs inside a plug call, under the runtime's Gil, and so does the claim's `attach`. The second holds the same
+//! thread runs inside a plug call, in the runtime's turn, and so does the claim's `attach`. The second holds the same
 //! steps through the plug (`AdvancedPlug::surface`, the tray's ceiling move, and `AdvancedPlug::claim_ledger`): the
 //! claim answers at once and the other write lands as 2 - the scenario `diffs_portfixa.py` holds to the tag.
 
-#[path = "../examples/advportfix/gil.rs"]
+#[path = "../examples/advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -135,7 +135,7 @@ fn the_claim_goes_on_through_the_plug_while_another_plug_call_waits() {
     let home = std::env::temp_dir().join(format!("car-v0627-review7-plug-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("a scratch home");
-    let said = gil::run(&home);
+    let said = attach::run(&home);
     let _ = std::fs::remove_dir_all(&home);
     fn field(value: &Value, name: &str) -> Value {
         match value {

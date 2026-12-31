@@ -7,9 +7,9 @@ mod anchor_ops;
 mod common;
 mod fleet_ops;
 // The advanced plug over a case's home (seat fix72: core's claim of a record of the plug's own, `an`'s `claim`).
-#[path = "../advportfix/gil.rs"]
+#[path = "../advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 mod power_ops;
 mod supervise_ops;
 mod update_ops;

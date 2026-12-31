@@ -4,18 +4,16 @@ use std::cell::RefCell;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread::ThreadId;
 
-/// The runtime's GIL: one thread at a time, and that thread again as often as it calls back in.
+/// The turn inside the runtime: one thread at a time, and that thread again as often as it calls back in.
 ///
-/// As CPython's, it is let go while its thread waits for something outside the runtime that another thread of the
-/// runtime may be what it waits for: SQLite's busy wait on the advanced state and the state's own lock
-/// ([`outside_the_gil`]; `sqlite3` lets the GIL go around every statement, and a `threading.RLock` acquire waits
-/// without it). Held there, a claim of core's waited SQLite's whole busy time behind another thread's
-/// state write, which then failed. Also while car-adv's own I/O helpers wait on Codex, a
-/// pipe, a child or the network (the app-server session's reads and writes, a courier request, `communicate`, the
-/// local API's close), as CPython's socket and pipe reads and `subprocess` waits let it go - a second capability's
-/// hook no longer waits out the first one's request.
+/// It is let go while its thread waits for something that another thread of the runtime may be what it waits for
+/// ([`without_runtime_turns`]): SQLite's busy wait on the advanced state and the state's own lock. Held there, a claim
+/// of core's waited SQLite's whole busy time behind another thread's state write, which then failed. Also while
+/// car-adv's own I/O helpers wait on Codex, a pipe, a child or the network (the app-server session's reads and writes,
+/// a courier request, `communicate`, the local API's close): a second capability's hook does not wait out the first
+/// one's request.
 #[derive(Clone, Default)]
-pub struct Gil(Arc<Owner>);
+pub struct RuntimeTurn(Arc<Owner>);
 
 #[derive(Default)]
 struct Owner {
@@ -24,7 +22,7 @@ struct Owner {
 }
 
 thread_local! {
-    /// Every Gil this thread holds, in the order it took them (one entry per Gil, however often it re-entered).
+    /// Every turn this thread holds, in the order it took them (one entry per turn, however often it re-entered).
     static HELD: RefCell<Vec<Arc<Owner>>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -42,7 +40,7 @@ impl Drop for Leave<'_> {
     }
 }
 
-impl Gil {
+impl RuntimeTurn {
     pub fn enter<R>(&self, body: impl FnOnce() -> R) -> R {
         let me = std::thread::current().id();
         {
@@ -91,31 +89,31 @@ impl Owner {
     }
 }
 
-/// Takes every Gil this thread let go of again, in the order it first took them - also when `wait` panics - and
+/// Takes every turn this thread let go of again, in the order it first took them - also when `wait` panics - and
 /// gives HELD its list back.
 struct Again(Vec<(Arc<Owner>, usize)>);
 
 impl Drop for Again {
     fn drop(&mut self) {
         let mut taken = Vec::with_capacity(self.0.len());
-        for (gil, count) in self.0.drain(..) {
-            gil.resume(count);
-            taken.push(gil);
+        for (turn, count) in self.0.drain(..) {
+            turn.resume(count);
+            taken.push(turn);
         }
         HELD.with(|held| *held.borrow_mut() = taken);
     }
 }
 
-/// `wait()` with every Gil this thread holds let go of, and taken again after - as CPython runs `sqlite3_step`, a
-/// lock's acquire and a blocking read or child wait with the GIL released. A thread that holds none just waits, and so
-/// does a wait inside another one (HELD is empty while a wait runs: a helper that waits may call another that does).
+/// `wait()` with every turn this thread holds let go of, and taken again after, also when `wait` panics. A thread that
+/// holds none just waits, and so does a wait inside another one (HELD is empty while a wait runs: a helper that waits
+/// may call another that does).
 /// `wait` must not enter a runtime.
-pub fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
+pub fn without_runtime_turns<R>(wait: impl FnOnce() -> R) -> R {
     let held: Vec<Arc<Owner>> = HELD.with(|held| std::mem::take(&mut *held.borrow_mut()));
     let mut again = Again(Vec::with_capacity(held.len()));
-    for gil in held {
-        let count = gil.suspend();
-        again.0.push((gil, count));
+    for turn in held {
+        let count = turn.suspend();
+        again.0.push((turn, count));
     }
     let answer = wait();
     drop(again);

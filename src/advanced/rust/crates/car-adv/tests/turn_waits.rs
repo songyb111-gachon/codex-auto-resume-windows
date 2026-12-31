@@ -1,10 +1,8 @@
-//! Seat advgil (AUDIT-LEFT W2, row 394): a hook that waits on the network, a pipe or a child process lets the
-//! runtime's Gil go while it waits, as CPython lets the GIL go in a socket read, a pipe read and `communicate`. Before,
-//! only SQLite's busy wait and the state's lock did (portfixa a1), so a second capability's hook - another thread of the
-//! same runtime - waited out the first one's whole request before it could run.
+//! A hook that waits on the network, a pipe or a child process lets the runtime's turn go while it waits, so a second
+//! capability's hook - another thread of the same runtime - does not wait out the first one's whole request.
 //!
-//! Each test holds the Gil on one thread while it waits in one of car-adv's own I/O helpers, and asks whether a
-//! second thread gets into the Gil before that wait ends.
+//! Each test has the turn on one thread while it waits in one of car-adv's own I/O helpers, and asks whether a
+//! second thread gets the turn before that wait ends.
 
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, mpsc};
@@ -12,19 +10,19 @@ use std::time::{Duration, Instant};
 
 use car_adv_courier::courier::http;
 use car_adv_courier::courier::http::{Answer, Fault, Opener, Request};
-use car_adv_machine::Gil;
+use car_adv_machine::RuntimeTurn;
 
-/// Thread one enters the Gil and runs `wait`; once it is inside, thread two asks for the Gil. Whether thread two got in
+/// Thread one takes the turn and runs `wait`; once it is inside, thread two asks for the turn. Whether thread two got in
 /// before thread one's wait had ended, and how long the two took together.
 fn second_gets_in_during(wait: impl FnOnce() + Send + 'static) -> (bool, Duration) {
-    let gil = Arc::new(Gil::default());
+    let turn = Arc::new(RuntimeTurn::default());
     let (inside, entered) = mpsc::channel::<()>();
     let ended = Arc::new(Mutex::new(None::<Instant>));
     let started = Instant::now();
     let first = {
-        let (gil, ended) = (gil.clone(), ended.clone());
+        let (turn, ended) = (turn.clone(), ended.clone());
         std::thread::spawn(move || {
-            gil.enter(|| {
+            turn.enter(|| {
                 inside.send(()).unwrap();
                 wait();
                 *ended.lock().unwrap() = Some(Instant::now());
@@ -34,8 +32,8 @@ fn second_gets_in_during(wait: impl FnOnce() + Send + 'static) -> (bool, Duratio
     entered.recv().unwrap();
     std::thread::sleep(Duration::from_millis(50));
     let second = {
-        let gil = gil.clone();
-        std::thread::spawn(move || gil.enter(Instant::now))
+        let turn = turn.clone();
+        std::thread::spawn(move || turn.enter(Instant::now))
     };
     let got_in = second.join().unwrap();
     first.join().unwrap();
@@ -68,7 +66,7 @@ impl Opener for PipeOpener {
 }
 
 #[test]
-fn a_courier_request_lets_the_gil_go_while_the_reply_comes() {
+fn a_courier_request_lets_the_turn_go_while_the_reply_comes() {
     let (got_in, took) = second_gets_in_during(|| {
         let reply = http::get("https://example.test/status", 5.0, &PipeOpener, 100).unwrap();
         assert_eq!(reply, b"{}");
@@ -80,7 +78,7 @@ fn a_courier_request_lets_the_gil_go_while_the_reply_comes() {
 }
 
 #[test]
-fn a_finished_request_lets_the_gil_go_while_the_child_runs() {
+fn a_finished_request_lets_the_turn_go_while_the_child_runs() {
     use car_platform::spawn::{Spawn, Stream, SystemStarter};
     let system = std::env::var_os("SystemRoot").expect("SystemRoot");
     let cmd = std::path::Path::new(&system)
@@ -105,20 +103,20 @@ fn a_finished_request_lets_the_gil_go_while_the_child_runs() {
 }
 
 #[test]
-fn a_wait_inside_a_wait_takes_the_gil_back_once() {
-    // outside_the_gil reached twice on one stack (a session's close calls its own receive): the Gil comes back whole.
-    let gil = Gil::default();
-    let answer = gil.enter(|| {
-        gil.enter(|| {
+fn a_wait_inside_a_wait_takes_the_turn_back_once() {
+    // without_runtime_turns reached twice on one stack (a session's close calls its own receive): the turn comes back whole.
+    let turn = RuntimeTurn::default();
+    let answer = turn.enter(|| {
+        turn.enter(|| {
             http::get("https://example.test/a", 5.0, &Nested, 100)
                 .map(|body| body.len())
                 .unwrap()
         })
     });
     assert_eq!(answer, 2);
-    // the Gil is free again: another thread gets in at once
-    let gil = Arc::new(gil);
-    let other = gil.clone();
+    // the turn is free again: another thread gets in at once
+    let turn = Arc::new(turn);
+    let other = turn.clone();
     let took = std::thread::spawn(move || {
         let asked = Instant::now();
         other.enter(|| asked.elapsed())

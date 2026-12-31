@@ -96,18 +96,19 @@ impl AdvancedState {
         }
     }
 
-    /// The state's lock (`self._lock`). Held by another thread, it is waited for with the runtime's GIL let go, as a
-    /// `threading.RLock` acquire waits without the interpreter's: the holder may be a thread that let the GIL go
-    /// while SQLite made it wait, and needs it again to finish (REVIEW-adv F1).
+    /// The state's lock (`self._lock`). Held by another thread, it is waited for with the runtime's turn let go: the
+    /// holder may be a thread that let the turn go while SQLite made it wait, and needs it again to finish.
     fn lock(&self) -> Held<'_> {
         match self.connection.try_lock() {
             Ok(held) => held,
             Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-            Err(std::sync::TryLockError::WouldBlock) => car_adv_machine::outside_the_gil(|| {
-                self.connection
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-            }),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                car_adv_machine::without_runtime_turns(|| {
+                    self.connection
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                })
+            }
         }
     }
 
@@ -529,16 +530,15 @@ fn cannot_open() -> Error {
 }
 
 /// `sqlite3.connect(path, timeout=10)`'s wait: SQLite's own busy handler (`sqliteDefaultBusyCallback`, the same
-/// delays and the same 10 s bound as `sqlite3_busy_timeout(db, 10000)`), each sleep taken with the runtime's GIL let
-/// go, as CPython runs every statement without the GIL: another thread of the runtime goes on while this one waits,
-/// and may be the very claim it waits for (REVIEW-adv F1).
+/// delays and the same 10 s bound as `sqlite3_busy_timeout(db, 10000)`), each sleep taken with the runtime's turn
+/// let go: another thread of the runtime goes on while this one waits, and may be the very claim it waits for.
 fn busy(count: i32) -> bool {
     busy_within(count, car_store::session::BUSY_TIMEOUT)
 }
 
 /// SQLite's own busy handler (`sqliteDefaultBusyCallback`: its delays, bounded by `timeout` as `sqlite3_busy_timeout`
-/// bounds them), each sleep taken outside the runtime's Gil - for any connection a hook may wait on: the advanced
-/// state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`, seat auditbugs: AUDIT-LEFT row 394's residual).
+/// bounds them), each sleep taken with the runtime's turn let go - for any connection a hook may wait on: the
+/// advanced state's ([`busy`]) and Codex's own databases' (`codex::turns::connect`).
 pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
     const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
     const TOTALS: [i64; 12] = [0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228];
@@ -559,7 +559,7 @@ pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
             return false;
         }
     }
-    car_adv_machine::outside_the_gil(|| {
+    car_adv_machine::without_runtime_turns(|| {
         std::thread::sleep(std::time::Duration::from_millis(delay as u64));
     });
     true

@@ -18,12 +18,12 @@
 #[path = "../examples/advtime/anchor_ops.rs"]
 #[allow(dead_code)]
 mod anchor_ops;
+#[path = "../examples/advportfix/attach.rs"]
+#[allow(dead_code)]
+mod attach;
 #[path = "../examples/advtime/common.rs"]
 #[allow(dead_code)]
 mod common;
-#[path = "../examples/advportfix/gil.rs"]
-#[allow(dead_code)]
-mod gil;
 #[path = "../examples/advtime/wake_ops.rs"]
 #[allow(dead_code)]
 mod wake_ops;

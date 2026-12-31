@@ -41,7 +41,7 @@ def reference(script: str, *arguments) -> dict:
     return json.loads(done.stdout.decode("utf-8"))
 
 
-GIL = r'''
+ATTACH = r'''
 import json, sys, threading, time, sqlite3
 from pathlib import Path
 from codex_auto_resume import config
@@ -92,16 +92,16 @@ print(json.dumps({"made": made, "attached": bool(attached), "claim": claimed,
 '''
 
 
-class PortFixAGilDiff(unittest.TestCase):
+class PortFixAAttachDiff(unittest.TestCase):
     """A claim through the plug while another thread's plug call waits on SQLite for that claim."""
 
     def test_the_claim_goes_on_while_the_other_write_waits(self):
-        with tempfile.TemporaryDirectory(prefix="portfixa-gil-") as scratch:
+        with tempfile.TemporaryDirectory(prefix="portfixa-attach-") as scratch:
             theirs, mine = Path(scratch) / "reference", Path(scratch) / "rust"
             theirs.mkdir()
             mine.mkdir()
-            expected = reference(GIL, str(theirs))
-            [actual] = rust([["gil", str(mine)]])
+            expected = reference(ATTACH, str(theirs))
+            [actual] = rust([["attach", str(mine)]])
         self.assertEqual(actual, {"ok": expected})
         self.assertEqual(expected["claim_came"], "at once")
         self.assertEqual(expected["write"].get("generation"), 2)
@@ -210,8 +210,8 @@ class PortFixAFinishDiff(unittest.TestCase):
 
 # --------------------------------------------------------------- two hooks' waits beside
 # The tag's runtime has no lock but the GIL, which `communicate` lets go: two capabilities' hooks, each waiting on its
-# request on a thread of its own, wait beside each other. car-adv's runtime holds its Gil around every hook; its child,
-# pipe and network waits let it go (`outside_the_gil`), so the two waits overlap there too.
+# request on a thread of its own, wait beside each other. car-adv's runtime runs every hook in its turn; its child,
+# pipe and network waits let it go (`without_runtime_turns`), so the two waits overlap there too.
 BESIDE = r'''
 import json, subprocess, sys, threading, time
 from codex_auto_resume_advanced.engine import anchor

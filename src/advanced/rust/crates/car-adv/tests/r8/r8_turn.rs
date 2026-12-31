@@ -1,5 +1,5 @@
 use super::*;
-use crate::runtime::outside_the_gil;
+use crate::runtime::without_runtime_turns;
 use car_machine::caught::catch;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Str;
@@ -44,7 +44,7 @@ fn a_panic_in_a_turn_or_wait_gives_back_every_entry() {
         assert!(
             catch(|| shared.enter(|_| shared.enter(|_| {
                 if wait {
-                    outside_the_gil(|| panic!("wait"))
+                    without_runtime_turns(|| panic!("wait"))
                 }
                 panic!("hook")
             })))

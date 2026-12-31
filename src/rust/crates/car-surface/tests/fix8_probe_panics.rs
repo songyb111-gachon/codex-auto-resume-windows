@@ -9,7 +9,7 @@ use car_surface::seam::Raised;
 use car_surface::speech::Speech;
 
 fn panicking() -> Result<Value, Raised> {
-    std::panic::panic_any("TypeError: the probe broke")
+    std::panic::panic_any("the probe broke")
 }
 
 #[test]

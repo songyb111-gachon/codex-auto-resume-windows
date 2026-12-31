@@ -45,11 +45,8 @@ fn an_untranslated_failure_retains_its_source_and_exact_diagnostic() {
 }
 
 #[test]
-fn classification_survives_a_clone_and_a_borrowed_catch_without_reformatting() {
-    use car_machine::{
-        caught,
-        lax::{DatabaseCause, Fault},
-    };
+fn classification_survives_a_clone_and_a_borrow_without_reformatting() {
+    use car_machine::lax::{DatabaseCause, Fault};
     for (code, cause) in [
         (ffi::SQLITE_BUSY_SNAPSHOT, DatabaseCause::BusyOrLocked),
         (ffi::SQLITE_LOCKED, DatabaseCause::BusyOrLocked),
@@ -63,17 +60,17 @@ fn classification_survives_a_clone_and_a_borrowed_catch_without_reformatting() {
         let borrowed = error.fault().unwrap();
         let owned = Fault::from(error);
         let copy = owned.clone();
-        let view = caught::fault_of(&copy);
+        let view = copy.context();
         assert_eq!(borrowed.database_cause(), Some(cause));
         assert_eq!(owned.database_cause(), Some(cause));
-        assert_eq!(view.database_cause(), Some(cause));
+        assert_eq!(copy.database_cause(), Some(cause));
         assert_eq!(view.to_string(), "OperationalError: same");
         assert_eq!(
             format!("{view:?}"),
             format!("{:?}", Fault::of("OperationalError", "same").context())
         );
         assert!(std::ptr::eq(
-            view.source()
+            copy.source()
                 .unwrap()
                 .downcast_ref::<rusqlite::Error>()
                 .unwrap(),

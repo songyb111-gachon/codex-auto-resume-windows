@@ -6,7 +6,7 @@
 
 use std::os::windows::process::CommandExt;
 
-use car_machine::caught::{catch, raised};
+use car_machine::caught::{NoHome, catch, fault_of};
 use car_platform::{names, paths, shortcut, sync};
 
 const CHILD: &str = "CAR_PLATFORM_NO_HOME_CHILD";
@@ -16,9 +16,11 @@ fn raises(body: impl FnOnce() + std::panic::UnwindSafe) -> bool {
     match catch(body) {
         Ok(()) => false,
         Err(payload) => {
-            let found = raised(&*payload).expect("a Raised, not a panic of the port's own");
-            assert_eq!(found.class, "RuntimeError");
-            assert_eq!(found.message, "Could not determine home directory.");
+            assert!(payload.is::<NoHome>(), "not a panic nobody meant");
+            assert_eq!(
+                fault_of(&*payload).to_string(),
+                "RuntimeError: Could not determine home directory."
+            );
             true
         }
     }

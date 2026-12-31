@@ -2,6 +2,10 @@
 //!
 //! A field that is exactly a `T` becomes [`Lax::Typed`]. Any other value stays in [`Lax::Odd`] until
 //! its reader needs it. [`Lax::to_value`] preserves the original for output in either case.
+//!
+//! For the fields of the same three inputs [`crate::pyval`] names: a stored row or setting, Codex's own output, a
+//! request from outside.
+//!
 //! [`FaultKind`] names shared failures. [`Fault`] and [`FaultContext`] retain diagnostic text and
 //! accept unfamiliar class names from existing boundaries.
 

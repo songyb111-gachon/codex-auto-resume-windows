@@ -548,8 +548,8 @@ impl Served for Running {
     fn close(&mut self) {
         if let Some((stop, thread)) = self.worker.take() {
             stop.signal();
-            // waited for outside the runtime's Gil: a request still served may need it to end
-            car_adv_machine::outside_the_gil(move || {
+            // waited for with the runtime's turn let go: a request still served may need it to end
+            car_adv_machine::without_runtime_turns(move || {
                 #[cfg(test)]
                 waits::SHUTDOWN_WAKES.set(waits::SHUTDOWN_WAKES.get() + 1);
                 if car_platform::win::thread_ended(&thread, 2000) {
@@ -574,8 +574,8 @@ impl Drop for Running {
 /// `getaddrinfo(name, None, AF_INET)`'s, in Windows' order.
 pub fn lan_addresses() -> Vec<String> {
     lan_addresses_with(car_platform::network::host_name(), &|name| {
-        // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it
-        car_adv_machine::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
+        // the lookup may take seconds: the runtime's turn is let go meanwhile
+        car_adv_machine::without_runtime_turns(|| car_platform::network::ipv4_addresses(name))
     })
 }
 

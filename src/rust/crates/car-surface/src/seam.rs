@@ -70,13 +70,10 @@ impl From<FaultKind> for SurfaceError {
         }
     }
 }
-/// Keep a refusal carried by a panic, including its code.
+/// The body's own answer, or a panic as the failure it is. A refusal with its code is an `Err`, never a panic.
 pub fn caught<T>(body: impl FnOnce() -> Result<T, SurfaceError>) -> Result<T, SurfaceError> {
     car_machine::caught::caught(body, |payload| {
-        match payload.downcast_ref::<SurfaceError>() {
-            Some(raised) => raised.clone(),
-            None => SurfaceError::new(&car_machine::caught::class_of(&*payload)),
-        }
+        car_machine::caught::kind_of(&*payload).into()
     })
 }
 

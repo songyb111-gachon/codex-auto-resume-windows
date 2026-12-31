@@ -367,14 +367,11 @@ fn main_on_this_thread(extra: &[Role], factory: car_watcher::api::Factory) -> i3
     })) {
         Ok(code) => code,
         Err(payload) => {
-            // An exception nothing caught ends the process as Python's does: its traceback on stderr, code 1. What
-            // the port raised ([`car_machine::caught::Raised`]) has a class and a text; any other panic is silent.
-            if let Some(raised) = car_machine::caught::raised(&*payload) {
-                let _ = writeln!(
-                    io.err,
-                    "Traceback (most recent call last):\n{}: {}",
-                    raised.class, raised.message
-                );
+            // What nothing caught ends the process as Python's does: with code 1, and for a home nobody can tell its
+            // traceback on stderr. A panic nobody meant is silent here.
+            let fault = car_machine::caught::fault_of(&*payload);
+            if fault.kind() != Some(car_machine::lax::FaultKind::UnexpectedPanic) {
+                let _ = writeln!(io.err, "Traceback (most recent call last):\n{fault}");
             }
             1
         }

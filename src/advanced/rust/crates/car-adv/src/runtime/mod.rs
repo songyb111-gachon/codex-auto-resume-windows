@@ -97,8 +97,7 @@ pub fn own_record_point(point: Point) -> bool {
     )
 }
 
-use car_adv_machine::Gil;
-use car_adv_machine::outside_the_gil;
+use car_adv_machine::{RuntimeTurn, without_runtime_turns};
 
 // ------------------------------------------------------------------ the runtime
 
@@ -160,7 +159,7 @@ pub fn make_raised(raised: Raised) {
 /// An entry of `_acted`: (point, capability, word) - an answer's word, or None where it was none (P12's).
 pub(crate) type Acted = (Point, String, Option<String>);
 
-/// `Runtime`: every field the reference keeps, held as cells under the [`Gil`].
+/// `Runtime`: every field the reference keeps, held as cells under the [`RuntimeTurn`].
 pub struct Runtime {
     faulted: faults::Faulted<Arc<AdvancedState>>,
     pub state: Arc<AdvancedState>,
@@ -199,9 +198,9 @@ pub struct Runtime {
     pub(crate) me: Kept<Weak<Shared>>,
 }
 
-/// A runtime as the plug holds it: the runtime and its lock.
+/// A runtime as the plug holds it: the runtime and its turn.
 pub struct Shared {
-    gil: Gil,
+    turn: RuntimeTurn,
     runtime: Runtime,
 }
 
@@ -224,7 +223,7 @@ impl Shared {
         ));
         let faults = Arc::new(crate::state::faults::Faults::default());
         let shared = Arc::new(Shared {
-            gil: Gil::default(),
+            turn: RuntimeTurn::default(),
             runtime: Runtime {
                 faulted: faults::Faulted {
                     inner: state.clone(),
@@ -268,9 +267,9 @@ impl Shared {
         shared
     }
 
-    /// Run `body` with the runtime, under its GIL.
+    /// Run `body` with the runtime, in its turn.
     pub fn enter<R>(&self, body: impl FnOnce(&Runtime) -> R) -> R {
-        self.gil.enter(|| body(&self.runtime))
+        self.turn.enter(|| body(&self.runtime))
     }
 }
 
@@ -645,8 +644,8 @@ impl Runtime {
     }
 
     /// `code` borrowed for one call. A call of the same code already on this thread is Python's RecursionError; one on
-    /// another thread - which let the GIL go while SQLite or the state's lock made it wait ([`outside_the_gil`]) - is
-    /// waited for, outside the GIL, where Python would run the two interleaved: never a raise that trips the capability
+    /// another thread - which let the turn go while SQLite or the state's lock made it wait
+    /// ([`without_runtime_turns`]) - is waited for with this one's turn let go: never a raise that trips the capability
     /// for a call that merely waits.
     fn borrowed<'a>(&'a self, capability: &str, code: &'a CodeCell) -> Result<Calling<'a>, Raised> {
         let me = std::thread::current().id();
@@ -714,7 +713,7 @@ impl Releases {
             .generation
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        outside_the_gil(|| {
+        without_runtime_turns(|| {
             let mut now = self
                 .generation
                 .lock()
