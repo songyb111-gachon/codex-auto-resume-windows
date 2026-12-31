@@ -168,7 +168,7 @@ impl Control {
         Self::logs_from(Path::new(&self.paths.logs_dir), redact)
     }
 
-    fn logs_from(folder: &Path, redact: &Redactor) -> Value {
+    pub(super) fn logs_from(folder: &Path, redact: &Redactor) -> Value {
         let mut logs = Map::new();
         if redact.user.is_none() {
             // Without the name even a bare account in an exception could identify the person.
@@ -178,8 +178,8 @@ impl Control {
             let path = folder.join(name);
             if path.is_file() {
                 let lines = car_config::logbook::tail(&path, LOG_LINES)
-                    .iter()
-                    .map(|line| Value::from(redact.report_text(line)))
+                    .into_iter()
+                    .map(|line| Value::from(redact.report_line(line)))
                     .collect();
                 put(&mut logs, name, Value::Array(lines));
             }

@@ -29,11 +29,15 @@ impl Memo {
         self.owed.borrow().len()
     }
 
+    /// Keep the soak's count of process-wide keys outside the fixed registry.
     pub fn probe_leaked_ids() -> usize {
-        super::LEAKED
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
+        use crate::registry::{PLACES, SHOWN_ORDER};
+        std::sync::LazyLock::get(&PLACES).map_or(0, |places| {
+            places
+                .iter()
+                .filter(|(id, at)| SHOWN_ORDER.get(**at) != Some(*id))
+                .count()
+        })
     }
 }
 

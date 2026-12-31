@@ -263,8 +263,7 @@ impl Control {
             Err(_) => return Err(Failure::of(FaultKind::Io)),
         };
         // A text-mode file on Windows writes each "\n" as "\r\n".
-        file.write_all(text.replace('\n', "\r\n").as_bytes())
-            .map_err(|_| Failure::of(FaultKind::Io))?;
+        write_crlf(&mut file, &text).map_err(|_| Failure::of(FaultKind::Io))?;
         Ok(target.to_path_buf())
     }
 
@@ -289,6 +288,26 @@ impl Control {
     }
 }
 
+fn write_crlf(file: &mut impl Write, text: &str) -> std::io::Result<()> {
+    let mut output = std::io::BufWriter::with_capacity(8192, file);
+    let mut lines = text.split('\n');
+    let result = (|| {
+        if let Some(first) = lines.next() {
+            output.write_all(first.as_bytes())?;
+        }
+        for line in lines {
+            output.write_all(b"\r\n")?;
+            output.write_all(line.as_bytes())?;
+        }
+        output.flush()
+    })();
+    // A failed write must not be retried by BufWriter's destructor.
+    let _ = output.into_parts();
+    result
+}
+
+#[cfg(test)]
+mod costs;
 #[cfg(test)]
 mod relative_tests;
 #[cfg(test)]

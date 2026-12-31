@@ -671,30 +671,24 @@ pub fn product(installed: bool) -> Result<Registry, RegistryError> {
     Registry::new(all)
 }
 
-/// `shown(registry)`: the registry's capabilities in `SHOWN_ORDER`; any it does not name after them, in the registry's own order.
+/// One immutable index of the registry's literals for ordering and for answer keys.
+pub(crate) static PLACES: std::sync::LazyLock<HashMap<&'static str, usize>> =
+    std::sync::LazyLock::new(|| {
+        SHOWN_ORDER
+            .iter()
+            .enumerate()
+            .map(|(at, id)| (*id, at))
+            .collect()
+    });
+
+/// Stable sorting leaves unlisted capabilities last in their registry order.
 pub fn shown(registry: &Registry) -> Vec<&CapabilityDef> {
-    let place: HashMap<&str, usize> = SHOWN_ORDER
-        .iter()
-        .enumerate()
-        .map(|(at, id)| (*id, at))
-        .collect();
-    let mut ordered: Vec<(usize, usize, &CapabilityDef)> = registry
-        .iter()
-        .enumerate()
-        .map(|(index, definition)| {
-            (
-                place
-                    .get(definition.id.as_str())
-                    .copied()
-                    .unwrap_or(place.len()),
-                index,
-                definition,
-            )
-        })
-        .collect();
-    ordered.sort_by_key(|(at, index, _)| (*at, *index));
+    let mut ordered: Vec<_> = registry.iter().collect();
+    ordered.sort_by_cached_key(|definition| {
+        PLACES
+            .get(definition.id.as_str())
+            .copied()
+            .unwrap_or(PLACES.len())
+    });
     ordered
-        .into_iter()
-        .map(|(_, _, definition)| definition)
-        .collect()
 }
