@@ -15,6 +15,9 @@ use crate::codex::{account, credits, inuse};
 use crate::engine::supervise::lock;
 use crate::state::cloud::Recovery;
 
+/// Every conversation of a list with the look its row made.
+pub type Listed<'a> = &'a [(&'a str, Option<Look<'a>>)];
+
 pub trait Hands: Send + Sync {
     /// The Codex home the watcher drives.
     fn home(&self) -> Option<String>;
@@ -25,7 +28,7 @@ pub trait Hands: Send + Sync {
         &self,
         owner: &Owner,
         stopped: &dyn Fn() -> bool,
-        take: &mut dyn FnMut(bool, &[(&str, Option<Look<'_>>)]),
+        take: &mut dyn FnMut(bool, Listed<'_>),
     );
     /// `take` is told once: what the search for this one conversation showed.
     fn look(
@@ -105,7 +108,7 @@ impl Hands for Codex {
         &self,
         owner: &Owner,
         stopped: &dyn Fn() -> bool,
-        take: &mut dyn FnMut(bool, &[(&str, Option<Look<'_>>)]),
+        take: &mut dyn FnMut(bool, Listed<'_>),
     ) {
         let Some(codex) = self.found() else {
             return take(false, &[]);

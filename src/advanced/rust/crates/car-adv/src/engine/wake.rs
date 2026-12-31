@@ -18,10 +18,10 @@ use car_config::Paths;
 use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::WAITING as CORE_WAITING;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Errand, Guards, View};
 
 use super::supervise::{Bound, field, lock, word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
 use crate::state::sql;
 use crate::vocabulary::OptionKey;
 use crate::win::waketimer::WakeTimer;
@@ -541,7 +541,7 @@ impl WakeForReset {
 struct WakeErrand(WakeForReset);
 
 impl Errand for WakeErrand {
-    fn run(&self, view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, view: &dyn View, _guards: &mut Guards<'_>) -> Ran {
         self.0
             .run(view)
             .map(|()| Value::Null)

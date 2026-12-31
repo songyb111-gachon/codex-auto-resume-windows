@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use car_adv::capabilities::Code;
-use car_adv::engine::cloud::{CloudContinue, Codex, Hands};
+use car_adv::engine::cloud::{CloudContinue, Codex, Hands, Listed};
 use car_adv::plug::AdvancedPlug;
 use car_adv::runtime::{Options, Shared};
 use car_adv_codex::codex::cloud_exec::{Answer, Refusal, Seen};
@@ -266,7 +266,7 @@ impl Hands for Stood {
         &self,
         owner: &Owner,
         stopped: &dyn Fn() -> bool,
-        take: &mut dyn FnMut(bool, &[(&str, Option<Look<'_>>)]),
+        take: &mut dyn FnMut(bool, Listed<'_>),
     ) {
         assert!(!stopped());
         self.0.sim().calls.push("list");
@@ -524,6 +524,24 @@ fn a_stopped_conversation_gets_its_one_message_after_the_opening() {
     let of = |name: &str| sim.calls.iter().filter(|call| **call == name).count();
     assert_eq!((of("send"), of("look"), of("list")), (1, 1, 2));
     assert!((10..=40).contains(&of("usage")), "{:?}", sim.calls);
+}
+
+#[test]
+fn while_usage_is_used_up_it_only_reads_and_seldom() {
+    let folder = Folder::new("closed");
+    let watcher = Watcher::armed(&folder);
+    watcher.run(CLOSES + 120);
+    let before = watcher.stand.sim().calls.len();
+    watcher.run(OPENS - 60);
+    let sim = watcher.stand.sim();
+    let calls = &sim.calls[before..];
+    let of = |name: &str| calls.iter().filter(|call| **call == name).count();
+    // A reading in five minutes finds the opening. Nothing is searched for, and no message is tried.
+    assert_eq!(
+        (of("list"), of("look"), of("send"), sim.messages),
+        (1, 0, 0, 0)
+    );
+    assert!((5..=8).contains(&of("usage")), "{calls:?}");
 }
 
 #[test]

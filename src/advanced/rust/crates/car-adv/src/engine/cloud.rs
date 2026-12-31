@@ -28,7 +28,7 @@ use crate::state::cloud::{Armed, Recovery, Stage};
 use crate::state::{AdvancedState, Result};
 
 mod hands;
-pub use hands::{Codex, Hands};
+pub use hands::{Codex, Hands, Listed};
 
 /// After a step the store refused.
 const QUIET: i64 = 60;
@@ -192,16 +192,14 @@ impl Inner {
         let Some(who) = self.who() else {
             return Ok(());
         };
-        let asked = Cell::new((Instant::now(), true));
+        let asked = Cell::new(None::<(Instant, bool)>);
         let stopped = || {
-            let (last, mut stands) = asked.get();
             if self.stopping.load(SeqCst) {
                 return true;
             }
-            if last.elapsed() >= ASKED {
-                stands = self.stands(state);
-                asked.set((Instant::now(), stands));
-            }
+            let last = asked.take().filter(|(at, _)| at.elapsed() < ASKED);
+            let (at, stands) = last.unwrap_or_else(|| (Instant::now(), self.stands(state)));
+            asked.set(Some((at, stands)));
             !stands
         };
         let mut done = Ok(());
