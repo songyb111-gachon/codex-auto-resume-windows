@@ -34,8 +34,8 @@ RUST = {
     "car-platform setup/answers.rs claim": (
         "", "the new core, under TEMP, once before a file moves: a security program that stops it is found out in time"),
     "car-bin handed.rs run_handed_after": ("", "the archive's own window program, under TEMP, shows how far the installation is"),
-    "car-bin handed.rs run_logged": ("", "runs the installer's line of installer_argv and keeps what it prints in the log"),
-    "car-bin lib.rs installer_argv": ("powershell", "the archive's install.ps1, under TEMP, until the native installer does the work"),
+    "car-bin outside.rs by_script": (
+        "powershell, start x2", "inside an app installed as a package alone: the archive's install.ps1, which starts the setup program again outside it"),
     "car-bin lib.rs open_dashboard_in": ("", "the installed Dashboard is opened after a handed-over installation that succeeded"),
     "car-bin lib.rs test_double": ("itself", "a stand-in core that only a test names; without that variable nothing starts"),
     # The programs of an installation, each from its own folder.
@@ -54,6 +54,8 @@ RUST = {
     "car-window maintenance/worker.rs setup": ("", "Repair runs the installed core's setup, at a click"),
     "car-window maintenance/worker.rs shown": ("", "a folder is shown in Windows' Explorer, at a click"),
     "car-deploy cores.rs Cores::claim": ("", "the archive core checks ownership once before changing the home"),
+    "car-deploy cores.rs Cores::first_start": (
+        "", "the new core where it stays, once: a security program that stops it is found out before anything old is gone"),
     "car-deploy cores.rs Cores::start": (
         "", "the archive or installed core, or an older installation's Python setup, once per requested installation step"),
     "car-deploy cores.rs Places::trusted": (
