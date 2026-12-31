@@ -1388,6 +1388,7 @@
   "why.postponed": "Elle a été reportée, ou sa conversation vous laisse d'abord le temps d'objecter.",
   "why.projection_stale": "L'historique de Codex rattrape encore la conversation.",
   "why.projection_table_missing": "L'historique de Codex n'est pas sous une forme que ce produit sait lire.",
+  "why.history_page_budget": "L’historique de cette conversation est trop long pour être lu en une seule fois.",
   "why.quiet_hours": "Ce sont les heures calmes ; elle attend qu'elles se terminent.",
   "why.recovery_budget": "Elle a épuisé toutes ses tentatives.",
   "why.thread_disabled": "La récupération automatique est désactivée pour cette conversation.",

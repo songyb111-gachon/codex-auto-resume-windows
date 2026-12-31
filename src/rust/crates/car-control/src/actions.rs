@@ -194,7 +194,7 @@ impl Control {
         let on = match self.open_switch(enabled)? {
             State::Current(store) => {
                 store
-                    .set_thread_enabled(&thread, enabled, actor, None)
+                    .set_thread_enabled(&thread, enabled, actor, Some(self.host.now()))
                     .map_err(from_store)?;
                 store.thread_enabled(&thread).map_err(from_store)?
             }
@@ -264,7 +264,7 @@ impl Control {
             "automatic recovery is off for this conversation; switch it on for this recovery to run; every safety check still applies"
         });
         let state = record(&store, &key)?
-            .ok_or(Failure::of(FaultKind::WrongKind))?
+            .ok_or(Refused::UnknownRecord)?
             .field("state")
             .clone();
         Ok(object(vec![

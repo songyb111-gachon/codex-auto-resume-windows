@@ -65,7 +65,6 @@ pub struct World {
     pub agent: bool,
     pub panic_in_listing: bool,
 }
-
 impl World {
     #[allow(dead_code)]
     pub fn engine(&self) -> Engine {
@@ -557,9 +556,9 @@ impl Source for World {
         self.note("newer_than_engine");
         Ok(Default::default())
     }
-    fn taken(&self, _: &str, _: &BTreeSet<String>, _: &BTreeSet<String>) -> Py<bool> {
+    fn taken(&self, thread: &str, _: &BTreeSet<String>, wide: &BTreeSet<String>) -> Py<bool> {
         self.note("taken");
-        Ok(Default::default())
+        Ok(thread == "withdrawn-agent" && wide.contains("agent_created_threads"))
     }
     fn set_kinds(&mut self, _: &BTreeSet<String>, _: &BTreeSet<String>) {
         self.note("set_kinds");

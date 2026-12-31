@@ -1388,6 +1388,7 @@
   "why.postponed": "Byla odložena, nebo vám její konverzace dává nejdřív čas na námitku.",
   "why.projection_stale": "Historie Codexu ještě dohání konverzaci.",
   "why.projection_table_missing": "Historie Codexu není ve formě, kterou tento produkt dokáže přečíst.",
+  "why.history_page_budget": "Historie této konverzace je příliš dlouhá na to, aby ji bylo možné načíst najednou.",
   "why.quiet_hours": "Probíhají tiché hodiny; čeká se do jejich konce.",
   "why.recovery_budget": "Vyčerpala všechny své pokusy.",
   "why.thread_disabled": "Automatické obnovení je pro tuto konverzaci vypnuté.",

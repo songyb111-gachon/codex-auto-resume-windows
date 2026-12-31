@@ -137,7 +137,8 @@ fn read_self_check(control: &Control, status: Option<&Map>) -> Res<Value> {
         .and_then(|row| row.get("started_at"))
         .cloned()
         .unwrap_or(Value::Null);
-    let found = selfcheck::self_check(&document, &started)?;
+    // An unrepresentable start cannot identify this watcher.
+    let found = selfcheck::self_check(&document, &started).unwrap_or(Value::Null);
     Ok(worded(control, found))
 }
 
@@ -493,3 +494,25 @@ impl Control {
 
 /// The most a power action's file holds.
 const POWER_FILE_LIMIT: u64 = 32 * 1024;
+
+#[test]
+fn a_start_outside_float_range_only_hides_the_self_check() {
+    let m = crate::twin_common::made("start-range");
+    let path = m.control.paths.path(car_config::Which::SelfCheckFile);
+    std::fs::write(
+        path,
+        br#"{"format":"codex-auto-resume/selfcheck/1","started_at":10,"updated_from":"0.6.29"}"#,
+    )
+    .unwrap();
+    let seen = |at| {
+        let mut status = Map::new();
+        status.insert(Str::lit("started_at"), at);
+        m.control
+            .watcher_seen(Some(true), Some(&status))
+            .unwrap()
+            .self_check
+    };
+    assert_ne!(seen(Value::from(10)), Value::Null);
+    let huge = car_machine::compat::loads(&"9".repeat(400)).unwrap();
+    assert_eq!(seen(huge), Value::Null);
+}

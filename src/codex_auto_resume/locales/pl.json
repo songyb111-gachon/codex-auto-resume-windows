@@ -1388,6 +1388,7 @@
   "why.postponed": "Zostało przełożone albo jego rozmowa najpierw daje Ci czas na sprzeciw.",
   "why.projection_stale": "Historia Codex jeszcze nie nadążyła za rozmową.",
   "why.projection_table_missing": "Historia Codex nie ma postaci, którą ten produkt potrafi odczytać.",
+  "why.history_page_budget": "Historia tej rozmowy jest zbyt długa, aby odczytać ją w całości za jednym razem.",
   "why.quiet_hours": "Trwają godziny ciszy; zadanie czeka do ich końca.",
   "why.recovery_budget": "Zadanie wykorzystało wszystkie swoje próby.",
   "why.thread_disabled": "Automatyczne odzyskiwanie jest wyłączone dla tej rozmowy.",

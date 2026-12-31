@@ -66,15 +66,22 @@ impl Engine {
         self.source.set_kinds(&kinds, &widened);
         self.session_kinds = Some(kinds.clone());
         self.widened = Some(widened.clone());
-        if kinds == before && widened == wider {
+        // A rebuilt engine may have missed a withdrawal followed by a new opt-in.
+        // Judge existing waits without that permission, but keep it for new work.
+        let withdrawn =
+            self.agent_permission_withdrawn && widened.contains("agent_created_threads");
+        if !withdrawn && kinds == before && widened == wider {
             return Ok(());
         }
         // `gone = (before - kinds) or (wider - widened)`: either has a member.
         let gone = !before.is_subset(&kinds) || !wider.is_subset(&widened);
         let mut left = Vec::new();
-        if gone {
+        if gone || withdrawn {
             let every: BTreeSet<String> = before.union(&kinds).cloned().collect();
             let wide: BTreeSet<String> = wider.union(&widened).cloned().collect();
+            if withdrawn {
+                widened.remove("agent_created_threads");
+            }
             for rec in self.records_of(UNSENT)? {
                 let thread = rec.thread();
                 // Taken now first: the app's own conversation, and every one still watched, costs one read.
@@ -82,7 +89,8 @@ impl Engine {
                     Ok(!self.source.taken(thread, &kinds, &widened)?
                         && self.source.taken(thread, &every, &wide)?)
                 })();
-                if found == Ok(true) {
+                let cancel = if withdrawn { found? } else { found == Ok(true) };
+                if cancel {
                     left.push(rec);
                 }
             }
@@ -98,6 +106,7 @@ impl Engine {
                 self.log(Some(rec.thread()), "cancelled", Value::from(OFF));
             }
         }
+        self.agent_permission_withdrawn = false;
         Ok(())
     }
 }

@@ -1388,6 +1388,7 @@
   "why.postponed": "El lett halasztva, vagy a beszélgetése először időt ad az ellenvetésre.",
   "why.projection_stale": "A Codex előzményei még nem érték utol a beszélgetést.",
   "why.projection_table_missing": "A Codex előzményei nem olyan formában vannak, amelyet ez a termék olvasni tud.",
+  "why.history_page_budget": "A beszélgetés előzményei túl hosszúak ahhoz, hogy egyszerre be lehessen olvasni őket.",
   "why.quiet_hours": "Csendes órák vannak; ezek végéig várakozik.",
   "why.recovery_budget": "Felhasználta az összes próbálkozását.",
   "why.thread_disabled": "Az automatikus helyreállítás ki van kapcsolva ennél a beszélgetésnél.",

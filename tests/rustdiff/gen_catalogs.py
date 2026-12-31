@@ -83,6 +83,8 @@ AMENDED += AGENT_WORDS
 # Diagnostics names only the kinds read through Codex while their own database checks fail.
 READ_WORDS = ("compat.read.documented", "compat.read.history", "compat.read.queue")
 AMENDED += READ_WORDS
+LONG_HISTORY = ("why.history_page_budget",)
+AMENDED += LONG_HISTORY
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:

@@ -1388,6 +1388,7 @@
   "why.postponed": "它已被延後，或它的對話先給您留出提出異議的時間。",
   "why.projection_stale": "Codex 的歷程記錄尚未與此對話同步。",
   "why.projection_table_missing": "Codex 的歷程記錄不是本產品能讀取的格式。",
+  "why.history_page_budget": "這段對話的歷史記錄過長，無法一次讀完。",
   "why.quiet_hours": "目前處於靜默時段；它會等到時段結束。",
   "why.recovery_budget": "它已用完所有嘗試次數。",
   "why.thread_disabled": "此對話的自動復原已關閉。",

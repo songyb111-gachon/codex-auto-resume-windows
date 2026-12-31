@@ -1388,6 +1388,7 @@
   "why.postponed": "Sie wurde verschoben, oder ihre Unterhaltung gibt Ihnen zuerst Zeit für Einspruch.",
   "why.projection_stale": "Der Verlauf von Codex holt die Unterhaltung noch ein.",
   "why.projection_table_missing": "Der Verlauf von Codex liegt nicht in einer Form vor, die dieses Produkt lesen kann.",
+  "why.history_page_budget": "Der Verlauf dieser Unterhaltung ist zu lang, um ihn auf einmal zu lesen.",
   "why.quiet_hours": "Es ist Ruhezeit; sie wartet bis zu deren Ende.",
   "why.recovery_budget": "Sie hat alle ihre Versuche aufgebraucht.",
   "why.thread_disabled": "Die automatische Wiederherstellung ist für diese Unterhaltung deaktiviert.",
