@@ -45,7 +45,7 @@ codex codex::ipc
 codex codex::kept
 codex codex::lineage
 codex codex::live_profiles credentials profiles state::seam state::seam::accounts state::session win::dpapi
-codex codex::protocol vocabulary
+codex codex::protocol cloud vocabulary
 codex codex::restart vocabulary win::appclose
 codex codex::session vocabulary
 codex codex::session::shutdown
@@ -133,6 +133,8 @@ engine engine::autoswitch::times profiles state::py state::scoped vocabulary
 engine engine::bughunt_adve
 engine engine::capacity state::session
 engine engine::chat control::chat control::meter state::sql vocabulary
+engine engine::cloud cloud cloud_course cloud_time codex::cloud_exec codex::cloud_usage state state::cloud
+engine engine::cloud::hands cloud cloud_time codex codex::account codex::cloud_exec codex::cloud_list codex::cloud_list::confirm codex::credits codex::inuse codex::session control::sendnow state::cloud
 engine engine::compact codex::headless surfaces
 engine engine::continued
 engine engine::credits codex::credits codex::session control::resets proof vocabulary

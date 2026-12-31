@@ -77,6 +77,11 @@ name = "cloud_list"
 path = "tests/cloud_list.rs"
 harness = false
 
+[[test]]
+name = "cloud_hands"
+path = "tests/cloud_hands.rs"
+harness = false
+
 # The repeat check over a whole watcher (see [dev-dependencies]): its own harness, as car-harness's repeat_host.
 [[test]]
 name = "repeat_host"

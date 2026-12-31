@@ -255,7 +255,7 @@ pub trait Plug: Send + Sync {
         Ok(false)
     }
 
-    /// Under the watcher mutex, settle interrupted reservations before handover.
+    /// Under the watcher mutex, settle interrupted reservations: at every start before the first look, and before handover.
     fn before_handover(&self) -> Result<(), HookFailed> {
         Ok(())
     }

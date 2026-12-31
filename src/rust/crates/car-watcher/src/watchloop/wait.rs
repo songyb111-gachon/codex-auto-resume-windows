@@ -37,6 +37,18 @@ impl Wait {
     }
 }
 
+/// `_poll_interval(store, poll)`: a transient store read here must NOT end the watcher.
+pub fn poll_interval(world: &mut dyn World, store: &Store, poll: Option<i64>) -> i64 {
+    let interval = poll
+        .filter(|poll| *poll != 0)
+        .map_or_else(|| guarded(|| Ok(store.settings_facts()?.poll_seconds)), Ok)
+        .unwrap_or_else(|failed| {
+            world.record_failure("poll interval read", &failed);
+            DEFAULT_POLL
+        });
+    interval.clamp(MIN_POLL, MAX_POLL)
+}
+
 /// `_between_ticks(stop, wake, engine, interval, last_tick)`: 'stop', 'wake' or None.
 pub(super) fn between_ticks(
     world: &mut dyn World,

@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, View};
+use car_policy::plug::{Errand, Guards, View};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
 use crate::courier::scoped::CourierScoped;
 
 pub const CAPABILITY: &str = "status_feed";
@@ -44,7 +44,7 @@ struct StartErrand {
 }
 
 impl Errand for StartErrand {
-    fn run(&self, _view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
+    fn run(&self, _view: &dyn View, _guards: &mut Guards<'_>) -> Ran {
         (self.launch)(&self.paths, self.now);
         Ok(Value::Null)
     }

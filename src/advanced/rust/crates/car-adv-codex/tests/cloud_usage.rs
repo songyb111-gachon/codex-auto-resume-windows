@@ -1,5 +1,6 @@
-use car_adv_codex::codex::cloud_usage::{Hold, Reading, observe};
-use car_adv_policy::cloud::Scope;
+use car_adv_codex::codex::cloud_usage::{Hold, Reading, observe, scopes};
+use car_adv_codex::codex::protocol::methods_for_capability;
+use car_adv_policy::cloud::{ID, Scope};
 use car_adv_policy::cloud_time::{Owner, Usage};
 use car_machine::json::{Value, from_slice_bounded};
 const AT: i64 = 1_800_000_000;
@@ -212,4 +213,35 @@ fn one_reply_is_open_closed_or_paid_without_any_announced_reset() {
         observe(&owner, Some(&a), Some(&a), &clear, 0),
         Err(Hold::Stale)
     );
+}
+
+#[test]
+fn an_owner_is_only_who_both_replies_name() {
+    let read = |text: &str| car_machine::compat::loads(text).unwrap();
+    let account = r#"{"account":{"email":"a@b.c"},"userId":"viewer","workspaceRouting":{"chatgptAccountId":"workspace"}}"#;
+    let usage = r#"{"accountId":"workspace"}"#;
+    let whole = || Scope::new("viewer", "workspace");
+    assert_eq!(scopes(&read(account), &read(usage)), (whole(), whole()));
+    let named = |account: &str, usage: &str| {
+        let (signed_in, metered) = scopes(&read(account), &read(usage));
+        (signed_in.is_some(), metered.is_some())
+    };
+    assert_eq!(named(account, "{}"), (true, false));
+    assert_eq!(named(account, r#"{"accountId":null}"#), (true, false));
+    assert_eq!(
+        named(r#"{"userId":"viewer","workspaceRouting":null}"#, usage),
+        (false, true)
+    );
+    let nobody =
+        r#"{"account":{"email":"a@b.c"},"workspaceRouting":{"chatgptAccountId":"workspace"}}"#;
+    assert_eq!(named(nobody, usage), (false, false));
+    let (one, other) = scopes(&read(account), &read(r#"{"accountId":"another"}"#));
+    assert!(one != other);
+}
+
+#[test]
+fn it_asks_who_is_signed_in_and_what_is_left_and_nothing_else() {
+    let asked: Vec<_> = methods_for_capability(ID).into_iter().collect();
+    let two = ["account/rateLimits/read", "account/read"];
+    assert_eq!(asked, [&two[..], &["initialize", "initialized"]].concat());
 }

@@ -141,7 +141,7 @@ pub fn record_failure(log: &SharedLog, error_log: &str, label: &str, failed: &Fa
             .create(true)
             .append(true)
             .open(&path)?;
-        let when = crate::app::stamp_now();
+        let when = crate::clock::stamp_now();
         let text = format!("{when}{label}\n{failed}\n");
         stream.write_all(text.replace('\n', "\r\n").as_bytes())?;
         drop(stream);

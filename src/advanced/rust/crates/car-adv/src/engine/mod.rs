@@ -10,6 +10,7 @@ pub mod anchor;
 pub mod autoswitch;
 pub mod capacity;
 pub mod chat;
+pub mod cloud;
 pub mod compact;
 pub mod continued;
 pub mod credits;

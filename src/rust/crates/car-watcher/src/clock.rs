@@ -19,6 +19,17 @@ pub fn monotonic() -> f64 {
     1_000_000.0 + start.elapsed().as_secs_f64()
 }
 
+/// `time.strftime("[%Y-%m-%d %H:%M:%S] ")` now, in this PC's zone (the error log's stamp).
+pub(crate) fn stamp_now() -> String {
+    match car_platform::localclock::Crt.localtime(wall().floor()) {
+        Ok(tm) => format!(
+            "[{:04}-{:02}-{:02} {:02}:{:02}:{:02}] ",
+            tm.year, tm.mon, tm.mday, tm.hour, tm.min, tm.sec
+        ),
+        Err(_) => "[0000-00-00 00:00:00] ".into(),
+    }
+}
+
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);

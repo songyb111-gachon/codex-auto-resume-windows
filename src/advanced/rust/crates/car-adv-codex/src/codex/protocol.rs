@@ -260,6 +260,12 @@ pub const CAPABILITY_METHODS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The Cloud capability's row, which v0.6.26 did not have: who is signed in and what is left, no more.
+const CLOUD_METHODS: (&str, &[&str]) = (
+    car_adv_policy::cloud::ID,
+    &["account/read", "account/rateLimits/read"],
+);
+
 /// `FORBIDDEN_METHODS`: never asked, whatever an allow-list says.
 pub const FORBIDDEN_METHODS: &[&str] = &[
     "account/login/start",
@@ -443,6 +449,7 @@ pub fn methods_for_capability(capability: &str) -> BTreeSet<&'static str> {
     let measured = measured_methods();
     let mut allowed: BTreeSet<&'static str> = CAPABILITY_METHODS
         .iter()
+        .chain([&CLOUD_METHODS])
         .find(|(each, _)| *each == capability)
         .map(|(_, methods)| {
             methods

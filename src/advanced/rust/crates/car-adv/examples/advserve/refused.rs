@@ -144,7 +144,10 @@ pub const BARE: &[&str] = &[
 /// The codes withheld, with what car-adv's default reaches (the record the tests hold to car-adv's `MADE`; `made` withholds
 /// every id the other lists do not name).
 #[cfg_attr(not(test), allow(dead_code))]
-pub const WITHHELD: &[(&str, &str)] = &[];
+pub const WITHHELD: &[(&str, &str)] = &[(
+    "cloud_continue",
+    "the Codex the watcher told: its usage, its list and one message",
+)];
 
 /// How `id`'s code is made here; an id no list names is withheld.
 pub fn made(id: &str) -> Made {

@@ -1,5 +1,5 @@
-//! The sender of the Cloud recovery. Nobody calls it yet: the capability waits (`registry::product_waiting`), no page
-//! shows it and no tick reaches it. It becomes reachable only when the rule for what counts as stopped is decided.
+//! The sender of the Cloud recovery. `engine::cloud` calls it at the watcher's tick. Until the rule for what counts as
+//! stopped is measured the capability waits (`registry::product_waiting`): no page shows it and no tick reaches it.
 //!
 //! One start of `codex exec resume --cloud`, one fixed message, one conversation. It begins from a [`Claim`], which only
 //! a row that the store has already put in flight can give, and the claim is used up whatever comes of it. No answer
