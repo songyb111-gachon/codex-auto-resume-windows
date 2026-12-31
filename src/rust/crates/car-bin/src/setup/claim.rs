@@ -24,6 +24,13 @@ pub(super) fn before_launcher(machine: &Machine, home: &str) -> Result<(), CliEr
     {
         return Err(CliError(super::words(machine, "setup_incomplete")));
     }
+    // Written over, a file with a second name would change under that name too, wherever that is.
+    for name in [ICON_NAME, RUNTIME_CONFIG] {
+        let path = Path::new(home).join(name);
+        if path.is_file() && car_platform::files::regular_identity(&path).is_none() {
+            std::fs::remove_file(&path).map_err(|error| CliError(error.to_string()))?;
+        }
+    }
     Ok(())
 }
 
