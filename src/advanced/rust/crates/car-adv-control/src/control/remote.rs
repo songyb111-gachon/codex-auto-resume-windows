@@ -24,7 +24,7 @@ pub struct CardSeams<'a> {
     pub running: &'a dyn Fn() -> bool,
     pub watcher: &'a dyn Fn() -> bool,
     pub addresses: Option<&'a dyn Fn() -> Vec<String>>,
-    pub token: &'a dyn Fn() -> String,
+    pub token: &'a dyn Fn() -> crate::state::Result<String>,
 }
 
 fn refusal(word: Refusal) -> Value {
@@ -231,7 +231,12 @@ pub fn api_view(
 }
 
 /// `api_token_new(runtime, ...)`: a new token kept, the old one gone; the address carrying it answered this once.
-pub fn api_token_new(runtime: &dyn Runtime, secrets: &Secrets<'_>, seams: &CardSeams<'_>) -> Value {
+/// Err: no token could be drawn, and the old one stays.
+pub fn api_token_new(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &CardSeams<'_>,
+) -> crate::state::Result<Value> {
     api_token_change(runtime, secrets, seams, true)
 }
 /// The same, and where the person was asked nothing (`replace` false) only while none is kept. The bridge takes only a
@@ -241,13 +246,13 @@ pub fn api_token_change(
     secrets: &Secrets<'_>,
     seams: &CardSeams<'_>,
     replace: bool,
-) -> Value {
+) -> crate::state::Result<Value> {
     if let Some(refused) = standing(runtime, API) {
-        return refusal(refused);
+        return Ok(refusal(refused));
     }
-    let token = (seams.token)();
+    let token = (seams.token)()?;
     if !save_token(secrets, &token, replace) {
-        return refusal(Refusal::SecretUnavailable);
+        return Ok(refusal(Refusal::SecretUnavailable));
     }
     let mut made = Map::new();
     made.insert(Str::from("done"), Value::Bool(true));
@@ -260,7 +265,7 @@ pub fn api_token_change(
             Value::from(web_view(port(runtime), Some(&token), None)),
         );
     }
-    Value::Object(made)
+    Ok(Value::Object(made))
 }
 
 /// `pair_state(runtime, ...)`: the shared Telegram pairing, as the remote card shows it.
@@ -315,12 +320,12 @@ pub fn pair_state(runtime: &dyn Runtime, secrets: &Secrets<'_>, seams: &CardSeam
 pub fn pair_start(
     runtime: &dyn Runtime,
     secrets: &Secrets<'_>,
-    code: &dyn Fn() -> String,
+    code: &dyn Fn() -> crate::state::Result<String>,
     start: &dyn Fn(&[&str]) -> bool,
-) -> Value {
+) -> crate::state::Result<Value> {
     for capability in [TELEGRAM, keep::CAPABILITY] {
         if let Some(refused) = standing(runtime, capability) {
-            return refusal(refused);
+            return Ok(refusal(refused));
         }
     }
     crate::control::courier::begin_pair(runtime, secrets, code, start)

@@ -129,9 +129,11 @@ fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
     use car_adv_control::control::courier as card;
     let asker = field(line, "asker").clone();
     let shared = runtime_of(line)?;
-    let code = || match &ask(&asker, "code", vec![]) {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let code = || {
+        Ok(match &ask(&asker, "code", vec![]) {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
     let start = |extra: &[&str]| {
         let extra = Value::Array(extra.iter().map(|each| text(each)).collect());
@@ -158,16 +160,16 @@ fn card_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
         run: &run,
     };
     let backend = Asked::new(&asker);
-    Ok(shared.enter(|runtime| {
+    shared.enter(|runtime| {
         let secrets = Secrets::new(&runtime.registry, backend.clone());
-        match method {
+        Ok(match method {
             "card.view" => card::view(runtime, &secrets),
-            "card.save" => card::save(runtime, &arg(args, 0), &secrets, &seams),
+            "card.save" => card::save(runtime, &arg(args, 0), &secrets, &seams)?,
             "card.forget" => card::forget(runtime, &arg(args, 0), &secrets),
             "card.test" => card::test(runtime, &arg(args, 0), &secrets, &seams),
             _ => card::feed_refresh(runtime, &seams),
-        }
-    }))
+        })
+    })
 }
 
 fn keep_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {

@@ -413,13 +413,17 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
     let backend = crate::ops_proxy5b::Asked::new(&asker);
     let watcher =
         || card_ask(&asker, "watcher").is_ok_and(|found| matches!(found, Value::Bool(true)));
-    let token = || match &card_ask(&asker, "token") {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let token = || {
+        Ok(match &card_ask(&asker, "token") {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
-    let code = || match &card_ask(&asker, "code") {
-        Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
-        _ => String::new(),
+    let code = || {
+        Ok(match &card_ask(&asker, "code") {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        })
     };
     let start = |extra: &[&str]| {
         let extra = Value::Array(extra.iter().map(|each| text(each)).collect());
@@ -438,7 +442,7 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
         Ok(found) => texts(&found),
         Err(_) => Vec::new(),
     };
-    Ok(shared.enter(|runtime| {
+    shared.enter(|runtime| {
         let paths = runtime.paths.clone();
         let running = || match seam(card_ask(&asker, "running")) {
             Ok(Seam::Said(found)) => found,
@@ -457,7 +461,7 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
         };
         let secrets =
             car_adv_platform::credentials::Secrets::new(&runtime.registry, backend.clone());
-        match method {
+        Ok(match method {
             "card.api_view" => card::api_view(
                 runtime,
                 &arg(&args, 0),
@@ -466,11 +470,11 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
                 &secrets,
                 &seams,
             ),
-            "card.api_token_new" => card::api_token_new(runtime, &secrets, &seams),
+            "card.api_token_new" => card::api_token_new(runtime, &secrets, &seams)?,
             "card.pair_state" => card::pair_state(runtime, &secrets, &seams),
-            _ => card::pair_start(runtime, &secrets, &code, &start),
-        }
-    }))
+            _ => card::pair_start(runtime, &secrets, &code, &start)?,
+        })
+    })
 }
 
 // ------------------------------------------------------------------ control.remote's layer rules

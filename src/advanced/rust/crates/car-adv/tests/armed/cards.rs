@@ -12,13 +12,13 @@ pub fn install() {
     let signed_in =
         r#"{"account": {"type": "chatgpt", "email": "someone@example.com", "planType": "plus"}}"#;
     let standing = World {
-        code: Arc::new(|| "123456".to_owned()),
+        code: Arc::new(|| Ok("123456".to_owned())),
         start: Arc::new(|_| true),
         run: Arc::new(|_, _| Some(0)),
         running: Arc::new(|| false),
         watcher: Arc::new(|| true),
         addresses: Some(Arc::new(|| vec!["192.0.2.7".to_owned()])),
-        token: Arc::new(|| "a".repeat(43)),
+        token: Arc::new(|| Ok("a".repeat(43))),
         account_read: Arc::new(move |_| account::parse(&json::from_str(signed_in).expect("json"))),
         account_switch: Arc::new(|_| account::SIGNED_IN),
         restart_busy: Arc::new(|_| Vec::new()),

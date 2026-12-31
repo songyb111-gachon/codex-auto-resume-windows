@@ -200,7 +200,7 @@ pub struct World {
     /// The Credential Manager (`credentials.Secrets`' backend).
     pub backend: Arc<dyn car_platform::credman::Backend>,
     /// Telegram's pairing code (`courier.telegram.pairing_code`).
-    pub code: Arc<dyn Fn() -> String + Send + Sync>,
+    pub code: Arc<dyn Fn() -> Result<String> + Send + Sync>,
     /// The courier started with these arguments (`courier.launch.start`).
     pub start: StartFn,
     /// The courier run with these arguments and waited for (`courier.launch.run`).
@@ -212,7 +212,7 @@ pub struct World {
     /// This PC's own addresses, where the entry points know them.
     pub addresses: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
     /// A new local API token.
-    pub token: Arc<dyn Fn() -> String + Send + Sync>,
+    pub token: Arc<dyn Fn() -> Result<String> + Send + Sync>,
     /// `codex/account.read(paths)`: the account signed in, as Codex says it (an app-server session of its own).
     pub account_read: PathsFn<Value>,
     /// Seat v23w2 (V26): what the account card's read comes from, written out - the Codex home and the stamps of its
@@ -288,13 +288,13 @@ impl World {
     pub fn bare() -> World {
         World {
             backend: Arc::new(car_platform::credman::Memory::default()),
-            code: Arc::new(String::new),
+            code: Arc::new(|| Ok(String::new())),
             start: Arc::new(|_| false),
             run: Arc::new(|_, _| None),
             running: Arc::new(|| false),
             watcher: Arc::new(|| false),
             addresses: None,
-            token: Arc::new(String::new),
+            token: Arc::new(|| Ok(String::new())),
             account_read: Arc::new(|_| crate::codex::account::parse(&Value::Null)),
             account_stamp: None,
             account_switch: Arc::new(|_| crate::codex::account::FAILED),
@@ -1236,7 +1236,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &Value::Object(argument.clone()),
             &secrets,
             &seams,
-        ),
+        )?,
         B::AdvancedCourierForget => {
             card::courier::forget(runtime.courier(), &a("channel"), &secrets)
         }
@@ -1265,7 +1265,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &secrets,
             world.code.as_ref(),
             world.start.as_ref(),
-        ),
+        )?,
         B::AdvancedRemotePairState => {
             card::remote::pair_state(runtime.courier(), &secrets, &card_seams)
         }
@@ -1282,7 +1282,7 @@ fn dispatch(runtime: &dyn Live, command: BridgeCommand, argument: &Map) -> Resul
             &secrets,
             &card_seams,
             a("replace") != Value::Bool(false),
-        ),
+        )?,
         B::AdvancedPowerTasks => card::powertasks::view(runtime, None)?,
         B::AdvancedPowerTasksArm => card::powertasks::arm(
             runtime,

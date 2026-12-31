@@ -209,7 +209,7 @@ fn save(home: &Home, secrets: &Secrets<'_>, args: Value) -> bool {
         start: &|_| unreachable!(),
         run: &|_, _| unreachable!(),
     };
-    let Value::Object(result) = &card::save(home, &args, secrets, &seams) else {
+    let Value::Object(result) = card::save(home, &args, secrets, &seams).unwrap() else {
         unreachable!()
     };
     result.get("done") == Some(&Value::Bool(true))
@@ -525,7 +525,7 @@ fn replacing_a_code_invalidates_an_outstanding_pair_request() {
     assert!(save(&home, &secrets, bot(BOT)));
     let now = AtomicU64::new(NOW);
     let service = Service(|_: &http::Request| {
-        let result = card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        let result = card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
         assert!(matches!(&result, Value::Object(m) if m.get("code")==Some(&"654321".into())));
         now.store(NOW + 1, Ordering::Relaxed);
         update(10, 42, NOW + 1, "123456")
@@ -795,7 +795,7 @@ fn failed_pair_launch_keeps_existing_remote_commands_working() {
     });
     let mut poller = resident(home.clone(), vault.clone(), tasks.clone(), service);
     let secrets = Secrets::new(home.registry(), vault);
-    let result = card::begin_pair(&*home, &secrets, &|| "123456".into(), &|_| false);
+    let result = card::begin_pair(&*home, &secrets, &|| Ok("123456".into()), &|_| false).unwrap();
     assert!(matches!(&result, Value::Object(m) if m.get("done")==Some(&Value::Bool(false))));
     let wait = poller.once(None).unwrap();
     assert!(
@@ -1102,7 +1102,7 @@ fn the_code_that_took_the_first_ones_place_pairs() {
     let reads = AtomicU64::new(0);
     let service = Service(|_: &http::Request| {
         if reads.fetch_add(1, Ordering::Relaxed) == 0 {
-            card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+            card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
             return accepted(r#"{"ok":true,"result":[]}"#);
         }
         updates(&[(10, 41, "123456"), (11, 42, "654321")])
@@ -1181,7 +1181,7 @@ fn a_read_held_open_across_a_change_moves_nothing() {
             if change == "bot" {
                 assert!(save(&held, &secrets, bot(OTHER)));
             } else {
-                card::begin_pair(&*held, &secrets, &|| "123456".into(), &|_| true);
+                card::begin_pair(&*held, &secrets, &|| Ok("123456".into()), &|_| true).unwrap();
             }
             updates(&[(980, 42, "/pause"), (981, 42, "123456")])
         });
@@ -1251,7 +1251,7 @@ fn a_launch_that_fails_leaves_the_code_given_before() {
     let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
     assert!(save(&home, &secrets, bot(BOT)));
     let service = Service(|_: &http::Request| {
-        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| false);
+        card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| false).unwrap();
         updates(&[(10, 41, "654321"), (11, 42, "123456")])
     });
     assert_eq!(
@@ -1766,7 +1766,7 @@ fn a_silent_bot_is_left_for_the_one_that_replaced_it() {
             Some(BOT)
         );
         assert!(save(&home, &secrets, bot(OTHER)));
-        card::begin_pair(&home, &secrets, &|| "654321".into(), &|_| true);
+        card::begin_pair(&home, &secrets, &|| Ok("654321".into()), &|_| true).unwrap();
         http::Answer {
             status: Some(409),
             ..accepted("")
