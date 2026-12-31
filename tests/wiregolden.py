@@ -1223,6 +1223,8 @@ def generate(names=None) -> dict:
     Hold aside any notice kinds registered by an earlier advanced test."""
     import current_words
     from codex_auto_resume import config, notice_kinds
+    from scripts.build import ref26
+    ref26.published()  # asks git, which nothing may once the goldens are being made
     with notice_kinds._lock:
         held = dict(notice_kinds._registered)
         notice_kinds._registered.clear()
