@@ -1272,7 +1272,7 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "allowed" => result(engine.allowed(&row(a.get(0))).map(Value::Bool)),
         "observing" => result(Ok(Value::Bool(engine.observing(&row(a.get(0)))))),
         "quiet_until" => result(engine.quiet_until(number(a.optional(0))).map(opt_f)),
-        // seat proxy5h: what holds P8's errand beyond the store's guard (engineproxy `errand_held`)
+        // What holds P8's errand beyond the store's guard (engineproxy `errand_held`)
         "errand_held" => result(engine.errand_held().map(Value::Bool)),
         "delay_for" => result(Ok(engine.delay_for(
             a.optional(0)
