@@ -1819,10 +1819,11 @@
       "commits": [
         "d0da80e95",
         "ff64463c0",
-        "ba00d3f32"
+        "ba00d3f32",
+        "7097639c1"
       ],
-      "sha256": "f2bfcd4d871d6638aca723b0f0f2e6a719d820d2fe8bb9388a4b0f8945a669c5",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision '#76' (ff64463c0, seat hist76): History is one timeline, so the rows the tests choose and read are found by their kind (the page audit's history_select with kind and nth, history_selected) instead of by their place after the recoveries - every assertion kept, each also checking that the row found is the one meant csharp1228: Check native button spacing, saved selection and chronology, validate request identities and revisions, and exercise editing and clearing through the isolated reference bridge. csharp1228: Use the shared fixture conversation for the same native requests and replies."
+      "sha256": "1f350ffefc2892106ace2c59823eb4b29cf83132b9b87999101905bfa1d69393",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner; and, under decision '#76' (ff64463c0, seat hist76): History is one timeline, so the rows the tests choose and read are found by their kind (the page audit's history_select with kind and nth, history_selected) instead of by their place after the recoveries - every assertion kept, each also checking that the row found is the one meant csharp1228: Check native button spacing, saved selection and chronology, validate request identities and revisions, and exercise editing and clearing through the isolated reference bridge. csharp1228: Use the shared fixture conversation for the same native requests and replies. The history's clearing is found by the two lines that ask for it now, the one that names what is cleared and the one that sends it; every assertion stays."
     },
     "advanced/tests/test_advanced_page_steer.py": {
       "class": "W-i",
@@ -3614,10 +3615,11 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "7097639c1"
       ],
-      "sha256": "c116f02d1443049c3bd796d3b46d634ccace8c332794317462e1fa324b248649",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner",
+      "sha256": "312e7369de4e608bb067e045120efa5a8d9eff554ac03b98d60ac67711ef1bca",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner. The advanced state's version of the working tree is read from the Rust schema now that the old Python has left the tree; a tag's is read as before, and every assertion stays.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout. Uses the permanent historical layout reader for the same tagged installer and version checks."
     },
     "tests/test_watcher_before_this_one.py": {
@@ -3802,10 +3804,11 @@
       "class": "W-i",
       "decision": "csharp1228",
       "commits": [
-        "2acbb7cd1"
+        "2acbb7cd1",
+        "7097639c1"
       ],
-      "sha256": "5758ad51bb530f8b780b27a201fdd158fcbced76f8efa235c1044d4cba949028",
-      "keeps": "csharp1228: Check that the native list owns the measured header at job scale and uses it for the first row on every layout."
+      "sha256": "2561c07f0c950201acb3f8a071ec76b24fd639131685d02a702e6016a5f4d4d8",
+      "keeps": "csharp1228: Check that the native list owns the measured header at job scale and uses it for the first row on every layout. The page's view is read from car-window's src/page/view.rs, where it moved; every assertion stays."
     },
     "tests/test_motion_window_scenes.py": {
       "class": "W-i",
