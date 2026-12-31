@@ -121,3 +121,32 @@ fn a_clock_that_ran_ahead_does_not_send_one_before_the_reset() {
         );
     }
 }
+
+/// The watcher ended right after the launch was written down, and reset messages were turned off before the next one:
+/// it is watched from its launch on, so a day later it is over instead of in flight for ever.
+#[test]
+fn one_left_at_its_launch_is_watched_though_the_feature_is_off() {
+    scratch("counted-off", &["reset_message"], |runtime| {
+        let id = counting(runtime, 1);
+        let launch = RESET + HOUR;
+        AT.set(Some(launch));
+        let ready = core_takes(runtime, &On).unwrap();
+        let taken = ready[0].clone().into_object().unwrap();
+        core_asks(runtime, &taken, &["claim", "launch"]);
+        let by_hand = car_adv_store::state::arming::Move {
+            actor: text("dashboard"),
+            ..Default::default()
+        };
+        let state = &runtime.state;
+        state
+            .move_capability(&text("reset_message"), &text("off"), &by_hand)
+            .unwrap();
+        runtime.states(true, &[]);
+        AT.set(Some(launch + 24.0 * HOUR));
+        let watched = core_takes(runtime, &On).unwrap();
+        assert_eq!(field(&watched[0], "state"), text("in_flight"));
+        assert_eq!(field(&watched[0], "sent_at"), Value::Float(launch));
+        assert_eq!(rule(runtime, &id)["sent_at"], Value::Float(launch));
+        inuse::forget(&runtime.paths.home);
+    });
+}

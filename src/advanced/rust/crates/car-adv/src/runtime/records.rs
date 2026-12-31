@@ -71,7 +71,22 @@ impl Runtime {
                     .clone()
             };
             let rules = read("messages_in_flight", &|| self.state.messages_in_flight())?;
-            for rule in self.at_home(MESSAGE, "rule_id", rules, current(), &mut over)? {
+            let mut rules = self.at_home(MESSAGE, "rule_id", rules, current(), &mut over)?;
+            let at_launch = |rule: &crate::state::sql::Row| {
+                let none = |name: &str| matches!(crate::state::sql::get(rule, name), Value::Null);
+                (none("sent_at") && !none("launching_at"))
+                    .then(|| crate::state::sql::get(rule, "launching_at").clone())
+            };
+            if rules.iter().any(|rule| at_launch(rule).is_some()) {
+                // Also with reset messages off: from its launch on, one a watcher that ended left there is watched.
+                let _ = self.state.settle_launched_messages();
+            }
+            for rule in &mut rules {
+                if let Some(launched) = at_launch(rule) {
+                    rule.insert("sent_at".into(), launched);
+                }
+            }
+            for rule in rules {
                 flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
             for row in read("continuations_in_flight", &|| {

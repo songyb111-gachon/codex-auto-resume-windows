@@ -142,6 +142,22 @@ pub(super) fn end_withdrawn(db: &Connection, key: &Value, now: f64) -> Result<bo
 }
 
 impl AdvancedState {
+    /// The messages at a reset a watcher that ended left between their launch and Codex's answer went when they were
+    /// launched, whatever has been switched off since. For a look's beginning, when nothing is being sent.
+    pub fn settle_launched_messages(&self) -> Result<()> {
+        self.transaction(false, |db| match db {
+            None => Ok(()),
+            Some(db) => sql::exec(
+                db,
+                "UPDATE reset_rules SET sent_at=launching_at WHERE capability='reset_message' AND state='ready' AND \
+                 launching_at IS NOT NULL AND sent_at IS NULL AND record_id IN \
+                 (SELECT record_id FROM records WHERE state='in_flight')",
+                &[],
+            )
+            .map(|_| ()),
+        })
+    }
+
     /// Every claim of `kind` made `after` seconds ago or more whose launch never began, handed back and still paid;
     /// how many.
     fn unlaunched(&self, kind: Kind, after: &Value, at: &Value) -> Result<i64> {
