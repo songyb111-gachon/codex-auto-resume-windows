@@ -6,7 +6,7 @@ use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
 pub use car_machine::pyval::eq;
 use car_machine::textset::TextSet;
-pub use car_policy::classify::value::{arithmetic, get, or_zero, text, text_of, truthy};
+pub use car_policy::classify::value::{arithmetic, get, text, text_of, truthy};
 
 /// The class of a value that is not of the kind it is needed in.
 pub const WRONG_KIND: &str = FaultKind::WrongKind.class();
@@ -40,15 +40,6 @@ pub fn or_number(value: &Value, default: f64) -> Py<f64> {
         arithmetic(value).ok_or(WRONG_KIND)
     } else {
         Ok(default)
-    }
-}
-
-/// `value or default`.
-pub fn or(value: &Value, default: Value) -> Value {
-    if truthy(value) {
-        value.clone()
-    } else {
-        default
     }
 }
 
