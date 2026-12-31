@@ -7,8 +7,8 @@ const CARD: &str = r#"{"done":true,"days":7,"route":"per_day","projects":[
         {"thread_id":"1","label":"Pear","input":9},
         {"thread_id":"2","label":"apple","input":8},
         {"thread_id":"33333333333","input":7},
-        {"thread_id":"4","label":"Item 10","input":6},
-        {"thread_id":"5","label":"Item 9","input":5}]},
+        {"thread_id":"4","label":"Item 9","input":6},
+        {"thread_id":"5","label":"Item 10","input":5}]},
     {"key":"none","input":80},
     {"key":"a2","label":"Alpha","input":70,"turns":2},
     {"key":"a1","label":"Alpha","input":60}],"total":{"input":300}}"#;
@@ -43,13 +43,13 @@ fn projects_and_their_conversations_go_by_name_and_back() {
     assert_eq!(stands(&mut f), ["beta", &other, "Alpha", "Alpha"]);
     press(&mut f, "project.0");
     let today = [
-        "beta", "Pear", "apple", "33333333", "Item 10", "Item 9", &other, "Alpha", "Alpha",
+        "beta", "Pear", "apple", "33333333", "Item 9", "Item 10", &other, "Alpha", "Alpha",
     ];
     assert_eq!(stands(&mut f), today);
     pick(&mut f, "name");
     // What has no name of its own stands last, and what was unfolded still is.
     let named = [
-        "Alpha", "Alpha", "beta", "apple", "Item 9", "Item 10", "Pear", "33333333", &other,
+        "Alpha", "Alpha", "beta", "apple", "Item 10", "Item 9", "Pear", "33333333", &other,
     ];
     assert_eq!(stands(&mut f), named);
     let counts = look(&mut f, &Data::default()).said;

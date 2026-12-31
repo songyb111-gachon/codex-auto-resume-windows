@@ -18,6 +18,25 @@ use car_window::page::measure;
 const LIST: Key = "other.pcs";
 const TODAY: &str = "Fresh Clock Quiet Old Stopped Paused Observing";
 
+/// As the page lays it out: the whole width is the card's.
+fn laid(p: &mut dyn Page, v: &mut View<'_>) {
+    v.tree.set_style(v.host, crate::frame::column(0.));
+    super::laid(p, v);
+    let at = v.tree.rect(v.nodes.id(LIST).unwrap());
+    assert!(at.w > 800. && at.h > 60., "{} {}", at.w, at.h);
+}
+fn stands(card: &str, d: &Data, run: impl FnOnce(&mut dyn Page, &mut View<'_>)) {
+    super::stands(card, d, |p, v| {
+        laid_again(p, v);
+        run(p, v)
+    })
+}
+fn laid_again(p: &mut dyn Page, v: &mut View<'_>) {
+    v.tree.set_style(v.host, crate::frame::column(0.));
+    v.tree.arrange(v.room, v.measure);
+    p.update(v);
+    v.tree.arrange(v.room, v.measure);
+}
 fn keys(v: &View<'_>) -> String {
     let rows = list(v).rows().iter();
     rows.map(|r| r.key.as_str()).collect::<Vec<_>>().join(" ")
