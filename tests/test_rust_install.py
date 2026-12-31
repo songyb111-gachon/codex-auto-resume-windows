@@ -56,6 +56,8 @@ POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "W
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RELEASE = {"standard": ROOT / "src" / "rust" / "target" / "release", "advanced": ROOT / "src" / "advanced" / "rust" / "target" / "release"}
 DOUBLE = ROOT / "tests" / "install_double.py"
+# The double, and the stand-in codex.exe the setup program starts.
+CORE = ROOT / "tests" / "native_install_core.py"
 # car-platform's probe (a dev-only example, never shipped): the Rust watcher's object names, by car-platform's own rule.
 PROBE = RELEASE["standard"] / "examples" / "probe.exe"
 BASE = Path(sys.base_prefix)
@@ -111,7 +113,13 @@ def compose(text: str, lock: str) -> str:
             raise AssertionError("the installer has no function %s to stand in for" % name)
     if text.count(INSTALL_LOCK) != 1:
         raise AssertionError("the installer names the install lock %d times" % text.count(INSTALL_LOCK))
-    return text.replace(INSTALL_LOCK, "'" + lock + "'").replace("\n", "\r\n")
+    text = text.replace(INSTALL_LOCK, "'" + lock + "'")
+    start = "$ErrorActionPreference = 'Stop'\n"
+    if start not in text:
+        raise AssertionError("the guards have no place in this script")
+    # Where a proof leaves the script its own look for Codex, this PC's app is not to be found.
+    text = text.replace(start, start + "function Get-AppxPackage { }\n", 1)
+    return text.replace("\n", "\r\n")
 
 
 def function_text(text: str, name: str) -> str:
@@ -176,16 +184,20 @@ class Scratch:
         self.names = "Local\\car-double-" + tag
         self.lock = "Local\\car-double-" + tag + "-Install"
         self.reference = reference.raw(REFERENCE)
+        # The setup program finds Codex and starts it its own way; the scripts' two functions for it are stood in.
+        self.engine = folder / "local" / "OpenAI" / "Codex" / "bin" / "0123456789abcdef" / "codex.exe"
+        self.engine.parent.mkdir(parents=True)
+        shutil.copyfile(RELEASE["standard"] / PROOF_CORE, self.engine)
 
     def env(self, **extra) -> dict:
         environment = {name: value for name, value in os.environ.items()
-                       if not name.upper().startswith(("PYTHON", "CODEX_", "CAR_DOUBLE"))}
+                       if not name.upper().startswith(("PYTHON", "CODEX_", "CAR_DOUBLE", "CAR_NO_REAL_"))}
         environment.update({
             "USERPROFILE": str(self.profile), "LOCALAPPDATA": str(self.folder / "local"),
             "APPDATA": str(self.folder / "local"), "TEMP": str(self.folder / "temp"), "TMP": str(self.folder / "temp"),
             "CODEX_HOME": str(self.folder / "codex"), "CODEX_AUTO_RESUME_PLUGIN_HOME": str(self.home),
-            "PYTHONHOME": str(BASE), "PYTHONDONTWRITEBYTECODE": "1", "CAR_NO_POWER_ACTION": "1",
-            "CODEX_AUTO_RESUME_TEST_CORE": sys.executable, "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(DOUBLE),
+            "PYTHONHOME": str(BASE), "PYTHONDONTWRITEBYTECODE": "1", "CAR_NO_POWER_ACTION": "1", "CAR_NO_REAL_ENGINE": "1",
+            "CODEX_AUTO_RESUME_TEST_CORE": sys.executable, "CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(CORE),
             "CAR_DOUBLE_SCRATCH": str(self.folder), "CAR_DOUBLE_REGISTRY": str(self.registry),
             "CAR_DOUBLE_NAMES": self.names, "CAR_DOUBLE_REFERENCE": str(self.reference),
             "CAR_DOUBLE_LOG": str(self.log), "CAR_DOUBLE_CODEX_LOG": str(self.codex_log),

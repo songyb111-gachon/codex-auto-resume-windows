@@ -49,11 +49,7 @@ pub trait Engines {
 pub struct Windows<F>(pub F);
 impl<F: Fn(Core, &Path) -> Answer<i32>> Engines for Windows<F> {
     fn local(&self) -> Option<String> {
-        if car_platform::realengine::switched() {
-            None
-        } else {
-            newest_in_bin()
-        }
+        newest_in_bin()
     }
     fn packages(&self, family: &str) -> Option<Vec<PackageRecord>> {
         if car_platform::realengine::switched() {

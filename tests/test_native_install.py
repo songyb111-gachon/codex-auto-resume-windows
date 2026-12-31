@@ -35,7 +35,6 @@ import test_rust_install as proofs  # noqa: E402  (it puts scripts/build on the 
 import rust_release  # noqa: E402
 
 DATA = HERE / "data" / "native_install.json"
-CORE = HERE / "native_install_core.py"
 TARGET = proofs.ROOT / "src" / "rust" / "target"
 OLD, NEW = "0.6.30", "0.6.31"
 ASPECTS = ("code", "lines", "files", "registry", "core", "codex", "watchers")
@@ -131,15 +130,10 @@ class World(proofs.Scratch):
         super().__init__(folder)
         self.native = native
         self.stages = {}
-        engine = folder / "local" / "OpenAI" / "Codex" / "bin" / "0123456789abcdef" / "codex.exe"
-        engine.parent.mkdir(parents=True)
-        shutil.copyfile(BUILDS / proofs.PROOF_CORE, engine)
-        self.engine = engine
         self.mark = folder / "cut.txt"
 
     def env(self, **extra) -> dict:
-        environment = super().env(**{"CODEX_AUTO_RESUME_TEST_CORE_SCRIPT": str(CORE), "CAR_PROOF_MARK": str(self.mark), **extra})
-        return {name: value for name, value in environment.items() if not name.startswith("CAR_NO_REAL_")}
+        return super().env(**{"CAR_PROOF_MARK": str(self.mark), **extra})
 
     def stage(self, which: str) -> Path:
         if which not in self.stages:

@@ -211,22 +211,16 @@ class AnswerTests(Proof):
         self.assertEqual(self.claims(), 3, "no home named")
 
     def test_the_setup_programs_whole_run_starts_the_core_once_before_the_copy(self):
-        """The setup program, which installs in its own process, and a Codex beside it: one start of the core has claimed
-        the home, and the installation goes on from its answer."""
+        """The setup program, which installs in its own process, and the scratch PC's own Codex: one start of the core has
+        claimed the home, and the installation goes on from its answer. The next is the new core's first where it stays."""
         stage = self.stage()
-        codex = self.scratch.folder / "local" / "OpenAI" / "Codex" / "bin" / "abc123" / "codex.exe"
-        codex.parent.mkdir(parents=True)
-        source = codex.with_name("codex.cs")
-        source.write_text("static class Codex { static int Main() { return 0; } }\n", encoding="utf-8")
-        subprocess.run([str(CSC), "/nologo", "/out:" + str(codex), str(source)], check=True,
-                       capture_output=True, creationflags=NO_WINDOW)
         setup = self.payload_core(stage).with_name("codex-auto-resume-setup.exe")
         done = subprocess.run([str(setup), "-Handover", "install", "-Edition", "standard", "-Silent"], cwd=str(setup.parent),
-                              env=self.scratch.env(CAR_NO_REAL_ENGINE="1", CAR_PROOF_LOCK=self.scratch.lock), timeout=600, creationflags=NO_WINDOW,
+                              env=self.scratch.env(CAR_PROOF_LOCK=self.scratch.lock), timeout=600, creationflags=NO_WINDOW,
                               stdin=subprocess.DEVNULL, capture_output=True)
         log = (self.scratch.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8")
         self.assertEqual(done.returncode, 0, log)
-        self.assertEqual(self.scratch.calls("core")[:2], ["setup-answers", "setup"])
+        self.assertEqual(self.scratch.calls("core")[:3], ["setup-answers", "verify-home", "setup"])
         self.assert_rust_installed("standard", stage)
 
 
@@ -341,6 +335,7 @@ class EngineTests(Proof):
 
     def setUp(self):
         super().setUp()
+        self.scratch.engine.unlink()  # only the Store's is there to be found
         self.store = self.scratch.folder / "store"
         (self.store / "app" / "resources").mkdir(parents=True)
         (self.store / "app" / "resources" / "codex.exe").write_bytes(b"MZ")
