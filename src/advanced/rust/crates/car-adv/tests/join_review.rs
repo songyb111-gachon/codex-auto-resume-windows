@@ -14,6 +14,8 @@ const THREAD: &str = "11111111-1111-4111-8111-111111111111";
 std::thread_local! {
     /// What the edition reads of a turn in progress in this test's conversations; unset, it asks as it ships.
     static TURN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    /// This test's own time; unset, the PC's.
+    static AT: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
 }
 
 /// A home with `capabilities` on, and `check` in its runtime.
@@ -34,6 +36,8 @@ fn scratch_on(
     let paths = car_adv::product::hook::paths_of(home.to_str().unwrap(), &root).expect("paths");
     let home = PathBuf::from(paths.home.as_str());
     let mut options = car_adv::product::options(&paths, &root);
+    let shipped = Arc::clone(&options.clock);
+    options.clock = Arc::new(move || AT.get().unwrap_or_else(|| shipped()));
     if let Some(version) = engine {
         let engine = fields([("found", Value::Bool(true)), ("version", text(version))]);
         let view = Value::Object(fields([
@@ -105,21 +109,26 @@ fn core_takes(
 
 /// Core's own claim of `row`, and its launch where `phases` name it: only the try that made them may give it back.
 fn core_asks(runtime: &Runtime, row: &Map, phases: &[&str]) {
-    use car_adv_store::ledger::{Answer, ClaimLedger};
+    for phase in phases {
+        let answer = core_answers(runtime, row, phase);
+        assert_eq!(answer, car_adv_store::ledger::Answer::Defer, "{phase}");
+    }
+}
+
+/// What core's ledger is told of `row` at `phase`.
+fn core_answers(runtime: &Runtime, row: &Map, phase: &str) -> car_adv_store::ledger::Answer {
     let state = &runtime.state;
     let mut core = rusqlite::Connection::open_in_memory().unwrap();
     core.execute_batch("CREATE TABLE interruptions(thread_id,state,queue_id,attempt_count,submitted_at,last_claim_at)").unwrap();
     assert!(state.attach(&core).unwrap());
     let home = car_adv_codex::codex::inuse::told(Some(&runtime.paths.home)).map(|(_, home)| home);
-    for phase in phases {
-        let transaction = core.transaction().unwrap();
-        let mut row = row.clone();
-        row.insert("phase".into(), text(phase));
-        let ledger = ClaimLedger { state };
-        let answer = ledger.record_in(&transaction, &row, runtime.now(), || home.clone());
-        assert_eq!(answer.unwrap(), Answer::Defer, "{phase}");
-        transaction.commit().unwrap();
-    }
+    let transaction = core.transaction().unwrap();
+    let mut row = row.clone();
+    row.insert("phase".into(), text(phase));
+    let ledger = car_adv_store::ledger::ClaimLedger { state };
+    let answer = ledger.record_in(&transaction, &row, runtime.now(), || home.clone());
+    transaction.commit().unwrap();
+    answer.unwrap()
 }
 
 fn fields<const N: usize>(pairs: [(&str, Value); N]) -> Map {
@@ -507,3 +516,6 @@ mod came_back;
 
 #[path = "join_review/legacy_picture.rs"]
 mod legacy_picture;
+
+#[path = "join_review/overdue.rs"]
+mod overdue;
