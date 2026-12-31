@@ -9,6 +9,7 @@ use crate::{
     work::Choices,
 };
 use car_machine::json::Map;
+use car_surface::wire::Reply;
 use car_ui::{dialog::Outcome, light, tree::NodeId};
 use car_window::{
     bridge::Mode,
@@ -320,7 +321,14 @@ impl Chat {
                 self.warm.refresh(out);
                 out.push(Effect::Rebuild)
             }
-            Message::Reply("update", _) => out.push(Effect::Refresh),
+            Message::Reply("update", a) => {
+                prompts::report(&self.warm.c.locale, &a, out);
+                out.push(Effect::Refresh);
+                // A choice that was not taken goes back to the one that stands, and can be made again.
+                if !matches!(a, Ok(Reply::Ok(_))) {
+                    out.push(Effect::Rebuild)
+                }
+            }
             Message::Reply(k, a) => {
                 use car_window::page::Page;
                 self.warm.receive(Message::Reply(k, a), d, out);

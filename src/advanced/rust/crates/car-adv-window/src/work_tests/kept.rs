@@ -80,3 +80,24 @@ fn a_number_is_written_when_its_page_is_left() {
     book.send(Message::Tick, &d);
     assert!(written(&mut book, &mut d).is_empty(), "once");
 }
+#[test]
+fn a_refused_choice_goes_back_and_can_be_made_again() {
+    let mut p = chat();
+    let d = Data::default();
+    for _ in 0..2 {
+        let mut out = vec![];
+        p.pick("chat.click", 2, &d, &mut out);
+        assert_eq!(calls(out).len(), 1);
+        let lost = Message::Reply("update", Err(car_window::bridge::Error::Lost));
+        let out = send(&mut p, &d, lost);
+        assert!(matches!(
+            out.as_slice(),
+            [Effect::Ask("report", _), Effect::Refresh, Effect::Rebuild]
+        ));
+    }
+    let taken = Message::Reply("update", Ok(Reply::Ok(Map::new())));
+    assert!(matches!(
+        send(&mut p, &d, taken).as_slice(),
+        [Effect::Refresh]
+    ));
+}
