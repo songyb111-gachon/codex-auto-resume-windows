@@ -399,6 +399,28 @@ fn a_success_not_written_at_first_is_written_before_the_pass_ends() {
     assert_eq!(rows(&home), vec![("sent".to_owned(), 1); 2]);
 }
 
+#[test]
+fn a_notice_that_grew_too_old_during_the_pass_is_dropped() {
+    let mut home = Home::new("week");
+    let clock = Arc::new(AtomicU64::new(NOW));
+    let read = clock.clone();
+    home.0.clock = Box::new(move || read.load(Ordering::Relaxed) as f64);
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for _ in 0..2 {
+        assert_eq!(enqueue(&home, NOW as f64 - outbox::MAX_AGE + 1.0), 1);
+    }
+    let service = Service(|_: &http::Request| {
+        clock.fetch_add(2, Ordering::Relaxed);
+        accepted("")
+    });
+    assert_eq!(drain(&home, &secrets, &service), 1);
+    assert_eq!(
+        rows(&home),
+        [("sent".to_owned(), 1), ("dropped".to_owned(), 0)]
+    );
+}
+
 /// The code stands behind more messages than one reply holds: many short ones, long ones, ones too long to read alone.
 #[test]
 fn a_pairing_gets_through_a_full_mailbox() {

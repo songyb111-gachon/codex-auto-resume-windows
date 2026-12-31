@@ -141,6 +141,11 @@ fn at_of(row: &Row) -> f64 {
     py::as_f64(sql::get(row, "at")).unwrap_or(f64::NAN)
 }
 
+/// Whether `row` was raised so long before `now` that it is not sent any more.
+pub fn too_old(row: &Row, now: f64) -> bool {
+    now - at_of(row) >= MAX_AGE
+}
+
 fn tries_of(row: &Row) -> i64 {
     py::small(sql::get(row, "tries")).unwrap_or(0)
 }
@@ -165,7 +170,7 @@ pub fn due(state: &AdvancedState, now: f64) -> Result<Vec<Row>> {
         .into_iter()
         .filter(|row| {
             let (at, tries) = (at_of(row), tries_of(row));
-            tries < TRIES && now - at < MAX_AGE && now >= at + after(tries) && !is_taken(state, row)
+            tries < TRIES && !too_old(row, now) && now >= at + after(tries) && !is_taken(state, row)
         })
         .collect())
 }
@@ -199,7 +204,7 @@ pub fn waiting(state: &AdvancedState, now: f64) -> Result<bool> {
             &[waiting_word()],
         ),
     })?;
-    let old = |row: &Row| now - at_of(row) >= MAX_AGE;
+    let old = |row: &Row| too_old(row, now);
     let due = |row: &Row| now >= at_of(row) + after(tries_of(row).min(TRIES - 1));
     Ok(rows.iter().any(old) || rows.iter().any(due) && sent_lately(state, now)? < HOURLY)
 }

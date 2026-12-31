@@ -497,6 +497,12 @@ fn pass(
             drop_row(runtime, &row, &channel, now)?;
             continue;
         }
+        // the requests before it can have taken it past its last day
+        let at = moment();
+        if outbox::too_old(&row, at) {
+            drop_row(runtime, &row, &channel, at)?;
+            continue;
+        }
         if refusing.contains(&channel) {
             continue;
         }
