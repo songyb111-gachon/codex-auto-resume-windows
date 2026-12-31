@@ -37,7 +37,7 @@ standard	car-legacy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
 standard	car-machine	567	53	49	15	39	3	10	39	3	1	22	0	0	0
 standard	car-platform	106	3	139	0	2	3	0	7	0	0	2	0	0	0
 standard	car-policy	953	127	75	33	81	15	17	65	2	8	29	0	0	0
-standard	car-scheduler	62	20	7	0	35	0	0	2	0	0	1	18	0	0
+standard	car-scheduler	61	20	7	0	35	0	0	2	0	0	1	18	0	0
 standard	car-store	409	12	37	31	1	0	0	10	4	18	10	0	2	0
 standard	car-surface	813	117	62	48	123	5	6	77	20	55	38	0	0	0
 standard	car-tray	426	3	24	4	0	3	0	24	0	0	11	0	15	0

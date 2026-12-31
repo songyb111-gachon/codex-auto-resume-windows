@@ -486,7 +486,7 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
     })
 }
 
-use ownership::delete;
+use ownership::{Deleted, Target, delete};
 
 /// `SESSION_WITHDRAWALS.get(reason, reason)`, and a beta's `CHANNEL_WITHDRAWALS` (P23's `channel_not_taken` is stored
 /// as `not_delivered_on_open`).
@@ -497,7 +497,8 @@ fn stored_reason(reason: &str) -> String {
 /// `withdraw(row, queue_ids, reason)`: delete our queued item. A successful delete is not proof that it never ran:
 /// Codex can report the delete after the turn has already started. The settle that follows decides.
 pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &str) -> Py<()> {
-    let ids: Vec<_> = queue_ids.iter().map(text).collect();
+    let named = |id| text(id).map_or(Target::Unnamed, Target::Row);
+    let ids: Vec<_> = queue_ids.iter().map(named).collect();
     stops::withdraw_checked(host, row, &ids, reason, false, None).map_err(|fault| fault.class())
 }
 

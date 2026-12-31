@@ -1320,9 +1320,14 @@ DELETE_QUEUE(thread,<queue> odd
 false true
 
 #23
-@4 11
-UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0},Some(1790000000.0),None)
-LOG Some("thread") handed_over "queued_item_edited"
+@3 2
+@7 1
+"withdraw_unconfirmed", <"queue_id": "queue", "next_retry_at": 1790000900.0, "outcome_at":> "outcome_at":
+@11 4
+<queued_rows(thread,[marker])> clock
+<DELETE_QUEUE(thread,queue)> clock
+<get(KEY> UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0},Some(1790000000.0),None
+<queued_rows(thread,[marker])> LOG Some("thread") handed_over "queued_item_edited"
 
 #24
 @0 1

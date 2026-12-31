@@ -2015,23 +2015,23 @@ row.submitted_at: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty
 row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.gate_eval: #14 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.cancel_requested: = missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.gate_eval: #14 missing null false 0 -0.0 empty list map | #15 true 7 -2 1.5 later nan inf huge word surrogate listed
+row.cancel_requested: = missing null false 0 -0.0 empty list map | #16 true 7 -2 1.5 later nan inf huge word surrogate listed
 row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
 row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later inf huge empty word surrogate list listed map | #13 nan
-row.withdraw_failures: = missing null false 0 -0.0 empty list map | #16 true 7 -2 1.5 later nan inf huge word surrogate listed
-session.enabled: #17 missing null false 0 -0.0 empty list map | #18 true 7 -2 1.5 later nan inf huge word surrogate listed
-session.observe_only: #18 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
-item.id: #19 missing null | #20 false | #21 true | #22 0 | #23 -0.0 | #24 7 | #25 -2 | #26 1.5 | #27 later | #28 nan | #29 inf | #30 huge | #31 empty | #32 word | #33 surrogate | #34 list | #35 listed | #36 map
+row.withdraw_failures: = missing null false 0 -0.0 empty list map | #17 true 7 -2 1.5 later nan inf huge word surrogate listed
+session.enabled: #18 missing null false 0 -0.0 empty list map | #19 true 7 -2 1.5 later nan inf huge word surrogate listed
+session.observe_only: #19 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
+item.id: #20 missing null | #21 false | #22 true | #23 0 | #24 -0.0 | #25 7 | #26 -2 | #27 1.5 | #28 later | #29 nan | #30 inf | #31 huge | #32 empty | #33 word | #34 surrogate | #35 list | #36 listed | #37 map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #37 empty word
-item.read_only: = missing null false 0 -0.0 empty list map | #38 true 7 -2 1.5 later nan inf huge word surrogate listed
+item.words_hash: #38 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #39 empty word
+item.read_only: = missing null false 0 -0.0 empty list map | #40 true 7 -2 1.5 later nan inf huge word surrogate listed
 turn.turn_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 turn.kind: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 loaded: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 theirs: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-deleted: #39 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+deleted: #41 missing null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
 
 #1
 @3 1
@@ -2145,21 +2145,29 @@ ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "
 ) withdrawn_unconfirmed <"observe_only_unknown"> "observe_only"
 
 #15
+@14 1
+thread_enabled(thread)
+settings()
+@17 2
+ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown"> "observe_only", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only"
+) withdrawn_unconfirmed <"observe_only_unknown"> "observe_only"
+
+#16
 @10 2
 @17 2
 ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown"> "cancel", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "cancel"
 ) withdrawn_unconfirmed <"observe_only_unknown"> "cancel"
 
-#16
+#17
 @13 0
 clock
 
-#17
+#18
 @17 2
 ed", "withdraw_reason": <"observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown"> "paused_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "paused_unknown"
 ) withdrawn_unconfirmed <"observe_only_unknown"> "paused_unknown"
 
-#18
+#19
 @12 0
 later_turns(thread,4,Some("turn"),[marker])
 foreign_queued(thread,[marker])
@@ -2173,22 +2181,11 @@ detect()
 <UPDATE(KEY,{"state": "withdrawn_unconfirmed", "withdraw_reason": "observe_only_unknown", "withdrawn_at": 1790000000.0, "withdraw_deleted": true, "queue_id": "queue", "last_error": "observe_only_unknown", "next_retry_at": 1790000001.0},Some(1790000000.0),Some("withdraw") 4)> clock
 <LOG Some("thread") withdrawn_unconfirmed "observe_only_unknown"> UPDATE(KEY,{"recovery_client_id": "client"},Some(1790000000.0),None)
 
-#19
+#20
 @8 2
 @14 2
 @17 2
 queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
-
-#20
-@8 1
-UPDATE(KEY,{"queue_id": <"queue"> <it>
-@14 2
-@17 2
-queued_rows(thread,[marker])
-clock
-UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2199,7 +2196,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": false},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2210,7 +2207,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": true},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2221,7 +2218,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": 0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2232,7 +2229,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": -0.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2243,7 +2240,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": 7},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2254,7 +2251,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": -2},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2265,7 +2262,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": 1.5},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2276,7 +2273,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": 1790000500.0},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2287,7 +2284,7 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": "NaN"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
@@ -2298,11 +2295,22 @@ UPDATE(KEY,{"queue_id": <"queue"> <it>
 @17 2
 queued_rows(thread,[marker])
 clock
-UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+UPDATE(KEY,{"queue_id": "inf"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #31
+@8 1
+UPDATE(KEY,{"queue_id": <"queue"> <it>
+@14 2
+@17 2
+queued_rows(thread,[marker])
+clock
+UPDATE(KEY,{"queue_id": 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000},Some(1790000000.0),None)
+clock
+UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
+
+#32
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @15 1
@@ -2310,7 +2318,7 @@ DELETE_QUEUE(thread,<queue>
 @17 1
 ted": true, "queue_id": <"queue"> <it>
 
-#32
+#33
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @15 1
@@ -2318,7 +2326,7 @@ DELETE_QUEUE(thread,<queue> odd
 @17 1
 ted": true, "queue_id": <"queue"> <it>
 
-#33
+#34
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @14 2
@@ -2329,7 +2337,7 @@ UPDATE(KEY,{"queue_id": "\ud800"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
-#34
+#35
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @14 2
@@ -2340,7 +2348,7 @@ UPDATE(KEY,{"queue_id": []},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
-#35
+#36
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @14 2
@@ -2351,7 +2359,7 @@ UPDATE(KEY,{"queue_id": [1]},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
-#36
+#37
 @8 1
 UPDATE(KEY,{"queue_id": <"queue"> <it>
 @14 2
@@ -2362,13 +2370,18 @@ UPDATE(KEY,{"queue_id": {}},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
-#37
+#38
+@15 0
+thread_enabled(thread)
+settings()
+
+#39
 @8 1
 @10 9
 UPDATE(KEY,{"state": "handed_over", "last_error": "queued_item_edited", "outcome_at": 1790000000.0},Some(1790000000.0),None)
 LOG Some("thread") handed_over "queued_item_edited"
 
-#38
+#40
 @14 2
 @17 2
 queued_rows(thread,[marker])
@@ -2377,7 +2390,7 @@ UPDATE(KEY,{"queue_id": "queue"},Some(1790000000.0),None)
 clock
 UPDATE(KEY,{"withdraw_failures": 1, "next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
-#39
+#41
 @17 2
 queued_rows(thread,[marker])
 clock
