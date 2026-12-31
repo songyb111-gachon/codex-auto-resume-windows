@@ -121,6 +121,8 @@ struct Vault {
     /// Changes still taken before one is refused (0: the next one), and whether every later one is refused too.
     refuse: Mutex<Option<(usize, bool)>>,
     fail_read: AtomicBool,
+    /// The one entry that cannot be read, where only one cannot.
+    unread: Mutex<Option<&'static str>>,
     /// Changes still made before the process ends (a panic): None, it goes on.
     dies: Mutex<Option<usize>>,
     /// Run once, right after the entry of this name was written.
@@ -157,7 +159,10 @@ impl Vault {
 }
 impl Backend for Vault {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
-        if self.fail_read.load(Ordering::Relaxed) {
+        let unread = *self.unread.lock().unwrap();
+        if self.fail_read.load(Ordering::Relaxed)
+            || unread.is_some_and(|name| target.ends_with(name))
+        {
             return Err(CredError("unavailable"));
         }
         Ok(self.values.lock().unwrap().get(target).cloned())

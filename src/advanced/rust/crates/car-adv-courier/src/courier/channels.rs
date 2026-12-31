@@ -484,7 +484,9 @@ fn pass(
     };
     // counted once and from here on: the state keeps so many rows, and forgets sent ones before waiting ones
     let already = outbox::sent_lately(state, now)?;
-    let mut refusing: Vec<String> = Vec::new();
+    // the channels no more is sent on in this pass: refused too often, or not to be read now
+    let mut held: Vec<String> = Vec::new();
+    let mut unread = None;
     let mut sent = 0;
     for row in outbox::due(state, now)? {
         if !on() || !go_on() || already + sent >= outbox::HOURLY {
@@ -503,7 +505,7 @@ fn pass(
             drop_row(runtime, &row, &channel, at)?;
             continue;
         }
-        if refusing.contains(&channel) {
+        if held.contains(&channel) {
             continue;
         }
         let Some(tries) = outbox::try_now(state, &item)? else {
@@ -538,22 +540,27 @@ fn pass(
                 {
                     // tried again where another option was saved meanwhile; refused or not, it is sent no more now
                     let _ = (0..3).any(|_| switch_off(runtime, &channel).is_ok());
-                    refusing.push(channel);
+                    held.push(channel);
                 }
                 continue;
             }
-            Err(other) => {
-                if other == Failure::from(Cause::Secret) {
-                    outbox::untried(state, &item, sql::get(&row, "tries"))?;
-                }
-                return Err(other.into());
+            Err(other) if other == Failure::from(Cause::Secret) => {
+                // only this channel's own waits: its try is given back, and the pass says so at its end
+                outbox::untried(state, &item, sql::get(&row, "tries"))?;
+                held.push(channel);
+                unread.get_or_insert(other);
+                continue;
             }
+            Err(other) => return Err(other.into()),
         }
         outbox::took(state, &row, at);
         sent += 1;
         counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
     }
-    Ok(sent)
+    match unread {
+        Some(failure) => Err(failure.into()),
+        None => Ok(sent),
+    }
 }
 
 /// A channel that refused too often today turned off.

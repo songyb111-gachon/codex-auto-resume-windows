@@ -400,6 +400,59 @@ fn a_success_not_written_at_first_is_written_before_the_pass_ends() {
 }
 
 #[test]
+fn a_destination_that_cannot_be_read_holds_back_neither_the_others_nor_the_feed() {
+    let home = Arc::new(Home::new("unread"));
+    let vault = Arc::new(Vault::default());
+    let secrets = Secrets::new(home.registry(), vault.clone());
+    let generation = home.0.meta().unwrap().get("generation").unwrap().clone();
+    home.0
+        .set_option(
+            &PUSH.into(),
+            &"ntfy".into(),
+            &1_i64.into(),
+            &generation,
+            &"dashboard".into(),
+            &Value::Null,
+        )
+        .unwrap();
+    hooked(&home, &secrets);
+    *vault.unread.lock().unwrap() = Some("/ntfy_url");
+    let null = Value::Null;
+    let both = ["ntfy".into(), "webhook".into()];
+    let put = outbox::enqueue(
+        &home.0,
+        &both,
+        &"recovered".into(),
+        &null,
+        &null,
+        home.clock(),
+    );
+    assert_eq!(put.unwrap(), 2);
+    let asked: Arc<Mutex<Vec<String>>> = Arc::default();
+    let seen = asked.clone();
+    let world = World::new(
+        &home,
+        vault,
+        Service(move |r: &http::Request| {
+            seen.lock().unwrap().push(r.url.clone());
+            accepted("")
+        }),
+    );
+    let _ = world.courier(&["--feed"]);
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [
+            "https://first.example/a",
+            car_adv_courier::courier::feed::SUMMARY_URL
+        ]
+    );
+    assert_eq!(
+        rows(&home),
+        [("waiting".to_owned(), 0), ("sent".to_owned(), 1)]
+    );
+}
+
+#[test]
 fn a_notice_that_grew_too_old_during_the_pass_is_dropped() {
     let mut home = Home::new("week");
     let clock = Arc::new(AtomicU64::new(NOW));
