@@ -209,7 +209,7 @@ fn save(home: &Home, secrets: &Secrets<'_>, args: Value) -> bool {
         start: &|_| unreachable!(),
         run: &|_, _| unreachable!(),
     };
-    let Value::Object(result) = card::save(home, &args, secrets, &seams).unwrap() else {
+    let Value::Object(result) = &card::save(home, &args, secrets, &seams).unwrap() else {
         unreachable!()
     };
     result.get("done") == Some(&Value::Bool(true))

@@ -102,7 +102,7 @@ fn seams_that_break_are_reported() {
     ] {
         // ("failed", "Exception") - an answer, never an exception into the popup's worker.
         match quietly(|| perform(&action, &Breaking, None, None)) {
-            Ok((verdict, note)) if verdict == "failed" && note == "Exception" => {}
+            Ok((verdict, note)) if verdict == "failed" && note == Value::from("Exception") => {}
             Ok(other) => wrong.push(format!("perform({action:?}) answered {other:?}")),
             Err(()) => wrong.push(format!(
                 "perform({action:?}) let the seam's panic leave; the reference answers (\"failed\", <class>)"
