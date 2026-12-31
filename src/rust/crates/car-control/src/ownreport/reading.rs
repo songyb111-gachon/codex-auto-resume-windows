@@ -291,14 +291,14 @@ pub fn log_names(paths: &Paths) -> Vec<String> {
 /// the home, unreadable or far larger than the product writes is passed over. Each copy is read with `std::fs::read`
 /// (the advanced reader's own); [`log_lines_with`] takes the reader (the Dashboard's report hands it its Host's).
 pub fn log_lines(paths: &Paths, clock: &dyn LocalClock) -> Vec<(f64, String)> {
-    log_lines_with(paths, clock, &|path| std::fs::read(path))
+    log_lines_with(paths, clock, |path| std::fs::read(path))
 }
 
 /// `log_lines(paths)` with `read` the reader of one log file.
 pub fn log_lines_with(
     paths: &Paths,
     clock: &dyn LocalClock,
-    read: &dyn Fn(&Path) -> std::io::Result<Vec<u8>>,
+    mut read: impl FnMut(&Path) -> std::io::Result<Vec<u8>>,
 ) -> Vec<(f64, String)> {
     let mut texts = Vec::new();
     for name in log_names(paths) {
@@ -319,13 +319,13 @@ pub fn log_lines_with(
 
 /// The log's lines, or None where a copy that is there cannot be read now.
 pub fn whole_log(control: &Control, clock: &dyn LocalClock) -> Option<Vec<(f64, String)>> {
-    let failed = std::cell::Cell::new(false);
-    let lines = log_lines_with(&control.paths, clock, &|path| {
+    let mut failed = false;
+    let lines = log_lines_with(&control.paths, clock, |path| {
         let read = control.host.read_file(path);
-        failed.set(failed.get() || read.is_err());
+        failed |= read.is_err();
         read
     });
-    (!failed.get()).then_some(lines)
+    (!failed).then_some(lines)
 }
 
 /// `watcher_view(paths)`: the watcher's own report as every reader takes it, or None.
