@@ -15,6 +15,8 @@ use car_window::{
     prompts,
 };
 use std::collections::VecDeque;
+#[cfg(test)]
+mod receipt;
 
 pub fn result(reply: Answer) -> Map {
     if let Ok(Reply::Ok(mut m)) = reply
@@ -62,6 +64,8 @@ pub struct Bar {
     /// The message's or rule's buttons the slot was last shared among.
     kind: Option<Vec<Key>>,
     note: Option<(String, String)>,
+    /// The row the command under way is for. Its receipt is shown there or nowhere.
+    acted: Option<String>,
     reads: VecDeque<Key>,
     reading: Option<Key>,
     attempt: u64,
@@ -299,6 +303,7 @@ impl Bar {
             ("rule", "schedule.cancel") => ("advanced-reset-cancel", "rule"),
             _ => return,
         };
+        self.acted = Some(self.selection.clone());
         out.push(call(
             cmd,
             fields([
@@ -391,6 +396,7 @@ impl Bar {
                     self.queue("advanced-prompts")
                 }
             } else {
+                let acted = self.acted.take();
                 if done {
                     let note = s.c.w(match k {
                         "advanced-reset-go-on" => "done.go_on",
@@ -400,7 +406,7 @@ impl Bar {
                         }
                         _ => "done.reset_cancelled",
                     });
-                    self.note = Some((self.selection.clone(), note));
+                    self.note = acted.map(|row| (row, note));
                 }
                 self.queue("advanced-list");
                 self.queue(if k.starts_with("advanced-reset") {
@@ -663,6 +669,7 @@ fn a_cancel_that_took_nothing_back_does_not_say_cancelled() {
         let mut bar = Bar::new(true);
         bar.shared.borrow_mut().c.words = crate::tests::english();
         bar.selection = "prompt 1".into();
+        bar.acted = Some(bar.selection.clone());
         let said = fields([("done", true.into()), ("cancelled", how.into())]);
         let answer = Ok(Reply::Ok(fields([("result", said.into())])));
         bar.reply(
