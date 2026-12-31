@@ -3,12 +3,49 @@
 use std::cell::{Cell, RefCell};
 
 use super::*;
+use car_codex::errors::{Error, Result as Answer};
 
 const CREATED: i64 = 1000;
 
+/// A Windows whose package manager cannot answer: whether this PC has the Codex app is no part of these tests.
+struct Stand;
+
+impl System for Stand {
+    fn env(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn processes_named(&self, _: &[&str], _: &[&str]) -> Answer<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn resource_users(&self, _: &[String]) -> Answer<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn process_identity(&self, _: &Value) -> Answer<Value> {
+        Err(Error::Os)
+    }
+    fn signer(&self, _: &str) -> Result<String, Option<&'static str>> {
+        Err(None)
+    }
+    fn own_pid(&self) -> i64 {
+        1
+    }
+    /// Before any reading another test left in the process's cache, so that none of those is taken.
+    fn monotonic(&self) -> f64 {
+        -1.0
+    }
+    fn resolve(&self, text: &str) -> Option<String> {
+        Some(text.to_owned())
+    }
+    fn restart_manager_available(&self) -> bool {
+        true
+    }
+    fn package_roots(&self, _: &str) -> Answer<Vec<String>> {
+        Err(Error::Os)
+    }
+}
+
 /// The app on a clock of its own: `answer` is what asking it gives (None: it could not be asked), `asking` how long that takes, `goes` when it is gone.
 struct App {
-    system: car_codex::system::Platform,
     clock: Cell<f64>,
     answer: Option<bool>,
     asking: f64,
@@ -19,7 +56,6 @@ struct App {
 impl App {
     fn new(answer: Option<bool>, asking: f64, goes: Option<f64>) -> App {
         App {
-            system: car_codex::system::Platform::new(),
             clock: Cell::new(0.0),
             answer,
             asking,
@@ -35,7 +71,7 @@ impl App {
 
 impl Hands for App {
     fn system(&self) -> &dyn System {
-        &self.system
+        &Stand
     }
     fn inventory(&self) -> Result<Vec<Value>, Fault> {
         let row = r#"[{"pid":100,"parent":4,"created":1000,"family":"OpenAI.Codex_2p2nqsd0c76g0",

@@ -10,7 +10,7 @@ policy arming_words_tests
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
 codex autocheck::engine_run
-engine capabilities raised registry state::scoped state::sql
+engine capabilities raised registry state::scoped state::sql vocabulary
 engine capabilities::codexstart control::codexstart
 engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::sql surfaces vocabulary
 engine capabilities::opencodex control::opencodex
@@ -299,6 +299,7 @@ engine runtime arming codex::headless kept ledger measured policy raised registr
 engine runtime::agent_host codex::home control::resets
 engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
+engine runtime::ask::question arming
 engine runtime::ask::questions
 engine runtime::claim codex::home ledger state vocabulary
 engine runtime::fault raised state

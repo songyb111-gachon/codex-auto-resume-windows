@@ -164,8 +164,16 @@ mod tests {
         child.wait().unwrap();
         let rows = programs().unwrap();
         assert!(rows.iter().all(|row| row.pid != pid));
-        // The system's own programs are the ones an account may not look at.
-        assert!(rows.iter().any(|row| row.withheld && row.image.is_none()));
+        // The system's own programs are the ones an account may not look at. One that may look at all has none of them.
+        let refused = |row: &&Program| {
+            win::open_process(PROCESS_QUERY_LIMITED_INFORMATION.0, row.pid).is_none()
+                && io::Error::last_os_error().kind() == ErrorKind::PermissionDenied
+        };
+        assert!(
+            rows.iter()
+                .filter(refused)
+                .all(|row| row.withheld && row.image.is_none())
+        );
         assert!(
             rows.iter()
                 .all(|row| !row.withheld || row.created.is_none())

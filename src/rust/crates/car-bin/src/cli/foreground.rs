@@ -28,7 +28,9 @@ fn foreground_does_not_prevent_rotation() {
     };
     let app = prepare(&machine, &global).unwrap();
     let file = app.paths.path(Which::LogFile);
-    assert!(file.starts_with(&root) && file.is_file());
+    // A temporary folder may be named in the short form, and the log's path is the long one.
+    let long = |path: &std::path::Path| std::fs::canonicalize(path).unwrap();
+    assert!(file.is_file() && long(file).starts_with(long(&root)));
     let rotated = std::fs::rename(file, file.with_extension("log.1"));
     drop(app);
     std::fs::remove_dir_all(root).unwrap();

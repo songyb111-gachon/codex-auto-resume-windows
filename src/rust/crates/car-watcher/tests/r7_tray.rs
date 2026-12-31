@@ -39,7 +39,11 @@ fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     map.get(key).unwrap_or_else(|| panic!("missing {key}"))
 }
 fn snapshot(events: &car_watcher::events::Events) -> Value {
-    let event = events.next(Duration::ZERO).expect("snapshot");
+    let mut event = events.next(Duration::ZERO).expect("snapshot");
+    // The host is asked for its surfaces once, before the first snapshot.
+    if field(&event, "kind") == &Value::from("surfaces") {
+        event = events.next(Duration::ZERO).expect("snapshot");
+    }
     assert_eq!(field(&event, "kind"), &Value::from("snapshot"));
     assert_eq!(field(field(&event, "popup"), "read"), &Value::Bool(true));
     assert_eq!(events.next(Duration::ZERO), None);
