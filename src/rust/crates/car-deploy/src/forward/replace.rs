@@ -236,9 +236,27 @@ impl Run<'_> {
 
     pub(super) fn confirm_files(&self) -> Result<()> {
         for (name, proof) in &self.originals.installed {
-            self.home.check_entry(Path::new(name), proof)?;
+            match self.home.check_entry(Path::new(name), proof) {
+                // The setup of the new version writes the icon of its own program folder over the one from the archive.
+                Err(_) if *name == RootFile::Icon.name() && self.own_icon()? => {}
+                answer => answer?,
+            }
         }
         Ok(())
+    }
+
+    fn own_icon(&self) -> Result<bool> {
+        let icon = RootFile::Icon;
+        let read = |folder: &Folder, name: &str| folder.read(name, icon.limit());
+        let Some((here, _)) = read(self.home, icon.name())? else {
+            return Ok(false);
+        };
+        for name in [icon.name(), r"app\assets\codex-auto-resume.ico"] {
+            if read(self.archive, name)?.is_some_and(|(there, _)| there == here) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub(super) fn confirm_root(&self, file: RootFile) -> Result<Option<Evidence>> {

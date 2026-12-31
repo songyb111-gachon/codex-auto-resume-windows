@@ -213,3 +213,20 @@ fn a_cut_while_a_journal_is_written_for_its_new_place_blocks_nothing() {
         assert_eq!(leftovers(&s), [""; 0], "{event}");
     }
 }
+
+#[test]
+fn the_icon_that_the_new_version_writes_itself_is_no_foreign_change() {
+    for content in ["icon", "another"] {
+        let s = seed(false);
+        s.put(r"payload\codex-auto-resume.ico", "icon");
+        s.put(r"payload\app\assets\codex-auto-resume.ico", content);
+        s.put(r"home\codex-auto-resume.ico", "older");
+        let mut case = scenario(false);
+        case.problem = "icon";
+        let answer = case.run_install(&s, ARGS, false);
+        assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+        let icon = fs::read_to_string(s.path(r"home\codex-auto-resume.ico")).unwrap();
+        assert_eq!(icon, content);
+        assert_eq!(leftovers(&s), [""; 0]);
+    }
+}

@@ -123,6 +123,12 @@ impl Worker for Case {
         }) = self.calls.last().copied()
         {
             self.register(skip_startup, stopped);
+            if self.problem == "icon" {
+                // The real one copies the icon of its own program folder, with whatever times that file has.
+                let bytes =
+                    fs::read(self.root.join(r"home\app\assets\codex-auto-resume.ico")).unwrap();
+                fs::write(self.root.join(r"home\codex-auto-resume.ico"), bytes).unwrap();
+            }
         }
         for action in ["state", "registration", "watcher"] {
             crate::points::at(action, "setup")?;
