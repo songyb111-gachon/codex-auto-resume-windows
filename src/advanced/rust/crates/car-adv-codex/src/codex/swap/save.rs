@@ -88,7 +88,7 @@ pub fn save_current(
             carry(store)?;
             let saved = store.save(&data, &email, &plan)?;
             let seen = Value::from(clock(store).trunc() as i64);
-            store.update(&text(&saved), &pairs(vec![("seen_at", seen)]))?;
+            in_use(store, Some(&text(&saved)), &seen)?;
             return Ok(Some(saved));
         }
         Ok(None)

@@ -147,13 +147,14 @@ fn recover_held(
             let lowered = Str::from_code_points(car_policy::classify::text::lower(email))
                 .map_or(Value::Null, Value::Str);
             if pyval::eq(now, &lowered) {
+                let stamp = Value::from(clock(store).trunc() as i64);
                 if target.is_some() {
-                    let stamp = Value::from(clock(store).trunc() as i64);
                     store.update(
                         &to,
-                        &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp)]),
+                        &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp.clone())]),
                     )?;
                 }
+                let _ = in_use(store, target.is_some().then_some(&to), &stamp);
                 store.mark_switched(email.as_str().unwrap_or_default())?;
                 return Ok(SWITCHED);
             }

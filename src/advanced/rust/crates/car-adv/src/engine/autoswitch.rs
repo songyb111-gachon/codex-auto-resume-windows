@@ -23,15 +23,16 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 
+mod pick;
 mod times;
+use pick::{Pick, choose};
 use times::{set_number, still_wanted};
 
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
 use crate::codex::swap::{self, World};
-use crate::control::autoswitch::choice::{best, seen};
-use crate::profiles::{self, Profiles};
+use crate::profiles::Profiles;
 use crate::state::scoped::Scoped;
 use crate::vocabulary::OptionKey;
 
@@ -191,7 +192,10 @@ impl AutoSwitch {
     /// the saved account to switch to, or None; `others` kept as the look keeps it.
     #[cfg(feature = "proxy-test")]
     pub fn choose_now(&self, now: f64) -> Result<Option<Value>, Fault> {
-        choose(&mut lock(&self.inner), now)
+        Ok(match choose(&mut lock(&self.inner), now)? {
+            Pick::Account(id) => Some(id),
+            Pick::Moved | Pick::NoRoom => None,
+        })
     }
 
     /// `_not_finished(target)` (the advanced proxy's test seam, seat proxy5c2: the reference's private method a test
@@ -536,12 +540,23 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     }
     #[cfg(feature = "proxy-test")]
     let target = match replaced("choose", &[Value::Float(now)]) {
-        Some(found) => Some(found?).filter(|found| !matches!(found, Value::Null)),
+        Some(found) => match found? {
+            Value::Null => Pick::NoRoom,
+            found => Pick::Account(found),
+        },
         None => choose(inner, now)?,
     };
     #[cfg(not(feature = "proxy-test"))]
     let target = choose(inner, now)?;
-    let Some(target) = target else {
+    if matches!(target, Pick::Moved) {
+        // Another switch was made meanwhile, or the accounts are held: nothing was tried.
+        inner.episode = None;
+        return scoped
+            .state
+            .note_switch_tried(set, false)
+            .map_err(state_fault);
+    }
+    let Pick::Account(target) = target else {
         if inner.others == 0 {
             return Ok(()); // nothing saved but the account in use: nothing to be at a limit
         }
@@ -659,66 +674,6 @@ fn put_in(
         Some(now),
     )?;
     Ok((outcome, closed))
-}
-
-/// `choose(store, now)`: the saved account to switch to - the most room, ties to the least recently used - or None;
-/// how many saved accounts other than the one in use there are is kept in `others`.
-fn choose(inner: &mut Inner, now: f64) -> Result<Option<Value>, Fault> {
-    inner.others = 0;
-    let Some(current) = account::identity(&(inner.seams.read_real)())? else {
-        return Ok(None); // who is signed in cannot be told: nothing is read or switched
-    };
-    let mut candidates: Vec<(Value, Value, Value)> = Vec::new();
-    for profile_id in inner.seams.store.ids() {
-        let id = text(&profile_id);
-        let profile = match inner.seams.store.get(&id) {
-            Ok(profile) => profile,
-            Err(error) => {
-                let fault = Fault::from(error);
-                if fault.is_profile() {
-                    continue;
-                }
-                return Err(fault);
-            }
-        };
-        let email = match profile.get("email") {
-            Some(found) if pyval::truthy(found) => match found {
-                Value::Str(email) => {
-                    Str::from_code_points(car_policy::classify::text::lower(email))
-                        .map_or(Value::Null, Value::Str)
-                }
-                _ => {
-                    return Err(Fault::new(
-                        "AttributeError",
-                        "object has no attribute 'lower'",
-                    ));
-                }
-            },
-            _ => text(""),
-        };
-        if pyval::eq(&email, &current) {
-            seen(&inner.seams.store, &id, now);
-            continue;
-        }
-        inner.others += 1;
-        if inner.seams.store.state(&profile, Some(now)) != profiles::READY {
-            continue;
-        }
-        let world = inner.seams.world.world();
-        let found = swap::read_profile(
-            &world,
-            &inner.seams.store,
-            &id,
-            inner.seams.session_for.as_ref(),
-            Some(now),
-        )?;
-        candidates.push((
-            id,
-            Value::Object(found),
-            profile.get("used_at").cloned().unwrap_or(Value::Null),
-        ));
-    }
-    best(&candidates)
 }
 
 /// `settle()`: the unfinished switch settled, nothing else.

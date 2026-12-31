@@ -32,12 +32,14 @@ use crate::profiles::{self, Profiles, bytes_value, value_bytes};
 use crate::state::seam::Tokens;
 
 mod copy;
+mod current;
 mod recover;
 mod save;
 #[cfg(test)]
 mod tests;
 
 pub use copy::Copy;
+pub use current::*;
 pub use recover::*;
 pub use save::*;
 
@@ -881,6 +883,7 @@ fn switch_held(
                 target_id,
                 &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp.clone())]),
             )?;
+            let _ = in_use(store, Some(target_id), &stamp);
             let email = pyval::text(&field(&target, "email"))
                 .unwrap_or_default()
                 .to_owned();
