@@ -260,9 +260,8 @@ pub trait Plug: Send + Sync {
         Ok(())
     }
 
-    /// Not a point: the recoveries this plug keeps in a place of its own, each as a row of core's as far as the power
-    /// settings read one. Keeping this PC awake and the power action count them with core's. NULL keeps none.
-    fn recoveries(&self) -> Result<Vec<Value>, HookFailed> {
+    /// Not a point: the recoveries this plug keeps in a place of its own. Keeping this PC awake and the power action count them with core's. NULL keeps none.
+    fn recoveries(&self) -> Result<Vec<KeptRecovery>, HookFailed> {
         Ok(Vec::new())
     }
 

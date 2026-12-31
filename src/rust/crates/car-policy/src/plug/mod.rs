@@ -27,8 +27,10 @@ pub mod beta;
 pub mod edition;
 mod fault;
 pub mod hands;
+mod kept;
 mod ledger;
 mod provider;
+pub use kept::KeptRecovery;
 pub use provider::Plug;
 pub mod questions;
 mod typed;
@@ -578,7 +580,7 @@ impl Guarded {
     }
 
     /// The recoveries the plug keeps in a place of its own, or None where it could not say.
-    pub fn recoveries(&self) -> Option<Vec<Value>> {
+    pub fn recoveries(&self) -> Option<Vec<KeptRecovery>> {
         if self.is_null() {
             return Some(Vec::new());
         }

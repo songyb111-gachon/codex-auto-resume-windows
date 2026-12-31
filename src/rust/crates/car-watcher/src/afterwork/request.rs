@@ -66,20 +66,19 @@ impl PowerControl for car_control::Control {
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>> {
         Ok(self.plug().power(facts))
     }
-    fn plug_recoveries(&self) -> Option<Vec<Value>> {
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
         self.plug().recoveries()
     }
 }
 
 /// Core's records, and after them the recoveries the plug keeps itself. Where it cannot say, the PC stays on.
 pub(super) fn recoveries(store: &Store, control: &dyn PowerControl) -> Res<Vec<Value>> {
-    let mut rows: Vec<Value> = store
-        .all_records()?
-        .into_iter()
+    let kept = control.plug_recoveries().ok_or_else(|| py("HookFailed"))?;
+    let rows = store.all_records()?.into_iter();
+    Ok(rows
+        .chain(kept.iter().map(|each| each.row()))
         .map(Value::Object)
-        .collect();
-    rows.extend(control.plug_recoveries().ok_or_else(|| py("HookFailed"))?);
-    Ok(rows)
+        .collect())
 }
 
 /// The last notice may take seconds. Recheck both Codex and recoveries after it.

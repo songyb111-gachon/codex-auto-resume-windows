@@ -1,7 +1,7 @@
 //! `Runtime.tick` (P8), `Runtime.resident` (P22), `_auto_check` and `_Errands` (`runtime.py`).
 
-use std::cell::Cell;
 use std::sync::Weak;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use car_adv_policy::cloud::ID as CLOUD;
 use car_machine::json::Value;
@@ -36,14 +36,14 @@ impl Errands {
 
 impl Errand for Errands {
     fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
-        let asked = Cell::new(0);
+        let asked = AtomicUsize::new(0);
         let guards: &mut Guards<'_> = &mut |body| {
-            asked.set(asked.get() + 1);
+            asked.fetch_add(1, Relaxed);
             guards(body)
         };
         for (capability, errand) in &self.errands {
             // A claim whose message core has no guard left for would be used up: until the next tick it is held back.
-            let short = capability == CLOUD && asked.get() + CLOUD_GUARDS > ERRAND_GUARDS;
+            let short = capability == CLOUD && asked.load(Relaxed) + CLOUD_GUARDS > ERRAND_GUARDS;
             let refused: &mut Guards<'_> = &mut |body| Ok(body(false));
             let guards = if short { refused } else { &mut *guards };
             // Run outside the runtime's lock: an errand waits on Codex, and the runtime's other callers need not wait.

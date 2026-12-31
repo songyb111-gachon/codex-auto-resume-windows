@@ -3,8 +3,9 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Guarded, HookFailed, Plug};
+use car_policy::plug::{Guarded, HookFailed, KeptRecovery, Plug};
 use car_policy::settings::managed::Managed;
 use car_store::Store;
 use car_watcher::afterwork::{Activity, AfterWork, Look, PowerControl, Powerdown};
@@ -17,21 +18,24 @@ fn json(text: &str) -> Value {
     car_machine::json::from_str(text).unwrap()
 }
 
-fn row(state: &str, ended: &str) -> Value {
-    json(&format!(
-        r#"{{"interruption_id":"one","category":"usage_limit","state":"{state}","detected_at":{NOW},"submitted_at":null,
-            "outcome_at":{ended},"reset_at":{NOW},"next_retry_at":null,"not_before":null,"hold":null,"queue_id":null,
-            "last_error":null,"cancel_requested":0}}"#
-    ))
+fn kept(state: RecordState, ended_at: Option<i64>) -> KeptRecovery {
+    KeptRecovery {
+        id: "one".into(),
+        state,
+        detected_at: NOW as i64,
+        reset_at: NOW as i64,
+        submitted_at: None,
+        ended_at,
+        work_at: None,
+    }
 }
 
 /// The state of the one recovery the edition keeps: None says nothing, "" keeps none.
-fn rows(state: Option<&str>) -> Option<Vec<Value>> {
-    Some(match state? {
-        "" => Vec::new(),
-        "recovered" => vec![row("recovered", &(NOW + 60.0).to_string())],
-        state => vec![row(state, "null")],
-    })
+fn rows(state: Option<&str>) -> Option<Vec<KeptRecovery>> {
+    let state = state?;
+    let ended = (state == "recovered").then_some(NOW as i64 + 60);
+    let found = RecordState::parse(state).map(|state| kept(state, ended));
+    Some(found.into_iter().collect())
 }
 
 struct Scratch(std::path::PathBuf);
@@ -83,7 +87,7 @@ impl PowerControl for Control {
     fn plug_power(&self, _: &Value) -> Res<Option<Value>> {
         Ok(None)
     }
-    fn plug_recoveries(&self) -> Option<Vec<Value>> {
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
         rows(*self.0.borrow())
     }
 }
@@ -179,7 +183,7 @@ fn a_pc_is_turned_off_only_after_the_recoveries_an_edition_keeps() {
 struct Keeps(Mutex<Option<&'static str>>);
 
 impl Plug for Keeps {
-    fn recoveries(&self) -> Result<Vec<Value>, HookFailed> {
+    fn recoveries(&self) -> Result<Vec<KeptRecovery>, HookFailed> {
         rows(*self.0.lock().unwrap()).ok_or(HookFailed)
     }
 }

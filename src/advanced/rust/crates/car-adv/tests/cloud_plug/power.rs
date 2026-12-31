@@ -73,6 +73,7 @@ fn asked(watcher: &Watcher) -> (i64, String) {
         .shared
         .enter(|runtime| runtime.recoveries())
         .unwrap();
+    let rows: Vec<Value> = rows.iter().map(|each| each.row().into()).collect();
     let count = waiting(&Value::Array(rows.clone())).unwrap();
     let armed = format!(
         r#"{{"armed":{{"nonce":"aaaaaaaaaaaaaaaa","action":"sleep","after":"all_recovered","repeat":"once",

@@ -432,16 +432,18 @@ impl AdvancedState {
             let mut rows = stmt.query([scope])?;
             let mut result = Vec::new();
             while let Some(row) = rows.next()? {
-                let scope = row.get(8)?;
+                let (id, thread, failed_at, blocked_at, reset_at, stage, claimed_at, ended_at, scope): (
+                    _, _, _, _, _, String, _, _, _,
+                ) = row.try_into()?;
                 let row = Recovery {
-                    id: row.get(0)?,
-                    thread: row.get(1)?,
-                    failed_at: row.get(2)?,
-                    blocked_at: row.get(3)?,
-                    reset_at: row.get(4)?,
-                    state: Stage::parse(&row.get::<_, String>(5)?)?,
-                    claimed_at: row.get(6)?,
-                    ended_at: row.get(7)?,
+                    id,
+                    thread,
+                    failed_at,
+                    blocked_at,
+                    reset_at,
+                    state: Stage::parse(&stage)?,
+                    claimed_at,
+                    ended_at,
                 };
                 result.push((scope, row));
             }

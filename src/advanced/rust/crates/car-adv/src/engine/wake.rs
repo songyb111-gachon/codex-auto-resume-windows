@@ -226,7 +226,8 @@ impl WakeForReset {
         let rows = rows.unwrap_or_default();
         Ok(rows
             .iter()
-            .filter_map(|row| positive(field(row, super::cloud::WORK_AT)))
+            .filter_map(|each| each.work_at)
+            .map(|at| at as f64)
             .collect())
     }
 

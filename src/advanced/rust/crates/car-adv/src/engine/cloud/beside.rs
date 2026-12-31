@@ -1,30 +1,28 @@
-//! The rows of these steps for whatever keeps this PC awake, wakes it or turns it off: in the shape of core's records.
+//! The rows of these steps for whatever keeps this PC awake, wakes it or turns it off: in core's words.
 use super::*;
-
-/// When the steps of a waiting row can begin: a time to come wakes this PC, and for a while after it the PC stays awake.
-pub const WORK_AT: &str = "work_at";
+use car_machine::domain::states::RecordState;
 
 /// Core's word for `stage`. A row of an account that is not signed in cannot go: nothing waits for it, and it did not go on.
-fn state(stage: Stage, here: bool) -> &'static str {
+fn state(stage: Stage, here: bool) -> RecordState {
     match stage {
-        Stage::LimitSeen | Stage::ResetKnown if here => "waiting_reset",
-        Stage::Claimed => "submitting",
+        Stage::LimitSeen | Stage::ResetKnown if here => RecordState::WaitingReset,
+        Stage::Claimed => RecordState::Submitting,
         // The turn runs in the Cloud, whatever this PC does.
-        Stage::Sent | Stage::Answering | Stage::Finished => "recovered",
-        Stage::Cancelled => "cancelled",
+        Stage::Sent | Stage::Answering | Stage::Finished => RecordState::Recovered,
+        Stage::Cancelled => RecordState::Cancelled,
         // Nothing here ever finds out more, so nobody waits for it.
-        Stage::EndUnseen | Stage::SubmissionUnknown => "outcome_unverified",
+        Stage::EndUnseen | Stage::SubmissionUnknown => RecordState::OutcomeUnverified,
         Stage::LimitSeen
         | Stage::ResetKnown
         | Stage::NotSent
         | Stage::Elsewhere
         | Stage::LimitAgain
-        | Stage::Failed => "failed",
+        | Stage::Failed => RecordState::Failed,
     }
 }
 
 impl Inner {
-    pub(super) fn beside(&self) -> Result<Vec<Value>> {
+    pub(super) fn beside(&self) -> Result<Vec<KeptRecovery>> {
         let Some((state, now)) = self.state() else {
             return Ok(Vec::new());
         };
@@ -51,31 +49,17 @@ impl Inner {
             .into_iter()
             .map(|(scope, row)| {
                 let here = owner.is_some_and(|owner| owner.scope() == scope);
-                let word = self::state(row.state, here);
-                let waits = word == "waiting_reset";
-                let time = |at: Option<i64>| at.map_or(NULL.clone(), Value::from);
+                let state = self::state(row.state, here);
                 let seen = row.failed_at.max(row.blocked_at);
-                let row = [
-                    ("interruption_id", Value::from(row.id.as_str())),
-                    ("category", "usage_limit".into()),
-                    ("state", word.into()),
-                    ("detected_at", seen.into()),
-                    ("submitted_at", time(row.claimed_at)),
-                    ("outcome_at", time(row.ended_at.or(row.claimed_at))),
-                    ("reset_at", opened.unwrap_or(seen).into()),
-                    ("next_retry_at", NULL.clone()),
-                    ("not_before", NULL.clone()),
-                    ("hold", NULL.clone()),
-                    ("queue_id", NULL.clone()),
-                    ("last_error", NULL.clone()),
-                    ("cancel_requested", 0.into()),
-                    (WORK_AT, time(work_at.filter(|_| waits))),
-                ];
-                Value::Object(
-                    row.map(|(key, value)| (key.into(), value))
-                        .into_iter()
-                        .collect(),
-                )
+                KeptRecovery {
+                    id: row.id,
+                    state,
+                    detected_at: seen,
+                    reset_at: opened.unwrap_or(seen),
+                    submitted_at: row.claimed_at,
+                    ended_at: row.ended_at.or(row.claimed_at),
+                    work_at: work_at.filter(|_| state == RecordState::WaitingReset),
+                }
             })
             .collect())
     }

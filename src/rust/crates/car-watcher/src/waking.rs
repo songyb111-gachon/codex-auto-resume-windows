@@ -305,13 +305,16 @@ impl Waking {
             return Ok(self.let_go(log));
         }
         let waiting: Vec<String> = WAITING.iter().map(|each| (*each).to_owned()).collect();
-        let mut rows: Vec<Value> = store
-            .records_in(&waiting, None)?
-            .into_iter()
-            .map(Value::Object)
-            .collect();
-        rows.extend(self.plug.recoveries().unwrap_or_default());
-        let count = power::waiting(&Value::Array(rows)).map_err(class)?;
+        let kept = self.plug.recoveries().unwrap_or_default();
+        let rows = Value::Array(
+            store
+                .records_in(&waiting, None)?
+                .into_iter()
+                .chain(kept.iter().map(|each| each.row()))
+                .map(Value::Object)
+                .collect(),
+        );
+        let count = power::waiting(&rows).map_err(class)?;
         let now = (self.clock)();
         if count == 0 {
             self.stretch = None;

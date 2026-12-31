@@ -92,11 +92,12 @@ impl Stay {
                 SimpleReasonString: windows::core::PWSTR(why.as_mut_ptr()),
             },
         };
-        // SAFETY: the context and its text outlive the call, which copies them; the handle is ours to close.
-        let request = crate::win::Handle::new(unsafe { PowerCreateRequest(&context) }.ok()?)?;
-        // SAFETY: the request made above, still open.
-        unsafe { PowerSetRequest(request.raw(), PowerRequestSystemRequired) }.ok()?;
-        Some(Stay { _request: request })
+        // SAFETY: the context and its text outlive the call, which copies them; the handle is ours to close, and still open.
+        unsafe {
+            let request = crate::win::Handle::new(PowerCreateRequest(&context).ok()?)?;
+            PowerSetRequest(request.raw(), PowerRequestSystemRequired).ok()?;
+            Some(Stay { _request: request })
+        }
     }
 }
 

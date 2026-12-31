@@ -29,7 +29,9 @@ use std::sync::Weak;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, Channel, Errand, HookFailed, Point, Route, StartRoute, View};
+use car_policy::plug::{
+    Alternative, Channel, Errand, HookFailed, KeptRecovery, Point, Route, StartRoute, View,
+};
 
 use crate::registry::CapabilityDef;
 use crate::state::scoped::Scoped;
@@ -318,8 +320,8 @@ pub trait Code: std::any::Any + Send {
     fn holds(&mut self, _record: &Value) -> Option<Result<Value, Raised>> {
         None
     }
-    /// Its own recoveries, each as a row of core's as far as the power settings and the waking read one.
-    fn recoveries(&mut self) -> Option<Result<Vec<Value>, Raised>> {
+    /// The recoveries it keeps itself.
+    fn recoveries(&mut self) -> Option<crate::state::Result<Vec<KeptRecovery>>> {
         None
     }
     /// `watched_due(view)`: the keys of its rows that would be handed core now, for a watched capability.

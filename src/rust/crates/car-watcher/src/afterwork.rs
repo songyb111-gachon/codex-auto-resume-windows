@@ -11,6 +11,7 @@ use car_config::logbook::{Clock, render};
 use car_machine::json::{Map, Value};
 use car_machine::pytext::py_str;
 use car_machine::pyval;
+use car_policy::plug::KeptRecovery;
 use car_policy::settings::managed::Managed;
 use car_policy::settings::poweraction as decision;
 use car_store::Store;
@@ -42,7 +43,7 @@ pub trait PowerControl {
     /// `control.plug.power(facts)`: P21's checked answer, or None.
     fn plug_power(&self, facts: &Value) -> Res<Option<Value>>;
     /// `control.plug.recoveries()`: the recoveries the plug keeps itself, or None where it cannot say.
-    fn plug_recoveries(&self) -> Option<Vec<Value>> {
+    fn plug_recoveries(&self) -> Option<Vec<KeptRecovery>> {
         Some(Vec::new())
     }
 }

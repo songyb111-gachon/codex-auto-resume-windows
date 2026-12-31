@@ -15,15 +15,15 @@ use car_adv_policy::cloud_course::{Course, Found, Next, World};
 use car_adv_policy::cloud_time::{Due, Owner, Usage};
 use car_codex::transport::Raised as Refused;
 use car_config::Paths;
-use car_machine::json::{NULL, Value};
+use car_machine::json::NULL;
 use car_machine::vocab_gen::domain_states::TERMINAL;
-use car_policy::plug::{Errand, Guards, View};
+use car_policy::plug::{Errand, Guards, KeptRecovery, View};
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
 use super::hookclaims::CORE_FILE;
 use super::markerfree;
-use super::supervise::{lock, raised, word};
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke, Told};
+use super::supervise::{lock, word};
+use crate::capabilities::{Binding, Code, Ran, Said, Spoke, Told};
 use crate::codex::cloud_exec::{Answer, Seen};
 use crate::codex::cloud_usage::{Hold, observe, scopes};
 use crate::runtime::{Shared, scoped_for};
@@ -33,7 +33,6 @@ use crate::state::{AdvancedState, Result};
 mod beside;
 mod closing;
 mod hands;
-pub use beside::WORK_AT;
 pub use closing::{keep_closing, uses_a_credit};
 pub use hands::{Codex, Hands, Listed, Message};
 
@@ -609,8 +608,8 @@ impl Code for CloudContinue {
         Some(Ok(()))
     }
 
-    fn recoveries(&mut self) -> Option<std::result::Result<Vec<Value>, Raised>> {
-        Some(self.0.beside().map_err(|error| raised(&error)))
+    fn recoveries(&mut self) -> Option<Result<Vec<KeptRecovery>>> {
+        Some(self.0.beside())
     }
 
     fn tick(&mut self, _view: &dyn View) -> Spoke {

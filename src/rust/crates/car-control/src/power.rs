@@ -200,16 +200,6 @@ impl Control {
         outcome
     }
 
-    /// The open recoveries of those the plug keeps itself. Where it cannot say, each still holds the action while it is open.
-    fn plug_waiting(&self) -> impl Iterator<Item = Map> + use<> {
-        let kept = self.plug().recoveries().unwrap_or_default();
-        let open = |row: &Value| poweraction::is_open(row) == Ok(true);
-        kept.into_iter().filter(open).filter_map(|row| match &row {
-            Value::Object(row) => Some(row.clone()),
-            _ => None,
-        })
-    }
-
     /// `arm_power_action(choice, actor="dashboard", tasks=False)`: armed as a person chose in the Dashboard - the
     /// only place it is armed - and the view returned.
     pub fn arm_power_action(&self, choice: &Value, actor: &str, tasks: bool) -> Res<Value> {
@@ -235,13 +225,19 @@ impl Control {
         }
         // Include anything registered during the snapshot or the availability check.
         let now = self.host.now();
+        // Where the plug cannot say what it keeps, each still holds the action while it is open.
+        let kept = self.plug().recoveries().unwrap_or_default();
         let carried: Vec<Value> = match self.open(false)? {
             State::Legacy(_) => return refuse(UPGRADE_PENDING, "upgrade_pending"),
             State::Current(store) => store
                 .pending()
                 .map_err(from_store)?
                 .into_iter()
-                .chain(self.plug_waiting())
+                .chain(
+                    kept.iter()
+                        .filter(|each| each.is_open())
+                        .map(|each| each.row()),
+                )
                 .filter(|row| {
                     text_of(row, "category") == Some("usage_limit")
                         && ids::is_digest(get(row, "interruption_id"))

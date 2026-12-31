@@ -5,13 +5,14 @@ use std::collections::BTreeSet;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Point, RecordCandidates, RecordQuery, View};
+use car_policy::plug::{KeptRecovery, Point, RecordCandidates, RecordQuery, View};
 
 use super::ask::{hook, null_answer};
 use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
 use crate::capabilities::Said;
 use crate::engine::chat::CAPABILITY as CHAT;
 use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
+use crate::engine::supervise::raised;
 use crate::kept::Kept;
 use crate::state::resets::{MESSAGE, UNLAUNCHED_AFTER};
 use crate::vocabulary::{ArmingState, JournalCode};
@@ -284,19 +285,23 @@ impl Runtime {
     }
 
     /// The recoveries this edition keeps in a place of its own, while what sends them is on.
-    pub fn recoveries(&self) -> HookResult<Vec<Value>> {
+    pub fn recoveries(&self) -> HookResult<Vec<KeptRecovery>> {
         let on = || {
             self.try_states(false, &[])
                 .map(|states| states.state_of(CLOUD))
         };
-        let Some(definition) = self.registry.get(CLOUD) else {
+        let mut ticking = self.registry.at(Point::Tick).into_iter();
+        let Some(definition) = ticking.find(|each| each.id == CLOUD) else {
             return Ok(Vec::new());
         };
         if on()? != ArmingState::Armed {
             return Ok(Vec::new());
         }
         Ok(self
-            .call_own(definition, |code| code.recoveries())?
+            .call_own(definition, |code| {
+                let kept = code.recoveries()?;
+                Some(kept.map_err(|error| raised(&error)))
+            })?
             .transpose()?
             .unwrap_or_default())
     }

@@ -3,30 +3,38 @@ mod twin_common;
 
 use std::sync::atomic::Ordering::Relaxed;
 
+use car_machine::domain::states::RecordState;
 use car_machine::json::{Value, from_str};
-use car_policy::plug::{Guarded, HookFailed, Plug};
+use car_policy::plug::{Guarded, HookFailed, KeptRecovery, Plug};
 use car_policy::settings::poweraction::is_member;
 use twin_common::made_with;
 
-struct Keeps(Vec<Value>);
+struct Keeps(Vec<KeptRecovery>);
 
 impl Plug for Keeps {
-    fn recoveries(&self) -> Result<Vec<Value>, HookFailed> {
+    fn recoveries(&self) -> Result<Vec<KeptRecovery>, HookFailed> {
         Ok(self.0.clone())
     }
 }
 
-fn row(id: char, state: &str) -> Value {
-    let id = id.to_string().repeat(64);
-    let text = format!(
-        r#"{{"interruption_id":"{id}","category":"usage_limit","state":"{state}","detected_at":1789990000}}"#
-    );
-    from_str(&text).unwrap()
+fn kept(id: char, state: RecordState) -> KeptRecovery {
+    KeptRecovery {
+        id: id.to_string().repeat(64),
+        state,
+        detected_at: 1_789_990_000,
+        reset_at: 1_789_990_000,
+        submitted_at: None,
+        ended_at: None,
+        work_at: None,
+    }
 }
 
 #[test]
 fn arming_takes_the_open_recoveries_an_edition_keeps() {
-    let rows = vec![row('a', "waiting_reset"), row('b', "recovered")];
+    let rows = vec![
+        kept('a', RecordState::WaitingReset),
+        kept('b', RecordState::Recovered),
+    ];
     let made = made_with("edition-power", Guarded::new(Box::new(Keeps(rows.clone()))));
     made.host.allow_power.store(true, Relaxed);
     let choice = from_str(
@@ -40,7 +48,7 @@ fn arming_takes_the_open_recoveries_an_edition_keeps() {
     let Value::Object(document) = &document else {
         panic!("no arming")
     };
-    let member = |row| is_member(row, &document["armed"]).unwrap();
+    let member = |each: &KeptRecovery| is_member(&each.row().into(), &document["armed"]).unwrap();
     assert!(member(&rows[0]));
     assert!(!member(&rows[1]), "it was over before");
 }
