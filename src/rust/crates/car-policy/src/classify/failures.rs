@@ -299,14 +299,6 @@ pub fn is_recoverable(category: &str) -> bool {
     category == USAGE_LIMIT || TRANSIENT.contains(&category)
 }
 
-/// `is_recoverable(category)` of any value: an unhashable one raises TypeError, as `in TRANSIENT` does.
-pub fn is_recoverable_value(category: &Value) -> Py<bool> {
-    if pyval::is(category, USAGE_LIMIT) {
-        return Ok(true);
-    }
-    in_set(category, TRANSIENT)
-}
-
 /// `TAG_SHAPE.fullmatch(code)`: a letter, then up to 63 letters and digits, ASCII.
 pub fn tag_shape(code: &str) -> bool {
     let bytes = code.as_bytes();

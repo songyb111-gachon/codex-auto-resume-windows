@@ -70,10 +70,7 @@ fn of_map(found: Result<Map, SettingsError>) -> Value {
 }
 
 pub(crate) fn text(value: Option<&Value>) -> &str {
-    match value {
-        Some(Value::Str(text)) => text.as_str().unwrap_or_default(),
-        _ => "",
-    }
+    value.map(crate::facade::word).unwrap_or_default()
 }
 
 fn texts(items: Vec<&str>) -> Value {
@@ -107,87 +104,74 @@ fn language() -> String {
 }
 
 fn settings_call(name: &str, args: &[Value]) -> Option<Value> {
-    let arg = |index: usize| args.get(index).unwrap_or(&car_machine::json::NULL);
-    let path = |index: usize| std::path::PathBuf::from(text(args.get(index)));
+    use crate::facade;
+    let a = facade::Args(args);
+    let path = |index: usize| std::path::PathBuf::from(a.word(index));
     Some(match name {
         "settings.defaults" => Value::Object(settings::defaults()),
-        "settings.coerce" => Value::Object(settings::coerce(&OS, arg(0))),
-        "settings.validate_update" => of_map(settings::validate_update(&OS, arg(0))),
-        "settings.whole_text" => Value::Bool(settings::whole_text(arg(0))),
-        "settings.is_custom_text" => Value::Bool(settings::is_custom_text(text(args.first()))),
-        "settings.field_type" => Value::from(settings::field_type(text(args.first()))),
+        "settings.coerce" => Value::Object(facade::settings(a.get(0)).into_map()),
+        "settings.validate_update" => of_map(facade::validate(a.get(0))),
+        "settings.whole_text" => Value::Bool(settings::whole_text(a.get(0))),
+        "settings.is_custom_text" => Value::Bool(settings::is_custom_text(a.word(0))),
+        "settings.field_type" => Value::from(settings::field_type(a.word(0))),
         "settings.timing_ladder" => Value::Array(
-            car_policy::classify::ladder::ladder(arg(0))
+            car_policy::classify::ladder::ladder(a.get(0))
                 .into_iter()
                 .map(Value::from)
                 .collect(),
         ),
-        "settings.high_limits" => texts(settings::high_limits(arg(0))),
-        "settings.theme_preference" => settings::theme_preference(arg(0)),
-        "settings.design_preference" => settings::design_preference(arg(0)),
-        "settings.tier_of" => settings::tier_of(arg(0), arg(1)),
+        "settings.high_limits" => texts(settings::high_limits(a.get(0))),
+        "settings.theme_preference" => facade::preference(a.get(0), settings::keys::theme()),
+        "settings.design_preference" => facade::preference(a.get(0), settings::keys::design()),
+        "settings.tier_of" => settings::tier_of(a.get(0), a.get(1)),
         "settings.category_enabled" => {
-            of_py(settings::category_enabled(arg(0), text(args.get(1))).map(Value::Bool))
+            of_py(settings::category_enabled(a.get(0), a.word(1)).map(Value::Bool))
         }
         "settings.notification_enabled" => {
-            of_py(settings::notification_enabled(arg(0), text(args.get(1))).map(Value::Bool))
+            of_py(settings::notification_enabled(a.get(0), a.word(1)).map(Value::Bool))
         }
         "settings.describe" => Value::Array(schema::describe(&language)),
         "settings.read" => of_map(settings::read(&OS, &path(0))),
         "settings.load" => of_map(settings::load(&OS, &path(0))),
         "settings.kept" => of_map(settings::kept(&OS, &path(0))),
-        "settings.save" => of_map(settings::save(&OS, &path(0), arg(1))),
-        "settings.update" => of_map(settings::update(&OS, &path(0), arg(1))),
+        "settings.save" => of_map(settings::save(&OS, &path(0), a.get(1))),
+        "settings.update" => of_map(settings::update(&OS, &path(0), a.get(1))),
         _ => return None,
     })
-}
-
-fn as_map(value: &Value) -> Map {
-    match value {
-        Value::Object(map) => map.clone(),
-        _ => Map::new(),
-    }
-}
-
-fn choices_of(value: &Value) -> Vec<String> {
-    match value {
-        Value::Array(items) => items
-            .iter()
-            .filter_map(|each| match each {
-                Value::Str(found) => found.as_str().map(str::to_owned),
-                _ => None,
-            })
-            .collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// `managed.*` and `own.*`: the policy keys and a field's own values.
 fn managed_call(name: &str, args: &[Value]) -> Option<Value> {
     use car_policy::settings::{managed, ownvalues};
-    let arg = |index: usize| args.get(index).unwrap_or(&car_machine::json::NULL);
-    let held = |index: usize| crate::bridge::managed_of(args.get(index));
+    let a = crate::facade::Args(args);
+    let held = |index: usize| crate::bridge::managed_of(a.optional(index));
     // A spec is named by its field; none (the reference's `spec=None`) is no spec.
-    let spec = |index: usize| match args.get(index) {
+    let spec = |index: usize| match a.optional(index) {
         Some(Value::Str(field)) => Some(settings::own(field.as_str().unwrap_or_default())),
         _ => None,
     };
     Some(match name {
-        "managed.parse" => crate::policy::managed_value(&managed::parse(arg(0))),
+        "managed.parse" => crate::policy::managed_value(&managed::parse(a.get(0))),
         "managed.fields" => texts(managed::fields(&held(0))),
         "managed.ceilings" => Value::Object(managed::ceilings(&held(0))),
-        "managed.clamp" => Value::Object(managed::clamp(&as_map(arg(0)), &held(1))),
+        "managed.clamp" => Value::Object(managed::clamp(&crate::facade::row(a.get(0)), &held(1))),
         "managed.admit" => {
-            let (kept, refused) = managed::admit(&as_map(arg(0)), &as_map(arg(1)), &held(2));
+            let (kept, refused) = managed::admit(
+                &crate::facade::row(a.get(0)),
+                &crate::facade::row(a.get(1)),
+                &held(2),
+            );
             Value::Array(vec![
                 Value::Object(kept),
                 refused.map_or(Value::Null, Value::Str),
             ])
         }
-        "managed.quiet_sources" => Value::Array(managed::quiet_sources(arg(0), &held(1))),
-        "managed.quiet_window" => managed::quiet_window(arg(0)).map_or(Value::Null, Value::Object),
+        "managed.quiet_sources" => Value::Array(managed::quiet_sources(a.get(0), &held(1))),
+        "managed.quiet_window" => {
+            managed::quiet_window(a.get(0)).map_or(Value::Null, Value::Object)
+        }
         "own.amount" => match spec(0) {
-            Some(Some(found)) => crate::policy::measured(ownvalues::amount(found, arg(1))),
+            Some(Some(found)) => crate::policy::measured(ownvalues::amount(found, a.get(1))),
             _ => raise_class("KeyError"),
         },
         "own.canonical" | "own.coerce" => {
@@ -201,14 +185,13 @@ fn managed_call(name: &str, args: &[Value]) -> Option<Value> {
                 Some(None) => return Some(raise_class("KeyError")),
                 None => None,
             };
-            let owned = choices_of(arg(choices));
-            let words: Vec<&str> = owned.iter().map(String::as_str).collect();
+            let words = a.words(choices);
             if name == "own.canonical" {
-                ownvalues::canonical(found_spec, arg(value), &words).unwrap_or(Value::Null)
+                ownvalues::canonical(found_spec, a.get(value), &words).unwrap_or(Value::Null)
             } else {
                 match found_spec {
-                    Some(found) => ownvalues::coerce(arg(0), arg(1), &words, found),
-                    None => arg(1).clone(),
+                    Some(found) => ownvalues::coerce(a.get(0), a.get(1), &words, found),
+                    None => a.get(1).clone(),
                 }
             }
         }

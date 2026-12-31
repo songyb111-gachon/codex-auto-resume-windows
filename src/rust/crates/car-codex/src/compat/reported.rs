@@ -141,11 +141,8 @@ pub fn read(path: &str) -> car_machine::pyval::Py<(&'static str, Table)> {
 }
 
 /// `_named(version)`: `codex-cli X` for an engine version given with or without its prefix, or None.
-fn named(version: &Value) -> Option<String> {
-    let Value::Str(text) = version else {
-        return None;
-    };
-    let text = strip(text.as_str()?);
+fn named(version: &str) -> Option<String> {
+    let text = strip(version);
     let full = if text.starts_with(PREFIX) {
         text.to_owned()
     } else {
@@ -183,8 +180,8 @@ impl Reported {
 }
 
 /// `lookup(version, path=)`: {"state", "reports", "worked", "failed", "neither", "both"} for one engine version.
-pub fn lookup(version: &Value, path: &str) -> car_machine::pyval::Py<Reported> {
-    let Some(name) = named(version) else {
+pub fn lookup(version: Option<&str>, path: &str) -> car_machine::pyval::Py<Reported> {
+    let Some(name) = version.and_then(named) else {
         return Ok(Reported::Unavailable);
     };
     let (standing, table) = read(path)?;

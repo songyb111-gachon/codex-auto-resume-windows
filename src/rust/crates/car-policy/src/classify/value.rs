@@ -64,16 +64,6 @@ pub fn int(number: i64) -> Value {
     Value::Int(Int::from(number))
 }
 
-/// A `str` value.
-pub fn string(text: &str) -> Value {
-    Value::Str(Str::new(text))
-}
-
-/// `None`, or the text.
-pub fn optional(text: Option<&str>) -> Value {
-    text.map_or(Value::Null, string)
-}
-
 /// The number a value is, for arithmetic and comparison: an `int` or a `float`, never a `bool`. An `int` beyond
 /// f64 comes back infinite.
 pub fn number(value: &Value) -> Option<f64> {
@@ -113,11 +103,6 @@ pub fn or_zero(value: &Value) -> f64 {
 /// Python's truthiness.
 pub fn truthy(value: &Value) -> bool {
     car_machine::pyval::truthy(value)
-}
-
-/// `value is True`.
-pub fn is_true(value: &Value) -> bool {
-    matches!(value, Value::Bool(true))
 }
 
 /// `value in a_frozenset_of_words`: an unhashable value (a list, a dict) raises TypeError.

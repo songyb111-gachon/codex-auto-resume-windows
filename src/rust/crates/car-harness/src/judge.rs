@@ -10,11 +10,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::facade::proxy::number;
 use car_engine::impossible::{
     DETECTION_RULES, Judge, Look, RECOVERY_RULES, recovery_facts, usage_reason,
 };
 use car_machine::json::{Map, Value};
-use car_policy::classify::value::{arithmetic, text};
+use car_policy::classify::value::text;
 
 use crate::object;
 
@@ -50,10 +51,6 @@ fn tick_facts(value: Option<&Value>) -> BTreeMap<&'static str, bool> {
         .into_iter()
         .filter_map(|(name, fact)| fact.map(|fact| (name, fact)))
         .collect()
-}
-
-fn number(value: Option<&Value>) -> f64 {
-    value.and_then(arithmetic).unwrap_or(0.0)
 }
 
 fn ints(value: Option<&Value>) -> Vec<i64> {

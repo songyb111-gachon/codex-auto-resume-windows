@@ -36,13 +36,6 @@ fn env_of(map: Option<&Value>) -> impl Fn(&str) -> Option<String> {
     }
 }
 
-fn as_map(value: Option<&Value>) -> Map {
-    match value {
-        Some(Value::Object(map)) => map.clone(),
-        _ => Map::new(),
-    }
-}
-
 fn fields_of(paths: &Paths) -> Value {
     let mut map = Map::new();
     for (name, value) in [
@@ -142,12 +135,12 @@ fn strings(items: Vec<String>) -> Value {
 
 /// `config.*`: None where the name is not this module's.
 pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
-    let arg = |index: usize| args.get(index).unwrap_or(&car_machine::json::NULL);
-    let cwd = |index: usize| text(args.get(index)).to_owned();
+    let a = crate::facade::Args(args);
+    let cwd = |index: usize| a.word(index).to_owned();
     let rest = name.strip_prefix("config.")?;
     // The Paths methods: [fields, ..., cwd]
     let with_paths = |last: usize, run: &dyn Fn(&Paths) -> Value| -> Value {
-        match paths_from(&as_map(args.first()), &cwd(last)) {
+        match paths_from(&crate::facade::row(a.get(0)), &cwd(last)) {
             Ok(paths) => run(&paths),
             Err(class) => raise_class(class),
         }
@@ -155,22 +148,22 @@ pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
     Some(match rest {
         "paths" => {
             // [home|null, project_root, env, cwd]
-            let env = env_of(args.get(2));
-            let home = match arg(0) {
+            let env = env_of(a.optional(2));
+            let home = match a.get(0) {
                 Value::Str(found) => found.as_str(),
                 _ => None,
             };
-            match Paths::new(home, text(args.get(1)), &env, os_here(&cwd(3))) {
+            match Paths::new(home, a.word(1), &env, os_here(&cwd(3))) {
                 Ok(paths) => fields_of(&paths),
                 Err(class) => raise_class(class),
             }
         }
-        "confined" => with_paths(2, &|paths| Value::Bool(paths.confined(text(args.get(1))))),
+        "confined" => with_paths(2, &|paths| Value::Bool(paths.confined(a.word(1)))),
         "ensure" => with_paths(1, &|paths| match paths.ensure() {
             Ok(()) => Value::Null,
             Err(error) => ensure_failure(&error),
         }),
-        "owns" => with_paths(2, &|paths| Value::Bool(paths.owns(text(args.get(1))))),
+        "owns" => with_paths(2, &|paths| Value::Bool(paths.owns(a.word(1)))),
         "claim_home" => with_paths(1, &|paths| Value::Bool(paths.claim_home())),
         "owns_home" => with_paths(1, &|paths| {
             of_py(paths.owns_home().map(Value::Bool).map_err(FaultKind::class))
@@ -180,45 +173,45 @@ pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
         "owned_account_files" => with_paths(1, &|paths| strings(paths.owned_account_files())),
         "owned_account_dirs" => with_paths(1, &|paths| strings(paths.owned_account_dirs())),
         "owned_log_files" => with_paths(1, &|paths| strings(paths.owned_log_files())),
-        "is_link" => Value::Bool(car_config::paths::is_link(text(args.first()))),
+        "is_link" => Value::Bool(car_config::paths::is_link(a.word(0))),
         "installed_home" => {
-            car_config::paths::installed_home(text(args.first())).map_or(Value::Null, Value::from)
+            car_config::paths::installed_home(a.word(0)).map_or(Value::Null, Value::from)
         }
         "load_settings" | "save_settings" | "update_settings" => {
             // [fields, argument, cwd]
-            match paths_from(&as_map(args.first()), &cwd(2)) {
+            match paths_from(&crate::facade::row(a.get(0)), &cwd(2)) {
                 Err(class) => raise_class(class),
                 Ok(paths) => {
                     let home = Held(paths);
                     of_loader(match rest {
                         "load_settings" => loaders::load_settings(&OS, &home),
-                        "save_settings" => loaders::save_settings(&OS, &home, arg(1)),
-                        _ => loaders::update_settings(&OS, &home, arg(1)),
+                        "save_settings" => loaders::save_settings(&OS, &home, a.get(1)),
+                        _ => loaders::update_settings(&OS, &home, a.get(1)),
                     })
                 }
             }
         }
-        "read_version" => match codex::read_version(text(args.first())) {
+        "read_version" => match codex::read_version(a.word(0)) {
             Ok(found) => Value::from(found),
             Err(refused) => raise("ConfigError", &refused.0, Vec::new()),
         },
         "codex_home" => {
             // [env, cwd]
-            let env = env_of(args.first());
+            let env = env_of(a.optional(0));
             match codex::codex_home(&env, &os_here(&cwd(1))) {
                 Ok(found) => Value::from(found),
                 Err(class) => raise_class(class),
             }
         }
         "codex_bin_dir" => {
-            let env = env_of(args.first());
+            let env = env_of(a.optional(0));
             match codex::codex_bin_dir(&env) {
                 Ok(found) => Value::from(found),
                 Err(refused) => raise("ConfigError", &refused.0, Vec::new()),
             }
         }
         "candidate_codex_exes" => {
-            let env = env_of(args.first());
+            let env = env_of(a.optional(0));
             match codex::candidate_codex_exes(&env, &os_here(&cwd(1))) {
                 Ok(found) => strings(found),
                 Err(refused) => raise("ConfigError", &refused.0, Vec::new()),
@@ -226,11 +219,11 @@ pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
         }
         "version" => {
             // [project_root, forget]: the sentence to log (once per process), and the version
-            if matches!(arg(1), Value::Bool(true)) {
+            if matches!(a.get(1), Value::Bool(true)) {
                 codex::reset_warnings();
             }
             let mut told: Option<String> = None;
-            let found = codex::version(text(args.first()), &mut |sentence: &str| {
+            let found = codex::version(a.word(0), &mut |sentence: &str| {
                 told = Some(sentence.to_owned());
             });
             let mut map = Map::new();

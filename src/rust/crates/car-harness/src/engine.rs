@@ -33,22 +33,9 @@ use car_store::Store;
 use car_watcher::join::codex::CodexSource;
 
 use crate::classify::Zone;
+use crate::facade::proxy::number;
 use crate::object;
 use crate::policy::PlatformOs;
-
-/// A Python exception class as a `'static` word.
-fn class(name: &str) -> &'static str {
-    match name {
-        "OSError" => "OSError",
-        "RuntimeError" => "RuntimeError",
-        "ValueError" => "ValueError",
-        "TypeError" => "TypeError",
-        "KeyError" => "KeyError",
-        "AttributeError" => "AttributeError",
-        "StoreError" => "StoreError",
-        other => Box::leak(other.to_owned().into_boxed_str()),
-    }
-}
 
 /// One question to the Python side: written as a line, answered by the next line on stdin.
 pub fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
@@ -65,8 +52,8 @@ pub fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
     let line = crate::workers::next_line().ok_or("OSError")?;
     match &from_str(line.trim()) {
         Ok(Value::Object(answer)) => {
-            if let Some(Value::Str(raised)) = answer.get("raise") {
-                return Err(class(raised.as_str().unwrap_or("Exception")));
+            if let Some(class) = crate::facade::proxy::exception(answer) {
+                return Err(class);
             }
             Ok(answer.get("value").cloned().unwrap_or(Value::Null))
         }
@@ -217,13 +204,6 @@ fn unit(found: Py<()>) -> Value {
     }
 }
 
-fn number(request: &Map, name: &str) -> f64 {
-    request
-        .get(name)
-        .and_then(car_policy::classify::value::arithmetic)
-        .unwrap_or(0.0)
-}
-
 fn text<'a>(request: &'a Map, name: &str) -> &'a str {
     request
         .get(name)
@@ -232,7 +212,7 @@ fn text<'a>(request: &'a Map, name: &str) -> &'a str {
 }
 
 fn open(request: &Map) -> Result<Session, String> {
-    let clock = Arc::new(AtomicU64::new(number(request, "clock").to_bits()));
+    let clock = Arc::new(AtomicU64::new(number(request.get("clock")).to_bits()));
     let state = Path::new(text(request, "state"));
     let at = clock.clone();
     let options = car_store::Options {
@@ -357,14 +337,16 @@ fn step(session: &mut Session, request: &Map) -> Value {
         "clock" => {
             session
                 .clock
-                .store(number(request, "value").to_bits(), Ordering::SeqCst);
+                .store(number(request.get("value")).to_bits(), Ordering::SeqCst);
             Value::Null
         }
         "tick" => unit(engine.tick()),
         "watch" => unit(engine.watch()),
         "policy" => {
             let values = request.get("values").cloned().unwrap_or(Value::Null);
-            let managed = request.get("managed").and_then(crate::proxy::managed);
+            let managed = request
+                .get("managed")
+                .and_then(crate::facade::proxy::managed);
             engine.apply_policy(&values, managed);
             Value::Null
         }
@@ -372,7 +354,11 @@ fn step(session: &mut Session, request: &Map) -> Value {
         "after_sleep" => {
             // The tag's call says no wake: up to now, as its engine looks.
             let now = engine.now();
-            match engine.after_sleep(number(request, "since"), number(request, "slept"), now) {
+            match engine.after_sleep(
+                number(request.get("since")),
+                number(request.get("slept")),
+                now,
+            ) {
                 Ok(held) => Value::from(held),
                 Err(class) => raised(class),
             }
