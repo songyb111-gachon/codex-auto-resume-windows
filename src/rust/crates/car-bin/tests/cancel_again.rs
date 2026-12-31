@@ -41,7 +41,7 @@ fn a_second_cancel_from_a_notification_says_whether_it_is_over() {
     let set = |fields: &[(&str, Value)]| {
         let fields = fields
             .iter()
-            .map(|(name, value)| (Str::new(*name), value.clone()));
+            .map(|(name, value)| (Str::new(name), value.clone()));
         store
             .update(&key, &Map::from_iter(fields), &Default::default())
             .unwrap();
@@ -63,7 +63,13 @@ fn a_second_cancel_from_a_notification_says_whether_it_is_over() {
         "{out}"
     );
     assert!(!out.contains("already finished"), "{out}");
-    set(&[("state", "stopped_by_user".into())]);
+    set(&[
+        ("state", "stopped_by_user".into()),
+        (
+            "recovery_turn_id",
+            "0a1b2c3d-0002-7000-8000-000000000003".into(),
+        ),
+    ]);
     let out = press();
     assert!(
         out.contains("had already finished; nothing changed"),
