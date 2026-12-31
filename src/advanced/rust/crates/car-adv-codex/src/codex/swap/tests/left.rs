@@ -35,6 +35,10 @@ impl Case {
         )
         .unwrap()
     }
+
+    fn auth(&self, id: &Value) -> Vec<u8> {
+        auth_of(&self.store.get(id).unwrap())
+    }
 }
 
 #[test]
@@ -150,4 +154,35 @@ fn a_switch_does_not_begin_over_one_that_is_not_settled() {
     let done = switch(&world, store, codex, &case.old, &mut restart, &read, None);
     assert_eq!(done, Ok(LOCKED));
     assert_eq!(case.settled(account("someone")), Some(NOT_SIGNED_IN));
+}
+
+/// The account in use changes while Save asks Codex who it is.
+#[test]
+fn save_keeps_one_accounts_sign_in_under_its_own_address() {
+    let case = Case::new("save-race");
+    let file = case.codex.join(authfile::NAME);
+    let read = || {
+        let was = std::fs::read(&file).unwrap();
+        std::fs::write(&file, sign_in("new")).unwrap();
+        account(if was == sign_in("old") { "old" } else { "new" })
+    };
+    let saved = save_current(&case.store, &case.codex, &read).unwrap();
+    assert_eq!(case.auth(&case.old), sign_in("old"));
+    assert_eq!(case.auth(&case.new), sign_in("new"));
+    assert_eq!(saved.map(|id| text(&id)), Some(case.new.clone()));
+}
+
+/// Codex writes its sign-in file each time it is asked: nothing is saved that was not seen twice alike.
+#[test]
+fn save_refuses_a_file_that_never_stands_still() {
+    let case = Case::new("save-moves");
+    let reads = Cell::new(0);
+    let read = || {
+        reads.set(reads.get() + 1);
+        let name = format!("old-{}", reads.get());
+        std::fs::write(case.codex.join(authfile::NAME), sign_in(&name)).unwrap();
+        account("old")
+    };
+    assert_eq!(save_current(&case.store, &case.codex, &read), Ok(None));
+    assert_eq!(case.auth(&case.old), sign_in("old"));
 }

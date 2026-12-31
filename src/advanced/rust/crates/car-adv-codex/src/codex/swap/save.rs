@@ -54,36 +54,47 @@ pub fn add_by_login(
     }
 }
 
+/// How often Save asks again who is signed in, where the sign-in file changed meanwhile.
+const SAVE_ROUNDS: usize = 3;
+
 /// `save_current(paths, store, codex_home, read_real=)`: the account in use saved - the real sign-in file sealed as
 /// its profile. Its id, or None where the sign-in is not a file or the account cannot be told apart.
+///
+/// The address and the file are one observation: read while the saved accounts are held, and the file the same before
+/// Codex was asked who it is and after.
 pub fn save_current(
     store: &Profiles,
     codex_home: &Path,
     read_real: &dyn Fn() -> Value,
 ) -> Result<Option<String>, Fault> {
-    if authfile::usable(codex_home)? != authfile::USABLE {
-        return Ok(None);
-    }
-    let found = read_real();
-    let Value::Object(_) = &found else {
-        return Err(no_attribute("get"));
-    };
-    if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
-        return Ok(None);
-    }
-    let email = get(&found, "email").cloned().unwrap_or(Value::Null);
-    let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
     let saved = locked(store, profiles::LOCK_SECONDS, || {
-        let data = authfile::read(codex_home)?;
-        carry(store)?;
-        let saved = store.save(&data, &email, &plan)?;
-        let seen = Value::from(clock(store).trunc() as i64);
-        store.update(&text(&saved), &pairs(vec![("seen_at", seen)]))?;
-        Ok(saved)
+        for _ in 0..SAVE_ROUNDS {
+            if authfile::usable(codex_home)? != authfile::USABLE {
+                return Ok(None);
+            }
+            let data = authfile::read(codex_home)?;
+            let found = read_real();
+            let Value::Object(_) = &found else {
+                return Err(no_attribute("get"));
+            };
+            if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
+                return Ok(None);
+            }
+            if authfile::read(codex_home)? != data {
+                continue; // whose it is was asked of another file
+            }
+            let email = get(&found, "email").cloned().unwrap_or(Value::Null);
+            let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
+            carry(store)?;
+            let saved = store.save(&data, &email, &plan)?;
+            let seen = Value::from(clock(store).trunc() as i64);
+            store.update(&text(&saved), &pairs(vec![("seen_at", seen)]))?;
+            return Ok(Some(saved));
+        }
+        Ok(None)
     });
     match saved {
-        Ok(saved) => Ok(Some(saved)),
         Err(fault) if fault.is_os() => Ok(None),
-        Err(fault) => Err(fault),
+        other => other,
     }
 }
