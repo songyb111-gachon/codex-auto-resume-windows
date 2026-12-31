@@ -6,7 +6,7 @@ use car_adv_policy::cloud_time::{self, Owner, Usage};
 use car_machine::domain::usage::{MAX_WINDOWS, UsageDecision};
 use car_machine::json::{
     Value,
-    Value::{Bool, Null, Object, Str},
+    Value::{Bool, Float, Int, Null, Object, Str},
 };
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -132,8 +132,8 @@ pub fn observe(
             let used = match get(bucket, slot) {
                 None | Some(Null) => continue,
                 Some(window) => match get(window, "usedPercent") {
-                    Some(Value::Int(n)) => n.as_i64().map(|n| n as f64),
-                    Some(Value::Float(used)) => Some(*used),
+                    Some(Int(n)) => n.as_i64().map(|n| n as f64),
+                    Some(Float(used)) => Some(*used),
                     _ => None,
                 },
             };
@@ -208,9 +208,8 @@ impl<'a> Reading<'a> {
                 for slot in ["primary", "secondary"] {
                     if let Some(raw) = get(bucket, slot).filter(|v| !matches!(v, Null)) {
                         match get(raw, "usedPercent") {
-                            Some(Value::Int(n))
-                                if n.as_i64().is_some_and(|x| (0..100).contains(&x)) => {}
-                            Some(Value::Float(x)) if (0.0..100.0).contains(x) => {}
+                            Some(Int(n)) if n.as_i64().is_some_and(|x| (0..100).contains(&x)) => {}
+                            Some(Float(x)) if (0.0..100.0).contains(x) => {}
                             _ => return Err(Hold::Permission),
                         }
                     }

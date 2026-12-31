@@ -105,12 +105,11 @@ impl Listed {
 }
 
 impl super::Census {
-    /// The look at every conversation of this reading, or why there is none.
-    pub fn looks<'a>(
-        &'a self,
-        owner: &'a Owner,
-    ) -> impl Iterator<Item = Result<Look<'a>, Less>> + 'a {
-        self.rows.iter().map(|row| row.look(owner, &self.rows))
+    /// Every conversation of this reading with its look, as `cloud_course::Course::listed` takes them. [`Census::look`]
+    /// names the reason where there is none.
+    pub fn seen<'a>(&'a self, owner: &'a Owner) -> Vec<(&'a str, Option<Look<'a>>)> {
+        let look = |row: &'a Listed| (row.thread(), row.look(owner, &self.rows).ok());
+        self.rows.iter().map(look).collect()
     }
 
     pub fn look<'a>(&'a self, owner: &'a Owner, thread: &str) -> Result<Look<'a>, Less> {
@@ -295,7 +294,8 @@ mod tests {
             rows: vec![row],
             coverage: super::super::Coverage::Complete,
         };
-        assert_eq!(census.looks(&owner).filter(Result::is_ok).count(), 1);
+        let seen = census.seen(&owner);
+        assert!(matches!(&seen[..], [(_, Some(look))] if look.thread == census.rows[0].thread()));
         assert_eq!(census.look(&owner, "other").unwrap_err(), Less::Unlisted);
         assert_eq!(Less::Unlisted.hold(), None);
         assert!(!format!("{census:?}{:?}", census.rows).contains(ID));

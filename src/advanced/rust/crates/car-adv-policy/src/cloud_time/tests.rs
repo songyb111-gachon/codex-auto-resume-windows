@@ -468,7 +468,7 @@ fn the_capability_is_offered_only_with_a_rule_that_finds_cut_turns() {
     use crate::{cloud, measured, registry};
     use car_adv_machine::vocabulary::Measurement;
     let mut passed = measured::table();
-    passed.insert(Measurement::Mcloud, (Verdict::Pass, String::new().into()));
+    passed.insert(Measurement::Mcloud, (Verdict::Pass, String::new()));
     for (rule, offered) in [(RULE, false), (CUT, true)] {
         let ids = |table| registry::passing(registry::product_waiting(), table, &rule);
         let has = |table| ids(table).iter().any(|def| def.id == cloud::ID);

@@ -237,8 +237,9 @@ pub struct Shown {
 }
 
 impl Shown {
-    /// Whether the printed time is UTC and our clock agrees. An age in days cannot tell an hour from the next, so it
-    /// proves nothing.
+    /// Whether the printed time is UTC. The age is most likely taken from this same PC's clock and moves with it, so a
+    /// clock that is wrong is not seen here, and no usage reply has the server's time to hold it against. An age in days
+    /// cannot tell an hour from the next, so it proves nothing.
     fn meets(&self, at: i64) -> Option<bool> {
         let (printed, (least, most)) = (self.printed?, self.age?);
         let gone = at - printed;

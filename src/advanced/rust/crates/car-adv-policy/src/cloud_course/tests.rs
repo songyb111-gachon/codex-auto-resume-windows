@@ -125,8 +125,10 @@ fn before_the_sign_in_is_known_only_usage_is_read() {
 fn the_list_is_looked_at_after_the_closing_seldom_while_closed_and_after_the_opening() {
     let owner = &owner();
     let list = |listed: Option<(i64, bool)>, history: &History, now: i64| {
-        let mut course = Course::default();
-        course.listed = listed.map(|(at, whole)| (T + at, whole));
+        let course = Course {
+            listed: listed.map(|(at, whole)| (T + at, whole)),
+            ..Course::default()
+        };
         let due = course.list_due(owner, history, T + now)?;
         Some(due - T)
     };
