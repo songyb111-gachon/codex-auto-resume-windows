@@ -247,6 +247,9 @@ impl Report {
     }
 }
 
+/// How far in the future a report may be dated: a reader's clock against the watcher's.
+pub const AHEAD_SECONDS: f64 = 300.0;
+
 /// `validate_report(value, now=)`: the report as a reader may use it, or None. `Err` is an exception the reference
 /// lets out (an OverflowError).
 pub fn validate_report(value: &Value, now: Option<f64>) -> Py<Option<Report>> {
@@ -266,7 +269,7 @@ fn validated(value: &Value, now: Option<f64>) -> Clean<Report> {
         return Err(Refused::No);
     }
     if let Some(now) = now
-        && pyval::greater(checked, &Value::Float(now + 300.0)).map_err(raised)?
+        && pyval::greater(checked, &Value::Float(now + AHEAD_SECONDS)).map_err(raised)?
     {
         return Err(Refused::No);
     }
