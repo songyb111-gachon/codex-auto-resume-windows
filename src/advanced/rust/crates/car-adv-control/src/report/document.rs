@@ -3,7 +3,7 @@
 //! `ownreport/document.py` the advanced report imports (the body's self-check `check_parts`, the bytes a report is,
 //! the closed refusals, the shapes of a time, a version and a Windows build).
 //!
-//! The format is the maintainer's own (`codex-auto-resume-compat-evidence/1`), and the keys come in the order the
+//! The format is this product's own (`codex-auto-resume-compat-evidence/1`), and the keys come in the order the
 //! reporter writes them (its `build`), so the two programs write the same file of the same records but for who wrote
 //! it: `recorded_by` and `reporter` name this product, its version as the tool's. `check` is the self-check every
 //! document passes before it is shown, saved or sent: exactly the format's keys at every level, every string a time,
@@ -11,11 +11,10 @@
 //! most 1 MB as written. What a person can change - the login, or a report too big to send - is a refusal with a
 //! closed code; anything else would be a fault of this code, and is an error.
 //!
-//! SEAT S7.3c. The core half is car-control's `ownreport::document`, imported (Integration 8 folded the two copies):
-//! `check_parts`, the shapes, `encode`, `Fault`; what only the Dashboard's own report uses (`assemble` of every
-//! version, `written`) stays there, and what only the advanced one uses (the envelope) is here. The product's
-//! version and the Windows build this process runs on are the [`Facts`] seam (`config.version()`,
-//! `sys.getwindowsversion()`).
+//! The core half is car-control's `ownreport::document`, imported: `check_parts`, the shapes, `encode`, `Fault`; what
+//! only the Dashboard's own report uses (`assemble` of every version, `written`) stays there, and what only the
+//! advanced one uses (the envelope) is here. The product's version and the Windows build this process runs on are the
+//! [`Facts`] seam (`config.version()`, `sys.getwindowsversion()`).
 
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
@@ -145,7 +144,7 @@ pub fn assemble(
     assemble_within(body, login, product_version, windows, now, facts, MAX_BYTES)
 }
 
-/// `assemble` with the size limit handed in. TEST SEAM (seat proxy5e): the product uses [`MAX_BYTES`]; the advanced
+/// `assemble` with the size limit handed in. TEST SEAM: the product uses [`MAX_BYTES`]; the advanced
 /// proxy hands the value a test has patched on the reference's `document.MAX_BYTES` (read there at each check).
 pub fn assemble_within(
     body: &Value,

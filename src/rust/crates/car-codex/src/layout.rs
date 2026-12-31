@@ -654,8 +654,3 @@ impl Watch {
         Some(kept)
     }
 }
-
-/// The `refold` points of a text (for the harness).
-pub fn text_points(text: &str) -> Vec<u32> {
-    points(text)
-}

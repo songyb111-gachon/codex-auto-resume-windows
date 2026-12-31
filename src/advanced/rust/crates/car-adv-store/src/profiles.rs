@@ -497,13 +497,13 @@ impl Profiles {
         }
     }
 
-    /// `view()`: what a person may see of each profile. Seat acctmask (#74): each address masked among the others
+    /// `view()`: what a person may see of each profile. #74: each address masked among the others
     /// (`accounts::masks`), so two saved accounts never read the same.
     pub fn view(&self) -> Result<Vec<Row>> {
         self.view_shown(false)
     }
 
-    /// Seat acctmask (#74): [`view`](Self::view) as the Dashboard shows it - with `full` (account_auto_switch's Show
+    /// #74: [`view`](Self::view) as the Dashboard shows it - with `full` (account_auto_switch's Show
     /// full email addresses) each `mask` is the whole address instead, white space around it gone; None stays None.
     /// Display only: what a log, a journal or the diagnostics write never comes from here.
     pub fn view_shown(&self, full: bool) -> Result<Vec<Row>> {
@@ -569,7 +569,7 @@ impl Profiles {
         Ok(shown)
     }
 
-    /// Seat acctmask (#74): every readable saved account's address, as it is kept (the card masks its own among them).
+    /// #74: every readable saved account's address, as it is kept (the card masks its own among them).
     pub fn emails(&self) -> Vec<Value> {
         self.ids()
             .iter()

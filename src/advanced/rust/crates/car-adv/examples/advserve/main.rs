@@ -1,7 +1,7 @@
-//! `advserve` (seat S7.2a3, the advanced proxy, maintainer Q3 (c)): car-adv's runtime, state and arming served over a pipe,
-//! one session per object the test made, so `src/advanced/tests` run unedited on Rust (`tests/rustdiff/advproxy/`).
+//! `advserve` (the advanced proxy): car-adv's runtime, state and arming served over a pipe, one session per object the
+//! test made, so `src/advanced/tests` run unedited on Rust (`tests/rustdiff/advproxy/`).
 //!
-//! The model is car-harness's `serve` for the scenario proxy (S4.2): one process per test process, a JSON line each
+//! The model is car-harness's `serve` for the scenario proxy: one process per test process, a JSON line each
 //! way. A request is `{"id", "call", ...}` and its reply `{"id", "reply": {"ok": value} | {"raised": class,
 //! "message", "word"}}`. While a call runs, car-adv asks the test back (`wire::ask`): the clock, the policy, the view
 //! and the measurements the test handed in, a capability's `make` and every hook of the code it made, the objects
@@ -241,10 +241,10 @@ fn main() {
     ops_proxy4b2::install();
     ops_proxy4b3::install();
     ops_proxy4b4::install();
-    // seat proxy5a: asks made on car-adv's own threads (the headless follower's) go through this one
+    // Asks made on car-adv's own threads (the headless follower's) go through this one
     wire::mark_main();
     ops_proxy5a::install();
-    // seat proxy5b4: car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
+    // car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
     ops_proxy5b4::install();
     ops_proxy5c::install();
     ops_proxy5h::install();
@@ -255,18 +255,18 @@ fn main() {
     }
 }
 
-/// One request, answered: its reply line. A panic is caught here (D15) and said as `RustPanic`.
+/// One request, answered: its reply line. A panic is caught here and said as `RustPanic`.
 pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
     let _current = ops_proxy4b::Current::enter(line);
     let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
-    let _replaced = ops_proxy5f3::Replaced::enter(line); // seat proxy5f3: a state method a test replaced
+    let _replaced = ops_proxy5f3::Replaced::enter(line); // a state method a test replaced
     build_of(line);
     hooked::set(line);
     ops_proxy5h::methods(line);
     wire::serve_workers();
     ops_proxy5a::module_values(line);
-    // seat proxy5j2: the test process's language variables, which car-adv's surfaces read for `system`
+    // The test process's language variables, which car-adv's surfaces read for `system`
     let caught =
         ops_proxy5j2::with_environ_of(line, || car_machine::caught::catch(|| dispatch(line)));
     let reply = match caught {
@@ -469,31 +469,31 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5a" => ops_proxy5a::call(line),
         "p5a2" => ops_proxy5a2::call(line),
         "p5a3" => ops_proxy5a3::call(line),
-        // seat proxy5b: the asked Secrets backend, the courier's card and keep (ops_proxy5b.rs)
+        // The asked Secrets backend, the courier's card and keep (ops_proxy5b.rs)
         "p5b" => ops_proxy5b::call(line),
-        // seat proxy5b2: the Resident a test makes itself, engine/remote.py's rules (ops_proxy5b3.rs)
+        // The Resident a test makes itself, engine/remote.py's rules (ops_proxy5b3.rs)
         "p5b3" => ops_proxy5b3::call(line),
-        // seat proxy5b4: the Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
+        // The Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
         "p5b4" => ops_proxy5b4::call(line),
         "p5c" => ops_proxy5c::call(line),
-        // seat covadv: product functions the coverage family holds to v0.6.26 (ops_covadv.rs)
+        // Product functions the coverage family holds to v0.6.26 (ops_covadv.rs)
         "covadv" => ops_covadv::call(line),
         "p5d" => ops_proxy5d::call(line),
         "p5d2" => ops_proxy5d2::call(line),
         "p5e" => ops_proxy5e::call(line),
-        // seat proxy5f: a shipped code's hook a test calls on the code (ops_proxy5f.rs)
+        // A shipped code's hook a test calls on the code (ops_proxy5f.rs)
         "p5f" => ops_proxy5f::call(line),
-        // seat proxy5f3: steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
+        // steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
         "p5f3" => ops_proxy5f3::call(line),
         "p5g" => ops_proxy5g::call(line),
-        // seat proxy5k: fleet_view - engine/fleet.py's functions, control/fleet.py's commands, the passes (ops_proxy5k.rs)
+        // fleet_view - engine/fleet.py's functions, control/fleet.py's commands, the passes (ops_proxy5k.rs)
         "p5k" => ops_proxy5k::call(line),
         "p5i" => ops_proxy5i::call(line),
-        // seat proxy5j: car-adv's ledger and state on the test's own connection (ops_proxy5j.rs)
+        // car-adv's ledger and state on the test's own connection (ops_proxy5j.rs)
         "p5j" => ops_proxy5j::call(line),
-        // seat proxy5j2: the Stop hook's shared claim, car-adv's engine::hookclaims (ops_proxy5j2.rs)
+        // The Stop hook's shared claim, car-adv's engine::hookclaims (ops_proxy5j2.rs)
         "p5j2" => ops_proxy5j2::call(line),
-        // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
+        // A code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
@@ -649,7 +649,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                             return hooked::wrap(&definition.id, id, made);
                         }
                         // A test's `make` that raised: its class (and the class it came from) said to car-adv's
-                        // runtime, which lets it out of `_code_of` and names it in the log (S7.3d2's make_raised),
+                        // runtime, which lets it out of `_code_of` and names it in the log (make_raised),
                         // as the reference's `definition.make(paths)` raising does - never a TypeError of no code.
                         let answer = match wire::ask(
                             "make",
@@ -664,7 +664,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         if matches!(answer, Value::Null) {
                             return None;
                         }
-                        // seat proxy5e2: the test's own report flow (proxy5e_flow.py), car-adv's code of it
+                        // The test's own report flow (proxy5e_flow.py), car-adv's code of it
                         if let Some(made) = ops_proxy5e_flow::code_of(&answer) {
                             return made;
                         }
@@ -718,7 +718,7 @@ fn said_reply(session: &Session, said: Said) -> Value {
         Said::Channel(boxed) => match object_of(&*boxed) {
             Some(id) => object([("object", int(id))]),
             None => {
-                // seat proxy5a3: the chat's and the prompt queue's channels go back marked with their capability
+                // The chat's and the prompt queue's channels go back marked with their capability
                 let capability = ops_proxy5a3::capability_of(&*boxed);
                 let mut kept = session.keep(Held::Channel(boxed), "channel");
                 if let (Some(capability), Value::Object(map)) = (capability, &mut kept) {
@@ -797,7 +797,7 @@ fn runtime_call(
     let errands = |found: car_adv::runtime::HookResult<Option<car_adv::runtime::tick::Errands>>| {
         Ok::<Value, Fault>(match found? {
             Some(errands) => {
-                // `_Errands.errands`' capabilities, which a test reads (seat proxy5b4)
+                // `_Errands.errands`' capabilities, which a test reads
                 let ids = Value::Array(
                     errands
                         .capabilities()
@@ -840,7 +840,7 @@ fn runtime_call(
             let said = shared.enter(|runtime| runtime.start_route(&c.opt(Some(0), "request")))?;
             Ok(said_reply(session, said))
         }
-        "send_again" => ops_proxy5f::send_again(session, shared, args), // seat proxy5f2
+        "send_again" => ops_proxy5f::send_again(session, shared, args),
         "start_held" => Ok(shared.enter(|runtime| runtime.start_held())),
         "supervise" => {
             let said = shared.enter(|runtime| runtime.supervise(&c.opt(Some(0), "facts")))?;
@@ -881,7 +881,7 @@ fn runtime_call(
             shared.enter(|runtime| runtime.conversation_off(&c.opt(Some(0), "thread_id")))?;
             Ok(Value::Null)
         }
-        // S7.3a: `surfaces.<part>(runtime, ...)` - `answer` (name, facts), `bridge` (command, argument), `mcp`
+        // `surfaces.<part>(runtime, ...)` - `answer` (name, facts), `bridge` (command, argument), `mcp`
         // (facts), and each view of a runtime alone. An answer is {"value"} or {"defer"} (DEFER).
         "surface" => {
             use car_adv_control::surfaces;
@@ -894,7 +894,7 @@ fn runtime_call(
                     })
                 };
             let map = |found: Map| Ok(object([("value", Value::Object(found))]));
-            // seat page: a module function the test patched is asked of it while car-adv answers (ops_page.rs)
+            // A module function the test patched is asked of it while car-adv answers (ops_page.rs)
             ops_page::asking(session.id, || {
                 shared.enter(|runtime| match word(&part).unwrap_or_default() {
                     "answer" => {
@@ -930,9 +930,9 @@ fn runtime_call(
                 })
             })
         }
-        // seat proxy5a3: a shipped code's own `Scoped` as a test reaches it on the code (ops_proxy5a3.rs)
+        // A shipped code's own `Scoped` as a test reaches it on the code (ops_proxy5a3.rs)
         "code_scoped" => ops_proxy5a3::code_scoped(shared, line, c),
-        // seat proxy5a3: a state read the test replaced on the runtime's state, asked of it (car-adv Faults::replace)
+        // A state read the test replaced on the runtime's state, asked of it (car-adv Faults::replace)
         "replace" => {
             let method = c.need(Some(0), "method")?;
             let on = car_machine::pyval::truthy(&c.or(Some(1), "on", Value::Bool(true)));
@@ -941,7 +941,7 @@ fn runtime_call(
             });
             Ok(Value::Null)
         }
-        // seat proxy5h: a state method the test replaced on this runtime's state (ops_proxy5h.rs `told`)
+        // A state method the test replaced on this runtime's state (ops_proxy5h.rs `told`)
         "p5h_replaced" => {
             shared.enter(|runtime| ops_proxy5h::told(session.id, &runtime.state, args))
         }
@@ -973,7 +973,7 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.try_borrow_mut().expect("already borrowed");
-                // seat proxy5a3: prompt_queue's `sender(record, backend)` and `watched_due(view)` as a test calls them
+                // prompt_queue's `sender(record, backend)` and `watched_due(view)` as a test calls them
                 if let Some(found) = with_view(viewed.clone(), || {
                     ops_proxy5a3::code_call(
                         &mut **code,
@@ -985,7 +985,7 @@ fn runtime_call(
                 }) {
                     return found.map(|said| said_reply(session, said));
                 }
-                // seat proxy5b2: the resident's P8 / P22 as a test calls them on the code (`code.tick({})`)
+                // The resident's P8 / P22 as a test calls them on the code (`code.tick({})`)
                 if let Some(point @ ("tick" | "resident")) = word(&method) {
                     let view = ProxyView {
                         session: session.id,
@@ -1002,11 +1002,11 @@ fn runtime_call(
                         .map(|said| said_reply(session, said))
                         .map_err(|raised| Fault::class(&raised.class));
                 }
-                // seat proxy5h: the hooks it forwards (goal_continuation's `gate`)
+                // The hooks it forwards (goal_continuation's `gate`)
                 if let Some(found) = ops_proxy5h::code_call(&mut **code, &method, &arguments) {
                     return found;
                 }
-                // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
+                // The pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
                 if word(&method) == Some("holds") {
                     let record = match &arguments {
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
@@ -1018,7 +1018,7 @@ fn runtime_call(
                         None => Err(Fault::new("AttributeError", "no such method of this code")),
                     };
                 }
-                // seat proxy5a: silent_continuation's P15 `delivery(record)` as a test calls it on the code
+                // silent_continuation's P15 `delivery(record)` as a test calls it on the code
                 if word(&method) == Some("delivery") {
                     let record = match &arguments {
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
@@ -1029,7 +1029,7 @@ fn runtime_call(
                         .map(ops_proxy4a::said)
                         .map_err(|raised| Fault::class(&raised.class));
                 }
-                // seat proxy5a2: goal_continuation's P16 `unloaded(record)` as a test calls it on the code: the code itself
+                // goal_continuation's P16 `unloaded(record)` as a test calls it on the code: the code itself
                 // where it names its route
                 if word(&method) == Some("unloaded") {
                     let record = match &arguments {
@@ -1041,13 +1041,13 @@ fn runtime_call(
                         .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));
                 }
-                // seat proxy5g: wake_for_reset's watch, `code.look()` (ops_proxy5g.rs)
+                // wake_for_reset's watch, `code.look()` (ops_proxy5g.rs)
                 if let Some(found) =
                     ops_proxy5g::code_call(&mut **code, word(&method).unwrap_or_default())
                 {
                     return found;
                 }
-                // seat proxy5i: a hook a test calls on the code by name (worlds.py RustCode SAID: reset_credit's schedule)
+                // A hook a test calls on the code by name (worlds.py RustCode SAID: reset_credit's schedule)
                 if let Some(found) = ops_proxy5i::code_call(
                     code.as_mut(),
                     word(&method).unwrap_or_default(),
@@ -1055,7 +1055,7 @@ fn runtime_call(
                 ) {
                     return found;
                 }
-                // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
+                // window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {
                     let anchor = code
                         .as_any()
@@ -1065,7 +1065,7 @@ fn runtime_call(
                         })?;
                     return Ok(anchor.pending_seen().unwrap_or(Value::Null));
                 }
-                // seat proxy5e: stop_hook_continuation's P8 `tick(view)` as a test calls it on the code
+                // stop_hook_continuation's P8 `tick(view)` as a test calls it on the code
                 if word(&method) == Some("tick") {
                     return crate::ops_proxy5e_hook::tick(&mut **code, &view());
                 }
@@ -1073,8 +1073,8 @@ fn runtime_call(
                     .as_any()
                     .and_then(|any| any.downcast_mut::<car_adv::engine::usagestop::UsageStop>())
                     .ok_or_else(|| Fault::new("AttributeError", "no such method of this code"))?;
-                // `notices`, `holding`, seat proxy5c2's `_mark()` and seat inthost's (H3a) `_count`, `_waiting`, `_once`
-                // and `_notice`: the stop's own methods (hooked.rs `stop_method`)
+                // `notices`, `holding`, `_mark()` and `_count`, `_waiting`, `_once` and `_notice`: the stop's own
+                // methods (hooked.rs `stop_method`)
                 let method = word(&method).unwrap_or_default();
                 crate::hooked::stop_method(stop, method, &arguments).map_err(|class| {
                     if class == "AttributeError" {
@@ -1109,7 +1109,7 @@ fn runtime_call(
                 .collect(),
         )),
         "claim" => {
-            // P11 over the proxy (seat proxy3): core's claim, in the test's process, asks the plug's ledger on its own
+            // P11 over the proxy: core's claim, in the test's process, asks the plug's ledger on its own
             // connection; that connection's file crosses here and car-adv's ledger runs on a connection of its own to
             // it (claim.rs).
             let file = c.opt(Some(0), "file");
@@ -1164,7 +1164,7 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
     };
     match (held, method) {
         (Held::Errand(errand), "run") => with_view(field(line, "view").clone(), || {
-            // core's errand guard, the test's own (seat proxy4a): `with guard() as permitted` entered and left over
+            // core's errand guard, the test's own: `with guard() as permitted` entered and left over
             // the pipe around the body, `permitted is True` its answer; a guard that raises is the errand's raise.
             let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
                 let permitted = wire::ask(
@@ -1202,7 +1202,7 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
         (Held::Route(route), "resume") => {
             let words_ = arg(1).into_text().ok();
             let client = arg(2);
-            // core's `still_unloaded` look (seat proxy3): asked back of the test while the route runs, its answer a
+            // core's `still_unloaded` look: asked back of the test while the route runs, its answer a
             // yes only where it is `True` and a raise a no (the reference's `_yes`)
             let session_id = session.id;
             let still = move || {
@@ -1275,7 +1275,7 @@ fn arming_call(
         "disarm" => engine.disarm(&c.need(Some(0), "capability")?, &c.need(None, "actor")?)?,
         "all_off" => engine.all_off(&c.need(None, "actor")?)?,
         "edition_entered" => int(engine.edition_entered()?),
-        "resender" => ops_proxy5f::resender(runtime, args)?, // seat proxy5f2
+        "resender" => ops_proxy5f::resender(runtime, args)?,
         "set_keep_on" => engine.set_keep_on(&KeepRequest {
             capability: c.need(Some(0), "capability")?,
             keep_on: c.need(Some(1), "keep_on")?,

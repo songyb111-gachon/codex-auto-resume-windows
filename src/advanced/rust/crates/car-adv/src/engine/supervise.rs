@@ -1,5 +1,4 @@
-//! Restart the watcher if it stops unexpectedly (`crash_restart`, v0.6.19): P13's answers (seat S7.2e2,
-//! `engine/supervise.py`).
+//! Restart the watcher if it stops unexpectedly (`crash_restart`, v0.6.19): P13's answers (`engine/supervise.py`).
 //!
 //! With this capability on, the launcher asks P13 before it runs the watcher and this answers SUPERVISE: the launcher
 //! runs the watcher as a child of its own and waits for it. Once the child ended the launcher asks again, with its exit
@@ -11,9 +10,9 @@
 //! at the next abnormal end it answers DEFER and one notice of its own kind (`restart_gave_up`) says it was left
 //! stopped. It never kills anything (E8), and answers RESTART only in a launcher it answered SUPERVISE in.
 //!
-//! This file also holds [`Bound`], what `bind(scoped)` hands every S7.2e2 code: the runtime's [`Binding`], or (for the
-//! harness) a state of its own - the Python `Scoped` object a test binds directly - and the small helpers the other
-//! S7.2e2 files share (no seat adds a module: P7-DESIGN 2.1).
+//! This file also holds [`Bound`], what `bind(scoped)` hands each of these codes: the runtime's [`Binding`], or (for
+//! the harness) a state of its own - the Python `Scoped` object a test binds directly - and the small helpers their
+//! files share.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -43,7 +42,7 @@ pub const PHASE_ENDED: &str = "ended";
 /// The notice of its own kind, and core's notifier event that raises it.
 pub const GAVE_UP: &str = "restart_gave_up";
 
-// ---------------------------------------------------------------------------------------------- Bound (all S7.2e2)
+// ---------------------------------------------------------------------------------------------- Bound (shared)
 /// A state a harness binds a code to directly (the Python test's `state.scoped(capability, on=..., ...)`).
 pub trait Direct: Send + Sync {
     /// `f(scoped)` once, with the capability's `Scoped`.
@@ -155,7 +154,7 @@ pub fn system_flag(paths: &Paths) -> Result<Box<dyn Flag>, Raised> {
         .map_err(|_| Raised::new("AdapterError"))
 }
 
-/// `gave_up_notice(paths)` until the entry points hand core's notifier (S6.1/S7.3d: `config.load_settings`,
+/// `gave_up_notice(paths)` until the entry points hand core's notifier (`config.load_settings`,
 /// `settings.notification_enabled(values, GAVE_UP)`, `notifier.build`/`deliver`): not shown.
 pub fn no_notice(_paths: &Paths) -> Result<bool, Raised> {
     Ok(false)

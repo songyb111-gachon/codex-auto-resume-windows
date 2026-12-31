@@ -1,7 +1,7 @@
-//! REVIEW-adv F1 (REVIEW-int5b S1 again, through the plug): core's claim holds BEGIN IMMEDIATE on a connection the
-//! advanced state is attached to (advanced.sqlite is reserved with it) and asks the plug (`claim_ledger`), while another
-//! thread is inside a plug call (`surface`: the tray's move of the ceiling, `advanced_ceiling`) whose state write waits
-//! for that very reservation. The tag: the claim answers at once and the other write lands once the claim commits.
+//! Core's claim holds BEGIN IMMEDIATE on a connection the advanced state is attached to (advanced.sqlite is reserved
+//! with it) and asks the plug (`claim_ledger`), while another thread is inside a plug call (`surface`: the tray's move
+//! of the ceiling, `advanced_ceiling`) whose state write waits for that very reservation. The tag: the claim answers at
+//! once and the other write lands once the claim commits.
 //!
 //! Shared by `advportfix`'s `attach` case and `tests/review7_attach.rs` (`#[path]`). Every path is the caller's scratch home.
 
@@ -112,7 +112,7 @@ pub fn plug(home: &Path) -> AdvancedPlug {
     plug_with(home, Arc::new(|| NOW))
 }
 
-/// The same plug on the caller's clock (seat fix72: advtime's anchor case moves its clock).
+/// The same plug on the caller's clock (advtime's anchor case moves its clock).
 pub fn plug_with(home: &Path, clock: car_adv::runtime::ClockSource) -> AdvancedPlug {
     let text = home.to_string_lossy().into_owned();
     let paths = car_config::Paths::new(

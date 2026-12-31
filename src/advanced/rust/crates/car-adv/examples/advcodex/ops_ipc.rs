@@ -1,4 +1,4 @@
-//! `codex/ipc`'s ops (seat adv72d): `ip.run` (a stop, a start or a steer on a pipe of the diff's own name, never the
+//! `codex/ipc`'s ops: `ip.run` (a stop, a start or a steer on a pipe of the diff's own name, never the
 //! Desktop's: refused here and by car-platform under CAR_NO_REAL_IPC), `ip.filled` and `ip.version` (the shapes). The
 //! request ids count up from 1, as the reference's `uuid4` is made to.
 

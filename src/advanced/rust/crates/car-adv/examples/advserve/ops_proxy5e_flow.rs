@@ -1,4 +1,4 @@
-//! advserve's report.flow (seat proxy5e2; advproxy `proxy5e_flow.py`): the compatibility report's jobs, car-adv's
+//! advserve's report.flow (advproxy `proxy5e_flow.py`): the compatibility report's jobs, car-adv's
 //! `report::flow::Flow`, made two ways.
 //!
 //! * **The test's own flow** (`flow.Flow(paths, runner=..., ...)`, which a test's `make` hands the runtime): the call

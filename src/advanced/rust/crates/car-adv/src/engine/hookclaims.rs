@@ -17,9 +17,9 @@
 //! only and quiet hours from the settings file and the policy keys (`policy`: nothing is written, the hook passes), and, on
 //! core's record of the interruption where there is one, its consent and budget gates.
 //!
-//! SEAT S7.3c. `held` and `spent_on` are shared with the ledger in `state/seam/hooks.rs`; the administrator's
+//! `held` and `spent_on` are shared with the ledger in `state/seam/hooks.rs`; the administrator's
 //! policy keys are the seam [`World::managed`] (`control/policy.managed_policy`, read from the registry by car-control's host).
-//! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait of S7.2a and is not here; what it calls is
+//! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait and is not here; what it calls is
 //! [`blocked_at`] and `hookplugin::follow`.
 
 #[cfg(feature = "proxy-test")]
@@ -68,7 +68,7 @@ pub struct World<'a> {
     pub tokens: Arc<dyn Tokens>,
 }
 
-/// A test seam (seat proxy5j2, the advanced proxy; the product installs none): what a test replaced of what the claim
+/// A test seam (the advanced proxy; the product installs none): what a test replaced of what the claim
 /// calls by name in the reference - `quiet.quiet_until(now, source)` (`mock.patch.object(quiet, "quiet_until", ...)`)
 /// and `ledger.held_by_records(connection, thread_id, now, own)` (a recording function) - asked in car-adv's own
 /// place while `body` of [`with_replaced`] runs.

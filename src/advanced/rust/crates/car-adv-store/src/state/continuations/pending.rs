@@ -53,7 +53,7 @@ pub(crate) fn option_changed(
 ) -> Result<()> {
     if key == crate::vocabulary::OptionKey::WrapAfterReset && !sql::py_eq(value, &Value::from(1)) {
         // Not usage_pause's: its turn after the reset looks at the choice before it starts, and with it off tells the
-        // person to press Resume (review6 A2) - which it can only while the stop still has its words.
+        // person to press Resume - which it can only while the stop still has its words.
         cancel_pending(db, "usage_wrap_up", &Value::Null, now)?;
     }
     Ok(())

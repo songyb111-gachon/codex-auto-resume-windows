@@ -1,4 +1,4 @@
-//! Seat fix72 (issue #72): with "Start the 5-hour window early" on, the anchor started its window until the watcher's
+//! #72: with "Start the 5-hour window early" on, the anchor started its window until the watcher's
 //! first recovery claim; from then on every start was refused `(state)`, retried every 5 minutes and skipped with
 //! `anchor.skip_state` until the watcher restarted.
 //!

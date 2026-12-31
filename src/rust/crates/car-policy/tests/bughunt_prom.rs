@@ -57,7 +57,7 @@ fn an_http_auth_refusal_is_never_a_retryable_connection_failure() {
     assert!(retryable.is_empty(), "{retryable:?}");
 }
 
-/// PROM-4: standard A22 as the maintainer amended it on 2026-12-22: Custom's waits may be typed, within a fixed range.
+/// Standard A22 as amended on 2026-12-22: Custom's waits may be typed, within a fixed range.
 #[test]
 fn a_typed_custom_wait_is_taken_only_within_its_range() {
     let wait = |field: &str, attempt: i64, word: &str| {
@@ -106,7 +106,7 @@ fn a_structured_retry_after_longer_than_a_day_still_sets_a_floor() {
     assert_eq!(failures::retry_after(&info), Some(86401));
 }
 
-/// PROM-6: v0.6.26 took a number of either width, and docs/GUIDE.md says so now.
+/// v0.6.26 took a number of either width, and docs/GUIDE.md says so now.
 #[test]
 fn a_policy_number_is_taken_in_either_width() {
     use car_policy::settings::managed;
@@ -125,7 +125,7 @@ fn a_policy_number_is_taken_in_either_width() {
     );
 }
 
-/// PROM-1's neighbours: every connection word and every spelling of the status; another status leaves the word's own
+/// Its neighbours: every connection word and every spelling of the status; another status leaves the word's own
 /// category, and a usage limit is not a retry: it waits for its reset.
 #[test]
 fn a_refused_sign_in_wins_over_any_retryable_word() {
@@ -154,7 +154,7 @@ fn a_refused_sign_in_wins_over_any_retryable_word() {
             }
         }
     }
-    // A bad request is never retried either (standard A14; the second bug hunt's H9 11).
+    // A bad request is never retried either (standard A14).
     for status in [400, 422] {
         assert_eq!(
             says("httpConnectionFailed", "httpStatusCode", status),
@@ -177,7 +177,7 @@ fn a_refused_sign_in_wins_over_any_retryable_word() {
     );
 }
 
-/// PROM-5's neighbours: the longest wait taken, and the numbers that are no wait.
+/// Its neighbours: the longest wait taken, and the numbers that are no wait.
 #[test]
 fn a_named_wait_is_taken_up_to_a_week_and_no_further() {
     let wait = |seconds: i64| failures::wait_seconds(&Value::from(seconds));
@@ -189,7 +189,7 @@ fn a_named_wait_is_taken_up_to_a_week_and_no_further() {
     }
 }
 
-/// PROM-10's neighbours: a wait of the spacing says that a continuation went, and a wait of the day that five did, only
+/// Its neighbours: a wait of the spacing says that a continuation went, and a wait of the day that five did, only
 /// where they did, inside it; a launch that did not start, or was taken back, went nowhere.
 #[test]
 fn a_wait_says_a_continuation_went_only_where_one_did() {

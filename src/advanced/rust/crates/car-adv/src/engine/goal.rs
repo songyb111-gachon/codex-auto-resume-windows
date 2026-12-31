@@ -1,4 +1,4 @@
-//! `goal_continuation`'s code (seat S7.2e1b; `engine/goal.py`): a conversation's goal Codex paused at a usage limit set
+//! `goal_continuation`'s code (`engine/goal.py`): a conversation's goal Codex paused at a usage limit set
 //! active again - at P16 (a route, while the running app does not hold it), P3 (thread_available's hold while the goal
 //! carries it on; known_failure's VERIFIED_RESET) and P5 (a channel, where M2b passed for the Codex in force).
 //!
@@ -8,15 +8,15 @@
 //! Its seams ([`GoalWorld`]): the app-server session (`session=`), the goals reader (`home=`: a goal that cannot be read
 //! is no goal), M2b's verdict for the Codex in force (`view=`, `measured=`), and the clock.
 //!
-//! v0.6.27 beta (#70, seat GF2; GOAL-FALLBACK-DESIGN 2): where M2b was never made on the Codex in force (no verdict, or a
-//! PASS on another Codex), P5 TRIES the channel while the app holds the conversation - the goal set active and the
-//! continuation queued exactly as v0.6.26 does it, an entry in `goaltries.json` written first ([`super::goaltry`]) -
-//! and P23 (`verify`) has core take it back where Codex did not take it within 150 s, or the goal or the engine changed;
-//! core then releases it and sends the ordinary continuation (P5 and P3 defer for that interruption). P14 (`moved`)
-//! records what each try came to. A PASS on this very Codex is v0.6.26's channel, a FAIL made on it (or the automatic
-//! check's GONE) v0.6.26's DEFER - and from beta.2 (seat nt-c, Q-B) a FAIL made only on another Codex is tried; nothing a try records ever changes what the next interruption is asked (the maintainer's Q1). The
-//! world's three beta seams - `held`, `engine`, `tries` - each answer "cannot tell" in a world that has none, and then
-//! nothing is tried: what every v0.6.26 diff's world gives.
+//! v0.6.27 beta (#70): where M2b was never made on the Codex in force (no verdict, or a PASS on another Codex), P5
+//! TRIES the channel while the app holds the conversation - the goal set active and the continuation queued exactly as
+//! v0.6.26 does it, an entry in `goaltries.json` written first ([`super::goaltry`]) - and P23 (`verify`) has core take
+//! it back where Codex did not take it within 150 s, or the goal or the engine changed; core then releases it and sends
+//! the ordinary continuation (P5 and P3 defer for that interruption). P14 (`moved`) records what each try came to. A
+//! PASS on this very Codex is v0.6.26's channel, a FAIL made on it (or the automatic check's GONE) v0.6.26's DEFER -
+//! and from beta.2 a FAIL made only on another Codex is tried; nothing a try records ever changes what the next
+//! interruption is asked. The world's three beta seams - `held`, `engine`, `tries` - each answer "cannot tell" in a
+//! world that has none, and then nothing is tried: what every v0.6.26 diff's world gives.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -99,7 +99,7 @@ impl GoalWorld {
     }
 }
 
-/// A try P5 named (E1): the interruption's key and the Codex it is tried on. Nothing is written until the send.
+/// A try P5 named: the interruption's key and the Codex it is tried on. Nothing is written until the send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Try {
     pub key: String,
@@ -260,7 +260,7 @@ impl GoalHands {
     }
 
     /// `send(thread_id, prompt, client_id=None)`: the goal set active, then the words added to the queue; never
-    /// raises. With a try (E2), its entry is written once the goal is read and before anything is asked of Codex - a
+    /// raises. With a try, its entry is written once the goal is read and before anything is asked of Codex - a
     /// write that fails is not_started - and an answer of not_started drops it (VOID).
     pub fn send(
         &self,
@@ -274,7 +274,7 @@ impl GoalHands {
     }
 
     /// [`GoalHands::send`] by the look it is given (markerfree's [`Look`]), the set right after it. A try's entry is
-    /// written before the guard is entered (a JSON file, never advanced.sqlite: fix72).
+    /// written before the guard is entered (a JSON file, never advanced.sqlite, which that guard can hold).
     pub fn send_in(
         &self,
         thread_id: &str,
@@ -462,7 +462,7 @@ impl GoalContinuation {
         Some((key, entry, now))
     }
 
-    /// E1, conditions 2-5 of 2.2 (condition 1 is the caller's `limited`): the try P5 may name for `record`, if any.
+    /// The try P5 may name for `record`, if any.
     fn attempt(&self, record: &Value) -> Option<Try> {
         let world = &self.hands.world;
         let tries = world.tries.as_ref()?;
@@ -521,8 +521,8 @@ impl Code for GoalContinuation {
         if q.name != "thread_available" || !usage_record(record) {
             return Ok(Answer::Defer);
         }
-        // The maintainer's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
-        // not carry the conversation on - so the ordinary continuation goes as soon as core releases it.
+        // A try taken back is not held for the goal's runtime - the try just showed it did not carry the conversation
+        // on - so the ordinary continuation goes as soon as core releases it.
         if self
             .entry(record, None)
             .is_some_and(|(_, entry, _)| entry.phase != Phase::Sent)
@@ -555,8 +555,8 @@ impl Code for GoalContinuation {
         let record = q.record.as_value();
         // P5 asked for an interruption at all means core released its row. An entry still TAKING_BACK is one whose
         // FELL_BACK never reached the file (a failed write, a stop between the release and it) before a restart: it is
-        // ended now as E6 ends it, before core's ordinary continuation exists, so P23 never takes that one back
-        // (REVIEW-gf GFR-2). A world with no tries reads nothing here.
+        // ended now as `moved` ends it, before core's ordinary continuation exists, so P23 never takes that one back.
+        // A world with no tries reads nothing here.
         if let Some((key, entry, now)) = self.entry(record, None) {
             if entry.phase == Phase::TakingBack
                 && let Some(tries) = &self.hands.world.tries
@@ -587,7 +587,7 @@ impl Code for GoalContinuation {
         })))
     }
 
-    /// P23 (E3): NOT_CONFIRMED where the try's item is still queued past the window, or the goal or the engine changed;
+    /// P23: NOT_CONFIRMED where the try's item is still queued past the window, or the goal or the engine changed;
     /// DEFER for a row no try of this process's file knows (a v0.6.26 send, a damaged file: core's own `expired`).
     fn verify(&mut self, q: VerifyQuestion<'_>) -> Reply<VerifyDecision> {
         let record = q.record.as_value();
@@ -614,7 +614,7 @@ impl Code for GoalContinuation {
         Some(entry.is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack))
     }
 
-    /// P14 (E5-E8): what the try came to, once core moved its record.
+    /// P14: what the try came to, once core moved its record.
     fn moved(&mut self, q: Movement<'_>) -> Told {
         let (record, state) = (q.record.as_value(), q.state.as_str());
         let (key, entry, now) = self.entry(record, None)?;
@@ -628,7 +628,7 @@ impl Code for GoalContinuation {
         match state {
             "submitting" | "queued" | "withdrawn_unconfirmed" => {}
             "turn_started" => {
-                // E5: a turn ran (on time, or taken late despite the delete). Nothing more is ever sent.
+                // A turn ran (on time, or taken late despite the delete). Nothing more is ever sent.
                 let came = match self.goal_now(record) {
                     Some(goal)
                         if goal.digest == entry.goal
@@ -643,7 +643,7 @@ impl Code for GoalContinuation {
             }
             "submission_unknown" => tries.ended(&key, Came::Unknown, false, now),
             other => {
-                // E6: core released our take-back to waiting - it sends the ordinary continuation. E8: anything else.
+                // Core released our take-back to waiting - it sends the ordinary continuation - or it is anything else.
                 let released = entry.phase == Phase::TakingBack
                     && is(field(record, "state"), "withdrawn_unconfirmed")
                     && is(
@@ -736,9 +736,9 @@ mod tests {
         assert_eq!(M2bWord::of_pass(false), M2bWord::Unknown);
     }
 
-    /// Q-B "and M2b" (v0.6.27 beta.2, seat nt-c): a FAIL made on another Codex is unsettled - the try decides - while a
-    /// FAIL made on the Codex in force, or one with the automatic check's GONE here, stays v0.6.26's DEFER. Before nt-c
-    /// every FAIL was `Fail` (GF2's 2.1: "FAIL on any Codex -> DEFER").
+    /// v0.6.27 beta.2: a FAIL made on another Codex is unsettled - the try decides - while a FAIL made on the Codex in
+    /// force, or one with the automatic check's GONE here, stays v0.6.26's DEFER. Before that every FAIL was `Fail`
+    /// ("FAIL on any Codex -> DEFER").
     #[test]
     fn a_fail_on_another_codex_no_longer_narrows_the_try() {
         let none = Results::new();

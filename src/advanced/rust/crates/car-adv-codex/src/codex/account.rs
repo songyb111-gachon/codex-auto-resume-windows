@@ -1,4 +1,4 @@
-//! `codex/account.py` (seat S7.2b): which Codex account is signed in, and Codex's own sign-out and sign-in
+//! `codex/account.py`: which Codex account is signed in, and Codex's own sign-out and sign-in
 //! (account_switch).
 //!
 //! [`read`] asks the app server `account/read` through a finite session of this capability's own and answers
@@ -304,7 +304,7 @@ pub fn read(opener: &dyn Opener) -> Value {
     }
 }
 
-/// Seat v23w2 (V26): what an account read of the installation of `paths` comes from, written out - the Codex home its
+/// What an account read of the installation of `paths` comes from, written out - the Codex home its
 /// sessions run on (the one the watcher told, else CODEX_HOME's: `inuse::home`) and the stamp (size, written) of its
 /// sign-in file and its config, or "absent" - or None where the home cannot be told. Only the files' stamps are read,
 /// never what they hold.
@@ -499,7 +499,7 @@ impl Live {
         })
     }
 
-    /// [`Live::backend`] found through `discovery`. Seat bridge43 (V15): the installation's own Codex is the one
+    /// [`Live::backend`] found through `discovery`. The installation's own Codex is the one
     /// [`super::kept`] keeps for a short while, and a Backend on another home is a checked copy of it - the same
     /// codex.exe, its checks carried - so a read starts no `codex --version` and no `codex queue --help` of its own
     /// while the engine file and what it was found from stay the same.

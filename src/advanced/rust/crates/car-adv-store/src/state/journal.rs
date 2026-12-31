@@ -66,7 +66,7 @@ fn reason(value: &Value) -> Value {
 }
 
 /// The points a journal line may name: the tag's, then the ones a v0.6.27 beta added (P23 `verify`). advanced.sqlite
-/// (schema 9, D13) has no CHECK on them, so a v0.6.26 reader after a downgrade reads the word as it is.
+/// (schema 9) has no CHECK on them, so a v0.6.26 reader after a downgrade reads the word as it is.
 fn points() -> Vec<&'static str> {
     POINTS
         .iter()

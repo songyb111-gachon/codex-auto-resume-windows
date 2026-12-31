@@ -15,7 +15,7 @@ use crate::engine::sessions::CAPABILITY as OTHER_SESSIONS;
 use crate::engine::silent::CAPABILITY as SILENT;
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, OverrideKind};
 
-/// core's shown reason for a P23 take-back (car-machine's beta vocabulary, seat GF1).
+/// core's shown reason for a P23 take-back (car-machine's beta vocabulary).
 const CHANNEL_NOT_TAKEN: &str = car_machine::vocab_beta::CHANNEL_NOT_TAKEN;
 
 /// `RECORD_MOVES`.
@@ -90,11 +90,11 @@ impl Runtime {
         Ok(())
     }
 
-    /// P14 handed on to the codes that answer at P23 (v0.6.27 beta, seat GF2; no reference): the Goal try learns what
-    /// core did with the item it queued (GOAL-FALLBACK-DESIGN 2.3 E5-E8). A code already made is told; one not yet made
-    /// is made only where its capability last stood on or watched, or for a row a P23 take-back moved (after a restart
-    /// no P23 is asked of a row already taken back, and its entry in `goaltries.json` waits for this move). Nothing new
-    /// is read to decide, so every v0.6.26 row moves as it did. What it answers is not read and never trips it.
+    /// P14 handed on to the codes that answer at P23 (v0.6.27 beta; no reference): the Goal try learns what core did
+    /// with the item it queued. A code already made is told; one not yet made is made only where its capability last
+    /// stood on or watched, or for a row a P23 take-back moved (after a restart no P23 is asked of a row already taken
+    /// back, and its entry in `goaltries.json` waits for this move). Nothing new is read to decide, so every v0.6.26
+    /// row moves as it did. What it answers is not read and never trips it.
     fn verify_moved(&self, record: &Value, state: &str) {
         for definition in self.registry.at(Point::Verify) {
             let made = self.code.borrow().contains_key(&definition.id);
@@ -111,7 +111,7 @@ impl Runtime {
     }
 
     /// A row core took back because the Goal try's P23 said Codex did not take it in time (`last_error`
-    /// `channel_not_taken`, seat GF1): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
+    /// `channel_not_taken`): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
     /// take-back, but neither of theirs (v0.6.26 never writes that reason). A row read from the store says so itself.
     fn channel_taken_back(record: &Value) -> bool {
         field(record, "last_error").as_str_value() == Some(CHANNEL_NOT_TAKEN)
@@ -139,10 +139,10 @@ impl Runtime {
             })
     }
 
-    /// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message that went by Codex's own queue
-    /// behind a running turn (After this turn, or "Add it to Codex's queue now") came to on the Codex in force, kept in
-    /// `localproof.json` for `prompt_queue.after_turn`: delivered VERIFIED, unknown UNKNOWN; every other end (cancelled,
-    /// taken back by a Pause, superseded, handed over) counts nothing. Only where this PC keeps local evidence
+    /// v0.6.27 beta.2: what a queued message that went by Codex's own queue behind a running turn (After this turn, or
+    /// "Add it to Codex's queue now") came to on the Codex in force, kept in `localproof.json` for
+    /// `prompt_queue.after_turn`: delivered VERIFIED, unknown UNKNOWN; every other end (cancelled, taken back by a
+    /// Pause, superseded, handed over) counts nothing. Only where this PC keeps local evidence
     /// (`Arming::local_standing`: never a v0.6.26 world) and MT is not settled on that Codex (no PASS, no FAIL made on
     /// it); written after core's move, outside every state transaction. Nothing here changes what is sent.
     fn after_turn_seen(&self, moved: &crate::state::sql::Row, movement: &str) {

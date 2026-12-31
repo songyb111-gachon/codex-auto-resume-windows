@@ -75,7 +75,7 @@ impl StartRoute for Route {
         }
     }
 
-    /// Core's `_tell` (car-control `codexstart::tell`, Integration 12): the word core made of this route.
+    /// Core's `_tell` (car-control `codexstart::tell`): the word core made of this route.
     fn told(&self, word: &str) {
         Route::told(self, &Value::Str(Str::new(word)));
     }

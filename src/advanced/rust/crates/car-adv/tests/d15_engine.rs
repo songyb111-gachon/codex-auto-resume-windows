@@ -1,8 +1,8 @@
-//! D15 (seat d15a): a panic stands for the Python exception the v0.6.26 reference would have raised at the same place,
+//! A panic stands for the Python exception the v0.6.26 reference would have raised at the same place,
 //! so the advanced engine's update check, wake timer and window anchor catch it in the span the reference's `except`
 //! covers and do what that arm does. Above all, the flag each one sets before its thread starts is cleared after a
-//! panic too: before this seat one panic left `running` (update check, anchor) or `watching` (wake timer) set, and the
-//! capability never ran again until the watcher restarted (D15-PANIC-PLAN 3.2, REVRACE-FINDINGS F4).
+//! panic too: before, one panic left `running` (update check, anchor) or `watching` (wake timer) set, and the
+//! capability never ran again until the watcher restarted.
 //!
 //! Each case forces the panic through a seam the code already takes (the check `run`, the thread `start`/`begin`, the
 //! `Timer`, a harness's request) and runs the code's own thread as the product does: on a thread of its own, joined.
@@ -367,7 +367,7 @@ enum Begun {
     Panics,
 }
 
-/// window_anchor from a reset seen gone by through two idle reads to its request (fix72's path, no core store), the
+/// window_anchor from a reset seen gone by through two idle reads to its request (no core store), the
 /// request ending as `ends` says and its waiting thread begun as `begun` says. The case's log, every line said.
 fn anchor_through_its_request(
     name: &str,

@@ -1,4 +1,4 @@
-//! The probe's ops over the saved accounts (`swap`'s): a store of the reference's own shape - S7.1a's stand-in seal,
+//! The probe's ops over the saved accounts (`swap`'s): a store of the reference's own shape - the stand-in seal,
 //! a scripted lock, the shared token counter, a pinned clock - and `swap`'s world as scripted stand-ins.
 
 use std::cell::{Cell, RefCell};
@@ -263,7 +263,7 @@ fn restart_of(script: &Value) -> impl FnMut(Between) -> Result<Option<(Value, Va
 fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Null => None,
-        other => car_machine::pytext::to_float(other).ok(),
+        other => car_machine::scalar::number_of(other).ok(),
     }
 }
 

@@ -1,4 +1,4 @@
-//! `open_to_send`'s code (seat S7.2e1b; `engine/opentarget.py`): a recovery or a scheduled message that waits only
+//! `open_to_send`'s code (`engine/opentarget.py`): a recovery or a scheduled message that waits only
 //! because the Codex app does not have its conversation open gets that exact conversation opened, once, through Codex's
 //! own link - at P8, as an errand, inside core's errand guard.
 //!
@@ -9,7 +9,7 @@
 //! open: loaded, or not_loaded after LOOKS looks.
 //!
 //! Its seams ([`OpenWorld`]): the idle time (core's `win/powerdown.idle_seconds`), the `codex:` handler
-//! (`control/opencodex.handler_registered`, S7.3a's), the app running (core's `codex/pairing.app_running_now`), the link
+//! (`control/opencodex.handler_registered`), the app running (core's `codex/pairing.app_running_now`), the link
 //! handed to Windows (core's `codex_link`), and the app's hold of one conversation (`inuse.backend(paths).loaded`).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -350,7 +350,7 @@ impl Look {
         if handle.turned_off().map_err(|_| ())? {
             return Ok(());
         }
-        handle.table_writing().map_err(|_| ())?;
+        handle.writing().map_err(|_| ())?;
         let opened = scoped
             .state
             .add_open(&thread, &word(&record), &Value::Float(now))
@@ -363,7 +363,7 @@ impl Look {
         };
         guards(&mut body).map_err(|_| ())?;
         if !handed {
-            handle.table_writing().map_err(|_| ())?;
+            handle.writing().map_err(|_| ())?;
             scoped
                 .state
                 .settle_open(&Value::from(opened), &word(OpenOutcome::Refused.as_str()))
@@ -399,7 +399,7 @@ fn settle(scoped: &Scoped<'_>, memory: &mut Memory, found: &[Candidate]) {
             continue;
         };
         memory.pending.remove(&open);
-        let settled = scoped.handle().table_writing().and_then(|()| {
+        let settled = scoped.handle().writing().and_then(|()| {
             scoped
                 .state
                 .settle_open(&Value::from(open), &word(outcome.as_str()))

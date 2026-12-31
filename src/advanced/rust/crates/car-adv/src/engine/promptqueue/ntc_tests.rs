@@ -1,4 +1,4 @@
-//! What a queued message's end tells of After this turn (v0.6.27 beta.2, seat nt-c; PQ's F-cases).
+//! What a queued message's end tells of After this turn (v0.6.27 beta.2; PQ's F-cases).
 use super::after_turn_outcome;
 use crate::proof::Outcome;
 use crate::state::sql::{Row, key, string};

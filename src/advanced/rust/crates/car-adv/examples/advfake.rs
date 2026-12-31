@@ -1,4 +1,4 @@
-//! advfake: a stand-in for `codex.exe` that S7.2c's diffs (`tests/rustdiff/advcodex.py`) copy into a scratch folder and
+//! advfake: a stand-in for `codex.exe` that the diffs (`tests/rustdiff/advcodex.py`) copy into a scratch folder and
 //! that both the reference and car-adv start (always with `CREATE_NO_WINDOW`). Dev only, never shipped; it starts
 //! nothing and reads nothing but `advfake.json` beside itself, and appends what it was asked to `advfake.log.jsonl`
 //! there: its arguments, its working folder and `CODEX_HOME`.

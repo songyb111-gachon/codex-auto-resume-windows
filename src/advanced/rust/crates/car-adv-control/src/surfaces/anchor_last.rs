@@ -1,10 +1,10 @@
-//! v0.6.27-beta.8 (Discussion #76, seat logs76): window_anchor's last start in the status - when it started, how its
+//! v0.6.27-beta.8 (Discussion #76): window_anchor's last start in the status - when it started, how its
 //! request ended and the tokens Codex reported for that turn - beside the tag's view ([`anchor_view`]), under a key
 //! of its own so the view stays the tag's, key for key.
 
 use super::*;
 
-/// v0.6.27-beta.8 (Discussion #76, seat logs76): the status key of window_anchor's last start, read while it stands on.
+/// v0.6.27-beta.8 (Discussion #76): the status key of window_anchor's last start, read while it stands on.
 pub const ANCHOR_LAST: &str = "window_anchor_last";
 /// How a start's request ended, in window_anchor's own journal codes (the registry's `codes`): the window started and
 /// its reset fixed, the request done but no window shown, the request's exit code not 0, or the request ended at its

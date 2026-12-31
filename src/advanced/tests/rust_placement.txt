@@ -88,25 +88,25 @@ control control::analytics::csv
 control control::analytics::rules codex::home codex::tokens proof
 control control::autoswitch codex::authfile codex::live_profiles codex::swap profiles state state::seam::accounts state::session vocabulary
 control control::autoswitch::choice codex::authfile codex::swap
-control control::autoswitch::commands codex::swap
-control control::autoswitch::reads codex::account codex::swap
+control control::autoswitch::commands codex::swap state::session
+control control::autoswitch::reads codex::account codex::swap state::session
 control control::chat codex::conversation codex::home codex::turns state state::py state::sql vocabulary
 control control::codexstart
 control control::context arming courier::main registry state state::sql vocabulary
 control control::conversations codex::home codex::threads codex::turns state vocabulary
 control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials jsonx state state::py state::sql vocabulary
 control control::earlycheck state state::freshness vocabulary
-control control::fleet state::py state::sql vocabulary
-control control::fleet::peers codex::turns
+control control::fleet state::sql vocabulary
+control control::fleet::peers
 control control::follow codex::home state state::freshness vocabulary
 control control::hookplugin hook::format
 control control::keepgoing state state::sql vocabulary
 control control::kit state state::freshness state::sql vocabulary
 control control::meter raised state::sql
 control control::opencodex
-control control::powertasks codex::home codex::threads codex::turns state state::py vocabulary
+control control::powertasks codex::home codex::threads codex::turns state vocabulary
 control control::powertasks::list
-control control::prompts images proof state state::prompts state::py state::sql vocabulary
+control control::prompts images proof state state::prompts state::sql vocabulary
 control control::remote courier::address courier::keep courier::main courier::remote courier::resident credentials jsonx state state::py state::sql vocabulary
 control control::resets codex::home state state::calls state::resets state::schema state::sql vocabulary
 control control::resets::counts
@@ -169,7 +169,7 @@ engine engine::credits codex::credits codex::session control::resets proof vocab
 engine engine::credits::choice
 engine engine::credits::seen
 engine engine::earlyreset control::earlycheck state::session
-engine engine::emptyreply codex::lineage codex::turns state::errors state::py state::scoped state::sql vocabulary
+engine engine::emptyreply codex::lineage codex::turns state::errors state::scoped state::sql vocabulary
 engine engine::everyconversation
 engine engine::fallback codex::headless state::scoped state::sql vocabulary
 engine engine::feed courier::launch courier::scoped state::py
@@ -371,13 +371,13 @@ store state::unlaunched
 store state::usenow vocabulary
 policy statement jsonx vocabulary
 policy statement_gen
-control surfaces arming autocheck codex::account codex::authfile codex::home codex::restart codex::swap courier::feed credentials profiles state state::freshness state::py vocabulary watchlog
+control surfaces arming autocheck codex::account codex::authfile codex::home codex::restart codex::swap courier::feed credentials profiles state state::freshness vocabulary watchlog
 control surfaces::anchor_last vocabulary
 control surfaces::anchor_view vocabulary
 control surfaces::localproof_diag
-control surfaces::model state::py
+control surfaces::model
 control surfaces::proxy5j2_environ_tests
-control surfaces::session_rows codex::home state::py
+control surfaces::session_rows codex::home
 control surfaces::supervised
 policy try_result
 machine turn

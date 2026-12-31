@@ -1,4 +1,4 @@
-//! Seat fix72 (issue #72), the second site of the same class: usage_pause's reset message carried by the forced stop's
+//! #72, the second site of the same class: usage_pause's reset message carried by the forced stop's
 //! own turn (v0.6.26, engine/usagestop.rs `Launch`) writes its launch - the record in flight, the rule launching - with
 //! `carry_message` on the advanced state's OWN connection, inside core's errand guard, just before the one request.
 //! After any claim in the same process the guard's `BEGIN IMMEDIATE` holds advanced.sqlite reserved through the

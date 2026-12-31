@@ -1,5 +1,5 @@
-//! The measurement harness's differential probe (seat S7.4): never shipped, built on demand
-//! (`cargo build --release -p car-adv --example advmeasure`, from `src/advanced/rust`).
+//! The measurement harness's differential probe: never shipped, built on demand (`cargo build --release -p car-adv
+//! --example advmeasure`, from `src/advanced/rust`).
 //!
 //! `advmeasure` reads one request on stdin, `{"cases": [...]}`, and writes `{"results": [...]}`: for each case what
 //! `tests/rustdiff/advmeasure.py`'s reference script writes for it - the answer or the class raised, and every call
@@ -289,7 +289,7 @@ impl Clock {
             if !matches!(get(step, "at"), Some(Value::Int(at)) if at.as_i64() == Some(self.slept)) {
                 continue;
             }
-            // `goals_sql` (seat fixb): Codex's goals database, the goal's id the audit's F21 compares.
+            // `goals_sql`: Codex's goals database, the goal's id the probe compares.
             for (field, file) in [
                 ("history_sql", "thread_history_1.sqlite"),
                 ("goals_sql", "goals_1.sqlite"),

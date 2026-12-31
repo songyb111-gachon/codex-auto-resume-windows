@@ -181,7 +181,7 @@ impl Session {
                     .position(|b| !(b.is_ascii_alphanumeric() || *b == b'-'))
                     .unwrap_or(bytes.len());
                 let feature = each[..end].to_ascii_lowercase();
-                let params = py_strip(&each[end..]).to_owned();
+                let params = car_machine::chars::strip(&each[end..]).to_owned();
                 let append = feature == "auth";
                 put(feature, params, append);
             }
@@ -391,10 +391,6 @@ fn parse_code(code: &[u8]) -> Option<i64> {
     } else {
         magnitude
     })
-}
-
-fn py_strip(text: &str) -> &str {
-    car_machine::chars::strip(text)
 }
 
 /// `_quote_periods`: every line that starts with a period has it doubled.

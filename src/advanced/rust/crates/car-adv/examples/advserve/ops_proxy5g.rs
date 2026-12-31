@@ -1,5 +1,5 @@
-//! advserve's calls and worlds of seat proxy5g (completion part 5, the codes withheld before: wake_for_reset,
-//! idle_update_check, crash_restart, usage_analytics), forwarded by advproxy's `proxy5g_*.py`.
+//! advserve's calls and worlds (the codes withheld before: wake_for_reset, idle_update_check, crash_restart,
+//! usage_analytics), forwarded by advproxy's `proxy5g_*.py`.
 //!
 //! The four codes the runtime makes are ASKED now (refused.rs): every hand is asked of the test as the reference's own
 //! code reads it off itself - `code._timer`, `code._start`, `code._run`, `code._managed`, `code._installed`,

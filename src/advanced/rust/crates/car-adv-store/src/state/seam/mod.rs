@@ -3,7 +3,7 @@
 //!
 //! | here | stands in for | replaced by |
 //! |---|---|---|
-//! | [`hooks`] | `engine/hookclaims.py` `held`/`spent_on`, `control/sendnow.py` `fresh` | S7.2, S7.3 |
+//! | [`hooks`] | `engine/hookclaims.py` `held`/`spent_on`, `control/sendnow.py` `fresh` | car-adv |
 //! | [`Tokens`] | `secrets.token_hex` | car-platform's random source, at the entry points |
 
 pub mod accounts;

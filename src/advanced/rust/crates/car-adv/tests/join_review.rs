@@ -1,5 +1,5 @@
-//! What a reader of the joined mends found (v0.6.29, plans/v0629/reviews/join-jra.md 3, 6 and 7), asked of the bridge's
-//! own commands over a scratch home: no Codex, no account and no folder of this PC is read.
+//! What a reader of the joined mends found (v0.6.29), asked of the bridge's own commands over a scratch home: no Codex,
+//! no account and no folder of this PC is read.
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

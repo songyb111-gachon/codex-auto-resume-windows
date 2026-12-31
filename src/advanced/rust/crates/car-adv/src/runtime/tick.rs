@@ -17,7 +17,7 @@ use car_adv_machine::raised::RuntimeResult;
 const CLOUD_GUARDS: usize = 2;
 
 /// `_Errands`: the errands of every capability on at P8 (or P22), joined; core runs this once, last in the tick, and
-/// each errand runs in the registry's order. One that raises (or panics, D15) trips its own capability alone; one that
+/// each errand runs in the registry's order. One that raises (or panics) trips its own capability alone; one that
 /// asks for a tripwire has its capability turned off, or, kept on, noted (K7, K8).
 pub struct Errands {
     runtime: Weak<Shared>,
@@ -25,7 +25,7 @@ pub struct Errands {
 }
 
 impl Errands {
-    /// **Test seam** (seat proxy5b4): `_Errands.errands`' capabilities, in the order their errands run.
+    /// **Test seam**: `_Errands.errands`' capabilities, in the order their errands run.
     pub fn capabilities(&self) -> Vec<String> {
         self.errands
             .iter()
@@ -104,9 +104,9 @@ impl Runtime {
         for definition in self.registry.at(Point::Tick) {
             let state = states.state_of(&definition.id);
             if state != ArmingState::Armed && tended(&definition.id) {
-                // `_own(self._code_of(definition), "tend")`. The audit's F16 (seat fixb): a `make` that raises here
-                // fails this capability's tend alone, as its tend's own raise does - the reference let it out of the
-                // whole tick (its line was outside the try), so one faulty make stopped P8 for every capability.
+                // `_own(self._code_of(definition), "tend")`. A `make` that raises here fails this capability's tend
+                // alone, as its tend's own raise does - the reference let it out of the whole tick (its line was
+                // outside the try), so one faulty make stopped P8 for every capability.
                 let tend = self.call_own(definition, |code| code.tend(view).map(Ok));
                 match tend {
                     // Already off or watched: the next tick asks the make again.

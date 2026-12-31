@@ -1,9 +1,9 @@
 //! The advanced edition's state: one file, `config/advanced/advanced.sqlite`, and nothing else (the package
-//! `codex_auto_resume_advanced/state/`, seat S7.1a).
+//! `codex_auto_resume_advanced/state/`).
 //!
 //! The implementation is replaced, not the behaviour: the reference (the v0.6.26 tag; v0.6.26-beta.2 until it
 //! exists) and this module open, migrate, write and read the same files to the same bytes, and each reads what the
-//! other wrote (`tests/rustdiff/diffs_advstore*.py`). D13: schema 9, readable from 7.
+//! other wrote (`tests/rustdiff/diffs_advstore*.py`). Schema 9, readable from 7.
 //!
 //! | Python | here |
 //! |---|---|
@@ -17,7 +17,7 @@
 //!
 //! The methods take Python-model values (`car_machine::json::Value`) where the reference checks a value's type
 //! itself, so a wrong type is refused exactly as there; [`calls`] is the reference's call surface by method name, which
-//! the differential harness and a Python shim use. What it reads of modules other seats port is in [`seam`].
+//! the differential harness and a Python shim use. What it reads of other modules is in [`seam`].
 
 pub(crate) mod agent_host;
 pub mod analytics;

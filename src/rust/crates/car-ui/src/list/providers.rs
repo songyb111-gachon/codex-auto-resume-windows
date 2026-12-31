@@ -13,7 +13,7 @@ use crate::{
     scroll::Extents,
     tree::{NodeId, Tree},
 };
-use car_platform::ui::{Pixels, frame::Bounds};
+use car_platform::ui::{Pixels, access::Popup, frame::Bounds};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -46,7 +46,6 @@ pub struct Providers {
     pub page: Option<(NodeId, String)>,
     kept: Kept,
 }
-pub use car_platform::ui::access::Popup as Notice;
 /// A virtual child as it was told of: what holds it, where it stands there, and which one of those that can stand there it
 /// is - the opening of a menu, the value of a choice. Another one in the same place is another element.
 type Told = (Key, Part, String);
@@ -88,13 +87,13 @@ fn choice(text: &str, chosen: bool) -> Said<'_> {
 impl Providers {
     /// Return transitions once, including on the last update (empty nodes).
     /// The host delivers close while the corresponding provider is still alive.
-    pub fn notices(&mut self, nodes: &[Node<'_>]) -> Vec<Notice> {
+    pub fn notices(&mut self, nodes: &[Node<'_>]) -> Vec<Popup> {
         let mut events = vec![];
         let mut now = HashMap::new();
         for n in nodes {
             let event = match n.said.role {
-                Role::Tip => Notice::TipOpened(n.key),
-                Role::Menu => Notice::MenuOpened(n.key),
+                Role::Tip => Popup::TipOpened(n.key),
+                Role::Menu => Popup::MenuOpened(n.key),
                 _ => continue,
             };
             if self.popups.get(&n.key) != Some(&n.said.role) {
@@ -105,9 +104,9 @@ impl Providers {
         for (&k, &role) in &self.popups {
             if now.get(&k) != Some(&role) {
                 events.push(if role == Role::Tip {
-                    Notice::TipClosed(k)
+                    Popup::TipClosed(k)
                 } else {
-                    Notice::MenuClosed(k)
+                    Popup::MenuClosed(k)
                 })
             }
         }
@@ -118,13 +117,13 @@ impl Providers {
     pub fn publish(&mut self, access: &access::Access, nodes: &[Node<'_>], focus: Option<Key>) {
         let events = self.notices(nodes);
         for &e in &events {
-            if matches!(e, Notice::MenuClosed(_) | Notice::TipClosed(_)) {
+            if matches!(e, Popup::MenuClosed(_) | Popup::TipClosed(_)) {
                 access.popup(e, &[], None)
             }
         }
         access.update(|| (nodes.iter().cloned(), focus));
         for e in events {
-            if matches!(e, Notice::MenuOpened(_) | Notice::TipOpened(_)) {
+            if matches!(e, Popup::MenuOpened(_) | Popup::TipOpened(_)) {
                 access.popup(e, nodes, focus)
             }
         }

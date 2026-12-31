@@ -51,7 +51,7 @@ fn format_named(name: &str) -> Result<HookFormat, Failure> {
 }
 
 /// The tree's folder in both its spellings, the longer first: as handed, and as Windows resolves it (an 8.3 TEMP's long
-/// name, as a GitHub runner's RUNNER~1 is; seat ci83). The product resolves a home, so either can come back.
+/// name, as a GitHub runner's RUNNER~1 is). The product resolves a home, so either can come back.
 fn spellings(base: &str) -> Vec<String> {
     let mut found = vec![base.to_owned(), car_platform::paths::realpath(base)];
     found.sort_by_key(|each| std::cmp::Reverse(each.len()));

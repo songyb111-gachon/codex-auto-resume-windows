@@ -1,5 +1,5 @@
 //! `codex/threads.py`: a person's own conversations and their names, read-only, for the Dashboard's Find a conversation
-//! alone (seat S7.2c). One statement per ordering; a conversation with no name is left out. Rows are read one at a time,
+//! alone. One statement per ordering; a conversation with no name is left out. Rows are read one at a time,
 //! as the reference's cursor reads them, so a row past the limit is never read.
 
 use std::collections::BTreeSet;

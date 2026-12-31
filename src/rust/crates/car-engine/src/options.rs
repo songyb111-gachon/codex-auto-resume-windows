@@ -23,7 +23,7 @@ use crate::{Engine, Res, Row, Session, SessionSettings};
 pub const BACKOFF_LADDER: [i64; 4] = [30, 60, 120, 300];
 /// A transient failure waits on a bounded ladder, never on a usage reset.
 pub const TRANSIENT_BACKOFF: [i64; 5] = [5, 15, 30, 60, 120];
-/// How long the watcher waits to see a queued continuation delivered (the maintainer, 2026-11-10). What the watcher's
+/// How long the watcher waits to see a queued continuation delivered (2026-11-10). What the watcher's
 /// engines are built with; a bare Engine keeps 180.
 pub const DELIVERY_TIMEOUT: i64 = 300;
 
@@ -362,7 +362,7 @@ impl Engine {
     }
 
     /// `_more_quiet`: each window an administrator's QuietHours key holds beside the person's own (empty with none) -
-    /// what `apply_policy` adopted, read by a harness that mirrors the engine's fields (seat core5).
+    /// what `apply_policy` adopted, read by a harness that mirrors the engine's fields.
     pub fn more_quiet(&self) -> &[Value] {
         &self.more_quiet
     }
@@ -381,7 +381,7 @@ impl Engine {
 
     /// The last look at quiet hours before a launch, taken inside the store's write lock beside the consent read there
     /// (`permitted`): the look before it (`presend_problem`) can be minutes old by then - a busy store, a clock set
-    /// ahead, a PC that slept (FLOW-4). What cannot be told is not a launch.
+    /// ahead, a PC that slept. What cannot be told is not a launch.
     pub(crate) fn launch_now(&self, permitted: bool) -> bool {
         permitted && self.launch_at(self.now())
     }

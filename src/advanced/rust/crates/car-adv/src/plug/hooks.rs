@@ -203,7 +203,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn served_elsewhere(&self) -> Result<Vec<String>, HookFailed> {
-        // v0.6.26 final (S5): what a capability's own look last found the app main running instead (codex/inuse.py
+        // v0.6.26 final: what a capability's own look last found the app main running instead (codex/inuse.py
         // `elsewhere`); nothing is opened or read here, and anything that goes wrong is the empty set.
         Ok(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             crate::codex::inuse::elsewhere(Some(&self.paths.home))

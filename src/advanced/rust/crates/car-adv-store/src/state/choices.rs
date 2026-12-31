@@ -5,6 +5,7 @@
 //! its own through [`super::scoped::Scoped`].
 
 use car_machine::json::{Str, Value};
+use car_machine::scalar::scalar_text;
 use car_policy::classify::failures;
 use car_policy::classify::vocab_gen::failures as failure_words;
 use car_policy::plug::vocab_gen::domain_plug::{FAILURE_FORMS, TAKE_UP};
@@ -117,13 +118,8 @@ fn is_stamp(capability: &Value, key: &Value) -> bool {
     let Some(capability) = py::text(capability) else {
         return false;
     };
-    let key = key_text(key);
+    let key = scalar_text(key);
     stamps(capability).iter().any(|stamp| *stamp == key)
-}
-
-/// `str(key)`.
-fn key_text(key: &Value) -> String {
-    py::py_str(key)
 }
 
 /// `CARRIED`: the choices whose missing row is not their default.
@@ -392,7 +388,7 @@ impl AdvancedState {
             Some(connection) => sql::one(
                 connection,
                 "SELECT value FROM options WHERE capability=? AND choice=?",
-                &[capability.clone(), string(&key_text(key))],
+                &[capability.clone(), string(&scalar_text(key))],
             ),
         })?;
         Ok(match row {
@@ -417,7 +413,7 @@ impl AdvancedState {
                 connection,
                 "INSERT INTO options (capability, choice, value) VALUES (?,?,?) \
                  ON CONFLICT (capability, choice) DO UPDATE SET value=excluded.value",
-                &[capability.clone(), string(&key_text(key)), value.clone()],
+                &[capability.clone(), string(&scalar_text(key)), value.clone()],
             )?;
             Ok(true)
         })
@@ -433,7 +429,7 @@ impl AdvancedState {
             Some(connection) => Ok(sql::exec(
                 connection,
                 "DELETE FROM options WHERE capability=? AND choice=?",
-                &[capability.clone(), string(&key_text(key))],
+                &[capability.clone(), string(&scalar_text(key))],
             )? == 1),
         })
     }
@@ -545,7 +541,7 @@ impl AdvancedState {
         }
         let actor_word = py::closed(actor_word, Actor::ALL, "actor")?;
         let now = self.now(at)?;
-        let key = string(&key_text(key));
+        let key = string(&scalar_text(key));
         self.writing(|connection| {
             let current = current_generation(connection, generation)?;
             if matches!(words, Value::Null) {

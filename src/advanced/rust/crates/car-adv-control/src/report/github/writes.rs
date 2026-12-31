@@ -62,7 +62,7 @@ pub fn publish(
 }
 
 /// `publish` with `before` told what was written so far (`ready.written` as the reference's `before()` could read it).
-/// TEST SEAM (seat proxy5e): the product's `publish` hands a `before` that does not look; the advanced proxy shows a
+/// TEST SEAM: the product's `publish` hands a `before` that does not look; the advanced proxy shows a
 /// test's `Ready.written` what car-adv's holds at each ask.
 pub fn publish_told(
     ready: &mut Ready,

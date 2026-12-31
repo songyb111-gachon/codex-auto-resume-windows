@@ -1,4 +1,4 @@
-//! Seat O3's rows of measure_held.rs's probes, a test-only child of evidence_o3.rs beside the other rows.
+//! The rows of measure_held.rs's probes, a test-only child of evidence_o3.rs beside the other rows.
 
 use super::*;
 

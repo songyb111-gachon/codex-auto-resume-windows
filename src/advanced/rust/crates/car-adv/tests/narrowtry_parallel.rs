@@ -1,6 +1,5 @@
-//! Seat nt-b (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.2, DECISIONS.md "The seven narrowed capabilities" Q-E: "the person's
-//! Workers choice at once", not the ramp): parallel_dispatch's P12 on a Codex MQ did not pass on. Where MQ neither passed
-//! nor failed there (a FAIL made on another Codex no longer narrows, Q-B) the Workers option stands as chosen; a FAIL on
+//! v0.6.27 beta.2: parallel_dispatch's P12 on a Codex MQ did not pass on. Where MQ neither passed
+//! nor failed there (a FAIL made on another Codex no longer narrows) the Workers option stands as chosen; a FAIL on
 //! the Codex in force, a table that cannot be read and a world with no narrowing keep v0.6.26's two at most.
 //!
 //! Run: `cargo test --locked -p car-adv --test narrowtry_parallel` (in src/advanced/rust).

@@ -1,4 +1,4 @@
-//! `engine/wrapwords.py` (seat S7.2d): the wrap-up's words - what usage_wrap_up sends, exactly.
+//! `engine/wrapwords.py`: the wrap-up's words - what usage_wrap_up sends, exactly.
 //!
 //! A person picks the wording (`wrap_style`): 1 short, 2 standard, 3 detailed, 4 with the numbers, or 5 Custom - the
 //! person's own text for each window, checked as the custom continuation text is ([`check_custom`]), which gets the
@@ -101,7 +101,7 @@ pub fn check_custom(text: &Value) -> Result<String, WordingError> {
         return Err(WordingError::Empty);
     };
     let text = String::from_utf8_lossy(held.as_bytes()).into_owned();
-    if car_machine::pytext::strip(&text).is_empty() {
+    if car_machine::chars::strip(&text).is_empty() {
         return Err(WordingError::Empty);
     }
     if text.chars().count() > car_policy::classify::continuation::MAX_CUSTOM_LENGTH {
@@ -203,7 +203,7 @@ fn py_int(value: &Value) -> Result<String, FaultKind> {
         }
         Value::Str(text) => {
             let text = String::from_utf8_lossy(text.as_bytes()).into_owned();
-            match car_machine::pytext::parse_int(&text, 10) {
+            match car_machine::scalar::parse_int(&text, 10) {
                 Some(parsed) => match parsed.magnitude {
                     Some(magnitude) if parsed.negative && magnitude != 0 => {
                         Ok(format!("-{magnitude}"))

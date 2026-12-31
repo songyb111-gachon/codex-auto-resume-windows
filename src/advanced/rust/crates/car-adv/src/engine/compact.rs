@@ -1,4 +1,4 @@
-//! `compact_continue`'s code (seat S7.2e1; `engine/compact.py`): compact a full conversation, then continue (P17, P3,
+//! `compact_continue`'s code (`engine/compact.py`): compact a full conversation, then continue (P17, P3,
 //! P16, and P8 for its runs).
 //!
 //! P17 admits Codex's own `contextWindowExceeded` alone; P3 known_failure admits again while worth going on (under a

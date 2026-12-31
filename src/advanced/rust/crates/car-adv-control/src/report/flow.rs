@@ -11,9 +11,9 @@
 //!
 //! What a report holds, its bytes and every status are kept in this process's memory and nowhere else; the journal gets
 //! one closed code a step (`rpt.<code>`) and is never read to decide anything. A fault of this code - anything but a
-//! refusal - turns the capability off (hook_exception); a panic is one (D15).
+//! refusal - turns the capability off (hook_exception); a panic is one.
 //!
-//! SEAT S7.3c. The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
+//! The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
 //! diffs hand them data (`tests/rustdiff/diffs_advreport_flow.py`).
 
 mod asking;

@@ -1,4 +1,4 @@
-//! `control/prompts.py` (seat S7.3a): the Dashboard's prompt queue (v0.6.15-beta) - the queued prompts read, one
+//! `control/prompts.py`: the Dashboard's prompt queue (v0.6.15-beta) - the queued prompts read, one
 //! added, one cancelled, one held let go on, one still waiting edited, and the completed ones a person was shown
 //! deleted from the list - with each prompt's pictures (v0.6.20, `images.rs`) and the steers History lists.
 
@@ -72,7 +72,7 @@ fn placed(runtime: &dyn Context, prompt: &Value) -> bool {
 fn key(prompt: &Value) -> String {
     match prompt {
         Value::Int(number) => number.to_string(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 
@@ -219,7 +219,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
         ("after_turn_unproven", Value::Bool(unproven)),
         ("after_turn_failed", Value::Bool(after_turn_failed)),
     ];
-    // beta.2 (seat nt-c): what this PC has seen of After this turn on the Codex in force, only where it has seen any.
+    // beta.2: what this PC has seen of After this turn on the Codex in force, only where it has seen any.
     if let Some(local) = local {
         pairs.push(("after_turn_local", local));
     }
@@ -248,9 +248,9 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
 
 /// The card's After this turn mark: (unproven, failed, what this PC has seen). v0.6.26's words from `verdict(MT)` - a
 /// FAIL made on any Codex is "failed" - in every world that keeps no local evidence and where the evidence cannot be
-/// read. Where it is kept (v0.6.27 beta.2, seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ", Q-B): only a FAIL made on the Codex
-/// in force is "failed", and on a Codex MT has not settled, `{"engine", "worked", "unknown"}` of the messages that went
-/// by Codex's queue there, once any has ended either way.
+/// read. Where it is kept (v0.6.27 beta.2): only a FAIL made on the Codex in force is "failed", and on a Codex MT has
+/// not settled, `{"engine", "worked", "unknown"}` of the messages that went by Codex's queue there, once any has ended
+/// either way.
 fn after_turn(runtime: &dyn Context) -> (bool, bool, Option<Value>) {
     use crate::proof::{Route, Standing};
     if let Some(here) = runtime.arming().local_standing(Measurement::Mt)
@@ -327,7 +327,7 @@ fn staged(runtime: &dyn Context, asked: &Value, prompt: Option<&Value>) -> Resul
             return Ok(Err(Refusal::InvalidRequest.as_str().into()));
         }
         if let Some(id) = map.get("id") {
-            // The audit's F20 (seat fixb): an id that is a list or a dict is refused as any other wrong id is
+            // An id that is a list or a dict is refused as any other wrong id is
             // (invalid_request, the copies made so far removed); the reference's `in` raised TypeError (unhashable)
             // out of the bridge and left the copies behind.
             if matches!(id, Value::Array(_) | Value::Object(_)) {

@@ -1,4 +1,4 @@
-//! The stand-in Windows the S7.2c diffs give both sides (`tests/rustdiff/advcodex.py`'s `WORLD`): the files' signers,
+//! The stand-in Windows the diffs give both sides (`tests/rustdiff/advcodex.py`'s `WORLD`): the files' signers,
 //! the process list, this process's pid and the monotonic clock are the case's; paths resolve on the scratch disk.
 //! Nothing of this machine's processes or signatures is read.
 
@@ -32,7 +32,7 @@ impl World {
         })
     }
 
-    /// v0.6.27 beta.2 (seat nu-b, NU7): a world that keeps old advanced compatibility data as the product does
+    /// v0.6.27 beta.2: a world that keeps old advanced compatibility data as the product does
     /// (`"keep_old": true`, `compatdata::adopt_beta`). The reference's world ignores the key, so it answers v0.6.26's.
     pub fn keep_old(&self) -> bool {
         matches!(self.field("keep_old"), Value::Bool(true))

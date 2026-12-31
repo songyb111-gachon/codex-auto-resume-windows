@@ -13,16 +13,16 @@ pub fn read_after(channel: &mut dyn Channel) -> Option<Value> {
         .filter(|parsed| !matches!(field(parsed, "windows"), Value::Null))
 }
 
-/// What one reading after a `reset` showed (seat rcnow): an outcome, or everything but the window's move (read again).
+/// What one reading after a `reset` showed: an outcome, or everything but the window's move (read again).
 pub enum Seen2 {
     Judged(Outcome),
     Unmoved,
 }
 
-/// Seat nt-b (RC; NARROW-TRY-DESIGN 2.1): whether the reading `after` a `reset` shows what MR's automatic half shows -
-/// the count down by exactly one, the rule's window moved (under 100 % or a new reset time) and ordinary usage allowed:
-/// `Verified`; `Contradicted` where it shows otherwise; `Unknown` where it cannot tell (no reading, no count, no window).
-/// Seat rcnow: the count and ordinary usage right but the window not moved yet is `Unmoved` - the caller reads once more.
+/// Whether the reading `after` a `reset` shows what MR's automatic half shows - the count down by exactly one, the
+/// rule's window moved (under 100 % or a new reset time) and ordinary usage allowed: `Verified`; `Contradicted` where
+/// it shows otherwise; `Unknown` where it cannot tell (no reading, no count, no window). The count and ordinary usage
+/// right but the window not moved yet is `Unmoved` - the caller reads once more.
 pub fn spend_seen(seen: &Seen, after: Option<&Value>, family: &Family) -> Seen2 {
     let Some(after) = after else {
         return Seen2::Judged(Outcome::Unknown);

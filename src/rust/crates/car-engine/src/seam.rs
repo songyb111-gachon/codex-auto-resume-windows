@@ -4,17 +4,17 @@
 //! their modules (`tests/test_stack.py` EDGES: engine reaches codex, machine, policy, scheduler and words only). Here
 //! each is a trait, keyword for keyword the methods the engine calls, so that:
 //!
-//! * [`Store`] - car-store's `Store` is implemented over it by whoever holds both (the harness's `EngineStore` today,
-//!   car-watcher at its seat): cargo gives car-engine no edge to car-store, as the reference has none.
+//! * [`Store`] - car-store's `Store` is implemented over it by whoever holds both (the harness's `EngineStore` and
+//!   car-watcher): cargo gives car-engine no edge to car-store, as the reference has none.
 //! * [`Source`] - car-codex's `LocalSource` as the engine reads it, with the two pure readers of a failure the reference's
 //!   engine imports from `codex/payload.py` (`detect`, `admissible`): implemented over car-codex where the engine is
 //!   wired (car-watcher's `join::codex::CodexSource`), and by any stand-in.
-//! * [`Backend`] - the S3.3 seam (`codex/transport.py`, `appserver.py`, `pairing.py`). Every call and attribute the
-//!   engine reads of the reference's `Backend` is a method here, an attribute the reference reads with
+//! * [`Backend`] - the backend's seam (`codex/transport.py`, `appserver.py`, `pairing.py`). Every call and attribute
+//!   the engine reads of the reference's `Backend` is a method here, an attribute the reference reads with
 //!   `getattr(backend, name, default)` a method whose default is that default. car-watcher's `join::codex::Transport`
 //!   implements it over car-codex's `transport::Backend`.
 //!
-//! B17 (seat a1b17): car-engine names no crate that reads Codex. The reference's engine imports `codex.payload`
+//! B17: car-engine names no crate that reads Codex. The reference's engine imports `codex.payload`
 //! (test_stack's EDGES allow engine -> codex); here those readers are asked of the [`Source`] the engine is handed, and
 //! the adapters over car-codex live in the crate that wires the engine.
 //! * [`OnceWords`] - `control/oncewords.py`'s file of a person's words for this time (car-control's, later).
@@ -509,7 +509,7 @@ pub enum UsageImage {
 }
 
 /// The Codex processes: `codex queue`, the App Server's queue delete, the loaded-thread inventory and the usage probe
-/// (`codex/transport.py` `Backend`, S3.3's). The defaults are what `getattr(backend, name, default)` reads of a backend
+/// (`codex/transport.py` `Backend`). The defaults are what `getattr(backend, name, default)` reads of a backend
 /// without that attribute.
 pub trait Backend {
     backend_methods!(scalar_defaults);

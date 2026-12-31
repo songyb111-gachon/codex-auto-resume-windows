@@ -478,7 +478,7 @@ impl Engine {
         Ok(Some((thread, words, self.now())))
     }
 
-    /// `self._record_problem(record, app)` called by name (S4.2's scenario proxy): car-engine's own look.
+    /// `self._record_problem(record, app)` called by name (the scenario proxy): car-engine's own look.
     pub fn record_problem_own(
         &mut self,
         record: &Map,
@@ -584,7 +584,7 @@ impl Engine {
         record.set("queue_id", queue_id);
         self.tell_move(&record, movement)?;
         if movement == RecordMove::Sent {
-            // Remembered from its send, so a Pause before the next tick that watches it takes it back too (H4).
+            // Remembered from its send, so a Pause before the next tick that watches it takes it back too.
             let at = self.now();
             record.set("state", Value::from(IN_FLIGHT_RECORD));
             self.keep_words_sent(record.row());

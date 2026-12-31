@@ -1,4 +1,4 @@
-//! `protocol.Session` and `submitted`'s op (seat adv72d): `ss.run` opens one session on the diff's fake engine (a
+//! `protocol.Session` and `submitted`'s op: `ss.run` opens one session on the diff's fake engine (a
 //! car-fake-codex copy in the scratch LOCALAPPDATA's Codex bin folder), runs its steps and closes it; the fake keeps
 //! every byte it was sent, which the diff compares.
 
@@ -101,7 +101,7 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
         let word = text(arg(parts, 0))?;
         let method = || text(arg(parts, 1));
         if word == "timed" {
-            // seat fixb, the audit's F6: a submit and its receive, and whether the receive waited its time out
+            // A submit and its receive, and whether the receive waited its time out
             let seconds = float(arg(parts, 3))?;
             let name = method()?;
             let given = params(arg(parts, 2));

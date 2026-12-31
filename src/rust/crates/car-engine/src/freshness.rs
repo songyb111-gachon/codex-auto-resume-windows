@@ -414,7 +414,7 @@ impl Engine {
         let found = if category.is_some_and(|c| ADMISSIBLE.contains(&c)) {
             self.source.admissible(&whole).map_err(ReadFailed)?
         } else if failures::is_corroborated(row) {
-            // NU6: a usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
+            // A usage limit corroborated from an unknown tag, whose turn Codex's history still calls unknown.
             match self.source.detect(&whole).map_err(ReadFailed)? {
                 Some(found) => Some(found),
                 None => self

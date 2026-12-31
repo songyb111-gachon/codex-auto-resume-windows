@@ -1,4 +1,4 @@
-//! The scripted world of the probe: everything the S7.2d codes read of the outside, answered from the request's
+//! The scripted world of the probe: everything the codes read of the outside, answered from the request's
 //! `world` and logged in order, as `tests/rustdiff/advusage.py`'s reference stands it in.
 
 use std::collections::HashMap;
@@ -179,7 +179,7 @@ impl Shared {
                 *held += 1;
                 format!("00000000-0000-4000-8000-{held:012}")
             }),
-            // seat proxy5c2: with saved accounts in the world, the product's own `_switched_at` (the World's
+            // With saved accounts in the world, the product's own `_switched_at` (the World's
             // default) reads them in the home; else the world's `switched`
             switched: {
                 let product = usage::World::installed().switched;

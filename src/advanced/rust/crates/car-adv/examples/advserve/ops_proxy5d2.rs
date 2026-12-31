@@ -1,4 +1,4 @@
-//! advserve's calls of seat proxy5d2, forwarded by advproxy `proxy5d2_*.py`. Call `p5d2` with `method`:
+//! advserve's calls, forwarded by advproxy `proxy5d2_*.py`. Call `p5d2` with `method`:
 //!
 //! * `surface` - `surfaces.answer` / `surfaces.bridge` of a runtime of car-adv's for the two commands that run or
 //!   complete a measurement (`measure`, `measure-verdict`): the runtime's call `surface` (main.rs `runtime_call`), with
@@ -57,7 +57,7 @@ impl Drop for Standing {
 }
 
 /// A runtime given no measurement seam whose live builders all refuse: what the world's `measuring` makes where no
-/// bridge request of this seat's stands.
+/// bridge request stands.
 fn refusing() -> Measuring {
     Measuring {
         live: Some(Box::new(BridgeLive {
@@ -71,7 +71,7 @@ fn refusing() -> Measuring {
 }
 
 /// The surfaces' world `base` with its `measuring` the standing bridge request's (else [`refusing`]). advserve installs
-/// one world (car-adv `surfaces::install_world` takes the first): a seat that installs another hands it through this.
+/// one world (car-adv `surfaces::install_world` takes the first): a caller that installs another hands it through this.
 pub fn with_measuring(base: car_adv_control::surfaces::World) -> car_adv_control::surfaces::World {
     car_adv_control::surfaces::World {
         measuring: Some(Arc::new(|| {

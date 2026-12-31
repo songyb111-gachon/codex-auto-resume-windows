@@ -20,7 +20,7 @@ use car_machine::localclock::LocalClock;
 use car_platform::credman::Backend;
 
 use crate::courier::address;
-use crate::courier::channels::{self, TELEGRAM_API};
+use crate::courier::channels::TELEGRAM_API;
 use crate::courier::http::{self, Failure, Opener};
 use crate::courier::keep;
 use crate::courier::mailbox::{Mailbox, Unread};
@@ -31,9 +31,10 @@ use crate::state::sql::{self, int, string};
 use crate::statement::Catalogs;
 use crate::vocabulary::ArmingState;
 
+pub use super::channels::readable;
 pub use crate::courier::mailbox::{CUT_WAITS, first_update_id};
+pub use messages::parse;
 use messages::py_split;
-pub use messages::{parse, readable};
 
 pub const TELEGRAM: &str = "telegram_remote";
 pub const TELEGRAM_CONTINUE: &str = "telegram_continue";

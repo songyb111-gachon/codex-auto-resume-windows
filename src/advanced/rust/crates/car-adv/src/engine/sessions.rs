@@ -1,4 +1,4 @@
-//! `other_sessions`' code (seat S7.2e1; `engine/sessions.py`): a terminal's and VS Code's conversations recovered too
+//! `other_sessions`' code (`engine/sessions.py`): a terminal's and VS Code's conversations recovered too
 //! (P18), and a conversation another Codex session holds handed to that session (P16, TO_SESSION).
 
 use car_config::Paths;

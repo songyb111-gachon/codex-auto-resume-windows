@@ -1,9 +1,9 @@
-//! `codex/`: reading and talking to Codex, the advanced edition's own (seat S7.2c).
+//! `codex/`: reading and talking to Codex, the advanced edition's own.
 //!
 //! `protocol` (the methods each measurement and capability may call, and the refusals), `inuse` (the Codex an
 //! installation drives, and what the app main ran instead), the read-only readers of Codex's own files (`turns`,
 //! `lineage`, `threads`, `conversation`, `sessions`, `goals`) and `credits` (a usage reply as the reset actions keep it).
-//! The saved accounts' modules (`authfile`, `account`, `swap`, `restart`) are seat S7.2b's (listed by the skeleton, S7.2a).
+//! The saved accounts' modules are `authfile`, `account`, `swap` and `restart`.
 
 pub mod account;
 pub mod authfile;

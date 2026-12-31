@@ -1,4 +1,4 @@
-//! `win/`'s ops (seat adv72d): `wn.timer`, `wn.stop`, `wn.filetime`, `wn.event_name`. The wake timer, the power
+//! `win/`'s ops: `wn.timer`, `wn.stop`, `wn.filetime`, `wn.event_name`. The wake timer, the power
 //! settings and the stop event are scripted stand-ins of car-platform's `wake` traits that log every call in the
 //! reference fake's words (`tests/rustdiff/advcodexd.py`); the `System*` types are never built here.
 

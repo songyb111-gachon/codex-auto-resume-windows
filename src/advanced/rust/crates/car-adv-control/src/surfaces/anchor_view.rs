@@ -13,7 +13,7 @@ pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64)
     if !armed {
         return Value::Object(found);
     }
-    // `except Exception: return {}` - a panic too (D15).
+    // `except Exception: return {}` - a panic too.
     let Ok((Some(started), Some(fixed), Some(retry), Some(stopped))) =
         car_machine::caught::catch(|| {
             (

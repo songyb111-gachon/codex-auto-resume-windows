@@ -587,8 +587,8 @@ impl View for ProxyView {
 
 // ------------------------------------------------------------------ the edges of Arming not ported yet
 
-/// `Arming`'s reach into modules of later seats, answered by the reference's own function on the test's side
-/// (`advproxy/runtime.py` EDGES) - each named in the module table as the seat that replaces it.
+/// `Arming`'s reach into other modules, answered by the reference's own function on the test's side
+/// (`advproxy/runtime.py` EDGES).
 pub struct AskEdges {
     pub session: i64,
 }
@@ -751,7 +751,7 @@ impl Edges for AskEdges {
             })
             .unwrap_or_default()
     }
-    // v0.6.27 beta (#70, seat GF3): the reference has no Goal try, so a v0.6.26 scenario's world cannot try (the trait's
+    // v0.6.27 beta (#70): the reference has no Goal try, so a v0.6.26 scenario's world cannot try (the trait's
     // default). Only a diff of the beta's surfaces (diffs_advsurface_goaltried) starts advserve with
     // CAR_ADVSERVE_GOAL_TRIES: a goaltries.json document whose engines[] the world's tries came to.
     fn goal_try(&self) -> bool {
@@ -764,7 +764,7 @@ impl Edges for AskEdges {
             .map(|value| car_adv::engine::goaltry::Tries::read(&value).engines)
             .unwrap_or_default()
     }
-    // CAR_ADVSERVE_LOCAL_PROOFS (v0.6.27 beta.2, seats nt-c and nt-b): a localproof.json document - the world then keeps
+    // CAR_ADVSERVE_LOCAL_PROOFS (v0.6.27 beta.2): a localproof.json document - the world then keeps
     // local evidence and this is what it holds ("unreadable", or anything that is not such a document: a file there that
     // cannot be read). Unset: a world that keeps none, every v0.6.26 scenario's (the reference keeps no local evidence).
     // Started with it by the beta.2 diffs: the surfaces' (diffs_advsurface_afterturn_ntc) and the narrowed routes'
@@ -782,7 +782,7 @@ impl Edges for AskEdges {
     }
 }
 
-/// The variable a beta.2 diff names the world's local evidence in (seats nt-c, nt-b); see [`AskEdges::local_proofs`].
+/// The variable a beta.2 diff names the world's local evidence in; see [`AskEdges::local_proofs`].
 pub const LOCAL_PROOFS: &str = "CAR_ADVSERVE_LOCAL_PROOFS";
 
 /// The variable a beta surfaces diff names the world's Goal tries in (see `AskEdges::goal_try`).

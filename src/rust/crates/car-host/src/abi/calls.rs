@@ -60,11 +60,10 @@ enum Answer {
 /// The body every reply-giving export shares: a null `out_len` does nothing; the work runs inside the panic
 /// boundary; its bytes (or the panic's refusal) are handed out.
 ///
-/// The null check before the guard and `refused`/`hand_out` after it run outside it. Only
-/// an allocation failure can panic there, and Rust aborts on that whatever catches it; a panic reaching the `extern "C"`
-/// export would abort too (no unwinding into the CLR, no undefined behaviour), so the host ends with no log line. Accepted
-/// for v0.6.27; v0.6.28 reviews whether abort stays the answer. `tests/test_rust_panic_boundaries.py`
-/// (`RESIDUAL`) holds the guard in this function.
+/// The null check before the guard and `refused`/`hand_out` after it run outside it. Only an allocation failure can
+/// panic there, and Rust aborts on that whatever catches it; a panic reaching the `extern "C"` export would abort too
+/// (no unwinding into the CLR, no undefined behaviour), so the host ends with no log line. That is accepted.
+/// `tests/test_rust_panic_boundaries.py` (`RESIDUAL`) holds the guard in this function.
 ///
 /// # Safety
 /// `out_len` is null or writable.
@@ -272,7 +271,7 @@ fn act_of(kind: ActionKind, fields: &Map) -> car_watcher::api::Act<'_> {
 }
 
 /// Whether what an action would switch is said as true or false: a text such as "false", a number or nothing at all is
-/// no answer to on or off, and is refused rather than read as one (H11).
+/// no answer to on or off, and is refused rather than read as one.
 fn switch_is_on_or_off(action: &Action) -> bool {
     let said = |at: usize| match &action.fields[1] {
         Value::Array(args) => matches!(args.get(at), Some(Value::Bool(_))),

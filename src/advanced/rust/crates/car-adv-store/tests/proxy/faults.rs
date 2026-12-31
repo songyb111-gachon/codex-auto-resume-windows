@@ -7,12 +7,12 @@ use crate::seam::StateResult;
 use car_machine::json::Value;
 
 /// What a test replaced a state read with on the runtime's state itself (`runtime.state.continuations_in_flight =
-/// lambda: [...]`, seat proxy5a3): the rows it gives, asked of the test at each read. A test seam: the product replaces
+/// lambda: [...]`): the rows it gives, asked of the test at each read. A test seam: the product replaces
 /// none, and [`Faults::replaced`] is then always None.
 pub type Replaced = dyn Fn() -> crate::state::Result<Vec<crate::state::sql::Row>> + Send + Sync;
 
-/// The state methods that raise, by name; the reads a test replaced (seat proxy5a3); and the methods a test replaced
-/// with a function of its own (seat proxy5j: [`ReplacedCall`]).
+/// The state methods that raise, by name; the reads a test replaced; and the methods a test replaced
+/// with a function of its own ([`ReplacedCall`]).
 #[derive(Default)]
 pub struct Faults(
     Mutex<BTreeSet<String>>,
@@ -21,7 +21,7 @@ pub struct Faults(
 );
 
 impl Faults {
-    /// `method`'s rows are `read`'s from now on (Some), or the state's own again (None). A test seam (seat proxy5a3).
+    /// `method`'s rows are `read`'s from now on (Some), or the state's own again (None). A test seam.
     pub fn replace(&self, method: &str, read: Option<Arc<Replaced>>) {
         let mut held = self.1.lock().unwrap_or_else(PoisonError::into_inner);
         match read {
@@ -93,7 +93,7 @@ pub fn install_class(class: Box<Class>) {
     let _ = CLASS.set(class);
 }
 
-/// Whether a test patched `method` to raise on the state's class (test seam, seat proxy5g: the state's own methods a
+/// Whether a test patched `method` to raise on the state's class (test seam: the state's own methods a
 /// code reaches through its Scoped - `restart_noted`, `restarts_since` - consult it, as the reference's patched class
 /// method raises for every caller). Always false in the product, which installs none.
 pub fn class_raises(method: &str) -> bool {
@@ -103,7 +103,7 @@ pub fn class_raises(method: &str) -> bool {
 /// A state method a test replaced with a function of its own (`state.move = move`, test_advanced_ledger's
 /// SubmissionUnknownTests: it raises the first time, then calls the real one): asked with the call's arguments by the
 /// reference's names (`move(capability, target, *, actor, reason, ..., at)`), its answer the call's - a value, or the
-/// fault it raised. The advanced proxy's test seam (seat proxy5j), given once; [`Faults::replace_call`] names the methods
+/// fault it raised. The advanced proxy's test seam, given once; [`Faults::replace_call`] names the methods
 /// of one runtime it answers. The product installs none.
 pub type ReplacedCall =
     dyn Fn(&str, Vec<(&'static str, Value)>) -> StateResult<Value> + Send + Sync;

@@ -2,7 +2,7 @@
 //! `_today`, `_attempted` of `engine/autoswitch.py`), which set of waits a switch was tried for, and whether one is still
 //! wanted.
 //!
-//! The times are the reference's own file. A time ahead of the clock was a switch all the same (bug hunt ADVE-10): the
+//! The times are the reference's own file. A time ahead of the clock was a switch all the same: the
 //! clock is wrong now, or it was then, and which of the two is not known. So it counts, and stays as it is written, until
 //! it has been ahead for a day; a clock that is put right again finds it as it was made.
 

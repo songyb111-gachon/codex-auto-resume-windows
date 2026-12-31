@@ -1,7 +1,7 @@
-//! `control/fleet.py` (seat S7.3a): See your other PCs, on the Dashboard (fleet_view, v0.6.22) - `advanced-fleet` reads
+//! `control/fleet.py`: See your other PCs, on the Dashboard (fleet_view, v0.6.22) - `advanced-fleet` reads
 //! what the watcher's last pass kept (never the synced folder itself), `advanced-fleet-save` keeps the alias and the
 //! folder chosen, each checked, looking at the folder on a thread of its own waited on a few seconds at most
-//! ([`bounded`], `engine/fleet.py`'s, which S7.2e2 left for this card).
+//! ([`bounded`], `engine/fleet.py`'s).
 
 #[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
@@ -13,6 +13,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Str, Value};
+use car_machine::scalar::scalar_text;
 
 use super::context::Context;
 use super::kit::{field, int, object, text};
@@ -43,7 +44,7 @@ pub const BOUND: f64 = 5.0;
 #[cfg(feature = "proxy-test")]
 pub type AccessSpawn = Rc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>>>;
 
-// Seat proxy5k (test seams; the product sets neither): the bound a test patched (`fleet.BOUND`, read where `bounded`
+// Test seams; the product sets neither: the bound a test patched (`fleet.BOUND`, read where `bounded`
 // is called, as the reference reads its module's global) and how an access is started (the advanced proxy's starts
 // the access with the test's file calls asked on a thread of the test's own), for the calls `body` makes on this thread.
 #[cfg(feature = "proxy-test")]
@@ -183,11 +184,11 @@ pub fn view_at(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     } else {
         OK
     });
-    let mine = casefold(&crate::state::py::py_str(&alias));
+    let mine = casefold(&scalar_text(&alias));
     let peers: Vec<Value> = match &field(&seen, "peers") {
         Value::Array(items) => items
             .iter()
-            .filter(|each| casefold(&crate::state::py::py_str(&field(each, "alias"))) != mine)
+            .filter(|each| casefold(&scalar_text(&field(each, "alias"))) != mine)
             .map(|each| peers::shown(each, now))
             .collect(),
         _ => Vec::new(),
@@ -256,10 +257,7 @@ pub fn save(runtime: &dyn Context, alias: &Value, folder: &Value, asked: &Value)
         && car_machine::pyval::eq(&was_folder, folder)
         && alias_valid(&was_alias)
     {
-        let (folder, old) = (
-            crate::state::py::py_str(folder),
-            crate::state::py::py_str(&was_alias),
-        );
+        let (folder, old) = (scalar_text(folder), scalar_text(&was_alias));
         let files = runtime.fleet();
         let _ = bounded(move || files.remove_old_name(&folder, &old, &proof), None);
     }

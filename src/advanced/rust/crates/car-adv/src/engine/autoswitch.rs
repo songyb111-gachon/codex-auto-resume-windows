@@ -1,4 +1,4 @@
-//! `engine/autoswitch.py` (seat S7.2b): the watcher's side of account_auto_switch - at a usage limit, switch to another
+//! `engine/autoswitch.py`: the watcher's side of account_auto_switch - at a usage limit, switch to another
 //! saved account with room.
 //!
 //! At P8, as an errand, at most every LOOK_EVERY seconds while it stands on: what a kill left in plain text is swept; a
@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval;
+use car_machine::{pyval, scalar};
 use car_policy::plug::{
     Answer, Errand, Guards, HookFailed, ScheduleDecision, ScheduleQuestion, View,
 };
@@ -193,7 +193,7 @@ impl AutoSwitch {
         put_in(&mut lock(&self.inner), target, now, manual, &mut |_| true)
     }
 
-    /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
+    /// `choose(store, now)` (the advanced proxy's test seam: the reference's method a test calls by name):
     /// the saved account to switch to, or None; `others` kept as the look keeps it.
     #[cfg(feature = "proxy-test")]
     pub fn choose_now(&self, now: f64) -> Result<Option<Value>, Fault> {
@@ -203,14 +203,14 @@ impl AutoSwitch {
         })
     }
 
-    /// `_not_finished(target)` (the advanced proxy's test seam, seat proxy5c2: the reference's private method a test
+    /// `_not_finished(target)` (the advanced proxy's test seam: the reference's private method a test
     /// calls by name): one notice that a switch did not finish, keyed by its target.
     #[cfg(feature = "proxy-test")]
     pub fn not_finished_now(&self, target: &Value) {
         not_finished(&mut lock(&self.inner), target);
     }
 
-    /// `_why_not(view, rows)` (test seam, seat proxy5c2): the closed word that holds this look, or None.
+    /// `_why_not(view, rows)` (test seam): the closed word that holds this look, or None.
     #[cfg(feature = "proxy-test")]
     pub fn why_not_now(
         &self,
@@ -346,7 +346,7 @@ fn intent_of(inner: &Inner) -> Result<Value, Fault> {
     Ok(inner.seams.store.intent()?)
 }
 
-/// **Test seam** (seat proxy5c2; the product installs none): a method of the reference's class (`waiting`,
+/// **Test seam** (the product installs none): a method of the reference's class (`waiting`,
 /// `why_not`, `choose`) or a `swap` function (`swap.recover`, `swap.switch`) a harness's test replaced, answered by
 /// name with the look's own arguments - None where it was not replaced, and car-adv's own runs. A store a test handed
 /// that is not saved accounts of its own (a stand-in object) is asked the same way: `store.intent`,
@@ -476,8 +476,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 .iter()
                 .all(|each| episode.iter().any(|other| pyval::eq(each, other)))
     });
-    // One attempt for each set of waiting records: another set between, or a watcher that ended, forgets none (bug hunt
-    // ADVE-9).
+    // One attempt for each set of waiting records: another set between, or a watcher that ended, forgets none.
     let set = set_number(&episode);
     if same || scoped.state.switch_tried(set).map_err(state_fault)? {
         inner.episode = Some(episode);
@@ -532,7 +531,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
                 }
             })
             .unwrap_or(Value::Null);
-        let at = car_machine::pytext::to_float(&first).unwrap_or(0.0).trunc() as i64;
+        let at = scalar::number_of(&first).unwrap_or(0.0).trunc() as i64;
         let mut notice = Map::new();
         notice.insert(Str::new("key"), text(&format!("autoswitch:{at}")));
         inner.notice = Some(Value::Object(notice));

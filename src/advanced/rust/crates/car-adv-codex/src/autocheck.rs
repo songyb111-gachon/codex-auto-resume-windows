@@ -1,5 +1,5 @@
 //! `autocheck.py`: the automatic compatibility check - what a machine can tell of a new Codex with no measurement and no
-//! sitting (seat S7.2c; it replaces S7.1b's `seam_autocheck`).
+//! sitting.
 //!
 //! When the Codex in force changes, the watcher asks it - once, on a thread of its own - for its version, its own list of
 //! calls (`app-server generate-json-schema`) and its feature list (`features list`), every child on a scratch Codex home
@@ -373,7 +373,7 @@ pub fn reach(measurement: Measurement) -> CheckReach {
 }
 
 // ------------------------------------------------------------------------------------------- judging a schema (pure)
-// NU11: the pure judging lives in car-codex's `schema` (core's second send route reads a schema with the same code);
+// The pure judging lives in car-codex's `schema` (core's second send route reads a schema with the same code);
 // this module asks it through `judge_row`, its Row the asks.
 
 pub use car_codex::schema::feature_words;
@@ -641,11 +641,6 @@ pub fn due(record: Option<&Value>, key: Option<&Value>, now: f64) -> Py<bool> {
     Ok(since >= AT_MOST_EVERY)
 }
 
-/// `_schema_of(folder)`: car-codex's (NU11), the same code.
-fn schema_of(folder: &Path) -> Py<Option<Value>> {
-    car_codex::schema::schema_of(folder)
-}
-
 /// Bytes as a text-mode pipe decodes them: UTF-8 with replacement, universal newlines.
 fn decode_text(bytes: &[u8]) -> String {
     let mut text = String::new();
@@ -774,7 +769,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         .map_err(AskError::Raised)?
         .is_some();
     let document = if asked.schema_answered {
-        schema_of(&asked.out).map_err(AskError::Raised)?
+        car_codex::schema::schema_of(&asked.out).map_err(AskError::Raised)?
     } else {
         None
     };
@@ -807,7 +802,7 @@ pub fn run_engine(
     })
 }
 
-/// `tempfile.mkdtemp(prefix=prefix)`: car-codex's (NU11), the same code.
+/// `tempfile.mkdtemp(prefix=prefix)`: car-codex's, the same code.
 pub use car_codex::schema::mkdtemp;
 
 /// `_bare_schema(backend, arguments, scratch)`: whether one form of the schema's command runs at all (Err: what a
@@ -1002,7 +997,7 @@ pub fn run_once(
 ) -> Result<(), String> {
     let mut found = None;
     if let Ok(scratch) = mkdtemp("car-autocheck-") {
-        // `except Exception: found = None` (D15: a panic too), and the scratch folder removed in the `finally`
+        // `except Exception: found = None` (a panic too), and the scratch folder removed in the `finally`
         found = car_machine::caught::catch(|| run_engine(world, exe, &scratch))
             .ok()
             .and_then(Result::ok)
@@ -1117,7 +1112,7 @@ pub fn tend(world: &World, paths: &car_config::Paths, clock: Clock) -> Result<bo
     write(paths, &attempt).map_err(TendError::Write)?;
     let (world, paths) = (world.clone(), paths.clone());
     let thread = car_machine::stack::try_spawn_deep("codex-auto-resume-autocheck", move || {
-        // D15: nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
+        // Nothing escapes `run_once` in the reference; a panic here ends the thread quietly, the attempt waiting
         let _ = car_machine::caught::catch(|| run_once(&world, &paths, &exe, &attempt, &clock));
     })
     .map_err(|_| TendError::Write(WriteError::Os))?;

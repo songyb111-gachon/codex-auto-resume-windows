@@ -1,4 +1,4 @@
-//! `codex/restart.py` (seat S7.2b): the Codex restart a person agreed to after Codex's own sign-in (account_switch),
+//! `codex/restart.py`: the Codex restart a person agreed to after Codex's own sign-in (account_switch),
 //! and the automatic switch's (account_auto_switch).
 //!
 //! Measured on codex-cli 0.166: only a full restart of the app - its main process ended, then started again - brings

@@ -56,7 +56,7 @@ impl HistoryRead {
 }
 
 /// What a read asks of the machine it runs on, each replaceable: Windows' answers about paths (`os`), the local clock
-/// the log's times are read back with, and the watcher's own report as a reader takes it (`watcher`, S3.3's reader).
+/// the log's times are read back with, and the watcher's own report as a reader takes it (`watcher`, the reader).
 pub struct World<'a> {
     pub os: Arc<dyn Os + Send + Sync>,
     pub clock: &'a dyn LocalClock,
@@ -71,7 +71,7 @@ pub fn ledger(paths: &Paths, now: f64) -> Result<(Option<i64>, Paid, Reach), Ref
 }
 
 /// The spend ledger's own bounds (`state/journal.py` `EVENT_MAX_AGE`, `EVENT_LIMIT`), which the reach is read by.
-/// TEST SEAM (seat proxy5e): the product reads [`Bounds::LEDGER`] only; the advanced proxy hands the values a test has
+/// TEST SEAM: the product reads [`Bounds::LEDGER`] only; the advanced proxy hands the values a test has
 /// patched on the reference's `journal` (the reference reads them at each call).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bounds {

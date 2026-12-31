@@ -1,4 +1,4 @@
-//! `engine/capacity.py` (seat S7.2d): short retries when Codex is at capacity - the advanced edition's answer at P17 and
+//! `engine/capacity.py`: short retries when Codex is at capacity - the advanced edition's answer at P17 and
 //! P3 (v0.6.14). It answers CAPACITY for Codex's own `serverOverloaded`, a `server_5xx` failure, for the hours a person
 //! chose (one to 24, two by default) counted on the clock from the task's first failure (core's `chain_started_at`);
 //! past them, DEFER, and the standard edition's waits and budgets hold the record again.

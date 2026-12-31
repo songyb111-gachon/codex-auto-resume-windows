@@ -7,17 +7,17 @@
 
 use std::sync::OnceLock;
 
-use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_machine::scalar::scalar_text;
 use car_machine::vocab_gen::domain_ids::MARKER_PREFIX;
+use car_machine::{chars::strip, domain::ids};
 use car_words::l10n;
 
 use super::clock::LocalClock;
 use super::failures::{CATEGORIES, USAGE_LIMIT, is_recoverable};
 use super::reasons::{self, RECOVERABLE, Reason};
-use super::text::{casefold, has_non_space, strip};
+use super::text::{casefold, has_non_space};
 use super::value::{get, in_tuple, or_empty, python_int, text, truthy};
 pub use super::vocab_gen::continuation::{
     ALLOWED_PLACEHOLDERS, BY_THREAD_FIELD, CUSTOM_MODES, DEFAULT_CUSTOM_MODE, DEFAULT_STYLE, STYLES,
@@ -425,7 +425,7 @@ pub fn metadata_for(row: &Value, locale: &str, limits: &Value, reset_time: &Valu
         values.insert("reason".into(), Value::from(label(category, locale)?));
     }
     if truthy(limits) && counted {
-        let maximum = super::value::dict_get(limits, "max_recovery_attempts")?;
+        let maximum = pyval::get(limits, "max_recovery_attempts")?;
         if truthy(maximum) {
             values.insert(
                 "max_attempts".into(),

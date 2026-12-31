@@ -1,5 +1,4 @@
-//! `localproof`'s own tests (seat nu2): the maintainer's rules over every input, the file's lessons (REVIEW-gf GFR-2, GFR-3,
-//! GFR-3n), the caps and the statement field.
+//! `localproof`'s own tests: the rules over every input, what the file is held to, the caps and the statement field.
 
 use super::*;
 
@@ -84,7 +83,7 @@ fn the_routes_are_shipped_capabilities_never_hidden_ones_each_with_its_narrowing
             def.name
         );
     }
-    // Every registry part is a route here (the seven of NARROW-TRY-DESIGN), and nothing else but the Goal try.
+    // Every registry part is a route here (the seven narrowed ones), and nothing else but the Goal try.
     let parts: usize = shipped.iter().map(|each| each.narrowed_by.len()).sum();
     assert_eq!(ROUTES.len(), parts + 1);
     assert_eq!(Route::of("keep_going"), vec![Route::KeepGoingFullCount]);
@@ -183,7 +182,7 @@ fn decide_keeps_the_owners_rules_over_every_input() {
         );
     }
     for standing in [Standing::Unsettled, Standing::FailElsewhere] {
-        // K in a row opens it (Q-A; Q-B for a FAIL made on an older engine).
+        // K in a row opens it (Q-B for a FAIL made on an older engine).
         assert_eq!(
             decide(route, standing, Some(ENGINE), Some(&open), true),
             Decision {
@@ -232,7 +231,7 @@ fn decide_keeps_the_owners_rules_over_every_input() {
             );
         }
     }
-    // reset_credit opens on one verified spend (Q-C).
+    // reset_credit opens on one verified spend.
     assert!(
         decide(
             Route::ResetCreditAutoSpend,
@@ -352,7 +351,7 @@ fn the_file_round_trips_and_keeps_no_token() {
 
 #[test]
 fn an_attempt_left_by_an_earlier_process_ends_unknown_and_closes_the_route() {
-    // GFR-2's lesson: the outcome of an attempt on a WIDE route is lost (a restart, a failed write) - the next process
+    // The outcome of an attempt on a WIDE route is lost (a restart, a failed write) - the next process
     // must not find the route still open.
     let (file, first) = shared();
     let route = Route::KeepGoingFullCount;

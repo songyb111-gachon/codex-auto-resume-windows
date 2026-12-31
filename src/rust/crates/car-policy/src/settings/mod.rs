@@ -1,15 +1,16 @@
-//! `settings.py`: the one authoritative definition of configurable policy (S2.2 seat).
+//! `settings.py`: the one authoritative definition of configurable policy.
 //!
 //! Every front end reads and writes through this module: one schema, one set of defaults, one validator, one
 //! persistence path and one migration. Only *policy* is configurable, and an invalid or unknown value is never fatal
 //! and never widens behaviour: it falls back to its default, the conservative choice. A write ([`validate_update`])
 //! refuses instead, in the field's own words where it has any.
 //!
-//! Beside it, the modules the seat ports with it (each says which Python it replaces): `ownvalues`, `homes`,
-//! `notice_kinds`, `memguard`, `schema` (`settings_schema.py`), `config` (`config.py`'s three settings functions, cut
-//! C2), `managed`, `statusfile`, `poweraction`, `demo` and `selfcheck` (`domain/public.self_check`, cut C1). What the
-//! settings read of S2.1's modules (`continuation`, `ladder`, `quiet`, `guards`, `power`, `needsyou`, `projects`, `failures`) is theirs, in `crate::classify`; `homefind` holds the one function of `homefind.py` they read. Paths are asked of [`os::Os`], handed in.
-//! Held to the reference by `tests/rustdiff/diffs_settings_*.py`.
+//! Beside it, the modules that go with it (each says which Python it replaces): `ownvalues`, `homes`, `notice_kinds`,
+//! `memguard`, `schema` (`settings_schema.py`), `config` (`config.py`'s three settings functions), `managed`,
+//! `statusfile`, `poweraction`, `demo` and `selfcheck` (`domain/public.self_check`). What the settings read of other
+//! modules (`continuation`, `ladder`, `quiet`, `guards`, `power`, `needsyou`, `projects`, `failures`) is theirs, in
+//! `crate::classify`; `homefind` holds the one function of `homefind.py` they read. Paths are asked of [`os::Os`],
+//! handed in. Held to the reference by `tests/rustdiff/diffs_settings_*.py`.
 
 pub mod config;
 pub mod demo;
@@ -416,8 +417,8 @@ pub(crate) fn temporary_named(
 /// How long a save waits for another program's: a save takes milliseconds, and a person is waiting for this one.
 const SAVE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// The settings file held for one edit, from its read to its replacement: until this is dropped no other edit reads it
-/// (PLAT-5). Every program of ours that writes the file does so through [`save`] or [`update`], and both hold it.
+/// The settings file held for one edit, from its read to its replacement: until this is dropped no other edit reads it.
+/// Every program of ours that writes the file does so through [`save`] or [`update`], and both hold it.
 pub struct Held {
     file: Option<std::fs::File>,
     path: std::path::PathBuf,

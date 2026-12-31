@@ -1,6 +1,6 @@
-//! `codex/wmi_escape.py`: measurement MW's launcher - re-prove that a process can leave Codex's kind of job through WMI
-//! (seat adv72d). **Never run by a seat or a test** (P7-DESIGN section 4): the diff compares what it would start and
-//! ask, through a stand-in [`Chain`], and starts nothing.
+//! `codex/wmi_escape.py`: measurement MW's launcher - re-prove that a process can leave Codex's kind of job through
+//! WMI. **Never run by a test**: the diff compares what it would start and ask, through a stand-in [`Chain`], and
+//! starts nothing.
 //!
 //! The chain, as the reference runs it: a job object with KILL_ON_JOB_CLOSE and no breakaway; a helper started
 //! suspended (`CREATE_NO_WINDOW | CREATE_SUSPENDED`), assigned to the job and resumed; the helper asks WMI
@@ -10,7 +10,7 @@
 //!
 //! What is the reference's own interpreter - `startup.python_launcher()`, the bootstrap file, the import roots - is a
 //! parameter here ([`Route`], [`Launch`]): the reference's route ([`Route::Python`]) names pythonw and its two-line
-//! bootstrap ([`BOOTSTRAP`]); the Rust edition's ([`Route::Role`], seat mwhelper) names the windowless measurement
+//! bootstrap ([`BOOTSTRAP`]); the Rust edition's ([`Route::Role`]) names the windowless measurement
 //! program [`ROLE_PROGRAM`] (car-adv-bin, GUI subsystem as pythonw is), whose own `helper` and `heartbeat` roles are
 //! [`role`], [`helper_main`] and [`heartbeat_main`] over [`RoleHands`]. The Rust route writes no bootstrap (there is no
 //! interpreter to hand off to) and hands on no import roots; every other step, file, flag, timeout and fact is the

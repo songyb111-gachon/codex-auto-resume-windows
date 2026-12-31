@@ -1,4 +1,4 @@
-//! `engine/earlyreset.py` (seat S7.2d): notice a usage limit that lifts early - the advanced edition's answer at P7 and
+//! `engine/earlyreset.py`: notice a usage limit that lifts early - the advanced edition's answer at P7 and
 //! P3 (v0.6.14).
 //!
 //! At P7, asked by core before a usage-limited record's time, it answers EARLY while a probe is open (one every five

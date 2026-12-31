@@ -1,4 +1,4 @@
-//! REVIEW-adv F3: the gh runner and `communicate` (the anchor's request, the weekly check) under one time limit over
+//! The gh runner and `communicate` (the anchor's request, the weekly check) under one time limit over
 //! the output and the exit. A case's argv is the diff's own (cmd.exe, PING.EXE to 127.0.0.1); the time an answer took
 //! is given as its class: how many of the case's `parts` (seconds) it reached.
 

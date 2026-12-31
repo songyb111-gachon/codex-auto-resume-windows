@@ -1,4 +1,4 @@
-//! `engine/resetwatch.py` (seat S7.2d): counting the usage windows' resets and fills (v0.6.14) - what "the Nth next
+//! `engine/resetwatch.py`: counting the usage windows' resets and fills (v0.6.14) - what "the Nth next
 //! 5-hour limit" is, across restarts.
 //!
 //! One row a family (bucket, length in minutes), kept while a pending rule names it; each successful reading at time t
@@ -9,8 +9,8 @@
 //!
 //! [`Watch`] is the runner: the reset action's own view of the state (`scoped.resets`, writes only while it is on), the
 //! readings, the rules adopted and held. Kept from the reference: a rule's families are a set there, so the order in
-//! which the windows are saved and the events listed is Python's hash order; here it is the order the rules name them
-//! (AUDIT-v0628.md) - nothing reads that order but the table's own row ids.
+//! which the windows are saved and the events listed is Python's hash order; here it is the order the rules name them,
+//! and nothing reads that order but the table's own row ids.
 
 use car_machine::json::{Map, Value};
 
@@ -379,14 +379,14 @@ impl Resets {
     pub fn save_windows(&self, rows: Vec<Row>) -> Result<(), Failed> {
         let rows = Value::Array(rows.into_iter().map(Value::Object).collect());
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.save_windows(&rows)
         })
     }
 
     pub fn set_reading(&self, values: &[(String, Value)]) -> Result<(), Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.set_reading(values)
         })
     }
@@ -402,7 +402,7 @@ impl Resets {
             .map(|(name, value)| ((*name).to_owned(), value.clone()))
             .collect();
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.change_rule(rule_id, expect, &changes)
         })
     }
@@ -427,7 +427,7 @@ impl Resets {
     ) -> Result<Option<i64>, Failed> {
         let key = Value::from(key);
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped
                 .state
                 .add_credit_spend(rule_id, bucket, minutes, occasion, &key, &Null)
@@ -437,28 +437,28 @@ impl Resets {
     pub fn finish_credit_spend(&self, spend_id: &Value, outcome: &str) -> Result<bool, Failed> {
         let outcome = Value::from(outcome);
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.finish_credit_spend(spend_id, &outcome, &Null)
         })
     }
 
     pub fn retry_credit_spend(&self, spend_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.retry_credit_spend(spend_id)
         })
     }
 
     pub fn drop_credit_spend(&self, spend_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.drop_credit_spend(spend_id)
         })
     }
 
     pub fn carry_message(&self, rule_id: &Value) -> Result<bool, Failed> {
         self.call(|scoped| {
-            scoped.handle().resets_writing()?;
+            scoped.handle().writing()?;
             scoped.state.carry_message(rule_id, &Null)
         })
     }

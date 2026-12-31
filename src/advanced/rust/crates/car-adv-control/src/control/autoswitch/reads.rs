@@ -10,7 +10,9 @@ pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
     }
     let store = saved(runtime.paths());
     let home = home_of(runtime);
-    let now = now.unwrap_or_else(wall).trunc() as i64;
+    let now = now
+        .unwrap_or_else(crate::state::session::wall_clock)
+        .trunc() as i64;
     {
         let mut held = hold();
         if held
@@ -70,7 +72,13 @@ pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
                     (world.accounts_read_one)(&paths, store, profile_id, now)
                 };
                 let ended = car_machine::caught::catch(|| {
-                    read_all(&store, &reading_home, &run, &read_real, &wall)
+                    read_all(
+                        &store,
+                        &reading_home,
+                        &run,
+                        &read_real,
+                        &crate::state::session::wall_clock,
+                    )
                 });
                 Some(
                     ended
@@ -85,7 +93,7 @@ pub fn read(runtime: &dyn Context, now: Option<f64>) -> Result<Value> {
             reading.state = ended;
         }
     });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    // `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (crate::surfaces::world().spawn)(job)).unwrap_or(false) {
         if let Some(reading) = hold().reading.get_mut(&home) {
             reading.state = Some(UNKNOWN.to_owned());
@@ -124,7 +132,7 @@ pub fn read_all(
     read_real: &dyn Fn() -> Value,
     clock: &dyn Fn() -> f64,
 ) -> std::result::Result<&'static str, Fault> {
-    // D15: `try: current = identity(read_real()) except Exception: current = None`.
+    // `try: current = identity(read_real()) except Exception: current = None`.
     let asked = || car_machine::caught::catch(read_real).unwrap_or(Value::Null);
     let swap::Current { found, switched } = match swap::who(store, &asked) {
         Ok(Some(current)) => current,

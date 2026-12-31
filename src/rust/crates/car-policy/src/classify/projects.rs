@@ -6,9 +6,10 @@ use car_machine::hash;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::Py;
 
-use super::text::{casefold, strip};
+use super::text::casefold;
 use super::value::{dict_or_empty, get, in_tuple, text};
 pub use super::vocab_gen::projects::{DEFAULT_POLICY, POLICIES};
+use car_machine::chars::strip;
 
 /// The settings that hold the two lists, each a comma-separated run of keys in order.
 pub const ALWAYS: &str = "project_keys_always";

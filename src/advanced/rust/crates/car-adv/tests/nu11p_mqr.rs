@@ -1,4 +1,4 @@
-//! Seat nu11p (v0.6.27 beta.3, NU11-13-DESIGN 1.6): the MQR probe, end to end over a stand-in engine and scratch homes.
+//! v0.6.27 beta.3: the MQR probe, end to end over a stand-in engine and scratch homes.
 //!
 //! Its own harness (`harness = false`), as car-codex's nu11_route is: run with no arguments it is the test; started as
 //! `codex.exe` (a copy in a scratch bin folder) it is the engine, scripted by `mqr.json` beside it. The engine writes
@@ -1578,7 +1578,7 @@ fn no_capability_rests_on_it(c: &mut Checks) {
     // Nothing at run time reads it: no source file but the probe, the vocabulary and the evidence rows names it.
     let allowed = [
         "measure.rs",
-        // measure.rs's own tests, which seat a1b17 moved to a test-only file: `Measurement::BETA` lists it
+        // measure.rs's own tests, in a test-only file: `Measurement::BETA` lists it
         "measure_try_tests.rs",
         "measure_route.rs",
         "vocabulary.rs",

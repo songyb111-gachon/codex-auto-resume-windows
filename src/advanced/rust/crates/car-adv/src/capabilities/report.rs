@@ -1,11 +1,11 @@
-//! The code of `compat_report` (seat S7.2a; `report/__init__.py`'s `make`, which is `report.flow.Flow(paths)`), and the
-//! runtime as the report's flow reaches it (`report::seam::Runtime`, S7.3c's seam, filled here over the real `Arming`
+//! The code of `compat_report` (`report/__init__.py`'s `make`, which is `report.flow.Flow(paths)`), and the
+//! runtime as the report's flow reaches it (`report::seam::Runtime`, the seam, filled here over the real `Arming`
 //! and `AdvancedState`).
 //!
 //! The capability is an action: core never asks it, and the surface a person starts a report from takes its code
-//! through `Runtime::action` (S7.3a) and reaches the flow with [`ReportCode::flow`]. `Flow::new(paths, Config)` needs the
-//! world its jobs act in - gh's runner, the home's mutex, the watcher's report - which the entry points hand
-//! (S7.3d); [`make_with`] is that call, and [`make`] (the table's, with no world) has none to make.
+//! through `Runtime::action` and reaches the flow with [`ReportCode::flow`]. `Flow::new(paths, Config)` needs the
+//! world its jobs act in - gh's runner, the home's mutex, the watcher's report - which the entry points hand;
+//! [`make_with`] is that call, and [`make`] (the table's, with no world) has none to make.
 
 use std::sync::Arc;
 
@@ -44,7 +44,7 @@ pub fn make_with(paths: &Paths, config: Config) -> Option<Box<dyn Code>> {
     }))
 }
 
-/// `report.make(paths)` as the skeleton's table names it: no world handed, so no flow (the entry points use
+/// `report.make(paths)` as `capabilities::make` calls it: no world handed, so no flow (the entry points use
 /// [`make_with`]).
 pub fn make(_paths: &Paths) -> Option<Box<dyn Code>> {
     None

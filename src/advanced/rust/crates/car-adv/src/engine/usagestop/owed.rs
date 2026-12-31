@@ -1,13 +1,13 @@
-//! The stop of a window newly held, until it is made or the person is told it was not (bug hunt ADVE-8).
+//! The stop of a window newly held, until it is made or the person is told it was not.
 //!
 //! Which conversations run cannot always be told at the very tick a window becomes held. The stop is owed then: tried
 //! again each tick, for OWED_FOR. It is marked beside the choices too, from the tick the window becomes held until the stop
 //! has been made, so a watcher that ends in between leaves it to the next one.
 
+use car_machine::pyval::eq;
 use car_policy::plug::View;
 
 use super::super::resetwatch::Row;
-use super::super::stopkept::eq;
 use super::super::usage::{Bound, cell, is_time, meter_rows, windows};
 use super::{StopInner, Targets};
 

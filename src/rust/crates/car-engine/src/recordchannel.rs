@@ -1,5 +1,5 @@
 //! A person's message from the edition's plug, sent marker-free through its channel (v0.6.19, the in-app chat)
-//! (`engine/recordchannel.py`; seat S7.2a2).
+//! (`engine/recordchannel.py`).
 //!
 //! A record of the plug's (P2, [`crate::plugrecords`]) goes through core's own backend, its words ending in its
 //! marker, and a channel the plug names for one waits instead - but a person's own MESSAGE for which the plug names a
@@ -19,7 +19,7 @@ use crate::plugrecords::{Handed, NOTED_LIMIT};
 use crate::py::WRONG_KIND;
 use crate::rec::columns;
 
-/// v0.6.26 (review K3): how long after a watcher's start a record of the plug's gone from Codex's queue, which this
+/// v0.6.26: how long after a watcher's start a record of the plug's gone from Codex's queue, which this
 /// watcher never saw there, waits for its marker in Codex's history before it is unproven.
 pub const RESTART_GRACE: f64 = 3600.0;
 

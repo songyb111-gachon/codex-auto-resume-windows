@@ -299,7 +299,7 @@ impl WindowAnchor {
 
     /// `_ceiling_frees(now)`: when its ceiling of starts a day lets a start go again, or None.
     fn ceiling_frees(&self, now: f64) -> Option<i64> {
-        // `except Exception: return None` - a panic too (D15).
+        // `except Exception: return None` - a panic too.
         car_machine::caught::catch(|| self.ceiling_frees_read(now))
             .ok()
             .flatten()

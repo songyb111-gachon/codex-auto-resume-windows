@@ -581,7 +581,7 @@ impl AdvancedState {
                 std::slice::from_ref(capability),
             )?
             .into_iter()
-            .map(|row| py::py_str(&row[0]))
+            .map(|row| car_machine::scalar::scalar_text(&row[0]))
             .collect();
             let wanted_set: std::collections::BTreeSet<String> =
                 wanted.iter().map(|word| (*word).to_string()).collect();

@@ -1,4 +1,4 @@
-//! advserve's own pure ops of seat proxy3 (step 5): module functions of the advanced package a test calls by name,
+//! advserve's own pure ops: module functions of the advanced package a test calls by name,
 //! answered by car-adv's (advproxy `pure3.py` forwards them). Each takes the reference's arguments as JSON and gives
 //! its answer back as JSON; a raise is the class the reference raises.
 

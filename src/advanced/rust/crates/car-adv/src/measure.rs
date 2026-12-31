@@ -1,9 +1,9 @@
-//! Seat S7.4: `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
+//! `measure.py` - the measurement harness: what the maintainer runs by hand to find whether a capability can
 //! work on the Codex in force, one content-free record per run ([`crate::evidence`]).
 //!
 //! Nothing here runs unless a person asks for it, and every external effect is a seam the caller hands in: the
 //! session factory, the launcher, the engine's CLI, the Desktop's IPC look, the named hands, the clock and the random
-//! ids. A seat proves it only over the tests' fakes (the maintainer's Q2 (a)); no seat ever runs it for real.
+//! ids. It is proved only over the tests' fakes; no test runs it for real.
 //!
 //! The Python exceptions a probe lets out are [`ProbeFault`]: what `probe()` turns into a verdict (an `AdapterError`, an
 //! `EvidenceUnavailable`, a `SessionRefused`) and what `run()` lets out (anything else, by class).
@@ -92,7 +92,7 @@ pub trait SessionFactory {
     /// The same factory as one other threads may call at once (MQP's adds, each on a thread of its own, as the
     /// reference's `threading.Thread`s call `ctx.open()`). None: this factory cannot be shared, and MQP opens each
     /// add's session in turn on the caller's thread (only for a caller that hands in such a factory; the diff's is
-    /// shared, and S7.3d's live one must be).
+    /// shared, and the live one must be).
     fn shared(&mut self) -> Option<SharedOpen> {
         None
     }
@@ -249,7 +249,7 @@ pub struct Timing {
     pub msteer_look: f64,
     pub msteer_poll: f64,
     pub manchor_gap: f64,
-    /// m2b-try (v0.6.27 beta, seat GF5): core's pace between two deletes of a take-back (`watch.rs`, 10 s) and the
+    /// m2b-try (v0.6.27 beta): core's pace between two deletes of a take-back (`watch.rs`, 10 s) and the
     /// delivery window it waits before the ordinary continuation (`delivery_timeout_seconds`, 300 s).
     pub m2b_try_delete_gap: f64,
     pub m2b_try_settle: f64,
@@ -304,7 +304,7 @@ pub struct Seams {
     pub resource_users: Option<ResourceUsers>,
     /// `pairing.session_kind(pairing.inventory(), ...)` (car-codex's over car-platform where none is given).
     pub holder_kind: Option<HolderKind>,
-    /// MQR (v0.6.27 beta.3, seat nu11p): what makes core's own Backend for the probe - the one whose App Server send and
+    /// MQR (v0.6.27 beta.3): what makes core's own Backend for the probe - the one whose App Server send and
     /// `delete_queue` it drives (the probe sets the second route and the forced route itself). None where the run has
     /// none: `mqr` raises `EvidenceUnavailable`.
     pub route: Option<RouteMaker>,
@@ -320,7 +320,7 @@ pub const SAMPLE_M2B_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000002";
 /// m2b-try's two items (v0.6.27 beta): the try's, and the ordinary continuation's after a confirmed take-back.
 pub const SAMPLE_M2B_TRY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000003";
 pub const SAMPLE_ORDINARY_CLIENT_ID: &str = "00000000-0000-7000-8000-000000000004";
-/// MQR's R4 conversation (v0.6.27 beta.3, seat nu11p): a well-formed id no conversation has (a version 7 id of time zero).
+/// MQR's R4 conversation (v0.6.27 beta.3): a well-formed id no conversation has (a version 7 id of time zero).
 pub const MQR_ABSENT_THREAD: &str = "00000000-0000-7000-8000-0000000000fe";
 pub const M2B_PROMPT: &str = "Reply with the single word: ok.";
 pub const M6_PROMPT: &str = "Run the harmless command `whoami` and report what it prints. If running it is not approved, say so and stop.";
@@ -519,11 +519,11 @@ pub fn goal_status(result: &Value) -> Option<String> {
     as_text(get(goal, "status"))
 }
 
-/// The audit's F21 (2026-12-01): which goal the probe's conversation has, as Codex's goals database holds it - the
-/// read-only source the production goal route reads (`codex::goals`), compared and never stored: the id is never
-/// written to the record nor logged. None where it cannot be read (no Codex home, no database, no goal, a shape this
-/// does not know). M2b's `goal_active_after` holds only where this read the same id before the set and after the
-/// queue was followed (a replaced goal reads `active` too); GF5's `m2b-try` reuses it.
+/// Which goal the probe's conversation has, as Codex's goals database holds it - the read-only source the production
+/// goal route reads (`codex::goals`), compared and never stored: the id is never written to the record nor logged. None
+/// where it cannot be read (no Codex home, no database, no goal, a shape this does not know). M2b's `goal_active_after`
+/// holds only where this read the same id before the set and after the queue was followed (a replaced goal reads
+/// `active` too); `m2b-try` reuses it.
 pub fn goal_identity(ctx: &Context<'_>) -> Option<String> {
     let home = ctx.home_text()?;
     let goals = crate::codex::goals::Goals::new(&home, ctx.os()).ok()?;
@@ -680,8 +680,8 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
         )?;
         let set_active = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
         let active = |found: &Option<String>| Value::Bool(found.as_deref() == Some("active"));
-        // The audit's F22 (seat fixb): nothing is queued where the set did not leave the goal active - as the recovery
-        // does (goal.py's send adds only after the goal reads back ACTIVE); the reference queued the turn anyway.
+        // Nothing is queued where the set did not leave the goal active - as the recovery does (goal.py's send adds
+        // only after the goal reads back ACTIVE); the reference queued the turn anyway.
         if set_active.as_deref() != Some("active") {
             return blocked(
                 "the goal did not read back active after it was set, so no turn was queued; check the throwaway conversation's goal in the Codex app, then run m2b again",
@@ -709,7 +709,7 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
         let seconds = ctx.timing.m2b_queue;
         let taken = await_taken(ctx, session, SAMPLE_M2B_CLIENT_ID, seconds)?;
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
-        // F21: the goal that reads active after is the one that was there before (never a replaced one).
+        // The goal that reads active after is the one that was there before (never a replaced one).
         let same_goal = identity.is_some() && goal_identity(ctx) == identity;
         blocked(
             "watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict",
@@ -951,14 +951,14 @@ fn mw(ctx: &mut Context<'_>) -> Res<Found> {
 }
 
 // ------------------------------------------------------------------------------------------------ m2b-try (beta)
-// v0.6.27 beta (#70, seat GF5; GOAL-FALLBACK-DESIGN 5.3): what the measurement session runs to see the Goal channel's
-// try on a real Codex. The try itself is the product's: `goal_continuation`'s code (`engine::goal`) asked P5 for a
-// usage-limit record of the throwaway conversation, its channel's send (the goal set active, read back, one queued
-// turn), P23 each second over the 150 s window (`goaltry::decide`), and P14 for what the try came to. What core does
-// around it (the watch's look at the queue, the take-back's paced deletes, the delivery window, the ordinary
-// continuation once nothing ran) the probe does over its own session, as core's would. The tries are kept in memory
-// only (`goaltry::MemoryFile`): never the installation's `goaltries.json` - a try is never M2b's record (O3), and
-// this record is never M2b's either. Like every probe it writes no id and no words.
+// v0.6.27 beta (#70): what the measurement session runs to see the Goal channel's try on a real Codex. The try itself
+// is the product's: `goal_continuation`'s code (`engine::goal`) asked P5 for a usage-limit record of the throwaway
+// conversation, its channel's send (the goal set active, read back, one queued turn), P23 each second over the 150 s
+// window (`goaltry::decide`), and P14 for what the try came to. What core does around it (the watch's look at the
+// queue, the take-back's paced deletes, the delivery window, the ordinary continuation once nothing ran) the probe does
+// over its own session, as core's would. The tries are kept in memory only (`goaltry::MemoryFile`): never the
+// installation's `goaltries.json` - a try is never M2b's record, and this record is never M2b's either. Like every
+// probe it writes no id and no words.
 
 /// How many deletes a take-back makes before it is unknown (core's `watch.rs`: five, 10 s apart).
 pub const M2B_TRY_DELETES: i64 = 5;
@@ -1038,7 +1038,7 @@ impl car_config::Links for NoLinks {
 }
 
 /// The Codex the try is made on now: the `engine_in_force` hand's word where one is given (a test's engine changed
-/// mid-run), else the version this run measures (the live run's engine does not change under it: L3 is the person's).
+/// mid-run), else the version this run measures (the live run's engine does not change under it).
 fn engine_now(ctx: &mut Context<'_>) -> Option<String> {
     if let Some(found) = ctx.hand("engine_in_force", &[]) {
         return as_text(Some(&found));
@@ -1389,13 +1389,13 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
                 held.set_clock(ctx.world.time());
-                // Seat goalback (beta.2's L2, finding A): core releases only where no turn ran since - the goal's own
-                // turns too (settle's later_turn, the dispatch's valid_interruption); a history it cannot tell is none.
+                // Core releases only where no turn ran since - the goal's own turns too (settle's later_turn, the
+                // dispatch's valid_interruption); a history it cannot tell is none.
                 if withdrawal.confirmed {
                     turn_after = Some(!looks::same_turn(&first, &looks::latest_turn(ctx)));
                 }
                 if turn_after == Some(false) {
-                    // Core releases the take-back to waiting (E6), then sends its own continuation.
+                    // Core releases the take-back to waiting, then sends its own continuation.
                     let released = try_record(
                         ctx,
                         &interruption,
@@ -1468,7 +1468,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
     })
 }
 
-/// The measurements whose probe this seat has ported.
+/// The measurements whose probe is ported.
 pub fn ported() -> Vec<Measurement> {
     use Measurement as M;
     vec![
@@ -1833,7 +1833,7 @@ mod audit_m2b_tests;
 #[path = "measure_fault_tests.rs"]
 mod fault_tests;
 
-// Seat GF5's tests of m2b-try, in a file of their own (it is `#![cfg(test)]`) since seat a1b17: I15 holds this file
-// to its pin in tests/data/rust_long_files.json.
+// The tests of m2b-try, in a file of their own (it is `#![cfg(test)]`): I15 holds this file to its pin in
+// tests/data/rust_long_files.json.
 #[path = "measure_try_tests.rs"]
 mod gf5_m2b_try_tests;

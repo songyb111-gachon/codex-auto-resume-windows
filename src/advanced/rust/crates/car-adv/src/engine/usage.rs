@@ -1,4 +1,4 @@
-//! `engine/usage.py` as the **v0.6.26 final** has it (seat S7.2d): the usage meter, and the wrap-up and the pause that
+//! `engine/usage.py` as the **v0.6.26 final** has it: the usage meter, and the wrap-up and the pause that
 //! need it (issue #29).
 //!
 //! * usage_meter (P8): while the Codex app runs, reads usage on its own every `poll_minutes` through one finite session
@@ -11,7 +11,7 @@
 //! * usage_pause (P8, P3): from v0.6.16-beta.4 the forced stop ([`super::usagestop`]) holds as the pause held: the
 //!   window marked, core's records HOLD, the edition's own continuations not handed to core, let go at the reset.
 //!
-//! This file also holds what S7.2d's codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
+//! This file also holds what the codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
 //! reference reads of the outside: catalogs, the local clock, the continuation language, Codex's files, the backend, the
 //! capability's own session, the saved accounts) and the small Python readings of values.
 
@@ -22,6 +22,7 @@ use car_config::Paths;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
+use car_machine::pyval;
 use car_policy::plug::{
     Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
 };
@@ -43,7 +44,7 @@ use crate::statement::Catalogs;
 #[cfg(test)]
 mod restart;
 
-// ------------------------------------------------------------------ what S7.2d's codes share
+// ------------------------------------------------------------------ what the codes share
 
 /// What a code is given to reach its own view of the state, whenever it needs it.
 pub type ScopeFn = dyn Fn(&mut dyn FnMut(&Scoped<'_>)) -> bool + Send + Sync;
@@ -161,12 +162,8 @@ fn or_zero(value: &Value) -> Result<f64, Raised> {
     }
 }
 
-fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
-
 fn same_family(one: &Family, other: &Family) -> bool {
-    eq(&one.0, &other.0) && eq(&one.1, &other.1)
+    pyval::eq(&one.0, &other.0) && pyval::eq(&one.1, &other.1)
 }
 
 fn family_of(row: &Row) -> Family {
@@ -256,14 +253,14 @@ pub struct World {
 
 static WORLD: OnceLock<World> = OnceLock::new();
 
-/// The entry point's world, given once (S7.3d's `car-adv-bin`/`car-adv-host`).
+/// The entry point's world, given once (`car-adv-bin`/`car-adv-host`).
 pub fn install_world(world: World) {
     let _ = WORLD.set(world);
 }
 
-/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Seat
-/// usagecache: kept a short while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an
-/// anchor look starts no `codex --version` and no `codex queue --help` while nothing it was found from changed.
+/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Kept a short
+/// while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an anchor look starts no
+/// `codex --version` and no `codex queue --help` while nothing it was found from changed.
 pub fn system_backend(paths: &Paths) -> Result<car_codex::transport::Backend, inuse::BackendError> {
     crate::codex::kept::live(|discovery| backend_with(paths, discovery))
 }
@@ -289,7 +286,7 @@ impl World {
     /// The installed world, or the product's defaults: the catalogs beside the executable, the C runtime's local
     /// clock, the process's environment, car-codex's reads, the live backend and sessions, and the saved accounts'
     /// switch of the product home ([`switched_at`]: the reference's `_switched_at(paths)` reads `Profiles(paths.home)`
-    /// wherever the meter, a stage or the meter's view asks; proxy5c2 found it answered None by every entry point).
+    /// wherever the meter, a stage or the meter's view asks).
     pub fn installed() -> World {
         if let Some(world) = WORLD.get() {
             return world.clone();
@@ -420,7 +417,7 @@ pub fn windows(rows: &[(Family, Row)]) -> Vec<Row> {
 pub(super) fn first_window<'a>(rows: &'a [(Family, Row)], minutes: &Value) -> Option<&'a Row> {
     rows.iter()
         .map(|(_, row)| row)
-        .find(|row| in_windows(cell(row, "minutes")) && eq(cell(row, "minutes"), minutes))
+        .find(|row| in_windows(cell(row, "minutes")) && pyval::eq(cell(row, "minutes"), minutes))
 }
 
 /// The meter's rows (`scoped.meter.rows()`).
@@ -647,7 +644,7 @@ pub fn previews(
     let mut rows: Vec<(Value, Row)> = Vec::new();
     for row in windows(&meter) {
         let minutes = cell(&row, "minutes").clone();
-        if !rows.iter().any(|(held, _)| eq(held, &minutes)) {
+        if !rows.iter().any(|(held, _)| pyval::eq(held, &minutes)) {
             rows.push((minutes, row));
         }
     }
@@ -657,7 +654,7 @@ pub fn previews(
         let at = Value::from(minutes);
         let row = rows
             .iter()
-            .find(|(held, _)| eq(held, &at))
+            .find(|(held, _)| pyval::eq(held, &at))
             .map(|(_, row)| row);
         let live = match row {
             Some(row) => {
@@ -939,7 +936,7 @@ impl MeterInner {
             }
             let threshold = warnings.threshold(minutes);
             if reached(&row, threshold, now)?
-                && !eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
+                && !pyval::eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_mark(
@@ -1066,10 +1063,6 @@ pub fn enabled_latest(
     Ok(Some(world.codex.latest(&source.home, thread)?))
 }
 
-fn thread_text(value: &Value) -> String {
-    car_machine::pytext::py_str(value)
-}
-
 /// `UsageWrapUp(paths, home=None)`: usage_wrap_up's code - at P8 the conversations to ask, at P2 the messages waiting.
 pub struct UsageWrapUp {
     pub paths: Paths,
@@ -1190,7 +1183,7 @@ impl UsageWrapUp {
                     continue;
                 }
                 let added = bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.add_continuation(
                         &key,
                         &scoped.capability,
@@ -1267,7 +1260,7 @@ impl UsageWrapUp {
             {
                 continue;
             }
-            let thread = thread_text(&thread_value);
+            let thread = car_machine::scalar::scalar_text(&thread_value);
             let Ok(Some(Some(latest))) = enabled_latest(&self.world, view, &source, &thread) else {
                 continue;
             };
@@ -1285,7 +1278,7 @@ impl UsageWrapUp {
             };
             let note = |reason: &str| {
                 bound.call(|scoped| {
-                    scoped.handle().continuations_writing()?;
+                    scoped.handle().writing()?;
                     scoped.state.note_continuation(
                         &key,
                         &scoped.capability,
@@ -1317,7 +1310,7 @@ impl UsageWrapUp {
             }
             let said = words.clone().flatten().map_or(Value::Null, Value::from);
             let added = bound.call(|scoped| {
-                scoped.handle().continuations_writing()?;
+                scoped.handle().writing()?;
                 scoped.state.add_continuation(
                     &key,
                     &scoped.capability,
@@ -1503,7 +1496,7 @@ impl PauseCore {
             let over = acted && fresh && reached(row, pause.threshold(minutes), now)?;
             let held = cell(row, "paused_reset_at");
             let reset = cell(row, "reset_at");
-            if over && !eq(held, reset) {
+            if over && !pyval::eq(held, reset) {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;
                     scoped.state.mark_meter(
@@ -1521,7 +1514,7 @@ impl PauseCore {
                 }
             } else if !matches!(held, Value::Null)
                 && !over
-                && (!acted || !fresh || !eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
+                && (!acted || !fresh || !pyval::eq(held, reset) || now >= num(held)? + CLOSE_AFTER)
             {
                 let marked = bound.call(|scoped| {
                     scoped.handle().meter_writer()?;

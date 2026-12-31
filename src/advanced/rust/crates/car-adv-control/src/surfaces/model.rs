@@ -152,7 +152,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
                 let mut options = Map::new();
                 if let Some(Value::Array(found)) = item.get("options") {
                     for option in found {
-                        let key = crate::state::py::py_str(&field(option, "key"));
+                        let key = car_machine::scalar::scalar_text(&field(option, "key"));
                         options.insert(Str::new(&key), field(option, "value"));
                     }
                 }
@@ -164,7 +164,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
                 "{} advanced capabilit{}, {} on.",
                 shown.len(),
                 if shown.len() == 1 { "y" } else { "ies" },
-                crate::state::py::py_str(&on)
+                car_machine::scalar::scalar_text(&on)
             );
             object(vec![
                 ("summary", text(&summary)),
@@ -191,7 +191,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
             let changed = field(&result, "changed");
             let summary = format!(
                 "{} is {}.",
-                crate::state::py::py_str(&capability),
+                car_machine::scalar::scalar_text(&capability),
                 if pyval::truthy(&changed) {
                     "now off"
                 } else {
@@ -224,7 +224,7 @@ pub fn mcp(runtime: &dyn Live, facts: &Value) -> Result<Option<Value>> {
                     "summary",
                     text(&format!(
                         "All advanced features are off ({} turned off).",
-                        crate::state::py::py_str(&count)
+                        car_machine::scalar::scalar_text(&count)
                     )),
                 ),
                 ("data", object(vec![("count", count)])),

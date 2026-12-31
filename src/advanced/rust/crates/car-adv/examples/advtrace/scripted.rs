@@ -144,7 +144,7 @@ impl Errand for Thing {
             vec![text(&self.capability), text("errand.run")],
         );
         if let Some(raise) = get(&self.spec, "raise") {
-            // the class the script names, as the reference's `CLASSES.get(name, RuntimeError)` (seat proxy5h2)
+            // the class the script names, as the reference's `CLASSES.get(name, RuntimeError)`
             let class = match raise {
                 Value::Str(class) => class.as_str(),
                 _ => None,

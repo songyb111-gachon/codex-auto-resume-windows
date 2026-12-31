@@ -10,7 +10,7 @@ use car_machine::pyval::{self, Py};
 pub use car_machine::vocab_gen::domain_vocabulary::FailureCategory;
 
 use super::text;
-use super::value::{Row, dict_get, get, in_set, object, truthy};
+use super::value::{Row, get, in_set, object, truthy};
 pub use super::vocab_gen::failures::{
     ADMISSIBLE, CATEGORIES, CONTEXT_FULL, DECISION_FRAGMENTS, RESERVED, TERMINAL, TRANSIENT,
     UNKNOWN, USAGE_LIMIT,
@@ -342,7 +342,7 @@ pub fn shape(info: &Value, message: &Value) -> Value {
     {
         tag = None;
     }
-    // F2 (AUDIT-v0628): a one-key object whose key is a tag word ("type": 5) has no variant name - the tag word is its
+    // A one-key object whose key is a tag word ("type": 5) has no variant name - the tag word is its
     // field, and the value is no text - so it names no code of Codex's. v0.6.26 read the key as the variant and
     // `unknown_code` would have reported `type` as a code this version does not know (a false B9 report).
     if named_by_its_key(info)
@@ -392,7 +392,7 @@ pub fn unknown_code(entry: &Value) -> Py<Value> {
     let Value::Object(facts) = facts else {
         return Ok(Value::Null);
     };
-    if !pyval::is(dict_get(entry, "category")?, UNKNOWN)
+    if !pyval::is(pyval::get(entry, "category")?, UNKNOWN)
         || !pyval::is(get(facts, "form"), FailureForm::Tagged.as_str())
     {
         return Ok(Value::Null);
@@ -411,8 +411,8 @@ fn status_between(status: &Value, low: i64, high: i64) -> Py<bool> {
 
 /// `_plain_code(facts)`: a code of Codex's this product does not know, naming no decision, and no 4xx beside it.
 fn plain_code(facts: &Value, status: &Value) -> Py<bool> {
-    let code = dict_get(facts, "code")?;
-    if !pyval::is(dict_get(facts, "form")?, FailureForm::Tagged.as_str()) {
+    let code = pyval::get(facts, "code")?;
+    if !pyval::is(pyval::get(facts, "form")?, FailureForm::Tagged.as_str()) {
         return Ok(false);
     }
     let Value::Str(code_text) = code else {
@@ -433,9 +433,9 @@ fn paced(answer: &Value) -> Py<Option<&'static str>> {
 /// `admits(facts, answer)`: whether core would carry out `answer` for the failure `facts` describe (a category and
 /// its `shape`), whatever a plug says.
 pub fn admits(facts: &Value, answer: &Value) -> Py<bool> {
-    let category = dict_get(facts, "category")?;
-    let code = dict_get(facts, "code")?;
-    let status = dict_get(facts, "status")?;
+    let category = pyval::get(facts, "category")?;
+    let code = pyval::get(facts, "code")?;
+    let status = pyval::get(facts, "status")?;
     if pyval::is(answer, Alternative::Capacity.as_str()) {
         return Ok(pyval::is(category, "server_5xx") && pyval::is(code, "serverOverloaded"));
     }
@@ -529,11 +529,11 @@ pub fn reset_carried(relaxed: &Value, channel: &Value) -> Value {
 }
 
 // ------------------------------------------------------------------------------------------------------------------
-// v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions" Q6): an error tag Codex
-// gives that this version does not know counts as a usage limit when the usage at the failure's time shows a window
-// spent - a second structured source, never a message. Everything else of "unknown is never retried" stands: an
-// unknown tag with no such evidence is unknown, as in v0.6.26, and every tag CODES names is classified exactly as
-// before. The recovery is the usage limit's: it waits for the reset, and reads usage again before it sends.
+// v0.6.27 beta: an error tag Codex gives that this version does not know counts as a usage limit when the usage at the
+// failure's time shows a window spent - a second structured source, never a message. Everything else of "unknown is
+// never retried" stands: an unknown tag with no such evidence is unknown, as in v0.6.26, and every tag CODES names is
+// classified exactly as before. The recovery is the usage limit's: it waits for the reset, and reads usage again before
+// it sends.
 // ------------------------------------------------------------------------------------------------------------------
 
 /// The prefix of a corroborated record's `limit_type`: what tells it from a usage limit Codex named, so a later look
@@ -565,8 +565,8 @@ pub fn corroborable(entry: &Value) -> Option<Str> {
 
 /// `snapshot_spent(hint)`: whether the rollout's rate-limit snapshot before the failure (the reset hint
 /// `payload::choose_reset` makes of it) shows a window spent: one at 100 % or more whose reset is not before the
-/// failure. The 90 % hint and an unknown hint are no window spent. Seat nufix (REVIEW-nu NUR-N4): only a window of the
-/// codex bucket (`codex:primary`, `codex:secondary`) - never another model's.
+/// failure. The 90 % hint and an unknown hint are no window spent. Only a window of the codex bucket (`codex:primary`,
+/// `codex:secondary`) - never another model's.
 pub fn snapshot_spent(hint: &Map) -> bool {
     let limit = get(hint, "limit_type");
     matches!(get(hint, "reset_at"), Value::Int(_) | Value::Float(_))
@@ -576,7 +576,8 @@ pub fn snapshot_spent(hint: &Map) -> bool {
         && !pyval::is(limit, PRIMARY_HINT)
 }
 
-/// The limit type of a codex-bucket window `payload::choose_reset` names (`codex:<window>`): the one bucket NU6 reads.
+/// The limit type of a codex-bucket window `payload::choose_reset` names (`codex:<window>`): the one bucket the
+/// corroboration reads.
 pub const CODEX_WINDOW: &str = "codex:";
 
 /// `snapshot_high(hint)`: whether the snapshot shows the codex window high enough (90 % or more, its reset not before
@@ -587,8 +588,8 @@ pub fn snapshot_high(hint: &Map) -> bool {
 
 /// `reading_spent(reading, completed_at)`: whether a live usage reading (`usage::parse_usage`'s, its `windows`) shows
 /// a window spent - 100 % or more - whose reset is unknown or not before the failure; with the reset then: the latest
-/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent. Seat nufix
-/// (REVIEW-nu NUR-N4): only a window of the codex bucket (`"bucket": "codex"`) counts - never another model's.
+/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent. Only a
+/// window of the codex bucket (`"bucket": "codex"`) counts - never another model's.
 pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
     let Value::Object(reading) = reading else {
         return None;
@@ -647,10 +648,10 @@ pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
 pub const LIMIT_TYPE_POINTS: usize = 160;
 
 /// `corroborated_hint(reset_at, limit_type)`: the reset hint a corroborated failure is registered with - its reset
-/// (None: the conservative poll), `limit_type` marked CORROBORATED, and uncertain always (the live usage is read
-/// again before anything is sent). Seat nufix (REVIEW-nu NUR-3): the marked limit type always fits the store's field -
-/// a control character becomes "?", and it is cut to LIMIT_TYPE_POINTS whole characters - so a long reading (many
-/// windows' minutes joined) never makes a record the store refuses.
+/// (None: the conservative poll), `limit_type` marked CORROBORATED, and uncertain always (the live usage is read again
+/// before anything is sent). The marked limit type always fits the store's field - a control character becomes "?", and
+/// it is cut to LIMIT_TYPE_POINTS whole characters - so a long reading (many windows' minutes joined) never makes a
+/// record the store refuses.
 pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
     let mut hint = Map::new();
     let reset = match reset_at {

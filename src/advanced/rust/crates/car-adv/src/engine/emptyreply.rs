@@ -1,4 +1,4 @@
-//! `empty_response`'s code (seat S7.2e1b; `engine/emptyreply.py`): a turn that ended with no reply is continued once,
+//! `empty_response`'s code (`engine/emptyreply.py`): a turn that ended with no reply is continued once,
 //! and a chain of them twice, judged only by the kinds of item it left - at P8 and P2.
 //!
 //! P8's errand, at most once a minute: the conversations with a turn completed in the last hour, each one's latest turn
@@ -10,11 +10,11 @@
 //! * [`Looks`]: what the reference reads of the Codex home - `Turns(home)` (`recent`, `latest`, `between`,
 //!   `plan_statuses`), `Goals(home).read`, core's `LocalSource(home).latest` judged with P19's widening, and
 //!   `Lineage(home).children`. [`LookWorld::bare`] (what `make(paths)` gives) raises on every read; the entry points
-//!   (S7.3d) hand the live one through `make_with`.
+//!   hand the live one through `make_with`.
 //! * [`Words`]: `statement.CATALOGS.text(key, locale, **fields)` - the shipped catalogs, whose directory is the host's
 //!   to say (`statement::Catalogs::new`). Bare, no words: nothing is added.
 //! * [`Continuations`]: the reference's `ContinuationsHandle` (`state/continuations.py`) over one capability's
-//!   `Scoped` - the methods car-adv's `Scoped::handle()` (S7.1a's file) lacks: `on`, `get`, `mine`, `last`, `add`,
+//!   `Scoped` - the methods car-adv's `Scoped::handle()` (the file) lacks: `on`, `get`, `mine`, `last`, `add`,
 //!   `note`, `end`, `kept`, `stop_kept`.
 
 use std::collections::BTreeMap;
@@ -164,7 +164,7 @@ impl Continuations<'_, '_> {
         ordinal: &Value,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.add_continuation(
             key,
             &self.scoped.capability,
@@ -187,7 +187,7 @@ impl Continuations<'_, '_> {
         ordinal: &Value,
         chain: &Value,
     ) -> StateResult<bool> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.note_continuation(
             key,
             &self.scoped.capability,
@@ -202,7 +202,7 @@ impl Continuations<'_, '_> {
 
     /// `end(reason, *, thread_id=None)`.
     pub fn end(&self, reason: ContinuationReason, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped.state.end_continuations(
             &word(reason.as_str()),
             &self.scoped.capability,
@@ -226,7 +226,7 @@ impl Continuations<'_, '_> {
 
     /// `stop_kept(reason, *, thread_id=None)`.
     pub fn stop_kept(&self, reason: &str, thread_id: &Value) -> StateResult<i64> {
-        self.scoped.handle().continuations_writing()?;
+        self.scoped.handle().writing()?;
         self.scoped
             .state
             .stop_keep_going(&word(reason), thread_id, &Value::Null)
@@ -251,7 +251,7 @@ pub(crate) fn int(number: i128) -> Value {
 pub(crate) fn thread_key(thread: &Value) -> String {
     match thread {
         Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
-        other => crate::state::py::py_str(other),
+        other => car_machine::scalar::scalar_text(other),
     }
 }
 
@@ -312,7 +312,7 @@ pub(crate) fn is_waiting(row: &Row) -> bool {
 
 /// `_not_own` / `_not_taken`: a continuation waiting for a conversation core does not take for one it recovers, ended
 /// (withdrawn). The reference walks a set of the conversations (hash order); here they go in the order first met - the
-/// same ends, the same reads (AUDIT-v0628.md).
+/// same ends, the same reads.
 pub(crate) fn withdraw_not_own(handle: &Continuations<'_, '_>, looks: &dyn Looks, widened: bool) {
     let Ok(rows) = handle.mine() else {
         return;

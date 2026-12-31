@@ -33,7 +33,7 @@ fn matches_old(body: &str) -> bool {
         return false;
     }
     let (head, digits) = chars.split_at(chars.len() - 14);
-    if !digits.iter().all(|c| car_machine::pytext::is_digit(*c)) {
+    if !digits.iter().all(|c| car_machine::chars::is_digit(*c)) {
         return false;
     }
     // `[^\\/]+` then `.old-`: the head ends with `.old-` and has at least one character before it, none a slash.

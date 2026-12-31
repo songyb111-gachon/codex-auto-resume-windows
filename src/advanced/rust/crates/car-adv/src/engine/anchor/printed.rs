@@ -46,7 +46,7 @@ pub fn splitlines(text: &str) -> Vec<&str> {
 fn events(printed: &str) -> Vec<Value> {
     splitlines(printed)
         .into_iter()
-        .map(car_machine::pytext::strip)
+        .map(car_machine::chars::strip)
         .filter(|line| line.starts_with('{'))
         .filter_map(|line| car_machine::compat::loads(line).ok())
         .collect()

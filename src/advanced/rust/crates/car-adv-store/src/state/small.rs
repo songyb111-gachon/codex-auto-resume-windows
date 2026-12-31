@@ -70,7 +70,7 @@ fn client(value: &Value) -> Result<Value> {
 /// `not words.strip()` of a text: nothing but white space.
 pub(crate) fn blank(text: &car_machine::json::Str) -> bool {
     text.code_points()
-        .all(|point| char::from_u32(point).is_some_and(car_machine::pytext::is_space))
+        .all(|point| char::from_u32(point).is_some_and(car_machine::chars::is_space))
 }
 
 impl AdvancedState {

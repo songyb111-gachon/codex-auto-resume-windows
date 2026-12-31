@@ -1,4 +1,4 @@
-//! The Stop hook handler's live hands (`hook/handler.py` `Hands.live(paths)`, seat S7.3d): what `codex-auto-resume.exe
+//! The Stop hook handler's live hands (`hook/handler.py` `Hands.live(paths)`): what `codex-auto-resume.exe
 //! hook --home <home>` reads and writes for one installation.
 //!
 //! | hand | the reference |

@@ -1,4 +1,4 @@
-//! `control/account.py` (seat S7.3a): the account card (account_switch, v0.6.20) - which account is signed in, and
+//! `control/account.py`: the account card (account_switch, v0.6.20) - which account is signed in, and
 //! Codex's own sign-out and sign-in started on a thread of its own, then Restart or Not now. The Dashboard's alone.
 //! What it asks of Codex - the account read, the switch, the restart and why Codex is busy - is the entry points'
 //! [`crate::surfaces::World`]; the switch's and the restart's states live for the life of the process, per home.
@@ -22,7 +22,7 @@ pub const WAITING: &str = "waiting";
 pub const ASK: &str = "ask";
 pub const NOT_NOW: &str = "not_now";
 pub const RESTARTING: &str = "restarting";
-/// v0.6.27 beta.2 (seat nt-b, AS): a restart that ended with Codex signed in, but not as the account the sign-in read -
+/// v0.6.27 beta.2 (AS): a restart that ended with Codex signed in, but not as the account the sign-in read -
 /// Codex did not take up the new account. Not restartable: no second restart is offered on its own.
 pub const NOT_FOLLOWED: &str = "not_followed";
 /// The states Restart may be pressed in.
@@ -67,13 +67,13 @@ struct Held {
     switches: HashMap<String, String>,
     restarts: HashMap<String, String>,
     shown: HashMap<String, Value>,
-    /// b2fix: the identity (`codex::account::identity`) of the account the sign-in read, in this process only - what
+    /// The identity (`codex::account::identity`) of the account the sign-in read, in this process only - what
     /// the restart's read-back is judged by (the card's view holds a plan word that may change and a mask two
     /// addresses may share).
     signed: HashMap<String, Value>,
-    // Seat acctmask (#74): the address the kept `shown` was read with, for the card's display alone (memory only).
+    // #74: the address the kept `shown` was read with, for the card's display alone (memory only).
     addresses: HashMap<String, Value>,
-    /// Seat v23w2 (V26): the card's last account read Codex answered, with what it was read from and when.
+    /// The card's last account read Codex answered, with what it was read from and when.
     reads: HashMap<String, Read>,
 }
 
@@ -84,8 +84,8 @@ struct Read {
     read: Value,
 }
 
-/// Seat v23w2 (v0.6.27-beta.6 live acceptance V26): how long the card shows an account read again. The same time the
-/// installation's Codex is kept for (`codex::kept::KEPT_FOR`).
+/// How long the card shows an account read again. The same time the installation's Codex is kept for
+/// (`codex::kept::KEPT_FOR`).
 pub const READ_KEPT_FOR: std::time::Duration = crate::codex::kept::KEPT_FOR;
 
 fn held() -> std::sync::MutexGuard<'static, Held> {
@@ -113,10 +113,10 @@ fn armed(runtime: &dyn Context) -> Result<bool> {
     Ok(runtime.states(true, &[])?.state_of(CAPABILITY) == ArmingState::Armed)
 }
 
-/// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
-/// NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"), MALR not failed there ([`unmeasured`]).
+/// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2,
+/// MALR not failed there ([`unmeasured`]).
 pub fn offered(runtime: &dyn Context) -> bool {
-    // D15 (seat d15f): `try: ... except Exception: return False` - a panic is that raise.
+    // `try: ... except Exception: return False` - a panic is that raise.
     car_machine::caught::catch(|| {
         armed(runtime).unwrap_or(false)
             && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
@@ -124,9 +124,9 @@ pub fn offered(runtime: &dyn Context) -> bool {
     .unwrap_or(false)
 }
 
-/// Seat nt-b (AS): whether the button is offered although MALR did not pass on the Codex in force - in a world that
+/// Whether the button is offered although MALR did not pass on the Codex in force - in a world that
 /// keeps local evidence (the product's), on a known engine where MALR neither passed nor failed (a FAIL made on another
-/// Codex no longer narrows, Q-B). The person starts it every time and its outcome is read back (the sign-in's read, the
+/// Codex no longer narrows). The person starts it every time and its outcome is read back (the sign-in's read, the
 /// restart's [`NOT_FOLLOWED`]). False in v0.6.26's world and on an engine that cannot be told (AF6).
 pub fn unmeasured(runtime: &dyn Context) -> bool {
     use crate::assessment::{Standing, standing};
@@ -147,7 +147,7 @@ pub fn unmeasured(runtime: &dyn Context) -> bool {
 
 /// `failed(runtime)`: MALR failed.
 pub fn failed(runtime: &dyn Context) -> bool {
-    // D15 (seat d15f): `try: ... except Exception: return False`.
+    // `try: ... except Exception: return False`.
     car_machine::caught::catch(|| verdict(runtime, Measurement::Malr) == Some("fail"))
         .unwrap_or(false)
 }
@@ -197,17 +197,17 @@ fn answered(read: &Value) -> bool {
     matches!(field(read, "present"), Value::Bool(_))
 }
 
-/// The card's account read at `now`: `World::account_read`, or - seat v23w2 (v0.6.27-beta.6 live V26: the Advanced
-/// page reads the open card again with every read of the window's, and each read started an App Server, a short
-/// codex.exe about every 5 s while the card was on screen) - the last read Codex answered for this home, while
-/// `World::account_stamp` says the same of what the account comes from (the Codex home, the stamps of its sign-in file
-/// and its config) and it is younger than [`READ_KEPT_FOR`]. A sign-in or sign-out in Codex rewrites the sign-in file,
-/// so the card shows it at the next read, as v0.6.26's did; a read Codex did not answer is never kept, and a world that
-/// cannot say the stamp (the bare one) asks Codex every time. The switch and the restart read Codex themselves.
+/// The card's account read at `now`: `World::account_read`, or (v0.6.27-beta.6: the Advanced page reads the open card
+/// again with every read of the window's, and each read started an App Server, a short codex.exe about every 5 s while
+/// the card was on screen) the last read Codex answered for this home, while `World::account_stamp` says the same of
+/// what the account comes from (the Codex home, the stamps of its sign-in file and its config) and it is younger than
+/// [`READ_KEPT_FOR`]. A sign-in or sign-out in Codex rewrites the sign-in file, so the card shows it at the next read,
+/// as v0.6.26's did; a read Codex did not answer is never kept, and a world that cannot say the stamp (the bare one)
+/// asks Codex every time. The switch and the restart read Codex themselves.
 pub fn card_read(runtime: &dyn Context, now: std::time::Instant) -> Value {
     let world = crate::surfaces::world();
     let paths = runtime.paths();
-    // D15: a stamp that panicked is one that cannot be told - the read asks Codex.
+    // A stamp that panicked is one that cannot be told - the read asks Codex.
     let stamp = world
         .account_stamp
         .as_ref()
@@ -276,7 +276,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
         address = field(&read, "email");
         shown_of(&read)
     };
-    // D15 (seat d15f): the button is v0.6.26's `offered(runtime)`, whose `except Exception: return False` offers none.
+    // The button is v0.6.26's `offered(runtime)`, whose `except Exception: return False` offers none.
     let (tried, button) = car_machine::caught::catch(|| -> Result<_> {
         let measured = verdict(runtime, Measurement::Malr) == Some("pass");
         let tried = !measured && armed(runtime)? && unmeasured(runtime);
@@ -289,7 +289,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
     found.insert(Str::new("done"), Value::Bool(true));
     found.insert(Str::new("refusal"), Value::Null);
     if let Ok(shown) = shown.into_object() {
-        // Seat acctmask (#74): the card's address as the saved accounts' list shows it (masked among them, or whole
+        // #74: the card's address as the saved accounts' list shows it (masked among them, or whole
         // where Show full email addresses is on); `shown` itself keeps v0.6.26's mask, which the restart compares.
         let masked = !matches!(shown.get("mask"), None | Some(Value::Null));
         found.extend(shown);
@@ -302,7 +302,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
     }
     found.insert(Str::new("button"), Value::Bool(button));
     if tried {
-        // Seat nt-b (AS): the card says the button is not measured on this Codex (only where it is offered so).
+        // The card says the button is not measured on this Codex (only where it is offered so).
         found.insert(Str::new("unmeasured"), Value::Bool(true));
     }
     found.insert(Str::new("measurement_failed"), Value::Bool(failed(runtime)));
@@ -330,7 +330,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
 fn count(shared: &std::sync::Weak<dyn super::context::Owner>, code: &str) {
     if let Some(shared) = shared.upgrade() {
         shared.enter(&mut |runtime| {
-            // D15 (seat d15f): `try: runtime.state.counted(...) except Exception: pass`.
+            // `try: runtime.state.counted(...) except Exception: pass`.
             let _ = car_machine::caught::catch(|| {
                 super::resets::state(runtime, "counted")?.counted(
                     &text(CAPABILITY),
@@ -375,7 +375,7 @@ pub fn switch(runtime: &dyn Context) -> Result<Value> {
     let job_home = home.clone();
     let job_world = world.clone();
     let job = Box::new(move || {
-        // D15: `try: outcome = work(paths) except Exception: outcome = account.FAILED` - a panic is that raise.
+        // `try: outcome = work(paths) except Exception: outcome = account.FAILED` - a panic is that raise.
         let outcome =
             car_machine::caught::catch(|| (job_world.account_switch)(&paths)).unwrap_or(FAILED);
         let outcome = if OUTCOMES.contains(&outcome) {
@@ -383,7 +383,7 @@ pub fn switch(runtime: &dyn Context) -> Result<Value> {
         } else {
             FAILED
         };
-        // D15: the sign-in's read, `except Exception: shown = _shown(account.parse(None))`.
+        // The sign-in's read, `except Exception: shown = _shown(account.parse(None))`.
         let found = (outcome == SIGNED_IN).then(|| {
             car_machine::caught::catch(|| (job_world.account_read)(&paths))
                 .unwrap_or_else(|_| codex_account::parse(&Value::Null))
@@ -403,7 +403,7 @@ pub fn switch(runtime: &dyn Context) -> Result<Value> {
         }
         count(&me, counted(outcome));
     });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    // `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().switches.insert(home, FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));
@@ -467,7 +467,7 @@ pub fn restart(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let job_world = world.clone();
     let tried = verdict(runtime, Measurement::Malr) != Some("pass") && unmeasured(runtime);
     let job = Box::new(move || {
-        // D15: `try: outcome, how = work(paths) except Exception: outcome, how = restarts.FAILED, None`.
+        // `try: outcome, how = work(paths) except Exception: outcome, how = restarts.FAILED, None`.
         let (outcome, how) = car_machine::caught::catch(|| (job_world.restart_run)(&paths))
             .unwrap_or((restarts::FAILED, None));
         let outcome = if restarts::OUTCOMES.contains(&outcome) {
@@ -475,15 +475,15 @@ pub fn restart(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         } else {
             restarts::FAILED
         };
-        // Seat nt-b (AS): where the button was offered unmeasured, the restart is read back - signed in, but not as
-        // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself). b2fix: told apart by
+        // Where the button was offered unmeasured, the restart is read back - signed in, but not as
+        // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself). Told apart by
         // the account's identity, not by the card's view (the same account's plan word may change at Codex's start).
         let shown = if tried && outcome == restarts::RESTARTED {
             let before = held().signed.get(&job_home).cloned();
-            // D15: a read-back that panicked is one that failed (as the sign-in's read above): no account found.
+            // A read-back that panicked is one that failed (as the sign-in's read above): no account found.
             let after = car_machine::caught::catch(|| (job_world.account_read)(&paths))
                 .unwrap_or_else(|_| codex_account::parse(&Value::Null));
-            // REVIEW-nt NTR-4: only a read that found an account is judged; one that failed or read none is unknown and
+            // Only a read that found an account is judged; one that failed or read none is unknown and
             // the restart stays `restarted` (nothing showed the old account).
             let found = car_machine::pyval::truthy(&field(&after, "present"));
             let after = codex_account::identity(&after).ok().flatten();
@@ -505,7 +505,7 @@ pub fn restart(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         }
         count(&me, restart_counted(outcome));
     });
-    // D15 (seat d15f): `try: start(target) except Exception:` - a start that panicked did not start.
+    // `try: start(target) except Exception:` - a start that panicked did not start.
     if !car_machine::caught::catch(|| (world.spawn)(job)).unwrap_or(false) {
         held().restarts.insert(home, restarts::FAILED.into());
         return Ok(refusal(Refusal::StateUnavailable));

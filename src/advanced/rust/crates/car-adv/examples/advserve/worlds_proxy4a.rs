@@ -1,4 +1,4 @@
-//! Seat proxy4a's asked world: window_anchor's (car-adv `engine::anchor::WindowAnchor`), every hand asked of the test
+//! The asked world: window_anchor's (car-adv `engine::anchor::WindowAnchor`), every hand asked of the test
 //! (`{"ask": "world", "seam": "anchor_*"}`, answered by advproxy `proxy4a_worlds.py`) - its usage session (the test's
 //! `code._session`), the pair the watcher told (`code._told`), core's Backend for it (`code._make_backend`), the
 //! waiting thread's start (`code._begin`), the watcher's log line (`code._log`), and the request itself, started

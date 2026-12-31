@@ -14,9 +14,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use car_config::winpath;
+use car_machine::chars::strip;
 use car_machine::domain::ids::is_uuid;
 use car_machine::json::{Map, Value};
-use car_machine::pytext::strip;
 use car_machine::pyval;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 use car_policy::classify::continuation::{

@@ -1,4 +1,4 @@
-//! `localproof_diag`'s own tests (seat localproof): Diagnostics' rows over every input the store can hold.
+//! `localproof_diag`'s own tests: Diagnostics' rows over every input the store can hold.
 
 use car_machine::json::Value;
 
@@ -242,10 +242,10 @@ fn diagnostics_keep_no_token_and_no_attempt() {
     assert!(!said.contains("pending"), "{said}");
 }
 
-/// Seat b6fix ("hide what cannot work"): the account switch (the Dashboard runs it; the watcher is the file's only writer)
-/// and parallel workers (a self-checked stand) never write the file, so "none yet" of them would be false however often
-/// they worked. Even where the file somehow holds a record of every route, only a recording route has an entry - and
-/// the Goal channel, whose record is there.
+/// The account switch (the Dashboard runs it; the watcher is the file's only writer) and parallel workers (a
+/// self-checked stand) never write the file, so "none yet" of them would be false however often they worked. Even where
+/// the file somehow holds a record of every route, only a recording route has an entry - and the Goal channel, whose
+/// record is there.
 #[test]
 fn diagnostics_have_no_entry_for_a_route_nothing_records() {
     assert_eq!(

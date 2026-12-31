@@ -1,4 +1,4 @@
-//! Review 5: a save over a file another handle holds open with FILE_SHARE_DELETE (REVIEW-int5.md).
+//! A save over a file another handle holds open with FILE_SHARE_DELETE.
 //!
 //! settings.py `save` ends in `os.replace(temporary, target)`, which is `MoveFileExW(MOVEFILE_REPLACE_EXISTING)`
 //! and nothing else: with the target open by a handle that shares delete, Windows answers ERROR_ACCESS_DENIED, the

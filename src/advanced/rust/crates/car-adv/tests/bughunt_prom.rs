@@ -51,8 +51,8 @@ fn a_failed_launch_must_not_tell_the_person_a_continuation_went_to_codex() {
     assert!(!words.contains("A continuation went"), "{words}");
 }
 
-/// PROM-9: standard A8 as the maintainer amended it on 2026-12-22: the schedule is looked at right after consent, and
-/// while it waits none of the others is evaluated - none of them passes either.
+/// Standard A8 as amended on 2026-12-22: the schedule is looked at right after consent, and while it waits none of the
+/// others is evaluated - none of them passes either.
 #[test]
 fn while_quiet_hours_wait_no_other_gate_is_evaluated_as_a8_says() {
     use car_machine::json::Str;

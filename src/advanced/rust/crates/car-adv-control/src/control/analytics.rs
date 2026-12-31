@@ -1,4 +1,4 @@
-//! `control/analytics.py` (seat S7.3a2): the Dashboard's usage and token analytics (v0.6.20, usage_analytics) - its
+//! `control/analytics.py`: the Dashboard's usage and token analytics (v0.6.20, usage_analytics) - its
 //! card read (`advanced-analytics {days}`) and its CSV saved where the person chose (`advanced-analytics-csv {days,
 //! path, replace}`). Each the long-lived bridge's, the Dashboard's alone; neither writes anything of the edition's
 //! state. Labels are resolved now by core's own reader of each watched Codex home, never stored (B8).
@@ -283,10 +283,10 @@ pub fn aggregate(
     limit: usize,
 ) -> Result<(Map, Vec<String>)> {
     let measured = verdict(runtime);
-    // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
+    // beta.2: where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
     // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
-    // beta.6 (seat ntc): `route_by` "check" where those lifetime totals were decided by this PC's own check, for the
-    // card's sentence (NARROW-TRY-DESIGN 2.6: "the narrower route, decided at runtime"); absent everywhere else.
+    // beta.6: `route_by` "check" where those lifetime totals were decided by this PC's own check, for the
+    // card's sentence ("the narrower route, decided at runtime"); absent everywhere else.
     let (way, by_check) = match runtime.arming().local_standing(Measurement::Mtok) {
         Some(here) => {
             let record = here.record(rules::ROUTE);

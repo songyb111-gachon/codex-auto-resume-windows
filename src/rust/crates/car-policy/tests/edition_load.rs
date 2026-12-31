@@ -1,6 +1,6 @@
-//! Seat covcases (COVERAGE.md T1 #8): `edition::load`, the plug an installation runs with, held to `edition.py`'s `load`
-//! arm by arm. No diff can ask the reference this: Python imports the advanced package where Rust is handed the
-//! advanced crate's factory (D2), so the reference's answers are written here from `edition.py` v0.6.26:
+//! `edition::load`, the plug an installation runs with, held to `edition.py`'s `load` arm by arm. No diff can ask the
+//! reference this: Python imports the advanced package where Rust is handed the advanced crate's factory, so the
+//! reference's answers are written here from `edition.py` v0.6.26:
 //!
 //! * no advanced package beside core's (or one whose first `__init__` is not the source one) - NULL;
 //! * the package beside it but nothing to import (Rust: no factory in this binary) - DamagedPlug(IMPORT_FAILED);

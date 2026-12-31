@@ -1,4 +1,4 @@
-//! advcourier's `channels.mail_timed` (seat proxy5b): car-adv's `channels::mail` over its own TCP wire against a
+//! advcourier's `channels.mail_timed`: car-adv's `channels::mail` over its own TCP wire against a
 //! loopback SMTP server of this process, as test_advanced_courier_mail_tls_time's server holds it - every reply at once
 //! but one, trickled a line every 0.1 s for 6 s (the second EHLO after STARTTLS, or QUIT), or none at all after the
 //! greeting (`silent`). STARTTLS is taken without TLS (a loopback wire is plain). The answer: what the call said, and

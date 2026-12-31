@@ -1,10 +1,10 @@
-//! `control/autoswitch.py` (seat S7.3a2): the Dashboard's saved accounts (account_auto_switch, v0.6.22) - the bridge's
+//! `control/autoswitch.py`: the Dashboard's saved accounts (account_auto_switch, v0.6.22) - the bridge's
 //! six commands, the Dashboard's alone: the card read in every state, Add an account, Save the account in use, Read
 //! usage, Switch to this account, and delete one or all.
 //!
 //! What reaches Codex or Windows (the add's `codex login`, a saved account's usage read on a scratch home, the account
 //! read on the real home, the switch itself, the busy rule and the engines listing) is the surfaces' World's
-//! (`surfaces::World`): the bare world reaches nothing real, the entry points hand the live one (S7.3d). The add, the
+//! (`surfaces::World`): the bare world reaches nothing real, the entry points hand the live one. The add, the
 //! read and the switch run on a thread of this process's own (the World's `spawn`); what each is doing is kept per
 //! installation home, as the module's `_ADDING`, `_READING` and `_SWITCHING`.
 
@@ -57,7 +57,7 @@ pub struct Reading {
 struct Held {
     adding: BTreeMap<PathBuf, String>,
     reading: BTreeMap<PathBuf, Reading>,
-    // The switch's word, the address as its row showed it when it began, and (seat fullemail2) the saved account's id,
+    // The switch's word, the address as its row showed it when it began, and the saved account's id,
     // so the answer says it as the rows say it now - whole where Show full email addresses was turned on since.
     switching: BTreeMap<PathBuf, (String, Value, Value)>,
 }
@@ -98,10 +98,6 @@ pub fn saved(paths: &Paths) -> Profiles {
     crate::codex::live_profiles::live_profiles(Path::new(&paths.home))
 }
 
-fn wall() -> f64 {
-    crate::state::session::wall_clock()
-}
-
 fn fault(error: Fault) -> Error {
     Error::python(super::resets::class_of(&error.class), error.message)
 }
@@ -110,7 +106,7 @@ fn profile_error(error: profiles::ProfileError) -> Error {
     Error::python(super::resets::class_of(error.class), error.message)
 }
 
-/// Seat acctmask (#74): whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
+/// #74: whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
 /// off where the state cannot be read.
 pub fn full_email(runtime: &dyn Context) -> bool {
     state(runtime, "options")
@@ -120,7 +116,7 @@ pub fn full_email(runtime: &dyn Context) -> bool {
         .is_some_and(|value| pyval::eq(&value, &int(1)))
 }
 
-/// Seat acctmask (#74): the account card's address as the Dashboard shows it beside the saved accounts - the whole
+/// #74: the account card's address as the Dashboard shows it beside the saved accounts - the whole
 /// address where Show full email addresses is on, else its mask among the saved accounts' addresses
 /// (`accounts::masks`), so the card and its account's row read the same. Display only.
 pub fn shown_address(runtime: &dyn Context, email: &Value) -> Value {
@@ -153,8 +149,8 @@ fn usable(home: Result<PathBuf>) -> &'static str {
     usable_by(home, authfile::usable)
 }
 
-/// [`usable`] with the reader given (D15, seat d15f: the smallest seam a test reaches the panic through, plan 1.6):
-/// `try: usable = authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
+/// [`usable`] with the reader given (the smallest seam a test reaches the panic through): `try: usable =
+/// authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
 fn usable_by(
     home: Result<PathBuf>,
     read: impl FnOnce(&Path) -> std::result::Result<&'static str, Fault>,
@@ -172,19 +168,24 @@ fn usable_by(
 fn sweep(store: &Profiles) {
     quietly(|| {
         let _ = store.locked(0.0, || {
-            authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
+            authfile::sweep(
+                &store.directory,
+                None,
+                crate::state::session::wall_clock(),
+                authfile::SCRATCH_STALE,
+            );
             Ok(())
         });
     });
 }
 
-/// D15 (seat d15f): `_sweep`'s `try: ... except Exception: pass`, the body given (plan 1.6's seam).
+/// `_sweep`'s `try: ... except Exception: pass`, the body given (a test's seam).
 fn quietly(body: impl FnOnce()) {
     let _ = car_machine::caught::catch(body);
 }
 
-/// D15 (seat d15f): `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
-/// the read given (plan 1.6's seam).
+/// `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
+/// the read given (a test's seam).
 fn or_none(read: impl FnOnce() -> Value) -> Value {
     car_machine::caught::catch(read).unwrap_or(Value::Null)
 }
@@ -206,7 +207,7 @@ pub fn view(
     };
     let standing = kept_standing(runtime)?;
     let word = if standing {
-        // D15 (seat d15f): `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
+        // `try: word = authfile.usable(... _codex_home(runtime)) except Exception: word = UNREADABLE`.
         text(
             car_machine::caught::catch(|| usable(codex_home(runtime)))
                 .unwrap_or(authfile::UNREADABLE),
@@ -263,11 +264,11 @@ pub fn view(
     ])
     .into_object()
     .unwrap_or_default();
-    let now = now.unwrap_or_else(wall);
+    let now = now.unwrap_or_else(crate::state::session::wall_clock);
     for (key, value) in meters(runtime, store, &reading, now, usage)? {
         answer.insert(key, value);
     }
-    // Seat fullemail2 (#74): the switch's account as its row reads now (masked among the others, or whole where Show
+    // #74: the switch's account as its row reads now (masked among the others, or whole where Show
     // full email addresses is on), never the form it had when the switch began; the kept one where its row is gone.
     if let Some(Value::Array(rows)) = answer.get("profiles")
         && let Some(mask) = rows.iter().find_map(|row| match row {
@@ -491,7 +492,7 @@ pub fn meters(
 
 #[cfg(test)]
 mod d15f {
-    //! Seat d15f: the request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
+    //! The request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
     //! state's stamp, core's store, the sign-in file's reader), each through the body its site hands over.
     use super::*;
 

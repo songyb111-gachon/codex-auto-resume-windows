@@ -1,7 +1,7 @@
-//! v0.6.27 beta (seat nu-a; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions" Q6): an error tag Codex
-//! gives that this version does not know counts as a usage limit only where the usage at the failure's time shows a
-//! window spent. The pure rules, at their edges: which failures may be corroborated, what a snapshot and a live
-//! reading must show, the hint a corroborated record is registered with, and how a record is told as corroborated.
+//! v0.6.27 beta: an error tag Codex gives that this version does not know counts as a usage limit only where the usage
+//! at the failure's time shows a window spent. The pure rules, at their edges: which failures may be corroborated, what
+//! a snapshot and a live reading must show, the hint a corroborated record is registered with, and how a record is told
+//! as corroborated.
 
 use car_machine::json::{Map, Value, from_str};
 use car_policy::classify::failures::{
@@ -40,7 +40,7 @@ fn only_an_unknown_tag_may_be_corroborated() {
         ))
         .is_some()
     );
-    // a tag naming a decision is still an unknown tag: Q6 names no exception
+    // a tag naming a decision is still an unknown tag, with no exception
     assert!(corroborable(&entry("unknown", "\"usageQuotaExceeded\"")).is_some());
     // every tag CODES names is classified as before, never corroborated
     for (code, category) in failures::CODES {
@@ -78,7 +78,7 @@ fn a_snapshot_shows_a_window_spent_only_with_a_reset_not_before_the_failure() {
     assert!(snapshot_spent(&map(
         "{\"reset_at\": 1788631600.5, \"limit_type\": \"codex:secondary\", \"uncertain\": true}"
     )));
-    // Seat nufix (REVIEW-nu NUR-N4): another bucket's window (another model's) never corroborates.
+    // Another bucket's window (another model's) never corroborates.
     for other in [
         "premium:secondary",
         "other:primary",
@@ -189,8 +189,8 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
         ),
         Some(Value::from(1_788_631_600))
     );
-    // Seat nufix (REVIEW-nu NUR-N4): a spent window of another bucket (another model's), or one naming none, never
-    // counts; the codex window beside it decides.
+    // A spent window of another bucket (another model's), or one naming none, never counts; the codex window beside it
+    // decides.
     assert_eq!(
         reading_spent(
             &reading(

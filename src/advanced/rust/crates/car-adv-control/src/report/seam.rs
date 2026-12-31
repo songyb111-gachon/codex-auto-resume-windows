@@ -1,12 +1,12 @@
-//! What the report's flow reaches the rest of the advanced edition through (seat S7.3c), each a seam another seat fills.
+//! What the report's flow reaches the rest of the advanced edition through, each a seam filled elsewhere.
 //!
 //! | here | stands in for | filled by |
 //! |---|---|---|
-//! | [`Runtime`] | `runtime.arming.policy()`, `runtime.states(fresh=True)`, `runtime.state.arming()`, `runtime.arming.trip`, `runtime.state.note` | S7.2a's runtime (`car-adv/src/runtime`), over the real `Arming` and `AdvancedState` |
-//! | [`HomeMutex`], [`MakeMutex`] | `report/flow.ReportMutex`: the home's named mutex, its handle kept for the life of the process, abandonment told | car-platform's `sync` (S3.1) once it keeps the handle and tells `WAIT_ABANDONED` apart (it closes it on exit and holds `abandoned` only after `enter`); the name is [`mutex_name`] |
-//! | [`CodexHome`] | `codex/inuse.home(paths)`: the Codex home this installation looks at | S7.2c's `codex/inuse` |
-//! | [`super::reading::WatcherView`] | `compatio.reader_view` | S3.3 (`car-codex::compatio`, `compat::views`) |
-//! | [`super::github::Runner`], [`super::github::Jobs`] | gh started in the job object | S7.3b's car-platform `job.rs` |
+//! | [`Runtime`] | `runtime.arming.policy()`, `runtime.states(fresh=True)`, `runtime.state.arming()`, `runtime.arming.trip`, `runtime.state.note` | the runtime (`car-adv/src/runtime`), over the real `Arming` and `AdvancedState` |
+//! | [`HomeMutex`], [`MakeMutex`] | `report/flow.ReportMutex`: the home's named mutex, its handle kept for the life of the process, abandonment told | car-platform's `sync` once it keeps the handle and tells `WAIT_ABANDONED` apart (it closes it on exit and holds `abandoned` only after `enter`); the name is [`mutex_name`] |
+//! | [`CodexHome`] | `codex/inuse.home(paths)`: the Codex home this installation looks at | `codex/inuse` |
+//! | [`super::reading::WatcherView`] | `compatio.reader_view` | `car-codex::compatio`, `compat::views` |
+//! | [`super::github::Runner`], [`super::github::Jobs`] | gh started in the job object | car-platform's `job.rs` |
 //!
 //! Nothing here starts a process, opens a window or reaches the network.
 

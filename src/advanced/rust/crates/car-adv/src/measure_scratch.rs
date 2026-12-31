@@ -1,4 +1,4 @@
-//! Seat S7.4b: `measure.py`'s probes that work on a scratch folder or Codex home of their own, or on a hand - MB, MB2,
+//! `measure.py`'s probes that work on a scratch folder or Codex home of their own, or on a hand - MB, MB2,
 //! MF, MHK, M4B, MANCHOR, MWAKE, MIMG - and their helpers (`_config_value`, `_version_of`, `_listed`, `_model_of`,
 //! `_default_model`, `_one_turn`, `_resumed_model`, `_schema_documents`, `_definitions`, `_enum_words`, `_strings`,
 //! `_generated_schema`, `_feature`, `_hook_words`, `_manchor_read`, `_kept`, `_power_source`, `_queued_images`,

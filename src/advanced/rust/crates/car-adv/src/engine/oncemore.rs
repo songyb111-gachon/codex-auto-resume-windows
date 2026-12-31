@@ -1,4 +1,4 @@
-//! `once_more_when_unsure`'s code (seat S7.2e1; `engine/oncemore.py`): at P7, RESEND for an uncertain submission core
+//! `once_more_when_unsure`'s code (`engine/oncemore.py`): at P7, RESEND for an uncertain submission core
 //! could send once more, that this edition never resent and no channel paid for.
 
 use car_config::Paths;

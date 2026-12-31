@@ -1,4 +1,4 @@
-//! A code's own method a test replaced on the reference's class (test seam, seat proxy5h): `patch.object(WindowAnchor,
+//! A code's own method a test replaced on the reference's class (test seam): `patch.object(WindowAnchor,
 //! "_stamp", noted)` replaces it for every code of the class, and the code's own calls then meet the replacement - which
 //! may call the method it replaced. The advanced proxy installs [`install`] once and answers, for the request being
 //! answered, whether `capability`'s `method` is replaced now and, if so, what the replacement answers (`on`: whether

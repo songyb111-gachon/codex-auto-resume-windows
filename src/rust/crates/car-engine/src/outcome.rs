@@ -399,7 +399,7 @@ impl Engine {
 
     // --------------------------------------------------------------- attempt
     /// A reset later than the record's own that a reading of an exhausted limit names, to be written into the record as
-    /// it is read (standard A12, FLOW-6). Where one exhausted window names no reset the reading as a whole names none, but
+    /// it is read (standard A12). Where one exhausted window names no reset the reading as a whole names none, but
     /// nothing comes back before the latest that another does, even when this is the first known reset.
     pub(crate) fn later_reset(&self, row: &Row, limits: &Value) -> Res<Row> {
         // A reset is written as it was read, so each is compared and kept whole. Null, zero and "" name none.
@@ -441,7 +441,7 @@ impl Engine {
 
     /// `_usage_wait(row, limits, now)`: wait for usage, and give up on a limit that is never going to lift.
     ///
-    /// What the deadline counts, in both its forms: time outside quiet hours alone (FLOW-3) - nothing is read or sent
+    /// What the deadline counts, in both its forms: time outside quiet hours alone - nothing is read or sent
     /// in them, so they are no sign that a limit stays.
     /// - With no reset known: the time between two probes that both said "unavailable, no reset known", capped per
     ///   interval, up to a week (`usage_never_available_seconds`).

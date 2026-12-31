@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5j (proxy completion part 5, the P11-host files): call `p5j`, `owner` the session of
-//! the runtime or state it is of, `session` the test's own connection it runs on (advproxy `proxy5j_ledger.Asked`).
+//! advserve's calls (the P11-host files): call `p5j`, `owner` the session of the runtime or state it is of, `session`
+//! the test's own connection it runs on (advproxy `proxy5j_ledger.Asked`).
 //!
 //! The test's own sqlite3 connection - core's claim's (`_LedgerConnection`, inside its `BEGIN IMMEDIATE` and under
 //! its authorizer), or one a test made itself (`sqlite3.connect(":memory:")`) - stays in the test's process. car-adv

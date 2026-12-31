@@ -1,5 +1,4 @@
-//! advserve's calls of seat proxy5a (the engine families, completion part 5), forwarded by advproxy's `proxy5a_*.py`.
-//! Call `p5a` with `method`:
+//! advserve's calls (the engine families), forwarded by advproxy's `proxy5a_*.py`. Call `p5a` with `method`:
 //!
 //! * `tokens.file_key` / `tokens.rollouts` / `tokens.unchanged` / `tokens.read` - car-adv's `codex::tokens` over the
 //!   test's own Codex home (`proxy5a_tokens.py`); `read`'s local clock is the test's `local`, asked back

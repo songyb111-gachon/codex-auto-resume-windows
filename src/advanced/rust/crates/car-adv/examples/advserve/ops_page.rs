@@ -1,4 +1,4 @@
-//! advserve's part of seat page (the C# Advanced page's tests on Rust): the two control functions those tests patch,
+//! advserve's part (the C# Advanced page's tests on Rust): the two control functions those tests patch,
 //! as car-adv's ops (advproxy `page_seams.py` forwards them), and the asker car-adv's `asked` seam calls while a surface
 //! call runs - each call of a patched function asked of the test as `{"ask": "world", "seam": "patched"}`.
 //!

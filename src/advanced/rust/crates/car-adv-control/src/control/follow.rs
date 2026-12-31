@@ -1,4 +1,4 @@
-//! `control/follow.py` (seat S7.3a): a delivered message followed to the end of its work (v0.6.20, issue #50) - the
+//! `control/follow.py`: a delivered message followed to the end of its work (v0.6.20, issue #50) - the
 //! turn it started, tied by its proof in Codex's history or else by time, and each cut-off of that work and where its
 //! recovery stands, from core's state. Read-only, ids, closed words and times only.
 
@@ -354,8 +354,8 @@ pub fn view(runtime: &dyn Context, prompt: &Value, reader: Option<Reader<'_>>) -
     #[cfg(not(feature = "proxy-test"))]
     let replaced = None;
     let home = match (&reader, &replaced) {
-        // The audit's F20 (seat fixb): a Codex home that cannot be named refuses (state_unavailable); the reference
-        // asked `inuse.home` outside any try and the bridge's hook raised.
+        // A Codex home that cannot be named refuses (state_unavailable); the reference asked `inuse.home` outside any
+        // try and the bridge's hook raised.
         (None, None) => match codex_home(runtime) {
             Ok(home) => Some(home),
             Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),

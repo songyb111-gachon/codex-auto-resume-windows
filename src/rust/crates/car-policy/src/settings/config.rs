@@ -1,5 +1,5 @@
-//! `config.py`'s three settings functions - `load_settings`, `save_settings`, `update_settings` (cut C2 puts them here,
-//! so car-config never loads settings).
+//! `config.py`'s three settings functions - `load_settings`, `save_settings`, `update_settings` (here, so that
+//! car-config never loads settings).
 //!
 //! Each is a thin adapter over the settings module: one reader and one writer. A save and an update first make sure
 //! the home's own folders are there (`Paths.ensure()`, car-config's, handed in as [`Home`]), and turn a settings

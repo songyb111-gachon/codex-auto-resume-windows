@@ -1,4 +1,4 @@
-//! advserve's worlds of seat proxy4b2 (proxy completion part 4, the REST families, continued).
+//! advserve's worlds (the REST families, continued).
 //!
 //! **The Codex home, asked** (safety first): car-adv's `supervise::codex_home` - the told home, else CODEX_HOME's - is
 //! what `follow::view`, the saved accounts' cards (`surfaces.bridge`), chat, conversations, powertasks and steer read
@@ -197,7 +197,7 @@ impl MeasureSession for AskedSession {
     }
 }
 
-/// The test's session factory, asked (seat proxy5d2's bridge hands the live one the test's stand-ins build).
+/// The test's session factory, asked (the bridge hands the live one the test's stand-ins build).
 pub(crate) fn asked_factory(
     asker: &Value,
     takes_home: bool,
@@ -257,7 +257,7 @@ impl SessionFactory for AskedFactory {
 /// The run's clock, sleeps and ids: the reference module's `time` and `uuid` as the test stands, and its `clock`.
 struct AskedWorld {
     asker: Value,
-    /// the private helpers the test replaced (seat proxy4b3, ops_proxy4b3.rs)
+    /// the private helpers the test replaced (ops_proxy4b3.rs)
     replaced: Vec<String>,
 }
 
@@ -424,7 +424,7 @@ pub fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault
         });
         seams.hands.insert(name, hand);
     }
-    // seat proxy5c2: MALR's `codex_restart(home, read)` hand, asked; its `read` crosses back as the nested call `p4b2`
+    // MALR's `codex_restart(home, read)` hand, asked; its `read` crosses back as the nested call `p4b2`
     // `malr_read` with this ask's token, which only the asking frame answers (ops_proxy5c's `ask_serving_as`)
     if flag(line, "restart_hand") {
         seams.restart = Some(restart_hand(asker.clone()));

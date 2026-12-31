@@ -54,7 +54,7 @@ pub struct Ran {
     pub rowid: i64,
 }
 
-/// A connection whose statements another runs - the advanced proxy's test seam (seat proxy5j): a test's own sqlite3
+/// A connection whose statements another runs - the advanced proxy's test seam: a test's own sqlite3
 /// connection in the test's process (core's claim's, a `sqlite3.connect` of its own), asked statement by statement,
 /// so car-adv's ledger and state read and write it inside the test's transaction. The product installs none, and
 /// every helper here then runs on `connection` itself.

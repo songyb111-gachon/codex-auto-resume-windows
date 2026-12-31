@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 
 thread_local! {
-    /// A test seam (seat proxy5j2, the advanced proxy; the product sets none): the environment of the process that asked
+    /// A test seam (the advanced proxy; the product sets none): the environment of the process that asked
     /// - the variables `l10n` reads - where it is another process than this one ([`with_environ`]).
     pub(super) static ENVIRON: std::cell::RefCell<Option<HashMap<String, String>>> = const { std::cell::RefCell::new(None) };
 }

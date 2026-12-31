@@ -1,15 +1,15 @@
-//! The Goal channel's try on an engine M2b was not made on (v0.6.27 beta, #70; GOAL-FALLBACK-DESIGN 2.3-2.4, seat GF2):
-//! the tries in flight and what each came to, kept in `goaltries.json` beside `autocheck.json`.
+//! The Goal channel's try on an engine M2b was not made on (v0.6.27 beta, #70): the tries in flight and what each came
+//! to, kept in `goaltries.json` beside `autocheck.json`.
 //!
 //! No reference: v0.6.26 never tries. What is here is the plug's half of the try - core holds no window and no memory of
 //! its own (P23 asks, core withdraws, settles and releases as it does for `queue_for_open`):
 //!
-//! * `pending[]`, the working state: one entry per interruption a try was sent for, read by P23 ([`decide`], E3) and
-//!   P14 (`goal.rs`'s `moved`, E5-E8), and P5's "one try per interruption" (condition 3). Dropped at its record's end or
+//! * `pending[]`, the working state: one entry per interruption a try was sent for, read by P23 ([`decide`]) and
+//!   P14 (`goal.rs`'s `moved`), and P5's "one try per interruption". Dropped at its record's end or
 //!   after [`ENTRY_LIFE_SECONDS`].
-//! * `engines[]`, a record of results: per engine how many tries worked, did not or could not be confirmed, and the last
-//!   one - for the statement, Diagnostics and the export only. Nothing reads it to decide anything (the maintainer's Q1, "try
-//!   again every time"): an engine with forty "did not" is asked exactly what one with none is.
+//! * `engines[]`, a record of results: per engine how many tries worked, did not or could not be confirmed, and the
+//!   last one - for the statement, Diagnostics and the export only. Nothing reads it to decide anything: an engine with
+//!   forty "did not" is asked exactly what one with none is.
 //!
 //! Content-free: an entry's `key` is a digest of the interruption id, its `goal` a digest of the goal id; no conversation,
 //! goal or queue id, no words, no path. The file is written whole by car-machine's writer, replaced atomically.
@@ -32,12 +32,12 @@ pub const ENTRY_LIFE_SECONDS: f64 = 86_400.0;
 /// At most this many engines' results, the oldest dropped.
 pub const ENGINES_LIMIT: usize = 8;
 /// At most this many tries in flight (`sent`, `taking_back`): P5 names no further try while they fill it, and the
-/// interruption goes v0.6.26's ordinary way (REVIEW-gf GFR-3).
+/// interruption goes v0.6.26's ordinary way.
 pub const IN_FLIGHT_LIMIT: usize = 16;
 /// At most this many entries in all: the tries in flight and the interruptions that fell back. Past it the fallen-back
 /// entries go first, oldest first; one in flight goes only when nothing else can (never, while P5 keeps to
-/// [`IN_FLIGHT_LIMIT`]) - so a try in flight is always taken back, and the maintainer's Q3 (no P3 hold after a take-back)
-/// holds for as many fallen-back interruptions as a whole account's limit can bring at once.
+/// [`IN_FLIGHT_LIMIT`]) - so a try in flight is always taken back, and having no P3 hold after a take-back holds for as
+/// many fallen-back interruptions as a whole account's limit can bring at once.
 pub const PENDING_LIMIT: usize = 2 * IN_FLIGHT_LIMIT;
 /// A file larger than this is read as damaged.
 pub const MAX_BYTES: u64 = 65_536;
@@ -69,7 +69,7 @@ impl Phase {
     }
 }
 
-/// Why a try is taken back (E3).
+/// Why a try is taken back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
     /// The window passed (or the clock moved back) with the item still queued.
@@ -179,7 +179,7 @@ impl Entry {
 
 impl Tries {
     /// The file's form read; anything damaged - the wrong format, a list that is no list, any entry or result out of
-    /// shape - is the empty file (E10: P23 then defers for rows it does not know, and core's own `expired` ends them).
+    /// shape - is the empty file (P23 then defers for rows it does not know, and core's own `expired` ends them).
     pub fn read(value: &Value) -> Tries {
         Tries::parse(value).unwrap_or_default()
     }
@@ -235,7 +235,7 @@ impl Tries {
         }
     }
 
-    /// E9: entries older than [`ENTRY_LIFE_SECONDS`] dropped (an entry from the future is kept: P23's own check takes a
+    /// Entries older than [`ENTRY_LIFE_SECONDS`] dropped (an entry from the future is kept: P23's own check takes a
     /// clock that moved back as not taken).
     fn expire(&mut self, now: f64) -> bool {
         let before = self.pending.len();
@@ -273,7 +273,7 @@ pub struct GoalNow {
     pub status: String,
 }
 
-/// E3 as a pure function: what P23 answers for `entry` at `now`, given the engine and the goal in force (None: cannot be
+/// As a pure function: what P23 answers for `entry` at `now`, given the engine and the goal in force (None: cannot be
 /// told, which decides nothing). `Some(why)`: NOT_CONFIRMED; None: DEFER.
 ///
 /// Only an entry still `sent` is judged; one already `taking_back` keeps its why (core may hold the take-back a pass
@@ -308,7 +308,7 @@ pub fn decide(
 pub trait TriesFile: Send + Sync {
     /// The file's value; None where there is none or it cannot be read as JSON (damaged: read as empty).
     fn read(&self) -> Option<Value>;
-    /// Whether a file is there at all, readable or not (REVIEW-gf GFR-3n): one that is there but cannot be read, or is
+    /// Whether a file is there at all, readable or not: one that is there but cannot be read, or is
     /// damaged, is never overwritten. A file that keeps no such distinction says no.
     fn present(&self) -> bool {
         false
@@ -414,8 +414,8 @@ impl TriesFile for MemoryFile {
 }
 
 /// The tries `file` keeps as [`GoalTries`] reads them: the empty tries where there is no file, None where it is REFUSED -
-/// there but unreadable (too large, not JSON, a folder in its place) or damaged in any way [`Tries::parse`] refuses
-/// (REVIEW-gf GFR-3n). One rule for the watcher and for Diagnostics, which says a refused file (seat beta1).
+/// there but unreadable (too large, not JSON, a folder in its place) or damaged in any way [`Tries::parse`] refuses.
+/// One rule for the watcher and for Diagnostics, which says a refused file.
 pub fn load(file: &dyn TriesFile) -> Option<Tries> {
     match file.read() {
         Some(value) => Tries::parse(&value),
@@ -424,10 +424,10 @@ pub fn load(file: &dyn TriesFile) -> Option<Tries> {
     }
 }
 
-/// The tries of one installation, for one process: read once (E9), every change written whole at once. One failed write
-/// and no try starts again until the watcher restarts (condition 5). A file that is there but cannot be read, or is
-/// damaged, is read as empty (E10) and REFUSED: never overwritten, no try started while it stands (REVIEW-gf GFR-3n) -
-/// as v0.6.26's store never resets a state file it cannot read; P5 then defers, v0.6.26's ordinary continuation.
+/// The tries of one installation, for one process: read once, every change written whole at once. One failed write and
+/// no try starts again until the watcher restarts (condition 5). A file that is there but cannot be read, or is
+/// damaged, is read as empty and REFUSED: never overwritten, no try started while it stands - as v0.6.26's store never
+/// resets a state file it cannot read; P5 then defers, v0.6.26's ordinary continuation.
 pub struct GoalTries {
     file: Box<dyn TriesFile>,
     pub(crate) held: Mutex<Option<Tries>>,
@@ -510,7 +510,7 @@ impl GoalTries {
         .0
     }
 
-    /// E2: the entry written before anything is asked of Codex; false where it could not be written.
+    /// The entry written before anything is asked of Codex; false where it could not be written.
     pub fn begin(&self, key: &str, engine: &str, goal: &str, at: f64) -> bool {
         let entry = Entry {
             key: key.to_owned(),
@@ -529,7 +529,7 @@ impl GoalTries {
         .1
     }
 
-    /// E3's NOT_CONFIRMED: the entry is taking back, and why (kept as the first why given).
+    /// NOT_CONFIRMED: the entry is taking back, and why (kept as the first why given).
     pub fn taking_back(&self, key: &str, why: Why, now: f64) {
         self.with(now, |tries| {
             let Some(entry) = tries.pending.iter_mut().find(|each| each.key == key) else {
@@ -571,7 +571,7 @@ impl GoalTries {
         });
     }
 
-    /// The results, as the statement and Diagnostics show them (GF3's).
+    /// The results, as the statement and Diagnostics show them.
     pub fn results(&self, now: f64) -> Vec<Results> {
         self.with(now, |tries| (tries.engines.clone(), false)).0
     }
@@ -892,7 +892,7 @@ mod tests {
         std::fs::write(&written, b"\xff\xfe damaged").unwrap();
         let damaged = GoalTries::real(&paths);
         assert!(damaged.entry(&key_of("i"), T0).is_none());
-        // Refused, never overwritten (REVIEW-gf GFR-3n).
+        // Refused, never overwritten.
         assert!(!damaged.writable());
         assert!(!damaged.begin(&key_of("j"), ENGINE, &goal_digest("g"), T0));
         assert_eq!(std::fs::read(&written).unwrap(), b"\xff\xfe damaged");

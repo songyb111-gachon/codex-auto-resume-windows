@@ -1,4 +1,4 @@
-//! A test's patch of a shipped code's hook on the reference's class (seat proxy3): `patch.object(StartWithCodex,
+//! A test's patch of a shipped code's hook on the reference's class: `patch.object(StartWithCodex,
 //! "start_route", side_effect=RuntimeError("boom"))` makes the reference's code raise at that hook, so car-adv's code
 //! of that capability raises the same class there while the patch stands - what runtime.py's tripwire meets either
 //! way. The test names the hooks patched with a raise on each request (`"patched": [[capability, hook, class], ...]`,
@@ -7,7 +7,7 @@
 //! car-adv's, unchanged.
 
 //!
-//! Seat proxy5a2: a hook patched with a FUNCTION of the test's own (named `"__function__"`; advproxy
+//! A hook patched with a FUNCTION of the test's own (named `"__function__"`; advproxy
 //! proxy5a2_hooked.py) is asked of the test (`{"ask": "hooked", "session", "capability", "hook"}`), which calls its
 //! function with its code; where that function calls the class's own hook it replaced, the forwarded class asks
 //! car-adv's code back (`{"call": "p5a2", "method": "hooked.inner"}`), on the view this hook was handed - the inner
@@ -29,11 +29,11 @@ type InnerAt = (*mut (dyn Code + 'static), *const (dyn View + 'static));
 thread_local! {
     /// (capability, hook, class it raises - or `__function__`) of the request being handled.
     static PATCHED: RefCell<Vec<(String, String, String)>> = const { RefCell::new(Vec::new()) };
-    /// The inner code and the view of each hook asking the test's function, innermost last (seat proxy5a2).
+    /// The inner code and the view of each hook asking the test's function, innermost last.
     static INNER: RefCell<Vec<(String, InnerAt)>> = const { RefCell::new(Vec::new()) };
     /// What car-adv's own hook answered a nested `hooked.inner`, kept by number until the test's answer names it.
     static KEPT: RefCell<HashMap<i64, Said>> = RefCell::new(HashMap::new());
-    /// (capability, hook) of the request being handled that a test replaced with a function (seat proxy5f).
+    /// (capability, hook) of the request being handled that a test replaced with a function.
     static CALLED: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -89,7 +89,7 @@ pub fn inner_call(capability: &str, hook: &str) -> Result<Value, String> {
     Ok(Value::Object(map))
 }
 
-/// Seat inthost (H3a): `{"call": "p5a2", "method": "hooked.method", "capability", "name", "args"}` - a method of
+/// `{"call": "p5a2", "method": "hooked.method", "capability", "name", "args"}` - a method of
 /// usage_pause's code that an older version's replaced methods call on the code (`self._mark()`, `self.holding()`,
 /// `self._count(code)`: the base class's, never replaced), car-adv's - on the code whose patched hook is asking now
 /// (`INNER`, borrowed for that ask), or `{"not_inner": true}` where none is asking (the caller then asks the runtime's
@@ -117,7 +117,7 @@ pub fn method_call(capability: &str, name: &str, args: &Value) -> Result<Value, 
     stop_method(stop, name, args)
 }
 
-/// usage_pause's own `name(*args)` (seat inthost, H3a): what the test's RustCode reaches of car-adv's stop - the base
+/// usage_pause's own `name(*args)`: what the test's RustCode reaches of car-adv's stop - the base
 /// class's marking, holding and counting, and the stop's own memory (`_waiting`, `_once`, `_notice`, `notices`).
 pub fn stop_method(
     stop: &car_adv::engine::usagestop::UsageStop,
@@ -192,7 +192,7 @@ pub fn set(line: &Value) {
         _ => Vec::new(),
     };
     PATCHED.with(|patched| *patched.borrow_mut() = found);
-    // seat proxy5f: the hooks a test replaced with a function (advproxy proxy5f_codes.called_hooks)
+    // The hooks a test replaced with a function (advproxy proxy5f_codes.called_hooks)
     let called = match field(line, "called") {
         Value::Array(items) => items
             .iter()
@@ -211,8 +211,8 @@ pub fn set(line: &Value) {
 /// A shipped code with the test's patched hooks raising.
 pub struct Hooked {
     pub id: String,
-    /// The runtime's session (seat proxy5a2): what a hook patched with a function is asked of - and (seat proxy5f)
-    /// what a replaced hook is asked through.
+    /// The runtime's session: what a hook patched with a function is asked of - and what a replaced hook is asked
+    /// through.
     pub session: i64,
     pub inner: Box<dyn Code>,
 }
@@ -244,7 +244,7 @@ impl Hooked {
             inner.push((self.id.clone(), at));
             inner.len() - 1
         });
-        // seat inthost: the view this hook was handed, by the id the test gave it (proxied VIEWS), so the test's function
+        // The view this hook was handed, by the id the test gave it (proxied VIEWS), so the test's function
         // is handed core's own view as on the reference - a replaced tick that keeps it for its errand reads it there
         let viewed = crate::proxied::VIEWS
             .with(|views| views.borrow().last().cloned().unwrap_or(Value::Null));
@@ -287,7 +287,7 @@ impl Hooked {
         }
     }
 
-    /// `spoke`, and where the test replaced `hook` with a function (seat proxy5f): that function asked with the
+    /// `spoke`, and where the test replaced `hook` with a function: that function asked with the
     /// hook's arguments (world seam `p5f_hook`), its answer said back as car-adv's code would say one.
     fn spoke_with(
         &mut self,
@@ -333,7 +333,7 @@ pub fn wrap(id: &str, session: i64, code: Option<Box<dyn Code>>) -> Option<Box<d
     })
 }
 
-/// The test's function at `hook` of `capability`'s code, asked (seat proxy5f).
+/// The test's function at `hook` of `capability`'s code, asked.
 fn asked(session: i64, capability: &str, hook: &str, arguments: &[&Value]) -> Spoke {
     use car_adv::capabilities::Said;
     use car_policy::plug::Alternative;
@@ -390,8 +390,8 @@ impl AnyCode for Hooked {
         self.spoke_with("text", &[record, text], |code| Asked(code).text(record, text))
     }
     fn sender(&mut self, record: &Value) -> Spoke {
-        // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs);
-        // seat proxy5f: a replaced sender asked of the test
+        // The chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs): a replaced sender
+        // asked of the test
         let said = self.spoke_with("sender", &[record], |code| Asked(code).sender(record));
         crate::ops_proxy5a3::labelled(&self.id, said)
     }

@@ -1,4 +1,4 @@
-//! `steer_send`'s code (seat S7.2e1b; `engine/steer.py`): a line a person wrote, added at once to the turn running in a
+//! `steer_send`'s code (`engine/steer.py`): a line a person wrote, added at once to the turn running in a
 //! conversation the Codex app holds, through the app's own IPC pipe - at P8, as an errand with core's guards.
 //!
 //! For each steer still requested, oldest first: refused `turned_off`, `expired` (asked more than EXPIRES ago),
@@ -7,7 +7,7 @@
 //! (`requested -> sending`) and written once: accepted, unconfirmed, or refused with the pipe's word.
 //!
 //! Its seams ([`SteerWorld`]): the write (`codex/ipc.steer_turn` with core's guard - the live bridge from car-policy's
-//! `Guards` to `ipc::Gate` is the entry points', S7.3d), the latest turn's status and start (`codex/turns.py`), the
+//! `Guards` to `ipc::Gate` is the entry points'), the latest turn's status and start (`codex/turns.py`), the
 //! writer lock's holders (core's `windows.resource_users`) and core's loaded check.
 
 use std::sync::Arc;
@@ -150,7 +150,7 @@ impl Look {
         if let Some(reason) = self.refusal(scoped, view, row)? {
             return settle(scoped, &steer_id, SteerState::Refused, Some(reason));
         }
-        scoped.handle().table_writing().map_err(|_| ())?;
+        scoped.handle().writing().map_err(|_| ())?;
         // A test's replacement of the reference's `AdvancedState.claim_steer` answers first (crate::asked; never in
         // the product): its truth, or its raise.
         #[cfg(feature = "proxy-test")]

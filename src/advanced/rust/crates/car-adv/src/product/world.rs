@@ -1,4 +1,4 @@
-//! The product's live hands (S7.3d): what each capability's `make` takes from the installation where the skeleton's
+//! The product's live hands: what each capability's `make` takes from the installation where the registry's
 //! table (`capabilities::make`) made it bare, and the worlds the entry points install (`usage`, `surfaces`).
 //!
 //! [`maker`] is `definition.make(paths)` as an installed edition runs it: the shipped table, with the capabilities
@@ -81,7 +81,7 @@ pub fn maker(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
         ),
-        // v0.6.27 beta.2 (seat nt-a): both take their narrowed route's seams (NARROW-TRY-DESIGN 2.4, 2.5).
+        // v0.6.27 beta.2: both take their narrowed route's seams.
         "keep_going" => engine::keepgoing::make_narrowed(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
@@ -95,7 +95,7 @@ pub fn maker(
         "goal_continuation" => {
             engine::goal::make_with(paths, worlds::goal_world(paths, Arc::clone(&world.edges)))
         }
-        // v0.6.27 beta.2 (seat nt-b): reset_credit and parallel_dispatch read the narrowing (NARROW-TRY-DESIGN 2.1, 2.2).
+        // v0.6.27 beta.2: reset_credit and parallel_dispatch read the narrowing.
         "reset_credit" => engine::credits::make_with(
             paths,
             engine::narrowed::Narrowing::product(paths, Arc::clone(&world.edges)),

@@ -1,11 +1,11 @@
-//! Seat d15f (D15-PANIC-PLAN 1.1, after seat d15e): the request-thread `except Exception` arms of v0.6.26's
-//! control/account.py and control/autoswitch.py. A panic inside one of them today leaves surfaces.answer, and the plug's
-//! guard (car-policy `PlugHolder::ask`) counts a failed hook and answers DEFER, so the bridge says "unknown command" -
-//! where v0.6.26 answered the card or the refusal, and where a switch, a restart, Read usage, Add an account or Switch to
-//! this account had already been marked running, that card stayed busy until the watcher restarted. Each test reaches
-//! one span through a seam the harness owns: the World's `spawn`, the measurements' table, the clock, the Codex home -
-//! the last three armed by the World slot that runs just before the span, so nothing before it panics. The harness is
-//! `ntr_account.rs`'s. Scratch homes under %TEMP%; no Codex is asked; seals are a stand-in, never DPAPI.
+//! The request-thread `except Exception` arms of v0.6.26's control/account.py and control/autoswitch.py. A panic inside
+//! one of them today leaves surfaces.answer, and the plug's guard (car-policy `PlugHolder::ask`) counts a failed hook
+//! and answers DEFER, so the bridge says "unknown command" - where v0.6.26 answered the card or the refusal, and where
+//! a switch, a restart, Read usage, Add an account or Switch to this account had already been marked running, that card
+//! stayed busy until the watcher restarted. Each test reaches one span through a seam the harness owns: the World's
+//! `spawn`, the measurements' table, the clock, the Codex home - the last three armed by the World slot that runs just
+//! before the span, so nothing before it panics. The harness is `ntr_account.rs`'s. Scratch homes under %TEMP%; no
+//! Codex is asked; seals are a stand-in, never DPAPI.
 //!
 //! Run: `cargo test --locked -p car-adv --test d15_request` (in src/advanced/rust).
 

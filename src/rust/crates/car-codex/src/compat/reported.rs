@@ -5,9 +5,9 @@
 
 use std::sync::Mutex;
 
+use car_machine::chars::strip;
 use car_machine::compat::model::{DocumentError, decode, parse_version, safe_version};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pytext::strip;
 
 use super::files::{read_capped, stamp};
 

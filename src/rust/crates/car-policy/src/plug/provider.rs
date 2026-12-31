@@ -178,7 +178,7 @@ pub trait Plug: Send + Sync {
         Ok(None)
     }
 
-    /// Not a point (v0.6.26 final, S5): the codex.exe paths the plug's own looks last found the app main running
+    /// Not a point (v0.6.26 final): the codex.exe paths the plug's own looks last found the app main running
     /// instead of the engine this process drives, which core reads where its own pairing found none. NULL none.
     fn served_elsewhere(&self) -> Result<Vec<String>, HookFailed> {
         Ok(Vec::new())

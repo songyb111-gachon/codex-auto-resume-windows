@@ -5,9 +5,10 @@
 //! Reads always; writes only while the runtime has the capability on (`on() is True`), and some only for the one
 //! capability whose table it is. Held by reference, as the reference holds the state in a closure: against a
 //! capability's mistakes, not its intent. Scoped's `outbox` and `feed` are the courier's (`courier/outbox.py`,
-//! `courier/feed.py`, seat S7.3b): push_notices' outbox, written only while it is on, and the feed's last reading.
+//! `courier/feed.py`): push_notices' outbox, written only while it is on, and the feed's last reading.
 
 use car_machine::json::Value;
+use car_machine::scalar::scalar_text;
 
 use super::ask::RegistryAsked;
 use super::errors::{Error, Result};
@@ -268,7 +269,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn journal_times(&self, other: &Value, word: &Value, since: &Value) -> Result<Vec<Value>> {
-        // seat proxy5b2: the test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
+        // The test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::items(standin.call(
@@ -345,7 +346,7 @@ impl Handle<'_> {
     }
 
     /// `writing(call)`: refused unless on.
-    fn writing(&self) -> Result<()> {
+    pub fn writing(&self) -> Result<()> {
         if self.is_on() { Ok(()) } else { Err(not_on()) }
     }
 
@@ -362,11 +363,6 @@ impl Handle<'_> {
             return Err(Error::state("not this capability's rule"));
         }
         Ok(())
-    }
-
-    /// `resets.writing(call)`.
-    pub fn resets_writing(&self) -> Result<()> {
-        self.writing()
     }
 
     /// `resets.carried_message(rule_id, started)`: what came of a carried launch, counted in reset_message's own
@@ -433,11 +429,6 @@ impl Handle<'_> {
             .filter(|row| sql::py_eq(sql::get(row, "capability"), self.capability)))
     }
 
-    /// The continuations handle's writes: refused unless on.
-    pub fn continuations_writing(&self) -> Result<()> {
-        self.writing()
-    }
-
     // ---------------------------------------------------------------- PromptsHandle
     /// `prompts.occur(prompt_id, key, thread_id, due_at)`: a due prompt's occurrence.
     pub fn prompts_occur(
@@ -475,7 +466,7 @@ impl Handle<'_> {
                 || !matches!(sql::get(row,"record_id"), Value::Null)
                 || py::small(used) >= py::small(sql::get(row,"occurrences"))
                 || super::prompt_save::pictures_missing(db, "main", self.state.folder(),
-                    &py::py_str(sql::get(row,"prompt_id")), None, true)?
+                    &scalar_text(sql::get(row,"prompt_id")), None, true)?
                 || sql::exists(db, "SELECT 1 FROM records WHERE record_id=?", std::slice::from_ref(key))? {
                 return Ok(false);
             }
@@ -492,11 +483,6 @@ impl Handle<'_> {
         self.writing()?;
         self.state
             .move_record(key, &string(RecordState::Cancelled.as_str()), &Value::Null)
-    }
-
-    /// The prompts handle's other writes.
-    pub fn prompts_writing(&self) -> Result<()> {
-        self.writing()
     }
 
     // ---------------------------------------------------------------- MeterHandle
@@ -581,7 +567,7 @@ impl Handle<'_> {
 
     // ---------------------------------------------------------------- AnalyticsHandle
     /// `analytics.on()`: whether it may write now; a test's own `Scoped` is asked its `analytics.on()` (test seam,
-    /// seat proxy5g, `standin`).
+    /// `standin`).
     pub fn analytics_on(&self) -> Result<bool> {
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
@@ -591,7 +577,7 @@ impl Handle<'_> {
     }
 
     /// `analytics.files()`: usage_analytics' files read so far; nothing for another. A test's own `Scoped` is asked
-    /// its `analytics.files()` (test seam, seat proxy5g, `standin`).
+    /// its `analytics.files()` (test seam, `standin`).
     pub fn analytics_files(&self) -> Result<Row> {
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
@@ -663,11 +649,6 @@ impl Handle<'_> {
     }
 
     // ---------------------------------------------------------------- OpensHandle, SteersHandle
-    /// The opens' and the steers' writes: refused unless on.
-    pub fn table_writing(&self) -> Result<()> {
-        self.writing()
-    }
-
     /// `steers.settle(steer_id, state, reason=None, at=None)`: a refusal whatever it stands at, anything else only
     /// while on.
     pub fn steers_settle(
@@ -677,7 +658,7 @@ impl Handle<'_> {
         reason: &Value,
         at: &Value,
     ) -> Result<bool> {
-        if py::py_str(word) != SteerState::Refused.as_str() && !self.is_on() {
+        if scalar_text(word) != SteerState::Refused.as_str() && !self.is_on() {
             return Err(not_on());
         }
         self.state.settle_steer(steer_id, word, reason, at)

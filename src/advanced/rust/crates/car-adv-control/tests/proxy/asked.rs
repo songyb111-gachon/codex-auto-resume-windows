@@ -1,4 +1,4 @@
-//! A module function a test patched, asked of the test (the advanced proxy, seat page; a test seam the product never
+//! A module function a test patched, asked of the test (the advanced proxy; a test seam the product never
 //! installs). The reference's control code looks its module functions up when it calls them (`latest_status(...)`,
 //! `from .sendnow import wake; wake(paths)`), so a test's `patch.object(steer, "latest_status", ...)` or
 //! `patch.object(sendnow, "wake", return_value=True)` decides what that call answers. car-adv calls its own; where

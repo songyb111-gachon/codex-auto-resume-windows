@@ -1,4 +1,4 @@
-//! `engine/resetmessage.py` (seat S7.2d): a message of a person's own, sent to the conversation they picked when the
+//! `engine/resetmessage.py`: a message of a person's own, sent to the conversation they picked when the
 //! window they picked resets (v0.6.14) - reset_message, at P8, P2 and P3.
 //!
 //! * P8, the errand: the usage windows counted and the rules adopted ([`super::resetwatch`]).
@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Str, Value};
+use car_machine::pyval;
 use car_policy::plug::{
     Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, RecordCandidates, View,
 };
@@ -37,14 +38,6 @@ pub const HOLD_FOR: f64 = 1800.0;
 pub const USAGE: &str = "usage";
 pub const PAUSE: &str = "usage_pause";
 
-fn field<'a>(row: &'a Row, name: &str) -> &'a Value {
-    cell(row, name)
-}
-
-fn eq(one: &Value, other: &Value) -> bool {
-    car_machine::pyval::eq(one, other)
-}
-
 /// `isinstance(value, (int, float))` (a bool among them).
 fn numeric(value: &Value) -> bool {
     matches!(value, Value::Int(_) | Value::Float(_) | Value::Bool(_))
@@ -53,17 +46,17 @@ fn numeric(value: &Value) -> bool {
 /// `carried_by_stop(rule, stops)`: whether a message due is the forced stop's turn to carry - usage_pause stopped its
 /// conversation and that stop's continuation after the reset still waits there, made before the message fell due.
 pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
-    let due = field(rule, "due_at");
+    let due = cell(rule, "due_at");
     if !is_time(due) {
         return Ok(false);
     }
     for stop in stops {
-        let created = field(stop, "created_at");
-        if is_word(field(stop, "capability"), PAUSE)
-            && is_word(field(stop, "kind"), "after_reset")
-            && eq(field(stop, "thread_id"), field(rule, "thread_id"))
-            && matches!(field(stop, "finished_at"), Value::Null)
-            && is_word(field(stop, "record_state"), "waiting")
+        let created = cell(stop, "created_at");
+        if is_word(cell(stop, "capability"), PAUSE)
+            && is_word(cell(stop, "kind"), "after_reset")
+            && pyval::eq(cell(stop, "thread_id"), cell(rule, "thread_id"))
+            && matches!(cell(stop, "finished_at"), Value::Null)
+            && is_word(cell(stop, "record_state"), "waiting")
             && numeric(created)
             && num(due)? >= num(created)?
         {
@@ -73,10 +66,9 @@ pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
     Ok(false)
 }
 
-/// `handed(rule)`: what core is handed of one message, or None (the body S7.2a's skeleton held in `seam_p7` until
-/// Integration 10; the keys are engine/continued's). The rule is subscripted as the reference's is: `record_id`,
-/// `thread_id` and `record_state` always, `sent_at` for one in flight, `state` (and `words` after it) for one waiting -
-/// KeyError where one read is missing (matched since seat proxy4a2: it read a missing key as None).
+/// `handed(rule)`: what core is handed of one message, or None (the keys are engine/continued's). The rule is
+/// subscripted as the reference's is: `record_id`, `thread_id` and `record_state` always, `sent_at` for one in flight,
+/// `state` (and `words` after it) for one waiting - KeyError where one read is missing.
 pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
     use super::continued::{in_flight, is, marker, or_null, truthy, waiting, word};
     let field = |name: &str| rule.get(name);
@@ -114,18 +106,17 @@ pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
 pub fn same_reset(rule: &Row, row: Option<&Row>, record: &Value, now: f64) -> Result<bool, Raised> {
     let reset_at = super::usage::get_of(record, "reset_at")?;
     let Some(row) = row else { return Ok(false) };
-    if !is_word(field(rule, "state"), "counting")
-        || matches!(field(rule, "base"), Value::Null)
+    if !is_word(cell(rule, "state"), "counting")
+        || matches!(cell(rule, "base"), Value::Null)
         || !is_word(super::usage::field(record, "category"), "usage_limit")
         || !numeric(reset_at)
-        || matches!(field(row, "open_reset_at"), Value::Null)
+        || matches!(cell(row, "open_reset_at"), Value::Null)
     {
         return Ok(false);
     }
-    let opened = num(field(row, "open_reset_at"))?;
+    let opened = num(cell(row, "open_reset_at"))?;
     Ok(
-        num(field(row, "resets"))? + 1.0
-            >= num(field(rule, "base"))? + num(field(rule, "ordinal"))?
+        num(cell(row, "resets"))? + 1.0 >= num(cell(rule, "base"))? + num(cell(rule, "ordinal"))?
             && (num(reset_at)? - opened).abs() <= TOL as f64
             && now < opened + HOLD_FOR,
     )
@@ -270,17 +261,17 @@ impl Inner {
         view: &dyn View,
         now: f64,
     ) -> Result<Option<(&'static str, &'static str)>, Raised> {
-        let thread = car_machine::pytext::py_str(field(rule, "thread_id"));
+        let thread = car_machine::pytext::py_str(cell(rule, "thread_id"));
         let on = view.read_thread_enabled(&thread).unwrap_or(true);
         if !on {
             return Ok(Some(("cancelled", "conversation_off")));
         }
-        let created = num(field(rule, "created_at"))?;
-        let due = field(rule, "due_at");
+        let created = num(cell(rule, "created_at"))?;
+        let due = cell(rule, "due_at");
         let waited = if now - created >= KEEP_FOR || matches!(due, Value::Null) {
             false
         } else {
-            let since = field(rule, "waiting_since");
+            let since = cell(rule, "waiting_since");
             let since = if car_machine::pyval::truthy(since) {
                 since.clone()
             } else {
@@ -298,7 +289,7 @@ impl Inner {
         if (now - created >= KEEP_FOR || waited) && !self.held_by_stop(rule, now)? {
             return Ok(Some(("done", "expired")));
         }
-        if let Value::Str(words) = field(rule, "words")
+        if let Value::Str(words) = cell(rule, "words")
             && words.len() > SHORT_LIMIT
             && !self.armed(LONG)
         {
@@ -310,9 +301,9 @@ impl Inner {
     /// `_stop_carries(rule)`: whether a message due waits for the forced stop's turn after the reset to carry it,
     /// usage_pause on; held that look where usage_pause's continuations cannot be read.
     fn stop_carries(&self, rule: &Row) -> bool {
-        if !is_word(field(rule, "state"), "ready")
-            || !is_word(field(rule, "record_state"), "waiting")
-            || !car_machine::pyval::truthy(field(rule, "words"))
+        if !is_word(cell(rule, "state"), "ready")
+            || !is_word(cell(rule, "record_state"), "waiting")
+            || !car_machine::pyval::truthy(cell(rule, "words"))
         {
             return false;
         }
@@ -325,7 +316,7 @@ impl Inner {
         match bound.call(|scoped| {
             scoped.continuations_of(
                 &Value::from(PAUSE),
-                field(rule, "thread_id"),
+                cell(rule, "thread_id"),
                 &Value::Bool(true),
             )
         }) {
@@ -336,17 +327,17 @@ impl Inner {
 
     /// `_held_by_stop(rule, now)`: whether a message that would expire is held by the forced stop instead.
     fn held_by_stop(&self, rule: &Row, now: f64) -> Result<bool, Raised> {
-        let state = field(rule, "state");
+        let state = cell(rule, "state");
         if !(is_word(state, "ready") || is_word(state, "counting"))
-            || !is_word(field(rule, "record_state"), "waiting")
-            || !car_machine::pyval::truthy(field(rule, "words"))
+            || !is_word(cell(rule, "record_state"), "waiting")
+            || !car_machine::pyval::truthy(cell(rule, "words"))
         {
             return Ok(false);
         }
         if self.stop_carries(rule) {
             return Ok(true);
         }
-        let due = field(rule, "due_at");
+        let due = cell(rule, "due_at");
         let due = if is_time(due) {
             Some(due.clone())
         } else {
@@ -357,7 +348,7 @@ impl Inner {
         };
         let armed = bound.armed(PAUSE);
         let stops = match bound.call(|scoped| {
-            scoped.continuations_of(&Value::from(PAUSE), field(rule, "thread_id"), &Value::Null)
+            scoped.continuations_of(&Value::from(PAUSE), cell(rule, "thread_id"), &Value::Null)
         }) {
             Ok(stops) => stops,
             Err(_) => return Ok(false),
@@ -365,30 +356,30 @@ impl Inner {
         let stops: Vec<Row> = stops
             .into_iter()
             .filter(|stop| {
-                is_word(field(stop, "kind"), "after_reset") && numeric(field(stop, "created_at"))
+                is_word(cell(stop, "kind"), "after_reset") && numeric(cell(stop, "created_at"))
             })
             .collect();
         if armed
             && stops.iter().any(|stop| {
-                matches!(field(stop, "finished_at"), Value::Null)
-                    && is_word(field(stop, "record_state"), "waiting")
+                matches!(cell(stop, "finished_at"), Value::Null)
+                    && is_word(cell(stop, "record_state"), "waiting")
             })
         {
             return Ok(true);
         }
         let since = match &due {
             Some(due) => num(due)?,
-            None => num(field(rule, "created_at"))?,
+            None => num(cell(rule, "created_at"))?,
         };
         for stop in &stops {
-            let finished = field(stop, "finished_at");
+            let finished = cell(stop, "finished_at");
             if !numeric(finished) {
                 continue;
             }
             let finished = num(finished)?;
             if finished >= since
                 && due.as_ref().map_or(Ok(true), |due| {
-                    Ok::<bool, Raised>(num(field(stop, "created_at"))? <= num(due)?)
+                    Ok::<bool, Raised>(num(cell(stop, "created_at"))? <= num(due)?)
                 })?
                 && now - finished < DUE_FOR
             {
@@ -421,14 +412,14 @@ impl Inner {
             .map_err(failed)?
         {
             let mut rule = rule;
-            if is_word(field(&rule, "record_state"), "in_flight") {
-                if !matches!(field(&rule, "words"), Value::Null)
-                    && !matches!(field(&rule, "launching_at"), Value::Null)
+            if is_word(cell(&rule, "record_state"), "in_flight") {
+                if !matches!(cell(&rule, "words"), Value::Null)
+                    && !matches!(cell(&rule, "launching_at"), Value::Null)
                 {
-                    let launching = field(&rule, "launching_at").clone();
+                    let launching = cell(&rule, "launching_at").clone();
                     handle
                         .change_rule(
-                            field(&rule, "rule_id"),
+                            cell(&rule, "rule_id"),
                             &Value::from("ready"),
                             &[("sent_at", launching.clone())],
                         )
@@ -442,7 +433,7 @@ impl Inner {
             }
             if let Some((state, reason)) = self.ended(&rule, view, now)? {
                 handle
-                    .end_rule(field(&rule, "rule_id"), state, reason)
+                    .end_rule(cell(&rule, "rule_id"), state, reason)
                     .map_err(failed)?;
                 if reason == "expired" {
                     self.count("expired");
@@ -450,8 +441,8 @@ impl Inner {
                 continue;
             }
             let family: Family = (
-                field(&rule, "bucket").clone(),
-                field(&rule, "minutes").clone(),
+                cell(&rule, "bucket").clone(),
+                cell(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
             if resetwatch::early(row, now) {
@@ -460,7 +451,7 @@ impl Inner {
             if resetwatch::due(&rule, row)? {
                 handle
                     .change_rule(
-                        field(&rule, "rule_id"),
+                        cell(&rule, "rule_id"),
                         &Value::from("counting"),
                         &[
                             ("state", Value::from("ready")),
@@ -505,27 +496,27 @@ impl Inner {
             .reset_rules(Some(CAPABILITY), &Value::Bool(true))
             .map_err(failed)?
         {
-            if is_word(field(&rule, "record_state"), "in_flight")
-                || matches!(field(&rule, "words"), Value::Null)
+            if is_word(cell(&rule, "record_state"), "in_flight")
+                || matches!(cell(&rule, "words"), Value::Null)
             {
                 continue;
             }
-            let thread = car_machine::pytext::py_str(field(&rule, "thread_id"));
+            let thread = car_machine::pytext::py_str(cell(&rule, "thread_id"));
             if !view.read_thread_enabled(&thread).unwrap_or(true) {
                 continue;
             }
             let family: Family = (
-                field(&rule, "bucket").clone(),
-                field(&rule, "minutes").clone(),
+                cell(&rule, "bucket").clone(),
+                cell(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
             if resetwatch::early(row, now) {
                 continue;
             }
-            if is_word(field(&rule, "state"), "ready")
+            if is_word(cell(&rule, "state"), "ready")
                 || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, now))
             {
-                let id = field(&rule, "rule_id");
+                let id = cell(&rule, "rule_id");
                 let Value::Int(id) = id else {
                     return Err(Raised::new("TypeError"));
                 };
@@ -548,7 +539,7 @@ impl Inner {
             let rules: Vec<Row> = handle
                 .reset_rules(Some(CAPABILITY), &Value::Bool(true))?
                 .into_iter()
-                .filter(|rule| eq(field(rule, "thread_id"), thread))
+                .filter(|rule| pyval::eq(cell(rule, "thread_id"), thread))
                 .collect();
             let rows = if rules.is_empty() {
                 Vec::new()
@@ -561,19 +552,16 @@ impl Inner {
             return Ok(Answer::Defer);
         };
         for rule in &rules {
-            if is_word(field(rule, "state"), "ready")
-                || is_word(field(rule, "record_state"), "in_flight")
+            if is_word(cell(rule, "state"), "ready")
+                || is_word(cell(rule, "record_state"), "in_flight")
             {
-                let due = field(rule, "due_at");
+                let due = cell(rule, "due_at");
                 if !matches!(due, Value::Null) && (0.0..HOLD_FOR).contains(&(now - num(due)?)) {
                     return Ok(Answer::Is(GateDecision::Hold));
                 }
                 continue;
             }
-            let family: Family = (
-                field(rule, "bucket").clone(),
-                field(rule, "minutes").clone(),
-            );
+            let family: Family = (cell(rule, "bucket").clone(), cell(rule, "minutes").clone());
             if same_reset(rule, resetwatch::find(&rows, &family), record, now)? {
                 return Ok(Answer::Is(GateDecision::Hold));
             }

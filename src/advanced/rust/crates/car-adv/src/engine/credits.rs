@@ -1,4 +1,4 @@
-//! `engine/credits.py` (seat S7.2d): use a reset credit when the limit a person picked is reached (v0.6.14) -
+//! `engine/credits.py`: use a reset credit when the limit a person picked is reached (v0.6.14) -
 //! reset_credit, at P8 and P7.
 //!
 //! When the window a rule waits for fills ([`super::resetwatch`]), and only while a recovery waits for usage, the
@@ -8,13 +8,13 @@
 //! asked; the one request inside core's errand guard; what came of it kept. An outcome unknown ten minutes on is asked
 //! once more with the same key where MR passed, else the rule ends unknown and the capability turns itself off.
 //!
-//! v0.6.27 beta.2 (seat nt-b; seat rcnow, the maintainer's Q-C revised 2026-12-04 "일단 우리 앱이 바로 시도"): in the product's
-//! world, where MR neither passed nor failed on the Codex in force, a due rule (not Ask me first) spends on its own there
-//! too while that Codex is UNTRIED or PROVEN in the local evidence (`localproof`'s `Gate::Tried`): the attempt is begun in
-//! the file before the consume (not writable: ask first), and after `reset` the verify read judges it - the count down
-//! by exactly one, the rule's window moved (read once more 30 s on where only that lags) and ordinary usage allowed:
-//! PROVEN; anything else NARROWED (ask first until a verified spend, a person's own Use now, opens it again). An unknown
-//! outcome is never asked again with the same key unless MR passed; it ends unknown, K7 trips, the engine NARROWED.
+//! v0.6.27 beta.2: in the product's world, where MR neither passed nor failed on the Codex in force, a due rule (not
+//! Ask me first) spends on its own there too while that Codex is UNTRIED or PROVEN in the local evidence
+//! (`localproof`'s `Gate::Tried`): the attempt is begun in the file before the consume (not writable: ask first), and
+//! after `reset` the verify read judges it - the count down by exactly one, the rule's window moved (read once more 30
+//! s on where only that lags) and ordinary usage allowed: PROVEN; anything else NARROWED (ask first until a verified
+//! spend, a person's own Use now, opens it again). An unknown outcome is never asked again with the same key unless MR
+//! passed; it ends unknown, K7 trips, the engine NARROWED.
 //!
 //! Nothing but that one request is sent, never a turn. The session is the capability's own (`codex::session`), opened
 //! once a look, at its first need; [`Opener`] is the seam a probe fills.
@@ -49,9 +49,9 @@ pub const DAY: f64 = 86400.0;
 pub const WEEK: f64 = 7.0 * 86400.0;
 /// A spend whose outcome is not known this long after it was written is unknown.
 pub const UNKNOWN_AFTER: f64 = 600.0;
-/// Seat rcnow (NARROW-TRY-DESIGN 2.1's verify read): where the reading right after a `reset` shows the count down by
-/// one and ordinary usage allowed but the rule's window not moved yet, it is read once more this long after - at the
-/// first check that comes then (b2fix: never by waiting inside the engine's check).
+/// Where the reading right after a `reset` shows the count down by one and ordinary usage allowed but the rule's window
+/// not moved yet, it is read once more this long after - at the first check that comes then (never by waiting inside
+/// the engine's check).
 pub const SECOND_READING_AFTER: f64 = 30.0;
 /// How long a person's Use now stands, and how long after a reset waiting recoveries are looked at early.
 pub const USE_NOW: f64 = crate::control::resets::USE_NOW;
@@ -150,16 +150,16 @@ pub struct Inner {
     open: Opener,
     keys: Keys,
     pub tried: Vec<(Value, f64)>,
-    /// v0.6.27 beta.2 (seat nt-b, NARROW-TRY-DESIGN 2.1 RC, DECISIONS.md "The seven narrowed capabilities" Q-C): the
-    /// product's narrowing. None in every other world (v0.6.26's: a rule asks first wherever MR did not pass).
+    /// v0.6.27 beta.2: the product's narrowing. None in every other world (v0.6.26's: a rule asks first wherever MR did
+    /// not pass).
     narrowing: Option<Narrowing>,
-    /// Seat rcnow, b2fix: the second readings owed - each read at the first check from its `due` on, for this watcher
+    /// The second readings owed - each read at the first check from its `due` on, for this watcher
     /// run only (a restart before it leaves the attempt in flight, which ends it unknown). At most one per spend begun
     /// as evidence, so at most `DAILY` a day.
     owed: Vec<Owed>,
 }
 
-/// A spend whose window had not moved at the reading right after its `reset` (seat rcnow, b2fix): read once more from
+/// A spend whose window had not moved at the reading right after its `reset`: read once more from
 /// `due` on, at a later check.
 struct Owed {
     seen: Seen,
@@ -196,8 +196,8 @@ impl ResetCredit {
         }
     }
 
-    /// The product's narrowing (seat nt-b): where MR did not pass on the Codex in force, the person's own verified spend
-    /// there lets later due rules spend on their own (Q-C); without it every such rule asks first, as v0.6.26's.
+    /// The product's narrowing: where MR did not pass on the Codex in force, the person's own verified spend
+    /// there lets later due rules spend on their own; without it every such rule asks first, as v0.6.26's.
     pub fn narrow_with(&mut self, narrowing: Narrowing) {
         self.lock().narrowing = Some(narrowing);
     }
@@ -264,15 +264,15 @@ impl Inner {
             .unwrap_or(false)
     }
 
-    /// Seat nt-b (RC), seat rcnow (Q-C revised 2026-12-04): the Codex in force where a due rule may spend on its own
-    /// although MR did not pass there - UNTRIED (nothing recorded on it: this spend is the try, begun as evidence and
-    /// verified) or PROVEN (the last spend on it, the app's or the person's, seen to work); None (ask first) where it is
-    /// NARROWED (a contradiction or an unknown since), the evidence cannot be read or written, the engine cannot be told,
-    /// MR failed on it, and in a world with no narrowing.
+    /// The Codex in force where a due rule may spend on its own although MR did not pass there - UNTRIED (nothing
+    /// recorded on it: this spend is the try, begun as evidence and verified) or PROVEN (the last spend on it, the
+    /// app's or the person's, seen to work); None (ask first) where it is NARROWED (a contradiction or an unknown
+    /// since), the evidence cannot be read or written, the engine cannot be told, MR failed on it, and in a world with
+    /// no narrowing.
     fn automatic_here(&self, now: f64) -> Option<String> {
         let narrowing = self.narrowing.as_ref()?;
-        // REVIEW-nt NTR-2: while a spend begun as evidence has no known outcome, no other spends on its own (the design:
-        // "an unknown outcome -> UNPROVEN"); the route reopens only when that one is settled verified.
+        // While a spend begun as evidence has no known outcome, no other spends on its own; the route reopens only when
+        // that one is settled verified.
         if narrowing
             .proof
             .proofs(now)
@@ -289,7 +289,7 @@ impl Inner {
         .flatten()
     }
 
-    /// Seat nt-b (RC): the Codex in force where a person's Use now is evidence for later automatic spends - MR neither
+    /// The Codex in force where a person's Use now is evidence for later automatic spends - MR neither
     /// passed nor failed there, and the engine known; None in a world with no narrowing.
     fn learns_here(&self) -> Option<String> {
         let narrowing = self.narrowing.as_ref()?;
@@ -384,7 +384,7 @@ impl Inner {
         })
     }
 
-    /// Seat rcnow, b2fix: every second reading owed and due - verified where the window has moved by now; still unmoved,
+    /// Every second reading owed and due - verified where the window has moved by now; still unmoved,
     /// or nothing read after a reading that showed it unmoved: the window was not seen to reset.
     fn second_readings(&mut self, session: &mut Lazy<'_>, now: f64) {
         let owed = std::mem::take(&mut self.owed);
@@ -678,7 +678,7 @@ impl Inner {
             _ => false,
         };
         if !clicked && attempt.is_some() && !begun {
-            // The evidence could not be written before the spend: the narrow route (GFR-3n; seat nu2's `begin`).
+            // The evidence could not be written before the spend: the narrow route (`begin`).
             self.ready(handle, rule, "ask_first")?;
             return Ok(None);
         }
@@ -831,10 +831,10 @@ impl Inner {
             let family = &rule.family;
             watch.own_reset(family, &Value::from(handle.now()))?;
             if let Some(seen) = seen {
-                // Seat nt-b (RC): what MR's automatic half shows, seen by one fresh detailed reading right after the
-                // answer - the count down by exactly one, the window moved, ordinary usage allowed. Seat rcnow: where
-                // only the window has not moved yet, one more reading 30 s later (NARROW-TRY-DESIGN 2.1's verify read),
-                // b2fix: at a later check, the attempt in flight until then.
+                // What MR's automatic half shows, seen by one fresh detailed reading right after the
+                // answer - the count down by exactly one, the window moved, ordinary usage allowed. Where
+                // only the window has not moved yet, one more reading 30 s later (the verify read):
+                // at a later check, the attempt in flight until then.
                 let came = if outcome == "reset" {
                     match spend_seen(seen, read_after(channel.as_mut()).as_ref(), family) {
                         Seen2::Unmoved => {
@@ -931,7 +931,7 @@ impl Inner {
             handle
                 .finish_credit_spend(get(&spend, "spend_id"), "unknown")
                 .map_err(Failed::raised)?;
-            // Seat nt-b (RC): a spend begun as evidence whose outcome is unknown closes the route on its engine.
+            // A spend begun as evidence whose outcome is unknown closes the route on its engine.
             if let Some(narrowing) = &self.narrowing {
                 let key = car_machine::pytext::py_str(get(&spend, "attempt_id"));
                 narrowing.proof.settle(&key, Outcome::Unknown, now);
@@ -999,7 +999,7 @@ impl Code for ResetCredit {
         })
     }
 
-    /// P8: an errand while a rule of this capability waits, or (seat gate1fix) while a second reading is owed and due -
+    /// P8: an errand while a rule of this capability waits, or while a second reading is owed and due -
     /// the rule that spent is done by then, and without it the try stays in flight (v0.6.26 had no such reading).
     fn tick(&mut self, _view: &dyn View) -> Reply<Box<dyn Errand>> {
         let pending = {
@@ -1032,7 +1032,7 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(code))
 }
 
-/// `make(paths)` with the product's narrowing (seat nt-b): the installed edition's maker hands it.
+/// `make(paths)` with the product's narrowing: the installed edition's maker hands it.
 pub fn make_with(paths: &Paths, narrowing: Narrowing) -> Option<Box<dyn Code>> {
     let world = super::usage::World::installed();
     let mut code = ResetCredit::new(paths.clone(), world.open, world.keys);

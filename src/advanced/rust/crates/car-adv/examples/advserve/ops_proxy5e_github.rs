@@ -1,4 +1,4 @@
-//! advserve's `p5e` calls of report.github (seat proxy5e; advproxy `proxy5e_github.py`): gh as the report runs it,
+//! advserve's `p5e` calls of report.github (advproxy `proxy5e_github.py`): gh as the report runs it,
 //! car-adv's `report::github`. A runner the test handed is asked for every gh (`{"ask": "p5e", "name": "runner"}`):
 //! nothing is started and nothing reaches the network. Where the test hands none - the reference's own `run_process`,
 //! GhSession's default - car-adv's `ProcessRunner` over car-platform's job object runs it, as the product does:

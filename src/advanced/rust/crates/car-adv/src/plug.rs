@@ -1,11 +1,11 @@
-//! `plug.py` (seat S7.2a): the one module core reaches of this edition - its plug, `AdvancedPlug`, and its kinds of
+//! `plug.py`: the one module core reaches of this edition - its plug, `AdvancedPlug`, and its kinds of
 //! notice.
 //!
 //! core (car-policy's `edition::load`) takes the plug only when [`PLUG_API`] is the number core was built with, and
 //! makes it once for each home ([`create`]). Every hook hands its question to the runtime (`crate::runtime`), which asks
 //! the registry's capabilities in the state each one is in; nothing is opened, read or written until a hook needs it,
 //! and with no capability on every decision point answers as NULL does. What it adds is on its surfaces (P10,
-//! `crate::surfaces::answer`, seat S7.3a).
+//! `crate::surfaces::answer`).
 
 mod hooks;
 
@@ -20,14 +20,13 @@ use car_policy::plug::{
 use crate::runtime::{HookResult, Options, Shared};
 
 /// `PLUG_API`: written out rather than read from core - the check is whether this crate was written for the core
-/// beside it, and a number taken from that core would agree with any core at all. 9 (v0.6.27 beta, seat GF1): core asks
-/// P23 (`verify`), which this plug wants only while goal_continuation (the one capability that answers there, seat GF2's
+/// beside it, and a number taken from that core would agree with any core at all. 9 (v0.6.27 beta): core asks
+/// P23 (`verify`), which this plug wants only while goal_continuation (the one capability that answers there, the
 /// try) is on or watched.
 pub const PLUG_API: i64 = 9;
 
 /// `NOTICE_KINDS`: this edition's kinds of notice a person can keep on screen until clicked - an id, the notifier kinds
-/// it covers, and the key of its words in every language. `python_returned` stays registered and is never raised (D8,
-/// the maintainer's Q1 (a)).
+/// it covers, and the key of its words in every language. `python_returned` stays registered and is never raised.
 pub const NOTICE_KINDS: &[(&str, &[&str], &str)] = &[
     ("near_limit", &["near_limit"], "msg.toast_near_limit"),
     (

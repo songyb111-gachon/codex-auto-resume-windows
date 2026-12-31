@@ -4,8 +4,8 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use car_config::winpath;
+use car_machine::chars::{decimal_value, is_space, strip};
 use car_machine::json::{Int, Map, Str, Value};
-use car_machine::pytext::{decimal_value, is_space, strip};
 use car_machine::vocab_gen::compat_model as words;
 use car_platform::pwsh;
 

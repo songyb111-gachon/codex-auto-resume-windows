@@ -1,4 +1,4 @@
-//! #70's Goal try as a person sees it (v0.6.27 beta, seat GF3; GOAL-FALLBACK-DESIGN 2.4, 2.5 and 4): goal_continuation's
+//! #70's Goal try as a person sees it (v0.6.27 beta): goal_continuation's
 //! statement and listing warn of M2b as a part and say what the tries came to on the Codex in force (`tried`), and
 //! Diagnostics carries the per-engine counts (`goal_tries`) - content-free, an engine's version and numbers only.
 //!
@@ -326,7 +326,7 @@ fn an_unmeasured_engine_warns_of_m2b_as_a_part_and_says_it_was_not_tried_yet() {
     assert_eq!(get(&item, "tried"), Some(&tried(ENGINE, [0, 0, 0], None)));
     assert_eq!(words(get(&item, "measurements")), vec!["m2b", "m2"]);
     assert_eq!(words(get(&item, "warnings")), vec!["unmeasured"]);
-    // The revision stays the tag's (the maintainer's Q4): a person who turned it on keeps it on.
+    // The revision stays the tag's: a person who turned it on keeps it on.
     assert_eq!(get(&said, "revision"), Some(&Value::from(2_i64)));
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -389,7 +389,7 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
             ]),
             vec!["measurement_failed"],
         ),
-        // v0.6.27 beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows - that one is
+        // v0.6.27 beta.2: a FAIL made only on another Codex no longer narrows - that one is
         // tried, and the part's failure is still warned of (the warning and its confirmation unchanged).
         (
             "fail_elsewhere",
@@ -649,7 +649,7 @@ fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results()
     );
     // Read, never written: a surface does not expire the entries the watcher keeps.
     assert_eq!(std::fs::read(&file).expect("still there"), before);
-    // Damaged or too large: no tries (E10's reading).
+    // Damaged or too large: no tries.
     for damaged in [
         b"{not json".to_vec(),
         br#"{"format": "car-goal-tries/2", "engines": [], "pending": []}"#.to_vec(),
@@ -710,7 +710,7 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
     }
 }
 
-/// Seat tl (v0.6.27-beta.2): the Timeline dialog's Detail cell for a Goal try taken back is core's own sentence for the
+/// v0.6.27-beta.2: the Timeline dialog's Detail cell for a Goal try taken back is core's own sentence for the
 /// reason (car-words' catalogs, `reason.channel_not_taken`), carried to the advanced window as a page word - the same
 /// sentence in every one of the 22 languages, English included, never a second wording of it.
 #[test]
@@ -742,11 +742,10 @@ fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
     }
 }
 
-/// Seat beta1 (the first beta's open item (a)): since GF-R's GFR-3n a tries file that is there but cannot be read, or is
-/// damaged, is REFUSED by the watcher - no try is made while it stands, and it is never overwritten. Diagnostics says
-/// so (`goal_tries.unreadable`), so a person who wonders why goal continuation never tries on an unmeasured Codex can
-/// see the reason; the statement and every other surface are unchanged. A missing file is no tries (nothing to say);
-/// a readable one shows its engines with no such key.
+/// A tries file that is there but cannot be read, or is damaged, is REFUSED by the watcher - no try is made while it
+/// stands, and it is never overwritten. Diagnostics says so (`goal_tries.unreadable`), so a person who wonders why goal
+/// continuation never tries on an unmeasured Codex can see the reason; the statement and every other surface are
+/// unchanged. A missing file is no tries (nothing to say); a readable one shows its engines with no such key.
 #[test]
 fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
@@ -836,9 +835,9 @@ fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// Seat goaldiag (beta.2; GOAL-FALLBACK-DESIGN 4): the Dashboard's Diagnostics page shows the tries, so the status the
-/// window reads carries the same `goal_tries` Diagnostics' export does - only where a try was made (or the record is
-/// refused), never in a world that cannot try, and content-free: an engine's version, counts, a result word and a time.
+/// The Dashboard's Diagnostics page shows the tries, so the status the window reads carries the same `goal_tries`
+/// Diagnostics' export does - only where a try was made (or the record is refused), never in a world that cannot try,
+/// and content-free: an engine's version, counts, a result word and a time.
 #[test]
 fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
     let base = home("status");
@@ -879,7 +878,7 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
         diagnostics(&shared).get("goal_tries"),
         "the export's record, whole"
     );
-    // F15: nothing but the engine's version, numbers, a result word and a time.
+    // Nothing but the engine's version, numbers, a result word and a time.
     let said =
         car_machine::json::to_string(tries, &car_machine::json::Options::new()).expect("json");
     for never in [
@@ -905,9 +904,9 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
     let _ = std::fs::remove_dir_all(&other);
 }
 
-/// The Diagnostics page's words (seat goaldiag): the design's title and row, the three result words `{last}` names and
-/// the line for a record that cannot be read - in every language the edition ships, its own words, the same
-/// placeholders, handed to the window by `advanced-words`.
+/// The Diagnostics page's words: the title and row, the three result words `{last}` names and the line for a record
+/// that cannot be read - in every language the edition ships, its own words, the same placeholders, handed to the
+/// window by `advanced-words`.
 const DIAGNOSTICS_KEYS: [(&str, &[&str]); 6] = [
     ("page.diagnostics.goal_tries.title", &[]),
     (

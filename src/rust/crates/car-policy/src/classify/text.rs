@@ -93,11 +93,6 @@ pub fn has_non_space(text: &Str) -> bool {
         .any(|point| char::from_u32(point).is_none_or(|c| !car_machine::chars::is_space(c)))
 }
 
-/// `text.strip()` of a text with no lone surrogate.
-pub fn strip(text: &str) -> &str {
-    car_machine::chars::strip(text)
-}
-
 /// An explicit refusal in an unstructured failure message (A14).
 pub(super) fn refusal(lowered: &[u32]) -> bool {
     let mut words = Vec::with_capacity(lowered.len());

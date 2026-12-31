@@ -6,6 +6,7 @@ use car_adv::capabilities::Raised;
 use car_adv::capabilities::anycode::Asked;
 use car_adv::engine::powertasks::{self, PowerAfterTasks, TurnHistory};
 use car_machine::json::{Map, Value};
+use car_machine::scalar::scalar_text;
 
 use crate::common::{error, get, list, lock, object, paths_of, text};
 
@@ -136,11 +137,7 @@ impl TurnHistory for History {
         ]));
         self.found(
             "status",
-            &format!(
-                "{}|{}",
-                car_adv_store::state::py::py_str(thread),
-                car_adv_store::state::py::py_str(turn)
-            ),
+            &format!("{}|{}", scalar_text(thread), scalar_text(turn)),
         )
     }
     fn has_latest(&self) -> bool {
@@ -151,6 +148,6 @@ impl TurnHistory for History {
             Value::Str("latest".into()),
             thread.clone(),
         ]));
-        self.found("latest", &car_adv_store::state::py::py_str(thread))
+        self.found("latest", &scalar_text(thread))
     }
 }

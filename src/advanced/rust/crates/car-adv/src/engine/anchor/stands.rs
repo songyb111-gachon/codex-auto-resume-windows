@@ -5,7 +5,7 @@ use super::*;
 impl WindowAnchor {
     /// Whether a person still has what brought an occasion: its time still picked, or Start right after a reset still
     /// on. Asked before the second reading and again right before a request, twenty seconds and a usage read after the
-    /// occasion was found (bug hunt ADVE-3).
+    /// occasion was found.
     pub(super) fn stands(&self, why: &str, occurred: i64) -> Own<bool> {
         if self.bound()?.read(|scoped| scoped.handle().turned_off())? {
             return Ok(false);

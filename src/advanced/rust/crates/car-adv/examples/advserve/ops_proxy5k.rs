@@ -1,6 +1,6 @@
-//! advserve's calls of seat proxy5k (proxy completion part 5, test_advanced_fleet): call `p5k`, `method` what is
-//! asked, `session` the runtime it is of (or the test's own asker for a function a test calls by name), `replaced` the
-//! names of engine.fleet's functions the test has replaced (`patch.object(fleet, "_read_one", ...)`).
+//! advserve's calls (test_advanced_fleet): call `p5k`, `method` what is asked, `session` the runtime it is of (or the
+//! test's own asker for a function a test calls by name), `replaced` the names of engine.fleet's functions the test has
+//! replaced (`patch.object(fleet, "_read_one", ...)`).
 //!
 //! **fleet_view's world** ([`fleet_world`]): car-adv's `FleetView` whose every hand is asked of the test - its status
 //! (`code._status(now)`, else the reference's `_status_now`), how a pass is run (`code._spawn(run)`, the test's

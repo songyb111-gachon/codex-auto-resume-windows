@@ -1,5 +1,5 @@
-//! F4 (AUDIT-v0628, seat fixa): a settings file nested past the JSON depth is unreadable - `load` gives the defaults, so
-//! the watcher starts - and not a RecursionError out of `read`.
+//! A settings file nested past the JSON depth is unreadable - `load` gives the defaults, so the watcher starts - and
+//! not a RecursionError out of `read`.
 
 use std::path::{Path, PathBuf};
 

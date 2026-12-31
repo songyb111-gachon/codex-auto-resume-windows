@@ -57,7 +57,7 @@ fn text(value: &Value) -> Option<String> {
 
 fn number(value: &Value) -> Option<f64> {
     match value {
-        Value::Int(_) | Value::Float(_) => car_machine::pytext::to_float(value).ok(),
+        Value::Int(_) | Value::Float(_) => car_machine::scalar::number_of(value).ok(),
         _ => None,
     }
 }
@@ -180,26 +180,27 @@ impl Usage<'_> {
     }
 }
 
-fn truthy(value: &Value) -> bool {
-    pyval::truthy(value)
-}
-
 /// `_summary(rows, watcher_running, cloud)`: the most likely reason, as a code.
 pub fn summary(rows: &[Value], watcher_running: bool, cloud: &Value) -> String {
     let latest = rows
         .iter()
         .rfind(|row| text(get(row, "status")).as_deref() == Some("failed"));
     let Some(latest) = latest else {
-        return if truthy(cloud) { "cloud" } else { "nothing" }.to_owned();
+        return if pyval::truthy(cloud) {
+            "cloud"
+        } else {
+            "nothing"
+        }
+        .to_owned();
     };
-    if truthy(get(latest, "records")) {
+    if pyval::truthy(get(latest, "records")) {
         return "taken".to_owned();
     }
     let remaining = match get(latest, "remaining") {
         Value::Array(remaining) => remaining.as_slice(),
         _ => &[],
     };
-    let stopped = truthy(get(latest, "brought")) && !watcher_running;
+    let stopped = pyval::truthy(get(latest, "brought")) && !watcher_running;
     let rank = |code: &String| {
         FIRST
             .iter()
@@ -524,7 +525,7 @@ fn conversations(
             found.push(Turn {
                 thread: redact.alias(field("thread_id"), "thread"),
                 home: *label,
-                under: truthy(turns).then(|| redact.alias(turns, "thread")),
+                under: pyval::truthy(turns).then(|| redact.alias(turns, "thread")),
                 brought,
                 remaining,
                 taken,
@@ -591,7 +592,7 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
     let os = control.host.os();
     let path = control.settings_path();
     let settings_failed = |error: car_policy::settings::SettingsError| {
-        Raised::new(error.class(), lossy_text(&error.message()))
+        Raised::new(error.class(), crate::fail::lossy(&error.message()))
     };
     // The display-only fallback and its warning must describe the same read.
     let (values, unread) = match car_policy::settings::read(&*os, &path) {
@@ -613,7 +614,7 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
     let status = control
         .get_status()
         .unwrap_or_else(|_| Value::Object(Map::new()));
-    let running = truthy(get(&status, "watcher_running"));
+    let running = pyval::truthy(get(&status, "watcher_running"));
     let notices = (asked.presence)().unwrap_or_else(|_| {
         Value::Object(obj(vec![
             ("route", Value::Null),
@@ -692,19 +693,16 @@ fn codex_of(compat: &Value) -> Value {
         ]))
     };
     let engine = get(compat, "engine");
-    if !matches!(compat, Value::Object(_)) || truthy(engine) && !matches!(engine, Value::Object(_))
+    if !matches!(compat, Value::Object(_))
+        || pyval::truthy(engine) && !matches!(engine, Value::Object(_))
     {
         return said(&NULL, &NULL, false);
     }
     said(
         get(engine, "version"),
         get(compat, "overall"),
-        truthy(get(engine, "found")),
+        pyval::truthy(get(engine, "found")),
     )
-}
-
-fn lossy_text(text: &car_machine::json::Str) -> String {
-    crate::fail::lossy(text)
 }
 
 /// `for_bundle(control)(redact)`: the check as the diagnostics bundle runs it - in English, under the bundle's key.

@@ -1,9 +1,9 @@
-//! The beta.2 integration (seat b2int): ONE local evidence store per advanced folder in a process. Seats nt-a / nt-b
-//! (`product::worlds::local_proof`, `engine::narrowed::shared`) and nt-c (`LocalProof::shared`, prompt_queue's After this
-//! turn and usage_analytics' check) each made "the one store"; a `LocalProof` reads its file once and writes it whole,
-//! so two of them over one `localproof.json` overwrite each other's records (REVIEW-nt NTR-1). After the merge all
-//! three helpers answer the same instance, and records written by two capabilities through two helpers both survive a
-//! restart (a fresh store over the file is all the next process has).
+//! ONE local evidence store per advanced folder in a process. `product::worlds::local_proof`,
+//! `engine::narrowed::shared` and `LocalProof::shared` (prompt_queue's After this turn and usage_analytics' check) each
+//! made "the one store"; a `LocalProof` reads its file once and writes it whole, so two of them over one
+//! `localproof.json` overwrite each other's records. All three helpers answer the same instance, and records written by
+//! two capabilities through two helpers both survive a restart (a fresh store over the file is all the next process
+//! has).
 
 use std::sync::Arc;
 

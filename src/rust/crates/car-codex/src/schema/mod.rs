@@ -12,9 +12,9 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use car_machine::chars::is_space;
 use car_machine::compat::{LoadsError, loads};
 use car_machine::json::{Str, Value};
-use car_machine::pytext::is_space;
 use car_machine::pyval::{self, Py};
 use car_platform::spawn::{Spawn, Stream};
 

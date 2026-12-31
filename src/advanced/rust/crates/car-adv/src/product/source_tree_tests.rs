@@ -1,4 +1,4 @@
-//! Seat smallbeh (beta.2's acceptance finding 2): where a program built in a source tree finds its installation.
+//! Where a program built in a source tree finds its installation.
 
 use super::*;
 

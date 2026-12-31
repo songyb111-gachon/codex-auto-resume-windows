@@ -1,4 +1,4 @@
-//! [`AdvancedState`] as the state `Arming` asks questions of (`crate::seam::StatePort`, S7.1b's seam; Integration 5).
+//! [`AdvancedState`] as the state `Arming` asks questions of (`crate::seam::StatePort`, the seam).
 //!
 //! Every method makes the call `arming.py` makes of `AdvancedState` - the same method, the same keywords, the arguments
 //! `arming.py` passes (a word is the word of the closed enum, a time the float of the clock) - and reads the answer the way

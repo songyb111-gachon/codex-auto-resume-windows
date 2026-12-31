@@ -85,7 +85,10 @@ impl AdvancedState {
         let mut found = Row::new();
         for row in rows {
             found.insert(
-                Str::new(&py::py_str(sql::get(&row, "file_digest"))),
+                Str::new(&car_machine::scalar::scalar_text(sql::get(
+                    &row,
+                    "file_digest",
+                ))),
                 Value::Object(row),
             );
         }

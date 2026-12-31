@@ -1,5 +1,5 @@
 //! Wake this PC for a reset (`wake_for_reset`, v0.6.19): a waitable timer for the earliest reset something waits for
-//! (seat S7.2e2, `engine/wake.py`).
+//! (`engine/wake.py`).
 //!
 //! At P8 - once a tick, as an errand - the watcher finds the earliest time something it waits for falls due: core's
 //! waiting usage-limit records (`eligible_at`), the reset actions' pending rules that know when they act (`due_at`),
@@ -203,7 +203,7 @@ impl WakeForReset {
     /// The errand's run: `learn_poll`, `earliest` (what cannot be read wakes nothing), `apply`.
     pub fn run(&self, view: &dyn View) -> Own<()> {
         self.learn_poll(view);
-        // `except Exception: due = None` - a panic too (D15).
+        // `except Exception: due = None` - a panic too.
         let due = catch(|| self.earliest(view))
             .ok()
             .and_then(Result::ok)
@@ -245,7 +245,7 @@ impl WakeForReset {
 
     /// `learn_poll(view)`: STALE, or two of the watcher's tick intervals and a look where those are longer.
     pub fn learn_poll(&self, view: &dyn View) {
-        // `except Exception: poll = None` - a view that panicked too (D15).
+        // `except Exception: poll = None` - a view that panicked too.
         let poll = catch(|| view.read_settings())
             .ok()
             .and_then(Result::ok)
@@ -276,7 +276,7 @@ impl WakeForReset {
         let rules =
             bound.read(|scoped| scoped.state.reset_rules(&Value::Null, &Value::Bool(true)))?;
         // Only what still acts is a reason to wake: a rule stays while its capability only watches, and a window stays
-        // marked as held after Stop near a limit is turned off (bug hunt ADVE-4) - since the tick, too.
+        // marked as held after Stop near a limit is turned off - since the tick, too.
         let acting = |capability: &Value| {
             bound.with(|scoped| {
                 scoped.armed(capability)
@@ -331,9 +331,9 @@ impl WakeForReset {
         ))
     }
 
-    /// `_anchor_due(now)` of the scope it is bound to, the value as it was read (an int stays an int; test seam, seat
-    /// proxy5g: the advanced proxy asks it of a test's own object, `WakeForReset._anchor_due(wake, now)`, whose
-    /// `_scoped` stands in); None where it is not bound or nothing is ahead.
+    /// `_anchor_due(now)` of the scope it is bound to, the value as it was read (an int stays an int; test seam: the
+    /// advanced proxy asks it of a test's own object, `WakeForReset._anchor_due(wake, now)`, whose `_scoped` stands
+    /// in); None where it is not bound or nothing is ahead.
     #[cfg(feature = "proxy-test")]
     pub fn anchor_due_now(&self, now: f64) -> Option<Value> {
         let bound = lock(&self.inner.bound).clone()?;
@@ -350,7 +350,7 @@ impl WakeForReset {
     fn anchor_found(&self, bound: &Bound, now: f64) -> Option<(f64, Value)> {
         let anchor = word(ANCHOR);
         let stamp = |key: OptionKey| word(key.as_str());
-        // `try: ... except Exception: return None` - a panic too (D15).
+        // `try: ... except Exception: return None` - a panic too.
         let first = catch(|| {
             bound.with(|scoped| -> Result<Option<Value>, Raised> {
                 if !scoped.armed(&anchor)
@@ -516,11 +516,10 @@ impl WakeForReset {
         };
         let looking = self.clone();
         let target: Box<dyn FnOnce() + Send> = Box::new(move || {
-            // A look that raised ends the thread where it stood, as the reference's uncaught raise does, and so does one
-            // that panicked; either lets go of the watch, so the next tick starts one again (D15-PANIC-PLAN 3.2 for the
-            // panic; seat auditbugs, REVRACE inherited 2, for the raise - v0.6.26's `_loop` had no `finally`, so a
-            // cancel Windows refused left `watching` set and no watch ran again until the watcher restarted). The timer
-            // it holds is still set, moved or cancelled at every tick.
+            // A look that raised ends the thread where it stood, as the reference's uncaught raise does, and so does
+            // one that panicked; either lets go of the watch, so the next tick starts one again (v0.6.26's `_loop` had
+            // no `finally`, so a cancel Windows refused left `watching` set and no watch ran again until the watcher
+            // restarted). The timer it holds is still set, moved or cancelled at every tick.
             let looked = catch(|| {
                 supervise(
                     || looking.look(),
@@ -531,7 +530,7 @@ impl WakeForReset {
                 lock(&looking.inner.watch).watching = None;
             }
         });
-        // `except Exception: watching = False` - a start that panicked too (D15).
+        // `except Exception: watching = False` - a start that panicked too.
         if !matches!(catch(|| (self.inner.start)(target)), Ok(Ok(()))) {
             lock(&self.inner.watch).watching = None;
         }
@@ -556,7 +555,7 @@ impl WakeForReset {
             (watch.ticked, watch.stale)
         };
         let bound = lock(&self.inner.bound).clone();
-        // `except Exception: standing = fresh = False` - a panic too (D15).
+        // `except Exception: standing = fresh = False` - a panic too.
         let looked = catch(|| {
             bound.as_ref().and_then(|bound| {
                 bound.with(|scoped| -> Option<(bool, bool)> {
@@ -605,7 +604,7 @@ impl Errand for WakeErrand {
 }
 
 impl Code for WakeForReset {
-    /// The advanced proxy's `code.look()` reaches the watch through this downcast (test seam, seat proxy5g).
+    /// The advanced proxy's `code.look()` reaches the watch through this downcast (test seam).
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }

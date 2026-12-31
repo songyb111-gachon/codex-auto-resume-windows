@@ -186,7 +186,7 @@ fn unvalidated_poll_arguments_keep_python_integer_conversion() {
             Some(Value::Float(number)) if number.is_finite() => Ok(number.trunc() as i64),
             Some(Value::Float(_)) => Err(Fault::named("ValueError", "")),
             Some(Value::Str(text)) => {
-                car_machine::pytext::parse_int(&car_watcher::fail::lossy(text), 10)
+                car_machine::scalar::parse_int(&car_watcher::fail::lossy(text), 10)
                     .and_then(|parsed| {
                         parsed.magnitude.and_then(|magnitude| {
                             i64::try_from(magnitude)

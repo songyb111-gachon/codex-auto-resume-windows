@@ -1,11 +1,10 @@
-//! #70's Goal try after a recovery claim has attached advanced.sqlite to core's connection (v0.6.27 beta, seat GF4;
-//! GOAL-FALLBACK-DESIGN 2.3 and seat fix72's finding, car-v0627-fix72 `c3c80f1e3`).
+//! #70's Goal try after a recovery claim has attached advanced.sqlite to core's connection (v0.6.27 beta).
 //!
-//! The finding: the claim ledger ATTACHes advanced.sqlite to core's own connection "once per connection" and it stays
+//! The claim ledger ATTACHes advanced.sqlite to core's own connection "once per connection" and it stays
 //! attached for the rest of the process, so every `BEGIN IMMEDIATE` core takes on that connection afterwards - the
 //! launch guard (`submission_guard`), the record guard, the errand guard - reserves advanced.sqlite too; a write on the
 //! advanced state's OWN connection made from inside such a guard waits out its 10 s and fails ("database is locked"),
-//! on a lock its own thread holds. The try's design (GF2) keeps every write on advanced.sqlite out of the launch guard:
+//! on a lock its own thread holds. The try's design keeps every write on advanced.sqlite out of the launch guard:
 //! inside `GoalChannel::send` its one write is `goaltries.json` (a JSON file), P23's journal line is written in the
 //! watch pass and P14 reads and writes only the file.
 //!
@@ -474,7 +473,7 @@ fn run(case: &str, claimed: bool, send_in_the_guard: bool) -> (Trace, Duration) 
         };
         short(&told)
     });
-    // P23 inside the window, at its edge; P14's take-back and release (E3, E4, E6).
+    // P23 inside the window, at its edge; P14's take-back and release.
     for (label, after) in [
         ("verify 60 s", 60.0),
         ("verify 149.9 s", 149.9),

@@ -1,10 +1,10 @@
 //! `codex/ipc.py`: the Codex Desktop app's own IPC pipe, `\\.\pipe\codex-ipc` - the forced stop near a usage limit
 //! ([`stop_turn`]), the turn started after the reset ([`start_turn`]) and MSTEER2's line added to a running turn
-//! ([`steer_turn`]) (seat adv72d).
+//! ([`steer_turn`]).
 //!
 //! Every frame is 4 bytes of little-endian length and UTF-8 JSON; each request has one deadline for its whole answer,
 //! however many broadcasts come first; the versions the app checks exactly are pinned ([`request_shape`]). Every
-//! outcome is one closed word. The pipe's Windows calls are car-platform's `ipc_pipe` (D3): a connection refused
+//! outcome is one closed word. The pipe's Windows calls are car-platform's `ipc_pipe`: a connection refused
 //! where its server is not this account's own, overlapped I/O cancelled and waited out at its deadline. The pipe's
 //! name is a parameter: None is the Desktop's own, which a test never names (car-platform refuses it under test and
 //! where `CAR_NO_REAL_IPC` is set).

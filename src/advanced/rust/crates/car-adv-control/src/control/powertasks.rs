@@ -1,4 +1,4 @@
-//! `control/powertasks.py` (seat S7.3a2): the power action after tasks a person picked, on the Dashboard
+//! `control/powertasks.py`: the power action after tasks a person picked, on the Dashboard
 //! (power_after_tasks, v0.6.20, Discussion #57).
 //!
 //! `advanced-power-tasks` reads what the card shows: the person's own conversations whose latest turn runs now, with
@@ -205,7 +205,7 @@ fn shape_ok(
         let id = field(task, "thread_id");
         if !ids::is_uuid(&id)
             || !ids::is_uuid(&field(task, "turn_id"))
-            || !distinct.insert(crate::state::py::py_str(&id))
+            || !distinct.insert(car_machine::scalar::scalar_text(&id))
         {
             return false;
         }

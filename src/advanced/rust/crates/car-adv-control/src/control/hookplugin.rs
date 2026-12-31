@@ -11,7 +11,7 @@
 //! is. The one write is [`Files::write`] and the one removal [`Files::remove`] - the seam a test replaces (the tag's `WRITER`
 //! and `REMOVER`).
 //!
-//! SEAT S7.3c. `Edges::hook_follow` (S7.1b's seam) is [`follow`] with the Codex home S7.2c's `inuse::home` names.
+//! `Edges::hook_follow` is [`follow`] with the Codex home `inuse::home` names.
 
 use std::path::{Path, PathBuf};
 
@@ -318,7 +318,7 @@ pub fn present(paths: &Paths, codex_home: Option<&Path>, found: &HookFormat) -> 
 }
 
 /// `follow(paths, codex_home, armed, found)`: the declarations made to match the capability: written while `armed`, removed
-/// otherwise. Never raises (a panic is caught here too, D15).
+/// otherwise. Never raises (a panic is caught here too).
 pub fn follow(
     paths: &Paths,
     codex_home: Option<&Path>,

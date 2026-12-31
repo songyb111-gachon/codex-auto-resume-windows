@@ -1,4 +1,4 @@
-//! `codex/swap.py` (seat S7.2b): account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
+//! `codex/swap.py`: account_auto_switch's two acts on Codex - read a saved account's usage, and switch the
 //! Codex app to it.
 //!
 //! [`read_profile`] reads one saved account on a scratch Codex home made from its sealed copy (`authfile::Scratch`):
@@ -146,10 +146,6 @@ fn is_false(value: Option<&Value>) -> bool {
 
 fn truthy(value: Option<&Value>) -> bool {
     value.is_some_and(pyval::truthy)
-}
-
-fn word(value: &Value, wanted: &str) -> bool {
-    pyval::is(value, wanted)
 }
 
 /// `with store.locked(seconds): body()` - a Locked (or anything the lock raised) as the reference's Locked; what the
@@ -354,7 +350,7 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
     let codex: Vec<&Value> = rows
         .iter()
         .copied()
-        .filter(|window| get(window, "bucket").is_some_and(|bucket| word(bucket, "codex")))
+        .filter(|window| get(window, "bucket").is_some_and(|bucket| pyval::is(bucket, "codex")))
         .collect();
     let rows = if codex.is_empty() { rows } else { codex };
     let mut found = Map::new();
@@ -372,9 +368,9 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
             _ => {
                 let which = part(window, "window");
                 hashed(&which)?;
-                if word(&which, "primary") {
+                if pyval::is(&which, "primary") {
                     Some("five_hour")
-                } else if word(&which, "secondary") {
+                } else if pyval::is(&which, "secondary") {
                     Some("weekly")
                 } else {
                     None
@@ -836,9 +832,10 @@ fn switch_held(
         let Some((outcome, _how)) = found else {
             return Ok(HELD); // its hands said no at the last look: nothing was closed
         };
-        if word(&outcome, restarts::NOT_RUNNING) {
+        if pyval::is(&outcome, restarts::NOT_RUNNING) {
             between(&mut done)?; // Codex is closed: the next start reads the new file
-        } else if (word(&outcome, restarts::NOT_ENDED) || word(&outcome, restarts::FAILED))
+        } else if (pyval::is(&outcome, restarts::NOT_ENDED)
+            || pyval::is(&outcome, restarts::FAILED))
             && !done.swapped
         {
             return Ok(NOT_CLOSED);
@@ -877,7 +874,7 @@ fn switch_held(
                 .to_owned();
             store.mark_switched(&email)?;
             // The app that did not come back is said as such: nothing is released early into a closed app.
-            return Ok(if word(&outcome, restarts::NOT_STARTED) {
+            return Ok(if pyval::is(&outcome, restarts::NOT_STARTED) {
                 NOT_STARTED
             } else {
                 SWITCHED
@@ -885,7 +882,7 @@ fn switch_held(
         }
         let previous = || -> Result<_, Fault> { Ok(auth_of(&store.get(&source)?)) };
         if !known(&after)? {
-            // R1: no answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
+            // No answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
             begin(VERIFY, &previous()?)?;
             done.kept = true;
             return Ok(UNVERIFIED);
@@ -917,7 +914,7 @@ fn switch_held(
 // ------------------------------------------------------------------------------------------------ the product's world
 /// The product's own world for the switch: random names from the system, the private access list, real pauses, core's
 /// process list read afresh, Windows through car-codex's Platform, the monotonic clock, and `pairing._OWN`'s pids
-/// (car-codex `pairing::own_pids`, Integration 10): an app server this process holds is not another engine.
+/// (car-codex `pairing::own_pids`): an app server this process holds is not another engine.
 pub struct Live {
     pub system: std::sync::Arc<car_codex::system::Platform>,
     inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
@@ -933,10 +930,6 @@ impl Default for Live {
 
 fn pause(seconds: f64) {
     std::thread::sleep(std::time::Duration::from_secs_f64(seconds.max(0.0)));
-}
-
-fn private(directory: &Path) -> bool {
-    authfile::private_dacl(directory)
 }
 
 impl Live {
@@ -962,7 +955,7 @@ impl Live {
     pub fn world(&self) -> World<'_> {
         World {
             tokens: &crate::credentials::SystemTokens,
-            private: &private,
+            private: &authfile::private_dacl,
             pause: &pause,
             inventory: self.inventory.as_ref(),
             own: &car_codex::pairing::own_pids,

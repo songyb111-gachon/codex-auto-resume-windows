@@ -1,4 +1,4 @@
-//! `engine/feed.py` (seat S7.3b): show OpenAI's service status (status_feed).
+//! `engine/feed.py`: show OpenAI's service status (status_feed).
 //!
 //! At P8, while a recovery core holds waits in a usage limit or a connection failure, the courier is started with
 //! `--feed` once the last reading is FEED_MINUTES old (10, 30 or 60). A word to show, never a reason: nothing here

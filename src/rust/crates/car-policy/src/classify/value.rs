@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 
 use car_machine::json::{Int, Map, Str, Value};
 use car_machine::pyval::Py;
-pub use car_machine::pyval::{get as dict_get, in_set, in_tuple, text, truthy};
+pub use car_machine::pyval::{in_set, in_tuple, text, truthy};
 
 /// One record, or one settings dict: a `dict` in the order its keys were put in.
 pub type Row = Map;

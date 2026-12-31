@@ -1,11 +1,11 @@
 //! The power action after tasks a person picked (`power_after_tasks`, v0.6.20, Discussion #57): its list, and its
-//! answer at P21 (seat S7.2e2, `engine/powertasks.py`).
+//! answer at P21 (`engine/powertasks.py`).
 //!
 //! A person picks conversations whose turn runs now and arms core's own power action for them, once
 //! (control/powertasks.py). Core keeps the arming, the countdown and every condition but one: whether those tasks have
 //! ended as the person chose to count them - one PowerTasks word. The list is `config/advanced/power-tasks.json`: the
 //! core arming's nonce, whether a failed and an interrupted ending count beside a completed one, and each task as its
-//! conversation and the turn that ran when it was armed - ids and booleans (D2). Written whole under its own named
+//! conversation and the turn that ran when it was armed - ids and booleans. Written whole under its own named
 //! lock; a list for another nonce answers nothing core may act on. A task's end is followed as follow.py follows a
 //! delivered message, ids and statuses only; anything that cannot be read is UNKNOWN, on which core waits.
 
@@ -300,7 +300,7 @@ fn end_walk(
         }
         let status = status_of(&thread, &turn).map_err(|_| Unreadable)?;
         // Core gave the task up, so any ending Codex knows is a failure or an interruption. A turn Codex does not know,
-        // or a status it has no word for, says nothing about how the task ended (bug hunt ADVE-1).
+        // or a status it has no word for, says nothing about how the task ended.
         return Ok(match status_end(&status)? {
             UNKNOWN => UNKNOWN,
             INTERRUPTED => INTERRUPTED,

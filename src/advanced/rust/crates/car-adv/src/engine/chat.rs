@@ -1,10 +1,9 @@
-//! `codex_chat`'s code (seat S7.2e1b; `engine/chat.py`): a message a person writes on the Dashboard's Chat page, handed
+//! `codex_chat`'s code (`engine/chat.py`): a message a person writes on the Dashboard's Chat page, handed
 //! core at P2 as a person's MESSAGE record and sent with no marker through this capability's own channel (P5, P15).
 //!
 //! P2: each conversation's oldest waiting message, and those in flight (core watches them); one waiting in a conversation
 //! switched off is cancelled. P5: the channel (`thread/queue/add` under the client id core derives) for a record of the
-//! edition's own alone; P15: CLIENT_ID for it. [`handed`], [`watched`] and [`paused_by_stop`] are the runtime's too
-//! (moved here from `seam_p7` by S7.2e1b; the runtime calls them here since Integration 10).
+//! edition's own alone; P15: CLIENT_ID for it. [`handed`], [`watched`] and [`paused_by_stop`] are the runtime's too.
 
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
@@ -45,7 +44,7 @@ fn with(own: &[(&str, Value)], more: Vec<(&str, Value)>) -> Value {
 }
 
 /// `row[name]` of a dict: KeyError where it is not there, TypeError for a row that is no dict (the reference subscripts
-/// the row; matched since seat proxy4a2 - it read a missing key as None).
+/// the row).
 fn item<'a>(row: &'a Value, name: &str) -> Result<&'a Value, &'static str> {
     match row {
         Value::Object(map) => map.get(name).ok_or("KeyError"),

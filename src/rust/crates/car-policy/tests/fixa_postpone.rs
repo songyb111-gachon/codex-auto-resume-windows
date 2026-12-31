@@ -1,5 +1,5 @@
-//! F3 (AUDIT-v0628, seat fixa): a postponement whose time is an int a float cannot hold is refused as `invalid_time`,
-//! where v0.6.26 raised OverflowError out of `postponement_problem`.
+//! A postponement whose time is an int a float cannot hold is refused as `invalid_time`, where v0.6.26 raised
+//! OverflowError out of `postponement_problem`.
 
 use car_machine::json::{Value, from_str};
 use car_policy::classify::quiet::postponement_problem;

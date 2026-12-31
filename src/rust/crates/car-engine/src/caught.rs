@@ -1,4 +1,4 @@
-//! D15 inside the engine (review 6, S1): every seam wrapped so that a panic inside it - S3.3's transport, car-codex,
+//! Every seam of the engine wrapped so that a panic inside it - the transport, car-codex,
 //! car-store, a person's words file - is the exception the reference meets at that call (`Err("Exception")`), and the
 //! engine handles it exactly where the reference's `try`/`except` does: a read that fails is unknown, a send that fails
 //! is `{"outcome": "unknown"}`, a record's look that fails costs that record alone. The wrapped seam traits live in
@@ -480,7 +480,7 @@ impl Source for Caught<dyn Source> {
         let _ = catch(|| inner.set_kinds(kinds, widened));
     }
     // The three pure readers of a row the engine holds: the reference calls `codex.payload`'s outside any `try`, as the
-    // engine called car-codex's before seat a1b17 moved them behind the seam - asked straight through, not caught.
+    // engine called car-codex's before they moved behind the seam - asked straight through, not caught.
     fn detect(&self, row: &Value) -> Py<Option<Map>> {
         self.0.detect(row)
     }

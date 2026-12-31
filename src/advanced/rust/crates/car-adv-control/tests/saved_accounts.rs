@@ -118,7 +118,7 @@ impl Page {
             let row = row.clone().into_object().unwrap();
             let five = row.get("five_hour").cloned().unwrap_or(Value::Null);
             let used = five.into_object().ok().and_then(|five| {
-                car_machine::pytext::to_float(five.get("used").unwrap_or(&Value::Null)).ok()
+                car_machine::scalar::number_of(five.get("used").unwrap_or(&Value::Null)).ok()
             });
             let Some(Value::Str(id)) = row.get("id") else {
                 panic!("no id");

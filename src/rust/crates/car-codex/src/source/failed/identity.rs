@@ -228,7 +228,7 @@ fn identity_in(connection: &Connection, columns: &[String], thread_id: &str) -> 
     let cwd = row.get("cwd");
     let mut folder = None;
     if let Cell::Text(cwd) = cwd
-        && !car_machine::pytext::strip(cwd).is_empty()
+        && !car_machine::chars::strip(cwd).is_empty()
     {
         // SQLite stores Windows extended paths; the prefix is not part of a name.
         let plain = cwd.strip_prefix("\\\\?\\").unwrap_or(cwd);

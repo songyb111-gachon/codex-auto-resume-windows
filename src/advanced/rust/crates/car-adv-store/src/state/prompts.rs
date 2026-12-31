@@ -2,7 +2,7 @@
 //! words only while one is still to go.
 
 use car_machine::json::Value;
-use car_machine::pyval;
+use car_machine::{pyval, scalar::scalar_text};
 use rusqlite::Connection;
 
 use super::attempts::Back;
@@ -252,7 +252,7 @@ impl AdvancedState {
                 return Err(Error::refused(Refusal::InvalidRequest.as_str()));
             };
             when.check_edit(connection, prompt_id,self.folder())?;
-            let until = if py::py_str(trigger) == PromptTrigger::Recurring.as_str() {
+            let until = if scalar_text(trigger) == PromptTrigger::Recurring.as_str() {
                 sql::get(&row, "until").clone()
             } else {
                 Value::Null
@@ -266,7 +266,7 @@ impl AdvancedState {
                 &until,
                 &when.while_running,
                 current,
-                py_eq(&when.at, sql::get(&row, "due_at")) && py_eq(&string(&py::py_str(trigger)), sql::get(&row, "trigger")),
+                py_eq(&when.at, sql::get(&row, "due_at")) && py_eq(&string(&scalar_text(trigger)), sql::get(&row, "trigger")),
             )?;
             let sent = sql::get(&row, "sent_count");
             let exhausted = pyval::less_or_equal(&when.occurrences, sent).map_err(|class| Error::python(class, "'<='"))?;
@@ -667,7 +667,7 @@ impl AdvancedState {
     ) -> Result<Option<Row>> {
         py::key(record_id, "record id")?;
         let now = self.now(at)?;
-        let movement = py::py_str(movement);
+        let movement = scalar_text(movement);
         self.transaction(false, |connection| {
             let Some(connection) = connection else {
                 return Ok(None);

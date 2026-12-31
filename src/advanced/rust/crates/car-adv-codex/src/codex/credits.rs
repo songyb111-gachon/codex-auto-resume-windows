@@ -1,5 +1,5 @@
 //! `codex/credits.py`: Codex's usage read as the reset actions keep it - core's windows, how many reset credits there
-//! are, and when the soonest of them expires - and nothing else (seat S7.2c). Pure.
+//! are, and when the soonest of them expires - and nothing else. Pure.
 
 use car_machine::domain::states::{EPOCH_USAGE, epoch};
 use car_machine::json::{
@@ -43,7 +43,7 @@ fn count(value: Option<&Value>) -> Option<i64> {
 }
 
 /// `_expiry(value)`: whole seconds, none for one that never expires (Codex says so with a null) - or `Err(())` for
-/// anything else, a credit with no `expiresAt` at all among them (bug hunt ADVE-2).
+/// anything else, a credit with no `expiresAt` at all among them.
 fn expiry(value: Option<&Value>) -> Py<Result<Option<Value>, ()>> {
     match value {
         None => Ok(Err(())),
