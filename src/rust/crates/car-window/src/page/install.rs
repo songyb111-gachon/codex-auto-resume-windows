@@ -41,6 +41,26 @@ pub struct Ended {
 use super::{Book, Data, Key, Message, ResultOf};
 
 impl Book {
+    pub(crate) fn dialog_failed(&mut self, page: Key, key: Key, d: &Data, locale: &str) {
+        const FAILURE: Key = "dashboard.dialog_failed";
+        if key == FAILURE {
+            return;
+        }
+        let before = self.effects.len();
+        self.deliver(page, Message::Answered(key, ResultOf::Unavailable), d);
+        // Keep the page's own explanation. Never ask again if the notice itself failed.
+        if !self
+            .effects
+            .iter()
+            .skip(before)
+            .any(|(_, e)| matches!(e, super::Effect::Ask(..) | super::Effect::Over(..)))
+        {
+            let notice =
+                crate::prompts::say(locale, FAILURE, d.word(locale, "action.failed"), None);
+            self.effects.push_back((page, crate::prompts::over(notice)));
+        }
+    }
+
     pub(super) fn note_message(&mut self, m: &Message) {
         if matches!(
             m,

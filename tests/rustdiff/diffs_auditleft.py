@@ -20,6 +20,7 @@ import json
 from rustdiff import bridgeworld as bw
 from rustdiff import core, intended, nu13
 from rustdiff.diffs import RECORD
+from rustdiff.gen_catalogs import HEADING_WORDS
 from rustdiff.diffs_bridge import BridgeBase, lines, request
 
 ROOT = core.ROOT
@@ -69,8 +70,12 @@ class O4WordsDiff(BridgeBase):
                 # Compatible sentence and the words moved into the catalogs, which the strings carry
                 # as every catalog key: nu13.settle judges those bytes (intended.json NU13-meaning-compatible-auditleft,
                 # catjson-moved-words-auditleft-*), and anything else left over fails here.
-                order = [key for key in keys if key in nu13.SORT]
-                self.assertEqual(order, list(nu13.SORT))
+                newest = "logs.newest_first"
+                self.assertEqual(keys[keys.index("logs.shown") + 1], newest)
+                self.assertEqual(mine["strings"][newest], this_trees_catalog(locale)[newest])
+                intended.held(self, "newest first " + locale, theirs["strings"].get(newest), mine["strings"][newest])
+                order = [key for key in keys if key in HEADING_WORDS]
+                self.assertEqual(order, list(HEADING_WORDS))
                 self.assertEqual(keys[keys.index(order[0]):keys.index("edition.standard")], order)
                 intended.held(self, "heading order " + locale,
                               [theirs["strings"].get(k) for k in order], [mine["strings"][k] for k in order])

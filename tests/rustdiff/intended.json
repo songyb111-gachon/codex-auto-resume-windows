@@ -917701,5 +917701,105 @@
    }
   },
   "summary": "A scheduled message keeps a note of the Codex home it was written for, so that it never goes out in another home; v0.6.26 keeps none. Every other row is equal, and older versions pass the note over."
+ },
+ {
+  "id": "winfix-log-newest-first",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "newest first ar": {
+    "reference": null,
+    "rust": "الأسطر المطابقة المعروضة: {shown} من {matched}، والأحدث في الأعلى"
+   },
+   "newest first cs": {
+    "reference": null,
+    "rust": "{shown} z {matched} odpovídajících řádků, nejnovější na začátku"
+   },
+   "newest first de": {
+    "reference": null,
+    "rust": "{shown} von {matched} passenden Zeilen, die neueste zuerst"
+   },
+   "newest first en": {
+    "reference": null,
+    "rust": "{shown} of {matched} matching lines, newest first"
+   },
+   "newest first es": {
+    "reference": null,
+    "rust": "{shown} de {matched} líneas que coinciden, la más reciente al principio"
+   },
+   "newest first fa": {
+    "reference": null,
+    "rust": "{shown} از {matched} سطر مطابق، جدیدترین در ابتدا"
+   },
+   "newest first fr": {
+    "reference": null,
+    "rust": "Lignes correspondantes : {shown} sur {matched}, la plus récente en premier"
+   },
+   "newest first he": {
+    "reference": null,
+    "rust": "{shown} מתוך {matched} שורות תואמות, החדשות ביותר בהתחלה"
+   },
+   "newest first hu": {
+    "reference": null,
+    "rust": "{shown} / {matched} egyező sor, a legújabb felül"
+   },
+   "newest first id": {
+    "reference": null,
+    "rust": "{shown} dari {matched} baris yang cocok, terbaru di awal"
+   },
+   "newest first it": {
+    "reference": null,
+    "rust": "{shown} di {matched} righe corrispondenti, le più recenti in alto"
+   },
+   "newest first ja": {
+    "reference": null,
+    "rust": "一致した {matched} 行のうち {shown} 行 (最新の行が一番上)"
+   },
+   "newest first ko": {
+    "reference": null,
+    "rust": "일치하는 {matched}줄 중 {shown}줄, 최신 줄이 맨 위"
+   },
+   "newest first pl": {
+    "reference": null,
+    "rust": "{shown} z {matched} pasujących wierszy, najnowsze na początku"
+   },
+   "newest first pt-BR": {
+    "reference": null,
+    "rust": "{shown} de {matched} linhas correspondentes, a mais recente primeiro"
+   },
+   "newest first ru": {
+    "reference": null,
+    "rust": "Показано строк: {shown} из {matched} подходящих, новые вверху"
+   },
+   "newest first th": {
+    "reference": null,
+    "rust": "{shown} จาก {matched} บรรทัดที่ตรงกัน ใหม่สุดอยู่บนสุด"
+   },
+   "newest first tr": {
+    "reference": null,
+    "rust": "Eşleşen {matched} satırdan {shown} tanesi, en yenisi en başta"
+   },
+   "newest first uk": {
+    "reference": null,
+    "rust": "Показано рядків: {shown} з {matched} відповідних, нові вгорі"
+   },
+   "newest first vi": {
+    "reference": null,
+    "rust": "{shown} trong {matched} dòng khớp, mới nhất ở đầu"
+   },
+   "newest first zh-CN": {
+    "reference": null,
+    "rust": "匹配的 {matched} 行中的 {shown} 行，最新的在最上方"
+   },
+   "newest first zh-TW": {
+    "reference": null,
+    "rust": "符合的 {matched} 行中的 {shown} 行，最新的在最上方"
+   }
+  },
+  "summary": "The log now names the number of matching lines shown and the newest-first order in each language. The older catalog only describes the newest line at the bottom."
  }
 ]

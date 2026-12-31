@@ -1,6 +1,34 @@
 use super::*;
 
 #[test]
+fn a_changed_destination_stays_a_second_add_after_a_verified_reread() {
+    let (mut ed, c) = open(None);
+    let sent = submit(&mut ed, &c);
+    ed.draft.borrow_mut().thread = "u".into();
+    let mut row = sent.clone();
+    row.insert("prompt_id".into(), 5.into());
+    row.insert("sent_count".into(), 0.into());
+    for (tag, result) in [
+        (SAVE[1], map(r#"{"done":true,"prompt":5}"#)),
+        (
+            REFRESH,
+            fields([
+                ("done", true.into()),
+                ("prompts", Value::Array(vec![row.into()])),
+            ]),
+        ),
+    ] {
+        let m = Message::Reply(tag, Ok(Reply::Ok(fields([("result", result.into())]))));
+        ed.receive(m, &c, None, &Data::default(), &mut vec![]);
+    }
+    assert!(ed.dirty());
+    assert_eq!(ed.draft.borrow().id, None);
+    let next = submit(&mut ed, &c);
+    assert_eq!(next["thread_id"], Value::from("u"));
+    assert_ne!(sent["request_id"], next["request_id"]);
+}
+
+#[test]
 fn saved_destination_ignores_find_and_refuses_a_mismatched_edit() {
     for case in 0..3 {
         let (mut ed, mut c) = open(None);

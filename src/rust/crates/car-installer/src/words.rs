@@ -65,3 +65,18 @@ impl Words {
         }))
     }
 }
+
+#[test]
+fn removal_advice_depends_on_the_registered_path() {
+    let words = Words::new("en");
+    assert_eq!(
+        words.say("installer.done.removed"),
+        "Codex Auto Resume is removed."
+    );
+    let warning = words.fill("installer.done.plugin_left", &[("minutes", "5")]);
+    assert!(warning.contains('5') && warning.contains("two commands"));
+    assert!(
+        warning.contains("Only if it points to the removed folder"),
+        "{warning}"
+    );
+}
