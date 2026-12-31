@@ -143,12 +143,10 @@ fn the_baseline_holds_every_shipped_crate_of_the_standard_workspace() {
     ] {
         assert!(standard.contains_key(name), "{name}");
     }
-    // The emulation is there to be counted: car-machine carries the exceptions' names and the Windows crate the unsafe.
-    assert!(
-        standard["car-machine"][..3].iter().all(|count| *count > 0),
-        "{:?}",
-        standard["car-machine"]
-    );
+    // What is left of the emulation is counted, each kind of it somewhere, and the Windows crate carries the unsafe.
+    for kind in 0..3 {
+        assert!(standard.values().any(|counts| counts[kind] > 0), "{kind}");
+    }
     assert!(
         standard["car-platform"][3] > 0,
         "{:?}",
