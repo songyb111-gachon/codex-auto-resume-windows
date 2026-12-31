@@ -102,6 +102,11 @@ impl Hover {
         self.fallback = self.silent >= 2;
         self.fallback
     }
+    fn reset_probe(&mut self) {
+        self.heard = false;
+        self.last = None;
+        self.silent = 0;
+    }
     fn opened(&mut self) -> bool {
         self.last = None;
         self.silent = 0;
@@ -290,6 +295,7 @@ pub struct Icon {
     version4: bool,
     /// The shell took the last change. Whether the icon is there where it did not, only the next answer tells.
     registered: bool,
+    may_exist: bool,
     retry_delete: bool,
     hover: Hover,
     session: Session,
@@ -336,6 +342,7 @@ impl Icon {
             content: Content::new(e),
             version4: false,
             registered: false,
+            may_exist: false,
             retry_delete: false,
             hover: Hover::default(),
             session: Session::default(),
@@ -403,8 +410,10 @@ impl Icon {
         self.content.settings = settings.clone();
         if self.enabled() != was {
             if was {
-                self.retry_delete = !self.tray.notify(Change::Delete, "", false) && self.registered;
+                self.retry_delete = !self.tray.notify(Change::Delete, "", false) && self.may_exist;
+                self.may_exist = self.retry_delete;
                 self.tray.timer(PROBE, None);
+                self.hover.reset_probe();
                 self.record(false, "");
             } else {
                 self.retry_delete = false;
@@ -438,6 +447,7 @@ impl Icon {
     /// What the shell said to the last change of the icon and its words. Refused, its picture rests until one is taken.
     fn record(&mut self, ok: bool, tip: &str) {
         self.registered = ok;
+        self.may_exist |= ok;
         if ok {
             tip.clone_into(&mut self.last)
         } else {
@@ -609,15 +619,17 @@ impl Icon {
             if !self.enabled() {
                 if self.retry_delete {
                     self.retry_delete = !self.tray.notify(Change::Delete, "", false);
+                    self.may_exist = self.retry_delete;
                 }
                 self.arm(self.delay(Instant::now(), now()));
                 return None;
             }
         }
+        if message == Message::Restart {
+            self.may_exist = false;
+            self.retry_delete = false;
+        }
         if !self.enabled() && !matches!(message, Message::Close | Message::Session(_)) {
-            if message == Message::Restart {
-                self.retry_delete = false;
-            }
             return None;
         }
         match message {
@@ -640,6 +652,8 @@ impl Icon {
             },
             Message::Changed => self.arm(Duration::from_secs(1)),
             Message::Restart => {
+                self.tray.timer(PROBE, None);
+                self.hover.reset_probe();
                 self.arm(Duration::from_secs(1));
                 return Some(Input::Restart);
             }

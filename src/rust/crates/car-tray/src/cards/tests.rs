@@ -379,3 +379,5 @@ fn a_failed_reply_while_locked_is_available_on_return() {
     );
     assert!(completed.try_recv().is_err());
 }
+
+mod delivery;

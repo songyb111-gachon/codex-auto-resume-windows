@@ -251,3 +251,27 @@ fn ledger_open_close_reverse_and_reduced() {
         assert_eq!(m.uses_native(true), !tray);
     }
 }
+
+#[test]
+fn ambiguous_letter_clears_hover_deadline() {
+    let clock = Clock::new(Motion::All);
+    let at = Where {
+        clock: &clock,
+        rect: Rect::new(0., 0., 160., 160.),
+        scale: 1.,
+        flow: Flow::LeftToRight,
+    };
+    let how = Item::new("How", Some(Action::Command(1)));
+    let hold = Item::new("Hold", Some(Action::Command(2)));
+    let mut sub = Item::new("Postpone", None);
+    sub.children.push(how.clone());
+    let mut m = Menu::tray("Tray", vec![sub, how, hold], 16.);
+    m.show(&clock, false);
+    let p = m.rows(at.rect, 1.).next().unwrap().centre();
+    m.handle(at, Input::Move(p));
+    assert_eq!(m.mnemonic(&clock, 'h'), Reply::Changed);
+    assert_eq!(m.current(), Some(1));
+    clock.tick(Duration::from_millis(401));
+    assert_eq!(m.rested(&clock), Reply::Pass, "stale hover");
+    assert_eq!(m.current(), Some(1));
+}

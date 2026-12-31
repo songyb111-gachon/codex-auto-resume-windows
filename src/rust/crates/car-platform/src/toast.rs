@@ -105,6 +105,7 @@ impl Deadlines {
 }
 
 struct Worker {
+    space: Arc<std::sync::Condvar>,
     send: mpsc::SyncSender<(Request, mpsc::SyncSender<bool>)>,
     active: Arc<Mutex<Deadlines>>,
 }
@@ -120,6 +121,8 @@ impl Worker {
         let (send, receive) = mpsc::sync_channel::<(Request, mpsc::SyncSender<bool>)>(2);
         let active = Arc::new(Mutex::new(Deadlines::default()));
         let running = active.clone();
+        let space = Arc::new(std::sync::Condvar::new());
+        let freed = space.clone();
         car_machine::stack::try_spawn_deep("toast", move || {
             let _ = car_machine::caught::catch(|| {
                 for (request, reply) in receive {
@@ -128,6 +131,7 @@ impl Worker {
                         && car_machine::caught::catch(|| deliver(request)).unwrap_or(false);
                     let mut call = running.lock().unwrap_or_else(PoisonError::into_inner);
                     let finished = now();
+                    freed.notify_all();
                     if call.expired_at(finished) {
                         break;
                     }
@@ -140,7 +144,11 @@ impl Worker {
             });
         })
         .ok()?;
-        Some(Self { send, active })
+        Some(Self {
+            send,
+            active,
+            space,
+        })
     }
 
     fn enqueue(&self, request: Request, reply: mpsc::SyncSender<bool>, now: Instant) -> bool {
@@ -205,25 +213,46 @@ impl Workers {
         now: impl Fn() -> Instant,
         start: impl FnOnce(Delivery) -> Option<Worker>,
     ) -> bool {
-        let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
-        let checked = now();
-        if request.deadline <= checked {
-            return false;
+        let mut start = Some(start);
+        loop {
+            let mut current = self.current.lock().unwrap_or_else(PoisonError::into_inner);
+            let checked = now();
+            if request.deadline <= checked {
+                return false;
+            }
+            if current
+                .as_ref()
+                .is_none_or(|worker| worker.stalled(checked))
+                && Arc::strong_count(&self.deliver) <= MAX_WORKERS
+                && let Some(replacement) =
+                    start.take().and_then(|start| start(self.deliver.clone()))
+            {
+                // Dropping the sender lets the old receiver drain its accepted
+                // work. On start failure it may already have recovered.
+                *current = Some(replacement);
+            }
+            let Some(worker) = current.as_ref() else {
+                return false;
+            };
+            let active = worker.active.clone();
+            let call = active.lock().unwrap_or_else(PoisonError::into_inner);
+            let Some(end) = call
+                .running
+                .filter(|end| *end > checked && call.waiting.is_some())
+            else {
+                drop(call);
+                return worker.enqueue(request, reply, now());
+            };
+            // Wait outside the pool lock. No request has been handed to a worker yet.
+            let space = worker.space.clone();
+            drop(current);
+            let left = end.min(request.deadline).saturating_duration_since(now());
+            drop(
+                space
+                    .wait_timeout(call, left)
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
         }
-        if current
-            .as_ref()
-            .is_none_or(|worker| worker.stalled(checked))
-            && Arc::strong_count(&self.deliver) <= MAX_WORKERS
-            && let Some(replacement) = start(self.deliver.clone())
-        {
-            // Dropping the sender lets the old receiver drain its accepted
-            // work. On start failure it may already have recovered.
-            *current = Some(replacement);
-        }
-        let Some(worker) = current.as_ref() else {
-            return false;
-        };
-        worker.enqueue(request, reply, now())
     }
 }
 

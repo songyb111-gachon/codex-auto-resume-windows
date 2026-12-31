@@ -241,3 +241,35 @@ fn deadlines_during_start_and_while_waiting_are_final() {
     answered(b, false);
     assert!(scene.calls.try_recv().is_err());
 }
+
+#[test]
+fn three_fresh_notices_are_delivered_once() {
+    let scene = Scene::new();
+    let a = scene.submit("A");
+    let first = scene.call("A");
+    let b = scene.submit("B");
+    std::thread::scope(|scope| {
+        let (sent, wait) = mpsc::sync_channel(1);
+        let pool = &scene.pool;
+        let clock = &scene.clock;
+        scope.spawn(move || {
+            sent.send(send(pool, clock, "C", |_| panic!("extra worker")))
+                .unwrap()
+        });
+        assert!(
+            matches!(
+                wait.recv_timeout(Duration::from_millis(50)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ),
+            "third refused"
+        );
+        first.2.send(true).unwrap();
+        let c = wait.recv_timeout(LIMIT).unwrap();
+        scene.call("B").2.send(true).unwrap();
+        scene.call("C").2.send(true).unwrap();
+        for answer in [a, b, c] {
+            answered(answer, true);
+        }
+        assert!(scene.calls.try_recv().is_err());
+    });
+}
