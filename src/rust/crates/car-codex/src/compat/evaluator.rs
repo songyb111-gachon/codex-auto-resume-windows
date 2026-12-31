@@ -7,7 +7,7 @@ use car_machine::json::{Value, to_string};
 
 use super::cache::{Cache, cache_empty, coerce, judge_cache, read_cache, sources_of};
 use super::facts::Verdict;
-use super::files::{load_bundled, stamp, write_json_atomic};
+use super::files::{read_bundled, stamp, write_json_atomic};
 use super::probes::{
     api_checks, candidate_paths, documented_checks, engine_from_backend_typed,
     engine_from_discovery_typed, server_check,
@@ -59,6 +59,7 @@ pub struct Evaluator {
     pub bundled_state: &'static str,
     pub cache: Cache,
     retry_cache: Option<std::time::Instant>,
+    retry_bundled: Option<std::time::Instant>,
     cache_stamp: Option<Option<(u64, u64)>>,
     engine_key: Option<EngineKey>,
     last_at: Option<f64>,
@@ -85,7 +86,7 @@ impl Evaluator {
             .map(str::to_owned)
             .unwrap_or_else(|| registry.product());
         let _now = clock();
-        let (bundled, bundled_state) = load_bundled(&registry.bundled, &product);
+        let (bundled, bundled_state, unread) = read_bundled(&registry.bundled, &product);
         Evaluator {
             codex_home: winpath::path_str(codex_home),
             explicit: explicit.map(str::to_owned),
@@ -98,6 +99,7 @@ impl Evaluator {
             cache: cache_empty("absent"),
             cache_stamp: None,
             retry_cache: None,
+            retry_bundled: unread.then(std::time::Instant::now),
             engine_key: None,
             last_at: None,
             report: None,
@@ -159,6 +161,20 @@ impl Evaluator {
         EngineKey::Discovery(items)
     }
 
+    /// The bundled data once more where it could not be read, as the cache is. Whether it was read now.
+    fn read_bundled_again(&mut self) -> bool {
+        if self
+            .retry_bundled
+            .is_none_or(|since| since.elapsed().as_secs() < 30)
+        {
+            return false;
+        }
+        let (bundled, state, unread) = read_bundled(&self.registry.bundled, &self.product);
+        (self.bundled, self.bundled_state) = (bundled, state);
+        self.retry_bundled = unread.then(std::time::Instant::now);
+        !unread
+    }
+
     /// `tick(backend, discovery)`: called once per watcher tick, before the engine ticks. The gate's word.
     pub fn tick(
         &mut self,
@@ -167,7 +183,9 @@ impl Evaluator {
     ) -> Result<&'static str> {
         let now = (self.clock)();
         let found = stamp(&self.registry.cache_file).map_err(Error::Python)?;
-        let mut cache_changed = self.cache_stamp != Some(found)
+        let bundled_changed = self.read_bundled_again();
+        let mut cache_changed = bundled_changed
+            || self.cache_stamp != Some(found)
             || self
                 .retry_cache
                 .is_some_and(|since| since.elapsed().as_secs() >= 30);
@@ -438,3 +456,6 @@ fn impossible_report_is_refused() {
             .is_none()
     );
 }
+
+#[cfg(test)]
+mod again;
