@@ -1,4 +1,4 @@
-//! The engine join (P6 step 2, seat S6.2b2): `App.backend()`, `App.engine()`, `engine_moved`, `_served_elsewhere`,
+//! The engine join: `App.backend()`, `App.engine()`, `engine_moved`, `_served_elsewhere`,
 //! `engine_state`, `_compatibility_tick`, `_layout_look`, `home_backend`, `home_engine` and `_recovery_facts` over
 //! car-engine, car-codex's discovery, transport, Compatibility Registry evaluator and layout watch. [`codex`] holds the
 //! engine's adapters over car-codex (its `Source` and `Backend`), which car-engine itself does not name (B17).

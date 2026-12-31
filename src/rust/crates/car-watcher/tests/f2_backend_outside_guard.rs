@@ -1,4 +1,4 @@
-//! REVRACE F2: a launch worker inside the submission guard never waits for the backend the tick thread holds.
+//! A launch worker inside the submission guard never waits for the backend the tick thread holds.
 //!
 //! A P12 worker sends with a launch guard on a store of its own: `store.submission_guard(key)` is SQLite's write lock
 //! (`BEGIN IMMEDIATE`) around the one start of `codex queue`. The tick thread shares the worker's backend

@@ -123,7 +123,7 @@ impl Health {
                 "the watcher uses {used} MiB of memory, more than the {limit} MiB the memory guard allows; it goes on"
             ));
             notice("memory_warning", detail, false)?;
-            // F15 (AUDIT-v0628, maintainer's audit, fixa): said once means said - a notice that raised leaves it unsaid, so
+            // F15: said once means said - a notice that raised leaves it unsaid, so
             // the next look over the limit says it again. v0.6.26 set this before the notice and never said it again.
             self.warned = true;
             return Ok(false);
@@ -222,7 +222,7 @@ mod tests {
         Value::Object(values)
     }
 
-    /// F15 (AUDIT-v0628): a notice of the memory guard that raised left `warned` True, so the warning was never said
+    /// F15: a notice of the memory guard that raised left `warned` True, so the warning was never said
     /// again in that watcher's life. Now it is said at the next look, until one notice has gone out; then once.
     #[test]
     fn a_warning_whose_notice_failed_is_said_again_until_it_went_out() {

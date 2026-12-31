@@ -413,7 +413,7 @@ fn unknown_labels(engine: &mut dyn TickEngine, store: &Store, now: f64, home: &s
     })
 }
 
-/// NU5: the note's `unknown_label` - the count's `{kind, word, count}` with the Codex version it was seen on and whether
+/// The note's `unknown_label` - the count's `{kind, word, count}` with the Codex version it was seen on and whether
 /// the edition has a way to take such a conversation up.
 fn labelled(counted: &Counted, engine: Option<&str>, pointer: bool) -> Map {
     let mut label = car_codex::unknown::cell(counted)
@@ -427,7 +427,7 @@ fn labelled(counted: &Counted, engine: Option<&str>, pointer: bool) -> Map {
 /// How many labels' notices a watcher remembers (the plug's notices are held to 64 as well).
 const TOLD_LABELS: usize = 64;
 
-/// NU5: one notice per Codex version and label, in this watcher's life: told the first time the label is seen on that
+/// One notice per Codex version and label, in this watcher's life: told the first time the label is seen on that
 /// engine, never again while it lasts however its count moves.
 fn told_label(
     world: &mut dyn World,

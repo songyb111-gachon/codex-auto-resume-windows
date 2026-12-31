@@ -1,4 +1,4 @@
-//! The soak's memory probe (seat soakmem), built only with the feature `soak-probe`; never in a shipped build (car-host's
+//! The soak's memory probe, built only with the feature `soak-probe`; never in a shipped build (car-host's
 //! `abi_exports` reads the release DLL for the variable below).
 //!
 //! With `CAR_SOAK_PROBE` naming a file, the watch loop appends one JSON line to it after a tick, at most every
@@ -90,7 +90,7 @@ pub fn rust_heap() -> (usize, usize, u64) {
     )
 }
 
-/// What another edition's plug holds, by name: asked at each line, beside the engine's own sizes (seat advmem).
+/// What another edition's plug holds, by name: asked at each line, beside the engine's own sizes.
 pub type More = Box<dyn Fn() -> Vec<(&'static str, usize)> + Send>;
 
 static MORE: Mutex<Option<More>> = Mutex::new(None);

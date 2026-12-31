@@ -188,7 +188,7 @@ impl Joined {
         backend.named_engine = Self::named(bound);
         backend.compatible().map_err(|error| codex_failed(&error))?;
         let engine_version = backend.engine_version.clone();
-        // NU11: acting_for caps the second route at COMPATIBLE.
+        // acting_for caps the second route at COMPATIBLE.
         let app_server = backend.last_route() == Some(car_codex::transport::Route::AppServer);
         let word = crate::cliengine::word_on(
             &registry_of(bound, Arc::clone(system)).bundled,

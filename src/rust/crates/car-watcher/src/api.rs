@@ -1,9 +1,9 @@
-//! The `Watcher` API car-host's exports drive (S6.2b; P6-DESIGN 1.2, 1.5): start, stop, next_event, act,
+//! The `Watcher` API car-host's exports drive: start, stop, next_event, act,
 //! bridge. Nothing here is an export: car-host's `abi.rs` holds the six and their wire (the contracts), and maps each
 //! of these calls onto them.
 //!
 //! * `start(request, factory)`: `{"argv": [...], "home": ..., "image": ...}`. The launcher's logic
-//!   (`launcher::guarded`) runs on a thread of its own, every panic caught (D15); its watcher is the watch loop over
+//!   (`launcher::guarded`) runs on a thread of its own, every panic caught; its watcher is the watch loop over
 //!   [`App`](crate::app::App), in this process; `ended {exit_code}` is queued last, always.
 //! * `stop()`: the in-process stop - `StopEvent(state_dir).signal()`, what the icon's Stop item does.
 //! * `next_event(timeout)`: the next of the event table's events (`events::Events`).
@@ -153,7 +153,7 @@ impl Watcher {
         Watcher::start_with(request, factory, project_root, None)
     }
 
-    /// The same, with the engine maker the integration joins (S6.2b).
+    /// The same, with the engine maker the integration joins.
     pub fn start_with(
         request: &Value,
         factory: Factory,
@@ -224,7 +224,7 @@ impl Watcher {
     }
 
     /// `car_stop`: the stop event signalled, as the icon's Stop item does; 0 when nothing ran to be stopped. The stop
-    /// is kept whatever the answer (REVRACE F1): one asked while the launcher waits ends its wait and starts no
+    /// is kept whatever the answer: one asked while the launcher waits ends its wait and starts no
     /// watcher, and one asked before the watcher's stop event exists, or before its reset, is signalled by the watcher
     /// itself right after (`App::enter_stop`). Kept first, then signalled: a watcher that did not see it kept has made
     /// its event by then, so the signal here reaches it.
@@ -294,7 +294,7 @@ impl Watcher {
         }
     }
 
-    /// `App._record_failure(label)` for a failure the host's boundary caught (D15): the class alone in the main log,
+    /// `App._record_failure(label)` for a failure the host's boundary caught: the class alone in the main log,
     /// the detail in the rotating `errors.log` - once the watcher has a home; nothing before.
     pub fn record_failure(&self, label: &str, class: &str, detail: &str) {
         let Some(paths) = self.paths() else {
@@ -343,7 +343,7 @@ impl Watcher {
         let Ok(paths) = crate::app::paths(home.as_deref(), &self.project_root) else {
             return Vec::new();
         };
-        // S6.2b4: the bridge's host answers Diagnostics' check and Rescan's judge by the watcher's own rules.
+        // The bridge's host answers Diagnostics' check and Rescan's judge by the watcher's own rules.
         let plug = self.plug.get(&paths);
         let host = crate::checkhost::WatcherHost::system(
             Arc::new(car_control::host::SystemHost::new(&self.project_root)),
@@ -380,7 +380,7 @@ mod tests {
     use super::*;
     use car_policy::plug::{HookFailed, Plug};
 
-    /// D15: a notice the card stack never took whose completion panics costs that notice alone - said as the stack's
+    /// A notice the card stack never took whose completion panics costs that notice alone - said as the stack's
     /// `_quietly` said it - and the notices after it are still completed.
     #[test]
     fn a_panic_completing_one_untaken_notice_costs_that_notice_alone() {
@@ -424,7 +424,7 @@ mod tests {
         Value::Int(asked.into())
     }
 
-    /// REVIEW-std N3: a supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
+    /// A supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
     /// says of subprocess.Popen's OSError - `[WinError N] <Windows' message>`, its trailing full stop off - never
     /// SpawnError's Display ("the program could not be started: ... (os error N)"). The program is a text file named
     /// .exe in a scratch folder: Windows refuses it (216, as v0.6.26's Popen is refused for the same bytes), nothing runs.
@@ -461,7 +461,7 @@ mod tests {
     /// state is seen by every Control. A fresh plug per Control would answer 1 each time.
     #[test]
     fn every_control_of_one_watcher_sees_the_one_plugs_state() {
-        // REVIEW-std F3: App hands the real power port; refused before it is made (car-platform's cfg!(test) is its own).
+        // App hands the real power port; refused before it is made (car-platform's cfg!(test) is its own).
         car_platform::powerdown::refuse_power_actions();
         let base =
             std::env::temp_dir().join(format!("car-watcher-sharedplug-{}", std::process::id()));

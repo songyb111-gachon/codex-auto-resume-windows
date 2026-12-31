@@ -1,4 +1,4 @@
-//! v0.6.27 beta.3 (seat nusurf; NU11-13-DESIGN 1.8 and 1.7 "NU11-route-log", "NU11-route-ownreport"): what the engine log
+//! v0.6.27 beta.3 ("NU11-route-ownreport"): what the engine log
 //! and the command line's status say of an engine accepted on the second send route, and that the own report places
 //! records under those words.
 //!

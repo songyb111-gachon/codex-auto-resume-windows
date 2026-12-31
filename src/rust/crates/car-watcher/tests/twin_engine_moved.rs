@@ -1,4 +1,4 @@
-//! Rust twin of the pairing's "engine moved" decision in tests/test_doctor_engine_elsewhere.py (seat heldfix, second
+//! Rust twin of the pairing's "engine moved" decision in tests/test_doctor_engine_elsewhere.py (second
 //! pass; tests/tag_amendments.json class W-d). The tag's AnotherOfficialEngineTests and StillAProblemTests run `doctor`
 //! over stand-ins for Windows' signature answer, the process list and the engines' checks; whether the doctor looks
 //! again on another engine is `App.engine_moved()`, and which engine it finds then is discovery's. Both run here on the
