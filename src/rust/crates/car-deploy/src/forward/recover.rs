@@ -51,7 +51,6 @@ pub(super) fn check_request(
     archive: &Folder,
     origin: &request::Origin<'_>,
     flags: &request::Flags<'_>,
-    answered: bool,
     out: &mut dyn Output,
 ) -> Result<(Option<Coordinator>, bool)> {
     let Some((bytes, _)) = home.read(PHASE, 2 * 1024 * 1024)? else {
@@ -76,7 +75,7 @@ pub(super) fn check_request(
     }
     if version(archive).as_ref() != Some(&target.version)
         || edition(archive).ok() != Some(target.edition)
-        || !flags.compatible(origin, intent, answered)
+        || flags.binding(origin) != intent.request
     {
         say(
             out,
@@ -201,14 +200,7 @@ impl Locked<'_> {
                 && home::location(home.path(), Some(home), input.excluded)?
                 && home::payload(archive)?,
         )?;
-        let (checked, moved) = check_request(
-            home,
-            archive,
-            &input.origin,
-            &flags,
-            input.answers.sign_in_answered,
-            io.out,
-        )?;
+        let (checked, moved) = check_request(home, archive, &input.origin, &flags, io.out)?;
         // Install another version was used after that cut, and cut short in turn.
         let picked = checked
             .as_ref()
@@ -242,14 +234,8 @@ impl Locked<'_> {
         };
         proof.protect_moved(home, input.profile)?;
         require(
-            check_request(
-                home,
-                archive,
-                &input.origin,
-                &flags,
-                input.answers.sign_in_answered,
-                io.out,
-            )? == (checked.clone(), moved),
+            check_request(home, archive, &input.origin, &flags, io.out)?
+                == (checked.clone(), moved),
         )?;
         if picked {
             // Nothing had been changed yet. Only the pick is left to settle.
@@ -297,8 +283,13 @@ impl Locked<'_> {
         store.pick()?;
         let store = Store::new(&proof, home)?;
         retained(home, io.out);
+        let other_startup = flags.other_startup(&record.intent, input.answers.sign_in_answered);
         if record.progress.phase == Verified {
             require(store.journal()?.is_none())?;
+            if other_startup.is_some() {
+                // Nothing has been changed yet, and what this run was told is the answer now.
+                Records::retire(home, PHASE)?;
+            }
             return Ok(None);
         }
         let saved = record.progress.evidence.as_ref().ok_or(Fault::Damaged)?;
@@ -334,6 +325,7 @@ impl Locked<'_> {
             reopen: input.reopen.take(),
             goes_on: input.goes_on,
             unstarted: input.unstarted,
+            other_startup,
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
@@ -437,6 +429,11 @@ impl Run<'_> {
                 if !other {
                     self.owed_accounts(io.out)?;
                 }
+                return self.keep_new(io.out);
+            }
+            if self.other_startup.is_some() {
+                // Set up with the earlier answer. This run sets it up again with its own.
+                self.owed_accounts(io.out)?;
                 return self.keep_new(io.out);
             }
             return self
@@ -558,7 +555,7 @@ impl Run<'_> {
                 &Pending::new(
                     self.origin,
                     self.intent().running,
-                    self.intent().skip_startup,
+                    self.skip_startup(),
                     "",
                     Some(self.choice),
                 ),
@@ -598,6 +595,9 @@ impl Run<'_> {
         })))
     }
 
+    fn skip_startup(&self) -> bool {
+        self.other_startup.unwrap_or(self.intent().skip_startup)
+    }
     /// The new version's own files, all of them, as the watcher and setup need them.
     fn whole(&self) -> Result<bool> {
         for name in home::REQUIRED.iter().chain(home::WATCHER.iter()) {
@@ -620,11 +620,13 @@ impl Run<'_> {
             self.advance(Undo::Kept)?;
         }
         let accepted = self.record.progress.result.is_some();
-        let pending = if self.upgrade() || accepted {
+        // A first installation told otherwise about the start at sign-in is asked for as the first one it is.
+        let anew = !self.upgrade() && self.other_startup.is_some();
+        let pending = if self.upgrade() || (accepted && !anew) {
             Pending::new(
                 Origin::Existing(self.target.edition),
                 self.intent().running || (accepted && !self.keep()),
-                self.intent().skip_startup,
+                self.skip_startup(),
                 &self.target.version,
                 None,
             )
@@ -632,7 +634,7 @@ impl Run<'_> {
             Pending::new(
                 self.origin,
                 self.intent().running,
-                self.intent().skip_startup,
+                self.skip_startup(),
                 "",
                 Some(self.choice),
             )

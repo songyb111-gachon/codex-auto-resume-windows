@@ -1,6 +1,6 @@
 use super::*;
 
-fn cut(s: &Scratch, case: &mut Case, args: &[&str], phase: Phase, point: Checkpoint) {
+pub(super) fn cut(s: &Scratch, case: &mut Case, args: &[&str], phase: Phase, point: Checkpoint) {
     let path = mapped(s, "home", PHASE);
     let flag = Rc::new(Cell::new(false));
     let seen = flag.clone();

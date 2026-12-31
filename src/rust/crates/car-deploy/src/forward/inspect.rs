@@ -198,14 +198,7 @@ impl Locked<'_> {
             version: version(payload).unwrap_or_default(),
         };
         let request = flags.binding(&origin);
-        let (prior, moved) = recover::check_request(
-            home,
-            payload,
-            &origin,
-            &flags,
-            answers.sign_in_answered,
-            io.out,
-        )?;
+        let (prior, moved) = recover::check_request(home, payload, &origin, &flags, io.out)?;
         if moved && !recover::whole(home, prior.as_ref()) {
             return Err(defer(io.out, Recovery::Reconcile));
         }
@@ -443,6 +436,7 @@ impl Locked<'_> {
             reopen,
             goes_on: false,
             unstarted: None,
+            other_startup: None,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));

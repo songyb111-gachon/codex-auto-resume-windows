@@ -287,15 +287,15 @@ impl Flags<'_> {
             format!("{source} {operation:?} {plugin:?}").as_bytes(),
         ))
     }
-    pub(crate) fn compatible(
+    /// Whether to skip the start at sign-in, where this run was told so and the one that was cut short was told otherwise.
+    /// Nobody turns it on again with an update.
+    pub(crate) fn other_startup(
         &self,
-        origin: &Origin<'_>,
         intent: &crate::records::phase::Intent,
         answered: bool,
-    ) -> bool {
-        self.binding(origin) == intent.request
-            && (!self.skip || intent.skip_startup)
-            && (!answered || self.skip == intent.skip_startup)
+    ) -> Option<bool> {
+        let told = self.skip || (answered && intent.source.is_none());
+        (told && self.skip != intent.skip_startup).then_some(self.skip)
     }
 }
 

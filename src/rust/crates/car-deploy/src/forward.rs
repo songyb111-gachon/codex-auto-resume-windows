@@ -227,6 +227,8 @@ struct Run<'a> {
     reopen: Option<windows::Reopen>,
     goes_on: bool,
     unstarted: Option<Unstarted>,
+    /// Whether to skip the start at sign-in, where a run that goes on from a cut was told otherwise than the first.
+    other_startup: Option<bool>,
 }
 
 impl Run<'_> {
