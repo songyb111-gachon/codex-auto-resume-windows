@@ -31,7 +31,7 @@ row.state: #6 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 row.marker: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #10 word
 row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.queue_id: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge surrogate listed | #12 word
-row.submitted_at: = missing null false 0 -0.0 later inf huge empty list map | #13 true 7 -2 1.5 nan | #14 word surrogate listed
+row.submitted_at: = missing null false 0 -0.0 empty list map | #13 true 7 -2 1.5 later nan inf huge | #14 word surrogate listed
 row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -220,7 +220,7 @@ row.state: #8 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 row.marker: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
 row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.queue_id: = missing null false 0 -0.0 empty list map | #13 true 7 -2 1.5 later nan inf huge surrogate listed | #14 word
-row.submitted_at: #15 missing null false 0 -0.0 later inf huge empty list map | = true 7 -2 1.5 nan | #16 word surrogate listed
+row.submitted_at: #15 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge | #16 word surrogate listed
 row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -449,7 +449,7 @@ row.state: #8 missing null true 0 -0.0 7 -2 1.5 later nan inf huge empty word su
 row.marker: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty surrogate list listed map | #12 word
 row.recovery_client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.queue_id: #13 missing null false 0 -0.0 empty list map | #14 true 7 -2 1.5 later nan inf huge surrogate listed | #15 word
-row.submitted_at: #16 missing null false 0 -0.0 later inf huge empty list map | = true 7 -2 1.5 nan | #17 word surrogate listed
+row.submitted_at: #16 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge | #17 word surrogate listed
 row.first_queued_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -2799,6 +2799,7 @@ Ok(<false> true
 Ok(true)
     records(4,Some(""))
     clock
+    clock
     records(4,Some(""))
     get(KEY)
     clock
@@ -2848,7 +2849,7 @@ row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empt
 row.cancel_requested: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.withdraw_reason: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.withdraw_deleted: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+row.withdrawn_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #13 later inf huge
 row.withdraw_failures: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 session.enabled: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 session.observe_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -2857,238 +2858,245 @@ known: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word s
 known.exists: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-queue: #13 missing | #14 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+queue: #14 missing | #15 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.id: #15 missing | #16 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #17 empty | #18 word
+item.id: #16 missing | #17 null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #18 empty | #19 word
 
 #1
-@4 1
+@5 1
 get(<KEY> 
-@11 1
+@12 1
 entered_before(<KEY> 
-@13 1
+@14 1
 UPDATE(<KEY> 
-@15 2
+@16 2
 ad", "interruption_id": <"KEY"> null
 get(<KEY> 
-@18 1
+@19 1
 get(<KEY> 
-@21 1
+@22 1
 get(<KEY> 
-@28 1
+@29 1
 entered_before(<KEY> 
-@30 1
+@31 1
 UPDATE(<KEY> 
-@32 1
+@33 1
 get(<KEY> 
-@34 1
+@35 1
 get(<KEY>
 
 #2
-@4 1
+@5 1
 get(<KEY> 
-@11 1
+@12 1
 entered_before(<KEY> 
-@13 1
+@14 1
 UPDATE(<KEY> 
-@15 2
+@16 2
 ad", "interruption_id": <"KEY"> <it>
 get(<KEY> 
-@18 1
+@19 1
 get(<KEY> 
-@21 1
+@22 1
 get(<KEY> 
-@28 1
+@29 1
 entered_before(<KEY> 
-@30 1
+@31 1
 UPDATE(<KEY> 
-@32 1
+@33 1
 get(<KEY> 
-@34 1
+@35 1
 get(<KEY>
 
 #3
-@4 1
+@5 1
 get(<KEY> odd
-@11 1
+@12 1
 entered_before(<KEY> odd
-@13 1
+@14 1
 UPDATE(<KEY> odd
-@15 2
+@16 2
 ad", "interruption_id": <"KEY"> <it>
 get(<KEY> odd
-@18 1
+@19 1
 get(<KEY> odd
-@21 1
+@22 1
 get(<KEY> odd
-@28 1
+@29 1
 entered_before(<KEY> odd
-@30 1
+@31 1
 UPDATE(<KEY> odd
-@32 1
+@33 1
 get(<KEY> odd
-@34 1
+@35 1
 get(<KEY> odd
 
 #4
-@6 2
+@7 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@14 2
+@15 2
 LOG <Some("thread")> None
 fy(result,{"thread_id": <"thread"> null
-@17 1
+@18 1
 DELETE_QUEUE(<thread> 
-@23 2
+@24 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@31 1
+@32 1
 LOG <Some("thread")> None
-@33 1
+@34 1
 DELETE_QUEUE(<thread>
 
 #5
-@6 2
+@7 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@14 2
+@15 2
 LOG <Some("thread")> None
 fy(result,{"thread_id": <"thread"> <it>
-@17 1
+@18 1
 DELETE_QUEUE(<thread> 
-@23 2
+@24 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@31 1
+@32 1
 LOG <Some("thread")> None
-@33 1
+@34 1
 DELETE_QUEUE(<thread>
 
 #6
-@6 2
+@7 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@14 2
+@15 2
 LOG Some(<"thread"> <it>
 fy(result,{"thread_id": <"thread"> <it>
-@17 1
+@18 1
 DELETE_QUEUE(<thread> 
-@23 2
+@24 2
 marker_rows(<thread> 
 queued_rows(<thread> 
-@31 1
+@32 1
 LOG Some(<"thread"> <it>
-@33 1
+@34 1
 DELETE_QUEUE(<thread>
 
 #7
-@6 2
+@7 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@14 2
+@15 2
 LOG Some(<"thread"> <it>
 fy(result,{"thread_id": <"thread"> <it>
-@17 1
+@18 1
 DELETE_QUEUE(<thread> odd
-@23 2
+@24 2
 marker_rows(<thread> odd
 queued_rows(<thread> odd
-@31 1
+@32 1
 LOG Some(<"thread"> <it>
-@33 1
+@34 1
 DELETE_QUEUE(<thread> odd
 
 #8
 @0 1
 Ok(<true> false
-@6 14
-@22 13
+@3 1
+@7 14
+@23 13
 
 #9
 @0 1
 Ok(<true> <it>
-@6 14
-@22 13
+@3 1
+@7 14
+@23 13
 
 #10
 @0 1
 <Ok(true> Err("TypeError"
-@6 14
-@22 13
+@3 1
+@7 14
+@23 13
 
 #11
-@6 2
+@7 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]> 
-@23 2
+@24 2
 marker_rows(thread,<[marker]> 
 queued_rows(thread,<[marker]>
 
 #12
-@6 2
+@7 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
-@23 2
+@24 2
 marker_rows(thread,<[marker]> odd
 queued_rows(thread,<[marker]> odd
 
 #13
-@8 11
-LOG Some("thread") reconciliation_unavailable null
-@25 10
-LOG Some("thread") reconciliation_unavailable null
+@0 1
+Ok(<true> false
 
 #14
-@8 11
+@9 11
 LOG Some("thread") reconciliation_unavailable null
-@25 10
+@26 10
+LOG Some("thread") reconciliation_unavailable null
 
 #15
-@13 1
-confirmed", "queue_id": <"queue"> null
-@17 1
-@20 0
-UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
-clock
-@30 1
-confirmed", "queue_id": <"queue"> null
-@33 1
-@35 0
-clock
-UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+@9 11
+LOG Some("thread") reconciliation_unavailable null
+@26 10
 
 #16
-@13 1
-confirmed", "queue_id": <"queue"> <it>
-@17 1
-@20 0
+@14 1
+confirmed", "queue_id": <"queue"> null
+@18 1
+@21 0
 UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
 clock
-@30 1
-confirmed", "queue_id": <"queue"> <it>
-@33 1
-@35 0
+@31 1
+confirmed", "queue_id": <"queue"> null
+@34 1
+@36 0
 clock
 UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #17
-@13 1
+@14 1
 confirmed", "queue_id": <"queue"> <it>
-@17 1
-DELETE_QUEUE(thread,<queue> 
-@30 1
+@18 1
+@21 0
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
+clock
+@31 1
 confirmed", "queue_id": <"queue"> <it>
-@33 1
-DELETE_QUEUE(thread,<queue>
+@34 1
+@36 0
+clock
+UPDATE(KEY,{"next_retry_at": 1790000010.0},Some(1790000000.0),None)
 
 #18
-@13 1
+@14 1
 confirmed", "queue_id": <"queue"> <it>
-@17 1
+@18 1
+DELETE_QUEUE(thread,<queue> 
+@31 1
+confirmed", "queue_id": <"queue"> <it>
+@34 1
+DELETE_QUEUE(thread,<queue>
+
+#19
+@14 1
+confirmed", "queue_id": <"queue"> <it>
+@18 1
 DELETE_QUEUE(thread,<queue> odd
-@30 1
+@31 1
 confirmed", "queue_id": <"queue"> <it>
-@33 1
+@34 1
 DELETE_QUEUE(thread,<queue> odd
 
 == with no history, stopped and unlisted

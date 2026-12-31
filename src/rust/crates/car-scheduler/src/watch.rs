@@ -160,7 +160,10 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
             // No known state may be queued, whatever it owns. A list or an object is still refused.
             Err(odd) => may_be_queued(odd, &NULL)?,
         };
-        if queued
+        // One that was taken back later than now, as the clock tells it, is not followed each second until then.
+        let ahead = state.present() == Some(RecordState::WithdrawnUnconfirmed)
+            && record.as_ref().timestamp(Timestamp::Withdrawn).or_zero() > host.clock();
+        if (queued && !ahead)
             || (state.present() == Some(RecordState::SubmissionUnknown)
                 && stops::recent(
                     host.clock() - submitted_or(record.to_row(), 0.0).ok_or(WRONG_KIND)?,
@@ -372,7 +375,8 @@ fn watch_one<H: Host>(
     }
     let age = now - submitted_or(row, now).ok_or(WRONG_KIND)?;
     let state = columns(row).state_text().or_empty();
-    if age < host.option("delivery_timeout_seconds") {
+    // Sent later than now, as the clock tells it, is not "just sent".
+    if (0.0..host.option("delivery_timeout_seconds")).contains(&age) {
         // Between leaving the queue and appearing in history. Waiting is safe.
         host.transition(
             row,
