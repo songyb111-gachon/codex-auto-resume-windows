@@ -184,7 +184,7 @@ fn main() {
     let mut env: Vec<_> = std::env::vars_os()
         .filter(|(name, _)| {
             let not = |other: &&str| name.eq_ignore_ascii_case(other);
-            !own.iter().any(|each| not(each)) && !not(&"CODEX_HOME")
+            !own.iter().any(not) && !not(&"CODEX_HOME")
         })
         .collect();
     for name in [
