@@ -109,8 +109,8 @@ pub fn decode(stored: &Value) -> Py<Option<Vec<Value>>> {
 }
 
 // ------------------------------------------------------------------------------- the v0.6.26 final's additions
-// `newest` and `meter_windows` came with the v0.6.26 final (car-surface's S6.0 ported them beside this beta.2 port as a
-// seam; Integration 7 moved them here unchanged). The small Python helpers they read are this module's own.
+// `newest` and `meter_windows` came with the v0.6.26 final.
+// The small Python helpers they read are this module's own.
 
 /// `newest(reading, added)`: the watcher's own `reading`, or the advanced edition's meter's where it read later and
 /// its shape is one `windows_of` keeps (v0.6.26 final).

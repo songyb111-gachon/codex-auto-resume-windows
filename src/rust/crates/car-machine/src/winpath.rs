@@ -1,12 +1,12 @@
 //! Python's Windows path algebra (`ntpath`, `pathlib.PureWindowsPath`) over plain strings, and `Path.resolve()`.
 //!
 //! `Paths` names every file the product owns by `Path(root).expanduser().resolve() / "config" / ...`, and the
-//! names it makes are compared with the reference's (the object names of PLAN 6.2 depend on them), so the
+//! names it makes are compared with the reference's (the object names depend on them), so the
 //! normalisation is Python 3.13's, string by string: `splitroot`, `normpath`, `isabs`, `join`, `split`, the
 //! pathlib parse and its case-insensitive comparison, `expanduser` and `realpath` (non-strict, the bundled 3.14.10's:
 //! a link the OS cannot open is followed by hand, a component's real name asked of FindFirstFileW). The questions
 //! `realpath` asks of Windows are a trait ([`NtOs`]): car-platform answers them natively and car-config through its
-//! probe, so this one implementation is both crates' (it lived in car-config until review 4).
+//! probe, so this one implementation is both crates'.
 //!
 //! Strings only, on any platform: the algebra is tested anywhere, the resolution only where the OS answers it.
 
@@ -442,7 +442,7 @@ fn nonstrict(mut path: String, os: &dyn NtOs) -> Result<String, i32> {
 }
 
 /// `os.path.realpath(path)` (non-strict) as the bundled runtime (3.14.10) has it. `cwd` is the working directory a
-/// relative path is made absolute in. 3.13.15 differs only in the join of the walk (AUDIT-v0628).
+/// relative path is made absolute in. 3.13.15 differs only in the join of the walk.
 pub fn realpath_os(path: &str, cwd: &str, os: &dyn NtOs) -> Result<String, i32> {
     let mut path = normpath(path);
     const PREFIX: &str = "\\\\?\\";

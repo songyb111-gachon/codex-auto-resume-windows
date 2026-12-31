@@ -1,4 +1,4 @@
-//! A generated corpus of JSON values (seat R1): every kind, nested a few levels, with the edges the product meets -
+//! A generated corpus of JSON values: every kind, nested a few levels, with the edges the product meets -
 //! empty texts and containers, lone surrogates, ints past i64 and u64, negative zero, NaN and the infinities (which
 //! the reader never makes but a caller can), repeated keys in a different order, unicode keys. Seeded, so every run
 //! and every machine draws the same values.
