@@ -441,7 +441,7 @@ impl Control {
         }
         // The route starts the installation's watcher as every other starter does: in a Rust one its host,
         // the sign-in value's exact line (`launch_watcher`'s start) - there is no pythonw.exe there, and
-        // asking for one refused every start (`failed: StartupError`, the first beta's live acceptance). A Python
+        // asking for one refused every start (`failed: StartupError`, seen in the first beta). A Python
         // installation keeps v0.6.26's line: the windowless interpreter and the stable launcher.
         let home = self.home_dir();
         let command = if car_platform::startup::host_program(&home).is_file() {

@@ -1,6 +1,6 @@
 //! `controlcli.py`'s Compatibility Registry commands: the report as the window shows it (or checked live), a
 //! document imported, and the Diagnostics refresh. The registry itself - its validator, its live check and the
-//! bootstrap's refresh - is S3.3's (`car-codex` `compat/*`) and comes in through [`Host`](crate::host::Host).
+//! bootstrap's refresh - is `car-codex`'s (`compat/*`) and comes in through [`Host`](crate::host::Host).
 
 use std::path::PathBuf;
 

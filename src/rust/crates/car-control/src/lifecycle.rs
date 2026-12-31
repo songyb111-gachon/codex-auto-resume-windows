@@ -162,12 +162,11 @@ fn await_stopped_with(
 }
 
 /// A stop asked of the watcher: signalled once, as v0.6.26 does, and again - [`StopAsking::again`] - after a look that
-/// found the mutex held while no signal has found the watcher's event (seat stopfix
-/// for the command line's callers). A watcher in its first moments holds the mutex before it makes its stop event, so a
-/// stop asked then found nothing to open. Each signal opens the event and creates none, so no stop is left lying for a
-/// later watcher; the asking ends at the first that lands, and after a signal that raised (one asked again would raise
-/// again). Stop watcher, the CLI's `stop` (an update's stop of the old watcher), `uninstall` and `downgrade-state
-/// --stop-watcher` all ask through this one.
+/// found the mutex held while no signal has found the watcher's event. A watcher in its first moments holds the mutex
+/// before it makes its stop event, so a stop asked then found nothing to open. Each signal opens the event and creates
+/// none, so no stop is left lying for a later watcher; the asking ends at the first that lands, and after a signal that
+/// raised (one asked again would raise again). Stop watcher, the CLI's `stop` (an update's stop of the old watcher),
+/// `uninstall` and `downgrade-state --stop-watcher` all ask through this one.
 pub struct StopAsking<'a> {
     host: &'a dyn Host,
     state_dir: PathBuf,

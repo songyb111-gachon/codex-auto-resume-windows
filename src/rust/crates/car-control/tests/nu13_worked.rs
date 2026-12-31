@@ -668,8 +668,8 @@ fn an_advanced_home_s_unroutable_claims_on_another_version_leave_this_one_s_grad
 /// On a home with the advanced edition's files every claimed
 /// record is "beyond reach" for the Dashboard's report (`by_route(rows, {}, Some(inf))`), which the own report says
 /// (`left_out.beyond_reach`) - but the grade drops that count and says "none yet": a computer whose product recovered
-/// three times with this Codex is told it recovered none. Design 3.2: "none yet" is for no records; a grade that cannot
-/// tell the route of its records says it cannot (unavailable, "-"), never "none yet". Fails on 6e0f51082.
+/// three times with this Codex is told it recovered none. "none yet" is for no records; a grade that cannot
+/// tell the route of its records says it cannot (unavailable, "-"), never "none yet".
 #[test]
 fn nu11r_1_an_advanced_home_whose_claims_cannot_be_routed_never_reads_none_yet() {
     let mut home = Home::new("nu11r-1", &[(NOW - 1000.0, THIS)]);
@@ -722,7 +722,7 @@ fn a_record_carrying_a_fresh_client_id_is_still_counted_on_the_standard_route() 
     );
 }
 
-/// Seat v23w (v0.6.27-beta.3 live acceptance, V23 note 3): on a PC with the Codex app the watcher names, at every start,
+/// On a PC with the Codex app the watcher names, at every start,
 /// the command-line engine first and the app's engine only once it is taken up (minutes later). A recovery on the app's
 /// engine that a later start follows is then one the log's engine lines cannot place - the next line names the
 /// command-line engine (`next_line_other_version`) - so the own report leaves it out, and the grade, which placed none
@@ -757,7 +757,7 @@ fn v23w_recoveries_a_later_watcher_start_follows_are_never_read_as_none_yet() {
     assert_eq!(counts(&worked), (0, 0, 0));
     // The command-line engine the log names after them could be theirs as well: it cannot say "none" either.
     assert_eq!(home.control().worked_here(&view_of(CLI)).state, UNAVAILABLE);
-    // The maintainer's home holds the advanced edition's files: the same, not "none yet".
+    // A home that holds the advanced edition's files: the same, not "none yet".
     let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
     std::fs::create_dir_all(&advanced).unwrap();
     std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
@@ -789,9 +789,9 @@ fn v23w_unplaced_records_the_log_names_only_other_versions_around_leave_none_yet
     );
 }
 
-// ------------------------------------------------------------------------------------------------ seat v23w2
-// v0.6.27-beta.6 live acceptance V23 (FAIL): "none yet" again over two recoveries History holds on the app's engine. The
-// shapes that still gave "none yet" after seat v23w, each with its own check; the own report's counts stay its rule's.
+// ------------------------------------------------------------------------------------------------
+// v0.6.27-beta.6 said "none yet" again over two recoveries History holds on the app's engine. The shapes
+// that still gave "none yet", each with its own check; the own report's counts stay its rule's.
 
 const CLI: &str = "codex-cli 0.167.0-alpha.4.1";
 const APP: &str = "codex-cli 0.174.0-alpha.17";
@@ -1022,7 +1022,7 @@ fn v23w2_a_recovery_the_watcher_s_lines_place_on_another_engine_leaves_none_yet(
     );
 }
 
-/// The epoch of a stamp the maintainer's log writes in Korea's time (UTC+9, no summer time).
+/// The epoch of a stamp a log writes in Korea's time (UTC+9, no summer time).
 fn kst(stamp: &str) -> f64 {
     let number = |range: std::ops::Range<usize>| stamp[range].parse::<i64>().unwrap();
     let (year, month, day) = (number(0..4), number(5..7), number(8..10));
@@ -1038,7 +1038,7 @@ fn kst(stamp: &str) -> f64 {
     (days * 86_400 + hour * 3600 + minute * 60 + second - 9 * 3600) as f64
 }
 
-/// The maintainer's beta.6 home as the measurement session read it (redacted): the two 12-09 recoveries with their
+/// A real home of v0.6.27-beta.6 (redacted): the two 12-09 recoveries with their
 /// stored epochs, the advanced edition's files, and one log of 622 KB from 10-20 whose every watcher start writes the
 /// command-line engine's pair (`verified`) and the app's pair (`structurally_compatible`) 30-60 s later, with a
 /// doctor's pairs between them on 12-08 and 12-10. Diagnostics named the app's engine and read "none yet". With these

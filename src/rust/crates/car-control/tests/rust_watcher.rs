@@ -7,7 +7,7 @@
 //! value is written to car-platform's registry stand-in by the real writer, and nothing of this machine's installation,
 //! Codex home or registry is asked.
 //!
-//! Seat cxstart (the first beta's live acceptance, finding 1): where Codex's job would end what its plugin starts, the
+//! Where Codex's job would end what its plugin starts, the
 //! start with Codex hands a plug's route the command line it builds. On a Rust installation that line is the host's,
 //! as the sign-in value names it - v0.6.26's pythonw.exe line has no pythonw.exe there and every start said
 //! `failed: StartupError` - and a Rust installation counts as installed by its host and runtime.json.
@@ -373,7 +373,7 @@ fn with_no_watcher_at_all_the_refusals_are_the_references() {
     assert!(made.host.launched.lock().unwrap().is_empty());
 }
 
-/// Codex's MCP server as every line of the acceptance's codex-start.log read it: in a job that kills on close, no leaving.
+/// Codex's MCP server as every line of an installed codex-start.log read it: in a job that kills on close, no leaving.
 fn kill_on_close() -> Value {
     let mut context = Map::new();
     for (key, value) in [

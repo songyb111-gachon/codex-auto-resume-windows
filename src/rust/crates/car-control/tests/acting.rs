@@ -1,4 +1,4 @@
-//! S5.1b's own checks beside the diffs: nothing in this crate can act on the power, the stand-ins that refuse do
+//! This crate's own checks beside the diffs: nothing in this crate can act on the power, the stand-ins that refuse do
 //! refuse, and the own report's hand-written matchers read as Python's `re` reads.
 
 use std::path::Path;
@@ -38,7 +38,7 @@ fn no_source_here_can_act_on_the_power() {
     assert!(read > 20, "the sources were read");
 }
 
-/// What the integration must still hand in refuses, as the reference's caller meets an exception - and touches
+/// What the program must still hand in refuses, as the reference's caller meets an exception - and touches
 /// nothing on the way.
 #[test]
 fn the_stand_ins_refuse() {

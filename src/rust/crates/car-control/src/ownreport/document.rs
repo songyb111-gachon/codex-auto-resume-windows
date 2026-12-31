@@ -6,8 +6,8 @@
 //! the format would be a fault of this code (`DocumentError`).
 //!
 //! The other edition's in-app report imports the body's self-check [`check_parts`], the bytes
-//! a report is ([`encode`]), the closed refusals and the shapes of a time, a version and a Windows build from here
-//! (Integration 8 folded S7.3c's copy in), so those helpers are public.
+//! a report is ([`encode`]), the closed refusals and the shapes of a time, a version and a Windows build from here,
+//! so those helpers are public.
 
 use car_machine::json::{Map, Options, Value, to_string};
 use car_machine::pyval;

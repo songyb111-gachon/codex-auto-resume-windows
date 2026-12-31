@@ -8,7 +8,7 @@
 //! record is graded by the reporter's own rule (`evidence::graded`, over the record the report would write). It takes the
 //! newest [`NEWEST`] placed records where the own report would refuse as too many.
 //!
-//! What it never does (section 3.3): it is not an input of any gate, state or word of the ladder, it lifts nothing
+//! What it never does: it is not an input of any gate, state or word of the ladder, it lifts nothing
 //! (INCOMPATIBLE, FAILED_HERE and UNKNOWN stay what the registry and the local checks made them), it says nothing of why a
 //! record failed, it is written nowhere and sent nowhere, and it is attached to a view only as one more key, `local`,
 //! after `reported`, by [`Control::with_local`] - the view's own words are returned untouched.
@@ -201,7 +201,7 @@ fn watcher_starts(lines: &[(f64, String)]) -> Vec<f64> {
 /// The watcher's engine lines at or after `end` that tell what the watcher ran next: the first of them, and - where
 /// the log names the watcher's starts after `end` - every one before the second of those starts, so the whole first run
 /// after it (a watcher on a PC with the Codex app names the command-line build first and the app's engine once it takes
-/// it up). With no start after `end` named, the first line alone (seat v23w's rule).
+/// it up). With no start after `end` named, the first line alone.
 fn next_run<'a>(watcher: &'a [(f64, String)], starts: &[f64], end: f64) -> Vec<&'a (f64, String)> {
     let mut later = watcher.iter().filter(|(when, _)| *when >= end);
     let Some(first) = later.next() else {

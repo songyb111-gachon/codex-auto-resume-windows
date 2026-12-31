@@ -1,6 +1,6 @@
-//! Rust twin of what seat amend dropped from tests/test_control.py on the Rust core (tests/tag_amendments.json class
+//! Rust twin of what was dropped from tests/test_control.py on the Rust core (tests/tag_amendments.json class
 //! W-d, 2026-12-01): StartWatcherTests `test_the_bridge_exposes_it` patches `subprocess.Popen` and runs the bridge's
-//! `start-watcher`; on the Rust core the start is car-control's own, which the launch guard refuses (seat guardfix: a
+//! `start-watcher`; on the Rust core the start is car-control's own, which the launch guard refuses (a
 //! refused start fails the test). Here the bridge's command table is asked `start-watcher` over a scratch installation
 //! whose host records the start instead of making it: the bridge answers ok with `started` true, and exactly one start
 //! was asked, of the installation's own watcher.
