@@ -13,7 +13,7 @@ use super::probes::{
     engine_from_discovery_typed, server_check,
 };
 pub use super::refresh::{Ran, Refreshed, Runner, SystemRunner, run_refresh, run_refresh_typed};
-use super::report::Report;
+use super::report::{AHEAD_SECONDS, Report};
 use super::standing::{INCOMPATIBLE, UNKNOWN, accepted_word_on};
 use super::views::{Registry, assemble_typed};
 use crate::errors::{Error, Result};
@@ -209,7 +209,10 @@ impl Evaluator {
         let due = self.report.is_none()
             || cache_changed
             || Some(&engine_key) != self.engine_key.as_ref()
-            || self.last_at.is_none_or(|last| now - last >= self.recompute);
+            || self.last_at.is_none_or(|last| {
+                // A clock put back since: no reader takes a report dated that far ahead.
+                now - last >= self.recompute || last > now + AHEAD_SECONDS
+            });
         let acting;
         if due {
             let (engine_checks, engine) = match backend.as_deref_mut() {

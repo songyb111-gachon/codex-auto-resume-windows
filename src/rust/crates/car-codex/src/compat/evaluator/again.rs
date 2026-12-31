@@ -1,4 +1,4 @@
-//! What the evaluator looks at again: bundled data it could not read.
+//! What the evaluator looks at again: a report from a clock that was ahead, and bundled data it could not read.
 
 use std::fs::File;
 use std::os::windows::fs::OpenOptionsExt;
@@ -94,12 +94,36 @@ impl World {
         *self.clock.lock().unwrap() = now;
         self.evaluator.tick(None, &[]).unwrap();
     }
+
+    /// What a reader says of the report at `now`, and when the report is from.
+    fn read(&self, now: f64) -> (&'static str, Option<f64>) {
+        let file = &self.evaluator.registry.report_file;
+        let (report, status) = crate::compat::views::read_report(file, now).unwrap();
+        (status, report.map(|_| self.evaluator.last_at.unwrap()))
+    }
 }
 
 impl Drop for World {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.folder);
     }
+}
+
+#[test]
+fn a_report_from_a_clock_that_was_ahead_is_made_again() {
+    let mut world = World::new("clock", |_| {});
+    world.tick(NOW + 7200.0);
+    assert_eq!(world.read(NOW + 7200.0), ("ok", Some(NOW + 7200.0)));
+    world.tick(NOW);
+    assert_eq!(world.read(NOW), ("ok", Some(NOW)));
+}
+
+#[test]
+fn a_clock_put_back_by_as_much_as_a_reader_allows_makes_no_new_report() {
+    let mut world = World::new("allowed", |_| {});
+    world.tick(NOW + 300.0);
+    world.tick(NOW);
+    assert_eq!(world.read(NOW), ("ok", Some(NOW + 300.0)));
 }
 
 fn data() -> &'static [u8] {
