@@ -245,6 +245,17 @@ impl StopEvent {
         Ok(())
     }
 
+    /// The supervisor already cleared this event before starting this child.
+    pub fn enter_supervised(&mut self) -> Result<(), AdapterError> {
+        let (handle, _) = create_event(&self.name, true, "stop_event_creation_failed")?;
+        self.attach_supervised(handle);
+        Ok(())
+    }
+
+    fn attach_supervised(&mut self, handle: Handle) {
+        self.attach(handle, false);
+    }
+
     fn attach(&mut self, handle: Handle, existed: bool) {
         // A fresh event is born clear and already reachable by another process.
         if existed {
@@ -274,6 +285,21 @@ impl Drop for StopEvent {
     fn drop(&mut self) {
         self.exit();
     }
+}
+
+#[test]
+fn a_stop_signalled_after_spawn_survives_supervised_entry() {
+    let state = format!("car-child-stop-{}", std::process::id());
+    let mut parent = StopEvent::for_home("ExampleUser", &state);
+    parent.enter().unwrap();
+    assert!(!parent.wait(0.));
+    assert!(parent.signal());
+    let mut child = StopEvent::for_home("ExampleUser", &state);
+    child.attach_supervised(parent.handle.take().unwrap());
+    assert!(child.wait(0.));
+    let mut standalone = StopEvent::for_home("ExampleUser", &state);
+    standalone.attach(child.handle.take().unwrap(), true);
+    assert!(!standalone.wait(0.));
 }
 
 #[test]

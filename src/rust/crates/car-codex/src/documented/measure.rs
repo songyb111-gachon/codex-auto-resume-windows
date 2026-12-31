@@ -190,10 +190,13 @@ fn compare_lag(reader: Reader, id: &str, after: &After, marker: &str, lag_ms: u6
         require(db, Need::After(after)).map_err(|_| "anchor")?;
         Ok(db)
     };
+    let mut turns = None;
     report.check("later_turns_after", suffix.cost, || {
         let got = reduced(later(anchored()?, id, after.ordinal, marker))?;
         let want = file(source?.later_turns_after(id, &number, Some(turn), marker))?;
-        Ok(alike(&got, &want))
+        let equal = alike(&got, &want);
+        turns = Some((got, want));
+        Ok(equal)
     });
     report.check("progress_after", suffix.cost, || {
         let db = anchored()?;
@@ -241,7 +244,8 @@ fn compare_lag(reader: Reader, id: &str, after: &After, marker: &str, lag_ms: u6
     });
     report.check("marker_rows", full.cost, || {
         let got = reduced(marked(full.db()?, id, marker))?;
-        Ok(alike(&got, &file(source?.marker_rows(id, marker))?))
+        let want = file(source?.marker_rows(id, marker))?;
+        Ok(marker_comparison(&got, &want, turns.as_ref()))
     });
     report.check(
         "marker_presence",
@@ -371,8 +375,8 @@ fn compare_lag(reader: Reader, id: &str, after: &After, marker: &str, lag_ms: u6
 
 /// The same rows in the same order. `ordinal` is left out: in the file it is a turn's place among all that was written, with
 /// gaps, in Codex's answer only which turn came first, and the order of the rows says that.
-fn alike(got: &[Map], want: &[Map]) -> bool {
-    let rest = |rows: &[Map]| -> Vec<Value> {
+fn alike(got: &TurnRows, want: &TurnRows) -> bool {
+    let rest = |rows: &TurnRows| -> Vec<Value> {
         rows.iter()
             .map(|row| {
                 let mut row = row.clone();
@@ -386,6 +390,35 @@ fn alike(got: &[Map], want: &[Map]) -> bool {
             .iter()
             .zip(&rest(want))
             .all(|(a, b)| pyval::eq(a, b))
+}
+
+#[cfg(test)]
+#[path = "measurement_tests.rs"]
+mod measurement_tests;
+
+type TurnRows = [Map];
+
+fn marker_comparison(
+    got: &TurnRows,
+    want: &TurnRows,
+    turns: Option<&(Vec<Map>, Vec<Map>)>,
+) -> bool {
+    use car_machine::domain::record::ColumnsRef;
+    // Match the watcher's correlation rule within each snapshot. The two
+    // sources need not use the same numbering scheme.
+    let linked = |rows: &TurnRows, later: &TurnRows| {
+        rows.iter().map(ColumnsRef::of).all(|found| {
+            let Some(id) = found.turn_id().as_str() else {
+                return false;
+            };
+            !found.ordinal().absent()
+                && later.iter().map(ColumnsRef::of).any(|turn| {
+                    turn.turn_id().as_str() == Some(id) && turn.ordinal().same(found.ordinal())
+                })
+        })
+    };
+    alike(got, want)
+        && (got.is_empty() || turns.is_some_and(|(a, b)| linked(got, a) && linked(want, b)))
 }
 
 fn later(db: &Connection, id: &str, ordinal: i64, marker: &str) -> Result<Vec<Map>> {
@@ -462,7 +495,8 @@ fn marked(db: &Connection, id: &str, marker: &str) -> Result<Vec<Map>> {
             if let Some((mut one, repeated)) = held.checked(marker)? {
                 // As the source itself reads it (queue.rs): the answer's number is a place in a list, and says nothing about
                 // whether the turn's first message is there.
-                if let sql::Cell::Real(_) = row.get("rollout_ordinal") {
+                if let sql::Cell::Real(n) = row.get("rollout_ordinal") {
+                    one.ordinal = Some(car_machine::lax::Number::Float(*n));
                     one.first_unset = held.first_unset;
                 }
                 if repeated && rows.is_empty() {

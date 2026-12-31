@@ -409,13 +409,16 @@ pub fn run_through_host(
         .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case("CODEX_HOME"))
         .collect();
     env.push(("CODEX_HOME".into(), codex_home.into()));
+    let run = car_machine::hash::hex(&car_control::host::std_random(16));
+    env.retain(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(CONSOLE_RUN));
+    env.push((CONSOLE_RUN.into(), run.clone().into()));
     let mut seen = std::fs::metadata(log_file).map_or(0, |found| found.len());
     let spawn = Spawn::new(argv)
         .with_env(env)
         .with_streams(Stream::Null, Stream::Null, Stream::Null)
         .with_cwd(home);
     let mut host = SystemStarter.start_detached(&spawn, cfg!(test)).ok()?;
-    car_platform::console::interrupts_stop(state_dir);
+    car_platform::console::interrupts_stop(&console_target(state_dir, &run));
     loop {
         let ended = host.try_wait().ok().flatten();
         let mut stderr = std::io::stderr();
@@ -430,6 +433,28 @@ pub fn run_through_host(
         car_platform::console::interrupt_again();
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
+}
+
+pub(crate) const CONSOLE_RUN: &str = "CAR_CONSOLE_RUN";
+
+pub(crate) fn console_target(state: &str, run: &str) -> String {
+    format!(r"{state}\console-{run}")
+}
+
+#[test]
+fn console_stop_cannot_reach_the_first_watcher() {
+    use car_platform::sync::StopEvent;
+    let state = format!("car-console-owner-{}", std::process::id());
+    let mut first = StopEvent::new(&state).unwrap();
+    first.enter().unwrap();
+    let second = StopEvent::new(&console_target(&state, "second")).unwrap();
+    let _ = second.signal();
+    assert!(!first.wait(0.));
+    let mut own = StopEvent::new(&console_target(&state, "second")).unwrap();
+    own.enter().unwrap();
+    assert!(second.signal());
+    assert!(own.wait(0.));
+    assert!(!first.wait(0.));
 }
 
 /// The lines `log_file` gained past `seen` bytes, each as the console mirror writes it (CR LF), where

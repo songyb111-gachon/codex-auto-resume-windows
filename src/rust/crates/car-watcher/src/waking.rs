@@ -95,7 +95,8 @@ pub struct Waking {
     reading: Option<(f64, (f64, f64))>,
     /// Since when this PC is asked to stay awake, while it is.
     pub awake_since: Option<f64>,
-    stretch: Option<f64>,
+    stretch: Option<(f64, f64, Option<f64>)>,
+    deadline: Option<f64>,
     spent: bool,
 }
 
@@ -132,6 +133,7 @@ impl Waking {
             reading: None,
             awake_since: None,
             stretch: None,
+            deadline: None,
             spent: false,
         }
     }
@@ -153,6 +155,10 @@ impl Waking {
         }
         self.listen();
         let Some(engine) = engine else {
+            // Keep the first baseline until an engine can hold work due during sleep.
+            if self.reading.is_none() {
+                self.reading = (self.counts)().map(|counts| ((self.clock)(), counts));
+            }
             return Ok(0.0);
         };
         // Taken before anything is looked at: a wake from here on is told at the next look, and so is this one if the
@@ -293,14 +299,7 @@ impl Waking {
             self.spent = false;
             return Ok(self.let_go(log));
         }
-        let stretch = *self.stretch.get_or_insert(now);
-        let cap = power::awake_cap(values);
-        if !self.spent && cap.is_some_and(|cap| now - stretch >= cap as f64) {
-            self.spent = true;
-            if self.awake_since.is_some() {
-                log("kept this PC awake for the hours chosen; it may sleep again");
-            }
-        }
+        self.update_limit(now, power::awake_cap(values));
         let mains = if mode == "on_ac" {
             match self.port.on_mains() {
                 Some(on) => Value::Bool(on),
@@ -322,11 +321,35 @@ impl Waking {
         Ok(self.awake_since)
     }
 
-    /// `let_go()`: take back the request to keep this PC awake, if one is held. None.
+    fn update_limit(&mut self, now: f64, cap: Option<i64>) {
+        let tick = crate::clock::monotonic();
+        let uptime = (self.counts)().map(|counts| counts.0);
+        let (wall, start, initial) = *self.stretch.get_or_insert((now, tick, uptime));
+        let elapsed = (now - wall)
+            .max(tick - start)
+            .max(uptime.zip(initial).map_or(0., |(end, begin)| end - begin));
+        self.deadline = cap.map(|limit| tick + (limit as f64 - elapsed));
+        self.spent |= self.deadline.is_some_and(|end| tick >= end);
+    }
+
+    pub(crate) fn cap_wait(&self, interval: f64) -> f64 {
+        match (self.awake_since, self.deadline) {
+            (Some(_), Some(end)) => interval.min((end - crate::clock::monotonic()).max(0.)),
+            _ => interval,
+        }
+    }
+
+    /// `let_go()`: take back the request to keep this PC awake, if one is held. A refusal leaves it outstanding.
     pub fn let_go(&mut self, log: &dyn Fn(&str)) -> Option<f64> {
+        self.deadline = None;
         if self.awake_since.is_some() {
+            if !self.port.keep_awake(false) {
+                return self.awake_since;
+            }
             self.awake_since = None;
-            self.port.keep_awake(false);
+            if self.spent {
+                log("kept this PC awake for the hours chosen; it may sleep again");
+            }
             log("no longer keeping this PC awake");
         }
         None
@@ -348,3 +371,6 @@ impl Waking {
         Arc::clone(&self.woke)
     }
 }
+
+#[cfg(test)]
+mod tests;

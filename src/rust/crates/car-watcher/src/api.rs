@@ -186,12 +186,15 @@ impl Watcher {
                 .map(Path::to_path_buf)
                 .unwrap_or_default(),
         };
-        let events = Arc::new(Events::for_host());
+        let mut events = Events::for_host();
+        events.supervised_child = argv == ["run", crate::launcher::CHILD_ARGUMENT];
+        let events = Arc::new(events);
         let state = Arc::new(Mutex::new(None));
         let plug = Arc::new(SharedPlug::new(factory));
         let popup = crate::surface::new_popup();
         let acted = crate::surface::held(&popup).acted.clone();
         let mut world = SystemLauncher {
+            child: None,
             here,
             image,
             project_root: project_root.to_owned(),
@@ -208,6 +211,7 @@ impl Watcher {
                 crate::launcher::guarded(&mut world, &argv)
             }))
             .unwrap_or(crate::watchloop::EXIT_ERROR);
+            *world.state.lock().unwrap_or_else(PoisonError::into_inner) = None;
             ended.end(code);
         })
         .map_err(|_| Refused::BadRequest)?;
@@ -436,6 +440,7 @@ mod tests {
         let fake = base.join("fake.exe");
         std::fs::write(&fake, b"not a program\n").expect("fake");
         let mut launcher = SystemLauncher {
+            child: None,
             here: base.clone(),
             image: fake.clone(),
             project_root: base.to_string_lossy().into_owned(),
@@ -475,6 +480,7 @@ mod tests {
         let events = Arc::new(Events::new());
         let state = Arc::new(Mutex::new(Some(paths.state_dir.clone())));
         let mut launcher = SystemLauncher {
+            child: None,
             here: home.clone(),
             image: PathBuf::new(),
             project_root: project_root.clone(),
@@ -515,6 +521,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    #[path = "parent.rs"]
+    mod parent;
     mod tray;
     /// Check missing profile errors in an isolated child process.
     #[test]
@@ -545,6 +553,7 @@ mod tests {
             let home_text = home.to_string_lossy().into_owned();
             let project_root = base.join("app").to_string_lossy().into_owned();
             let launcher = SystemLauncher {
+                child: None,
                 here: home.clone(),
                 image: PathBuf::new(),
                 project_root: project_root.clone(),

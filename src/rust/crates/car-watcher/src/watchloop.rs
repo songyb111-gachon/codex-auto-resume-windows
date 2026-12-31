@@ -305,7 +305,7 @@ fn with_wake(
 
 /// `_open_for_watcher(stop)`: the watcher's store, upgraded under the mutex it holds, retried with backoff. A Store,
 /// or an exit code.
-fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
+fn open_for_watcher(world: &mut dyn World, once: bool) -> Result<Rc<Store>, i32> {
     let mut delay: f64 = 1.0;
     loop {
         match guarded(|| world.open_store()) {
@@ -326,6 +326,9 @@ fn open_for_watcher(world: &mut dyn World) -> Result<Rc<Store>, i32> {
                 return Err(EXIT_SCHEMA_NEWER);
             }
             Err(failed) => world.record_failure("opening state", &failed),
+        }
+        if once && delay >= 4.0 {
+            return Err(EXIT_ERROR);
         }
         if world.wait_for(false, delay) == Fired::Stop {
             return Err(EXIT_OK);
@@ -611,7 +614,7 @@ fn run_loop(
             "previous watcher exited without releasing the mutex; reconciling before any send",
         );
     }
-    let store = match open_for_watcher(world) {
+    let store = match open_for_watcher(world, once) {
         Ok(store) => store,
         Err(code) => return code,
     };
@@ -643,13 +646,9 @@ fn run_loop(
     let mut afterwork = if once {
         None
     } else {
-        match guarded(|| world.new_afterwork()) {
-            Ok(found) => Some(found),
-            Err(failed) => {
-                world.record_failure("the power action", &failed);
-                None
-            }
-        }
+        guarded(|| world.new_afterwork())
+            .inspect_err(|failed| world.record_failure("the power action", failed))
+            .ok()
     };
     state.homes = Homes::new();
     loop {
@@ -738,9 +737,8 @@ fn run_loop(
             break;
         }
         let mut interval = poll_interval(world, &store, poll) as f64;
-        if let Some(afterwork) = &afterwork {
-            interval = afterwork.cap(interval);
-        }
+        interval = afterwork.as_ref().map_or(interval, |a| a.cap(interval));
+        interval = waking.as_ref().map_or(interval, |w| w.cap_wait(interval));
         let fired = between_ticks(world, state, wake, engine.as_mut(), interval, last_tick);
         state.build_retry.wake = fired == Fired::Wake;
         if fired == Fired::Stop {
