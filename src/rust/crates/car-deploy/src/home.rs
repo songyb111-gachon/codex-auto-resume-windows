@@ -247,6 +247,15 @@ pub(crate) fn staged_accounts(name: &str) -> bool {
     })
 }
 
+/// The folder without which the core calls nothing installed.
+pub(crate) const PACKAGE: &str = r"app\src\codex_auto_resume";
+
+/// What was approved of such a folder, beside it, where the setup that began the deletion could not end it.
+pub(crate) fn staged_approval(name: &str) -> bool {
+    name.strip_suffix(APPROVED).is_some_and(staged_accounts)
+}
+pub(crate) const APPROVED: &str = ".approved";
+
 pub fn payload(archive: &dyn Home) -> Answer<bool> {
     for required in REQUIRED {
         if !file(archive, required)? {

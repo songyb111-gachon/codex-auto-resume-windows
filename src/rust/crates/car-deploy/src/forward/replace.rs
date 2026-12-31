@@ -190,7 +190,7 @@ impl Run<'_> {
                 return Err(self.copy_error(out, &M::Payload(Location(name)).line().text));
             }
         }
-        if self.home.inspect(Path::new(r"app\src\codex_auto_resume"))? != Some(Kind::Directory) {
+        if self.home.inspect(Path::new(home::PACKAGE))? != Some(Kind::Directory) {
             return Err(self.copy_error(out, &M::MissingPackage.line().text));
         }
         if version(self.home).as_ref() != Some(&self.target.version)
@@ -384,7 +384,7 @@ pub(super) fn leftovers(home: &Folder) {
     }
 }
 
-/// Saved accounts whose removal was approved and begun by an earlier setup.
+/// Saved accounts whose removal was approved and begun by an earlier setup. The name alone approves nothing.
 pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
     let mut names = Vec::new();
     let _ = home.visit(None, |name| {
@@ -398,8 +398,21 @@ pub(super) fn due_accounts(home: &Folder, out: &mut dyn Output) {
         if !matches!(home.inspect(path), Ok(Some(Kind::Directory))) {
             continue;
         }
-        if retire_named(home, path).is_ok() {
-            say(out, M::AccountsDeleted);
+        let note = format!("{name}{}", home::APPROVED);
+        let approved = match home.record(Path::new(&note), 8 * 1024 * 1024) {
+            Ok(Some((bytes, _))) => String::from_utf8(bytes).ok(),
+            _ => None,
+        };
+        let done = approved.and_then(|id| match retire_approved(home, path, &id).ok()? {
+            false => Some(M::AccountsDeleted.line()),
+            true => {
+                let back = home.path().join(super::setup::set_back(home, path).ok()?);
+                Some(M::AccountsChanged(Location(&back.to_string_lossy())).line())
+            }
+        });
+        if let Some(line) = done {
+            lines(out, [line]);
+            let _ = home.retire(Path::new(&note));
         } else {
             let left = home.path().join(path);
             say(out, M::AccountsLeft(Location(&left.to_string_lossy())));

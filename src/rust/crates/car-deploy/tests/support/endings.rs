@@ -541,3 +541,27 @@ fn saved_accounts_that_could_not_be_deleted_are_deleted_by_the_next_setup() {
     assert_eq!(staged(&s), None);
     assert_eq!(fs::read(s.path(r"home\accounts\later")).unwrap(), b"mine");
 }
+
+/// The name alone says nothing about who put it there or what was approved.
+#[test]
+fn a_folder_named_like_staged_accounts_is_not_deleted_for_its_name() {
+    let s = seed(false);
+    let folder = r"home\.accounts-0123456789abcdef0123456789abcdef";
+    s.put(&format!(r"{folder}\mine"), b"mine");
+    let left = s.path(folder);
+    for (switches, ends) in [(&[][..], false), (ARGS, true)] {
+        let mut case = Case {
+            running: 1,
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, switches, false);
+        assert_eq!(answer.is_ok(), ends, "{answer:?} {:?}", case.lines);
+        assert_eq!(
+            said(&case, M::AccountsLeft(Location(left.to_str().unwrap()))),
+            1,
+            "{:?}",
+            case.lines
+        );
+        assert_eq!(fs::read(left.join("mine")).unwrap(), b"mine");
+    }
+}
