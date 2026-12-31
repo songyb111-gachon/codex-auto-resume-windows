@@ -25,15 +25,15 @@ pub fn ensure(home: &Path, blocked: &Value) -> Value {
         Some(&text),
         &text,
         &|_| None,
-        car_config::Os::here(false, Arc::new(super::gil::Links)),
+        car_config::Os::here(false, Arc::new(super::attach::Links)),
     ) else {
         return object([("raised", "ConfigError".into())]);
     };
     let state = AdvancedState::new(
         paths,
         Arc::new(registry::shipped(false).expect("the shipped registry")),
-        Box::new(|| super::gil::NOW),
-        Arc::new(super::gil::Counter(Mutex::new(0))),
+        Box::new(|| super::attach::NOW),
+        Arc::new(super::attach::Counter(Mutex::new(0))),
     );
     let answer = state.set_global_hourly(
         &Value::from(5),

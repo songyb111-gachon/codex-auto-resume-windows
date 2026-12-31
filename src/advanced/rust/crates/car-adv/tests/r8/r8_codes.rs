@@ -1,5 +1,5 @@
 use super::*;
-use crate::runtime::outside_the_gil;
+use crate::runtime::without_runtime_turns;
 use car_policy::plug::{Answer, Errand, Guarded};
 use std::sync::mpsc::channel;
 
@@ -37,7 +37,7 @@ fn another_caller_waits_outside_the_turn_and_a_third_code_runs() {
         scope.spawn(move || {
             shared.enter(|r| {
                 r.call(r.registry.get(ID).unwrap(), |_| {
-                    outside_the_gil(|| {
+                    without_runtime_turns(|| {
                         busy.send(()).unwrap();
                         resume.recv_timeout(limit).unwrap();
                     });
@@ -151,7 +151,7 @@ fn a_panicking_owner_wakes_every_waiter() {
         let owner = scope.spawn(move || {
             shared.enter(|r| {
                 r.call::<()>(r.registry.get(ID).unwrap(), |_| {
-                    outside_the_gil(|| {
+                    without_runtime_turns(|| {
                         busy.send(()).unwrap();
                         resume.recv_timeout(limit).unwrap();
                     });

@@ -3,7 +3,7 @@
 //! thread is inside a plug call (`surface`: the tray's move of the ceiling, `advanced_ceiling`) whose state write waits
 //! for that very reservation. The tag: the claim answers at once and the other write lands once the claim commits.
 //!
-//! Shared by `advportfix`'s `gil` case and `tests/review7_attach.rs` (`#[path]`). Every path is the caller's scratch home.
+//! Shared by `advportfix`'s `attach` case and `tests/review7_attach.rs` (`#[path]`). Every path is the caller's scratch home.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};

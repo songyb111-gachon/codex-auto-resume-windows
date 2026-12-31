@@ -178,7 +178,7 @@ pub fn ask(kind: &str, fields: Vec<(&str, Value)>) -> Result<Value, Raised> {
             .unwrap_or_else(PoisonError::into_inner)
             .push_back((message, reply));
         // The main thread may be waiting for the runtime that this thread is in.
-        let answer = car_adv_machine::outside_the_gil(|| answer.recv());
+        let answer = car_adv_machine::without_runtime_turns(|| answer.recv());
         return answer.unwrap_or_else(|_| {
             Err(Raised {
                 class: "RuntimeError".to_owned(),

@@ -1,6 +1,6 @@
-#[path = "../examples/advportfix/gil.rs"]
+#[path = "../examples/advportfix/attach.rs"]
 #[allow(dead_code)]
-mod gil;
+mod attach;
 
 use std::sync::{Arc, Mutex};
 
@@ -135,20 +135,20 @@ fn correcting_a_fast_clock_does_not_schedule_a_second_weekly_update_check() {
         Some(text),
         text,
         &|_| None,
-        car_config::Os::here(false, Arc::new(gil::Links)),
+        car_config::Os::here(false, Arc::new(attach::Links)),
     )
     .unwrap();
     let script = script_of(&paths);
     std::fs::create_dir_all(script.parent().unwrap()).unwrap();
     std::fs::write(script, b"").unwrap();
-    let last = gil::NOW as i64;
+    let last = attach::NOW as i64;
     let now = Arc::new(AtomicI64::new(last + 60));
     let clock = now.clone();
     let state = AdvancedState::new(
         paths.clone(),
         Arc::new(car_adv_policy::registry::shipped(false).unwrap()),
         Box::new(move || clock.load(Ordering::SeqCst) as f64),
-        Arc::new(gil::Counter(Mutex::new(0))),
+        Arc::new(attach::Counter(Mutex::new(0))),
     );
     assert!(
         state

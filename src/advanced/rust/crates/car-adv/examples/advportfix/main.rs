@@ -5,7 +5,7 @@
 //! "Class"}]}`, written by car-machine's writer. Every home a case names is a scratch folder of the caller's; nothing here
 //! reads a real home, the registry or the network, and no window is shown.
 
-mod gil;
+mod attach;
 mod runs;
 mod state;
 
@@ -23,7 +23,7 @@ fn text(value: Option<&Value>) -> String {
 
 fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
     match op {
-        "gil" => Ok(gil::run(std::path::Path::new(&text(args.first())))),
+        "attach" => Ok(attach::run(std::path::Path::new(&text(args.first())))),
         "gh" => Ok(runs::gh(args.first().unwrap_or(&Value::Null))),
         "finish" => Ok(runs::finish(args.first().unwrap_or(&Value::Null))),
         "beside" => Ok(runs::beside(args.first().unwrap_or(&Value::Null))),
