@@ -1,4 +1,4 @@
-//! `silent_continuation`'s code (seat S7.2e1; `engine/silent.py`): continue with no words (P15, headless only).
+//! `silent_continuation`'s code (`engine/silent.py`): continue with no words (P15, headless only).
 //!
 //! P15 answers SILENT, unless a route met Codex refusing a turn with no input in this process
 //! (`codex::headless::EMPTY_REFUSED`): then DEFER, so the next attempt carries words.

@@ -1,4 +1,4 @@
-//! `marker_free_continuation`'s code (seat S7.2e1b; `engine/markerfree.py`): the advanced edition's answer at P5 and
+//! `marker_free_continuation`'s code (`engine/markerfree.py`): the advanced edition's answer at P5 and
 //! P15 - every continuation sent with no marker, under the client id core derives, as one `thread/queue/add` through
 //! Codex's own app server (M7).
 //!
@@ -6,7 +6,7 @@
 //! says what came of it as core's backend does: accepted (with the queued item's id), unknown, or not started. It
 //! carries a QUEUE_FOR_OPEN answer where MQO passed (`carries`) and pools where MQP passed. Core holds the launch guard
 //! around the whole send here (car-policy's `Channel::send` takes none), so the reference's "consent refused" answer,
-//! which only a guard handed in can give, never arises from core (AUDIT-v0628.md); a guard a caller hands in
+//! which only a guard handed in can give, never arises from core; a guard a caller hands in
 //! ([`LaunchGuard`], a test seam: the reference's `send(..., launch_guard=)`) is entered as the reference's `with` is.
 //!
 //! The pieces the prompt queue's and the chat's channels reuse (their Python classes subclass this one): [`send`],
@@ -37,7 +37,7 @@ pub const MAX_PROMPT: usize = car_policy::classify::continuation::PROMPT_SEND_LI
 pub type Open = Arc<Mutex<Opener>>;
 
 /// What a code made from `paths` alone opens: nothing (the live session over `inuse.backend` is the entry points'
-/// to hand in, S7.3d) - every send is then "not started", as one with no app server is.
+/// to hand in) - every send is then "not started", as one with no app server is.
 pub fn no_session() -> Open {
     Arc::new(Mutex::new(Box::new(|_: &str| Err(()))))
 }
@@ -93,14 +93,14 @@ pub fn prompt_passes(prompt: &Str) -> bool {
         && !prompt.code_points().any(|point| point == 0)
 }
 
-/// **Test seam** (seat proxy5a2): a launch guard handed in, as the reference's `send(..., launch_guard=)` and the goal's
+/// **Test seam**: a launch guard handed in, as the reference's `send(..., launch_guard=)` and the goal's
 /// `resume(..., launch_guard=)` take one (`with launch_guard as permitted:`). Core's own plug holds its guard around the
 /// whole call and hands none (car-policy's `Channel::send` and `Route::resume` take none).
 pub trait LaunchGuard {
     /// `__enter__()`: Ok(what it gave `is True`), or Err where it raised.
     fn enter(&mut self) -> Result<bool, GuardRaised>;
     /// `__exit__(...)`, `raised` where the block raised: Err where the exit raised. An exit that would suppress the
-    /// block's raise is not taken (AUDIT-v0628.md, seat proxy5a2).
+    /// block's raise is not taken.
     fn exit(&mut self, raised: bool) -> Result<(), GuardRaised>;
 }
 

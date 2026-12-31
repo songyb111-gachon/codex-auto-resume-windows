@@ -1,15 +1,15 @@
-//! `engine/usagestop.py` (seat S7.2d): the forced stop near a usage limit (v0.6.16-beta.4, item (h)) - usage_pause.
+//! `engine/usagestop.py`: the forced stop near a usage limit (v0.6.16-beta.4, item (h)) - usage_pause.
 //!
 //! At the stop percentage a person chose for a window, the window is held until it resets, as the plain pause held it
 //! ([`super::usage::PauseCore`]); and each conversation switched on whose turn is running is stopped through the Codex
 //! app's own channel (`codex::ipc`, the Stop button's), once for that window. When the window resets, a conversation it
 //! stopped is continued once by a turn the app starts (Continue after the reset), which also lets the queue the app
-//! paused go; where that is off, a notice asks the person to press Resume. From v0.6.26 (R2, review V1, audit4 B3/B4)
-//! a person's reset message falling due there is carried by that very turn, once, in the continuation's place.
+//! paused go; where that is off, a notice asks the person to press Resume. From v0.6.26 a person's reset message
+//! falling due there is carried by that very turn, once, in the continuation's place.
 //!
 //! Every request to the app is written inside one of core's errand guards. Core's guard is a scope around a body
 //! (`Guards`), the app's channel asks its gate just before the write (`ipc::Gate`): the request runs inside the guard's
-//! body with the guard's answer as its gate (AUDIT-v0628.md: the guard is held over the request's greeting too).
+//! body with the guard's answer as its gate (the guard is held over the request's greeting too).
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -375,7 +375,7 @@ impl StopInner {
     }
 
     /// `_remember(thread, turn, window)`: a conversation it stopped, kept for one turn after its window resets. Public as a
-    /// **test seam** (seat proxy5a3): a test calls the reference's `_remember` on the code (advserve `code_call`).
+    /// **test seam**: a test calls the reference's `_remember` on the code (advserve `code_call`).
     pub fn remember(&self, thread: &str, turn: &TurnSeen, window: &Row) -> bool {
         self.remembering(thread, turn, window).unwrap_or(false)
     }
@@ -921,7 +921,7 @@ impl StopInner {
 }
 
 impl Code for UsageStop {
-    /// The surfaces (S7.3a) and advserve's `code_call` (proxy2) read the code's own view through this downcast.
+    /// The surfaces and advserve's `code_call` read the code's own view through this downcast.
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }

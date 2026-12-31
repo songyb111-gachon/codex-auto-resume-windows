@@ -1,4 +1,4 @@
-//! `engine/push.py` (seat S7.3b): send notices to your phone or inbox (push_notices).
+//! `engine/push.py`: send notices to your phone or inbox (push_notices).
 //!
 //! At P20 core tells the plug of each notice it hands to the card or the toast - its kind, its category word, its
 //! record's place in Pending and when. Here that kind is mapped to a closed event ([`event_of`]; a kind not in the map
@@ -7,7 +7,7 @@
 //! far as the outbox's hour leaves room. Watched, nothing is written: the answer says it would have been pushed. At P8
 //! the errand starts the courier where a row waits (at most once a minute).
 //!
-//! How the watcher before this one ended (WADV2-2) is told here too, at a watcher's first tick: core has no notice of
+//! How the watcher before this one ended is told here too, at a watcher's first tick: core has no notice of
 //! it, for a watcher that is gone tells nothing. Core's heartbeat still says it then - this watcher writes its own after
 //! the tick - and one message is written for it ([`ended`], [`PushNotices::tell_ended`]): that it restarted where the
 //! memory guard had stopped it or crash_restart started it again, else that it stopped unexpectedly. The memory guard's

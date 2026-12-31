@@ -1,4 +1,4 @@
-//! The four admission capabilities (seat S7.2e1b; `engine/admitted.py`): failures the standard edition never recovers
+//! The four admission capabilities (`engine/admitted.py`): failures the standard edition never recovers
 //! alone, taken up at P17 and answered again at P3 known_failure.
 //!
 //! * `structured_rules`: a failure nothing classified whose code a person's rule names is paced as the temporary kind
@@ -7,7 +7,7 @@
 //!   `taken` keeps a sample of shapes and counts, never a word.
 //! * `codex_gave_up`: Codex giving up after its own retries, ADMIT twice a task at most.
 //! * `sign_in_retry`: a sign-in failure, ADMIT once a task. Core hands a chain's `categories` as a tuple; car-engine
-//!   hands it as an array, which is that tuple here (AUDIT-v0628.md).
+//!   hands it as an array, which is that tuple here.
 //!
 //! The one seam: [`Items`], `LocalSource(told home).turn_item_counts(thread, turn)` of the Codex home the watcher told
 //! of (`inuse.told(paths)`); a code made from `paths` alone knows none (None, as where nothing was told).

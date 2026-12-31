@@ -1,4 +1,4 @@
-//! `engine/account.py` (seat S7.2b): the watcher's side of account_switch - which account is signed in, and what waits
+//! `engine/account.py`: the watcher's side of account_switch - which account is signed in, and what waits
 //! when it changes.
 //!
 //! At P8, as an errand, on the watcher's first tick and then at most every LOOK_EVERY seconds while the capability
@@ -96,8 +96,8 @@ pub fn forget(
 }
 
 /// `forget(state)` with Windows' own Credential Manager under the shipped registry (`secrets=None`, arming's
-/// `_end_account`): what `seam::Edges::account_forget` calls, as `control::hookplugin::follow_real` is for `hook_follow`
-/// (Integration 10). Credential Manager is asked only where the account seen is still kept.
+/// `_end_account`): what `seam::Edges::account_forget` calls, as `control::hookplugin::follow_real` is for
+/// `hook_follow`. Credential Manager is asked only where the account seen is still kept.
 pub fn forget_real(state: &crate::state::session::AdvancedState) -> Result<bool, Fault> {
     forget(state, &LiveSecrets)
 }
@@ -214,7 +214,7 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     };
     let held = waiting + hold_rules(scoped)?;
     save(&seen)?;
-    // v0.6.20 (the pair audit, V20-2): when, for window_anchor - whose window stamps are the other account's.
+    // v0.6.20: when, for window_anchor - whose window stamps are the other account's.
     scoped
         .stamp(
             &text(OptionKey::AccountChangedAt.as_str()),
@@ -308,7 +308,7 @@ fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
             .find(|((bucket, minutes), _)| pyval::eq(bucket, &key.0) && pyval::eq(minutes, &key.1))
             .map(|(_, row)| Value::Object(row.clone()));
         let base = rule_get(&rule, "base").cloned().unwrap_or(Value::Null);
-        // `count(rule, row) - rule["base"]`: engine/resetwatch's own count (S7.2d), as the tag imports it
+        // `count(rule, row) - rule["base"]`: engine/resetwatch's own count, as the tag imports it
         let counted = match (&row, &rule) {
             (Some(Value::Object(row)), Value::Object(counting)) if !matches!(base, Value::Null) => {
                 minus(&crate::engine::resetwatch::count(counting, row), &base)

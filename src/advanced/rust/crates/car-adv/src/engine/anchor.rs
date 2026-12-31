@@ -1,4 +1,4 @@
-//! Start the 5-hour window early (`window_anchor`, v0.6.20), at P8 (seat S7.2e2, `engine/anchor.py`).
+//! Start the 5-hour window early (`window_anchor`, v0.6.20), at P8 (`engine/anchor.py`).
 //!
 //! Codex's 5-hour usage window starts at the first use, so a late first use gives a late reset. With this on, when the
 //! 5-hour window is idle, the watcher sends one near-free request (MANCHOR's `codex exec ... "Reply with OK"`) so the
@@ -1170,7 +1170,7 @@ pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finish
             if let Err(late) = late.communicate(KILL_WAIT) {
                 let super::updatecheck::Late { mut child, back } = *late;
                 std::thread::spawn(move || {
-                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    // What it prints is dropped anyway; a panic ends the wait.
                     let _ = car_machine::caught::catch(move || {
                         let _ = child.wait();
                         let _ = back.finish();
@@ -1511,7 +1511,7 @@ impl WindowAnchor {
 
     /// `_stamp(key, value)`: Some(true) kept, Some(false) not kept (not on), None where the state could not be written.
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
-        // `except Exception: return None` - a panic too (D15).
+        // `except Exception: return None` - a panic too.
         car_machine::caught::catch(|| {
             #[cfg(feature = "proxy-test")]
             if let Some(found) =
@@ -1539,7 +1539,7 @@ impl WindowAnchor {
         crate::capabilities::replaced::asked(CAPABILITY, method, args, on)
     }
 
-    // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too (D15).
+    // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too.
     fn unstamp(&self, option: OptionKey) {
         let _ = car_machine::caught::catch(|| {
             #[cfg(feature = "proxy-test")]
@@ -1580,7 +1580,7 @@ impl WindowAnchor {
         if lock(&self.inner.bound).is_none() {
             return Ok(Answer::Defer);
         }
-        // `try: ... except Exception: return DEFER` - a panic too (D15).
+        // `try: ... except Exception: return DEFER` - a panic too.
         let due = car_machine::caught::catch(|| -> Own<bool> {
             let now = self.now()?;
             self.account_changed();
@@ -1625,7 +1625,7 @@ impl WindowAnchor {
         let Ok(bound) = self.bound() else {
             return;
         };
-        // `except Exception: return` - a panic too (D15).
+        // `except Exception: return` - a panic too.
         let _ = car_machine::caught::catch(|| {
             bound.with(|scoped| -> Result<(), crate::state::Error> {
                 if !scoped.armed(&word(ACCOUNT_SWITCH)) {
@@ -1708,7 +1708,7 @@ impl WindowAnchor {
         if self.memory().pending.is_some() {
             return self.second(view, guards, now);
         }
-        // `except Exception: return None` - a panic too (D15): its own state unreadable now, the tick looks again.
+        // `except Exception: return None` - a panic too: its own state unreadable now, the tick looks again.
         let found = car_machine::caught::catch(|| -> Own<(Option<(&'static str, i64)>, bool)> {
             for over in self.span_over(now) {
                 self.span_ended(over, now)?;
@@ -1818,7 +1818,7 @@ impl WindowAnchor {
 
     /// `_before(view, now)`: why no window may be started now, or None.
     fn before(&self, view: &dyn View, now: f64) -> Option<&'static str> {
-        // Each read's `except Exception` arm, a panic too (D15).
+        // Each read's `except Exception` arm, a panic too.
         let settings = car_machine::caught::catch(|| view.read_settings());
         if !matches!(settings, Ok(Ok(settings)) if settings.recovering()) {
             return Some("paused");
@@ -1862,7 +1862,7 @@ impl WindowAnchor {
         if !ready_folder(&folder) {
             return self.skip(why, occurrence, "folder", None);
         }
-        // `except Exception: skip "home"` - a panic too (D15).
+        // `except Exception: skip "home"` - a panic too.
         let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return self.skip(why, occurrence, "home", None);
         };
@@ -1871,7 +1871,7 @@ impl WindowAnchor {
         let mut switched_off = false;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         // The guard's `except Exception` (refused "state" where nothing started) and the start's (nothing started, its
-        // stamp taken back), each a panic too (D15).
+        // stamp taken back), each a panic too.
         let guarded = car_machine::caught::catch(|| {
             guards(&mut |permitted| {
                 if !permitted {
@@ -1917,7 +1917,7 @@ impl WindowAnchor {
         self.done(why, occurrence);
         self.unstamp(OptionKey::AnchorStoppedAt);
         self.count("started");
-        // `_unread_config`: `except Exception: unreadable = False` - a panic too (D15).
+        // `_unread_config`: `except Exception: unreadable = False` - a panic too.
         if car_machine::caught::catch(|| config_unreadable(&backend.codex_home())).unwrap_or(false)
         {
             self.say(
@@ -1947,7 +1947,7 @@ impl WindowAnchor {
             let occasion = occasion.clone();
             move || code.finish(&occasion, &slot)
         };
-        // `except Exception: wait()` - a begin that panicked too (D15); a waiting thread that already took the request
+        // `except Exception: wait()` - a begin that panicked too; a waiting thread that already took the request
         // leaves nothing here to wait for.
         if !matches!(
             car_machine::caught::catch(|| (self.inner.begin)(Box::new(waiting))),
@@ -1986,7 +1986,7 @@ impl WindowAnchor {
             return false;
         }
         // Each `except Exception` arm (no backend: not sent; the guard or the start raised: nothing started), a panic
-        // too (D15).
+        // too.
         let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return false;
         };
@@ -2118,7 +2118,7 @@ impl WindowAnchor {
         let Some(reset) = reset else {
             return Ok(());
         };
-        // `try: ... except Exception: pass` - a panic too (D15).
+        // `try: ... except Exception: pass` - a panic too.
         let _ = car_machine::caught::catch(|| {
             let Ok(seen) = self.stamped(OptionKey::AnchorSeenReset) else {
                 return;
@@ -2156,7 +2156,7 @@ impl WindowAnchor {
 
     /// `_read(account)`: one usage read through a session of its own, or None.
     fn read(&self, account: bool) -> Value {
-        // `except Exception: return None` - a panic too (D15).
+        // `except Exception: return None` - a panic too.
         let found = car_machine::caught::catch(|| -> Own<(Value, Option<bool>)> {
             if (self.inner.told)().is_none() {
                 return Err(Raised::new("LookupError"));
@@ -2249,7 +2249,7 @@ pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Own<()> {
 }
 
 /// `make(paths)`: the pair the watcher told (`inuse.told`); the session, core's Backend and the watcher's log are the
-/// entry points' to hand (S7.3d: `inuse.backend` over the live `Discovery`, `protocol.Session`, core's logbook) -
+/// entry points' to hand (`inuse.backend` over the live `Discovery`, `protocol.Session`, core's logbook) -
 /// until then no usage can be read and no request is started (every occasion is held `unreadable`).
 pub fn make(paths: &car_config::Paths) -> Option<Box<dyn Code>> {
     let home = paths.home.clone();

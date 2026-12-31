@@ -1,11 +1,11 @@
-//! `headless_run`'s code (seat S7.2e1; `engine/headless.py`): a conversation nothing holds is run here while Codex is
+//! `headless_run`'s code (`engine/headless.py`): a conversation nothing holds is run here while Codex is
 //! closed (P16), and the bookkeeping every run kind shares at P8 (`follow_up`: headless_run, compact_continue,
 //! model_fallback).
 //!
-//! The route is S7.2c's `codex::headless::HeadlessRun`, handed to core as a [`SharedRoute`]. The seams are the
+//! The route is `codex::headless::HeadlessRun`, handed to core as a [`SharedRoute`]. The seams are the
 //! tests' (the reference's keywords): [`RunWorld`] opens the sessions, follows the one run ([`Follows`]), looks at the
 //! app and reads the latest turns ([`TurnsReader`]). `make(paths)` gives the world a code made from `paths` alone has
-//! (no session of Codex's until the entry points hand one: S7.3d); `make_with` takes a test's or an entry point's own.
+//! (no session of Codex's until the entry points hand one); `make_with` takes a test's or an entry point's own.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -182,7 +182,7 @@ impl SharedRoute {
 }
 
 impl Route for SharedRoute {
-    /// Core has entered its launch guard before it calls this (S7.2a2's `routes.rs`), so the route is handed none.
+    /// Core has entered its launch guard before it calls this (`routes.rs`), so the route is handed none.
     fn resume(
         &self,
         thread_id: &str,

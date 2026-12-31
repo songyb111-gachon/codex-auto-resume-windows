@@ -1,4 +1,4 @@
-//! `engine/wrapwords.py` (seat S7.2d): the wrap-up's words - what usage_wrap_up sends, exactly.
+//! `engine/wrapwords.py`: the wrap-up's words - what usage_wrap_up sends, exactly.
 //!
 //! A person picks the wording (`wrap_style`): 1 short, 2 standard, 3 detailed, 4 with the numbers, or 5 Custom - the
 //! person's own text for each window, checked as the custom continuation text is ([`check_custom`]), which gets the

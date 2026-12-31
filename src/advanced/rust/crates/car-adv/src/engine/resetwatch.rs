@@ -1,4 +1,4 @@
-//! `engine/resetwatch.py` (seat S7.2d): counting the usage windows' resets and fills (v0.6.14) - what "the Nth next
+//! `engine/resetwatch.py`: counting the usage windows' resets and fills (v0.6.14) - what "the Nth next
 //! 5-hour limit" is, across restarts.
 //!
 //! One row a family (bucket, length in minutes), kept while a pending rule names it; each successful reading at time t
@@ -9,8 +9,8 @@
 //!
 //! [`Watch`] is the runner: the reset action's own view of the state (`scoped.resets`, writes only while it is on), the
 //! readings, the rules adopted and held. Kept from the reference: a rule's families are a set there, so the order in
-//! which the windows are saved and the events listed is Python's hash order; here it is the order the rules name them
-//! (AUDIT-v0628.md) - nothing reads that order but the table's own row ids.
+//! which the windows are saved and the events listed is Python's hash order; here it is the order the rules name them,
+//! and nothing reads that order but the table's own row ids.
 
 use car_machine::json::{Map, Value};
 

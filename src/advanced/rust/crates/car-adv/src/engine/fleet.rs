@@ -1,5 +1,5 @@
 //! See your other PCs (`fleet_view`, v0.6.22): this PC's status in a folder the person syncs themselves, and the
-//! other PCs' files read from it (seat S7.2e2, `engine/fleet.py`). There is no network code here: the folder may be a
+//! other PCs' files read from it (`engine/fleet.py`). There is no network code here: the folder may be a
 //! network share Windows reaches, and this only opens files there.
 //!
 //! At P8, at most every EVERY seconds, a thread of its own writes `<folder>/<alias>.json` - statusfile's closed document
@@ -665,7 +665,7 @@ fn folder_problem_in(
 // ---------------------------------------------------------------------------------------------- the files
 /// The names a listing gives, as `for count, entry in enumerate(os.scandir(folder))` meets them, at most `most`: the
 /// last only counted (read_peers stops there), never looked at. An entry that cannot be read is the listing's OSError
-/// wherever it comes - the 1,025th too - since Python's iteration raises it before the count is tested (seat P8).
+/// wherever it comes - the 1,025th too - since Python's iteration raises it before the count is tested.
 fn scan_names(
     entries: impl Iterator<Item = std::io::Result<String>>,
     most: usize,
@@ -1395,7 +1395,7 @@ impl Code for FleetView {
     }
 }
 
-/// `_status_now(paths, now)` until the entry points hand it (S6.1/S7.3d: core's store, settings and version through
+/// `_status_now(paths, now)` until the entry points hand it (core's store, settings and version through
 /// `statusfile.content`): no status, so every pass is HELD.
 pub fn no_status(_now: f64) -> Result<Value, Raised> {
     Err(Raised::new("NotImplementedError"))

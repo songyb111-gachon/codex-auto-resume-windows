@@ -28,11 +28,11 @@ pub const LONG: &str = crate::control::resets::LONG;
 pub const SHORT_LIMIT: usize = crate::control::resets::SHORT_LIMIT;
 pub const DUE_FOR: f64 = 86400.0;
 
-/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message's end (core's P14 move of its record,
-/// `movement`; `row` the prompt as the store held it) tells of `prompt_queue.after_turn` - the route MT measures, a
-/// message that goes by Codex's own queue behind a running turn (After this turn, or "Add it to Codex's queue now"):
-/// delivered VERIFIED, unknown UNKNOWN, None for every other end (cancelled, taken back, superseded, handed over) and for
-/// a message that waits for the turn to end instead.
+/// v0.6.27 beta.2: what a queued message's end (core's P14 move of its record, `movement`; `row` the prompt as the
+/// store held it) tells of `prompt_queue.after_turn` - the route MT measures, a message that goes by Codex's own queue
+/// behind a running turn (After this turn, or "Add it to Codex's queue now"): delivered VERIFIED, unknown UNKNOWN, None
+/// for every other end (cancelled, taken back, superseded, handed over) and for a message that waits for the turn to
+/// end instead.
 pub fn after_turn_outcome(row: &Row, movement: &str) -> Option<crate::proof::Outcome> {
     use crate::proof::Outcome;
     let outcome = match movement {
@@ -203,8 +203,8 @@ pub struct ImageChannel {
     open: Open,
 }
 
-/// `ImageChannel._input(prompt)`: the words, then a localImage item for each copy in order. **Test seam** (seat
-/// proxy5a3): public so a test's own `ImageChannel(paths, images, session=)` sends with car-adv's input (advserve
+/// `ImageChannel._input(prompt)`: the words, then a localImage item for each copy in order. **Test seam**:
+/// public so a test's own `ImageChannel(paths, images, session=)` sends with car-adv's input (advserve
 /// `p5a3` channel.send); the picture channel's own send is unchanged.
 pub fn image_input(images: Vec<String>) -> impl FnOnce(&Str) -> Value {
     move |prompt| {

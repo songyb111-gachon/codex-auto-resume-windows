@@ -1,4 +1,4 @@
-//! The stop of a window newly held, until it is made or the person is told it was not (bug hunt ADVE-8).
+//! The stop of a window newly held, until it is made or the person is told it was not.
 //!
 //! Which conversations run cannot always be told at the very tick a window becomes held. The stop is owed then: tried
 //! again each tick, for OWED_FOR. It is marked beside the choices too, from the tick the window becomes held until the stop

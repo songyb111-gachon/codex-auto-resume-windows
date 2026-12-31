@@ -1,7 +1,7 @@
-//! usage_analytics' runtime check (v0.6.27 beta.2, seat nt-c; NARROW-TRY-DESIGN 2.6 "UA"): what one read of a rollout
-//! tells of MTOK's automatic half ([`tokens::Check`]), what a pass's checks come to ([`pass_outcome`]) and the card's
-//! route ([`route_here`]) - the F-cases clean, keys missing, totals down, no rollout, two failed passes in a row, a clean
-//! pass after, the engine changed and evidence that cannot be read.
+//! usage_analytics' runtime check (v0.6.27 beta.2): what one read of a rollout tells of MTOK's automatic half
+//! ([`tokens::Check`]), what a pass's checks come to ([`pass_outcome`]) and the card's route ([`route_here`]) - the
+//! F-cases clean, keys missing, totals down, no rollout, two failed passes in a row, a clean pass after, the engine
+//! changed and evidence that cannot be read.
 
 use super::*;
 use crate::control::analytics::rules::route_here;

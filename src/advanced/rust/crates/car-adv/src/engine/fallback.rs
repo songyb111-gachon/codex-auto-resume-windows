@@ -1,4 +1,4 @@
-//! `model_fallback`'s code (seat S7.2e1; `engine/fallback.py`): another model when one is at capacity (P16 and P8;
+//! `model_fallback`'s code (`engine/fallback.py`): another model when one is at capacity (P16 and P8;
 //! headless only).
 //!
 //! P16 answers the headless route in fallback mode for a server error Codex coded `serverOverloaded`, once its task had

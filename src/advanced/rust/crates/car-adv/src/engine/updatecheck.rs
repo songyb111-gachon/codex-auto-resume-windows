@@ -1,5 +1,5 @@
 //! A weekly update check while idle (`idle_update_check`, v0.6.18): the Dashboard's Check for updates, run by the
-//! watcher once a week (seat S7.2e2, `engine/updatecheck.py`).
+//! watcher once a week (`engine/updatecheck.py`).
 //!
 //! At most once in WEEK, only while no recovery is waiting, being sent or being watched, at P8 as an errand that starts
 //! the check on a thread of its own: this installation's `scripts\bootstrap.ps1 -CheckOnly`, run by Windows PowerShell
@@ -7,7 +7,7 @@
 //! the window reads it (`offer`). An administrator's DisableUpdateCheck means no check. What it offers is kept as
 //! stamps (`encode`) so a watcher that starts again shows it once in its life, until it is installed or put away. Each
 //! check that ends says what it did in the watcher's log in one English line (`said`). It never downloads or installs
-//! anything. It talks to GitHub through the script: a seat never runs it (P7-DESIGN 4); every diff hands `run`.
+//! anything. It talks to GitHub through the script: no test runs it; every diff hands `run`.
 
 use car_adv_codex::codex::session::Deadline;
 use car_platform::spawn::Child;
@@ -208,7 +208,7 @@ fn returncode(status: std::process::ExitStatus) -> i64 {
 
 /// `process.communicate(timeout=seconds)`: (exit code, stdout, stderr), or the child back where it has not ended in
 /// time (its pipes still drained by threads of their own, as `communicate` after a TimeoutExpired would). One limit
-/// covers the output and the exit (REVIEW-adv F3): a child that exited while one it started still holds its pipes has
+/// covers the output and the exit: a child that exited while one it started still holds its pipes has
 /// not ended.
 pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<Late>> {
     let out = Drain::start(child.stdout.take());
@@ -234,7 +234,7 @@ impl Drain {
         let (send, receive) = sync_channel(1);
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
-            // D15: retain the prefix on either a read error or a panic.
+            // Retain the prefix on either a read error or a panic.
             let _ = catch(|| {
                 let mut buffer = [0u8; 8192];
                 while let Ok(count @ 1..) = stream.read(&mut buffer) {
@@ -351,7 +351,7 @@ impl Checking for SystemChecking {
                 let Late { child, back } = *late;
                 // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
                 std::thread::spawn(move || {
-                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    // What it prints is dropped anyway; a panic ends the wait.
                     let _ = catch(move || {
                         let mut child = child;
                         let _ = child.wait();
@@ -586,7 +586,7 @@ impl IdleUpdateCheck {
         let Ok(bound) = self.bound() else {
             return Ok(Answer::Defer);
         };
-        // `try: self._settle() except Exception: pass` - a panic too (D15).
+        // `try: self._settle() except Exception: pass` - a panic too.
         let _ = catch(|| self.settle(&bound));
         // `try: ... except Exception: return DEFER`.
         catch(|| -> Reply<Box<dyn Errand>> {
@@ -617,7 +617,7 @@ impl IdleUpdateCheck {
         let last = bound.read(|scoped| scoped.stamped(&word(OptionKey::LastCheck.as_str())))?;
         if let Value::Int(last) = &last
             && let Some(last) = last.as_i64()
-            // One ahead of the clock (it was set back) by less than a week holds its week, by more nothing (PROM-8).
+            // One ahead of the clock (it was set back) by less than a week holds its week, by more nothing.
             && (now - last as f64).abs() < WEEK as f64
         {
             return Ok(false);
@@ -652,7 +652,7 @@ impl IdleUpdateCheck {
             held.running = true;
         }
         let checking = self.clone();
-        // `except Exception: running = False` - a start that panicked too (D15).
+        // `except Exception: running = False` - a start that panicked too.
         let started = catch(|| (self.inner.start)(Box::new(move || checking.check())));
         if !matches!(started, Ok(Ok(()))) {
             lock(&self.inner.held).running = false;
@@ -715,7 +715,7 @@ impl IdleUpdateCheck {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
         };
-        // Each `except Exception: pass`, a panic too (D15).
+        // Each `except Exception: pass`, a panic too.
         if let Some(line) = line {
             let _ = catch(|| (self.inner.log)(&line));
         }
@@ -825,7 +825,7 @@ fn busy(view: &dyn View) -> bool {
         At::is_in_flight,
         At::is_observing,
     ];
-    // `except Exception: return True` - a panic too (D15).
+    // `except Exception: return True` - a panic too.
     match catch(|| core_records(view, &wanted)) {
         Ok(Ok(rows)) => !rows.is_empty(),
         _ => true,
@@ -844,7 +844,7 @@ impl Errand for CheckErrand {
 }
 
 impl Code for IdleUpdateCheck {
-    /// The surfaces (S7.3a) read the code's own view through this downcast.
+    /// The surfaces read the code's own view through this downcast.
     fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
     }
@@ -860,7 +860,7 @@ impl Code for IdleUpdateCheck {
 }
 
 /// `make(paths)`: the real check, core's policy, a daemon thread, the version and the log the entry points hand
-/// (S6.1/S7.3d: `config.version()` and core's logbook; until then none and nothing written).
+/// (`config.version()` and core's logbook; until then none and nothing written).
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(IdleUpdateCheck::new(
         paths.clone(),

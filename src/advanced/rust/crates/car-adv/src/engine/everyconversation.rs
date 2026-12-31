@@ -1,4 +1,4 @@
-//! `every_conversation`'s code (seat S7.2e1; `engine/everyconversation.py`): every desktop conversation but Codex's
+//! `every_conversation`'s code (`engine/everyconversation.py`): every desktop conversation but Codex's
 //! own kinds taken up (P19). It answers one closed word, EVERY_DESKTOP (`Widening`), and decides nothing else.
 
 use car_config::Paths;

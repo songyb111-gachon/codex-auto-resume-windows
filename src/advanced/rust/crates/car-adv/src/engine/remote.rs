@@ -1,4 +1,4 @@
-//! `engine/remote.py` (seat S7.3b): the resident courier's capabilities - the loopback API (local_api, with
+//! `engine/remote.py`: the resident courier's capabilities - the loopback API (local_api, with
 //! local_api_actions and local_api_lan beside it) and remote control over Telegram (telegram_remote, with
 //! telegram_continue beside it).
 //!

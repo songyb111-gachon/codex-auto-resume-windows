@@ -1,4 +1,4 @@
-//! `engine/usage.py` as the **v0.6.26 final** has it (seat S7.2d): the usage meter, and the wrap-up and the pause that
+//! `engine/usage.py` as the **v0.6.26 final** has it: the usage meter, and the wrap-up and the pause that
 //! need it (issue #29).
 //!
 //! * usage_meter (P8): while the Codex app runs, reads usage on its own every `poll_minutes` through one finite session
@@ -11,7 +11,7 @@
 //! * usage_pause (P8, P3): from v0.6.16-beta.4 the forced stop ([`super::usagestop`]) holds as the pause held: the
 //!   window marked, core's records HOLD, the edition's own continuations not handed to core, let go at the reset.
 //!
-//! This file also holds what S7.2d's codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
+//! This file also holds what the codes share: [`Bound`] (a code's handle on its own `Scoped`), [`World`] (what the
 //! reference reads of the outside: catalogs, the local clock, the continuation language, Codex's files, the backend, the
 //! capability's own session, the saved accounts) and the small Python readings of values.
 
@@ -43,7 +43,7 @@ use crate::statement::Catalogs;
 #[cfg(test)]
 mod restart;
 
-// ------------------------------------------------------------------ what S7.2d's codes share
+// ------------------------------------------------------------------ what the codes share
 
 /// What a code is given to reach its own view of the state, whenever it needs it.
 pub type ScopeFn = dyn Fn(&mut dyn FnMut(&Scoped<'_>)) -> bool + Send + Sync;
@@ -256,14 +256,14 @@ pub struct World {
 
 static WORLD: OnceLock<World> = OnceLock::new();
 
-/// The entry point's world, given once (S7.3d's `car-adv-bin`/`car-adv-host`).
+/// The entry point's world, given once (`car-adv-bin`/`car-adv-host`).
 pub fn install_world(world: World) {
     let _ = WORLD.set(world);
 }
 
-/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Seat
-/// usagecache: kept a short while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an
-/// anchor look starts no `codex --version` and no `codex queue --help` while nothing it was found from changed.
+/// `inuse.backend(paths)` with the live discovery: the told engine, else the one the watcher would find. Kept a short
+/// while as the account cards' ([`crate::codex::kept`]), so a usage read, a credit spend or an anchor look starts no
+/// `codex --version` and no `codex queue --help` while nothing it was found from changed.
 pub fn system_backend(paths: &Paths) -> Result<car_codex::transport::Backend, inuse::BackendError> {
     crate::codex::kept::live(|discovery| backend_with(paths, discovery))
 }
@@ -289,7 +289,7 @@ impl World {
     /// The installed world, or the product's defaults: the catalogs beside the executable, the C runtime's local
     /// clock, the process's environment, car-codex's reads, the live backend and sessions, and the saved accounts'
     /// switch of the product home ([`switched_at`]: the reference's `_switched_at(paths)` reads `Profiles(paths.home)`
-    /// wherever the meter, a stage or the meter's view asks; proxy5c2 found it answered None by every entry point).
+    /// wherever the meter, a stage or the meter's view asks).
     pub fn installed() -> World {
         if let Some(world) = WORLD.get() {
             return world.clone();

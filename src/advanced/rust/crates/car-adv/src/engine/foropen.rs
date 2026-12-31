@@ -1,4 +1,4 @@
-//! `queue_for_open`'s code (seat S7.2e1b; `engine/foropen.py`): a usage-limited conversation the Codex app does not hold
+//! `queue_for_open`'s code (`engine/foropen.py`): a usage-limited conversation the Codex app does not hold
 //! is sent core's ordinary continuation, left in Codex's queue for when the person opens it, for the days they chose
 //! (P16's QUEUE_FOR_OPEN).
 //!

@@ -1,4 +1,4 @@
-//! `engine/resetmessage.py` (seat S7.2d): a message of a person's own, sent to the conversation they picked when the
+//! `engine/resetmessage.py`: a message of a person's own, sent to the conversation they picked when the
 //! window they picked resets (v0.6.14) - reset_message, at P8, P2 and P3.
 //!
 //! * P8, the errand: the usage windows counted and the rules adopted ([`super::resetwatch`]).
@@ -73,10 +73,9 @@ pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
     Ok(false)
 }
 
-/// `handed(rule)`: what core is handed of one message, or None (the body S7.2a's skeleton held in `seam_p7` until
-/// Integration 10; the keys are engine/continued's). The rule is subscripted as the reference's is: `record_id`,
-/// `thread_id` and `record_state` always, `sent_at` for one in flight, `state` (and `words` after it) for one waiting -
-/// KeyError where one read is missing (matched since seat proxy4a2: it read a missing key as None).
+/// `handed(rule)`: what core is handed of one message, or None (the keys are engine/continued's). The rule is
+/// subscripted as the reference's is: `record_id`, `thread_id` and `record_state` always, `sent_at` for one in flight,
+/// `state` (and `words` after it) for one waiting - KeyError where one read is missing.
 pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
     use super::continued::{in_flight, is, marker, or_null, truthy, waiting, word};
     let field = |name: &str| rule.get(name);

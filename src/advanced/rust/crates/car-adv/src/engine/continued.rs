@@ -1,8 +1,7 @@
-//! `engine/continued.py` (seat S7.2d): what the edition's own continuations share - the key one is kept under, whether
+//! `engine/continued.py`: what the edition's own continuations share - the key one is kept under, whether
 //! words pass core's check, and what core is handed of one (P2's CONTINUATION).
 //!
-//! S7.2a's skeleton ported these into `seam_p7` faithfully, for the runtime's P2 before this seat existed; Integration
-//! 10 moved the bodies here, where the tag has them, and every caller (the runtime's P2, emptyreply, keepgoing,
+//! The bodies are here, where the tag has them, and every caller (the runtime's P2, emptyreply, keepgoing,
 //! subagent) calls this module. The keys of one waiting or in flight are shared with `engine/resetmessage.handed`.
 
 use car_machine::json::{Map, Value};
@@ -39,7 +38,7 @@ fn either(row: &Value, first: &str, second: &str) -> Value {
 }
 
 /// `short_marker(key)` of a record's key: a key that is no text is no id, so its marker is the whole key as Python
-/// writes it (`f"{MARKER_PREFIX}{key}]"` - matched since seat proxy4a2; it was None).
+/// writes it (`f"{MARKER_PREFIX}{key}]"`).
 pub(crate) fn marker(key: &Value) -> Value {
     use car_machine::domain::ids;
     match key {

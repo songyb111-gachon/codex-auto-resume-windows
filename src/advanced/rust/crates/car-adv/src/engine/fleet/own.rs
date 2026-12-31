@@ -1,4 +1,4 @@
-//! Which file of the shared folder is this PC's own (bug hunt H8-11): one it is known to have written, never one that
+//! Which file of the shared folder is this PC's own: one it is known to have written, never one that
 //! only carries its name - another PC may have been given the same.
 
 use std::path::{Path, PathBuf};
