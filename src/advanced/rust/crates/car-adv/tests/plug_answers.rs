@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::Code;
+use car_adv::capabilities::anycode::Loose;
 use car_adv::runtime::{Options, Runtime, Shared};
 use car_adv_machine::vocabulary::{Actor, ArmingState, AutoResult, Measurement, OptionKey};
 use car_adv_policy::measured::Table;
@@ -190,7 +191,7 @@ fn world(home: Home, points: &[&str], script: &str) -> World {
                 };
                 let script = script.unwrap_or(Value::Null);
                 let code = Scripted::new(&definition.id, script, hears.clone());
-                Some(Box::new(code) as Box<dyn Code>)
+                Some(Box::new(Loose(code)) as Box<dyn Code>)
             }),
             tokens: Arc::new(Counter(Mutex::new(0))),
             log: None,

@@ -78,6 +78,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::{Asked, Loose};
 use car_adv::capabilities::{Code, Said};
 use car_adv::runtime::{Options, Shared};
 use car_adv_machine::vocabulary::OffReason;
@@ -665,11 +666,11 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         if let Some(made) = ops_proxy5e_flow::code_of(&answer) {
                             return made;
                         }
-                        let code: Box<dyn Code> = Box::new(ProxyCode {
+                        let code: Box<dyn Code> = Box::new(Loose(ProxyCode {
                             session: id,
                             capability: definition.id.clone(),
                             own: words(field(&answer, "own")),
-                        });
+                        }));
                         Some(code)
                     },
                 ),
@@ -1008,7 +1009,7 @@ fn runtime_call(
                         Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
                         _ => Value::Null,
                     };
-                    return match code.holds(&record) {
+                    return match Asked(&mut **code).holds(&record) {
                         Some(Ok(found)) => Ok(found),
                         Some(Err(raised)) => Err(Fault::class(&raised.class)),
                         None => Err(Fault::new("AttributeError", "no such method of this code")),

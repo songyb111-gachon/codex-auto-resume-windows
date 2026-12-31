@@ -10,12 +10,12 @@ use std::collections::BTreeMap;
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, View};
+use car_policy::plug::{AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion, View};
 
 use super::headless::{
     HOUR, RunWorld, SharedRoute, field, follow_up, interruption_key, is_text, key_text, unheld,
 };
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 
 pub const CAPABILITY: &str = "compact_continue";
 pub const KIND: &str = crate::surfaces::COMPACT_KIND;
@@ -145,38 +145,39 @@ impl Code for CompactContinue {
 
     /// P3: ADMIT again at known_failure while it is worth going on; at thread_available, HOLD until the person's
     /// /compact is the latest turn.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !matches!(record, Value::Object(_)) || !is_text(field(record, "category"), KIND) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if !is_text(field(record, "category"), KIND) {
+            return Ok(Answer::Defer);
         }
-        if is_text(name, "known_failure") {
+        if q.name == "known_failure" {
             let taken = self.taken_at(record);
             let now = self
                 .binding
                 .as_ref()
                 .and_then(|binding| binding.with(|scoped| scoped.now()));
             let (Some(now), false) = (now, matches!(taken, Value::Null)) else {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             };
             let since =
                 car_machine::pyval::minus(&Value::Float(now), &taken).map_err(Raised::new)?;
             if since >= GIVE_UP_SECONDS {
-                return Ok(Said::Defer);
+                return Ok(Answer::Defer);
             }
             return Ok(if self.compacted(record)? == Compacted::Failed {
-                Said::Defer
+                Answer::Defer
             } else {
-                Said::Word(Alternative::Admit)
+                Answer::Is(GateDecision::Admit(AdmissionDecision::Admit))
             });
         }
-        if is_text(name, "thread_available") {
+        if q.name == "thread_available" {
             return Ok(if self.compacted(record)? == Compacted::Yes {
-                Said::Defer
+                Answer::Defer
             } else {
-                Said::Word(Alternative::Hold)
+                Answer::Is(GateDecision::Hold)
             });
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 
     /// P16, nothing holding it while Codex is closed: compact it here, or - once compacted - continue it here.

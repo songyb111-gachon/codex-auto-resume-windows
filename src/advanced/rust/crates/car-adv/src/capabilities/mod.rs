@@ -13,6 +13,9 @@
 //! number), core's own backend handed back at P5, or one of the objects core carries out (a channel, a route, an
 //! errand, a start route; car-policy's traits). The runtime checks every answer as core would before it counts it.
 
+#[path = "../../tests/proxy/anycode.rs"]
+#[cfg(feature = "proxy-test")]
+pub mod anycode;
 pub mod codexstart;
 mod live;
 pub mod opencodex;
@@ -28,8 +31,12 @@ use std::sync::Arc;
 use std::sync::Weak;
 
 use car_config::Paths;
-use car_machine::json::Value;
-use car_policy::plug::{Alternative, Channel, Errand, HookFailed, Point, Route, StartRoute, View};
+use car_machine::domain::record::RecordRef;
+use car_machine::json::{Map, Str, Value};
+use car_policy::plug::{
+    Alternative, Answer, Channel, Errand, GateDecision, GateQuestion, HookFailed, OutcomeDecision,
+    OutcomeQuestion, Route, ScheduleDecision, ScheduleQuestion, StartRoute, View,
+};
 
 use crate::registry::CapabilityDef;
 use crate::state::scoped::Scoped;
@@ -133,6 +140,17 @@ impl Said {
 /// What a hook returns.
 pub type Spoke = Result<Said, Raised>;
 
+/// What a hook returns whose point has a type of its own: DEFER or an answer of that type, or what it raised.
+pub type Reply<T> = Result<Answer<T>, Raised>;
+
+/// What a capability keeps the first time core goes on with a record it took up: one of its own codes, and the shape
+/// of the failure where it samples them.
+#[derive(Debug, Default, PartialEq)]
+pub struct Taken {
+    pub code: Option<Str>,
+    pub sample: Option<Map>,
+}
+
 /// What a hook that only is told something returns: None where the class has none.
 pub type Told = Option<Result<(), Raised>>;
 
@@ -214,7 +232,7 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P3.
-    fn gate(&mut self, _name: &Value, _record: &Value, _facts: &Value) -> Spoke {
+    fn gate(&mut self, _q: GateQuestion<'_>) -> Reply<GateDecision> {
         Err(Raised::missing())
     }
     /// P4: words, or DEFER.
@@ -226,11 +244,11 @@ pub trait Code: std::any::Any + Send {
         Err(Raised::missing())
     }
     /// P6.
-    fn outcome(&mut self, _record: &Value, _outcome: &Value) -> Spoke {
+    fn outcome(&mut self, _q: OutcomeQuestion<'_>) -> Reply<OutcomeDecision> {
         Err(Raised::missing())
     }
     /// P7.
-    fn schedule(&mut self, _record: &Value, _due: &Value) -> Spoke {
+    fn schedule(&mut self, _q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         Err(Raised::missing())
     }
     /// P8: an errand, or DEFER.
@@ -297,13 +315,13 @@ pub trait Code: std::any::Any + Send {
     fn rule_for(&mut self, _facts: &Value, _answer: &Value) -> Option<Result<Value, Raised>> {
         None
     }
-    /// `taken(point, answer, *arguments)`: told the first time core goes on with a record it took up; what it keeps.
+    /// `taken(point, answer, *arguments)`: told the first time core goes on with a record it took up, with the gate it
+    /// was asked at and its answer there; what it keeps.
     fn taken(
         &mut self,
-        _point: Point,
-        _answer: &Value,
-        _arguments: &[&Value],
-    ) -> Option<Result<Value, Raised>> {
+        _q: GateQuestion<'_>,
+        _said: GateDecision,
+    ) -> Option<Result<Taken, Raised>> {
         None
     }
     /// `carries(word)`: whether its answer can be carried together with an earlier one (True, or a warning word).
@@ -311,11 +329,11 @@ pub trait Code: std::any::Any + Send {
         None
     }
     /// `not_taken(record)`: at P7, its answer was not the one taken.
-    fn not_taken(&mut self, _record: &Value) -> Told {
+    fn not_taken(&mut self, _record: RecordRef<'_>) -> Told {
         None
     }
-    /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick (True only).
-    fn holds(&mut self, _record: &Value) -> Option<Result<Value, Raised>> {
+    /// `holds(record)`: whether a record of the edition's own waiting is held back from core this tick.
+    fn holds(&mut self, _record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
         None
     }
     /// `watched_due(view)`: the keys of its rows that would be handed core now, for a watched capability.
@@ -347,6 +365,12 @@ pub trait Code: std::any::Any + Send {
     }
     /// `images_of(record)`: the prompt queue's pictures of a scheduled message (empty: none).
     fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
+        None
+    }
+
+    /// The same code as a script has it: asked with anything, answering anything.
+    #[cfg(feature = "proxy-test")]
+    fn any_code(&mut self) -> Option<&mut dyn anycode::AnyCode> {
         None
     }
 

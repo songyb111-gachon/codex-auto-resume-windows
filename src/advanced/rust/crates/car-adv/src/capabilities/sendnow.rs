@@ -4,9 +4,9 @@
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::{Answer, ScheduleDecision, ScheduleQuestion};
 
-use super::{Binding, Code, Raised, Said, Spoke};
+use super::{Binding, Code, Raised, Reply};
 use crate::control::kit::{among, field};
 use crate::state::freshness::fresh;
 
@@ -23,20 +23,18 @@ impl Code for SendNow {
     }
 
     /// P7: SEND_NOW for a record core holds as waiting that a person asked to send now, with a request still fresh.
-    fn schedule(&mut self, record: &Value, _due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let Some(binding) = &self.binding else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Value::Object(_) = record else {
-            return Ok(Said::Defer);
-        };
+        let record = q.record.as_value();
         let key = field(record, "interruption_id");
         if !among(
             &field(record, "state"),
             car_machine::vocab_gen::domain_states::WAITING,
         ) || !ids::is_interruption_id(&key, false)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let answer = binding.with(|scoped| {
             let asked = scoped.request(&key).ok()?;
@@ -46,9 +44,9 @@ impl Code for SendNow {
             Some(fresh(&asked, &since, now))
         });
         Ok(if answer.flatten() == Some(true) {
-            Said::Word(Alternative::SendNow)
+            Answer::Is(ScheduleDecision::SendNow)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 }

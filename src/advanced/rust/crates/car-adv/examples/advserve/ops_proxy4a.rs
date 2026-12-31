@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Binding, Code, Raised, Said};
 use car_adv::engine::earlyreset::EarlyReset;
 use car_adv::engine::{admitted, capacity, foropen, oncemore, parallel, sessions};
@@ -197,18 +198,22 @@ fn nth(args: &[Value], index: usize) -> Value {
 
 pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
-        "admission" => code.admission(&nth(args, 0)).map(said).map_err(raised),
-        "gate" => code
+        "admission" => Asked(code)
+            .admission(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "gate" => Asked(code)
             .gate(&nth(args, 0), &nth(args, 1), &nth(args, 2))
             .map(said)
             .map_err(raised),
-        "schedule" => code
+        "schedule" => Asked(code)
             .schedule(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
         "rule_for" => optional(code.rule_for(&nth(args, 0), &nth(args, 1))),
         "not_taken" => optional(
-            code.not_taken(&nth(args, 0))
+            Asked(code)
+                .not_taken(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),
         ),
         "taken" => {
@@ -217,29 +222,44 @@ pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Va
                 .ok_or_else(|| Fault::class("ValueError"))?;
             let rest: Vec<Value> = args.iter().skip(2).cloned().collect();
             let rest: Vec<&Value> = rest.iter().collect();
-            optional(code.taken(point, &nth(args, 1), &rest))
+            optional(Asked(code).taken(point, &nth(args, 1), &rest))
         }
         // seat proxy4a2: the hooks of a plain value
-        "unloaded" => code.unloaded(&nth(args, 0)).map(said).map_err(raised),
+        "unloaded" => Asked(code)
+            .unloaded(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "sessions" => code.sessions().map(said).map_err(raised),
         "eligibility" => code.eligibility().map(said).map_err(raised),
-        "partition" => code.partition(&nth(args, 0)).map(said).map_err(raised),
-        "delivery" => code.delivery(&nth(args, 0)).map(said).map_err(raised),
-        "notice" => code.notice(&nth(args, 0)).map(said).map_err(raised),
-        "power" => code.power(&nth(args, 0)).map(said).map_err(raised),
-        "supervise" => code.supervise(&nth(args, 0)).map(said).map_err(raised),
-        "text" => code
+        "partition" => Asked(code)
+            .partition(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "delivery" => Asked(code)
+            .delivery(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "notice" => Asked(code).notice(&nth(args, 0)).map(said).map_err(raised),
+        "power" => Asked(code).power(&nth(args, 0)).map(said).map_err(raised),
+        "supervise" => Asked(code)
+            .supervise(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
+        "text" => Asked(code)
             .text(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "sender" => code.sender(&nth(args, 0)).map(said).map_err(raised),
-        "outcome" => code
+        "sender" => Asked(code).sender(&nth(args, 0)).map(said).map_err(raised),
+        "outcome" => Asked(code)
             .outcome(&nth(args, 0), &nth(args, 1))
             .map(said)
             .map_err(raised),
-        "start_route" => code.start_route(&nth(args, 0)).map(said).map_err(raised),
+        "start_route" => Asked(code)
+            .start_route(&nth(args, 0))
+            .map(said)
+            .map_err(raised),
         "carries" => optional(code.carries(&nth(args, 0))),
-        "holds" => optional(code.holds(&nth(args, 0))),
+        "holds" => optional(Asked(code).holds(&nth(args, 0))),
         "words_sent" => optional(
             code.words_sent(&nth(args, 0))
                 .map(|done| done.map(|()| Value::Null)),

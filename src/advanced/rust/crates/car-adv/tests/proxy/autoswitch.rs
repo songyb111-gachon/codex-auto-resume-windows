@@ -1,7 +1,18 @@
 //! The probe reads the episode after each look.
-use super::{AutoSwitch, Map, Str, Value, lock, text};
+use super::{AutoSwitch, Map, Scoped, Str, Value, lock, text};
+use crate::capabilities::Spoke;
+use crate::capabilities::anycode::{on_record, said};
+use car_policy::plug::ScheduleQuestion;
 
 impl AutoSwitch {
+    /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
+    pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
+        said(on_record(record, |record| {
+            let q = ScheduleQuestion::from_due(record, eligible_at);
+            super::schedule(&lock(&self.inner), scoped, q)
+        }))
+    }
+
     /// The fields a diff compares after a look: the episode, the last switch, the notice, the others counted, what
     /// was told.
     pub fn memory(&self) -> Value {

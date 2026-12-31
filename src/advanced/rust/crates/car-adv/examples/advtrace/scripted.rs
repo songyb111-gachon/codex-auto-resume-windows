@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
+use car_adv::capabilities::anycode::AnyCode;
+use car_adv::capabilities::{Binding, Raised, Said, Spoke};
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{
     Alternative, Channel, Errand, Guards, HookFailed, Point, Route, StartRoute, View,
@@ -315,7 +316,7 @@ fn plain(spoke: Spoke) -> Result<Value, Raised> {
     })
 }
 
-impl Code for Scripted {
+impl AnyCode for Scripted {
     fn records(&mut self, _view: &dyn View) -> Spoke {
         self.answer("records", &[&Value::Null], None)
     }

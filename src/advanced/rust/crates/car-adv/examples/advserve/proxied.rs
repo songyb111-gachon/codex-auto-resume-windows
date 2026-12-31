@@ -6,7 +6,8 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
-use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
+use car_adv::capabilities::anycode::AnyCode;
+use car_adv::capabilities::{Binding, Raised, Said, Spoke};
 use car_adv_machine::vocabulary::{AutoResult, Measurement, OptionKey, parse};
 use car_adv_policy::measured::Table;
 use car_adv_policy::seam::{Edges, Unavailable};
@@ -212,7 +213,7 @@ fn view() -> Value {
     marked("__view__", view_arg())
 }
 
-impl Code for ProxyCode {
+impl AnyCode for ProxyCode {
     fn records(&mut self, _view: &dyn View) -> Spoke {
         self.spoke("records", vec![view()], Wants::Value)
     }

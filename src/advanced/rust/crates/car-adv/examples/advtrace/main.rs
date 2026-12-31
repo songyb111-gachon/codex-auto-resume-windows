@@ -17,6 +17,7 @@ use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use car_adv::capabilities::Code;
+use car_adv::capabilities::anycode::Loose;
 use car_adv::runtime::{Options, Shared};
 use car_adv_machine::vocabulary::AutoResult;
 use car_adv_machine::vocabulary::{Measurement, OptionKey};
@@ -225,11 +226,11 @@ fn main() {
                     if unmakeable.contains(&definition.id) {
                         return None;
                     }
-                    Some(Box::new(Scripted::new(
+                    Some(Box::new(Loose(Scripted::new(
                         &definition.id,
                         get(&script, &definition.id).clone(),
                         maker_asked.clone(),
-                    )))
+                    ))))
                 },
             ),
             tokens: Arc::new(Counter(Mutex::new(0))),

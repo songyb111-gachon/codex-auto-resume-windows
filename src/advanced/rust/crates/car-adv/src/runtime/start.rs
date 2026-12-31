@@ -5,7 +5,7 @@ use car_policy::plug::{
     Answer, Point, StartRequest, StartRoute, SupervisionDecision, SupervisionFacts, held_value,
 };
 
-use super::ask::{StrValue, null_answer};
+use super::ask::StrValue;
 use super::{HELD_WORDS, HookResult, Kept, Runtime, caught, field};
 use crate::capabilities::Said;
 use crate::registry::CapabilityDef;
@@ -58,7 +58,7 @@ impl Runtime {
         let definitions = self.registry.at(Point::StartRoute);
         *self.held.start.borrow_mut() = None;
         if definitions.is_empty() {
-            return Ok(null_answer(Point::StartRoute));
+            return Ok(Said::Defer);
         }
         let live: Vec<&str> = definitions
             .iter()
@@ -82,7 +82,7 @@ impl Runtime {
         let definitions = self.registry.at(Point::Supervision);
         *self.held.supervise.borrow_mut() = None;
         if definitions.is_empty() {
-            return Ok(null_answer(Point::Supervision));
+            return Ok(Said::Defer);
         }
         let live: Vec<&str> = definitions
             .iter()

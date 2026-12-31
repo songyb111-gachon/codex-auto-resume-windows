@@ -34,7 +34,7 @@ use car_machine::textset::TextSet;
 use car_policy::plug::Point;
 
 use crate::arming::{Arming, CoreView, Lent, Memo, Read, States};
-use crate::capabilities::{Binding, Code, Maker, Raised, Said};
+use crate::capabilities::{Binding, Code, Maker, Raised};
 use crate::kept::Kept;
 use crate::registry::{CapabilityDef, Registry};
 use crate::seam::{Edges, StateFault, Unavailable};

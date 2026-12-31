@@ -14,12 +14,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
 
 use super::credits::Opener;
 use super::resetwatch::{self, Failed, Family, Resets, Row, TOL, Watch, num};
 use super::usage::{Bound, cell, is_time, is_word};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::Channel;
 
@@ -533,13 +533,14 @@ impl Inner {
         Ok(Said::Value(Value::Array(found)))
     }
 
-    fn gate(&self, name: &Value, record: &Value) -> Spoke {
+    fn gate(&self, q: GateQuestion<'_>) -> Reply<GateDecision> {
         let Some(handle) = self.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        if !is_word(name, USAGE) || !matches!(record, Value::Object(_)) {
-            return Ok(Said::Defer);
+        if q.name != USAGE {
+            return Ok(Answer::Defer);
         }
+        let record = q.record.as_value();
         let thread = super::usage::field(record, "thread_id");
         let read = (|| -> Result<(Vec<Row>, resetwatch::Rows, f64), Failed> {
             let rules: Vec<Row> = handle
@@ -555,7 +556,7 @@ impl Inner {
             Ok((rules, rows, handle.now()))
         })();
         let Ok((rules, rows, now)) = read else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         for rule in &rules {
             if is_word(field(rule, "state"), "ready")
@@ -563,7 +564,7 @@ impl Inner {
             {
                 let due = field(rule, "due_at");
                 if !matches!(due, Value::Null) && (0.0..HOLD_FOR).contains(&(now - num(due)?)) {
-                    return Ok(Said::Word(Alternative::Hold));
+                    return Ok(Answer::Is(GateDecision::Hold));
                 }
                 continue;
             }
@@ -572,10 +573,10 @@ impl Inner {
                 field(rule, "minutes").clone(),
             );
             if same_reset(rule, resetwatch::find(&rows, &family), record, now)? {
-                return Ok(Said::Word(Alternative::Hold));
+                return Ok(Answer::Is(GateDecision::Hold));
             }
         }
-        Ok(Said::Defer)
+        Ok(Answer::Defer)
     }
 }
 
@@ -614,8 +615,8 @@ impl Code for ResetMessage {
 
     /// P3 `usage`: HOLD a core record of a conversation one of these messages is due or in flight in, or one that
     /// counts for the very reset that record waits for.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        self.lock().gate(name, record)
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        self.lock().gate(q)
     }
 }
 

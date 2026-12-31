@@ -17,9 +17,11 @@ use std::sync::Arc;
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Alternative, Point, paced_as};
+use car_policy::plug::{
+    AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion, paced_as,
+};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke, Taken};
 use crate::state::scoped::Scoped;
 use crate::state::sql::{self, Row};
 use crate::vocabulary::OptionKey;
@@ -34,10 +36,6 @@ pub const SIGN_IN: &str = "terminal_auth";
 
 /// `turn_item_counts(thread, turn)` of the told Codex home: counts by kind, or None.
 pub type Items = Arc<dyn Fn(&Value, &Value) -> Value + Send + Sync>;
-
-fn word(text: &str) -> Value {
-    Value::Str(text.into())
-}
 
 fn is(value: &Value, text: &str) -> bool {
     matches!(value, Value::Str(held) if held.as_str() == Some(text))
@@ -190,41 +188,47 @@ impl Code for StructuredRules {
 
     /// P3 known_failure: the word of the rule that took the record up, while it is there and still applies; HOLD
     /// where the state cannot be read.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !is(name, KNOWN_FAILURE) || !is(got(record, "category")?, failures::UNKNOWN) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name != KNOWN_FAILURE || !is(got(record, "category")?, failures::UNKNOWN) {
+            return Ok(Answer::Defer);
         }
         let key = got(record, "interruption_id")?.clone();
-        let Some(found) = self.taking.with(|scoped| -> Result<Said, ()> {
-            let row = scoped.admission(&key).map_err(|_| ())?;
-            let rules = scoped.rules().map_err(|_| ())?;
-            let Some(row) = row else {
-                return Ok(Said::Defer);
-            };
-            let rule = rules
-                .into_iter()
-                .find(|found| sql::py_eq(sql::get(found, "rule_id"), sql::get(&row, "rule_id")));
-            Ok(match rule {
-                Some(rule) if !car_machine::pyval::truthy(sql::get(&rule, "known")) => {
-                    answer(as_for(sql::get(&rule, "category")))
-                }
-                _ => Said::Defer,
+        let Some(found) = self
+            .taking
+            .with(|scoped| -> Result<Answer<GateDecision>, ()> {
+                let row = scoped.admission(&key).map_err(|_| ())?;
+                let rules = scoped.rules().map_err(|_| ())?;
+                let Some(row) = row else {
+                    return Ok(Answer::Defer);
+                };
+                let rule = rules.into_iter().find(|found| {
+                    sql::py_eq(sql::get(found, "rule_id"), sql::get(&row, "rule_id"))
+                });
+                Ok(match rule {
+                    Some(rule) if !car_machine::pyval::truthy(sql::get(&rule, "known")) => {
+                        as_for(sql::get(&rule, "category"))
+                            .map_or(Answer::Defer, Answer::Is)
+                            .decision()
+                    }
+                    _ => Answer::Defer,
+                })
             })
-        }) else {
-            return Ok(Said::Defer);
+        else {
+            return Ok(Answer::Defer);
         };
-        Ok(found.unwrap_or(Said::Word(Alternative::Hold)))
+        Ok(found.unwrap_or(Answer::Is(GateDecision::Hold)))
     }
 
     fn taken(
         &mut self,
-        _point: Point,
-        _said: &Value,
-        _arguments: &[&Value],
-    ) -> Option<Result<Value, Raised>> {
-        let mut map = Map::new();
-        map.insert("code".into(), word("matched"));
-        Some(Ok(Value::Object(map)))
+        _q: GateQuestion<'_>,
+        _said: GateDecision,
+    ) -> Option<Result<Taken, Raised>> {
+        Some(Ok(Taken {
+            code: Some("matched".into()),
+            sample: None,
+        }))
     }
 }
 
@@ -318,26 +322,19 @@ impl Code for UnknownFailureBudget {
     }
 
     /// P3 known_failure: ADMIT again for what it took up.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !is(name, KNOWN_FAILURE) || !is(got(record, "category")?, failures::UNKNOWN) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name != KNOWN_FAILURE || !is(got(record, "category")?, failures::UNKNOWN) {
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Admit))
+        Ok(Answer::Is(GateDecision::Admit(AdmissionDecision::Admit)))
     }
 
     /// The sample, the first time core goes on: the shape its admission kept, the items the failed turn left, and how
     /// long the turn ran.
-    fn taken(
-        &mut self,
-        _point: Point,
-        _said: &Value,
-        arguments: &[&Value],
-    ) -> Option<Result<Value, Raised>> {
-        let record = match arguments.get(1) {
-            Some(record @ Value::Object(_)) => (*record).clone(),
-            _ => Value::Object(Map::new()),
-        };
-        let field = |name: &str| got(&record, name).cloned().unwrap_or(Value::Null);
+    fn taken(&mut self, q: GateQuestion<'_>, _said: GateDecision) -> Option<Result<Taken, Raised>> {
+        let record = q.record.to_row();
+        let field = |name: &str| record.get(name).cloned().unwrap_or(Value::Null);
         let row = match self
             .taking
             .with(|scoped| scoped.admission(&field("interruption_id")))
@@ -346,10 +343,9 @@ impl Code for UnknownFailureBudget {
             Some(Ok(row)) => row,
             Some(Err(error)) => return Some(Err(Raised::new(error.class()))),
         };
-        let mut found = Map::new();
-        found.insert("code".into(), word("sampled"));
+        let code = Some("sampled".into());
         let Some(row) = row else {
-            return Some(Ok(Value::Object(found)));
+            return Some(Ok(Taken { code, sample: None }));
         };
         let (started, completed) = (field("started_at"), field("completed_at"));
         let duration = if number(&started)
@@ -380,8 +376,10 @@ impl Code for UnknownFailureBudget {
             (self.items)(&field("thread_id"), &field("turn_id")),
         );
         sample.insert("duration".into(), duration);
-        found.insert("sample".into(), Value::Object(sample));
-        Some(Ok(Value::Object(found)))
+        Some(Ok(Taken {
+            code,
+            sample: Some(sample),
+        }))
     }
 }
 
@@ -426,11 +424,12 @@ impl Code for CodexGaveUp {
     }
 
     /// P3 known_failure: ADMIT again for what it took up.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !is(name, KNOWN_FAILURE) || !is(got(record, "category")?, GAVE_UP) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name != KNOWN_FAILURE || !is(got(record, "category")?, GAVE_UP) {
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Admit))
+        Ok(Answer::Is(GateDecision::Admit(AdmissionDecision::Admit)))
     }
 }
 
@@ -483,11 +482,12 @@ impl Code for SignInRetry {
     }
 
     /// P3 known_failure: ADMIT again for what it took up.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !is(name, KNOWN_FAILURE) || !is(got(record, "category")?, SIGN_IN) {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name != KNOWN_FAILURE || !is(got(record, "category")?, SIGN_IN) {
+            return Ok(Answer::Defer);
         }
-        Ok(Said::Word(Alternative::Admit))
+        Ok(Answer::Is(GateDecision::Admit(AdmissionDecision::Admit)))
     }
 }
 

@@ -27,14 +27,14 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
-use car_policy::plug::{Alternative, Channel, Route, Still};
+use car_policy::plug::{Alternative, Answer, Channel, GateDecision, GateQuestion, Route, Still};
 
 use super::goaltry::{GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
 use super::markerfree::{
     LaunchGuard, Look, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
     text_input,
 };
-use crate::capabilities::{Code, Raised, Said, Spoke};
+use crate::capabilities::{Code, Raised, Reply, Said, Spoke};
 use crate::codex::session::SessionError;
 use crate::vocabulary::GoalStatus;
 use crate::{assessment::M2bWord, try_result::Came};
@@ -503,18 +503,19 @@ impl Code for GoalContinuation {
 
     /// P3: thread_available's HOLD while the goal is active, for at most HOLD_SECONDS; known_failure's
     /// VERIFIED_RESET for a usage limit whose recorded reset has passed while its goal is paused.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if is(name, "known_failure") {
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name == "known_failure" {
             let verified =
                 reset_verified_value(record, &Value::Float(self.now())).map_err(Raised::new)?;
             return Ok(if verified && self.hands.limited(record).is_some() {
-                Said::Word(Alternative::VerifiedReset)
+                Answer::Is(GateDecision::VerifiedReset)
             } else {
-                Said::Defer
+                Answer::Defer
             });
         }
-        if !is(name, "thread_available") || !usage_record(record) {
-            return Ok(Said::Defer);
+        if q.name != "thread_available" || !usage_record(record) {
+            return Ok(Answer::Defer);
         }
         // The maintainer's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
         // not carry the conversation on - so the ordinary continuation goes as soon as core releases it.
@@ -522,14 +523,14 @@ impl Code for GoalContinuation {
             .entry(record, None)
             .is_some_and(|(_, entry, _)| entry.phase != Phase::Sent)
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let key = super::emptyreply::thread_key(field(record, "interruption_id"));
         let goal = self.hands.goal(field(record, "thread_id"));
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         if goal.is_none_or(|goal| goal.status != GoalStatus::Active.as_str()) {
             seen.remove(&key);
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let now = self.now();
         if !seen.contains_key(&key) && seen.len() >= SEEN_LIMIT {
@@ -537,9 +538,9 @@ impl Code for GoalContinuation {
         }
         let first = *seen.entry(key).or_insert(now);
         Ok(if (0.0..HOLD_SECONDS).contains(&(now - first)) {
-            Said::Word(Alternative::Hold)
+            Answer::Is(GateDecision::Hold)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 

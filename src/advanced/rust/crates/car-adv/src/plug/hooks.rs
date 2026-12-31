@@ -1,4 +1,5 @@
 use super::*;
+use car_machine::domain::record::RecordRef;
 use car_policy::plug::{
     AdmissionDecision, ClaimDecision, ClaimQuestion, DeliveryDecision, DeliveryQuestion,
     FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
@@ -162,10 +163,14 @@ impl Plug for AdvancedPlug {
     }
 
     fn gate(&self, name: &str, record: &Value, facts: &Value) -> Hook<Alternative> {
-        Ok(decided(self.ask(
-            Point::Gates,
-            &[&Value::Str(name.into()), record, facts],
-        )?))
+        let (Some(row), Some(gates)) = (
+            RecordRef::from_value(record),
+            GateQuestion::read_gates(facts),
+        ) else {
+            return Ok(Answer::Defer);
+        };
+        let q = GateQuestion::new(name, row, &gates);
+        Ok(self.gate_question(q)?.map(Into::into))
     }
 
     fn text(&self, record: &Value, text: &Str) -> Hook<Str> {
@@ -180,14 +185,19 @@ impl Plug for AdvancedPlug {
     }
 
     fn outcome(&self, record: &Value, outcome: &str) -> Hook<Alternative> {
-        Ok(decided(self.ask(
-            Point::Outcome,
-            &[record, &Value::Str(outcome.into())],
-        )?))
+        let Some(row) = RecordRef::from_value(record) else {
+            return Ok(Answer::Defer);
+        };
+        let q = OutcomeQuestion::new(row, outcome);
+        Ok(self.outcome_question(q)?.map(Into::into))
     }
 
     fn schedule(&self, record: &Value, due: &Value) -> Hook<Alternative> {
-        Ok(decided(self.ask(Point::Schedule, &[record, due])?))
+        let Some(row) = RecordRef::from_value(record) else {
+            return Ok(Answer::Defer);
+        };
+        let q = ScheduleQuestion::from_due(row, due);
+        Ok(self.schedule_question(q)?.map(Into::into))
     }
 
     fn tick(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {

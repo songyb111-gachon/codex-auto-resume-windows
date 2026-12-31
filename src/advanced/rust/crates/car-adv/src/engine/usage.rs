@@ -19,15 +19,16 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_config::Paths;
+use car_machine::domain::record::RecordRef;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_policy::plug::{Answer, Errand, GateDecision, GateQuestion, Guards, HookFailed, View};
 
 use super::continued::{answer_key, handed};
 use super::credits::{Opener, session_fault};
 use super::resetwatch::{Family, Row, num};
 use super::wrapwords::{self, Ask, Words};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::codex::inuse::{self, Looked};
 use crate::codex::session::Channel;
 use crate::control::meter::{
@@ -1575,23 +1576,20 @@ impl PauseCore {
     }
 
     /// P3: HOLD a record of core's while a window holds; nothing for anything else.
-    pub fn gate(&self, record: &Value) -> Said {
-        let Value::Object(map) = record else {
-            return Said::Defer;
-        };
-        if !map.contains_key("interruption_id") {
-            return Said::Defer;
+    pub fn gate(&self, record: RecordRef<'_>) -> Answer<GateDecision> {
+        if !record.to_row().contains_key("interruption_id") {
+            return Answer::Defer;
         }
         match self.holding() {
-            Ok(true) => Said::Word(Alternative::Hold),
-            _ => Said::Defer,
+            Ok(true) => Answer::Is(GateDecision::Hold),
+            _ => Answer::Defer,
         }
     }
 
     /// `holds(record)`: a continuation of the edition's own waiting is held back from core this tick.
-    pub fn holds(&self, record: &Value) -> bool {
-        if !(matches!(record, Value::Object(_))
-            && is_word(field(record, "state"), "waiting")
+    pub fn holds(&self, record: RecordRef<'_>) -> bool {
+        let record = record.as_value();
+        if !(is_word(field(record, "state"), "waiting")
             && is_word(field(record, "purpose"), "continuation"))
         {
             return false;
@@ -1628,11 +1626,11 @@ impl Code for UsagePause {
         }
         Ok(Said::Defer)
     }
-    fn gate(&mut self, _name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        Ok(self.core.gate(record))
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        Ok(self.core.gate(q.record))
     }
-    fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        Some(Ok(Value::Bool(self.core.holds(record))))
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        Some(Ok(self.core.holds(record)))
     }
 }
 

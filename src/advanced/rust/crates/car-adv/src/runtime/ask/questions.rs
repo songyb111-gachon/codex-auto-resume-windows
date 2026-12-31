@@ -90,21 +90,18 @@ impl Runtime {
         &self,
         q: ScheduleQuestion<'_>,
     ) -> HookResult<Answer<ScheduleDecision>> {
-        self.decision(Point::Schedule, &[q.record.as_value(), &q.due_value()])
+        self.asked(&q)
     }
 
     pub(crate) fn outcome_question(
         &self,
         q: OutcomeQuestion<'_>,
     ) -> HookResult<Answer<OutcomeDecision>> {
-        self.decision(Point::Outcome, &[q.record.as_value(), &q.outcome.into()])
+        self.asked(&q)
     }
 
     pub(crate) fn gate_question(&self, q: GateQuestion<'_>) -> HookResult<Answer<GateDecision>> {
-        self.decision(
-            Point::Gates,
-            &[&q.name.into(), q.record.as_value(), &q.gate_values()],
-        )
+        self.asked(&q)
     }
 
     fn decision<D: TryFrom<Alternative>>(

@@ -21,12 +21,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
-use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
+use car_policy::plug::{
+    Answer, Errand, Guards, HookFailed, ScheduleDecision, ScheduleQuestion, View,
+};
 
 mod times;
 use times::{set_number, still_wanted};
 
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 use crate::codex::account::{self, Opener};
 use crate::codex::authfile::{self, Fault};
 use crate::codex::swap::{self, World};
@@ -209,12 +211,6 @@ impl AutoSwitch {
         rows: &[Value],
     ) -> Result<Option<&'static str>, Fault> {
         why_not(&mut lock(&self.inner), view, rows)
-    }
-
-    /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
-    #[cfg(feature = "proxy-test")]
-    pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
-        schedule(&lock(&self.inner), scoped, record, eligible_at)
     }
 }
 
@@ -733,15 +729,18 @@ fn settle(inner: &mut Inner, scoped: &Scoped<'_>) -> Result<(), Fault> {
 
 /// `schedule(record, eligible_at)`: EARLY for a record that waits for a usage limit, for EARLY_FOR seconds after this
 /// capability (or a person's Switch to this account) switched the account; DEFER for anything else.
-fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
-    if !matches!(record, Value::Object(_))
-        || !get(record, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT))
-    {
-        return Ok(Said::Defer);
+fn schedule(
+    inner: &Inner,
+    scoped: &Scoped<'_>,
+    q: ScheduleQuestion<'_>,
+) -> Reply<ScheduleDecision> {
+    let (record, eligible_at) = (q.record.as_value(), &q.due_value());
+    if !get(record, "category").is_some_and(|category| pyval::is(category, USAGE_LIMIT)) {
+        return Ok(Answer::Defer);
     }
     let now = scoped.now();
     let Ok(stamped) = scoped.stamped(&text(OptionKey::AutoSwitchedAt.as_str())) else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let kept: Vec<Value> = [inner.switched_at.map(Value::Float), Some(stamped)]
         .into_iter()
@@ -754,16 +753,16 @@ fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Va
             let all: Vec<&Value> = kept.iter().collect();
             match pyval::max(&all) {
                 Ok(found) => Some(found.clone()),
-                Err(_) => return Ok(Said::Defer),
+                Err(_) => return Ok(Answer::Defer),
             }
         }
     };
     let Some(switched) = switched else {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     };
     let since = pyval::minus(&Value::Float(now), &switched).unwrap_or(f64::NAN);
     if !(0.0..EARLY_FOR).contains(&since) {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     }
     let state = get(record, "state").cloned().unwrap_or(Value::Null);
     let waiting = pyval::in_set(&state, car_machine::vocab_gen::domain_states::WAITING)
@@ -772,9 +771,9 @@ fn schedule(inner: &Inner, scoped: &Scoped<'_>, record: &Value, eligible_at: &Va
         || !number(Some(eligible_at))
         || pyval::less_or_equal(eligible_at, &Value::Float(now)).unwrap_or(true)
     {
-        return Ok(Said::Defer);
+        return Ok(Answer::Defer);
     }
-    Ok(Said::Word(Alternative::Early))
+    Ok(Answer::Is(ScheduleDecision::Early))
 }
 
 /// The P8 errand: one look.
@@ -842,14 +841,14 @@ impl Code for AutoSwitch {
         })))
     }
 
-    fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let Some(binding) = self.binding.clone() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let inner = lock(&self.inner);
         binding
-            .with(|scoped| schedule(&inner, scoped, record, due))
-            .unwrap_or(Ok(Said::Defer))
+            .with(|scoped| schedule(&inner, scoped, q))
+            .unwrap_or(Ok(Answer::Defer))
     }
 
     fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {

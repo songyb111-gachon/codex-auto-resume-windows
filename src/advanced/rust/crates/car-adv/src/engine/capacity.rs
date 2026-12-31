@@ -5,10 +5,10 @@
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::Alternative;
+use car_policy::plug::{AdmissionDecision, Alternative, Answer, GateDecision, GateQuestion};
 
 use super::usage::{Bound, field, get_of, is_time, number, raised};
-use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Reply, Said, Spoke};
 
 pub const CAPABILITY: &str = "capacity_retry";
 pub const CODE: &str = "serverOverloaded";
@@ -98,16 +98,19 @@ impl Code for CapacityRetry {
 
     /// P3: at known_failure, CAPACITY again for a record it took up, while its task is inside the time chosen. Every
     /// other gate is core's.
-    fn gate(&mut self, name: &Value, record: &Value, _facts: &Value) -> Spoke {
-        if !super::usage::is_word(name, "known_failure") {
-            return Ok(Said::Defer);
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        let record = q.record.as_value();
+        if q.name != "known_failure" {
+            return Ok(Answer::Defer);
         }
         if !super::usage::is_word(get_of(record, "category")?, KIND) {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
-        Ok(Self::capacity_or_defer(
-            self.within(field(record, "chain_started_at"))?,
-        ))
+        Ok(if self.within(field(record, "chain_started_at"))? {
+            Answer::Is(GateDecision::Admit(AdmissionDecision::Capacity))
+        } else {
+            Answer::Defer
+        })
     }
 }
 

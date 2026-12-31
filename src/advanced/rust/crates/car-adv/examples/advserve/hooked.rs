@@ -16,6 +16,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use car_adv::capabilities::anycode::{AnyCode, Asked, Loose};
 use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Point, View};
@@ -324,11 +325,11 @@ impl Hooked {
 /// `code` wrapped for `id`, a replaced hook asked through the runtime's `session`.
 pub fn wrap(id: &str, session: i64, code: Option<Box<dyn Code>>) -> Option<Box<dyn Code>> {
     code.map(|inner| {
-        Box::new(Hooked {
+        Box::new(Loose(Hooked {
             id: id.to_owned(),
             session,
             inner,
-        }) as Box<dyn Code>
+        })) as Box<dyn Code>
     })
 }
 
@@ -373,7 +374,7 @@ fn asked(session: i64, capability: &str, hook: &str, arguments: &[&Value]) -> Sp
     })
 }
 
-impl Code for Hooked {
+impl AnyCode for Hooked {
     fn records(&mut self, view: &dyn View) -> Spoke {
         if self.function("records") {
             return self.asked("records", view, Wants::Value);
@@ -382,26 +383,28 @@ impl Code for Hooked {
     }
     fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
         self.spoke_with("gate", &[name, record, facts], |code| {
-            code.gate(name, record, facts)
+            Asked(code).gate(name, record, facts)
         })
     }
     fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.spoke_with("text", &[record, text], |code| code.text(record, text))
+        self.spoke_with("text", &[record, text], |code| {
+            Asked(code).text(record, text)
+        })
     }
     fn sender(&mut self, record: &Value) -> Spoke {
         // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs);
         // seat proxy5f: a replaced sender asked of the test
-        let said = self.spoke_with("sender", &[record], |code| code.sender(record));
+        let said = self.spoke_with("sender", &[record], |code| Asked(code).sender(record));
         crate::ops_proxy5a3::labelled(&self.id, said)
     }
     fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
         self.spoke_with("outcome", &[record, outcome], |code| {
-            code.outcome(record, outcome)
+            Asked(code).outcome(record, outcome)
         })
     }
     fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
         self.spoke_with("schedule", &[record, due], |code| {
-            code.schedule(record, due)
+            Asked(code).schedule(record, due)
         })
     }
     fn tick(&mut self, view: &dyn View) -> Spoke {
@@ -411,22 +414,28 @@ impl Code for Hooked {
         self.spoke("tick", |code| code.tick(view))
     }
     fn start_route(&mut self, request: &Value) -> Spoke {
-        self.spoke_with("start_route", &[request], |code| code.start_route(request))
+        self.spoke_with("start_route", &[request], |code| {
+            Asked(code).start_route(request)
+        })
     }
     fn partition(&mut self, records: &Value) -> Spoke {
-        self.spoke_with("partition", &[records], |code| code.partition(records))
+        self.spoke_with("partition", &[records], |code| {
+            Asked(code).partition(records)
+        })
     }
     fn supervise(&mut self, facts: &Value) -> Spoke {
-        self.spoke_with("supervise", &[facts], |code| code.supervise(facts))
+        self.spoke_with("supervise", &[facts], |code| Asked(code).supervise(facts))
     }
     fn delivery(&mut self, record: &Value) -> Spoke {
-        self.spoke_with("delivery", &[record], |code| code.delivery(record))
+        self.spoke_with("delivery", &[record], |code| Asked(code).delivery(record))
     }
     fn unloaded(&mut self, record: &Value) -> Spoke {
-        self.spoke_with("unloaded", &[record], |code| code.unloaded(record))
+        self.spoke_with("unloaded", &[record], |code| Asked(code).unloaded(record))
     }
     fn admission(&mut self, failure: &Value) -> Spoke {
-        self.spoke_with("admission", &[failure], |code| code.admission(failure))
+        self.spoke_with("admission", &[failure], |code| {
+            Asked(code).admission(failure)
+        })
     }
     fn sessions(&mut self) -> Spoke {
         self.spoke("sessions", |code| code.sessions())
@@ -435,10 +444,10 @@ impl Code for Hooked {
         self.spoke("eligibility", |code| code.eligibility())
     }
     fn notice(&mut self, facts: &Value) -> Spoke {
-        self.spoke_with("notice", &[facts], |code| code.notice(facts))
+        self.spoke_with("notice", &[facts], |code| Asked(code).notice(facts))
     }
     fn power(&mut self, facts: &Value) -> Spoke {
-        self.spoke_with("power", &[facts], |code| code.power(facts))
+        self.spoke_with("power", &[facts], |code| Asked(code).power(facts))
     }
     fn resident(&mut self, view: &dyn View) -> Spoke {
         self.spoke("resident", |code| code.resident(view))
@@ -455,16 +464,16 @@ impl Code for Hooked {
         answer: &Value,
         arguments: &[&Value],
     ) -> Option<Result<Value, Raised>> {
-        self.own("taken", |code| code.taken(point, answer, arguments))
+        self.own("taken", |code| Asked(code).taken(point, answer, arguments))
     }
     fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
         self.own("carries", |code| code.carries(word))
     }
     fn not_taken(&mut self, record: &Value) -> Option<Result<(), Raised>> {
-        self.own("not_taken", |code| code.not_taken(record))
+        self.own("not_taken", |code| Asked(code).not_taken(record))
     }
     fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
-        self.own("holds", |code| code.holds(record))
+        self.own("holds", |code| Asked(code).holds(record))
     }
     fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
         self.own("watched_due", |code| code.watched_due(view))

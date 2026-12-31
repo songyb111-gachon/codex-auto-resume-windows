@@ -14,7 +14,7 @@
 //! ([`resender`]: car-adv's `Arming::resender`); the runtime's private `_send_again(record, states)` a test reads and
 //! replaces (`runtime._send_again`, `patch.object(runtime, "_send_again", side_effect=...)`): [`send_again`] answers
 //! car-adv's own, and an `ask` whose request says `send_again_replaced` runs under car-adv's test seam
-//! `runtime::ask::send_again_replaced`, which asks the test's function (world seam `p5f2_send_again`) in its place.
+//! `capabilities::anycode::send_again_replaced`, which asks the test's function (world seam `p5f2_send_again`) in its place.
 
 use car_machine::json::Value;
 
@@ -133,9 +133,11 @@ pub fn send_again(
 ) -> Result<Value, Fault> {
     let states = states_of(&arg(args, 1));
     let found = shared.enter(|runtime| runtime.send_again(&arg(args, 0), &states))?;
-    Ok(match found {
-        Some(said) => crate::said_reply(session, said),
-        None => Value::Null,
+    Ok(if found {
+        let resend = car_policy::plug::Alternative::Resend;
+        crate::said_reply(session, car_adv::capabilities::Said::Word(resend))
+    } else {
+        Value::Null
     })
 }
 
@@ -164,7 +166,7 @@ pub fn asking<R>(line: &Value, session: i64, body: impl FnOnce() -> R) -> R {
     if !matches!(field(line, "send_again_replaced"), Value::Bool(true)) {
         return body();
     }
-    let replaced: car_adv::runtime::ask::SendAgain = std::rc::Rc::new(
+    let replaced: car_adv::capabilities::anycode::SendAgain = std::rc::Rc::new(
         move |record: &Value, states: &car_adv_policy::arming::States| {
             let pairs = Value::Array(
                 states
@@ -197,5 +199,5 @@ pub fn asking<R>(line: &Value, session: i64, body: impl FnOnce() -> R) -> R {
             })
         },
     );
-    car_adv::runtime::ask::send_again_replaced(replaced, body)
+    car_adv::capabilities::anycode::send_again_replaced(replaced, body)
 }

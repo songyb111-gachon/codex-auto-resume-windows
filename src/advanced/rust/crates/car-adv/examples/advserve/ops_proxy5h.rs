@@ -23,6 +23,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
+use car_adv::capabilities::anycode::Asked;
 use car_adv::capabilities::{Code, Raised};
 use car_adv::engine::powertasks::{PowerAfterTasks, TurnHistory};
 use car_adv_store::state::session::AdvancedState;
@@ -49,7 +50,8 @@ pub fn code_call(
 ) -> Option<Result<Value, Fault>> {
     match word(method)? {
         "gate" => Some(
-            code.gate(&arg(arguments, 0), &arg(arguments, 1), &arg(arguments, 2))
+            Asked(code)
+                .gate(&arg(arguments, 0), &arg(arguments, 1), &arg(arguments, 2))
                 .map(crate::ops_proxy4a::said)
                 .map_err(|raised| Fault::class(&raised.class)),
         ),

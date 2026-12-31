@@ -23,12 +23,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use car_config::Paths;
 use car_machine::json::{Map, Value};
-use car_policy::plug::{Alternative, Errand, Guards, View};
+use car_policy::plug::{Answer, Errand, Guards, ScheduleDecision, ScheduleQuestion, View};
 
 use super::narrowed::Narrowing;
 use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
 use super::usage::{Bound, field, is_word};
-use crate::capabilities::{Binding, Code, Raised, Ran, Said, Spoke};
+use crate::capabilities::{Binding, Code, Raised, Ran, Reply, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
 use crate::proof::{Because, Outcome, Route, Standing};
@@ -969,27 +969,25 @@ impl Code for ResetCredit {
 
     /// P7: EARLY for a usage-limited record core holds as waiting for its reset, for fifteen minutes after one of
     /// this capability's spends reset a window; DEFER for everything else.
-    fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
         let inner = self.lock();
         let Some(handle) = inner.resets() else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
-        let Value::Object(_) = record else {
-            return Ok(Said::Defer);
-        };
+        let (record, due) = (q.record.as_value(), &q.due_value());
         let state = field(record, "state");
         if !is_word(field(record, "category"), "usage_limit")
             || !EARLY_STATES.iter().any(|word| is_word(state, word))
             || !matches!(due, Value::Int(_) | Value::Float(_) | Value::Bool(_))
         {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let now = handle.now();
         if num(due)? <= now {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         }
         let Ok(recent) = handle.credit_spends(&Value::from(now - EARLY_FOR)) else {
-            return Ok(Said::Defer);
+            return Ok(Answer::Defer);
         };
         let mut reset = false;
         for spend in &recent {
@@ -1003,9 +1001,9 @@ impl Code for ResetCredit {
             }
         }
         Ok(if reset {
-            Said::Word(Alternative::Early)
+            Answer::Is(ScheduleDecision::Early)
         } else {
-            Said::Defer
+            Answer::Defer
         })
     }
 

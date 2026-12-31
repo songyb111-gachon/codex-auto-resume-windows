@@ -1,0 +1,450 @@
+//! A capability as a script has it (test seam): every hook takes anything and answers anything, as the reference's
+//! classes do. [`AnyCode`] is what a script writes, [`Loose`] makes a code of it the runtime can hold, and [`Asked`]
+//! asks any code - a script's, or a shipped one - with values where the point has types of its own. A shipped code is
+//! asked in those types: a record that is none reads as an empty one, and gates that are none as no gates at all.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use car_machine::domain::record::RecordRef;
+use car_machine::json::{Map, NULL, Str, Value};
+use car_policy::classify::gates::Vector;
+use car_policy::plug::{
+    Alternative, Answer, GateDecision, GateQuestion, OutcomeDecision, OutcomeQuestion, Point,
+    ScheduleDecision, ScheduleQuestion, View,
+};
+
+use super::{Binding, Code, Raised, Reply, Said, Spoke, Taken, Told};
+use crate::runtime::HookResult;
+
+/// A script's code: the hooks as the reference names them. One it does not write raises, as a missing attribute does;
+/// an optional one it does not write is none.
+pub trait AnyCode: Send {
+    fn records(&mut self, _view: &dyn View) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn gate(&mut self, _name: &Value, _record: &Value, _facts: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn text(&mut self, _record: &Value, _text: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn sender(&mut self, _record: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn outcome(&mut self, _record: &Value, _outcome: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn schedule(&mut self, _record: &Value, _due: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn tick(&mut self, _view: &dyn View) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn start_route(&mut self, _request: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn partition(&mut self, _records: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn supervise(&mut self, _facts: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn delivery(&mut self, _record: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn unloaded(&mut self, _record: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn admission(&mut self, _failure: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn sessions(&mut self) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn eligibility(&mut self) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn notice(&mut self, _facts: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn power(&mut self, _facts: &Value) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn resident(&mut self, _view: &dyn View) -> Spoke {
+        Err(Raised::missing())
+    }
+    fn verify(&mut self, _record: &Value) -> Spoke {
+        Ok(Said::Defer)
+    }
+
+    fn bind(&mut self, _binding: Binding) -> Told {
+        None
+    }
+    fn rule_for(&mut self, _facts: &Value, _answer: &Value) -> Option<Result<Value, Raised>> {
+        None
+    }
+    fn taken(
+        &mut self,
+        _point: Point,
+        _answer: &Value,
+        _arguments: &[&Value],
+    ) -> Option<Result<Value, Raised>> {
+        None
+    }
+    fn carries(&mut self, _word: &Value) -> Option<Result<Value, Raised>> {
+        None
+    }
+    fn not_taken(&mut self, _record: &Value) -> Told {
+        None
+    }
+    fn holds(&mut self, _record: &Value) -> Option<Result<Value, Raised>> {
+        None
+    }
+    fn watched_due(&mut self, _view: &dyn View) -> Option<Spoke> {
+        None
+    }
+    fn words_sent(&mut self, _record: &Value) -> Told {
+        None
+    }
+    fn moved(&mut self, _record: &Value, _state: &str) -> Told {
+        None
+    }
+    fn taking_back(&mut self, _record: &Value) -> Option<bool> {
+        None
+    }
+    fn acted_when_told(&mut self, _told: Box<dyn FnOnce() + Send>) -> Told {
+        None
+    }
+    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+        None
+    }
+    fn images_of(&mut self, _record: &Value) -> Option<Spoke> {
+        None
+    }
+
+    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        None
+    }
+}
+
+/// A script's code as the runtime holds one. What it says at a point that has a type of its own is that type's
+/// answer, or DEFER, which is what an answer core does not take comes to.
+pub struct Loose<T>(pub T);
+
+fn decision<D: TryFrom<Alternative>>(said: Said) -> Answer<D> {
+    said.text()
+        .and_then(Alternative::parse)
+        .map_or(Answer::Defer, Answer::Is)
+        .decision()
+}
+
+fn text(value: Option<&Value>) -> Option<Str> {
+    match value {
+        Some(Value::Str(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+impl<T: AnyCode + 'static> Code for Loose<T> {
+    fn records(&mut self, view: &dyn View) -> Spoke {
+        self.0.records(view)
+    }
+    fn gate(&mut self, q: GateQuestion<'_>) -> Reply<GateDecision> {
+        self.0
+            .gate(&q.name.into(), q.record.as_value(), &q.gate_values())
+            .map(decision)
+    }
+    fn text(&mut self, record: &Value, text: &Value) -> Spoke {
+        self.0.text(record, text)
+    }
+    fn sender(&mut self, record: &Value) -> Spoke {
+        self.0.sender(record)
+    }
+    fn outcome(&mut self, q: OutcomeQuestion<'_>) -> Reply<OutcomeDecision> {
+        self.0
+            .outcome(q.record.as_value(), &q.outcome.into())
+            .map(decision)
+    }
+    fn schedule(&mut self, q: ScheduleQuestion<'_>) -> Reply<ScheduleDecision> {
+        self.0
+            .schedule(q.record.as_value(), &q.due_value())
+            .map(decision)
+    }
+    fn tick(&mut self, view: &dyn View) -> Spoke {
+        self.0.tick(view)
+    }
+    fn start_route(&mut self, request: &Value) -> Spoke {
+        self.0.start_route(request)
+    }
+    fn partition(&mut self, records: &Value) -> Spoke {
+        self.0.partition(records)
+    }
+    fn supervise(&mut self, facts: &Value) -> Spoke {
+        self.0.supervise(facts)
+    }
+    fn delivery(&mut self, record: &Value) -> Spoke {
+        self.0.delivery(record)
+    }
+    fn unloaded(&mut self, record: &Value) -> Spoke {
+        self.0.unloaded(record)
+    }
+    fn admission(&mut self, failure: &Value) -> Spoke {
+        self.0.admission(failure)
+    }
+    fn sessions(&mut self) -> Spoke {
+        self.0.sessions()
+    }
+    fn eligibility(&mut self) -> Spoke {
+        self.0.eligibility()
+    }
+    fn notice(&mut self, facts: &Value) -> Spoke {
+        self.0.notice(facts)
+    }
+    fn power(&mut self, facts: &Value) -> Spoke {
+        self.0.power(facts)
+    }
+    fn resident(&mut self, view: &dyn View) -> Spoke {
+        self.0.resident(view)
+    }
+    fn verify(&mut self, record: &Value) -> Spoke {
+        self.0.verify(record)
+    }
+
+    fn bind(&mut self, binding: Binding) -> Told {
+        self.0.bind(binding)
+    }
+    fn rule_for(&mut self, facts: &Value, answer: &Value) -> Option<Result<Value, Raised>> {
+        self.0.rule_for(facts, answer)
+    }
+    fn taken(&mut self, q: GateQuestion<'_>, said: GateDecision) -> Option<Result<Taken, Raised>> {
+        let word = Alternative::from(said).as_str().into();
+        let args = [&q.name.into(), q.record.as_value(), &q.gate_values()];
+        let kept = self.0.taken(Point::Gates, &word, &args)?;
+        Some(kept.map(|kept| {
+            let Value::Object(kept) = &kept else {
+                return Taken::default();
+            };
+            Taken {
+                code: text(kept.get("code")),
+                sample: kept.get("sample").and_then(|sample| match sample {
+                    Value::Object(sample) => Some(sample.clone()),
+                    _ => None,
+                }),
+            }
+        }))
+    }
+    fn carries(&mut self, word: &Value) -> Option<Result<Value, Raised>> {
+        self.0.carries(word)
+    }
+    fn not_taken(&mut self, record: RecordRef<'_>) -> Told {
+        self.0.not_taken(record.as_value())
+    }
+    fn holds(&mut self, record: RecordRef<'_>) -> Option<Result<bool, Raised>> {
+        let held = self.0.holds(record.as_value())?;
+        Some(held.map(|held| matches!(held, Value::Bool(true))))
+    }
+    fn watched_due(&mut self, view: &dyn View) -> Option<Spoke> {
+        self.0.watched_due(view)
+    }
+    fn words_sent(&mut self, record: &Value) -> Told {
+        self.0.words_sent(record)
+    }
+    fn moved(&mut self, record: &Value, state: &str) -> Told {
+        self.0.moved(record, state)
+    }
+    fn taking_back(&mut self, record: &Value) -> Option<bool> {
+        self.0.taking_back(record)
+    }
+    fn acted_when_told(&mut self, told: Box<dyn FnOnce() + Send>) -> Told {
+        self.0.acted_when_told(told)
+    }
+    fn tend(&mut self, view: &dyn View) -> Option<Spoke> {
+        self.0.tend(view)
+    }
+    fn images_of(&mut self, record: &Value) -> Option<Spoke> {
+        self.0.images_of(record)
+    }
+
+    fn any_code(&mut self) -> Option<&mut dyn AnyCode> {
+        Some(&mut self.0)
+    }
+    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        self.0.as_any()
+    }
+}
+
+/// Any code asked as a script asks it.
+pub struct Asked<'a>(pub &'a mut dyn Code);
+
+pub(crate) fn said<D: Into<Alternative>>(reply: Reply<D>) -> Spoke {
+    Ok(match reply? {
+        Answer::Is(word) => Said::Word(word.into()),
+        Answer::Defer => Said::Defer,
+    })
+}
+
+/// `ask` with `value` as a record, an empty one where it is none.
+pub(crate) fn on_record<R>(value: &Value, ask: impl FnOnce(RecordRef<'_>) -> R) -> R {
+    let none = Value::Object(Map::new());
+    let record = RecordRef::from_value(value).or_else(|| RecordRef::from_value(&none));
+    ask(record.expect("an object is a record"))
+}
+
+fn on_gate<R>(args: &[&Value], ask: impl FnOnce(GateQuestion<'_>) -> R) -> R {
+    let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
+    let gates: Vector = GateQuestion::read_gates(arg(2)).unwrap_or_default();
+    let name = text(Some(arg(0))).unwrap_or_else(|| Str::from(""));
+    on_record(arg(1), |record| {
+        ask(GateQuestion::new(
+            name.as_str().unwrap_or_default(),
+            record,
+            &gates,
+        ))
+    })
+}
+
+impl Asked<'_> {
+    pub fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
+        match self.0.any_code() {
+            Some(code) => code.gate(name, record, facts),
+            None => said(on_gate(&[name, record, facts], |q| self.0.gate(q))),
+        }
+    }
+    pub fn text(&mut self, record: &Value, text: &Value) -> Spoke {
+        self.0.text(record, text)
+    }
+    pub fn sender(&mut self, record: &Value) -> Spoke {
+        self.0.sender(record)
+    }
+    pub fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
+        if let Some(code) = self.0.any_code() {
+            return code.outcome(record, outcome);
+        }
+        let word = text(Some(outcome)).unwrap_or_else(|| Str::from(""));
+        let word = word.as_str().unwrap_or_default();
+        said(on_record(record, |record| {
+            self.0.outcome(OutcomeQuestion::new(record, word))
+        }))
+    }
+    pub fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
+        match self.0.any_code() {
+            Some(code) => code.schedule(record, due),
+            None => said(on_record(record, |record| {
+                self.0.schedule(ScheduleQuestion::from_due(record, due))
+            })),
+        }
+    }
+    pub fn start_route(&mut self, request: &Value) -> Spoke {
+        self.0.start_route(request)
+    }
+    pub fn partition(&mut self, records: &Value) -> Spoke {
+        self.0.partition(records)
+    }
+    pub fn supervise(&mut self, facts: &Value) -> Spoke {
+        self.0.supervise(facts)
+    }
+    pub fn delivery(&mut self, record: &Value) -> Spoke {
+        self.0.delivery(record)
+    }
+    pub fn unloaded(&mut self, record: &Value) -> Spoke {
+        self.0.unloaded(record)
+    }
+    pub fn admission(&mut self, failure: &Value) -> Spoke {
+        self.0.admission(failure)
+    }
+    pub fn notice(&mut self, facts: &Value) -> Spoke {
+        self.0.notice(facts)
+    }
+    pub fn power(&mut self, facts: &Value) -> Spoke {
+        self.0.power(facts)
+    }
+    pub fn verify(&mut self, record: &Value) -> Spoke {
+        self.0.verify(record)
+    }
+
+    pub fn taken(
+        &mut self,
+        point: Point,
+        answer: &Value,
+        arguments: &[&Value],
+    ) -> Option<Result<Value, Raised>> {
+        if let Some(code) = self.0.any_code() {
+            return code.taken(point, answer, arguments);
+        }
+        let word = text(Some(answer))?;
+        let word = GateDecision::try_from(Alternative::parse(word.as_str()?)?).ok()?;
+        let taken = on_gate(arguments, |q| self.0.taken(q, word))?;
+        Some(taken.map(|taken| {
+            let mut kept = Map::new();
+            if let Some(code) = taken.code {
+                kept.insert("code".into(), Value::Str(code));
+            }
+            if let Some(sample) = taken.sample {
+                kept.insert("sample".into(), Value::Object(sample));
+            }
+            Value::Object(kept)
+        }))
+    }
+    pub fn not_taken(&mut self, record: &Value) -> Told {
+        match self.0.any_code() {
+            Some(code) => code.not_taken(record),
+            None => on_record(record, |record| self.0.not_taken(record)),
+        }
+    }
+    pub fn holds(&mut self, record: &Value) -> Option<Result<Value, Raised>> {
+        if let Some(code) = self.0.any_code() {
+            return code.holds(record);
+        }
+        let held = on_record(record, |record| self.0.holds(record))?;
+        Some(held.map(Value::Bool))
+    }
+
+    /// The hook of `point`, called with the point's arguments.
+    pub fn hook(&mut self, point: Point, args: &[&Value]) -> Spoke {
+        let arg = |index: usize| args.get(index).copied().unwrap_or(&NULL);
+        match point {
+            Point::Gates => self.gate(arg(0), arg(1), arg(2)),
+            Point::Text => self.text(arg(0), arg(1)),
+            Point::Sender => self.sender(arg(0)),
+            Point::Outcome => self.outcome(arg(0), arg(1)),
+            Point::Schedule => self.schedule(arg(0), arg(1)),
+            Point::Delivery => self.delivery(arg(0)),
+            Point::Unloaded => self.unloaded(arg(0)),
+            Point::Admission => self.admission(arg(0)),
+            Point::StartRoute => self.start_route(arg(0)),
+            Point::Supervision => self.supervise(arg(0)),
+            Point::Notice => self.notice(arg(0)),
+            Point::Power => self.power(arg(0)),
+            Point::Verify => self.verify(arg(0)),
+            _ => Err(Raised::missing()),
+        }
+    }
+}
+
+/// A test's `_send_again` in car-adv's own one's place: the record and the states, its answer (None: none answers).
+pub type SendAgain = Rc<dyn Fn(&Value, &crate::arming::States) -> HookResult<Option<Said>>>;
+
+thread_local! {
+    /// The reference runtime's private `_send_again` as a test replaced it (`patch.object(runtime, "_send_again",
+    /// side_effect=...)`), asked at P7 in the runtime's own one's place while [`send_again_replaced`] holds it.
+    static SEND_AGAIN: RefCell<Option<SendAgain>> = const { RefCell::new(None) };
+}
+
+/// `body` with `replaced` asked in the runtime's `send_again`'s place at P7.
+pub fn send_again_replaced<R>(replaced: SendAgain, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<SendAgain>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            SEND_AGAIN.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let _restore = Restore(SEND_AGAIN.with(|held| held.borrow_mut().replace(replaced)));
+    body()
+}
+
+/// The replacement held now, if one is.
+pub(crate) fn sends_again() -> Option<SendAgain> {
+    SEND_AGAIN.with(|held| held.borrow().clone())
+}
