@@ -4246,8 +4246,8 @@
     "tests/wiregolden.py": {
       "class": "H",
       "decision": "published-python",
-      "commits": ["5f5ba01b2"],
-      "sha256": "4442a185b6be5e84a9369384eb55d4699bb9345dc4579829642438f59879f271",
+      "commits": ["5f5ba01b2", "3841f9e07"],
+      "sha256": "8cd326a6b506460f3afd131b655beb5877e77be04fc115c05bc6d42ab3ac3180",
       "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. Names the relocated picture helper. Golden generation and notice registration are unchanged. Use the current manifest, entry script, bootstrap and catalog, and the four exact wording changes from 838bbae96. No request, field, case or golden file changes."
     }
   },
