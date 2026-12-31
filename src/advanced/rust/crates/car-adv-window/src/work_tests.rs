@@ -665,6 +665,7 @@ pub(crate) fn key(code: u16) -> car_platform::ui::window::Key {
 }
 
 mod behavior;
+mod clearing;
 mod controls;
 mod late;
 mod opening;

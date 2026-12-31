@@ -10,6 +10,16 @@ pub struct Demo {
     pub(super) until: f64,
     pub(super) gone: f64,
 }
+impl Data {
+    /// Whether History shows its rows, the edition's among them: it was read, or it stands for the demonstration's.
+    pub fn shows_history(&self) -> bool {
+        use car_surface::wire::Part;
+        self.snapshot.as_ref().is_some_and(|s| {
+            matches!(s.history, Part::Got(_))
+                || self.demo.as_ref().is_some_and(|d| d.row(false).is_some())
+        })
+    }
+}
 impl Demo {
     pub(crate) fn new(result: &Map, d: &Data, locale: &str) -> Option<Self> {
         use crate::display::{number, object, yes};

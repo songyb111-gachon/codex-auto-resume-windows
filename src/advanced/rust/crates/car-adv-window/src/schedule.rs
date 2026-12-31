@@ -194,7 +194,7 @@ impl Bar {
     }
     fn ask_clear(&mut self, s: &State, d: &Data, out: &mut Vec<Effect>) {
         let ids: Vec<Value> = s.completed().map(Value::from).collect();
-        if ids.is_empty() || s.c.list.is_empty() {
+        if ids.is_empty() || s.c.list.is_empty() || !d.shows_history() {
             return;
         }
         let n = match d.snapshot.as_ref().map(|s| &s.history) {
@@ -527,7 +527,9 @@ impl Page for Bar {
             crate::slot::spread(v, slot, &kind);
             self.kind = Some(kind)
         }
+        // Nothing is deleted that the page cannot show.
         if !self.pending
+            && v.data.shows_history()
             && s.completed().next().is_some()
             && let Some(id) = v.nodes.id("history.clear")
         {
