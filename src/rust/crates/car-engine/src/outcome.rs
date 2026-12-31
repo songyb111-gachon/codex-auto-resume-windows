@@ -136,11 +136,19 @@ impl Engine {
         if progress.is_none() || unobserved {
             return Ok(false);
         }
-        if state == Some(RecordState::SubmissionUnknown)
-            && !record.cancel_requested().coerced()
-            && !record.user_joined().coerced()
-        {
-            // No observe pass will settle this receipt. Keep the handover evidence
+        // No observe pass will settle these: the receipt stayed unproven, or the look at the turn was given up.
+        let unsettled = matches!(
+            state,
+            Some(
+                RecordState::Submitting
+                    | RecordState::Queued
+                    | RecordState::SubmissionUnknown
+                    | RecordState::WithdrawnUnconfirmed
+                    | RecordState::OutcomeUnverified
+            )
+        );
+        if unsettled && !record.cancel_requested().coerced() && !record.user_joined().coerced() {
+            // Nothing goes on after a turn until a look has shown whether a person took it over. Keep that evidence
             // before registration, without claiming the send was confirmed.
             let seen = self
                 .source

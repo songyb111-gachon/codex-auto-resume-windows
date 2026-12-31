@@ -427,3 +427,54 @@ fn wake_checks_damaged_times_like_missing_times_and_holds_the_other_record() {
         }
     }
 }
+
+#[test]
+fn a_takeover_that_cannot_be_read_holds_the_next_failure_and_is_said_once() {
+    let odd = crate::Odd {
+        column: "",
+        value: None,
+    };
+    for (state, error) in [
+        ("outcome_unverified", "outcome_deadline"),
+        ("outcome_unverified", "stale_turn_row"),
+        ("queued", "ambiguous_receipt"),
+    ] {
+        for (count, registered, said) in [(None, 0, 1), (Some(2), 1, 0), (Some(0), 1, 0)] {
+            let child = vec![
+                ("interruption_id", "child".into()),
+                ("turn_id", "child".into()),
+            ];
+            let script = crate::detection::listing(&odd, "server_5xx", child);
+            let parent = changed(
+                whole(state, "server_5xx"),
+                vec![
+                    ("submitted_at", Float(NOW - 90_000.0)),
+                    ("last_error", error.into()),
+                ],
+            );
+            script.set("chain_parent", Ok(Value::Object(parent)));
+            let mut seen = row(vec![("found", true.into())]);
+            if let Some(count) = count {
+                seen.insert("foreign_user_messages".into(), count.into());
+            }
+            script.set("turn_observation", Ok(Value::Object(seen)));
+            let mut engine = script.engine();
+            engine.collect().unwrap();
+            if registered == 0 {
+                engine.collect().unwrap();
+            }
+            let log = script.said.lock().unwrap().join("\n");
+            assert_eq!(log.matches("REGISTER(").count(), registered, "{log}");
+            assert_eq!(
+                log.matches("outcome_check_unavailable").count(),
+                said,
+                "{log}"
+            );
+            assert_eq!(
+                log.contains("user_joined"),
+                count == Some(2),
+                "{state} {error} {log}"
+            );
+        }
+    }
+}
