@@ -773,6 +773,11 @@ def lane_environment(base: dict, profile: Path) -> dict:
     return out
 
 
+# Seconds one file may take on one lane. The slowest takes about 400; a test that hangs is named here, instead of the whole
+# job being cut off without a word of which it was.
+LANE_LIMIT = 1500
+
+
 def _lane(files, proxied: bool, scratch: Path, debug: bool):
     report = scratch / ("rust.json" if proxied else "python.json")
     counts = scratch / "counts.txt"
@@ -793,11 +798,15 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (INSTALLED)
     which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"), paths) if any(each in INSTALLED for each in files) else None
-    done = subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "src/advanced/tests",
-                                                   "--report", str(report), *files, paths=folders, guard=False,
-                                                   which=which),
-                          cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
-    SAID["rust" if proxied else "reference"] = (done.stdout + done.stderr).decode("utf-8", "replace")
+    argv = refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "src/advanced/tests", "-v",
+                                    "--report", str(report), *files, paths=folders, guard=False, which=which)
+    try:
+        done = subprocess.run(argv, cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True,
+                              timeout=LANE_LIMIT)
+        said = done.stdout + done.stderr
+    except subprocess.TimeoutExpired as late:
+        said = (late.stdout or b"") + (late.stderr or b"") + b"\nended after %d s: the last test named above hung\n" % LANE_LIMIT
+    SAID["rust" if proxied else "reference"] = said.decode("utf-8", "replace")
     outcomes = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
     calls = {}
     if proxied and counts.is_file():
