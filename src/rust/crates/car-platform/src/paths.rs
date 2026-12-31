@@ -4,7 +4,7 @@
 //! Every named object, lock file and registration the product derives from a home or a user is named from
 //! `normcase(str(Path.home().resolve()))` and a SHA-256 of it. Rust spells the same text here so a name made by
 //! this crate and a name made by the Python reference are the same name - a watcher of either one must find the
-//! other's mutex (PLAN 6.2). The reference is the bundled Python's (3.14.10) `ntpath` (`normcase` is LCMapStringEx on
+//! other's mutex. The reference is the bundled Python's (3.14.10) `ntpath` (`normcase` is LCMapStringEx on
 //! the invariant locale, `realpath` is car-machine's `winpath::realpath_os` asked natively).
 
 use std::ffi::OsStr;
@@ -171,7 +171,7 @@ fn is_absolute(text: &str) -> bool {
 }
 
 /// A name as the long-path-aware python.exe hands it to Windows: past 260 characters it is taken only where long paths
-/// are on. The two calls below name what every derived name is made from, so they answer as Python's do (PLAN 6.2).
+/// are on. The two calls below name what every derived name is made from, so they answer as Python's do.
 fn wide_as_python(path: &str) -> Vec<u16> {
     let long =
         !path.starts_with("\\\\") && path.encode_utf16().count() >= 260 && long_paths_enabled();
@@ -325,7 +325,7 @@ pub fn home_text() -> Option<String> {
 pub const NO_HOME_TEXT: &str = "Could not determine home directory.";
 
 /// The exception `Path.home()` raises where no home can be told, raised as the port raises an exception where a result
-/// cannot carry it (D15: a panic carrying [`car_machine::caught::Raised`], read at each boundary as the class). No
+/// cannot carry it (a panic carrying [`car_machine::caught::Raised`], read at each boundary as the class). No
 /// panic location: `resume_unwind` calls no hook and names no source file in the binary.
 pub fn raise_no_home() -> ! {
     std::panic::resume_unwind(Box::new(car_machine::caught::Raised {

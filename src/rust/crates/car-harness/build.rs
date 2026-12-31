@@ -1,4 +1,4 @@
-//! S6.4e: the Dashboard opener's own Rust, compiled a second time into the harness over a scratch world.
+//! The Dashboard opener's own Rust, compiled a second time into the harness over a scratch world.
 //!
 //! `car-watcher/src/dashboard.rs` (`open_dashboard`, `open_chat`, `row_argument`) and `car-platform/src/handover.rs`
 //! (`hand_over`, `windows_of`, `ask`, `request_text`, `spelled`) call Windows and start a process directly: they have no
@@ -81,7 +81,7 @@ fn main() {
         1,
         "handover.rs",
     );
-    // Seat coreport2's launch guard (car-platform realworld): car-platform's own, as in the product.
+    // The launch guard (car-platform realworld): car-platform's own, as in the product.
     let text = replaced(
         &text,
         "crate::realworld::hand_over_refused(",

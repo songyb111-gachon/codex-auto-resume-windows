@@ -1,5 +1,5 @@
 //! The window that is open already and the program started beside it (issue #55; HostApp.cs `HandOver`, WindowReopen.cs
-//! `TakeOpenRequest`; WINDOW-DESIGN.md 3.9; seat W0a).
+//! `TakeOpenRequest`).
 //!
 //! Asking is [`crate::handover`]'s, which the watcher uses too: a `WM_COPYDATA` marked "CARP" that carries a page, and on
 //! a second line a row's dialog, answered "OPEN" by the window that takes it. Here is the other end. Not a byte differs
@@ -172,7 +172,7 @@ pub fn shown_from(folder: &str, name: &str) -> Option<isize> {
 }
 
 unsafe extern "system" fn each(window: HWND, l: LPARAM) -> BOOL {
-    // SAFETY: `shown_from`'s own structure. No panic leaves a callback of Windows' (D15).
+    // SAFETY: `shown_from`'s own structure. No panic leaves a callback of Windows'.
     let going = std::panic::catch_unwind(|| judge(window, unsafe { &mut *(l.0 as *mut Search) }));
     BOOL::from(going.unwrap_or(true))
 }

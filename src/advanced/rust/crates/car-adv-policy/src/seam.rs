@@ -1,17 +1,17 @@
-//! The seams `arming` reaches the rest of the advanced edition through (S7.1b).
+//! The seams `arming` reaches the rest of the advanced edition through.
 //!
-//! `arming.py` reads the advanced state (`state/`, S7.1a's), the compatibility data and the automatic check's record, and
-//! reaches by lazy import into the engine and the control modules (S7.2's and S7.3's: the Stop hook's declaration, core's
-//! power action, the saved account, the usage meter's order rules, the wrap-up's wording check). None of those is this seat's;
-//! each is named here as a method, so the integration seat replaces the stand-in a diff uses with the real one and nothing in
-//! `arming` changes.
+//! `arming.py` reads the advanced state (`state/`), the compatibility data and the automatic check's record, and
+//! reaches by lazy import into the engine and the control modules (the Stop hook's declaration, core's
+//! power action, the saved account, the usage meter's order rules, the wrap-up's wording check). None of those is this
+//! crate's; each is named here as a method, so the product hands in the real one where a diff uses a stand-in and
+//! nothing in `arming` changes.
 //!
 //! * [`StatePort`] - every call `Arming` makes of `AdvancedState`, with the faults it can raise ([`StateFault`]: `StateError`,
 //!   `StaleGeneration` and `Refused`, the last two being subclasses of the first in the tag, as they are matched here).
 //! * [`Edges`] - the rest: what `arming.py` imports inside a function.
 //!
 //! The diffs run `Arming` over an in-memory `StatePort` and `Edges` of the probe's own, and the tag's `Arming` over a Python
-//! stand-in with the same semantics; what they hold equal is every decision `Arming` makes, not the state's storage (S7.1a's).
+//! stand-in with the same semantics; what they hold equal is every decision `Arming` makes, not the state's storage.
 
 use std::collections::BTreeMap;
 
@@ -335,7 +335,7 @@ pub trait Edges {
     fn default_live_view(&self) -> Result<Value, Unavailable>;
     /// The advanced compatibility data laid over this build's table for `engine` (`compatdata.table_for`).
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable>;
-    /// O1's words (v0.6.27 betas, seat auditleft): the measurements whose FAIL for `engine` only an expired document
+    /// v0.6.27 betas: the measurements whose FAIL for `engine` only an expired document
     /// keeps (`compatdata::table_and_lapsed`); none where nothing says so.
     fn lapsed_fails(&self, _engine: Option<&str>) -> Vec<Measurement> {
         Vec::new()
@@ -352,7 +352,7 @@ pub trait Edges {
     /// Core's power action armed for tasks follows `power_after_tasks`' state (`powertasks.follow`).
     fn power_tasks_follow(&self, armed: bool);
     /// `account.forget`: the salt out of Credential Manager and the account seen out of the state - an implementation
-    /// calls `engine::account::forget_real` on its state (Integration 10); a fault that returns is one the reference
+    /// calls `engine::account::forget_real` on its state; a fault that returns is one the reference
     /// lets out of the sweep, a caught one is false.
     fn account_forget(&self);
     /// `usage.touched(key)`: the windows whose order an option bears on.
@@ -371,7 +371,7 @@ pub trait Edges {
     fn wording_limit(&self) -> i64;
     /// `wrapwords.PLACEHOLDERS`.
     fn wording_placeholders(&self) -> Vec<String>;
-    /// Whether this world can try the Goal channel on an engine M2b was not made on (v0.6.27 beta, #70; seat GF3): the
+    /// Whether this world can try the Goal channel on an engine M2b was not made on (v0.6.27 beta, #70): the
     /// product's can, so goal_continuation's statement and listing warn of M2b as a part and say what the tries came to.
     /// A world with no try (v0.6.26's, the reference diffs' stand-ins) answers false and shows exactly v0.6.26's.
     fn goal_try(&self) -> bool {
@@ -384,26 +384,26 @@ pub trait Edges {
         Vec::new()
     }
     /// Whether `goaltries.json` is there but REFUSED (unreadable or damaged; `goaltry::load`): the watcher then makes no
-    /// try while it stands and never overwrites it (REVIEW-gf GFR-3n), and Diagnostics says so (seat beta1). A world
+    /// try while it stands and never overwrites it, and Diagnostics says so. A world
     /// with no file of its own answers false.
     fn goal_tries_refused(&self) -> bool {
         false
     }
-    /// v0.6.27 beta (seat nu2): what this PC has seen of the narrowed routes on each Codex engine
+    /// v0.6.27 beta: what this PC has seen of the narrowed routes on each Codex engine
     /// (`engine::localproof`), read and never written: `None` in a world that keeps no local evidence (v0.6.26's: every
     /// world but the product's, so nothing is read and no statement changes), `Some(None)` where the file is there but
     /// cannot be read or is damaged, `Some(Some(proofs))` otherwise (a missing file is the empty one).
     fn local_proofs(&self) -> Option<Option<crate::proof::Proofs>> {
         None
     }
-    /// v0.6.27 beta.2 (seat nu-b, NU7): the old advanced compatibility document this installation keeps
+    /// v0.6.27 beta.2: the old advanced compatibility document this installation keeps
     /// (`compatdata::old_label`: expired, its FAILs kept for the engine in force, its PASSes lapsed), as Diagnostics'
     /// `compat_data` shows it. `None` in every world but the product's (v0.6.26's export, which says nothing of it) and
     /// where none is kept. Reads only.
     fn compat_data_old(&self) -> Option<Value> {
         None
     }
-    /// v0.6.27 beta.2 (seat nu-b, NU9): what the automatic check has come to on the Codex `engine` in force, for a
+    /// v0.6.27 beta.2: what the automatic check has come to on the Codex `engine` in force, for a
     /// capability on and not kept on that the person acknowledged for another version (`arming::reacknowledgement` over
     /// `autocheck.json`). `Off` - v0.6.26's turn-off - in every world but the product's.
     fn engine_checked(&self, engine: Option<&str>) -> crate::arming::Reacknowledge {

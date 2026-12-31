@@ -25,7 +25,7 @@ fn py<T>(found: Py<T>) -> Res<T> {
 pub struct Driven(pub Engine);
 
 impl Driven {
-    /// Whether this engine holds a usage-limit record corroborated from `entry`'s unknown tag (NU6).
+    /// Whether this engine holds a usage-limit record corroborated from `entry`'s unknown tag.
     fn corroborated(&self, entry: &Map) -> bool {
         let Ok(Some(keyed)) = self.0.keyed(Some(entry.clone())) else {
             return false;
@@ -112,8 +112,8 @@ impl TickEngine for Driven {
         self.0.retiring = retiring;
     }
     fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
-        // NU5 (v0.6.27 beta.2): the failed turns since `since` the history did not bring and why, the engine's own look
-        // (`say_passed_over`'s), for the labels of Codex's this version does not know. b2fix: it comes back every minute
+        // v0.6.27 beta.2: the failed turns since `since` the history did not bring and why, the engine's own look
+        // (`say_passed_over`'s), for the labels of Codex's this version does not know. It comes back every minute
         // over the same day, so each failed turn's owner is looked up once in the watcher's run, not at every look.
         let mut read = py(self.0.source.passed_over_remembered(
             since,
@@ -144,7 +144,7 @@ impl TickEngine for Driven {
     }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
         let read = py(self.0.source.latest_failures(since, &[], true, true))?;
-        // v0.6.27 beta (seat nu-a, NU6): a failure with an unknown tag the usage corroborated is recovered as a usage
+        // v0.6.27 beta: a failure with an unknown tag the usage corroborated is recovered as a usage
         // limit, so the self-check's "Codex reported an error this version does not know ... It is not recovered"
         // leaves it out; every other failure is counted as v0.6.26 counted it.
         Ok(read

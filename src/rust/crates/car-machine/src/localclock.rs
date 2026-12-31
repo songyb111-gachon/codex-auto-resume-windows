@@ -1,7 +1,7 @@
 //! The local clock, as quiet hours, a postponement and a reset time read it: `time.localtime` and `time.mktime`.
 //!
 //! The Python reads Windows' own conversion through the C runtime; that is a Windows call, and every Windows call
-//! is car-platform's (D3). So the policy takes the clock as a parameter, as `quiet.py` already does
+//! is car-platform's. So the policy takes the clock as a parameter, as `quiet.py` already does
 //! (`localtime=`, `mktime=`): the trait is here, where car-policy, car-engine and car-control can all name it, and
 //! car-platform's `localclock::Crt` (or a test's zone) answers it.
 

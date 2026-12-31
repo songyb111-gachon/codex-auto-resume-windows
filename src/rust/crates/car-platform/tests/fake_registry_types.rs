@@ -1,4 +1,4 @@
-//! The stand-in records each kind of value under the type the real writer gives it (review 4, note 3): a QWORD as
+//! The stand-in records each kind of value under the type the real writer gives it: a QWORD as
 //! REG_QWORD (11) and bytes as REG_BINARY (3), as `WinRegistry::set_value` writes them, not as REG_SZ.
 
 use car_platform::registry::{Call, FakeRegistry, KEY_SET_VALUE, Registry, Root, Value};

@@ -138,7 +138,7 @@ impl App {
                 snapshot.insert("all_wait".into(), Value::from(line.joined()));
             }
             let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
+            // Not behind a click's store writes - that click sends the snapshot this tick skips.
             crate::surface::tick_view(
                 &self.popup,
                 crate::surface::ControlPopup { control, source },

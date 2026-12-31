@@ -1,4 +1,4 @@
-//! What the watcher says to its host (P6-DESIGN 1.5, the event table car-host's `abi.rs` holds): one queue the host
+//! What the watcher says to its host (the event table car-host's `abi.rs` holds): one queue the host
 //! pulls with `next_event`. Startup is asynchronous. Only shutdown waits for a host reply.
 //!
 //! Each event is `{"kind": ..., <its fields in the table's order>}`; `ended` is always the last.
@@ -28,7 +28,7 @@ struct Queue {
     closed: bool,
     ended: bool,
     /// The host asked this watcher to stop (`car_stop`), whenever it asked: kept, so a stop that comes before the
-    /// watcher's stop event exists is not lost (REVRACE F1).
+    /// watcher's stop event exists is not lost.
     stop_asked: bool,
 }
 
@@ -107,7 +107,7 @@ impl Events {
     }
 
     /// Queue the surfaces before any snapshot, without waiting for the host. The catalog's
-    /// locale and letters go with it, so the first frame is drawn in that language (DECISIONS.md's addendum).
+    /// locale and letters go with it, so the first frame is drawn in that language.
     pub fn start_surfaces(
         &self,
         icon: &str,
@@ -267,7 +267,7 @@ impl Events {
 
     /// The stack's `WM_NOTICE`: every notice taken from the inbox, each a `notice` event under a new id. False once
     /// the watcher ended (the notice is then the toast's). The check, the take and the events are one step under the
-    /// queue's lock (REVRACE F5): an `end` between them dropped a notice its poster was told the host had.
+    /// queue's lock: an `end` between them dropped a notice its poster was told the host had.
     fn hand_over(&self) -> bool {
         let mut queue = self.lock();
         if queue.ended || queue.closing || queue.hidden {
@@ -287,9 +287,9 @@ impl Events {
         true
     }
 
-    /// `show_demo`'s `inbox.post(notice)` as the event table carries it (S6.2b4): the made-up card as one `demo`
+    /// `show_demo`'s `inbox.post(notice)` as the event table carries it: the made-up card as one `demo`
     /// event under an id of its own, while the host's card stack is attached; False otherwise (nothing is shown). One
-    /// step under the queue's lock, as `hand_over` (REVRACE F5).
+    /// step under the queue's lock, as `hand_over`.
     pub fn post_demo(&self, notice: &Notice) -> bool {
         let mut queue = self.lock();
         if queue.ended
@@ -506,7 +506,7 @@ mod tests {
         }
     }
 
-    /// REVRACE F5: a notice posted while the watcher ends is either the host's (a `notice` event before `ended`) or the
+    /// A notice posted while the watcher ends is either the host's (a `notice` event before `ended`) or the
     /// poster's to toast (`post` false) - never told taken and then dropped. A post and an end raced many times over.
     #[test]
     fn a_notice_handed_over_as_the_watcher_ends_is_never_lost() {

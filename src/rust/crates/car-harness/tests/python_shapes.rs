@@ -1,4 +1,4 @@
-//! Review inventory of shipped Rust source. The existing `ratchet.rs` integration
+//! Inventory of shipped Rust source. The existing `ratchet.rs` integration
 //! test still holds the emulation and unsafe ceilings, including the library total.
 //! The machine crate's `reader_direct.rs` holds the general JSON reader answers.
 //!
@@ -9,7 +9,7 @@
 //! crate membership refuses the entire rewrite.
 //!
 //! Count physical source lines once per column, including generated source.
-//! These spellings are review leads. A plain get can belong to a Rust collection,
+//! These spellings are only leads. A plain get can belong to a Rust collection,
 //! and a named call can belong to a wire protocol. Comments, development targets,
 //! and test-only items are outside the count. Shipped strings contribute only
 //! exception words and literal keys or names used as code operands.

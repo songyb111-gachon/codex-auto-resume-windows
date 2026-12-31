@@ -1,4 +1,4 @@
-//! Seat memnow: the Dashboard's Diagnostics shows the watcher's memory now beside its peak (`memory_now`).
+//! The Dashboard's Diagnostics shows the watcher's memory now beside its peak (`memory_now`).
 //!
 //! The key is an optional addition to the `watcher` of the `dashboard` reply (never of `status`, which every other
 //! reader asks): there only while the mutex says the watcher runs, only when the heartbeat records the id and the start
@@ -331,7 +331,7 @@ fn only_the_dashboards_read_asks_for_it() {
     assert_eq!(world.host.reads.load(Ordering::SeqCst), 0);
 }
 
-/// The screenshots' capture pins the host question (tests/test_diagnostics_v0617.py; ledger LED4): only `host_app`
+/// The screenshots' capture pins the host question (tests/test_diagnostics_v0617.py): only `host_app`
 /// reads the pin, and under it neither process is looked at.
 #[test]
 fn the_captures_pin_answers_host_app_outside_without_looking_at_a_process() {

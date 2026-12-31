@@ -1,5 +1,5 @@
 //! The command line's own `uninstall` keeps settings, history and logs, as the setup's does, and deletes them only where
-//! `--purge` is given (STANDARDS D10; the maintainer, 2026-12-27). Until v0.6.28 it deleted all of them unless it was told
+//! `--purge` is given (STANDARDS D10, 2026-12-27). Until v0.6.28 it deleted all of them unless it was told
 //! `--keep-state`.
 
 mod twin_machine;

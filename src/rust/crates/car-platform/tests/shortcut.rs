@@ -1,4 +1,4 @@
-//! Seat nolnk (v0.6.28-beta.2): the shortcuts car-platform makes and reads through the shell's COM interfaces are the
+//! v0.6.28-beta.2: the shortcuts car-platform makes and reads through the shell's COM interfaces are the
 //! ones the reference's two PowerShell scripts made and read. The scripts stand in `shortcut_scripts/` as the tag has
 //! them (the ids marked; tests/rustdiff/platform_registry_diffs.py holds them to the tag's); here both sides get the same inputs in a
 //! scratch folder, and every property is read back equal, the answer codes are equal, and the bytes are compared.

@@ -188,7 +188,7 @@ impl Joined {
         backend.named_engine = Self::named(bound);
         backend.compatible().map_err(|error| codex_failed(&error))?;
         let engine_version = backend.engine_version.clone();
-        // NU11: acting_for caps the second route at COMPATIBLE.
+        // acting_for caps the second route at COMPATIBLE.
         let app_server = backend.last_route() == Some(car_codex::transport::Route::AppServer);
         let word = crate::cliengine::word_on(
             &registry_of(bound, Arc::clone(system)).bundled,
@@ -317,7 +317,7 @@ impl Joined {
             draw: Box::new(draw),
             local: bound.host.local_clock(),
             environ: Box::new(|name| std::env::var(name).ok()),
-            // `l10n._windows_preferred()`: the continuation's language where the setting is `system` (D12).
+            // `l10n._windows_preferred()`: the continuation's language where the setting is `system` (standard D12).
             windows_languages: Box::new(car_platform::languages::preferred_ui_languages),
             os: Arc::new(car_control::host::PlatformOs),
         })
@@ -596,7 +596,7 @@ fn recovery_facts(
         engine.reset_grace(),
         |thread, reason| waiting.push((Some(thread.to_owned()), Some(reason.to_owned()))),
     )?;
-    // Review V6: and every record the running edition's plug handed over that waits now (sorted by conversation).
+    // And every record the running edition's plug handed over that waits now (sorted by conversation).
     for (thread, reason) in engine.handed_waits() {
         if let (Some(thread), Value::Str(reason)) = (thread.as_str(), &reason)
             && let Some(reason) = reason.as_str()

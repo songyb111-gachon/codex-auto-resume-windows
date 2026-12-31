@@ -1,4 +1,4 @@
-//! Gate: every sentence of all 22 catalogs has the room it needs, at every text size.
+//! Every sentence of all 22 catalogs has the room it needs, at every text size.
 
 mod common;
 

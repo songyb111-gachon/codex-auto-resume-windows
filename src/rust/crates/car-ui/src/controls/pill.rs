@@ -25,7 +25,7 @@ use crate::tree::{Change, Paint, Widget};
 /// What is free beside the number, and above and under it.
 const PAD: (f32, f32) = (11.0, 4.0);
 /// Its face: the cards' own colour. In a control's, a step lighter, it was the brightest thing in the window and drew the
-/// eye to what is only read (the maintainer, 2026-12-27).
+/// eye to what is only read (2026-12-27).
 const FACE: Token = Token::Card;
 /// The hint: how high it nudges, how often, and its ring.
 const NUDGE: f64 = 3.0;

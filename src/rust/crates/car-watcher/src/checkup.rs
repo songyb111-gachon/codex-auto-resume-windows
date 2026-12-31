@@ -3,7 +3,7 @@
 //!
 //! Here: every verdict and every word of it that does not read Codex - the usage reading (`_usage`), the summary
 //! (`_summary`, its FIRST order), the times in words (`_ago`, `_within`), a reason's words (`_reason`) and the result
-//! said line by line (`lines`), in every language the catalogs hold; and (S6.2b4) what reads Codex and the records -
+//! said line by line (`lines`), in every language the catalogs hold; and what reads Codex and the records -
 //! `_conversations` (the failure scan's `passed_over`, the engine's `not_taken_up` and `detection_since`),
 //! `_presence`, `_skip_lines`, `sources_for` and `run` gathering it, which car-control's `Host::checkup` answers
 //! through [`crate::checkhost::WatcherHost`].
@@ -264,7 +264,7 @@ pub fn percent_g(x: f64) -> String {
     out
 }
 
-// ------------------------------------------------------------------------------------------- run (S6.2b4)
+// ------------------------------------------------------------------------------------------- run
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -288,8 +288,7 @@ fn store_failed(error: car_store::errors::Error) -> Raised {
 }
 
 /// `except HistoryNotYet:` (v0.6.26 final): a fresh home whose history Codex has not made yet - read, and holding
-/// nothing - is passed by, not unreadable. car-codex's `Error::is_history_not_yet()` (the final port's HistoryNotYet,
-/// a SourceError that says so; joined by Integration 11).
+/// nothing - is passed by, not unreadable. car-codex's `Error::is_history_not_yet()` (a SourceError that says so).
 pub fn history_not_yet(error: &car_codex::errors::Error) -> bool {
     error.is_history_not_yet()
 }
@@ -314,7 +313,7 @@ pub fn sources_for(control: &Control) -> Result<Vec<(Option<i64>, LocalSource)>,
                 && let Some(Value::Str(path)) = entry.get("path")
             {
                 let path = crate::fail::lossy(path);
-                // F19 (AUDIT-v0628): a named home whose reader cannot be made (a path Settings should have refused) is
+                // A named home whose reader cannot be made (a path Settings should have refused) is
                 // left out, as Rescan leaves it out - v0.6.26 ended the whole check on it.
                 if let Ok(source) = crate::reading::source(host, &chains, &path) {
                     found.push((Some(number), source));

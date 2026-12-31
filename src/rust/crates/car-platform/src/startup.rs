@@ -9,7 +9,7 @@
 //! Not ported, because they are about the Python interpreter that ran the reference: `python_launcher` and
 //! `remote_debug_on`/`again_without_remote_debug` (PEP 768). The Rust core has no interpreter to find or to protect;
 //! the launcher a value names is a parameter, and the options the reference puts after it (`NO_REMOTE_DEBUG`) are
-//! one too, so a value written for an old install (D9's stand-ins) can still be made the same.
+//! one too, so a value written for an old install (the stand-ins under Python's names) can still be made the same.
 
 use std::path::{Path, PathBuf};
 
@@ -58,7 +58,7 @@ pub fn bundled_pythonw(home: &Path) -> Option<PathBuf> {
     bundled.is_file().then_some(bundled)
 }
 
-/// The Rust installation's watcher, relative to its home: the host (PLAN 6.4), which `setup` starts and the sign-in
+/// The Rust installation's watcher, relative to its home: the host, which `setup` starts and the sign-in
 /// value names.
 pub const HOST_PROGRAM: [&str; 3] = ["app", "bin", "CodexAutoResume.exe"];
 
@@ -345,7 +345,7 @@ fn protocol_marked(registry: &dyn Registry) -> bool {
 }
 
 /// Register the per-user URL protocol. Idempotent; true when something was written. A registration of which only the
-/// command survived is made whole again (PLAT-4).
+/// command survived is made whole again.
 pub fn install_protocol(registry: &dyn Registry, command: &str) -> Result<bool, StartupError> {
     let error = StartupError("Cannot register the URL protocol for the current user");
     if let Some(old) = protocol_value(registry)? {

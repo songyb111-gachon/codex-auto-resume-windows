@@ -1,4 +1,4 @@
-//! `courier/resident.py` (seat S7.3b): the resident courier, `courier --serve` - the roles that stay while local_api or
+//! `courier/resident.py`: the resident courier, `courier --serve` - the roles that stay while local_api or
 //! telegram_remote stands on: the loopback API (`api`) and Telegram's long poll (`telegram`).
 //!
 //! It holds a mutex of its own ([`mutex`]), not the short-lived courier's, so a notice is never held behind a server and
@@ -55,7 +55,7 @@ pub fn running(paths: &Paths) -> bool {
 /// set its own.
 static WAITER: std::sync::OnceLock<fn(std::time::Duration)> = std::sync::OnceLock::new();
 
-/// **Test seam** (seat proxy5b4): how `Roles` waits between its looks at the poll's thread - a harness whose poller
+/// **Test seam**: how `Roles` waits between its looks at the poll's thread - a harness whose poller
 /// asks the caller's thread back (advserve's pipe) answers those asks there. Set once; the product never sets it.
 pub fn set_waiter(waiter: fn(std::time::Duration)) {
     let _ = WAITER.set(waiter);
@@ -204,7 +204,7 @@ impl Roles {
             let stop = Stop::new();
             let (runtime, poller, held) = (self.runtime.clone(), self.poller.clone(), stop.clone());
             self.thread = car_machine::stack::try_spawn_deep("telegram", move || {
-                // D15: a panic ends the poll's thread alone; the next check starts it again.
+                // A panic ends the poll's thread alone; the next check starts it again.
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     poller(runtime, held)
                 }));
@@ -292,7 +292,7 @@ impl Roles {
         self.counted(TELEGRAM, "stopped");
     }
 
-    /// **Test seam** (seat proxy5b4): `roles.thread` as a test reads it - None while no poll runs, else whether its
+    /// **Test seam**: `roles.thread` as a test reads it - None while no poll runs, else whether its
     /// thread is alive (`thread.is_alive()`).
     pub fn thread_alive(&self) -> Option<bool> {
         self.thread.as_ref().map(|thread| !thread.is_finished())
@@ -315,7 +315,7 @@ impl Roles {
 }
 
 /// `serve(runtime, server=, poller=, sleep=, rounds=)`: the resident's life; its exit code. A `sleep` that fails is
-/// the reference's raise out of `serve`: the roles closed (its `finally`), then `Err` (seat proxy5b3).
+/// the reference's raise out of `serve`: the roles closed (its `finally`), then `Err`.
 pub fn serve(
     runtime: SharedRuntime,
     server: ServerFactory,

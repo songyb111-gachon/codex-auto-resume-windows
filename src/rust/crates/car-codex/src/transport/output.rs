@@ -120,7 +120,7 @@ pub(crate) struct Output {
 impl Output {
     pub(crate) fn start(mut stdout: impl Read + Send + 'static) -> Output {
         let (send, ended) = channel();
-        // D15: a panic in the read ends the thread quietly; the output is then read as empty, as a reader that ended
+        // A panic in the read ends the thread quietly; the output is then read as empty, as a reader that ended
         // with nothing.
         let thread = std::thread::spawn(move || {
             let _ = car_machine::caught::catch(|| {

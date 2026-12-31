@@ -1,9 +1,9 @@
 //! Opening the state for one command: one set of steps, and the policy each caller chooses
 //! (src/codex_auto_resume/openstate.py; tests/test_layers.py already plans it as `store/open.py`).
 //!
-//! Cut C3 (PLAN 1.3): the Python module calls `windows.install_in_progress()` and holds `windows.Mutex`;
+//! The Python module calls `windows.install_in_progress()` and holds `windows.Mutex`;
 //! here both come in as a [`Windows`] the caller passes, so car-store reaches no Windows API and the
-//! policy -> codex edge is gone. car-platform (S3.1) gives the real one; a test gives a stand-in.
+//! policy -> codex edge is gone. car-platform gives the real one; a test gives a stand-in.
 
 use car_machine::lax::FaultKind;
 use std::any::Any;
@@ -24,7 +24,7 @@ pub const UPGRADE_PENDING: &str = "Upgrade pending: an older watcher still owns 
 #[derive(Debug)]
 pub struct AdapterError(pub String);
 
-/// What `open_state` asks of Windows (cut C3).
+/// What `open_state` asks of Windows.
 pub trait Windows {
     /// `windows.install_in_progress()`: Some(true) while an installation holds its lock, Some(false) when
     /// none does, None when the lock cannot be looked at.

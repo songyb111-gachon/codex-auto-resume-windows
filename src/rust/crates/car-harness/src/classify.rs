@@ -738,7 +738,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
                 Value::from(reason),
             ]))
         }
-        // ownvalues and the plug's words (S2.2's, which the classifier reads)
+        // ownvalues and the plug's words (which the classifier reads)
         "own.amount" => Ok(measured(ownvalues::amount(&a.spec(0), a.get(1)))),
         "own.canonical" => {
             let choices = a.words(2);

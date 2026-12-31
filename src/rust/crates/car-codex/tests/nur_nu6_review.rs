@@ -1,10 +1,10 @@
-//! Seat nur (a reproducing review of nu-a, nu-b and nu-c before beta.2): what NU6 (seat nu-a) takes as "the usage at
+//! What an unknown failure takes as "the usage at
 //! the failure's time" - the rate-limit snapshot `rollout::failure_scan` finds before a failed turn whose error tag this
 //! version does not know, and the live reading `failures::reading_spent` reads.
 //!
 //! `failure_scan` keeps the newest snapshot of each bucket anywhere in the last MAX_SCAN_BYTES before the failure,
 //! whatever turn wrote it (`rollout.rs` `read_scan`); for v0.6.26's usage limit that only chose a reset - the tag itself
-//! said it was a limit. For NU6 the snapshot IS the evidence. Each test is a scratch file of this process's own.
+//! said it was a limit. For an unknown failure the snapshot IS the evidence. Each test has its scratch file.
 
 use std::path::PathBuf;
 
@@ -61,7 +61,7 @@ fn scanned(name: &str, lines: &[String], failed: &str) -> Map {
 /// FINDING (FIX): a 100 % snapshot written before an EARLIER turn that then completed without any error is no evidence
 /// that the window was spent when the later turn failed - the turn after it ran - yet it corroborates the unknown tag
 /// as a usage limit, and the conversation waits for that window's reset (here five days) before a continuation is sent.
-// Seat nufix: fixed (`read_scan` forgets the snapshots a turn completed without error ran past); runs by default.
+// Fixed (`read_scan` forgets the snapshots a turn completed without error ran past); runs by default.
 #[test]
 fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
     let lines = vec![
@@ -101,7 +101,7 @@ fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
 /// FINDING (NOTE): the spent window may be any bucket's - another model's (`limit_id`) - not the one the failed turn
 /// ran on; v0.6.26's reading itself says the blocking bucket is not attributed
 /// (`one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed`). Shown for both sources.
-// Seat nufix: fixed (only the codex bucket corroborates, in the snapshot and in the reading); runs by default.
+// Fixed (only the codex bucket corroborates, in the snapshot and in the reading); runs by default.
 #[test]
 fn a_spent_window_of_another_bucket_is_not_this_turns_usage() {
     let lines = vec![
@@ -145,7 +145,7 @@ fn a_spent_window_of_another_bucket_is_not_this_turns_usage() {
         !failures::snapshot_spent(&found) && read.is_none(),
         "another bucket's spent window corroborates: snapshot {found:?}, reading {read:?}"
     );
-    // Seat nufix: and another bucket's spent window never hides the codex window's own: at 95 % it still asks the
+    // And another bucket's spent window never hides the codex window's own: at 95 % it still asks the
     // live reading, as it would alone.
     let high = vec![
         snapshot("codex", 95, LATER),

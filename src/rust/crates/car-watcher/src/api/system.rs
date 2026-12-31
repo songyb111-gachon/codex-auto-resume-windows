@@ -43,7 +43,7 @@ impl LauncherWorld for SystemLauncher {
         // `os.environ.pop(name)`: car-platform's start module removes it, so no child of this process sees it.
         car_platform::spawn::take_from_environment(name)
     }
-    /// Ended early by the host's stop (REVRACE F1): the launcher then starts no watcher.
+    /// Ended early by the host's stop: the launcher then starts no watcher.
     fn sleep(&mut self, seconds: f64) {
         self.events.sleep_unless_stopped(seconds);
     }
@@ -194,7 +194,7 @@ impl LauncherWorld for SystemLauncher {
     }
 }
 
-/// `"%s" % exc` of the OSError `subprocess.Popen` raises (the launcher's "could not start ...: %s", REVIEW-std N3):
+/// `"%s" % exc` of the OSError `subprocess.Popen` raises (the launcher's "could not start ...: %s"):
 /// `[WinError N] <Windows' message>`, never the Display of [`car_platform::spawn::SpawnError`].
 fn python_os_error(error: &car_platform::spawn::SpawnError) -> String {
     match error {
@@ -214,7 +214,7 @@ pub(super) fn log_line(paths: &car_config::Paths, line: &str) {
 }
 
 /// The card stack's `_complete(notice, False)` for each notice it never took, each through its `_quietly`
-/// (`ui/card/stack.py:259`, D15): a panic costs that notice alone and is the line the reference wrote for it.
+/// (`ui/card/stack.py:259`): a panic costs that notice alone and is the line the reference wrote for it.
 pub(super) fn complete_untaken<T>(
     waiting: Vec<T>,
     complete: impl Fn(&T) -> bool,

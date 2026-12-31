@@ -1,4 +1,4 @@
-//! Gate: what this crate draws is what the C# window draws.
+//! What this crate draws is what the C# window draws.
 //! `tests/data/looks.txt` holds pictures the C# sources drew in memory (`src/rust/tools/record_looks.py`); here the
 //! same things are drawn and compared pixel by pixel. What is let pass is written down where it is, with the reason.
 

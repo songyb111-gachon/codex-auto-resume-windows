@@ -1,4 +1,4 @@
-//! The advanced courier's HTTPS (seat S7.3b; the maintainer's Q4 (a): WinHTTP through `windows`, the system's TLS).
+//! The advanced courier's HTTPS (WinHTTP through `windows`, the system's TLS).
 //!
 //! One synchronous request: the system's certificate store and host-name check (WinHTTP's defaults, never turned
 //! off), TLS 1.2 or later, no redirect followed (a 3xx is answered as it is), no cookie, no authentication, no keep-alive,
@@ -202,7 +202,7 @@ pub fn send(asked: &Asked<'_>) -> Result<Reply, Error> {
     let Some(target) = target(asked.url) else {
         return Err(Error::Refused);
     };
-    // The Rust lane's network guard (`realworld::NO_REAL_NETWORK`, seat guardfix): no address but a test's own
+    // The Rust lane's network guard (`realworld::NO_REAL_NETWORK`): no address but a test's own
     // loopback server, before anything else is asked; recorded by its scheme and host only.
     if target.host != "127.0.0.1"
         && crate::realworld::network_refused(&format!(

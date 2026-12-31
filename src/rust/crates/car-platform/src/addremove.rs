@@ -112,7 +112,7 @@ pub fn remove_kept(home: &Path) -> bool {
 }
 
 /// `Path.unlink()`: DeleteFileW, which refuses a read-only file - so a read-only kept uninstaller stays, and the
-/// answer is false, as the tag's (seat covinst; std's `remove_file` clears the attribute and deletes it).
+/// answer is false, as the tag's (std's `remove_file` clears the attribute and deletes it).
 fn unlink(path: &Path) -> std::io::Result<()> {
     if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().readonly()) {
         return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
@@ -589,7 +589,7 @@ mod tests {
         );
     }
 
-    /// Seat covinst (diffs_covinst KeptUninstallerDiff, the read-only home): the tag's unlink fails on a read-only
+    /// On a read-only home (diffs_covinst KeptUninstallerDiff): the tag's unlink fails on a read-only
     /// script, so the script and its folder stay and the answer is false; a writable one beside another file goes,
     /// its folder staying.
     #[test]
@@ -616,7 +616,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&scratch);
     }
 
-    /// Seat covinst (diffs_covinst KeptUninstallerDiff, SystemRoot=C:/Windows): pathlib makes the root's slashes
+    /// With SystemRoot=C:/Windows (diffs_covinst KeptUninstallerDiff): pathlib makes the root's slashes
     /// backslashes and tidies its separators; a PathBuf join kept them as given.
     #[test]
     fn powershell_is_under_the_system_folder_as_pathlib_tidies_it() {
@@ -641,7 +641,7 @@ mod tests {
         );
     }
 
-    /// portfixc (AUDIT-v0628 88): a manifest nested past what `json.loads` reads raises RecursionError out of
+    /// A manifest nested past what `json.loads` reads raises RecursionError out of
     /// `display_name` (the reference catches OSError, ValueError, KeyError and TypeError); one below the limit is read.
     #[test]
     fn a_manifest_past_the_reader_s_depth_leaves_display_name() {

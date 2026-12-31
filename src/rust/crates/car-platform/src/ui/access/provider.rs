@@ -97,7 +97,7 @@ impl Provider {
     }
 
     /// Every answer goes through here: an element that is gone, a window that is closed and a thread that is not the
-    /// window's all say the same, and a panic of ours stops here (D15). `answer` calls nothing of Windows' that could
+    /// window's all say the same, and a panic of ours stops here. `answer` calls nothing of Windows' that could
     /// call back: what is kept is lent to it.
     pub(super) fn ask<R>(
         &self,

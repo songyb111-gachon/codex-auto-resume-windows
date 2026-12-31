@@ -71,10 +71,10 @@ pub fn refuses() -> bool {
     refused()
 }
 
-/// The reason [`available_here`] gives while [`NO_POWER_ACTION`] is set (O4).
+/// The reason [`available_here`] gives while [`NO_POWER_ACTION`] is set.
 pub const TURNED_OFF: &str = "no_power_action";
 
-/// O4 (the maintainer's answer of 2026-11-28, an intended difference from v0.6.26, which had no such switch): whether
+/// An intended difference from v0.6.26, which had no such switch: whether
 /// [`NO_POWER_ACTION`] is set in this process's environment, so `act` never acts.
 pub fn turned_off() -> bool {
     std::env::var_os(NO_POWER_ACTION).is_some()
@@ -235,7 +235,7 @@ fn privilege(handle: HANDLE, luid: LUID, enabled: bool) -> bool {
 /// once, before any program has answered - so a refused one looks taken. Refused (false) wherever a test could be
 /// running, and for an action that is not one of the three.
 pub fn act(action: &str) -> bool {
-    // The Rust lane's guard (seat coreport2): refused and recorded where `CAR_NO_REAL_POWER` is set.
+    // The Rust lane's guard: refused and recorded where `CAR_NO_REAL_POWER` is set.
     if crate::realworld::power_refused(action) {
         return false;
     }

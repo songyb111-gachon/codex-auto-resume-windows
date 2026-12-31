@@ -1,5 +1,5 @@
-//! Found by the reproducing review of v0.6.29's step R5: what its batches did that the single reads before them did not. Each
-//! test holds the read before R5 (and v0.6.26's).
+//! What v0.6.29's batched reads did that the single reads before them did not. Each
+//! test holds the read before the batches (and v0.6.26's).
 use car_codex::{LocalSource, system::PolicyOs};
 use car_machine::json::Value;
 use rusqlite::Connection;
@@ -131,7 +131,7 @@ fn a_read_never_refuses_a_writer() {
     let (mut tries, mut refused) = (0, 0);
     let until = Instant::now() + Duration::from_secs(10);
     while Instant::now() < until {
-        // The shared lock first (SQLite's readers contend for it a moment, before and after R5), then the reserved one.
+        // The shared lock first (SQLite's readers contend for it a moment, batched or not), then the reserved one.
         writer.execute_batch("BEGIN").unwrap();
         if writer
             .query_row("SELECT count(*) FROM threads", [], |row| {

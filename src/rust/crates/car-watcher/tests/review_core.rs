@@ -1,4 +1,4 @@
-//! Reproducers for REVIEW-CORE.md. No live listener, power request, or installed state.
+//! Regression cases of the watcher's core. No live listener, power request, or installed state.
 
 use std::sync::{Arc, OnceLock};
 

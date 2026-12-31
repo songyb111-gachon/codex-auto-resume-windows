@@ -106,7 +106,7 @@ fn a_junction_is_a_folder_and_a_folder_is_not_a_link() {
     std::fs::remove_dir_all(&base).unwrap();
 }
 
-/// F1 (AUDIT-v0628): the question a state folder asks - a symbolic link or a junction, any name-surrogate reparse point
+/// The question a state folder asks - a symbolic link or a junction, any name-surrogate reparse point
 /// - where `is_symlink` is false for a junction. A plain folder and a file are neither.
 #[test]
 fn a_junction_is_a_name_surrogate_and_a_plain_folder_is_not() {

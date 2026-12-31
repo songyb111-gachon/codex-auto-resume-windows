@@ -11,7 +11,7 @@
 //! refuses one that breaks them (`Registry`), what it needs (`requires`, `required_by`), who answers at a point (`at`), the order
 //! a person sees them in (`shown`) and which hidden ones a table of measurements lets out (`offered`) are ported from the tag.
 //!
-//! `make` - the factory for a capability's code - is not here: it is the plug's (S7.2). The plug maps an id to its code, and
+//! `make` - the factory for a capability's code - is not here: it is the plug's. The plug maps an id to its code, and
 //! the registry says nothing of it. The one other thing the tag's module reads from the machine, `on_an_installation` (whether
 //! `runtime\python.exe` stands beside the source), is a flag the host hands in.
 
@@ -56,13 +56,13 @@ pub fn capability_points() -> BTreeSet<Point> {
         .collect()
 }
 
-/// The points a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 3, seat GF2): its code is asked there
+/// The points a v0.6.27 beta added to a shipped capability: its code is asked there
 /// ([`CapabilityDef::answers_at`], so [`Registry::at`] and the plug's `wants`), but the definition's `points` - what
 /// the listing, the statement and `CAPABILITY_POINTS` show and the registry diffs compare with v0.6.26 - stay the tag's.
 /// P23 (`verify`) is goal_continuation's alone: the Goal channel's try on an engine M2b was not made on.
 pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)];
 
-/// The measurements a v0.6.27 beta made a part of a shipped capability rest on (GOAL-FALLBACK-DESIGN 2.5, seat GF3): the
+/// The measurements a v0.6.27 beta made a part of a shipped capability rest on: the
 /// Goal channel's try is goal_continuation's part on an engine M2b was not made on, so M2b is warned of as that part's
 /// (`unmeasured` where it is unsettled, `measurement_failed` where it failed) and the listing names it beside M2 - never a
 /// tripwire (`standing` reads the route's own measurements alone). Read only where the world can try
@@ -70,15 +70,15 @@ pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)
 /// definition's `narrowed_by` stays the tag's, so the registry's own tables and every diff of them are v0.6.26's.
 pub const BETA_NARROWED_BY: &[(&str, Measurement)] = &[("goal_continuation", Measurement::M2b)];
 
-/// The statement revisions a v0.6.27 beta raised (seat rcnow; the maintainer's word of 2026-12-04, "다시 확인받기", DECISIONS.md
-/// "The narrowed-capability questions asked again" Q-D): reset_credit's statement now says that on a Codex MR was not
-/// measured on the app tries the automatic spend itself and verifies it, so a person who has it on reads it again and says
-/// yes before it spends on its own (a stored row of revision 1 is `statement_changed`). Only the product's registry
-/// ([`product`]) answers them; [`definitions`] and [`shipped`] stay the tag's, as `registry_gen` (`gen_advpolicy.py
-/// --check`), so every world but the product's - the reference diffs' stand-ins - is v0.6.26's (as [`BETA_NARROWED_BY`]).
+/// The statement revisions a v0.6.27 beta raised, so the person is asked again (2026-12-04): reset_credit's statement
+/// now says that on a Codex MR was not measured on the app tries the automatic spend itself and verifies it, so a
+/// person who has it on reads it again and says yes before it spends on its own (a stored row of revision 1 is
+/// `statement_changed`). Only the product's registry ([`product`]) answers them; [`definitions`] and [`shipped`] stay
+/// the tag's, as `registry_gen` (`gen_advpolicy.py --check`), so every world but the product's - the reference diffs'
+/// stand-ins - is v0.6.26's (as [`BETA_NARROWED_BY`]).
 pub const BETA_REVISIONS: &[(&str, i64)] = &[("reset_credit", 2)];
 
-/// The journal codes a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 2.5): what a Goal channel's try
+/// The journal codes a v0.6.27 beta added to a shipped capability: what a Goal channel's try
 /// came to. `CapabilityDef::code` and `owns_code` read them beside the definition's own `codes`, which stay the tag's.
 pub const BETA_CODES: &[(&str, &[&str])] = &[(
     "goal_continuation",
@@ -368,14 +368,14 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
         add("a resident answers at P8 and P22 alone: it sends nothing to Codex");
     }
     let requires: BTreeSet<&String> = definition.requires.iter().collect();
-    // The audit's F8 (seat fixb): each required id has an id's shape too (the reference checked only that it was text).
+    // Each required id has an id's shape too (the reference checked only that it was text).
     if requires.len() != definition.requires.len()
         || definition.requires.contains(&definition.id)
         || !definition.requires.iter().all(|other| id_shape(other))
     {
         add("requires");
     }
-    // F8: a wording key named twice (the reference did not check `wordings`; a key the state keeps nothing for cannot be
+    // A wording key named twice (the reference did not check `wordings`; a key the state keeps nothing for cannot be
     // named here: `WordingKey` is closed).
     if definition
         .wordings
@@ -385,7 +385,7 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
     {
         add("wordings");
     }
-    // F8: `sends` that disagrees with the points - "sends nothing" where a point other than P3 leads to a send, or an
+    // `sends` that disagrees with the points - "sends nothing" where a point other than P3 leads to a send, or an
     // action (which sends nothing to Codex) said to send. `steer_send` (P8 alone, sends) and `usage_pause` (P3 and P8,
     // sends nothing) agree.
     let a_point_sends = points
@@ -655,7 +655,7 @@ pub fn shipped(installed: bool) -> Result<Registry, RegistryError> {
 }
 
 /// The registry the product runs (the watcher's runtime, the Dashboard's, the Stop hook's claim): [`shipped`] at the
-/// statement revisions a v0.6.27 beta raised ([`BETA_REVISIONS`], seat rcnow). Every world that reads or writes an
+/// statement revisions a v0.6.27 beta raised ([`BETA_REVISIONS`]). Every world that reads or writes an
 /// arming row of this installation takes it, so the revision a person says yes to is the one every reader holds it to.
 pub fn product(installed: bool) -> Result<Registry, RegistryError> {
     let mut all = revised(definitions());

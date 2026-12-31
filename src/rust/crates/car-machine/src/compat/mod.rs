@@ -1,4 +1,4 @@
-//! `codex_auto_resume/compat/model.py` (cut C3: the registry's data types live here, below car-policy and car-codex).
+//! `codex_auto_resume/compat/model.py` (the registry's data types live here, below car-policy and car-codex).
 
 mod decode;
 pub mod model;

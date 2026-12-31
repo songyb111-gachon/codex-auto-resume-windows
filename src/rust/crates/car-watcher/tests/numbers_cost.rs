@@ -1,4 +1,4 @@
-//! What one number line costs (v0.6.28, seat line): its allocations, counted by this binary's own allocator, the CPU of its
+//! What one number line costs (v0.6.28): its allocations, counted by this binary's own allocator, the CPU of its
 //! thread and its length, over 500 lines of this process into a scratch folder. Printed with `--nocapture`; the bounds
 //! asserted are the allocations and the length, never a time (a loaded PC would fail one falsely).
 

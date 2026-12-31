@@ -1,7 +1,7 @@
-//! D15's one panic catcher (Integration 7): `try: body() except Exception` for a panic as well as an error, shared by
+//! The one panic catcher: `try: body() except Exception` for a panic as well as an error, shared by
 //! every crate that holds a boundary where the reference catches an exception - car-scheduler's `caught` and
 //! car-engine's wrapped seams (`caught.rs`), car-surface's `seam::caught`, and the hosts of a port that panics with
-//! [`Raised`]. It sits here because car-machine is the one crate all of them may name (PLAN 1.3).
+//! [`Raised`]. It sits here because car-machine is the one crate all of them may name.
 //!
 //! What each boundary answers is still its own (the engine's `Err("Exception")`, the surface's `Raised` with a class,
 //! an attribute's `None`); this module gives them the one way to catch and the one way to read what a panic carried.
