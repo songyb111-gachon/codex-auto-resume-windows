@@ -22,8 +22,8 @@ Nothing is shown, nothing of this PC's installation, Codex or registry is read o
 One thing runs at a time, below normal priority. A part builds what it needs. The reports and logs go to --keep, or to a new folder inside it
 where it holds anything already (default: a temporary folder, kept where something failed).
 Not a test module: `python -m unittest` does not run it. CI runs `actions` inside its suites, but for the advanced
-engine's events and the Rust surfaces', and those and the rest in rust.yml's `fast-check`, in three jobs beside each other (tests/test_fastcheck_parts.py
-holds that they are the whole of it).
+engine's events and the Rust surfaces', and those and the rest in rust.yml's `fast-check`, but for the advanced edition's days,
+which are a workflow of their own, long-days.yml (tests/test_fastcheck_parts.py holds that together they are the whole of it).
 """
 from __future__ import annotations
 

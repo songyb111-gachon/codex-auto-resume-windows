@@ -365,11 +365,25 @@ def rust_core() -> bool:
     return shim.install()
 
 
+def document_watch(suite: str):
+    """The check that a push of documents alone would run every module that reads one (tests/rustdiff/documents.py): an
+    audit hook over this worker's opens. None in a tree without it - the release archive, an old tag."""
+    import importlib.util
+    path = ROOT / "tests" / "rustdiff" / "documents.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("rustdiff_documents", path)
+    documents = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(documents)
+    return documents.watch(suite)
+
+
 def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
     """What `python -m unittest discover -s <suite>` does - all of it when `names` is empty, else for
     `names` only - and the record of it."""
     no_real_toast()
     rust_core()
+    watch = document_watch(suite)
     # `python -m` puts the working directory first on the path, where running this file put scripts/.
     sys.path[0] = os.getcwd()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
@@ -385,15 +399,19 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
         runner = Runner(verbosity=2 if verbose else 1, warnings=None if sys.warnoptions else "default")
         result = runner.run(unittest.TestSuite(files))
     mine = set(suite_files(suite))
+    unseen = watch.unseen() if watch else []
+    for line in unseen:
+        print("::error title=a module that reads a document::" + line, flush=True)
     record = {
         "outcomes": result.outcomes,
         "seconds": {"%s/%s.py" % (suite, module): round(value, 3) for module, value in result.modules.items()
                     if module + ".py" in mine},
         "counts": counts_of(result),
-        "ok": result.wasSuccessful(),
+        "ok": result.wasSuccessful() and not unseen,
+        "unseen": unseen,
     }
     Path(report).write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
-    return 0 if result.wasSuccessful() else 1
+    return 0 if record["ok"] else 1
 
 
 def counts_of(result) -> dict:

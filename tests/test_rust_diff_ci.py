@@ -357,11 +357,14 @@ class ReleaseTests(unittest.TestCase):
                   event="push", tagged=True) -> bool:
         values = {"github.event_name": event, "github.ref": "refs/tags/v1.2.3" if tagged else "refs/heads/dev",
                   "cancelled()": cancelled, "needs.build.result": build, "needs.rustdiff.result": rustdiff,
-                  "needs.rustdiff.outputs.tested": tested, "github.event.repository.private": private}
+                  "needs.rustdiff.outputs.tested": tested, "github.event.repository.private": private,
+                  # The long days (tests/test_long_days.py), which passed or, in a private copy, did not run.
+                  "needs.long-days.result": "skipped" if private else "success", "needs.long-days.outputs.tested": "true",
+                  "needs.previous.result": "success", "needs.previous.outputs.days": ""}
         return bool(workflow_conditions.evaluate(condition(self.publish), values))
 
     def test_nothing_is_published_unless_every_diff_passed(self):
-        self.assertRegex(self.publish, r"(?m)^    needs: \[build, rustdiff\]$")
+        self.assertRegex(self.publish, r"(?m)^    needs: \[previous, build, rustdiff, long-days\]$")
         self.assertTrue(self.publishes())
         for rustdiff, tested in (("failure", ""), ("cancelled", ""), ("skipped", ""), ("success", ""),
                                  ("success", None), ("failure", "true")):

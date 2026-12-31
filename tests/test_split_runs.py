@@ -229,6 +229,33 @@ def declared_parts(text: str, edition: str | None = None, python: str | None = N
     return wanted
 
 
+# The condition of every job of a whole run (tests/test_documents.py varies it): not the short run of a push that changed
+# only documents.
+WHOLE = "${{ !cancelled() && !(needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents') }}"
+
+
+def waited_for(text: str) -> list:
+    """The jobs a job's `needs` names."""
+    found = re.search(r"(?m)^    needs: (.+?)\s*$", text)
+    return re.findall(r"[A-Za-z0-9_-]+", found.group(1)) if found else []
+
+
+def most_at_once(counts: dict, waits: dict) -> int:
+    """The most jobs that can be running at one moment: the heaviest set none of which waits for another of it."""
+    def before(name):
+        found = set()
+        for each in waits.get(name, ()):
+            found |= {each} | before(each)
+        return found
+    ahead = {name: before(name) for name in counts}
+    best = 0
+    for size in range(1, len(counts) + 1):
+        for some in itertools.combinations(counts, size):
+            if not any(one in ahead[other] for one in some for other in some):
+                best = max(best, sum(counts[name] for name in some))
+    return best
+
+
 def documented_counts() -> set[int]:
     """The part counts CONTRIBUTING.md tells a contributor to run on their own machine."""
     text = (ROOT / "docs" / "CONTRIBUTING.md").read_text(encoding="utf-8")
@@ -1114,7 +1141,8 @@ class WorkflowPartsTests(unittest.TestCase):
     def test_a_dev_run_fits_the_jobs_github_runs_at_once(self):
         """GitHub runs at most 40 jobs at once for this account. Until beta.3 a dev push started test.yml's 36 and
         rust.yml's 23 at once; from then one run, every job of it at once if need be: rust.yml's (but its release gate)
-        with main's view, the rest on both trees and the tooling job - 40 with the fast check's three."""
+        with main's view, the rest on both trees and the tooling job, and the long days (long-days.yml) the same push
+        starts beside it. A job never runs beside one it waits for."""
         rust = workflow("rust.yml")
 
         def parts_of(name):
@@ -1122,19 +1150,38 @@ class WorkflowPartsTests(unittest.TestCase):
             listed = re.search(r"(?m)^\s*part: \[([^\]]+)\]\s*$", block)
             editions = re.search(r"(?m)^\s*edition: \[([^\]]+)\]\s*$", block)
             workspaces = re.search(r"(?m)^\s*workspace: \[([^\]]+)\]\s*$", block)
+            builds = re.search(r"(?m)^\s*build: \[([^\]]+)\]\s*$", block)
             count = len(listed.group(1).split(",")) if listed else 1
             count *= len(editions.group(1).split(",")) if editions else 1
+            count *= len(builds.group(1).split(",")) if builds else 1
             return count * (len(workspaces.group(1).split(",")) if workspaces else 1)
 
         jobs = re.findall(r"(?m)^  ([a-z-]+):\s*$", rust[rust.index("\njobs:\n"):])
         called = {name: parts_of(name) for name in jobs if name != "release-gate"}
-        self.assertEqual(called, {"rust": 2, "rebuild": 1, "package": 1, "rust-build": 1, "rust-core": 14,
-                                  "rust-proxy": 3, "rust-main-view": 7, "rust-main-view-proxy": 3, "fast-check": 3})
+        self.assertEqual(called, {"rust": 2, "rust-tests": 1, "rebuild": 1, "package": 1, "builds": 3, "rust-build": 1, "rust-core": 14,
+                                  "rust-proxy": 3, "rust-main-view": 7, "rust-main-view-proxy": 3, "fast-check": 4})
         tooling = job(self.source, "tooling")
         versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', tooling).group(1).split(",")
         own = 2 * declared_parts(self.rest) + len(versions)
-        self.assertEqual((sum(called.values()), own), (35, 5))
-        self.assertLessEqual(sum(called.values()) + own, 40)
+        self.assertEqual((sum(called.values()), own), (40, 5))
+        # The short run of a push that changed only documents is another run's jobs, never beside these; `decide` is before both.
+        self.assertEqual(waited_for(self.rest), ["decide"])
+        # Of the rest's four, three at once (`max-parallel`); a job of a matrix that waits for a runner of its own is not running.
+        at_once = int(re.search(r"(?m)^      max-parallel: (\d+)\s*$", self.matrix).group(1))
+        self.assertLess(at_once, 2 * declared_parts(self.rest))
+        counts = dict(called, rest=at_once, tooling=len(versions), days=1)
+        waits = {name: waited_for(job(rust, name)) for name in called}
+        waits.update(rest=waited_for(self.rest), tooling=waited_for(tooling), days=[])
+        self.assertEqual(waited_for(job(workflow("long-days.yml"), "days")), [])
+        self.assertLessEqual(most_at_once(counts, waits), 40)
+
+    def test_the_most_at_once_leaves_out_only_what_cannot_be(self):
+        counts = {"build": 1, "lanes": 7, "alone": 2, "after": 3}
+        self.assertEqual(most_at_once(counts, dict.fromkeys(counts, [])), 13)
+        self.assertEqual(most_at_once(counts, {"build": [], "lanes": ["build"], "alone": [], "after": ["lanes"]}), 9)
+        self.assertEqual(most_at_once(counts, {"build": [], "lanes": ["build"], "alone": [], "after": ["build"]}), 12)
+        self.assertEqual(waited_for("\n    needs: [one, rust-build]\n    if: x\n"), ["one", "rust-build"])
+        self.assertEqual(waited_for("\n    needs: rust-build\n"), ["rust-build"])
 
     def test_the_future_python_runs_the_tooling_job_too(self):
         """When python_support.json names a next Python, its lane is one `include` entry of the tooling job; while it is
@@ -1151,9 +1198,9 @@ class WorkflowPartsTests(unittest.TestCase):
     def test_what_a_job_checks_once_runs_once(self):
         # The rest's main tree takes the Korean off only there, and keeps its seconds and outcomes whatever the suite did.
         self.assertEqual(sorted(re.findall(r"(?m)^\s+if: (.+?)\s*$", self.rest)),
-                         ["always()", "always()", "matrix.tree == 'main'"], "no other step is left out of a part")
+                         [WHOLE, "always()", "always()", "matrix.tree == 'main'"], "no other step is left out of a part")
         tooling = job(self.source, "tooling")
-        self.assertEqual(re.findall(r"(?m)^\s+if: (.+?)\s*$", tooling), ["always()"])
+        self.assertEqual(re.findall(r"(?m)^\s+if: (.+?)\s*$", tooling), [WHOLE, "always()"])
         self.assertIn("python -m compileall -q src tests scripts advanced", step(tooling, "Compile all sources"))
         # The CLI smoke runs once per edition, in rust-core's first part (tests/test_rust_lanes.py RustSmokeTests).
         self.assertNotIn("CLI smoke test", self.source)
@@ -1260,7 +1307,7 @@ class MainTreeTests(unittest.TestCase):
         self.assertIn("""exclude: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main') && """
                       """'[{"tree":"main"}]' || '[]') }}""", self.main)
         guards = re.findall(r"(?m)^    if: (.+?)\s*$", self.main)
-        self.assertEqual(guards, [], "the job itself runs everywhere; only its main-tree half is left out on main")
+        self.assertEqual(guards, [WHOLE], "the job itself runs in every whole run; only its main-tree half is left out on main")
 
 
 class WorkflowSecondsTests(unittest.TestCase):
@@ -1316,10 +1363,18 @@ class WorkflowSecondsTests(unittest.TestCase):
 
     def test_keeping_them_asks_for_nothing_more_than_reading(self):
         self.assertRegex(self.source, r"(?m)^permissions:\n  contents: read\n")
-        self.assertEqual(re.findall(r"(?m)^ *permissions:", self.source), ["permissions:"], "a job asking for more")
-        for wanted in (": write", "write-all", "secrets", "GITHUB_TOKEN", "download-artifact"):
+        # One job asks for more than the workflow's: `decide` reads the list of runs, and runs no test (tests/test_documents.py).
+        self.assertEqual(re.findall(r"(?m)^ *permissions:", self.source), ["permissions:", "    permissions:"], "a job asking for more")
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n    outputs:\n", job(self.source, "decide"))
+        self.assertEqual(self.source.count("github.token"), job(self.source, "decide").count("github.token"))
+        for wanted in (": write", "write-all", "secrets", "GITHUB_TOKEN"):
             self.assertNotIn(wanted, self.source)
-        self.assertEqual(self.source.count("actions/upload-artifact@"), len(self.JOBS) + len(self.OUTCOMES))
+        # Only the short run takes a build, of its own run; and it and `decide` keep one thing each.
+        self.assertEqual(self.source.count("download-artifact"), 1)
+        self.assertIn("download-artifact", job(self.source, "documents"))
+        self.assertEqual(self.source.count("actions/upload-artifact@"), len(self.JOBS) + len(self.OUTCOMES) + 2)
+        for name in ("decide", "documents"):
+            self.assertEqual(job(self.source, name).count("actions/upload-artifact@"), 1)
 
     def test_every_job_that_runs_tests_keeps_its_outcomes_apart_from_its_seconds(self):
         for name, (artifact, sample) in self.OUTCOMES.items():

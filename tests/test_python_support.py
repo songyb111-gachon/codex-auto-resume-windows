@@ -249,8 +249,10 @@ class ShippedRuntimeLaneTests(unittest.TestCase):
         """Its tooling job names no patch, so it is the newest of its line; its `rest` job (the release lane's files no
         Rust job runs, on the reference's Python - the maintainer's T2, 2026-12-06) names the bundled patch, as release.yml
         does. Its suite on the Rust core is rust.yml's, on the same patch (test_the_bundled_runtime_is_on_a_line...)."""
-        self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]])
-        self.assertIn('python-version: "%s"' % POLICY["bundled_runtime"], job_block(workflow("test.yml"), "rest"))
+        # And so does the short run of a push that changed only documents, which runs a few of those files and of rust.yml's.
+        self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]] * 2)
+        for name in ("rest", "documents"):
+            self.assertIn('python-version: "%s"' % POLICY["bundled_runtime"], job_block(workflow("test.yml"), name))
 
     def test_the_release_workflow_tests_and_builds_on_the_bundled_patch(self):
         self.assertEqual(self.patches("release.yml"), [POLICY["bundled_runtime"]] * 2)

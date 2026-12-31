@@ -105,8 +105,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # No checkout. The workflow endpoint identifies test.yml, whose push to main calls rust.yml.
-  # Missing output (including a failed lookup) selects the full suite. An explicit ref can move.
+  # No checkout. Two questions about exactly the tagged commit, each answered alone: did main's push run "tests" pass on it,
+  # and did main's push run "long days"? A missing output (no run, one still running, red or cancelled, or an answer that
+  # cannot be read) means this run does it itself. An explicit ref can move, so it is never asked about.
+  #
+  # Expect no answer to the first after a promotion. It takes dev's tree without the Korean documents (scripts/promote.py), so
+  # main's push changes only documents, its run is the short one and `whole run` is skipped: this run then does all of it,
+  # which is the safe side. The first is answered only where main's own push had a whole run, the second only where the days,
+  # well over an hour, had ended before the tag.
   previous:
     if: ${{ github.event.repository.private != true }}
     permissions:
@@ -115,6 +121,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       reuse: ${{ steps.lookup.outputs.reuse }}
+      days: ${{ steps.lookup.outputs.days }}
     steps:
       - name: Check the tagged commit against main
         id: lookup
@@ -126,19 +133,32 @@ jobs:
         run: |
           import json, os, subprocess
           repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
-          path = f"repos/{repo}/actions/workflows/test.yml/runs?head_sha={sha}&branch=main&event=push&per_page=100"
-          try:
-              runs = json.loads(subprocess.check_output(["gh", "api", path], timeout=30))["workflow_runs"]
-              reuse = any(run["head_sha"] == sha and run["head_branch"] == "main"
+
+          def ask(path):
+              return json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/actions/{path}"], timeout=30))
+
+          def passed(file, needed):
+              for run in ask(f"workflows/{file}/runs?head_sha={sha}&branch=main&event=push&per_page=100")["workflow_runs"]:
+                  if (run["head_sha"] == sha and run["head_branch"] == "main"
                           and run["head_repository"]["full_name"] == repo and run["event"] == "push"
-                          and run["path"] == ".github/workflows/test.yml"
-                          and run["status"] == "completed" and run["conclusion"] == "success" for run in runs)
-          except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
-              print("Could not verify main. Running the full suite.")
-          else:
-              if reuse:
-                  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-                      print("reuse=true", file=output)
+                          and run["path"] == f".github/workflows/{file}"
+                          and run["status"] == "completed" and run["conclusion"] == "success"):
+                      # A run whose jobs were skipped is green too, and so is one of a push that changed only documents: the
+                      # job that says the work was done must have passed.
+                      if [job["conclusion"] for job in ask(f"runs/{run['id']}/jobs?per_page=100")["jobs"]
+                                        if job["name"] == needed] == ["success"]:
+                          return True
+              return False
+
+          for output, file, needed in [("reuse", "test.yml", "whole run"), ("days", "long-days.yml", "days")]:
+              try:
+                  found = passed(file, needed)
+              except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                  print(f"Could not verify main's {file}. This run does it itself.")
+              else:
+                  if found:
+                      with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                          print(f"{output}=true", file=out)
 
   # The release's tests are the Rust core's (maintainer, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
   # and the release run one definition of each check - cargo fmt, clippy, test and deny in both workspaces, the rebuild
@@ -226,6 +246,20 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/rustdiff.yml
+    with:
+      release: true
+      ref: ${{ github.event.inputs.ref || github.sha }}
+
+  # The twenty-four simulated days, which left rust.yml's fast check for a workflow of their own (long-days.yml). Where main's
+  # push run of it had passed on exactly this commit before the tag (`previous`), they are not run a third time; anywhere else
+  # they run here.
+  # Beside `build`, as the diffs: nothing is published before they have passed.
+  long-days:
+    needs: previous
+    if: ${{ !cancelled() && github.event.repository.private != true && !(needs.previous.result == 'success' && needs.previous.outputs.days == 'true') }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/long-days.yml
     with:
       release: true
       ref: ${{ github.event.inputs.ref || github.sha }}
@@ -567,14 +601,15 @@ jobs:
           Write-Host "The archives and setup programs are attached to this run as a workflow artifact."
 
   publish:
-    needs: [build, rustdiff]
+    needs: [previous, build, rustdiff, long-days]
     # A tag push, and only a tag push. A dispatch whose ref happens to be a tag satisfies
     # startsWith(github.ref, 'refs/tags/v') too, which is how the old single job could
     # publish from a "dry run". And only after a build that passed: written out, because the default
     # success() reads every job before this one, and in a private repository the suite's job is skipped.
     # And only once the rustdiff call passed and its gate said so (a call whose jobs were all skipped succeeds and says
-    # nothing) - or, in a private repository, where it does not run, with it skipped.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success' && ((needs.rustdiff.result == 'success' && needs.rustdiff.outputs.tested == 'true') || (needs.rustdiff.result == 'skipped' && github.event.repository.private == true))
+    # nothing) - or, in a private repository, where it does not run, with it skipped. The long days the same: they passed in
+    # this run and its gate said so, or they were skipped because main's own run of exactly this commit passed.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success' && ((needs.rustdiff.result == 'success' && needs.rustdiff.outputs.tested == 'true') || (needs.rustdiff.result == 'skipped' && github.event.repository.private == true)) && ((needs.long-days.result == 'success' && needs.long-days.outputs.tested == 'true') || (needs.long-days.result == 'skipped' && ((needs.previous.result == 'success' && needs.previous.outputs.days == 'true') || github.event.repository.private == true)))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

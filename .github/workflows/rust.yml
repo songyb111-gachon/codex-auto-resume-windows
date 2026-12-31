@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       reuse:
-        description: "The release verified a successful test.yml push to main at this commit."
+        description: "The release found a green whole run of test.yml, by main's own push, on this commit (rare: a promotion's run is short)."
         type: boolean
         default: false
       ref:
@@ -38,6 +38,10 @@ on:
         default: ""
       gate:
         description: "Called by test.yml (the badge's run, from v0.6.27-beta.3): a concurrency group of its own, beside a push's."
+        type: boolean
+        default: false
+      documents:
+        description: "Called by test.yml for a push that changed only documents: the package job alone."
         type: boolean
         default: false
       main_view:
@@ -80,9 +84,9 @@ jobs:
   rust:
     # Only in the public repository, where every v0.6.27 release is built and published (a fork or a private copy runs none
     # of it).
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     runs-on: windows-latest
-    # The whole suite takes 42 to 53 minutes with a warm cache; from an empty one it met 60 in its last part (run 52510941961).
+    # About 28 minutes with a warm cache, of which the lint and the first builds are eight; from an empty one it is longer.
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -190,13 +194,13 @@ jobs:
       - name: cargo test
         if: ${{ !inputs.reuse }}
         # The four release-only checks run against the packed programs, in the package job. Every test program runs, whatever
-        # one before it did: a run names all that is wrong, not the first of it.
+        # one before it did: a run names all that is wrong, not the first of it. The standard workspace's are in two parts,
+        # this one and the job `rust-tests` (tests/rustdiff/cargo_parts.py).
         run: |
           if [ "${{ matrix.workspace }}" = src/rust ]; then
-            host=car-host
-          else
-            host=car-adv-host
+            exec python ../../tests/rustdiff/cargo_parts.py --part 1
           fi
+          host=car-adv-host
           failed=0
           cargo test --locked --no-fail-fast --workspace --exclude "$host" || failed=$?
           cargo test --locked --no-fail-fast -p "$host" -- --skip the_release_dll_has_no_panic_wire --skip the_release_dll_has_no_soak_probe || failed=$?
@@ -234,8 +238,55 @@ jobs:
           path: ~/.cargo/bin/cargo-vet.exe
           key: ${{ steps.vet-cache.outputs.cache-primary-key }}
 
+  # The standard workspace's other tests, beside the job above: the test targets of car-harness, repeat_engine's ten minutes
+  # among them, and two of car-codex's. In one job they and the rest took 52 minutes and alone set the end of a run
+  # (52759810459). tests/rustdiff/cargo_parts.py deals them, names every target once and says why the cut is by target and
+  # never by crate. The lint, cargo-deny, cargo-vet and the graph check are the job's above, once for the workspace.
+  rust-tests:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents && !inputs.reuse
+    runs-on: windows-latest
+    # About 28 minutes with a warm cache.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Install the pinned toolchain
+        working-directory: src/rust
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc -Vv
+          cargo -V
+
+      # The job above's, by its key and its paths. Only that one saves it.
+      - name: Restore the registry and the target folder
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/bin/cargo-deny.exe
+            src/rust/target
+          key: rust-src/rust-${{ hashFiles('src/rust/Cargo.lock', 'src/advanced/rust/Cargo.lock', 'src/rust/rust-toolchain.toml') }}-deny${{ env.CARGO_DENY_VERSION }}
+
+      - name: Build flags (no profile path, reproducible)
+        working-directory: src/rust
+        shell: bash
+        run: |
+          . tools/rustflags.sh
+          echo "RUSTFLAGS=$RUSTFLAGS" >> "$GITHUB_ENV"
+
+      - name: cargo test, the second part
+        shell: bash
+        run: python tests/rustdiff/cargo_parts.py --part 2
+
+  # After rust-build: it is never the last to end, and the runners the longer jobs need are not its to take first.
   rebuild:
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    needs: rust-build
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     # The standard binaries do not depend on the advanced folder: build them from an archive with it and one without,
     # in two different folders, and compare the bytes (PLAN.md 1.1, the edition audit's check (e)).
     runs-on: windows-latest
@@ -344,18 +395,18 @@ jobs:
           (cd src/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/src/rust/target/release/car_core.dll" cargo test --locked -p car-host --test abi_exports the_release_dll_has_no_)
           (cd src/advanced/rust && CAR_CORE_DLL="$GITHUB_WORKSPACE/src/advanced/rust/target/release/car_core.dll" cargo test --locked -p car-adv-host --test panic_feature the_release_dll_has_no_)
 
-  # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
-  # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
-  # both workspaces, then the whole standard suite (tests/) in each edition's lane on that build, in parts, and the advanced
-  # half by the advanced proxy (P7 Q3 (c)). tests/rustdiff/rust_lanes.py runs them through scripts/test_parts.py's own
-  # functions - the same deal by tests/data/durations.json, the same workers and annotations - with CODEX_AR_CORE=rust in
-  # every worker's environment (tests/rustdiff/shim.py routes the product's entry points, the engine, the popup's halves and
-  # the advanced package to the Rust builds). Nothing here publishes anything.
-  rust-build:
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
-    # Both release builds with fat LTO, cold: about 25 minutes on a runner.
+  # What `rust-build` hands to the lanes, built in three jobs beside each other since each takes 9 to 12 of the 29 minutes
+  # they took in a row (run 52759810459): every lane waits for the last of them, so those are minutes of the whole run. The
+  # same lines with the same flags as in one job, each from an empty folder. Nothing is taken from a cache: the crates of
+  # others take about a minute of each build, and what a run tests is what it compiled.
+  builds:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [standard, advanced, advanced-examples]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -369,14 +420,57 @@ jobs:
       - name: Build both workspaces (release, the checked flags) and the advanced proxy's server
         # As the package job builds them, surface_probe (car-tray's example), which draws for the old tray tests
         # (tests/rustdiff/surfacehost.py), advserve (car-adv's example), which the advanced proxy's pipe starts, and
-        # the advanced lane's car-core-stub (car-adv-bin's example: the stub with the advanced edition's plug).
+        # the advanced lane's car-core-stub (car-adv-bin's example: the stub with the advanced edition's plug). Each job
+        # keeps its own programs under the folders they were built in, from src down.
         shell: bash
+        env:
+          BUILD: ${{ matrix.build }}
         run: |
-          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
-          (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-tray --example surface_probe)
-          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
-          (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
+          case "$BUILD" in
+          standard)
+            (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)
+            (cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-tray --example surface_probe)
+            made="rust/target/release/*.exe rust/target/release/*.dll rust/target/release/examples/surface_probe.exe" ;;
+          advanced)
+            (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
+            made="advanced/rust/target/release/*.exe advanced/rust/target/release/*.dll" ;;
+          advanced-examples)
+            (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
+            (cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
+            made="advanced/rust/target/release/examples/advserve.exe advanced/rust/target/release/examples/car-core-stub.exe" ;;
+          *) exit 1 ;;
+          esac
+          mkdir part
+          (cd src && cp --parents $made ../part)
+      - name: Keep this build's programs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-part-${{ matrix.build }}
+          path: part
+          retention-days: 1
+          if-no-files-found: error
+
+  # Gate check 2 (DECISIONS.md "When the port may go to dev and main"; plans/v0627-rust/TEST-EDITS.md "Lanes"): v0.6.26's own
+  # tests, unedited, with the Rust core. From v0.6.27-beta.3 these are test.yml's suite (it calls this file); one build of
+  # both workspaces, then the whole standard suite (tests/) in each edition's lane on that build, in parts, and the advanced
+  # half by the advanced proxy (P7 Q3 (c)). tests/rustdiff/rust_lanes.py runs them through scripts/test_parts.py's own
+  # functions - the same deal by tests/data/durations.json, the same workers and annotations - with CODEX_AR_CORE=rust in
+  # every worker's environment (tests/rustdiff/shim.py routes the product's entry points, the engine, the popup's halves and
+  # the advanced package to the Rust builds). Nothing here publishes anything.
+  rust-build:
+    # The three builds as one artifact, under the one name every reader knows: the lanes here, main's view and
+    # sync-ko.yml, and test.yml's short run of a later push that changes only documents. Only when all three passed.
+    needs: builds
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Take the three builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rust-part-*
+          merge-multiple: true
+          path: src
       - name: Keep the binaries for the lanes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -394,7 +488,7 @@ jobs:
 
   rust-core:
     needs: rust-build
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     # The standard suite on the Rust core, in each edition's lane (the advanced lane is scripts/test_parts.py's, with the
     # advanced package beside core; its own suite is the proxy job's). Seven parts each, dealt by the Rust seconds: the standard lane
     # is 12117 s of tests on Rust (1731 s a part), the advanced 14124 s (run 47100024302), and in the advanced lane one file,
@@ -492,7 +586,7 @@ jobs:
 
   rust-proxy:
     needs: rust-build
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents
     # The advanced half (P7 Q3 (c), over the files left after D8: the maintainer's Q2 of 2026-11-29): every GREEN file of
     # tests/rustdiff/advproxy/ledger.py, unedited, on the reference lane and on Rust, test by test, each reaching car-adv's
     # advserve, both on the reference's bundled Python 3.14.10 (refpython.py fetches it on CI: a few seconds). 218 files
@@ -583,7 +677,7 @@ jobs:
   # which rust-durations.yml does not read: the tables are dealt by dev's tree's seconds.
   rust-main-view:
     needs: rust-build
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.main_view
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents && inputs.main_view
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -634,7 +728,7 @@ jobs:
 
   rust-main-view-proxy:
     needs: rust-build
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.main_view
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents && inputs.main_view
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -689,33 +783,33 @@ jobs:
           if-no-files-found: warn
 
   fast-check:
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.reuse
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && !inputs.documents && !inputs.reuse
     # What stands in for the 24-hour run (v0.6.28, tests/fastcheck.py): each edition's twenty-four simulated days on the
     # watcher's own heap, the growths of the past put back and found again, and nineteen minutes of the real host and core with a day's
     # events, the light drawn. The fourth part, everything done again and again, runs where it always did: its Rust half in
-    # the `rust` job's cargo test, its window half in rust-core's suite. But for the advanced engine's events (repeat_engine):
+    # the `rust-tests` job's cargo test, its window half in rust-core's suite. But for the advanced engine's events (repeat_engine):
     # they took 48 minutes of that job's 60 (runs 51671199256, 51673363186), files opened and closed more than anything
     # computed, so they run here since v0.6.29.
-    # In three jobs since v0.6.29-beta.3: in one, sixteen days of each edition took 114 and 115 minutes, and twice more than
-    # 120 (runs 51513953526, 51513944808, 51495487750). Each part names what it runs; together they run all of
-    # it but the rest of `actions`, once (tests/test_fastcheck_parts.py). Twenty-four days take the advanced edition about 48
-    # minutes, 22 more than sixteen (reckoned from run 51910954288): a day grows with the recoveries kept. The tray's real
-    # windows on a desktop of their own, and the leaks planted in them, go with the standard edition's: about eight minutes,
-    # and an account runs forty jobs at once (tests/test_split_runs.py). The Dashboard's and the setup window's go with them.
-    # The advanced edition's pages go with its days, no longer with its rest: they take 49 minutes, 73 where readings are
-    # doubted, and an action doubted to the end is measured once more, which for the longest one is as long again (run
-    # 52155075803 was cut in it at 150 minutes, run 52155060368 on the same commit was through at 142). Four hours hold
-    # that; an ordinary run of the longest job is two.
+    # The advanced edition's days are not here: they take 75 minutes alone and run beside `tests`, in long-days.yml, which a
+    # release asks for by itself. What is left is dealt into four jobs by the seconds of run 52759810459, each 40 to 47
+    # minutes with its builds: the standard edition's days with its past (24 + 7), the standard edition's soak with every
+    # window step (19 + 17), the advanced engine's events with its past (29 + 9), the advanced edition's soak with its pages
+    # and windows (19 + 11). In two jobs they took 83 and 73. Each part names what it runs; together with the long days they
+    # run all of it but the rest of `actions`, once (tests/test_fastcheck_parts.py). The time limit is far above that
+    # because the advanced edition's pages take 7 minutes, but 49 to 73 where readings are doubted, and an action doubted to
+    # the end is measured once more, which for the longest one is as long again (run 52155075803 was cut in it at 150
+    # minutes, run 52155060368 on the same commit was through at 142).
     runs-on: windows-latest
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        part: [standard, advanced-days, advanced-rest]
+        part: [standard-days, standard-real, advanced-engine, advanced-real]
         include:
-          - {part: standard, runs: --edition standard --part past --part days --part real --step repeat_tray --step repeatrust-tray --step repeat_dashboard --step repeat_setup --step repeatrust-windows}
-          - {part: advanced-days, runs: --edition advanced --part days --step repeat_advanced}
-          - {part: advanced-rest, runs: --edition advanced --part past --part real --step repeat_engine --step repeatrust-windows}
+          - {part: standard-days, runs: --edition standard --part past --part days}
+          - {part: standard-real, runs: --edition standard --part real --step repeat_tray --step repeatrust-tray --step repeat_dashboard --step repeat_setup --step repeatrust-windows}
+          - {part: advanced-engine, runs: --edition advanced --part past --step repeat_engine}
+          - {part: advanced-real, runs: --edition advanced --part real --step repeat_advanced --step repeatrust-windows}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -752,8 +846,8 @@ jobs:
   # matrix; release.yml's build asks for it, so a call whose jobs were all skipped (a fork, where the guard is false) is not
   # taken for a tested one. Outside a release's call it is skipped and starts no runner. It runs nothing of the repository's.
   release-gate:
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.release && !cancelled() && needs.rust.result == 'success' && needs.rebuild.result == 'success' && needs.package.result == 'success' && needs.rust-build.result == 'success' && needs.rust-core.result == 'success' && needs.rust-proxy.result == 'success' && needs.fast-check.result == (inputs.reuse && 'skipped' || 'success')
-    needs: [rust, rebuild, package, rust-build, rust-core, rust-proxy, fast-check]
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.release && !cancelled() && needs.rust.result == 'success' && needs.rust-tests.result == (inputs.reuse && 'skipped' || 'success') && needs.rebuild.result == 'success' && needs.package.result == 'success' && needs.builds.result == 'success' && needs.rust-build.result == 'success' && needs.rust-core.result == 'success' && needs.rust-proxy.result == 'success' && needs.fast-check.result == (inputs.reuse && 'skipped' || 'success')
+    needs: [rust, rust-tests, rebuild, package, builds, rust-build, rust-core, rust-proxy, fast-check]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

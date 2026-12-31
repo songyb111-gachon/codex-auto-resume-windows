@@ -61,6 +61,8 @@ import zipfile
 from pathlib import Path
 
 SELF = Path(__file__).resolve()
+# tests/rustdiff/documents.py: the repository's own tables come with what the smoke lays out, so whoever loads this reads them.
+READS_DOCUMENTS = True
 
 # The user-wide registrations `install` and `uninstall` write, at their fixed locations
 # (codex_auto_resume/startup.py and shortcut.py; tests/test_smoke_archive.py keeps the two
