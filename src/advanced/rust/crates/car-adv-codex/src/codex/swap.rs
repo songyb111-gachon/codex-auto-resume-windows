@@ -747,6 +747,9 @@ fn switch_held(
     read_real: &Reading,
     now: Option<f64>,
 ) -> Result<&'static str, Fault> {
+    if !matches!(store.intent()?, Value::Null) {
+        return Ok(LOCKED); // another switch left something to settle: it is not written over
+    }
     if authfile::usable(codex_home)? != authfile::USABLE {
         return Ok(NOT_USABLE);
     }
@@ -787,6 +790,19 @@ fn switch_held(
         return Ok(FAILED);
     }
     let target_auth = auth_of(&target);
+    // The switch written down with its own copies: what is saved or deleted meanwhile takes nothing from a put-back.
+    let to_email = field(&target, "email");
+    let begin = |step: &str, previous: &[u8]| {
+        store.begin(
+            &source,
+            target_id,
+            &text(step),
+            &Value::from(0),
+            &bytes_value(&target_auth),
+            &bytes_value(previous),
+            &to_email,
+        )
+    };
     let mut done = Done::default();
     let between = |done: &mut Done| -> Result<(), Fault> {
         // The app is gone: the file in use goes back into its own profile, then the target's copy takes its place -
@@ -811,19 +827,14 @@ fn switch_held(
                 ("used_at", stamp.clone()),
             ]),
         )?;
+        if latest != current {
+            begin(SWAP, &latest)?;
+        }
         authfile::replace(codex_home, &target_auth, world.tokens)?;
         done.swapped = true;
         Ok(())
     };
-    store.begin(
-        &source,
-        target_id,
-        &text(SWAP),
-        &Value::from(0),
-        &Value::Null,
-        &Value::Null,
-        &Value::Null,
-    )?;
+    begin(SWAP, &current)?;
     let outcome = (|| -> Result<&'static str, Fault> {
         let found = {
             let mut hand = || between(&mut done);
@@ -881,19 +892,10 @@ fn switch_held(
                 SWITCHED
             });
         }
-        let to_email = field(&target, "email");
         if !known(&after)? {
             // R1: no answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
             let previous = auth_of(&store.get(&source)?);
-            store.begin(
-                &source,
-                target_id,
-                &text(VERIFY),
-                &Value::from(0),
-                &bytes_value(&target_auth),
-                &bytes_value(&previous),
-                &to_email,
-            )?;
+            begin(VERIFY, &previous)?;
             done.kept = true;
             return Ok(UNVERIFIED);
         }
@@ -910,15 +912,7 @@ fn switch_held(
             return Ok(NOT_SIGNED_IN);
         }
         let previous = auth_of(&store.get(&source)?);
-        store.begin(
-            &source,
-            target_id,
-            &text(BACK),
-            &Value::from(0),
-            &bytes_value(&target_auth),
-            &bytes_value(&previous),
-            &to_email,
-        )?;
+        begin(BACK, &previous)?;
         done.kept = true;
         Ok(NOT_PUT_BACK)
     })();

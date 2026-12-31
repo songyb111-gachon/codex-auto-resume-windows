@@ -132,10 +132,13 @@ fn recover_held(
             Some(target) => field(target, "email"),
             None => get(&intent, "to_email").cloned().unwrap_or(Value::Null),
         };
-        let put_in = match &target {
-            Some(target) => Some(Copy::auth(&field(target, "auth"))),
-            None => Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null)),
-        };
+        // What the switch itself put in, whatever the account was saved with since; and the account's own copy: a switch
+        // of v0.6.30's that ended before it was read kept no other, and Codex may have written the file anew.
+        let own = Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null));
+        let saved = target
+            .as_ref()
+            .map(|target| Copy::auth(&field(target, "auth")));
+        let copies: Vec<Copy> = own.into_iter().chain(saved).collect();
         let step = get(&intent, "step").cloned().unwrap_or(Value::Null);
         let from = get(&intent, "from").cloned().unwrap_or(Value::Null);
         let found = read_real();
@@ -157,31 +160,37 @@ fn recover_held(
         }
         if !word(&step, BACK)
             && !known(&found)?
-            && put_in.is_some()
+            && !copies.is_empty()
             && matches!(from, Value::Str(_))
         {
             kept = true; // R1: no answer, nothing undone - read again next look
             return Ok(UNVERIFIED);
         }
-        let Some(put_in) = put_in else {
-            return Ok(LEFT);
-        };
         if !matches!(from, Value::Str(_)) {
             return Ok(LEFT);
         }
-        match is_in_place(codex_home, &put_in) {
-            Ok(true) => {}
-            Ok(false) => return Ok(LEFT),
-            Err(fault) if fault.is_os() => {
-                kept = true; // what is in place is not known: looked at again next look
-                return Ok(if word(&step, BACK) {
-                    NOT_PUT_BACK
-                } else {
-                    UNVERIFIED
-                });
+        let mut in_place = None;
+        for copy in copies {
+            match is_in_place(codex_home, &copy) {
+                Ok(true) => {
+                    in_place = Some(copy);
+                    break;
+                }
+                Ok(false) => {}
+                Err(fault) if fault.is_os() => {
+                    kept = true; // what is in place is not known: looked at again next look
+                    return Ok(if word(&step, BACK) {
+                        NOT_PUT_BACK
+                    } else {
+                        UNVERIFIED
+                    });
+                }
+                Err(fault) => return Err(fault),
             }
-            Err(fault) => return Err(fault),
         }
+        let Some(put_in) = in_place else {
+            return Ok(LEFT);
+        };
         if word(&step, VERIFY) && target.is_some() {
             let stamp = Value::from(clock(store).trunc() as i64);
             let _ = store.update(&to, &pairs(vec![("failed_at", stamp)])); // unwritten, the put-back still goes on
@@ -250,6 +259,48 @@ fn tries_plus(tries: &Value, made: i64) -> Option<Value> {
             .map(Value::from),
         _ => None,
     }
+}
+
+/// Before a saved account is written over or taken away: the unfinished switch that leans on it given its own copies. Only
+/// one that v0.6.30 began is without them; what its accounts no longer hold stays as it is.
+pub fn carry(store: &Profiles) -> profiles::Result<()> {
+    let intent = store.intent()?;
+    let kept = |key: &str| get(&intent, key).cloned().unwrap_or(Value::Null);
+    let (from, to) = (kept("from"), kept("to"));
+    if !matches!((&from, &to), (Value::Str(_), Value::Str(_))) {
+        return Ok(());
+    }
+    let had = [kept("put_in"), kept("previous"), kept("to_email")];
+    let lacks = |value: &Value| matches!(value, Value::Null);
+    if !had.iter().any(lacks) {
+        return Ok(());
+    }
+    let of = |id: &Value, key: &str| match store.get(id) {
+        Ok(found) => field(&found, key),
+        Err(_) => Value::Null,
+    };
+    let or = |value: &Value, id: &Value, key: &str| {
+        if lacks(value) {
+            of(id, key)
+        } else {
+            value.clone()
+        }
+    };
+    let has = [
+        or(&had[0], &to, "auth"),
+        or(&had[1], &from, "auth"),
+        or(&had[2], &to, "email"),
+    ];
+    if has.iter().filter(|value| lacks(value)).count()
+        == had.iter().filter(|value| lacks(value)).count()
+    {
+        return Ok(());
+    }
+    let tries = match kept("tries") {
+        Value::Null => Value::from(0),
+        tries => tries,
+    };
+    store.begin(&from, &to, &kept("step"), &tries, &has[0], &has[1], &has[2])
 }
 
 /// `unwind(store, codex_home)`: before Delete all - whether nothing a switch left waits on the saved accounts any more.

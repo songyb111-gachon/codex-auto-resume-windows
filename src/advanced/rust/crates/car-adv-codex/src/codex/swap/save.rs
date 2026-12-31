@@ -45,6 +45,7 @@ pub fn add_by_login(
     let email = get(&found, "email").cloned().unwrap_or(Value::Null);
     let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
     match locked(store, profiles::LOCK_SECONDS, || {
+        carry(store)?;
         Ok(store.save(&data, &email, &plan)?)
     }) {
         Ok(saved) => Ok(Some(saved)),
@@ -74,6 +75,7 @@ pub fn save_current(
     let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
     let saved = locked(store, profiles::LOCK_SECONDS, || {
         let data = authfile::read(codex_home)?;
+        carry(store)?;
         let saved = store.save(&data, &email, &plan)?;
         let seen = Value::from(clock(store).trunc() as i64);
         store.update(&text(&saved), &pairs(vec![("seen_at", seen)]))?;
