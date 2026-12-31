@@ -203,7 +203,7 @@ fn moment() -> Option<(Stamp, String)> {
 
 /// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
 /// ends. A cut found from before, a first installation and an accepted setup wait for the next run.
-fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
+pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
     matches!(
         stop.recovery,
         Some(Recovery::UndoCopy | Recovery::UndoMigration | Recovery::ResolveChild)

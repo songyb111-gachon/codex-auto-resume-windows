@@ -247,6 +247,8 @@ mod endings;
 mod older;
 #[path = "recover.rs"]
 mod recover;
+#[path = "unusual.rs"]
+mod unusual;
 fn restart(s: &Scratch, fresh: bool) {
     let before = collect(&s.path("home"));
     // Retain the refusal checks for the forward-only entry. Every retry that can
