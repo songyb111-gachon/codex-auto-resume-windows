@@ -2,6 +2,15 @@ use super::*;
 use car_policy::classify::projects;
 use car_policy::settings::homes;
 
+/// What a look for a conversation's project found.
+#[derive(Clone, PartialEq)]
+enum Found {
+    Project(String),
+    /// It was read, and is filed under none.
+    None,
+    Unread,
+}
+
 impl Control {
     /// Always, or Never, for the project one exact task's conversation is filed under.
     pub fn set_project_rule(
@@ -21,8 +30,8 @@ impl Control {
         let values = self.stored_settings()?;
         let others = crate::records::other_homes(self, values.get(homes::FIELD));
         let mut readers: Vec<(Str, Option<car_codex::source::LocalSource>)> = Vec::new();
-        let mut seen: Vec<((String, String), Option<String>)> = Vec::new();
-        let mut project_of = |record: &Record| -> Option<String> {
+        let mut seen: Vec<((String, String), Found)> = Vec::new();
+        let mut project_of = |record: &Record| -> Found {
             let home_key = home_text(record).to_owned();
             let thread_of = thread_text(record).to_owned();
             let home = crate::records::home_of(&others, record).map(|home| &home.path);
@@ -42,12 +51,15 @@ impl Control {
                 };
                 reader = readers[at].1.as_ref();
             }
-            // A project that cannot be read is no project's: it is refused below, and never held.
-            let found = reader.and_then(|reader| reader.project_key(&thread_of).ok().flatten());
+            let found = match reader.map(|reader| reader.project_key_read(&thread_of)) {
+                Some(Ok(Some(project))) => Found::Project(project),
+                Some(Ok(None)) => Found::None,
+                Some(Err(_)) | None => Found::Unread,
+            };
             seen.push((mark, found.clone()));
             found
         };
-        let Some(project) = project_of(&found) else {
+        let Found::Project(project) = project_of(&found) else {
             return refuse(
                 "the project of that conversation cannot be read",
                 "project_unreadable",
@@ -73,10 +85,13 @@ impl Control {
         if !allowed {
             let store = self.open_current()?;
             let mut keys: Vec<String> = Vec::new();
+            // One whose project cannot be read just now may be this project's. It waits for the person too, as one
+            // detected while its project cannot be read does (H7): nothing else would hold it later.
+            let its = Found::Project(project);
             for each in store.pending_records().map_err(from_store)? {
                 if !each.as_ref().held()
                     && in_state(each.as_ref(), RecordState::is_waiting)
-                    && project_of(&each).as_deref() == Some(project.as_str())
+                    && matches!(project_of(&each), found if found == its || found == Found::Unread)
                 {
                     keys.push(id_text(&each).to_owned());
                 }

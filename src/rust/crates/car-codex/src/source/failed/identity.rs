@@ -69,6 +69,11 @@ impl LocalSource {
     /// its project id or else its folder, digested here - the key is all that leaves, and nothing is found by it (B8).
     /// Asked only when Settings let some projects resume and not others; the two columns the labels read.
     pub fn project_key(&self, thread_id: &str) -> Result<Option<String>> {
+        Ok(unless_unread(self.project_key_read(thread_id))?.flatten())
+    }
+
+    /// `project_key`, with a state database that could not be read kept apart from a conversation of no project.
+    pub fn project_key_read(&self, thread_id: &str) -> Result<Option<String>> {
         if !is_uuid(thread_id) {
             return Ok(None);
         }
@@ -87,7 +92,7 @@ impl LocalSource {
                 &[Param::Text(thread_id)],
             )?)
         });
-        let Some(row) = unless_unread(found)?.flatten() else {
+        let Some(row) = found? else {
             return Ok(None);
         };
         let project = if row.has("project_id") {
