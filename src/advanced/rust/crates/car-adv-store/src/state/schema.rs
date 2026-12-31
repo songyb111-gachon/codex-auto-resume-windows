@@ -1,6 +1,6 @@
 //! The tables of advanced.sqlite and the steps from every earlier version (`state/schema.py`).
 //!
-//! Every statement, table and word list is the tag's own, generated into `schema_gen.rs` (D13: schema 9, readable
+//! Every statement, table and word list is the tag's own, generated into `schema_gen.rs` (schema 9, readable
 //! from 7, frozen through v0.6.27): the dumps compare `sqlite_master`'s text, so a statement is the tag's bytes.
 //! Here are the module's functions - what an opening reads of a stored file - with the reference's regular
 //! expressions spelled out ([`pattern`]).

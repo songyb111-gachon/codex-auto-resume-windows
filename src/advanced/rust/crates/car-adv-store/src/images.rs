@@ -1,4 +1,4 @@
-//! The pictures of a queued prompt (`images.py`, #50 item 1): the product's own copies, kept until the message is
+//! The pictures of a queued prompt (`images.py`, #50): the product's own copies, kept until the message is
 //! delivered, directly in the advanced state folder:
 //!
 //! `image-<prompt id>-<place>-<count>-<32 hex>.<ext>` (a copy of a prompt still to go) and `image-new-<32 hex>.<ext>`

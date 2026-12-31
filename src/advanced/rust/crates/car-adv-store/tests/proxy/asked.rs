@@ -1,4 +1,4 @@
-//! A state method a test replaced on one state of its own (test seam, seat proxy5h): `patch.object(runtime.state,
+//! A state method a test replaced on one state of its own (test seam): `patch.object(runtime.state,
 //! "stamped", failing)` replaces the reference's method on that one `AdvancedState`, and every `Scoped` of it then
 //! calls the replacement - its closures look the method up on the state at each call (`state.stamped(capability,
 //! key)`, `state/choices.py`). The advanced proxy installs [`install`] once and answers, for the state at that address,

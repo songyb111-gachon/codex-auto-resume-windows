@@ -29,7 +29,7 @@ impl AdvancedState {
         started_at: &Value,
         ends_by: &Value,
     ) -> Result<()> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.started(key, thread_id, started_at=...,
+        // test seam: a test's own Scoped is asked its `runs.started(key, thread_id, started_at=...,
         // ends_by=...)`, as the reference's follow_up calls it
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
@@ -73,7 +73,7 @@ impl AdvancedState {
         started_at: &Value,
         ends_by: &Value,
     ) -> Result<()> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.owe(key, thread_id, model, started_at=...,
+        // test seam: a test's own Scoped is asked its `runs.owe(key, thread_id, model, started_at=...,
         // ends_by=...)`, as the reference's model_fallback calls it
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
@@ -119,7 +119,7 @@ impl AdvancedState {
 
     /// `run_restored(key)`: owed no more; false where none was owed.
     pub fn run_restored(&self, key: &Value) -> Result<bool> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.restored(key)`
+        // test seam: a test's own Scoped is asked its `runs.restored(key)`
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
             return Ok(super::standin::truth(
@@ -138,7 +138,7 @@ impl AdvancedState {
 
     /// `runs_owed(capability)`: its runs that still owe their conversation its model, oldest first.
     pub fn runs_owed(&self, capability: &Value) -> Result<Vec<Row>> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.owed()`
+        // test seam: a test's own Scoped is asked its `runs.owed()`
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
             return super::standin::rows(standin.call("runs.owed", Vec::new())?);
@@ -159,7 +159,7 @@ impl AdvancedState {
 
     /// `run_ended(key, end, at=None)`.
     pub fn run_ended(&self, key: &Value, end: &Value, at: &Value) -> Result<bool> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.ended(key, end)`
+        // test seam: a test's own Scoped is asked its `runs.ended(key, end)`
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
             return Ok(super::standin::truth(
@@ -193,7 +193,7 @@ impl AdvancedState {
 
     /// `runs(live=True, limit=20)`: the newest first.
     pub fn runs(&self, live: &Value, limit: &Value) -> Result<Vec<Row>> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.live()` (the live runs; a read of every run
+        // test seam: a test's own Scoped is asked its `runs.live()` (the live runs; a read of every run
         // is not one of its)
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
@@ -224,7 +224,7 @@ impl AdvancedState {
 
     /// `prune_runs(before, capability=None)`: ended runs older than `before` gone, never one still owing a model.
     pub fn prune_runs(&self, before: &Value, capability: &Value) -> Result<i64> {
-        // test seam (seat proxy5a): a test's own Scoped is asked its `runs.prune(before)`
+        // test seam: a test's own Scoped is asked its `runs.prune(before)`
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin.as_deref() {
             standin.call("runs.prune", vec![before.clone()])?;

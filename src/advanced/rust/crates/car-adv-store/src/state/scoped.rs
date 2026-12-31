@@ -5,7 +5,7 @@
 //! Reads always; writes only while the runtime has the capability on (`on() is True`), and some only for the one
 //! capability whose table it is. Held by reference, as the reference holds the state in a closure: against a
 //! capability's mistakes, not its intent. Scoped's `outbox` and `feed` are the courier's (`courier/outbox.py`,
-//! `courier/feed.py`, seat S7.3b): push_notices' outbox, written only while it is on, and the feed's last reading.
+//! `courier/feed.py`): push_notices' outbox, written only while it is on, and the feed's last reading.
 
 use car_machine::json::Value;
 
@@ -268,7 +268,7 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn journal_times(&self, other: &Value, word: &Value, since: &Value) -> Result<Vec<Value>> {
-        // seat proxy5b2: the test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
+        // The test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.standin() {
             return standin::items(standin.call(
@@ -581,7 +581,7 @@ impl Handle<'_> {
 
     // ---------------------------------------------------------------- AnalyticsHandle
     /// `analytics.on()`: whether it may write now; a test's own `Scoped` is asked its `analytics.on()` (test seam,
-    /// seat proxy5g, `standin`).
+    /// `standin`).
     pub fn analytics_on(&self) -> Result<bool> {
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {
@@ -591,7 +591,7 @@ impl Handle<'_> {
     }
 
     /// `analytics.files()`: usage_analytics' files read so far; nothing for another. A test's own `Scoped` is asked
-    /// its `analytics.files()` (test seam, seat proxy5g, `standin`).
+    /// its `analytics.files()` (test seam, `standin`).
     pub fn analytics_files(&self) -> Result<Row> {
         #[cfg(feature = "proxy-test")]
         if let Some(standin) = self.state.standin.as_deref() {

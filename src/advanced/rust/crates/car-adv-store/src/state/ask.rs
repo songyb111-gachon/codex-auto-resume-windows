@@ -1,4 +1,4 @@
-//! What the store asks of the capability registry (`crate::registry`, S7.1b's port of `registry.py`).
+//! What the store asks of the capability registry (`crate::registry`, the port of `registry.py`).
 //!
 //! The reference's state calls `registry.get(x)` and a definition's `option`, `code`, `takes` and `in` tests with whatever
 //! the wire gave it, a value of any type: only a `str` that names one is a hit. The registry port is typed (a `&str` id, an

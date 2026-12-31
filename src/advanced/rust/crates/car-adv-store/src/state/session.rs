@@ -125,7 +125,7 @@ impl AdvancedState {
     }
 
     /// `_directory()`: config/advanced/, made and marked as ours, or a refusal. `Paths.ensure()`'s OSError is the
-    /// state's own refusal, as `_opened`'s `except (OSError, sqlite3.Error)` makes it (REVIEW-adv N1); its
+    /// state's own refusal, as `_opened`'s `except (OSError, sqlite3.Error)` makes it; its
     /// ConfigError (a RuntimeError) goes on as it is.
     fn make_directory(&self) -> Result<()> {
         self.paths.ensure().map_err(|raised| match raised {
@@ -565,7 +565,7 @@ pub fn busy_within(count: i32, timeout: std::time::Duration) -> bool {
     true
 }
 
-/// Rolls back the open transaction when a panic unwinds through `begin` (D15 catches panics at the host, and a state
+/// Rolls back the open transaction when a panic unwinds through `begin` (panics are caught at the host, and a state
 /// that outlives one must not keep its transaction and advanced.sqlite RESERVED, as Python, whose `except
 /// BaseException` always rolls back, never does). car-store's `begin` has the same guard.
 struct RollbackOnUnwind<'a>(&'a Connection);
@@ -629,8 +629,7 @@ mod tests {
         }
     }
 
-    /// The advanced state opens through `car_store::session::connect`, so it keeps core's cap on the page cache
-    /// (seat sqlcache; the maintainer wanted advanced.sqlite capped too).
+    /// The advanced state opens through `car_store::session::connect`, so it keeps core's cap on the page cache.
     #[test]
     fn the_advanced_state_connection_reports_the_capped_cache() {
         let home = std::env::temp_dir().join(format!("car-adv-sqlcache-{}", std::process::id()));

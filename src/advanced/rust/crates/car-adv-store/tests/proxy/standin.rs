@@ -1,4 +1,4 @@
-//! A `Scoped` a test made of its own (test seam, seat proxy4a): the advanced proxy hands a code the test built itself
+//! A `Scoped` a test made of its own (test seam): the advanced proxy hands a code the test built itself
 //! (`CapacityRetry(None).bind(Scoped(...))`, where `Scoped` is a class of the test's) a [`super::scoped::Scoped`] over
 //! an [`super::session::AdvancedState`] that is never opened and whose `standin` answers each of its reads by name -
 //! what the reference's code meets when it calls the test's object. The product never sets one: every read below is
@@ -45,7 +45,7 @@ pub fn rows(found: Value) -> Result<Vec<Row>> {
         .collect()
 }
 
-/// A list (`journal_times()`, seat proxy5b2): its items as they came; anything else is what iterating it would meet.
+/// A list (`journal_times()`): its items as they came; anything else is what iterating it would meet.
 pub fn items(found: Value) -> Result<Vec<Value>> {
     found.into_array().map_err(|_| raised("TypeError"))
 }
