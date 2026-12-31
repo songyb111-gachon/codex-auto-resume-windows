@@ -108,6 +108,12 @@ impl Worker for Case {
             created: 123,
         }))
     }
+    fn forget_entry(&mut self, proof: &VerifiedHome, out: &mut dyn Output) {
+        // Told for ours by the script it names, so that one has to be there still.
+        assert!(self.root.join("home").join(records::KEPT).is_file());
+        crate::removal::unregister(proof, &self.registry, out).unwrap();
+        crate::points::at("forgotten", "entry").unwrap();
+    }
     fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32> {
         assert_eq!(
             child,
@@ -123,6 +129,12 @@ impl Worker for Case {
         }) = self.calls.last().copied()
         {
             self.register(skip_startup, stopped);
+            if self.problem == "icon" {
+                // The real one copies the icon of its own program folder, with whatever times that file has.
+                let bytes =
+                    fs::read(self.root.join(r"home\app\assets\codex-auto-resume.ico")).unwrap();
+                fs::write(self.root.join(r"home\codex-auto-resume.ico"), bytes).unwrap();
+            }
         }
         for action in ["state", "registration", "watcher"] {
             crate::points::at(action, "setup")?;

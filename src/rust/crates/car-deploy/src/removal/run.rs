@@ -151,6 +151,9 @@ impl Locked<'_> {
         let root =
             Folder::open(input.home).map_err(|_| failed(io.out, F::NoRuntime(Location(&dir))))?;
         let home = &root;
+        let _alone = self
+            .alone(home)
+            .ok_or_else(|| end(io.out, Outcome::Refused(Refusal::Busy)))?;
         let changed = |out: &mut dyn Output| end(out, Outcome::Refused(Refusal::RemovalChanged));
         let version = forward::version(home).unwrap_or_default();
         let now =

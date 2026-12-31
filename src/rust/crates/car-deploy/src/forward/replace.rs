@@ -236,9 +236,27 @@ impl Run<'_> {
 
     pub(super) fn confirm_files(&self) -> Result<()> {
         for (name, proof) in &self.originals.installed {
-            self.home.check_entry(Path::new(name), proof)?;
+            match self.home.check_entry(Path::new(name), proof) {
+                // The setup of the new version writes the icon of its own program folder over the one from the archive.
+                Err(_) if *name == RootFile::Icon.name() && self.own_icon()? => {}
+                answer => answer?,
+            }
         }
         Ok(())
+    }
+
+    fn own_icon(&self) -> Result<bool> {
+        let icon = RootFile::Icon;
+        let read = |folder: &Folder, name: &str| folder.read(name, icon.limit());
+        let Some((here, _)) = read(self.home, icon.name())? else {
+            return Ok(false);
+        };
+        for name in [icon.name(), r"app\assets\codex-auto-resume.ico"] {
+            if read(self.archive, name)?.is_some_and(|(there, _)| there == here) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub(super) fn confirm_root(&self, file: RootFile) -> Result<Option<Evidence>> {
@@ -315,19 +333,16 @@ impl Run<'_> {
                 let _ = self.home.retire(path);
             }
         }
-        if self.restore() {
-            for (file, proof) in &self.originals.roots {
-                if proof.is_none() || (*file == RootFile::Uninstaller && self.uninstaller.is_none())
-                {
-                    continue;
-                }
-                // Only the journal and the pending line decide anything. A copy
-                // that is held now is removed by the next run (leftovers).
-                let _ = Records::retire(self.home, &file.backup());
+        for (file, proof) in &self.originals.roots {
+            if proof.is_none() || (*file == RootFile::Uninstaller && self.uninstaller.is_none()) {
+                continue;
             }
-            if let Some(proof) = &self.originals.settings {
-                let _ = self.retire_tree(Path::new(SETTINGS_BACKUP), proof);
-            }
+            // Only the journal and the pending line decide anything. A copy
+            // that is held now is removed by the next run (leftovers).
+            let _ = Records::retire(self.home, &file.backup());
+        }
+        if let Some(proof) = &self.originals.settings {
+            let _ = self.retire_tree(Path::new(SETTINGS_BACKUP), proof);
         }
         if self.legacy {
             say(out, if busy { M::RuntimeBusy } else { M::RuntimeGone });

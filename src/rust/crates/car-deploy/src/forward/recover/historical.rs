@@ -209,8 +209,7 @@ fn migration(
         let current = Path::new(SETTINGS);
         let saved = Path::new(SETTINGS_BACKUP);
         if home.inspect(current)?.is_some() {
-            let dest = format!("{SETTINGS}.rust-{}", stamp.digits());
-            require(home.inspect(Path::new(&dest))?.is_none())?;
+            let dest = settings_aside(store.unused_stamp(&store.inventory()?, stamp)?);
             steps.push((current.into(), dest.into(), home.evidence(current)?));
         }
         steps.push((saved.into(), current.into(), home.evidence(saved)?));

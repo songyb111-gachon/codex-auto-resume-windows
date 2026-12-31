@@ -384,6 +384,7 @@ impl Locked<'_> {
             io.out,
         )?;
         let inv = store.inventory()?;
+        let stamp = store.unused_stamp(&inv, stamp)?;
         let returning = matches!(&state, State::Interrupted(p, _) if p.origin == Origin::Returning)
             || store.previous_edition() == Some(Edition::Advanced);
         let origin = if upgrade {

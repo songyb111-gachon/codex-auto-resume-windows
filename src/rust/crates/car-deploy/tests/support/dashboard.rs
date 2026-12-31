@@ -3,6 +3,8 @@ use crate::windows::protocol::{file, name};
 use crate::windows::{Desktop, Purpose, Window};
 use car_platform::spawn::Spawn;
 use std::cell::RefCell;
+use std::os::windows::fs::OpenOptionsExt;
+use std::time::UNIX_EPOCH;
 
 const EXE: &str = "CodexAutoResumeSettings.exe";
 struct Desk<'a> {
@@ -34,13 +36,16 @@ impl Catalog for Desk<'_> {
             self.tmp
                 .put(&format!("config\\{}", file(true, 7)), "unsaved");
         }
-        if self.active.get() && self.case == "late" && ms >= 9750 {
-            self.tmp.put(
-                &format!("config\\{}", file(false, 7)),
-                "--page=history --outside",
-            );
+        let late = matches!(self.case, "late" | "clock");
+        if self.active.get() && late && ms >= 9750 {
+            let note = format!("config\\{}", file(false, 7));
+            self.tmp.put(&note, "--page=history --outside");
+            if self.case == "clock" {
+                let note = fs::File::options().write(true).open(self.tmp.path(&note));
+                note.unwrap().set_modified(UNIX_EPOCH).unwrap();
+            }
         }
-        if (self.case == "late" && ms >= 10000) || (self.sent.get() && self.case == "old") {
+        if (late && ms >= 10000) || (self.sent.get() && self.case == "old") {
             return Ok(vec![]);
         }
         if self.case == "unknown" {
@@ -51,9 +56,6 @@ impl Catalog for Desk<'_> {
 }
 impl<'a> Desktop for Client<'a> {
     type Signal = Raised<'a>;
-    fn timestamp(&self) -> u64 {
-        0
-    }
     fn signal(&self, event: &str) -> Option<Raised<'a>> {
         assert_eq!(event, name(self.0.tmp.0.to_str().unwrap()));
         self.0.active.set(true);
@@ -248,6 +250,60 @@ fn closed_window_survives_failed_scan() {
         desk.launches.take(),
         [format!("--page={}", crate::windows::protocol::PAGES[2])]
     );
+}
+
+/// An answer counts by not having been there before the question, whatever the clock says; one that was there and could
+/// not be cleared counts for nothing.
+#[test]
+fn an_answer_is_told_from_an_older_note_without_the_clock() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    tmp.put(EXE, "");
+    let folder = tmp.folder();
+    let lock = tmp.lock();
+    let guard = lock.enter(|_| Ok(())).unwrap();
+    let proof = guard
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let mut opened = Vec::new();
+    for case in ["late", "clock", "old"] {
+        let desk = Desk {
+            tmp: &tmp,
+            time: Time::default(),
+            case,
+            sent: Cell::default(),
+            active: Cell::default(),
+            launches: RefCell::default(),
+        };
+        let client = Client(&desk);
+        let site = Installation {
+            proof: &proof,
+            catalog: &desk,
+            clock: &desk.time,
+            search: Search {
+                installer: 1,
+                starter: None,
+                cache: None,
+            },
+        };
+        let _held = (case == "old").then(|| {
+            let note = format!("config\\{}", file(false, 7));
+            tmp.put(&note, "--settings");
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(3)
+                .open(tmp.path(&note))
+                .unwrap()
+        });
+        let mut closed = site
+            .close_dashboards(&folder, &client, Purpose::Update, &mut Sink)
+            .unwrap();
+        closed.reopen(&client, true);
+        opened.push(desk.launches.take());
+    }
+    assert_eq!(opened[0].len(), 1);
+    assert_eq!(opened[0], opened[1]);
+    assert_eq!(opened[2], [""; 0]);
 }
 
 struct Sink;

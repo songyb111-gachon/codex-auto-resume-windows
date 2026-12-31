@@ -3,7 +3,7 @@
 use super::*;
 use crate::outcome::Rollback;
 use crate::records::{
-    backup::{Aside, Item, Purpose, SETTINGS_BACKUP},
+    backup::{Aside, Item, Purpose, SETTINGS_BACKUP, settings_aside},
     journal::{JOURNAL, Tree},
     phase::{PHASE, Snapshot, Undo},
     pick::{PICK, Restore},
@@ -100,6 +100,9 @@ impl Locked<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Resolution> {
         let home = input.home;
+        let _alone = self
+            .alone(home)
+            .ok_or_else(|| end(io.out, Outcome::Refused(crate::request::Refusal::Busy)))?;
         let recovered = self.recover(&mut input, io);
         let owed = input.reopen.take();
         let result = match recovered {
@@ -236,6 +239,8 @@ impl Locked<'_> {
                 && let Some(ours) =
                     Journal::rebased(&bytes, home.path().to_str().ok_or(Fault::Damaged)?)?
             {
+                // A cut in this very write has left its part, and no other publication has been cleared yet.
+                home.discard(JOURNAL)?;
                 home.write(JOURNAL, &ours, true)?;
             }
             store.journal()?;
@@ -424,6 +429,11 @@ impl Run<'_> {
             if must_end {
                 stopped(self.site, io.worker, io.out)?;
             }
+            // The new version has written itself down in Add or remove programs. One that never did, and never kept a
+            // script for it, comes back: while that script is there, the entry can be told for ours.
+            if changed && self.upgrade() && !self.goes_on && self.saved()?.roots[2] == "-" {
+                io.worker.forget_entry(self.site.proof, io.out);
+            }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
             if moved && self.upgrade() && !self.goes_on {
@@ -447,7 +457,7 @@ impl Run<'_> {
             {
                 require(home::can_restart(self.home))?;
                 let old = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
-                require(version(self.home).as_ref() == Some(old))?;
+                require(version(self.home).unwrap_or_default() == *old)?;
                 reader::register(
                     self.site,
                     old,

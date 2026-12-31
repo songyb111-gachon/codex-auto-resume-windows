@@ -1,11 +1,14 @@
 //! The public installer and the historical synchronous caller take the same
 //! recursive mutex. A parent PID, a handle or an environment hint cannot grant entry.
 use crate::event::{Answer, Unreadable};
+use crate::records::Records;
 use crate::request::Refusal;
+use car_platform::deployment::Folder;
 use car_platform::sync::KeptMutex;
 use std::{marker::PhantomData, rc::Rc};
 
 pub const INSTALL_MUTEX: &str = r"Local\CodexAutoResume.Install";
+const HOME_MUTEX: &str = r"Global\CodexAutoResume.Install";
 
 pub struct Installer(KeptMutex);
 
@@ -27,6 +30,30 @@ impl Drop for Locked<'_> {
     }
 }
 
+/// One installation, held against every session of this PC. Given back on the thread that took it.
+pub(crate) struct Alone {
+    gate: KeptMutex,
+    _thread: PhantomData<Rc<()>>,
+}
+impl Drop for Alone {
+    fn drop(&mut self) {
+        self.gate.give();
+    }
+}
+
+impl Locked<'_> {
+    /// `Local\` names are one Windows session's own, and a person may have two of them (Remote Desktop, a second sign-in).
+    /// The folder is known by what the disk calls it, so that no second spelling of it gets past. None: another holds it.
+    pub(crate) fn alone(&self, home: &Folder) -> Option<Alone> {
+        let gate = KeptMutex::new(&format!(r"{HOME_MUTEX}.{}", home.identity().ok()?));
+        gate.take().ok()?;
+        Some(Alone {
+            gate,
+            _thread: PhantomData,
+        })
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum EnterError {
     Refused(Refusal<'static>),
@@ -38,6 +65,11 @@ impl Installer {
     pub fn apart(name: &str) -> Self {
         assert!(!name.eq_ignore_ascii_case(INSTALL_MUTEX));
         Self(KeptMutex::new(name))
+    }
+
+    /// Whether this is the lock of the product itself, and no proof's.
+    pub fn real(&self) -> bool {
+        self.0.name() == INSTALL_MUTEX
     }
 
     /// Resolve any outside relaunch first. Reconciliation and snapshot verification

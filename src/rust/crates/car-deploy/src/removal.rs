@@ -8,7 +8,7 @@ use car_platform::deployment::{Folder, Kind};
 use std::path::{Path, PathBuf};
 
 mod entry;
-use entry::unregister;
+pub(crate) use entry::unregister;
 mod data;
 pub use data::purge;
 mod run;

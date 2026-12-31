@@ -11,6 +11,7 @@ use car_deploy::entry::{Call, Outside, install};
 pub use car_deploy::output::{Line, Stream};
 use car_deploy::plugin::transport::Native;
 pub use car_deploy::transaction::Installer;
+use car_platform::registry::{FakeRegistry, Registry, WinRegistry};
 
 /// `script`, the archive's own `install\install.ps1`, asked with `switches` in this process's environment. Every line
 /// goes to `said`; the code is the script's.
@@ -25,9 +26,16 @@ pub fn run(
         switches,
         environment: std::env::vars_os().collect(),
     };
+    // A proof has no entry of its own in Add or remove programs, and never looks at this PC's.
+    let registry: Box<dyn Registry> = if installer.real() {
+        Box::new(WinRegistry::current_user())
+    } else {
+        Box::new(FakeRegistry::new())
+    };
     let outside = Outside {
         reads: car_store::pick::readable,
         codex: Native(car_control::start_engine_here),
+        registry: &*registry,
     };
     install(installer, &call, outside, said)
 }

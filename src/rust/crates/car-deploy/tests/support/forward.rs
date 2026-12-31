@@ -94,9 +94,6 @@ impl windows::Desktop for Desk {
         }
         Some(())
     }
-    fn timestamp(&self) -> u64 {
-        1
-    }
     fn close(&self, _: &windows::Window, _: bool) -> Option<Option<usize>> {
         self.2.set(false);
         crate::points::at("close", "dashboard").unwrap();
@@ -176,6 +173,7 @@ struct Case {
     phases: Vec<(Phase, Checkpoint)>,
     refused: Option<i32>,
     counted: bool,
+    registry: car_platform::registry::FakeRegistry,
 }
 #[path = "worker.rs"]
 mod worker;

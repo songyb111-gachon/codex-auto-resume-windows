@@ -125,7 +125,8 @@ fn a_core_that_is_gone_is_said_once() {
     let root = folder("gone");
     let here = places(&root);
     let refusals = Refusals::default();
-    let mut cores = Cores::new(&here, &refusals, |_, _| false);
+    let registry = car_platform::registry::FakeRegistry::new();
+    let mut cores = Cores::new(&here, &refusals, |_, _| false, &registry);
     let mut out = Lines::default();
     for role in [Role::WatcherRunning, Role::Stop] {
         assert_eq!(cores.run(Source::Archive, role, &mut out), Ok(1));
@@ -186,7 +187,8 @@ fn a_setup_is_waited_for_by_its_own_name() {
     let root = folder("setup");
     let here = places(&root);
     let refusals = Refusals::default();
-    let mut cores = Cores::new(&here, &refusals, |_, _| false);
+    let registry = car_platform::registry::FakeRegistry::new();
+    let mut cores = Cores::new(&here, &refusals, |_, _| false, &registry);
     let child = command("echo watcher: running& exit 4");
     let who = Identity {
         pid: child.id(),

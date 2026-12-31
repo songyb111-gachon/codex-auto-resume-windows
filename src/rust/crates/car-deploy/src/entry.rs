@@ -42,11 +42,13 @@ pub struct Call {
     pub environment: Vec<(OsString, OsString)>,
 }
 
-/// What this crate is given because its owners stand above it: car-store's read-only look at a database, and the start
-/// of an engine that holds its image until the process is there.
-pub struct Outside<T> {
+/// What this crate is given because its owners stand above it: car-store's read-only look at a database, the start of an
+/// engine that holds its image until the process is there, and the registry.
+pub struct Outside<'a, T> {
     pub reads: fn(&Path, u8) -> bool,
     pub codex: T,
+    /// Where Add or remove programs is written down: this user's, or a proof's own.
+    pub registry: &'a dyn car_platform::registry::Registry,
 }
 
 struct Variables(Vec<(OsString, OsString)>);
@@ -203,7 +205,7 @@ fn moment() -> Option<(Stamp, String)> {
 
 /// Whether the run that has just stopped left an update of its own half made, which the script puts back before it
 /// ends. A cut found from before, a first installation and an accepted setup wait for the next run.
-fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
+pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
     matches!(
         stop.recovery,
         Some(Recovery::UndoCopy | Recovery::UndoMigration | Recovery::ResolveChild)
@@ -220,7 +222,7 @@ fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
 pub fn install(
     installer: &Installer,
     call: &Call,
-    outside: Outside<impl Transport>,
+    outside: Outside<'_, impl Transport>,
     said: &mut dyn FnMut(&Line),
 ) -> i32 {
     let refusals = Refusals::default();
@@ -241,7 +243,7 @@ pub fn install(
 fn under_lock(
     locked: &crate::transaction::Locked<'_>,
     call: &Call,
-    mut outside: Outside<impl Transport>,
+    mut outside: Outside<'_, impl Transport>,
     refusals: &Refusals,
     out: &mut Relay<'_>,
 ) -> i32 {
@@ -311,7 +313,12 @@ fn under_lock(
                 archive,
                 expected: expected.as_ref(),
             };
-            run.transact(locked, &places, &mut outside, refusals, out)
+            // The lock this run came in with is one Windows session's own. The same installation in another one of this
+            // person's has to wait as well, from the first look to the last pass.
+            match locked.alone(&home) {
+                Some(_alone) => run.transact(locked, &places, &mut outside, refusals, out),
+                None => out.end(Outcome::Refused(crate::request::Refusal::Busy)),
+            }
         }
     };
     if !there && code != 0 {
@@ -360,7 +367,7 @@ impl Run<'_> {
         &self,
         locked: &crate::transaction::Locked<'_>,
         places: &Places,
-        outside: &mut Outside<impl Transport>,
+        outside: &mut Outside<'_, impl Transport>,
         refusals: &Refusals,
         out: &mut Relay<'_>,
     ) -> i32 {
@@ -387,7 +394,7 @@ impl Run<'_> {
         let mut reply = self.reply();
         let switches: Vec<&str> = self.call.switches.iter().map(String::as_str).collect();
         let environment = Here::new(|core, engine: &Path| places.trusted(refusals, core, engine));
-        let mut cores = Cores::new(places, refusals, outside.reads);
+        let mut cores = Cores::new(places, refusals, outside.reads, outside.registry);
         let mut reopen = None;
         let mut settling = false;
         loop {
