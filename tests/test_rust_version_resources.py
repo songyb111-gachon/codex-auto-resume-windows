@@ -1,7 +1,7 @@
-"""Every Rust program of ours carries a version resource made from the manifest (Integration 16, seat relsmoke's alpha
-blocker: the core, the setup program, the link program, car_core.dll, car-legacy's python.exe and pythonw.exe and the
+"""Every Rust program of ours carries a version resource made from the manifest.
+Previously the core, the setup program, the link program, car_core.dll, car-legacy's python.exe and pythonw.exe and the
 advanced helpers had none, so Explorer's Properties, SmartScreen and Smart App Control showed them with no version,
-product or publisher - what v0.6.26's C# programs never were, scripts/build/make_gui.ps1's Get-VersionInfoSource giving each one).
+product or publisher - what v0.6.26's C# programs never were, scripts/build/make_gui.ps1's Get-VersionInfoSource giving each one.
 
 Read through Windows' own reader (FileVersionInfo, as the tag's tests/test_reproducible.py READ_VERSION and
 scripts/build/rust_smoke_archive.py read them) from cargo's release builds in src/rust/target and src/advanced/rust/target; a program

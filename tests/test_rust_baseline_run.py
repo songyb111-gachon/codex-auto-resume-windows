@@ -1,4 +1,4 @@
-"""The one-command baseline (RUSTIFY-DESIGN 5; seat r0base): `tests/rustdiff/baseline_all.py` and `baseline_sheet.py`, held by tests
+"""The one-command baseline: `tests/rustdiff/baseline_all.py` and `baseline_sheet.py`, held by tests
 that start no watcher, need no build and no quiet PC.
 
 * the spread of a measure over its rounds (nearest rank, the rule of the other baseline tools) and the gain between two sides;

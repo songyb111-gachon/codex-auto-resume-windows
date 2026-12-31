@@ -1,4 +1,4 @@
-"""`measure.run` as car-adv's (seat proxy4b2, advserve `p4b2` call `measure.run`, examples/advserve/ops_proxy4b2.rs): the
+"""`measure.run` as car-adv's (advserve `p4b2` call `measure.run`, examples/advserve/ops_proxy4b2.rs): the
 reference's signature, every hand the test passes asked back here - its session factory and the sessions it makes, the
 launcher, the backend's `app_identity`/`loaded`, `cli`, `ipc`, the named hands - and the run's world: the reference
 module's `time` and `uuid` as the test stands (a patched `time.sleep` is what car-adv sleeps by), its `clock` for the
@@ -7,7 +7,7 @@ Restart Manager's lock holders, the process inventory) are the reference's funct
 a scratch path; a backend's Codex home outside the scratch tree is refused before anything runs.
 
 Not forwarded (they stay the reference's): `complete` and the private helpers a test calls by name (one it patches is
-asked back: proxy4b3_helpers). The `codex_restart` hand (MALR) is asked as `restart` (seat proxy5c2): its `read`
+asked back: proxy4b3_helpers). The `codex_restart` hand (MALR) is asked as `restart`: its `read`
 callback crosses back into car-adv as the nested call `p4b2` `malr_read` with the ask's token, served by the asking frame.
 """
 from __future__ import annotations
@@ -34,8 +34,8 @@ TIMING = {"m2b_queue": "_M2B_QUEUE_SECONDS", "m2b_poll": "_M2B_POLL_SECONDS", "m
 def _module():
     """The reference's `measure` module. The reference imports it only where a measurement runs
     (`runtime.run_measurement`'s `from . import measure`), after `surfaces.measure` has refused a bad request, so a
-    runtime of car-adv's asked first (the bridge's `measure MZ`, Integration 16; the surfaces' `measure` command, seat
-    beta1's advsurface part 1) finds it not yet loaded: import it then, through the shim as the reference's own import
+    runtime of car-adv's asked first (the bridge's `measure MZ`; the surfaces' `measure`
+    command) finds it not yet loaded: import it then, through the shim as the reference's own import
     would."""
     found = sys.modules.get(MODULE)
     if found is None:
@@ -134,7 +134,7 @@ class _Asker:
         return self.hands[name](*args)
 
     def _restart(self, line):
-        # seat proxy5c2: MALR's `ctx._hand("codex_restart", getattr(ctx.backend, "codex_home", None), read)`; `read()` is
+        # MALR's `ctx._hand("codex_restart", getattr(ctx.backend, "codex_home", None), read)`; `read()` is
         # car-adv's probe read, asked back with this ask's token
         number, token = self.number, line["token"]
 
@@ -157,7 +157,7 @@ class _Asker:
         return [dict(each) if isinstance(each, dict) else each for each in reader(Path(line["path"]))]
 
     def _helper(self, line):
-        # seat proxy4b3: a private helper the test replaced (proxy4b3_helpers)
+        # A private helper the test replaced (proxy4b3_helpers)
         from . import proxy4b3_helpers
         return proxy4b3_helpers.answer(line)
 

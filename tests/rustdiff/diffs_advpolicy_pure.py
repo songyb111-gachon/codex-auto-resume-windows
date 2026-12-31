@@ -1,8 +1,8 @@
-"""S7.1b, arming's pure functions: the decisions arming makes of a view, a row, a policy and a table, one case each.
+"""arming's pure functions: the decisions arming makes of a view, a row, a policy and a table, one case each.
 
 `engine_version`, `compat_warning`, `warnings_for`, `standing` (the order of what overrides what), `departs`, `held_word`,
 `offers_send_again`, `kept_words`, `_rises`, `_confirmed`, `_claimed_at`, `_carried`, and autocheck's `settled` and `grade`
-(which arming reads: car-adv's `autocheck`, S7.2c's port), over generated views of the
+(which arming reads: car-adv's `autocheck`), over generated views of the
 Compatibility Registry (every state, a state of the wrong type, a missing engine), rows (every state, keep on, send again,
 the revision a person read or not), policies and tables of measurements, for every capability the edition has - the shipped
 ones, the hidden ones and the installation's.

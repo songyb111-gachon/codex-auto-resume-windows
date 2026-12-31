@@ -1,4 +1,4 @@
-//! The advanced edition's own roles of `codex-auto-resume.exe` (car-bin's role registry, P7-DESIGN 2.4): the first
+//! The advanced edition's own roles of `codex-auto-resume.exe` (car-bin's role registry): the first
 //! word, then the reference's entry point over the product's world (car-adv `product`).
 
 use std::io::Read;

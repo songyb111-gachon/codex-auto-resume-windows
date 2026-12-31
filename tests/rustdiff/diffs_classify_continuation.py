@@ -1,4 +1,4 @@
-"""S2.1, car-policy's `continuation.py`: the continuation text, equal in all 22 languages (PLAN 5.3, P2's done-check).
+"""car-policy's `continuation.py`: the continuation text, equal in all 22 languages.
 
 * TextDiff - `build()` for every category (the 14 the classifier has, and one it has not) in every catalog language
   (and one it has not), every style (the four, the folded `careful`, a bogus one), every Custom choice the settings

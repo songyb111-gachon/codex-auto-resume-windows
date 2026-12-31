@@ -1,4 +1,4 @@
-"""S7.2e1: the small capabilities of sends and turns against the v0.6.26 tag's (P7-DESIGN 3.2 `diffs_advturns_*`):
+"""The small capabilities of sends and turns against the v0.6.26 tag's:
 silent_continuation (P15), every_conversation (P19), other_sessions (P18, P16), parallel_dispatch (P12) and
 once_more_when_unsure (P7), each through the runtime off, watched and on, with the edges of what each hook is handed.
 

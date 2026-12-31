@@ -1,4 +1,4 @@
-//! The advanced edition's car-core-stub (seat coreharness): the program the CODEX_AR_CORE=rust shim starts in the
+//! The advanced edition's car-core-stub: the program the CODEX_AR_CORE=rust shim starts in the
 //! advanced lane (CODEX_AR_EDITION=advanced, tests/rustdiff/shim.py `executable`), with the plug the advanced edition's
 //! codex-auto-resume.exe hands car-bin (src/main.rs: car-adv's `product::plug`, Windows' UI languages for its words) -
 //! where the standard workspace's stub hands the NULL plug. Its body is the standard stub's own source
@@ -10,7 +10,7 @@
 //! (the Python lane's PYTHONPATH="src;src/advanced/src"), so the plug is made over `src/advanced/` - `product::plug_in`, the
 //! same factory with that root - and the core's own installation stays the repository (plugin.json, `src/`).
 //!
-//! What the advanced plug reaches outside this process is never this PC's (seat guardfix, REVIEW-gate2 FIX 3): the
+//! What the advanced plug reaches outside this process is never this PC's: the
 //! Python tests stand in for `credentials.Secrets`' backend, the report's gh and the cards' hands with patches this
 //! program cannot see. So before anything runs, CAR_NO_REAL_SECRETS and CAR_NO_REAL_NETWORK are set where the shim did
 //! not name a file for them (car-platform's Credential Manager reads, writes and deletes nothing - its targets are not

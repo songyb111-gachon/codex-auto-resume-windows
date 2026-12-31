@@ -70,6 +70,7 @@ where
         at: f64,
     ) -> StateResult<(bool, i64)> {
         self.check("move_to")?;
+        #[cfg(feature = "proxy-test")]
         if let Some(replaced) = self.faults.replacement("move_to") {
             let word = |text: &str| Value::Str(text.into());
             let mut keywords: Vec<(&'static str, Value)> = vec![

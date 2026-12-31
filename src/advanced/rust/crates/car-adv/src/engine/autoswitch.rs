@@ -189,17 +189,20 @@ impl AutoSwitch {
 
     /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
     /// the saved account to switch to, or None; `others` kept as the look keeps it.
+    #[cfg(feature = "proxy-test")]
     pub fn choose_now(&self, now: f64) -> Result<Option<Value>, Fault> {
         choose(&mut lock(&self.inner), now)
     }
 
     /// `_not_finished(target)` (the advanced proxy's test seam, seat proxy5c2: the reference's private method a test
     /// calls by name): one notice that a switch did not finish, keyed by its target.
+    #[cfg(feature = "proxy-test")]
     pub fn not_finished_now(&self, target: &Value) {
         not_finished(&mut lock(&self.inner), target);
     }
 
     /// `_why_not(view, rows)` (test seam, seat proxy5c2): the closed word that holds this look, or None.
+    #[cfg(feature = "proxy-test")]
     pub fn why_not_now(
         &self,
         view: &dyn View,
@@ -209,57 +212,15 @@ impl AutoSwitch {
     }
 
     /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
+    #[cfg(feature = "proxy-test")]
     pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
         schedule(&lock(&self.inner), scoped, record, eligible_at)
     }
-
-    /// The fields a diff compares after a look: the episode, the last switch, the notice, the others counted, what
-    /// was told.
-    pub fn memory(&self) -> Value {
-        let inner = lock(&self.inner);
-        let mut found = Map::new();
-        found.insert(
-            Str::new("episode"),
-            inner.episode.as_ref().map_or(Value::Null, |each| {
-                let mut sorted = each.clone();
-                sorted.sort_by_key(car_machine::pytext::py_str);
-                Value::Array(sorted)
-            }),
-        );
-        found.insert(
-            Str::new("switched_at"),
-            inner.switched_at.map_or(Value::Null, Value::Float),
-        );
-        found.insert(
-            Str::new("notice"),
-            inner.notice.clone().unwrap_or(Value::Null),
-        );
-        found.insert(Str::new("others"), Value::from(inner.others));
-        found.insert(
-            Str::new("told"),
-            Value::Array(
-                inner
-                    .told
-                    .iter()
-                    .map(|(word, from, to, put_in, step)| {
-                        Value::Array(vec![
-                            text(word),
-                            from.clone(),
-                            to.clone(),
-                            put_in.clone(),
-                            step.clone(),
-                        ])
-                    })
-                    .collect(),
-            ),
-        );
-        found.insert(
-            Str::new("looked"),
-            inner.looked.map_or(Value::Null, Value::Float),
-        );
-        Value::Object(found)
-    }
 }
+
+#[path = "../../tests/proxy/autoswitch.rs"]
+#[cfg(feature = "proxy-test")]
+mod proxy;
 
 fn count(scoped: &Scoped<'_>, code: &str) {
     let _ = scoped.count(&text(code));
@@ -415,6 +376,7 @@ fn settled_word(inner: &mut Inner, scoped: &Scoped<'_>, settled: &str, intent: &
 }
 
 fn intent_of(inner: &Inner) -> Result<Value, Fault> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced("store.intent", &[]) {
         return found;
     }
@@ -426,20 +388,25 @@ fn intent_of(inner: &Inner) -> Result<Value, Fault> {
 /// name with the look's own arguments - None where it was not replaced, and car-adv's own runs. A store a test handed
 /// that is not saved accounts of its own (a stand-in object) is asked the same way: `store.intent`,
 /// `store.attempts`, `store.note_attempts`.
+#[cfg(feature = "proxy-test")]
 pub type Replaced = Box<dyn Fn(&str, &[Value]) -> Option<Result<Value, Fault>> + Send + Sync>;
 
+#[cfg(feature = "proxy-test")]
 static REPLACED: std::sync::OnceLock<Replaced> = std::sync::OnceLock::new();
 
 /// Install the test seam [`Replaced`], once (advserve).
+#[cfg(feature = "proxy-test")]
 pub fn install_replaced(hook: Replaced) {
     let _ = REPLACED.set(hook);
 }
 
+#[cfg(feature = "proxy-test")]
 fn replaced(name: &str, args: &[Value]) -> Option<Result<Value, Fault>> {
     REPLACED.get().and_then(|hook| hook(name, args))
 }
 
 /// A replaced swap function's word as the closed words hold it (an unknown word is kept as it was said).
+#[cfg(feature = "proxy-test")]
 fn outcome_word(found: &Value) -> Option<&'static str> {
     let Value::Str(word) = found else {
         return None;
@@ -456,6 +423,7 @@ fn outcome_word(found: &Value) -> Option<&'static str> {
 
 /// `swap.recover(paths, store, home, read_real=, restart=_restart_now)`.
 fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'static str>, Fault> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced("swap.recover", &[]) {
         return Ok(outcome_word(&found?));
     }
@@ -511,16 +479,22 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     if !matches!(intent_of(inner)?, Value::Null) {
         return Ok(()); // a switch not settled yet: no other
     }
+    #[cfg(feature = "proxy-test")]
     let rows = match replaced("waiting", &[Value::Float(now)]) {
         Some(found) => found?
             .into_array()
             .map_err(|_| Fault::new("TypeError", "the waiting rows"))?,
         None => waiting(view, now)?,
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let rows = waiting(view, now)?;
+    #[cfg(feature = "proxy-test")]
     let why = match replaced("why_not", &[Value::Array(rows.clone())]) {
         Some(found) => !matches!(found?, Value::Null),
         None => why_not(inner, view, &rows)?.is_some(),
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let why = why_not(inner, view, &rows)?.is_some();
     if why {
         return Ok(());
     }
@@ -560,10 +534,13 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         }
         return Ok(());
     }
+    #[cfg(feature = "proxy-test")]
     let target = match replaced("choose", &[Value::Float(now)]) {
         Some(found) => Some(found?).filter(|found| !matches!(found, Value::Null)),
         None => choose(inner, now)?,
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let target = choose(inner, now)?;
     let Some(target) = target else {
         if inner.others == 0 {
             return Ok(()); // nothing saved but the account in use: nothing to be at a limit
@@ -644,6 +621,7 @@ fn put_in(
     begins: &mut dyn FnMut(&Profiles) -> bool,
 ) -> Result<(&'static str, Vec<Value>), Fault> {
     let home = (inner.seams.home)()?;
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced("swap.switch", &[target.clone(), Value::Float(now)]) {
         let found = found?;
         let outcome = outcome_word(&found).ok_or_else(|| Fault::new("TypeError", "an outcome"))?;

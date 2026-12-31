@@ -1,6 +1,6 @@
-"""Seat portfixc (branch car-v0627-portfixc): two differences between the reference and the Rust crates that earlier seats
-had kept under an "oddity" label although the two sides answered differently (AUDIT-v0628 417 and 88; AUDIT-CLASSIFY-2
-P4 and P7). Each class fails on car-v0627-int15 at 710599294; the expectation is the reference's answer.
+"""Two differences between the reference and Rust that earlier tests
+had kept under an "oddity" label although the two sides answered differently.
+Each class fails at 710599294; the expectation is the reference's answer.
 
 * NoProfile      - P4. `plugin_setup.runtime_home()` is `os.environ.get("USERPROFILE") or str(Path.home())`; with USERPROFILE
                    and HOMEPATH both unset `Path.home()` raises RuntimeError("Could not determine home directory."), so
@@ -355,7 +355,7 @@ class DeepRunRecord(DeepBase):
                                     ("with no home", lambda home: '{"deep": %s}' % body),
                                     ("nothing but the nesting", lambda home: body)):
                     for argv in (["verify-home"], ["claim-home"]):
-                        # A folder whose runtime.json is not this home's is somebody's (REV-INST-1): v0.6.26 claimed it.
+                        # A folder whose runtime.json is not this home's is somebody's: v0.6.26 claimed it.
                         name = "%s %d %s %s" % (shape, levels, label, argv[0])
                         foreign = argv == ["claim-home"] and label != "naming this home"
                         with self.subTest(shape=shape, levels=levels, record=label, argv=argv):
@@ -388,7 +388,7 @@ class DeepManifest(DeepBase):
         self.manifest.write_text(body[:-1] + ', "deep": %s}' % nested, encoding="utf-8")
 
     def compare_enable(self, label, files, files2, calls, calls2):
-        # J7-1: an installed home retains its policy. Only enable's own log and
+        # An installed home retains its policy. Only enable's own log and
         # its watcher probe between protocol and startup registration disappear.
         def enable(side, trace):
             probe = trace.pop(4) if trace[4] == ["watcher_running"] else None

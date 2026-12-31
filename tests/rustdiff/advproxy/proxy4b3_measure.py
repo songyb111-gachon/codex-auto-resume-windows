@@ -1,7 +1,7 @@
-"""`Runtime.run_measurement` as car-adv's (seat proxy4b3, advserve `p4b3` call `runtime.run_measurement`,
+"""`Runtime.run_measurement` as car-adv's (advserve `p4b3` call `runtime.run_measurement`,
 examples/advserve/ops_proxy4b3.rs): car-adv's `Runtime::run_measurement` over the seams the runtime was given
 (`measure_session_factory=`, `measure_backend=`, `measure_launcher=`, `measure_cli=`, `measure_ipc=`, `measure_hands=`,
-`evidence_dir=`), each asked back here as proxy4b2's `measure.run` asks them, and over asked live builders: a test's
+`evidence_dir=`), each asked back here as `measure.run` asks them, and over asked live builders: a test's
 replacement of `measure.live_launcher` or `measure.live_hands` is called here; one it did not replace is refused (the
 reference's own would open a real session, start MW's WMI chain or arm a real wake timer on this PC). A test's replaced
 `measure.run` is called here with what car-adv's runtime handed it - the hands the live builder made, as they are.
@@ -17,7 +17,7 @@ LIVE = ("live_backend", "live_session_factory", "live_launcher", "live_cli", "li
 
 
 class _RunAsker(proxy4b2_measure._Asker):
-    """The test's side of one `run_measurement`: proxy4b2's answers, and the live builders and a replaced run."""
+    """Test callbacks for `run_measurement`, including stand-ins for live builders and the run itself."""
 
     def __init__(self, runtime, **hands):
         super().__init__(**hands)

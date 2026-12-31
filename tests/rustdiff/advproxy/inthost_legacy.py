@@ -1,4 +1,4 @@
-"""Seat inthost (H3a, the maintainer's answer (a) of 2026-12-14): an older version's UsageStop run over car-adv's
+"""An older version's UsageStop run over car-adv's
 usage_pause - test_advanced_usagestop_doubt_legacy and test_advanced_usagestop_legacy_hold.
 
 Those tests read engine/usagestop.py from the v0.6.25 and v0.6.26-beta tags and `patch.multiple(UsageStop, ...)` every

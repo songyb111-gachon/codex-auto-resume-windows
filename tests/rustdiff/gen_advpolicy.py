@@ -12,10 +12,10 @@ advanced, every home a scratch folder) and dumps, as JSON:
 * `measured`:   measured.MEASURED, the build-time table of what each measurement found
                                                                            -> car-adv-policy/src/measured_gen.rs
 * `registry`:   each capability of registry.DEFINITIONS, WAITING, INSTALLED_ONLY and SHOWN_ORDER as data (every field
-                but `make`, the factory the plug seat attaches) and registry's constants -> car-adv-policy/src/registry_gen.rs
+                but `make`, the factory the plug attaches) and registry's constants -> car-adv-policy/src/registry_gen.rs
 * `statement`:  the catalog key lists (statement.PAGE_KEYS, CONTINUATION_KEYS, EDITION_KEYS)
                                                                            -> car-adv-policy/src/statement_gen.rs
-(autocheck.CHECKS is no longer generated: S7.2c's car-adv/src/autocheck.rs holds the whole table, and
+(autocheck.CHECKS is no longer generated: car-adv/src/autocheck.rs holds the whole table, and
 diffs_advcodex_autocheck.py holds every row of it to the tag's.)
 
 Nothing here is written by hand: a word that changes in Python fails `--check`, and the diffs (diffs_advpolicy_*.py)
@@ -262,11 +262,11 @@ def dump(ref: str | None) -> dict:
     return json.loads(done.stdout.decode("utf-8"))
 
 
-# What the maintainer added after the tag, each with its seat and its entry of intended.json:
-# * seat acctmask (issue #74, the maintainer 2026-12-08): account_auto_switch's switch Show full email addresses (registry
+# What the maintainer added after the tag, each with its entry of intended.json:
+# * Issue #74: account_auto_switch's switch Show full email addresses (registry
 #   SWITCH: 1 on, 2 off; off by default), its option key and its label and note on the Advanced page
 #   (intended.json "acctmask-full-email-option").
-# * seat minor4 (beta.3 live check, V9 note 5): `page.confirm.keep_choice_off`, the arming question's sentence for Keep it on
+# * beta.3: `page.confirm.keep_choice_off`, the arming question's sentence for Keep it on
 #   unticked (the ticked one is the tag's `page.confirm.keep_choice`); its page key joins the tag's
 #   (intended.json "acctmask-full-email-page-keys", whose Rust PAGE_KEYS carries it).
 AMENDED = {

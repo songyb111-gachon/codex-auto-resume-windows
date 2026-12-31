@@ -1,4 +1,4 @@
-//! What tests/test_usage_clicks_window.py held of the C# window's "Why it is waiting" (ledger LED4).
+//! What tests/test_usage_clicks_window.py held of the C# window's "Why it is waiting".
 use super::*;
 use crate::{
     actions::tests::*,

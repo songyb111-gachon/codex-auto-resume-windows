@@ -1,4 +1,4 @@
-"""S1.1, car-config: `Paths`, the project root and version, Codex discovery and the log, held to the reference tag.
+"""car-config: `Paths`, the project root and version, Codex discovery and the log, held to the reference tag.
 
 * PathsDiff - `Paths` for 24 homes (spaces, non-ASCII, a path past 260 characters, UNC-like and verbatim forms, forward
   slashes, dot segments, another letter case, 8.3 names, `~`, relative, from the environment, from the project root), each
@@ -261,14 +261,14 @@ class ConfigBase(Leaves):
             want, got = replaced(want, str(real[ours]), "@@"), replaced(got, str(real[theirs]), "@@")
             want, got = replaced(want, str(ours), "@@"), replaced(got, str(theirs), "@@")
             if json.dumps(want, ensure_ascii=False, sort_keys=False) != json.dumps(got, ensure_ascii=False, sort_keys=False):
-                # A difference fails unless an entry of intended.json names this case and both answers (F1, fixa).
+                # A difference fails unless an entry of intended.json names this case and both answers.
                 self.assertFalse(intended.reordered(want, got), "%s: case %d: the keys are in another order" % (label, index))
                 intended.held(self, intended.case_name(label, template[index]), want, got,
                               message="differs at %s" % where(want, got))
         return expected
 
 
-# SYSTEMROOT in one spelling (seat rdfix): Windows names the same folder C:\WINDOWS on a PC that was upgraded (the one the
+# SYSTEMROOT in one spelling: Windows names the same folder C:\WINDOWS on a PC that was upgraded (the one the
 # intended entries were recorded on) and C:\Windows on a GitHub runner, and a case is named by its template, environment
 # included - so the one folder made two case names and the runner's matched no entry. Upper case is the same folder to
 # every Windows call either side makes.
@@ -353,7 +353,7 @@ class OwnedDiff(ConfigBase):
             for home, parts in {
                 "empty": {}, "marked": {marker: text, "config/" + marker: text, "logs/" + marker: text},
                 "only config": {"config/" + marker: text}, "unmarked": {"config/settings.json": "{}", "logs/auto-resume.log": "x"},
-                # config/ a file: ensure()'s mkdir raises FileExistsError and logs/ is never made (Integration 8)
+                # config/ a file: ensure()'s mkdir raises FileExistsError and logs/ is never made
                 "config a file": {"config": "x"},
             }.items():
                 (root / home).mkdir(parents=True)
@@ -419,7 +419,7 @@ class OwnedDiff(ConfigBase):
             template.append(["paths.report", "@/" + home, "@/root", ENV, "@/", False, extra])
         # `junction` has config/ a junction out of the home (ensure() refuses it, both ways) and `junction in` has config/ a
         # junction to a folder inside the home: `Path.is_symlink()` is false for it, so the tag's ensure() lets it pass, and
-        # so does car-config's, whose link probe is car-platform's (the one reparse-tag reader, D3; the harness wires it in).
+        # so does car-config's, whose link probe is car-platform's (the one reparse-tag reader; the harness wires it in).
         for home in ("empty", "marked", "full", "junction", "junction in", "config a file"):
             template.append(["paths.mutate", "@/" + home, "@/root", ENV, "@/", False, extra])
         # a file of the home that the mutation made is then listed: so is what it did NOT make
@@ -433,7 +433,7 @@ class OwnedDiff(ConfigBase):
             _number, line = harness.call("leaves.batch", cases=[["paths.mutate", str(theirs / "junction in"), str(theirs / "root"),
                                                                  dict(ENV, USERPROFILE=str(theirs)), str(theirs), False, []]])
         answer = json.loads(line.decode("utf-8"))["reply"]["value"][0]["ok"]
-        # F1 (fixa): the tag lets it pass (None); Rust refuses it as a link (the entry of intended.json holds both answers).
+        # The tag lets it pass (None); Rust refuses it as a link (the entry of intended.json holds both answers).
         self.assertIsNotNone(answer["ensure"], "a junction inside the home is refused by ensure()")
         self.assertTrue(answer["claim_home"])
         RECORD.append("Paths ownership: owns, owns_home (marker, config's marker, runtime.json of seven kinds), the owned state, advanced, "

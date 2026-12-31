@@ -1,4 +1,4 @@
-"""The soak's advanced edition (soak.py --edition advanced, seat advsoak): how its world is laid out, what is armed in it
+"""The soak's advanced edition (soak.py --edition advanced): how its world is laid out, what is armed in it
 and how, and the proof that the watcher really loaded it.
 
 The advanced watcher is another program than the standard one: its core is the advanced workspace's `car_core.dll`

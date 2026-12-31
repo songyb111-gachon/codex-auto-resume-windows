@@ -1,4 +1,4 @@
-"""What the S7.1b diffs (diffs_advpolicy_*.py) share: a family of cases run through the advanced reference and car-adv's probe.
+"""What the diffs (diffs_advpolicy_*.py) share: a family of cases run through the advanced reference and car-adv's probe.
 
 A family is a script that runs under the reference tag's advanced edition (`advref.run`) and prints
 `{"cases": [[op, arg, ...], ...], "results": [{"ok": value} | {"error": "ClassName"}, ...]}`: the cases it made and what the
@@ -8,7 +8,7 @@ named with both answers.
 
 `PRELUDE` is what every script starts with: the case runner, the normaliser that turns tuples and sets into the lists and
 sorted lists a JSON answer has, the dump of a capability definition (`dump_def`) and the builder of one from that dump
-(`build_def`, `make` being a stand-in: the factory is the plug's, not this seat's).
+(`build_def`, `make` being a stand-in: the factory is the plug's).
 """
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ class AdvDiff(unittest.TestCase):
         self.assertEqual(len(actual), len(expected))
         from rustdiff import intended
         for index, (want, got) in enumerate(zip(expected, actual)):
-            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            # Through the intended differences' rails, each case named by its label and content.
             intended.held_where_named(
                 self, label, cases[index] if name is None else name(cases[index]), want, got,
                 diffs.encode(want) == diffs.encode(got),

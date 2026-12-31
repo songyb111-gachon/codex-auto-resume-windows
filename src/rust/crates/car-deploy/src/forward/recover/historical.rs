@@ -15,18 +15,48 @@ fn original_tree(home: &Folder, j: &Journal, tree: Tree) -> Result<String> {
     let name = if home.inspect(Path::new(&aside))?.is_some() {
         aside
     } else {
-        let saved = home.read(&receipt(j, tree), 128)?.ok_or(Fault::Damaged)?.0;
-        require(saved == fingerprint(home, tree.name())?.as_bytes())?;
+        in_place(home, j, tree)?;
         tree.name().to_owned()
     };
     Ok(name)
+}
+
+/// A tree of the journal with nothing aside. The installers that wrote it move
+/// `app` first and put it back first. So `app` is the original there, and so is
+/// `runtime` unless a new `app` stands beside the old one after a finished copy.
+fn in_place(home: &Folder, j: &Journal, tree: Tree) -> Result<()> {
+    if let Some((saved, _)) = home.read(&receipt(j, tree), 128)? {
+        return require(saved == fingerprint(home, tree.name())?.as_bytes());
+    }
+    let there = |name: &str| -> Result<bool> { Ok(home.inspect(Path::new(name))?.is_some()) };
+    if tree == Tree::App || !there(&j.aside(Tree::App))? || !there(Tree::App.name())? {
+        return Ok(());
+    }
+    // An `app` that was held stays half copied while `runtime` is put back.
+    require(
+        j.copied() == Some(false)
+            && file(home, home::REQUIRED[1])?
+            && file(home, home::REQUIRED[2])?,
+    )
+}
+
+/// A finished copy whose trees had begun to change places again.
+fn returning(home: &Folder, j: &Journal) -> Result<bool> {
+    let there = |name: &str| -> Result<bool> { Ok(home.inspect(Path::new(name))?.is_some()) };
+    let mut asides = 0;
+    let mut gone = false;
+    for &tree in j.trees() {
+        asides += usize::from(there(&j.aside(tree))?);
+        gone |= !there(tree.name())?;
+    }
+    Ok(asides > 0 && (gone || asides < j.trees().len()))
 }
 
 // Historical Rust installers left no private coordinator. Require agreement
 // between the pending origin, journal and both complete original trees.
 fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pending>> {
     let migration = store.migration()?;
-    if migration == Default::default() || migration.settings {
+    if migration == Default::default() || migration.settings || j.trees().len() == 1 {
         return Ok(None);
     }
     let Some((bytes, _)) = home.read(records::PENDING, 4096)? else {
@@ -62,19 +92,10 @@ fn retry_copy(home: &Folder, j: &Journal, store: &Store<'_>) -> Result<Option<Pe
     Ok(Some(pending))
 }
 
+/// Whether an installation has to go over what stands there now: the finished
+/// copy, or what was already half an installation before that copy began.
 fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) -> Result<bool> {
-    for tree in [Tree::App, Tree::Runtime] {
-        if !journal.trees().contains(&tree) {
-            // No evidence that an added destination belongs to the old installation.
-            say(out, M::RestoreFailed);
-            say(
-                out,
-                M::Path(Location(&home.path().join(tree.name()).to_string_lossy())),
-            );
-            say(out, M::AsideSafe);
-            return Err(Fault::Damaged.into());
-        }
-    }
+    let half = journal.trees().len() == 1;
     let mut spare = Vec::new();
     let mut restore = Vec::new();
     let mut keep = false;
@@ -87,7 +108,7 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
         };
         match action {
             Action::NoAside => {
-                original_tree(home, journal, tree)?;
+                in_place(home, journal, tree)?;
                 require(home.inspect(target)? == Some(Kind::Directory))?;
             }
             Action::PreserveBoth => keep = true,
@@ -140,7 +161,18 @@ fn trees(home: &Folder, journal: &Journal, retry: bool, out: &mut dyn Output) ->
         );
         say(out, M::AsideSafe);
     }
-    Ok(keep)
+    Ok(keep || half)
+}
+
+fn forget_receipts(home: &Folder, j: &Journal) {
+    for &tree in j.trees() {
+        let note = receipt(j, tree);
+        if let Ok(Some((saved, _))) = home.read(&note, 128)
+            && fingerprint(home, tree.name()).is_ok_and(|id| id.as_bytes() == saved)
+        {
+            let _ = home.retire(Path::new(&note));
+        }
+    }
 }
 
 fn migration(
@@ -212,7 +244,7 @@ fn migration(
     Ok(())
 }
 
-fn pick(
+pub(crate) fn pick(
     home: &Folder,
     store: &Store<'_>,
     site: &Installation<'_>,
@@ -303,12 +335,16 @@ pub(super) fn recover(
             defer(io.out, Recovery::UndoMigration)
         })?
         .flatten();
-    let keep = if let Some(j) = &journal {
-        trees(home, j, original.is_some(), io.out)
-            .inspect_err(|_| say(io.out, M::InstallArchiveAgain))?
-    } else {
-        false
-    };
+    if let Some(j) = &journal {
+        let back = original.is_some() || picked.is_some() || returning(home, j)?;
+        if trees(home, j, back, io.out).inspect_err(|_| say(io.out, M::InstallArchiveAgain))? {
+            // No record of setup acceptance. Retire the copy interlock and repair.
+            // Copies left beside a whole installation go with that repair.
+            forget_receipts(home, j);
+            Records::retire(home, JOURNAL)?;
+            return Ok(None);
+        }
+    }
     let installed = version(home).ok_or(Fault::Damaged)?;
     let legacy = !file(home, CORE)? && file(home, home::REQUIRED[3])?;
     require(home::can_restart(home))?;
@@ -328,17 +364,10 @@ pub(super) fn recover(
     } else {
         skip
     };
-    if let Some(record) = picked {
-        require(record.installed() == installed)?;
+    // A pick from another version than this one was overtaken by an installation.
+    if let Some(record) = picked.filter(|p| p.installed() == installed) {
         running |= record.was_running(&installed);
         pick(home, store, site, io.worker, &installed, io.out)?;
-    }
-    if keep {
-        // No record of setup acceptance. Leave the old asides intact,
-        // retire the copy interlock only for a validated target and repair.
-        require(store.pick()?.is_none())?;
-        Records::retire(home, JOURNAL)?;
-        return Ok(None);
     }
     let code = reader::register(site, &installed, running, skip, io.worker, io.out)?;
     let owed = code == 2 && running;
@@ -357,17 +386,18 @@ pub(super) fn recover(
     require(store.complete(owed)?)?;
     store.retire_pick()?;
     Records::retire(home, JOURNAL)?;
-    if let Some(j) = journal {
-        for &tree in j.trees() {
-            let note = receipt(&j, tree);
-            if let Ok(Some((saved, _))) = home.read(&note, 128)
-                && fingerprint(home, tree.name()).is_ok_and(|id| id.as_bytes() == saved)
-            {
-                let _ = home.retire(Path::new(&note));
-            }
-        }
+    if let Some(j) = &journal {
+        forget_receipts(home, j);
     }
-    say(io.out, M::FilesRestored);
+    say(
+        io.out,
+        if legacy {
+            M::LegacyRestored
+        } else {
+            M::FilesRestored
+        },
+    );
+    end(io.out, Outcome::Failed(F::Rollback(Rollback::Restored)));
     Ok(Some(Resolution::Restored(if code == 2 {
         Registration::Unconfirmed
     } else {

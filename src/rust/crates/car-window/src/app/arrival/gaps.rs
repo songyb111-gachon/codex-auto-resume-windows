@@ -1,4 +1,4 @@
-//! What tests/test_gui_v0624_dashboard.py held of the C# window's eggs on the version pill (ledger LED4).
+//! What tests/test_gui_v0624_dashboard.py held of the C# window's eggs on the version pill.
 use super::*;
 use crate::{actions::tests::map, data::tests::golden, plug::NoPlug};
 use car_ui::theme::{Design, Theme};

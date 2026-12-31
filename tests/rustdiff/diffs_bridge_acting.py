@@ -1,10 +1,10 @@
-"""car-control's acting bridge commands (seat S5.1b): the same requests through the reference tag's `controlcli` and
+"""car-control's acting bridge commands: the same requests through the reference tag's `controlcli` and
 through car-control, over the same scratch installation and the same world (bridgeworld's, with actworld's acting
 stand-ins), held equal byte for byte: the replies and the exit code, every file the commands wrote (settings,
 power-action.json, once-words.json, the usage checks, a diagnostics bundle, codex-start.log), every row of the state
 afterwards, and the calls each side made through its Host seam - in order, with their arguments.
 
-* GoldenActsDiff   - every case the wire goldens ask of the S5.1b commands (`wiregolden.BRIDGE_CASES`), their
+* GoldenActsDiff   - every golden case for acting commands (`wiregolden.BRIDGE_CASES`), their
                      stand-ins (`using`) given as the world or as files made before the stream.
 * WatcherDiff      - start-watcher and stop-watcher over the mutex's answers in turn, the launch refused or ended,
                      the launcher missing, the install lock, a chosen Python; startup over the Run key's answers.
@@ -88,7 +88,7 @@ def armed(**changes) -> dict:
     arming = {"nonce": "0123456789abcdef", "action": "shut_down", "after": "any_end", "repeat": "always",
               "grace_seconds": 1800, "armed_at": at, "since": at, "carried": [], "stop_at": None}
     arming.update(changes.pop("armed", {}))
-    # The file's own FORMAT (poweraction.FORMAT); "codex-auto-resume-power-action/1", written here until seat covhost,
+    # The file's own FORMAT (poweraction.FORMAT); "codex-auto-resume-power-action/1", once written here,
     # is no file the tag believes, so every arming of test_power_writers was read as none on both sides.
     document = {"format": "codex-auto-resume/power-action/1", "armed": arming, "shown": None, "last": None}
     document.update(changes)
@@ -157,7 +157,7 @@ class ActingBase(BridgeBase):
         super(BridgeBase, cls).setUpClass()
         profile = Path(tempfile.mkdtemp(prefix="car-v0627-bridge6-profile-"))
         cls.addClassCleanup(shutil.rmtree, profile, True)
-        # S5.1b: the power guard is set for the harness as every test runner sets it (fix4 S3).
+        # The power guard is set for the harness as every test runner sets it (fix4 S3).
         # A registry of its own: setup looks for another installation there, and a developer's PC has one.
         cls.harness = core.Harness(reference.scratch_environment(
             profile, CAR_NO_POWER_ACTION="1", CAR_NO_REAL_REGISTRY=str(profile / "registry"))).__enter__()
@@ -179,10 +179,10 @@ class ActingBase(BridgeBase):
                  compare_logs=None):
         """Both sides on fresh copies at one path; everything compared. Returns the reference's output.
 
-        `held`: True judges the method's answer through `intended.held`; a tuple of file names (seat cxstart) judges the
+        `held`: True judges the method's answer through `intended.held`; a tuple of file names judges the
         answer, those files' text (the workspace as `<ws>`, a log line's time left out) and whether python_launcher was
-        asked as one value there, and compares the other files and the other Host calls as always. `held_calls` (seat
-        auditbugs) judges the Host calls through `intended.held` too, and `held_state` the rows by which the databases
+        asked as one value there, and compares the other files and the other Host calls as always. `held_calls`
+        judges the Host calls through `intended.held` too, and `held_state` the rows by which the databases
         differ, each side's own; every other row is the same."""
         ran = []
         for side in ("reference", "rust"):
@@ -250,11 +250,11 @@ class ActingBase(BridgeBase):
         for what, mine, theirs in (("the method's answer", result2, result), ("the files written", files2, files),
                                    ("the state written", state2, state), ("the Host calls", calls2, calls)):
             if held and what == "the method's answer":
-                # A case an intended entry may name (intended.json, fixa F10): equal, or the entry's two answers.
+                # A case an intended entry may name (intended.json): equal, or the entry's two answers.
                 intended.held(self, label, theirs, mine)
                 continue
             if held_calls and what == "the Host calls":
-                # Seat auditbugs (REVRACE inherited 3): Stop watcher asks again while the mutex is held and no signal
+                # Stop watcher asks again while the mutex is held and no signal
                 # has landed, so its calls may be an entry's.
                 intended.held(self, label, theirs, mine)
                 continue
@@ -270,7 +270,7 @@ class ActingBase(BridgeBase):
         return expected, result
 
     def usage_requests(self, label: str, files: dict, files2: dict) -> None:
-        """v0.6.29, H9-25: a request to read usage says who asked and which click it was after its time. The click's own
+        """v0.6.29: a request to read usage says who asked and which click it was after its time. The click's own
         part (process, clock, count) is `<click>` here, only where it has that exact form, and what is left of the file
         goes through `intended.held` as `<label> / usage request`; OlderReaderDiff shows v0.6.26 reads both alike."""
         for name in sorted(set(files) & set(files2)):
@@ -283,7 +283,7 @@ class ActingBase(BridgeBase):
     def lines_judged(self, label: str, expected: bytes, actual: bytes) -> bool:
         """v0.6.29: a stream whose answers differ where an intended entry may name them, one response line at a time:
         `<label> / line N` through `intended.held`, both answers as data with this tree's version by name; every other
-        line is equal byte for byte, or NU13's. False (nothing judged) where the lines do not pair up as JSON."""
+        line matches except for catalog additions. False (no verdict) for unpaired JSON lines."""
         pairs = list(zip(expected.split(b"\n"), actual.split(b"\n")))
         if expected.count(b"\n") != actual.count(b"\n"):
             return False
@@ -383,7 +383,7 @@ SHUT_DOWN_ALWAYS = wg.SHUT_DOWN_ALWAYS
 
 
 def golden_streams() -> list:
-    """(label, kind, world, tune, requests) for every case wiregolden asks of an S5.1b command, the cases of a command
+    """(label, kind, world, tune, requests) for each golden case of an acting command, the cases of a command
     that share a world in one stream (in the goldens' order), a stand-in's own case in a stream of its own after the
     ones before it."""
     out = []
@@ -1074,7 +1074,7 @@ class ControlCallDiff(ActingBase):
                              label=label or "%s%r" % (method, tuple(args)), held=held)
 
     def test_a_cancel_whose_record_is_gone(self):
-        # F10 (AUDIT-v0628): the row the cancel cancelled is deleted before the read after it (the world's
+        # The row the cancel cancelled is deleted before the read after it (the world's
         # `gone_after_cancel`), so that read finds none: v0.6.26 raises a TypeError (the generic refusal), Rust answers
         # that no such interruption exists.
         self.call("cancel_interruption", [BACKOFF, "gui"], world={"gone_after_cancel": True}, held=True,
@@ -1115,7 +1115,7 @@ class ControlCallDiff(ActingBase):
                 made = dict({"process_context": JOBS[3], "watcher_running": False}, **world)
                 self.call("start_for_codex", [0], world=made, tune=chained(launcher, setting(True), tune),
                           label="start for Codex: " + label)
-        # Integration 12: a plug's start route is told what core made of it (`_tell`): the first word at the note, and
+        # A plug's start route is told what core made of it (`_tell`): the first word at the note, and
         # "ended" when the watcher it started is gone; a route the plug named before a refusal is told the refusal.
         routes = [("started, then gone", {"route": {"pid": 4242}}, {"process_context": JOBS[0], "alive": []}, None, 8),
                   ("started, still there", {"route": {"pid": 4242}}, {"process_context": JOBS[0], "alive": [4242]},
@@ -1148,7 +1148,7 @@ class ControlCallDiff(ActingBase):
                             **world)
                 self.call("start_for_codex", [seconds], world=made, tune=chained(launcher, setting(False), on, tune),
                           label="start for Codex through a plug's route: " + label)
-        # Seat cxstart: a Rust installation (its host at app\bin, the runtime.json its setup writes) in Codex's
+        # A Rust installation (its host at app\bin, the runtime.json its setup writes) in Codex's
         # kill-on-close job. The route is handed the host's line, the sign-in value's - v0.6.26's line names a
         # pythonw.exe a Rust installation does not have (every start said "failed: StartupError") - and the host with
         # runtime.json is installed where v0.6.26 looked only for watcher-launcher.py: INTENDED (intended.json
@@ -1197,7 +1197,7 @@ class ControlCallDiff(ActingBase):
             for method, args in calls:
                 with self.subTest(file=label, method=method, args=args):
                     self.call(method, args, tune=power_file(document), label="%s on %s %r" % (method, label, args))
-        # Seat covhost exercises nonce reuse, settled and future batches, and rejected files.
+        # Exercise nonce reuse, settled and future batches, and rejected files.
         first = hashlib.sha256(b"token-1-0").digest()[:8].hex()
         ends = [("power_batch_end", [first, "done", None]), ("power_batch_end", [first, "skipped", now() - 900]),
                 ("power_batch_end", [first, "failed", now()]), ("power_batch_finish", [first, None]),

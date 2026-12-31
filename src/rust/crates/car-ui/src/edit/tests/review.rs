@@ -1,4 +1,4 @@
-//! Input sequences from the W1a review. No window or system clipboard.
+//! Input sequences. No window or system clipboard.
 use super::*;
 use crate::access::Act;
 use crate::tree::Widget;

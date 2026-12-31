@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/analytics.py` (usage_analytics, P8) as the v0.6.26 final has it, held equal to car-adv's
+"""`engine/analytics.py` (usage_analytics, P8) as the v0.6.26 final has it, held equal to car-adv's
 `engine::analytics`.
 
 A case is one UsageAnalytics over a scratch home's real advanced state and a scratch Codex home of generated rollouts

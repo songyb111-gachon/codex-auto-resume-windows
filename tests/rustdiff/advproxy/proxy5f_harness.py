@@ -1,7 +1,7 @@
-"""Seat proxy5f: the matrix's slow Rust lane traced (test_advanced_matrix_stop_reset ran past 50 minutes on Rust, 17 on
+"""The matrix's slow Rust lane traced (test_advanced_matrix_stop_reset ran past 50 minutes on Rust, 17 on
 the reference) - not car-adv's.
 
-Timed per call (scratchpad car-v0627-proxy5f-prof.py: each advserve read charged to the request it answers): of
+Timed per call (each advserve read charged to the request it answers): of
 NoStop.test_five_first's 129 s on Rust, 61 s were 60 `arming.arm` calls, ~1 s each, where the reference's arm takes
 ~0.14 s. Inside car-adv's arm (a timing build): `catalogs.complete_in` ~2 s, everything else under 3 ms - and
 complete_in only reads the 22 catalogs (5 MB): read from the package's folder, car-words' reader takes 0.25 s for all

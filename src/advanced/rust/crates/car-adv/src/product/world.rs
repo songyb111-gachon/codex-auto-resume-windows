@@ -118,6 +118,7 @@ pub fn maker(
         ))),
         "idle_update_check" => Some(Box::new(engine::updatecheck::IdleUpdateCheck::new(
             paths.clone(),
+            #[cfg(feature = "proxy-test")]
             None,
             Box::new(engine::updatecheck::managed_policy),
             Box::new(engine::updatecheck::thread_start),

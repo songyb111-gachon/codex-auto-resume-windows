@@ -1,4 +1,4 @@
-"""Seat proxy5j2 (proxy completion part 5): the Stop hook's shared claim, `engine.hookclaims`, car-adv's.
+"""The Stop hook's shared claim, `engine.hookclaims`, car-adv's.
 
 `claim`, `blocked_at` and `spent_on` are car-adv's `engine::hookclaims` (advserve `p5j2`, examples/advserve
 ops_proxy5j2.rs); the constants and `StopHook` stay the reference's (a shipped code is car-adv's through the runtime).
@@ -11,7 +11,7 @@ ops_proxy5j2.rs); the constants and `StopHook` stay the reference's (a shipped c
   connection, whose every statement runs in advserve on car-adv's connection inside the claim's transaction - so a
   recording function that calls the reference's on it reads what the reference's claim would.
 * `spent_on(connection, schema, thread_id, now)`: car-adv's on the connection handed - the test's own sqlite3
-  connection (asked statement by statement: seat proxy5j's `Asked`), or a `Live` one.
+  connection (asked statement by statement: `Asked`), or a `Live` one.
 """
 from __future__ import annotations
 

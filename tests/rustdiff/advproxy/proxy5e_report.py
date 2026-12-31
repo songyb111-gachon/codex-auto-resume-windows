@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5e (proxy completion part 5, S7.3c's files): the compatibility report's reader and its
+"""The forwarders: the compatibility report's reader and its
 file as car-adv's, through advserve's `p5e` call (examples/advserve/ops_proxy5e.rs), each with the reference's
 signature. What the reference reads at the time of the call - a constant a test patches (`journal.EVENT_MAX_AGE`,
 `document.MAX_BYTES`), the watcher's view it is handed, the product's version and the Windows build - is read or asked
@@ -110,7 +110,7 @@ def _view_seam(paths, view):
     def seam(_line):
         if view is not None:
             return {"view": view()}
-        # `watcher_view(paths)`: core's reader of the watcher's report (S3.3's seam), as the reference calls it
+        # `watcher_view(paths)`: core's reader of the watcher's report, as the reference calls it
         from codex_auto_resume.ownreport import reading
         return {"view": reading.watcher_view(paths)}
     return seam

@@ -39,7 +39,7 @@ pub fn forget_edition_left(paths: &Paths) {
 
 /// The state on its way back after another version could not be installed (scripts/bootstrap.ps1
 /// `Restore-AfterFailedPick`): the whole recovery history, and left there where a restart ended that. A purge takes it
-/// with the state itself (REV-INST-7).
+/// with the state itself.
 const RESTORING: &str = "state.sqlite.restoring";
 /// The start at sign-in as the uninstall found it: install.ps1 `Save-SignInLeft`, src/gui/InstallerFlow.cs `SignInLeftAt`.
 const SIGN_IN_LEFT: &str = "sign-in-left.txt";
@@ -173,7 +173,7 @@ pub fn also_owned(paths: &Paths) -> Vec<String> {
 }
 
 /// Save-SignInLeft cannot run if the machine restarts before control returns to setup.
-/// An absent Run value on a retry must never overwrite an earlier `on` (REV-INST-10).
+/// An absent Run value on a retry must never overwrite an earlier `on`.
 fn note_sign_in(paths: &Paths, on: bool) {
     let path = in_state_dir(paths, SIGN_IN_LEFT);
     if !paths.owns(&paths.state_dir)

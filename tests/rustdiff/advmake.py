@@ -1,9 +1,9 @@
-"""A capability whose `make` raises (Integration 14, item k; AUDIT S7.2a3): what the watcher's log says and where the
+"""A capability whose `make` raises: what the watcher's log says and where the
 capability stands after, on the reference tag's own trees and through the advanced proxy (advserve), line by line.
 
 The reference's `Runtime._code_of` lets the class `definition.make(paths)` raised out to the hook point that asked
 (`ask`, `tick`, ...), whose `except` trips the capability and says it in the watcher's log (`_said_raised`: "advanced
-<id>: a hook raised <class> (from <cause>)"). car-adv's runtime learns the class through `runtime::make_raised` (S7.3d2);
+<id>: a hook raised <class> (from <cause>)"). car-adv's runtime learns the class through `runtime::make_raised`;
 advserve's makers hand it what the test's `make` raised, so the line names that class, never car-adv's TypeError of a
 code that is no code. (A `make` that answers None is not here: the reference keeps None as the code and its hook raises
 AttributeError, where car-adv says TypeError and asks the `make` again - a difference only a test's `make` reaches.)

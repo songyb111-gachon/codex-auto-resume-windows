@@ -1,6 +1,6 @@
 """car-store on values a column can hold that no store writes: BLOBs, a sign-in with a newline, no settings row.
 
-REVIEW-int5 S4 and its notes 1 and 5. Each state is written once (by the reference's own store), edited outside any
+Each state is written once (by the reference's own store), edited outside any
 store as a damaged or foreign state could be - `PRAGMA ignore_check_constraints` lets a BLOB into a column whose CHECK
 would refuse it - copied, and then read and written by both stores (`StoreBase.both`), the answers and the files left
 compared as diffs_store.py compares them. A BLOB (Python's `bytes`) is written in an answer as car-store's value.rs
@@ -10,7 +10,7 @@ carries it, `{"\\u0000bytes": hex}` (the reference's runner's `plain`).
   x'' False; every other column not a number or a text); a legacy store's `enabled`, `armed_at` and thread ids as BLOBs
   through `settings`, `thread_enabled`, `set_enabled` (the BLOB `armed_at` written back as itself), `disabled_threads`
   and `thread_of`.
-* SignInDiff - D2 rejects the final newline that the reference accepted after sixteen digits.
+* SignInDiff - Rust rejects the final newline accepted by the tag after sixteen digits.
 * NoSettingsDiff - a legacy state with no settings row: `set_enabled` raises TypeError and leaves the file as it was.
 """
 from __future__ import annotations

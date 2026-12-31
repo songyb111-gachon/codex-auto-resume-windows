@@ -1,11 +1,11 @@
-"""`codex.headless.Follower._restore` as car-adv's (seat proxy5d2, advserve `p5d2` call `headless.restore`,
+"""`codex.headless.Follower._restore` as car-adv's (advserve `p5d2` call `headless.restore`,
 examples/advserve/ops_proxy5d2.rs): MF's route 2 - the conversation's own model put back with thread/settings/update and
 read back on a plain thread/resume - car-adv's `codex::headless::restore`, every call of the test's session asked back
 here (a raise of it is the session's own, which the rule reads as not restored).
 
-`Follower` itself is proxy5a's forwarder (proxy5a_headless.py): this is its static method, which that class takes as
+`Follower` itself is the forwarder (proxy5a_headless.py): this is its static method, which that class takes as
     _restore = staticmethod(proxy5d2_headless.restore)
-at Integration 15 (test_advanced_stage4_routes' RestoreTests call `headless.Follower._restore(session, thread, model)`).
+(test_advanced_stage4_routes' RestoreTests call `headless.Follower._restore(session, thread, model)`).
 A model that is not text is the reference's own rule (car-adv's reads a model as text).
 """
 from __future__ import annotations

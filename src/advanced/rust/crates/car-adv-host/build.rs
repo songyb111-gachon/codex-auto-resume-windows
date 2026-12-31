@@ -1,5 +1,5 @@
-//! car_core.dll of the advanced edition carries a version resource made from the manifest (Integration 16, seat
-//! relsmoke's alpha blocker): the standard workspace's car-bin version_resource.rs, as every shipped program of ours.
+//! car_core.dll of the advanced edition carries a version resource made from the manifest: the
+//! standard workspace's car-bin version_resource.rs, as every shipped program of ours.
 use std::path::PathBuf;
 
 include!("../../../../rust/crates/car-bin/version_resource.rs");

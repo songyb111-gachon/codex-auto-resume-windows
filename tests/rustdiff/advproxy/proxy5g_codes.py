@@ -1,4 +1,4 @@
-"""Seat proxy5g: what a test makes or calls itself of the four codes withheld before, car-adv's (advserve call `p5g`,
+"""What a test makes or calls itself of the four codes withheld before, car-adv's (advserve call `p5g`,
 ops_proxy5g.rs), every hand asked back of this object (proxy5g_worlds.py SEAMS) as the runtime's code's are.
 
     win.waketimer       WakeTimer(kernel=..., power=...) over the test's kernel32 and powrprof (none handed: refused,

@@ -113,16 +113,15 @@ pub trait World {
     fn clock(&mut self) -> f64 {
         self.time()
     }
-    /// A private helper of the reference module that a test replaced (`patch.object(measure, "_look", ...)`):
-    /// Some(what the replacement answered, or its raise), None where the helper is car-adv's own. `arguments` are the
-    /// reference's, `ctx` as None. A test seam of the advanced proxy (advserve `ops_proxy4b3`); the product's world
-    /// answers None for every helper.
+    #[cfg(feature = "proxy-test")]
     fn patched(&self, helper: &str, arguments: &[Value]) -> Option<Res<Value>> {
         let _ = (helper, arguments);
         None
     }
 }
-
+#[cfg(feature = "proxy-test")]
+#[path = "../tests/proxy/measure.rs"]
+mod proxy;
 /// The system's clock and ids (the product's; never a diff's).
 pub struct SystemWorld;
 

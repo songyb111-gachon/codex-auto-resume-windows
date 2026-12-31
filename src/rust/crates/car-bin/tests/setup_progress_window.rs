@@ -1,5 +1,5 @@
-//! The setup program's progress window during a handover (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10;
-//! ACC-BETA-FINDINGS finding 2: codex-auto-resume-setup.exe showed no window while it installed).
+//! The setup program's progress window during a handover (v0.6.27-beta.4:
+//! codex-auto-resume-setup.exe showed no window while it installed).
 //!
 //! `progress_argv` names the archive's window program with `--setup-progress <mode>` (src/gui/InstallerFlow.cs,
 //! InstallerHandover), none for `-Silent` or an archive without it; `run_handed` hands the window every line the

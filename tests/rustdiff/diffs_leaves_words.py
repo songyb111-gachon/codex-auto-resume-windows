@@ -1,10 +1,10 @@
-"""S1.1, car-words: the 22 catalogs, the language choice, the direction marks and the usage sentences.
+"""car-words: the 22 catalogs, the language choice, the direction marks and the usage sentences.
 
 * CatalogsDiff - what Rust embeds is the tag's catalog, text for text, for each of the 22 languages; `catalog()` (English
   under the locale's own entries, in the order a dict keeps) and `messages()` are the tag's, key for key - but for the one
   sentence nopy amends (`msg.not_installed_hint` without its Python clause, the entry `nopy-not-installed-hint`: tests/rustdiff/nopy.py;
   `test_not_installed_hint` holds that key through the entry's rails). The reference speaks the values v0.6.29's review of
-  the words changed (seat l10n: reference.package, nu13.speak), here as in every other diff; `test_reviewed_words` is where
+  the words changed (reference.package, nu13.speak), here as in every other diff; `test_reviewed_words` is where
   those values themselves are judged, against the tag's own files.
 * FormatDiff - l10n's formatting of every key in all 22 languages with the placeholders filled (and with the
   placeholders filled by values that carry another placeholder, which the sequential `str.replace` of `fill` treats in
@@ -68,7 +68,7 @@ finish(cases, {"words.text": lambda key, locale, fields: l10n.text(key, locale, 
 
 
     def test_reviewed_words(self):
-        """words0629 (DECISIONS.md, "The words of v0.6.29"): the values the review changed, judged once and against the tag's
+        """words0629: the values the review changed, judged once and against the tag's
         own catalogs, which no other diff does since the reference speaks the reviewed ones. In each language the values of
         the tag's keys that the catalog Rust carries says otherwise are the entry's case: the digest of the tag's and of
         Rust's. The three sentences older decisions changed (nu13's Compatible, Checked and saved reset) are in it too, as

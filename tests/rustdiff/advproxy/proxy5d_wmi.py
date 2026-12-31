@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5d for `codex.wmi_escape`: measurement MW's roles and probe, car-adv's
+"""The forwarders for `codex.wmi_escape`: measurement MW's roles and probe, car-adv's
 (`codex::wmi_escape`) through advserve's `p5d` call (examples/advserve/ops_proxy5d/wmi.rs), with the reference's
 signatures - its private names too, as a test calls them by name.
 

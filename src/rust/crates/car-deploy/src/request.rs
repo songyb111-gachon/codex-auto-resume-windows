@@ -252,13 +252,19 @@ impl Flags<'_> {
         self.uninstall || self.delete || self.purge
     }
 
-    pub(crate) fn carry_startup(&mut self, off: bool) {
-        self.skip |= off;
+    /// What was answered or worked out before the cut, on as well as off.
+    pub(crate) fn carry_startup(&mut self, saved: &crate::records::phase::Intent) -> bool {
+        self.skip |= saved.skip_startup;
+        // An answer stays one. Otherwise an earlier note would turn it off again.
+        saved.answered
     }
 
     // Presentation switches can change on retry. A saved off answer
     // survives omission of SkipStartup by a silent caller.
     pub(crate) fn binding(&self, origin: &Origin<'_>) -> String {
+        self.binding_for(origin, self.purge)
+    }
+    pub(crate) fn binding_for(&self, origin: &Origin<'_>, purge: bool) -> String {
         use car_machine::hash::{hex, sha256};
         let source = match origin {
             Origin::Setup { .. } => "setup",
@@ -268,7 +274,7 @@ impl Flags<'_> {
         let plugin = self.plugin.unwrap_or("codex-auto-resume");
         let operation = (
             self.uninstall,
-            self.purge,
+            purge,
             self.allow,
             self.delete,
             self.make,

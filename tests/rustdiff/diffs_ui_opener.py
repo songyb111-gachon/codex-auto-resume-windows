@@ -1,4 +1,4 @@
-"""S6.4e: the Dashboard opener - `ui/tray/dashboard.py` (`open_dashboard`, `open_chat`, `row_argument`) and the hand-over to
+"""The Dashboard opener - `ui/tray/dashboard.py` (`open_dashboard`, `open_chat`, `row_argument`) and the hand-over to
 a window that is already open (`win/handover.py`: `hand_over`, `windows_of`, `ask`, `request_text`, `spelled`) - against the
 port's own Rust (car-watcher's `dashboard.rs`, car-platform's `handover.rs`, compiled again by car-harness's build.rs over a
 scratch world: src/rust/crates/car-harness/src/opener.rs).
@@ -344,21 +344,21 @@ class OpenerDiff(Surface):
 
     def test_a_start_that_fails(self):
         """The reference's `subprocess.Popen` raising (a program Windows cannot start) leaves open_dashboard/open_chat with that
-        OSError; so does car-watcher's dashboard.rs since Integration 13 (`OpenError::Os`, by its Python class; S6.4e found it
+        OSError; so does car-watcher's dashboard.rs (`OpenError::Os`, by its Python class; previously
         dropping the start's error and answering true)."""
         self.family(FAILED_START, label="opener-failed-start")
 
 
     def test_an_image_written_with_forward_slashes(self):
         """The reference's `windows_of` takes the image's name with `os.path.basename`, which splits at `/` too, after the
-        drive; so does handover.rs since Integration 13 (`ntpath.split`'s tail;
-        S6.4e found it splitting at the back-slash only)."""
+        drive; so does handover.rs (`ntpath.split`'s tail;
+        previously splitting at the back-slash only)."""
         self.family(KNOWN_SLASHED, label="opener-slashed")
 
     def test_a_row_python_unpacks(self):
         """The reference unpacks any three-item iterable as the row - a three-character text, a dict by its keys - and refuses
-        it as "not a dialog of the window" (or takes a dict whose keys are a row); so does car-watcher's `row_argument` since
-        Integration 13 (S6.4e found it taking only an array). The host only ever sends an array or nothing (api.rs)."""
+        it as "not a dialog of the window" (or takes a dict whose keys are a row); so does car-watcher's `row_argument`
+        (previously taking only an array). The host only ever sends an array or nothing (api.rs)."""
         self.family(KNOWN_UNPACKED, label="opener-unpacked")
 
 

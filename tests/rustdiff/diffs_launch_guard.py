@@ -1,4 +1,4 @@
-"""Review 6, S2: car-harness's engine session - "the model" a product Backend is written after - launches inside the
+"""car-harness's engine session - "the model" a product Backend is written after - launches inside the
 launch guard, as codex/transport.py does (`with launch_guard as permitted: Popen(... queue ...)`), never after it.
 
 Not a difference between two sides (the reference's codexsim stand-in launches outside its guard, so a trace of both

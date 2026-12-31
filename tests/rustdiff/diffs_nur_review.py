@@ -1,9 +1,9 @@
-"""Seat nur (a reproducing review of nu-a, nu-b and nu-c before beta.2): NU6 (seat nu-a, car-engine `detect.rs`
-`corroborated`) against v0.6.26, on scenarios the seat's own diff (`diffs_engine_nu6`) does not run.
+"""Error classification (car-engine `detect.rs`
+`corroborated`) against v0.6.26, on scenarios the original diff (`diffs_engine_nu6`) does not run.
 
 Every scenario is a person's conversation whose turn failed with an error tag this version does not know
 (`weeklyLimitReached`), a rate-limit snapshot at 95 % before it and a live reading that shows the window spent - the case
-NU6 registers as a usage limit after one usage reading. Each test FAILS where car-engine does something v0.6.26 never did
+the engine classifies as a usage limit after one reading. Each test fails if car-engine does something v0.6.26 never did
 outside the intended entries `NU6-*`:
 
 * `test_no_usage_is_read_where_nothing_would_be_sent`: Observe only, the administrator's "disable automatic resume" and
@@ -17,7 +17,7 @@ outside the intended entries `NU6-*`:
   `limit_type`); the register raises, `collect` returns the error, and a usage limit Codex named on another conversation
   in the same read is not registered while the reading lasts (each tick, for up to CORROBORATION_SECONDS).
 
-Each test reproduced a finding of plans/v0627-rust/REVIEW-nu.md; seat nufix fixed them (NUR-2, NUR-3, NUR-6) and the
+These tests cover regressions fixed before beta.2 and the
 class runs by default now - CAR_NUR_FINDINGS=1 changes nothing:
 
     python -X utf8 tests/rustdiff/run.py --reference v0.6.26 --reference-python bundled -k diffs_nur_review
@@ -51,7 +51,7 @@ def complete_event(turn: str, error: bool) -> dict:
 
 
 def foreign_scenarios() -> dict:
-    """Seat nufix (REVIEW-nu NUR-5, NUR-N4): a snapshot a later turn ran past, another model's spent window in the
+    """A snapshot a later turn ran past, another model's spent window in the
     snapshot, and another model's spent window in the live reading - each passed over exactly as v0.6.26 passes it."""
     found = {}
     other = {"available": False, "reset_at": RESET, "limit_type": "10080m",
@@ -95,8 +95,8 @@ def quiet_scenarios() -> dict:
 
 def long_reading() -> dict:
     """A reading as car-codex `usage::parse_usage` makes it of a reply with 24 spent windows of distinct lengths: its
-    limit type joins their minutes ("10001m,10002m,..."), 167 characters. The first is the codex bucket's (seat nufix:
-    since NUR-N4 only the codex window corroborates, so it is the one that speaks)."""
+    limit type joins their minutes ("10001m,10002m,..."), 167 characters. The first is the codex bucket's
+    (only the codex window corroborates, so it is the one that speaks)."""
     minutes = [10_001 + each for each in range(24)]
     windows = [{"bucket": "codex" if each == 0 else "other", "window": "primary" if each % 2 == 0 else "secondary",
                 "used_percent": 100, "window_minutes": m, "reset_at": RESET} for each, m in enumerate(minutes)]
@@ -151,8 +151,8 @@ class CorroborationReviewDiff(unittest.TestCase):
                                 "the other conversation's usage limit is not registered")
 
     def test_a_contradicted_or_foreign_window_is_passed_over_as_in_v0626(self):
-        """Seat nufix (NUR-5, NUR-N4): what is registered, sent and logged equals v0.6.26 (the reading of another
-        bucket's window still costs the one reading NU6 asks at 95 % - entry NU6-reading-not-spent's kind)."""
+        """What is registered, sent and logged equals v0.6.26 (the reading of another
+        bucket's window still costs the one reading the engine asks at 95 % - entry NU6-reading-not-spent's kind)."""
         scenarios = foreign_scenarios()
         expected, actual = diffs_engine.traces(scenarios)
         for name in scenarios:

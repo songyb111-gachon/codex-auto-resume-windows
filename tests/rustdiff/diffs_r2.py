@@ -1,11 +1,11 @@
-"""Seat R2's diffs (stage 3 and its one audit FIX), against the reference tag.
+"""Compare with the reference tag.
 
 * KeptMutexDiff - a named mutex a lower-integrity process made first (here: made first by the side's own process
   with a Low mandatory label, `S:(ML;;NW;;;LW)`, which is what a Low process's object looks like), then taken through
   the kept report mutex: the reference's `report/flow.ReportMutex.take()` and car-platform's `sync::KeptMutex::take`
   (through the platform probe, `op: kept_mutex_squatted`). Both refuse it as busy - EQUAL. The reference then closes
-  the value `_refuse_if_squatted` already closed a second time and car-platform does not (AUDIT-v0628 "KeptMutex closes
-  a squatted mutex once"); that second close answers nothing either side reports (outside a debugger CloseHandle of a
+  the value `_refuse_if_squatted` already closed a second time and car-platform does not;
+  that second close answers nothing either side reports (outside a debugger CloseHandle of a
   closed value fails silently, and strict handle checks do not cover it), so it has no case here and no intended entry:
   the rails' entries need a case whose two answers differ.
 

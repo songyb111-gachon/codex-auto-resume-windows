@@ -1,8 +1,8 @@
-"""Review 9 of the Rust installer (seat S8.2): reproducing tests, each FAILS today (outputs/plans/v0627-rust/REVIEW-install.md).
+"""Regression tests for the Rust installer.
 
 Every test runs the installers whole on a scratch home, exactly as tests/test_rust_install.py does - its Scratch, its
 stages, its stand-ins (the JSON registry, test-only mutex and lock names, the outside gate and Codex stood in) - with one
-addition: where a finding needs the core to answer as v0.6.26's plugin_setup.py does on a path the double does not walk,
+addition: where a case needs the core to answer as v0.6.26's plugin_setup.py does on a path the double does not walk,
 the stub core is handed a small wrapper around tests/install_double.py (CODEX_AUTO_RESUME_TEST_CORE_SCRIPT), written into
 the scratch folder:
 
@@ -61,7 +61,7 @@ def program_of(value: str) -> Path:
 
 
 class OlderInstallerLines(unittest.TestCase):
-    """The first beta's live acceptance (finding 4, plans/v0627-rust/ACC-BETA-FINDINGS.md): going down to v0.6.26, the
+    """The first beta's live acceptance: going down to v0.6.26, the
     bootstrap stops the Rust watcher first (v0.6.26's installer sees only a Python one), so that installer then says the
     watcher "was not running ... left stopped" before this bootstrap starts it again. The stop line says beforehand that
     the older installer will say so and that the watcher is started again after it - nothing reads as a contradiction."""
@@ -101,7 +101,7 @@ class Review9Proofs(unittest.TestCase):
         self.assertTrue(python or rust, "neither v0.6.26 nor the Rust version is installed: %s"
                         % sorted(path.name for path in home.iterdir()))
 
-    # ---------------------------------------------------------------- B1: registrations left on the removed programs
+    # ---------------------------------------------------------------- registrations left on the removed programs
     def test_b1_a_failed_migration_with_the_watcher_stopped_leaves_no_registration_on_a_removed_program(self):
         """The watcher was not running before the update (stopped by the person, or ended); the start at sign-in is
         on. The Rust setup registers the start at sign-in and the link handler on app\\bin and fails; Undo-Migration
@@ -135,7 +135,7 @@ class Review9Proofs(unittest.TestCase):
         protocol = self.scratch.registered()["protocol"]
         self.assertTrue(program_of(protocol).is_file(), "the link handler names a removed program: %s" % protocol)
 
-    # ---------------------------------------------------------------- B2: the put-back path itself failing
+    # ---------------------------------------------------------------- the put-back path itself failing
     def test_b2_a_put_back_under_a_watcher_that_has_not_ended_leaves_no_working_version(self):
         """The Rust setup started the host and failed; Undo-Migration asks the core to stop and removes app\\ at once
         (install.ps1:1577-1590), without waiting for the host to end as the update's own hand-over does
@@ -148,7 +148,7 @@ class Review9Proofs(unittest.TestCase):
         self.assertEqual(done.returncode, 1, self.said(done))
         self.assert_a_working_version()
 
-    # ---------------------------------------------------------------- B4: the way back leaves a running watcher stopped
+    # ---------------------------------------------------------------- the way back leaves a running watcher stopped
     def test_b4_going_back_to_v0626_keeps_a_watcher_that_ran_without_a_start_at_sign_in(self):
         """A Rust installation whose watcher runs and whose start at sign-in is off. The bootstrap's 6.10 step stops
         the watcher before v0.6.26's installer runs (bootstrap.ps1:2942), so that installer sees none running and
@@ -181,7 +181,7 @@ class Review9Proofs(unittest.TestCase):
         self.assertEqual(self.scratch.running_as(), "python",
                          "the watcher that ran before going back is not running after it:\n" + self.said(done))
 
-    # ---------------------------------------------------------------- B5: v0.6.26's installer run by hand (6.10)
+    # ---------------------------------------------------------------- v0.6.26's installer run by hand
     def test_b5_v0626s_installer_run_by_hand_over_a_running_rust_watcher_hands_over(self):
         """v0.6.26's Setup exe, its Install.cmd, or our own bootstrap's `-ArchivePath <v0.6.26 zip> -Force` (no -Pick, so
         no 6.10 step: bootstrap.ps1:2942) run v0.6.26's installer straight over a Rust installation. It looks for a
@@ -198,9 +198,9 @@ class Review9Proofs(unittest.TestCase):
         self.assertEqual(self.scratch.running_as(), "python",
                          "the Rust host runs on from the folder v0.6.26 moved aside:\n" + self.said(done))
 
-    # ---------------------------------------------------------------- B7: a Rust installation that lost its core
+    # ---------------------------------------------------------------- a Rust installation that lost its core
     def test_b7_a_repair_of_an_installation_whose_core_is_gone_stops_the_running_host(self):
-        """app\\bin\\codex-auto-resume.exe is gone (an antivirus quarantine of the unsigned binary - PLAN risk 8 - or a
+        """app\\bin\\codex-auto-resume.exe is gone (an antivirus quarantine of the unsigned binary or a
         cut-off removal) while the host runs. Invoke-InstalledEngine (install.ps1:1195-1203) then asks
         runtime\\python.exe - car-legacy - `-X disable-remote-debug plugin_setup.py stop`, a line car-legacy refuses,
         though the archive's own core (`$PayloadCore`) is at hand. The repair waits its minute, moves
@@ -215,7 +215,7 @@ class Review9Proofs(unittest.TestCase):
         self.assertNotIn("The previous watcher is still finishing and was left running.", done.stdout, self.said(done))
         self.assertIn("[ok] The previous watcher stopped", done.stdout, self.said(done))
 
-    # ---------------------------------------------------------------- B3: an interrupted migration's leftovers
+    # ---------------------------------------------------------------- an interrupted migration's leftovers
     def test_b3_a_migration_cut_off_at_its_setup_and_run_again_leaves_nothing_behind(self):
         """The installer ends at the Rust setup (a reboot, a kill). The next run finds a Rust installation
         ($fromPython false), so Complete-Migration never runs: the `.migrating` copies of the window, the icon and the

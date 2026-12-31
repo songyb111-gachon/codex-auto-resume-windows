@@ -70,6 +70,20 @@ fn time_ok(value: &str) -> bool {
 fn target(home: &str, tree: Tree) -> String {
     format!("{}\\{}", home.trim_end_matches('\\'), tree.name())
 }
+/// One folder in two spellings: another letter case, or the long form of a path.
+fn same(left: &str, right: &str) -> bool {
+    let plain = |path: &str| {
+        let path = path.strip_prefix(r"\\?\").map_or_else(
+            || path.to_owned(),
+            |rest| match rest.strip_prefix(r"UNC\") {
+                Some(share) => format!(r"\\{share}"),
+                None => rest.to_owned(),
+            },
+        );
+        car_platform::paths::normcase(path.trim_end_matches('\\'))
+    };
+    plain(left) == plain(right)
+}
 impl Journal {
     pub fn new(stamp: Stamp, trees: &[Tree], written: &str, copied: bool) -> Result<Self> {
         if !matches!(
@@ -99,17 +113,31 @@ impl Journal {
         format!("{}.old-{}", tree.name(), self.stamp.digits())
     }
 
+    /// The same journal for this home, where the name of another folder stands in it.
+    pub(crate) fn rebased(bytes: &[u8], here: &str) -> Result<Option<Vec<u8>>> {
+        if !Self::previous_root(bytes, here)? {
+            return Ok(None);
+        }
+        let mut journal = Self::read(bytes, &Self::root_of(bytes)?)?;
+        // An old journal without this word was only ever about a finished copy.
+        journal.copied.get_or_insert(true);
+        journal.bytes(here).map(Some)
+    }
+
     pub(crate) fn previous_root(bytes: &[u8], here: &str) -> Result<bool> {
+        let old = Self::root_of(bytes)?;
+        Self::read(bytes, &old)?;
+        Ok(!same(&old, here))
+    }
+    fn root_of(bytes: &[u8]) -> Result<String> {
         let (body, _) = input(bytes, LIMIT)?;
-        let old = json::from_slice_bounded(body, 5)
+        json::from_slice_bounded(body, 5)
             .map_err(|_| Fault::Damaged)?
             .into_object()
             .map_err(|_| Fault::Damaged)?
             .shift_remove("home")
             .and_then(|v| String::decode(&v))
-            .ok_or(Fault::Damaged)?;
-        Self::read(bytes, &old)?;
-        Ok(!old.eq_ignore_ascii_case(here))
+            .ok_or(Fault::Damaged)
     }
     pub fn read(bytes: &[u8], home: &str) -> Result<Self> {
         let (bytes, members) = input(bytes, LIMIT)?;
@@ -138,7 +166,7 @@ impl Journal {
             .and_then(|v| v.into_array().ok())
             .ok_or(Fault::Damaged)?;
         if !fields.is_empty()
-            || !root.eq_ignore_ascii_case(home)
+            || !same(&root, home)
             || !(1..=2).contains(&moved.len())
             || members != count + 3 * moved.len()
         {
@@ -161,7 +189,7 @@ impl Journal {
             };
             let dest = word("target")?;
             let aside = word("movedAside")?;
-            if !fields.is_empty() || !dest.eq_ignore_ascii_case(&target(home, tree)) {
+            if !fields.is_empty() || !dest.eq_ignore_ascii_case(&target(&root, tree)) {
                 return Err(Fault::Damaged);
             }
             let current = Stamp::parse(

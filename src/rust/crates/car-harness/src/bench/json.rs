@@ -1,4 +1,4 @@
-//! `car-harness bench json` (seat R1, RUSTIFY-DESIGN 3.3 car-machine row): JSON read and write per MiB, and
+//! `car-harness bench json`: JSON read and write per MiB, and
 //! allocations per row, on a document of record-shaped rows (the store's columns, a usage reading's windows, texts with
 //! non-ASCII and escapes) written as the bridge writes (`Options::wire`).
 //!
@@ -6,7 +6,7 @@
 //! more pass after the timed ones; `records` is the number of rows):
 //!
 //! * `read` - `json::from_str`, car-machine's reader;
-//! * `read_tree` - the reader before seat R1, kept here to compare: serde_json's `Value`, then converted;
+//! * `read_tree` - the previous reader, kept here to compare: serde_json's `Value`, then converted;
 //! * `write` - `json::to_string` with `Options::wire`;
 //! * `clone` - every row cloned (`Value::clone`);
 //! * `keys_new` / `keys_lit` - one row built with `Str::new` keys and with `Str::lit` keys.

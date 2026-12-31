@@ -2,7 +2,7 @@
 //!
 //! The probes themselves (`SHQueryUserNotificationState`, `ToastNotificationManagerForUser.NotificationMode` and
 //! `ToastNotifier.Setting` through the WinRT ABI, `SPI_GETSCREENREADER`, `SM_REMOTESESSION`, the input desktop's name,
-//! battery saver, `SPI_GETMESSAGEDURATION`) are Windows calls and car-platform's (D3): they are the
+//! battery saver, `SPI_GETMESSAGEDURATION`) are Windows calls and car-platform's: they are the
 //! [`Presence`](crate::seam::Presence) seam. Whenever any answer is "no" or "cannot tell" the notice is the toast.
 
 use car_machine::json::{Map, Value};

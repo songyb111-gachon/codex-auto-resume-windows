@@ -1,9 +1,9 @@
-"""`courier.resident.Roles` as car-adv's (seat proxy4b3, advserve `p4b3` calls `resident.roles` / `resident.follow`,
+"""`courier.resident.Roles` as car-adv's (advserve `p4b3` calls `resident.roles` / `resident.follow`,
 examples/advserve/ops_proxy4b3.rs): car-adv's `courier::resident::Roles` over the runtime's session, the test's server
 factory asked back here (each server it makes kept here, its `close` and `addresses` asked), the test's `_clock` read
 for each `follow`, and a test's patch of `runtime.states` with a raise standing for that `follow`.
 
-A Roles a test hands no server runs car-adv's own (seat proxy5b3; refused before): `api::start_on` on 127.0.0.1 alone,
+A Roles a test hands no server runs car-adv's own (refused before): `api::start_on` on 127.0.0.1 alone,
 at the port the test's runtime chose, as the reference's `api.start` binds it - one asked for every network is refused,
 nothing beyond this PC's loopback is bound. `roles.server` is the server it runs now: the test's own object, or for
 car-adv's an `api.Running` of the reference's class whose `server.server_address` says where it is bound (it is no
@@ -42,7 +42,7 @@ class Roles:
 
     @property
     def server(self):
-        """What it serves now (seat proxy5b3): the test's server, car-adv's own as an `api.Running` view, or None."""
+        """What it serves now: the test's server, car-adv's own as an `api.Running` view, or None."""
         found = PIPE.request(self.runtime._session, "p4b3", method="resident.server", roles=self._roles,
                              asker=self._asker)
         if found is None:

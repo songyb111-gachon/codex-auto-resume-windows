@@ -1,4 +1,4 @@
-"""What the S1.1 diffs (diffs_leaves_*.py) share: a family of cases run through the reference and through Rust.
+"""What the diffs (diffs_leaves_*.py) share: a family of cases run through the reference and through Rust.
 
 A family is a script that runs under the reference tag's own Python (`reference.run`) and prints
 `{"cases": [[op, arg, ...], ...], "results": [{"ok": value} | {"error": "ExceptionName"}, ...]}`: the cases it

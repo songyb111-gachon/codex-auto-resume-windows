@@ -1,4 +1,4 @@
-"""The scenario proxy's pre-send seam (tests/rustdiff/engineproxy.py, seat proxy5j2): a test's own `presend_problem` set
+"""The scenario proxy's pre-send seam (tests/rustdiff/engineproxy.py): a test's own `presend_problem` set
 on the engine (`engine.presend_problem = lambda claim: ...`) is said to car-harness with every call (`_call`'s sync,
 "presend_problem"), so car-engine asks that one in its own last look's place (car-engine
 `Engine::presend_problem_replaced`) - called as the reference's dispatch calls it, `forced=True` only where forced - and

@@ -3,7 +3,7 @@
 use std::sync::Weak;
 
 use car_machine::json::Value;
-use car_policy::plug::{Errand, Guards, HookFailed, Point, View};
+use car_policy::plug::{Errand, Guards, HookFailed, Point, ResidentQuestion, TickQuestion, View};
 
 use super::{HookResult, Runtime, Shared, Swept, tended};
 use crate::capabilities::{Raised, Said};
@@ -76,6 +76,11 @@ impl Runtime {
     /// capabilities that answer once a tick, joined into the one errand core runs last (`_Errands`); a watched one's
     /// is only journalled, never run. What a run kind turned off or watched still owes is tended (`TENDED`).
     pub fn tick(&self, view: &dyn View) -> HookResult<Option<Errands>> {
+        self.tick_question(view.into())
+    }
+
+    pub(crate) fn tick_question(&self, q: TickQuestion<'_>) -> HookResult<Option<Errands>> {
+        let view = q.view;
         self.acted.borrow_mut().clear();
         self.pooled.borrow_mut().clear();
         self.texted.borrow_mut().clear();
@@ -161,6 +166,11 @@ impl Runtime {
     /// `resident(view)`: P22 - asked only while recovery is paused: the errands of the capabilities that declare they
     /// send nothing, joined as P8's are; a watched one's journalled, never run.
     pub fn resident(&self, view: &dyn View) -> HookResult<Option<Errands>> {
+        self.resident_question(view.into())
+    }
+
+    pub(crate) fn resident_question(&self, q: ResidentQuestion<'_>) -> HookResult<Option<Errands>> {
+        let view = q.view;
         if self.registry.is_empty() {
             return Ok(None);
         }

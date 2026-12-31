@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5d for `compatdata`: the advanced edition's compatibility data, car-adv's
+"""The forwarders for `compatdata`: the advanced edition's compatibility data, car-adv's
 (`compatdata`) through advserve's `p5d` call (examples/advserve/ops_proxy5d/compat.rs), each with the reference's
 signature.
 

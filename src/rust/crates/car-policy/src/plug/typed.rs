@@ -4,64 +4,99 @@ use car_machine::lax::Fault;
 
 impl Guarded {
     pub fn record_candidates(&self, q: RecordQuery<'_>) -> Result<Vec<PlugRecord>, Fault> {
-        let (answer, _) = self.ask(|plug| plug.records(q.view), || NULL.records(q.view));
+        let (answer, _) = self.ask(|plug| plug.record_candidates(q), || Ok(Answer::Defer));
         match answer {
-            Answer::Is(rows) => RecordCandidates::new(rows).finish(),
+            Answer::Is(rows) => rows.finish(),
             Answer::Defer => Ok(Vec::new()),
         }
     }
 
     pub fn gate_question(&self, q: GateQuestion<'_>) -> Answer<GateDecision> {
-        self.gate(q.name, q.record.as_value(), &q.gate_values())
-            .decision()
+        self.ask(|plug| plug.gate_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn outcome_question(&self, q: OutcomeQuestion<'_>) -> Answer<OutcomeDecision> {
-        self.outcome(q.record.as_value(), q.outcome).decision()
+        self.ask(|plug| plug.outcome_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn schedule_question(&self, q: ScheduleQuestion<'_>) -> Answer<ScheduleDecision> {
-        self.schedule(q.record.as_value(), &q.due_value())
-            .decision()
+        self.ask(|plug| plug.schedule_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn text_question(&self, q: TextQuestion<'_>) -> Answer<Str> {
-        self.text(q.record.as_value(), q.text)
+        self.ask(|plug| plug.text_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn sender_question(&self, q: SenderQuestion<'_>) -> Sender {
         Self::sender(self, q.record.as_value())
     }
     pub fn delivery_question(&self, q: DeliveryQuestion<'_>) -> Answer<DeliveryDecision> {
-        self.delivery(q.record.as_value()).decision()
+        self.ask(|plug| plug.delivery_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn unloaded_question(&self, q: UnloadedQuestion<'_>) -> answers::UnloadedAnswer {
-        self.unloaded(q.record.as_value()).into()
+        let answer = self
+            .ask(|plug| plug.unloaded_question(q), || Ok(Answer::Defer))
+            .0;
+        Self::route_answer(answer)
+    }
+
+    pub(super) fn route_answer(answer: Answer<answers::Unloaded>) -> answers::UnloadedAnswer {
+        use answers::{Unloaded, UnloadedAnswer};
+        match answer {
+            Answer::Defer => UnloadedAnswer::Defer,
+            Answer::Is(Unloaded::Queued(word)) => UnloadedAnswer::Queued(word),
+            Answer::Is(Unloaded::Route(route)) => {
+                match catch_unwind(AssertUnwindSafe(|| route.takes_words())) {
+                    Ok(Ok(words)) => UnloadedAnswer::Route { route, words },
+                    _ => UnloadedAnswer::Defer,
+                }
+            }
+        }
     }
     pub fn verify_question(&self, q: VerifyQuestion<'_>) -> Answer<VerifyDecision> {
-        self.verify(&q.with_clock()).decision()
+        if self.wants(Point::Verify) {
+            self.verify_wanted(q)
+        } else {
+            Answer::Defer
+        }
+    }
+    pub(super) fn verify_wanted(&self, q: VerifyQuestion<'_>) -> Answer<VerifyDecision> {
+        self.ask(|plug| plug.verify_question(q), || Ok(Answer::Defer))
+            .0
     }
 
     pub fn claim_question_checked(&self, q: ClaimQuestion<'_>) -> (Answer<ClaimDecision>, bool) {
-        let (answer, broke) =
-            self.claim_ledger_checked(q.connection, q.record.as_value(), q.now, q.carried);
-        (answer.decision(), broke)
+        self.ask(|plug| plug.claim_question(q), || Ok(Answer::Defer))
     }
     pub fn claim_question(&self, q: ClaimQuestion<'_>) -> Answer<ClaimDecision> {
         self.claim_question_checked(q).0
     }
     pub fn partition_question(&self, q: PartitionQuestion<'_>) -> i64 {
-        self.partition(&q.into_values())
+        match self
+            .ask(|plug| plug.partition_question(q), || Ok(Answer::Defer))
+            .0
+        {
+            Answer::Is(workers) => workers.into(),
+            Answer::Defer => 1,
+        }
     }
 
     pub fn start_request(&self, q: StartRequest<'_>) -> Answer<Box<dyn StartRoute>> {
-        self.start_route(q.fields)
+        self.ask(|plug| plug.start_request(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn supervision_question(&self, q: SupervisionFacts<'_>) -> Answer<SupervisionDecision> {
-        self.supervise(q.fields).decision()
+        self.ask(|plug| plug.supervision_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn admission_question(&self, q: FailureFacts<'_>) -> Answer<AdmissionDecision> {
-        self.admission(q.record.as_value()).decision()
+        self.ask(|plug| plug.admission_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn surface_question(&self, q: SurfaceFacts<'_>) -> Answer<SurfaceFields> {
-        self.surface(q.name, q.fields)
-            .checked(SurfaceFields::from_checked)
+        self.ask(|plug| plug.surface_question(q), || Ok(Answer::Defer))
+            .0
     }
     /// P20: told only while the plug wants it; `facts` made only then. Its answer is not read.
     pub fn notice(&self, facts: &dyn Fn() -> Option<Value>) {
@@ -69,10 +104,7 @@ impl Guarded {
             && let Ok(Some(made)) = catch_unwind(AssertUnwindSafe(facts))
         {
             let facts = NoticeFacts::from(&made);
-            let _ = self.ask(
-                |plug| plug.notice(facts.fields),
-                || NULL.notice(facts.fields),
-            );
+            let _ = self.ask(|plug| plug.notice_question(facts), || Ok(Answer::Defer));
         }
     }
 
@@ -80,34 +112,53 @@ impl Guarded {
         self.notice(make)
     }
     pub fn power_question(&self, q: PowerFacts<'_>) -> Option<PowerAnswer> {
-        self.power(q.fields).and_then(PowerAnswer::from_checked)
+        if !self.wants(Point::Power) {
+            return None;
+        }
+        match self
+            .ask(|plug| plug.power_question(q), || Ok(Answer::Defer))
+            .0
+        {
+            Answer::Is(value) => value.finish(),
+            Answer::Defer => None,
+        }
     }
 
     pub fn movement(&self, q: Movement<'_>) {
-        self.moved(q.record.as_value(), q.state.as_str())
+        let _ = self.ask(|plug| plug.movement(q), || Ok(Answer::Defer));
     }
     pub fn tick_question(&self, q: TickQuestion<'_>) -> Answer<Box<dyn Errand>> {
-        self.tick(q.view)
+        self.ask(|plug| plug.tick_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn resident_question(&self, q: ResidentQuestion<'_>) -> Answer<Box<dyn Errand>> {
-        self.resident(q.view)
+        self.ask(|plug| plug.resident_question(q), || Ok(Answer::Defer))
+            .0
     }
     pub fn session_kinds(&self) -> Vec<SessionKind> {
-        self.sessions()
-            .iter()
-            .filter_map(|s| SessionKind::parse(s))
-            .collect()
+        let Answer::Is(mut words) = self
+            .ask(|plug| plug.session_kinds(), || Ok(Answer::Defer))
+            .0
+        else {
+            return Vec::new();
+        };
+        words.sort_unstable_by_key(|word| word.as_str());
+        words.dedup();
+        words
     }
     pub fn widenings(&self) -> Vec<Widening> {
-        self.eligibility()
-            .iter()
-            .filter_map(|s| Widening::parse(s))
-            .collect()
+        let Answer::Is(mut words) = self.ask(|plug| plug.widenings(), || Ok(Answer::Defer)).0
+        else {
+            return Vec::new();
+        };
+        words.sort_unstable_by_key(|word| word.as_str());
+        words.dedup();
+        words
     }
     pub fn read_start_held(&self) -> Option<Str> {
-        held_reason(self.start_held())
+        self.quietly(|plug| plug.read_start_held(), None)
     }
     pub fn read_supervise_held(&self) -> Option<Str> {
-        held_reason(self.supervise_held())
+        self.quietly(|plug| plug.read_supervise_held(), None)
     }
 }

@@ -95,7 +95,7 @@ pub trait Links: Send + Sync + std::fmt::Debug {
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
     /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point): what `ensure()` refuses for
-    /// an owned folder, F1 (AUDIT-v0628), where the reference asked only `is_symlink()`. A probe that cannot tell a
+    /// an owned folder, where the reference asked only `is_symlink()`. A probe that cannot tell a
     /// junction from a folder answers as `is_symlink` does.
     fn is_name_surrogate(&self, path: &Path) -> bool {
         self.is_symlink(path)
@@ -492,7 +492,7 @@ impl Paths {
         let Ok(text) = String::from_utf8(raw) else {
             return Ok(false);
         };
-        // json.loads, which takes NaN, Infinity, a lone surrogate escape and deep nesting (review 4, S1).
+        // json.loads, which takes NaN, Infinity, a lone surrogate escape and deep nesting.
         let parsed = loads(&text.replace("\r\n", "\n"));
         let document = match &parsed {
             Ok(Value::Object(document)) => document,

@@ -1,7 +1,7 @@
-"""S7.2e2: `engine/updatecheck.py` (idle_update_check, P8) as the v0.6.26 final has it, held equal to car-adv's
+"""`engine/updatecheck.py` (idle_update_check, P8) as the v0.6.26 final has it, held equal to car-adv's
 `engine::updatecheck`.
 
-The check itself is never run (it asks GitHub through PowerShell, P7-DESIGN 4): every case hands a scripted `run` that
+The check itself is never run (it asks GitHub through PowerShell): every case hands a scripted `run` that
 answers what `bootstrap.ps1 -CheckOnly` would (an exit code and what it printed, or nothing), a scripted administrator
 switch, installed version and thread start (which runs the check at once, or never), and a log that keeps each line.
 A walk ticks, runs the errand, moves the clock past LOOK_EVERY and WEEK, makes the bootstrap appear, turns the capability

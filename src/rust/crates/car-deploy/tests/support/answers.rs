@@ -52,6 +52,32 @@ fn off_is_durable_before_pending() {
 }
 
 #[test]
+fn an_answer_given_before_a_cut_is_not_asked_of_a_silent_retry() {
+    for (note, on) in [("off", true), ("off", false), ("on", false), ("on", true)] {
+        for point in [Checkpoint::Intent, Checkpoint::Completed] {
+            let s = seed(true);
+            s.put(r"home\config\sign-in-left.txt", note);
+            let mut first = scenario(true);
+            first.answered = true;
+            let args: &[&str] = if on { &[] } else { &["-SkipStartup"] };
+            cut(&s, &mut first, args, Phase::Verified, point);
+            let mut case = Case {
+                recover: true,
+                running: 1,
+                ..Default::default()
+            };
+            let answer = case.run_install(&s, &["-Silent"], false);
+            assert!(answer.is_ok(), "{note} {on} {answer:?} {:?}", case.lines);
+            assert!(
+                case.calls
+                    .iter()
+                    .any(|r| matches!(r, Role::Setup { skip_startup, .. } if *skip_startup != on))
+            );
+        }
+    }
+}
+
+#[test]
 fn accepted_setup_needs_current_watchership() {
     for phase in [
         Phase::SetupAccepted,
@@ -287,7 +313,9 @@ fn later_members_are_kept_before_and_after_staging() {
             ..Default::default()
         };
         case.run_install(&s, ARGS, false).unwrap();
-        assert_eq!(fs::read(s.path(&new)).unwrap(), b"later");
+        // It stays where accounts are kept, and what was approved is gone.
+        assert_eq!(fs::read(s.path(r"home\accounts\extra")).unwrap(), b"later");
+        assert_eq!(s.path(r"home\accounts\scratch").exists(), !staged);
         assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
         assert!(case.lines.iter().any(|l| l.contains("accounts")));
     }
@@ -323,7 +351,7 @@ fn moved_verified_homes_start_with_fresh_questions() {
 }
 
 #[test]
-fn a_moved_installation_needs_two_complete_trees() {
+fn a_moved_installation_is_repaired_or_installed_again() {
     for mode in ["mixed", "complete", "renamed"] {
         let s = seed(false);
         cut(
@@ -353,17 +381,22 @@ fn a_moved_installation_needs_two_complete_trees() {
             running: 1,
             ..Default::default()
         };
+        // An approval to delete is never taken over.
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert_eq!(collect(&s.path("home")), before);
+        assert!(
+            case.lines
+                .iter()
+                .any(|l| l.contains("moved") && l.contains("backup"))
+        );
         let result = case.run_install(&s, &[], false);
-        if mode == "mixed" {
-            assert!(result.is_err());
-            assert_eq!(collect(&s.path("home")), before);
-            assert!(
-                case.lines
-                    .iter()
-                    .any(|l| l.contains("moved") && l.contains("backup"))
-            );
-        } else {
+        {
             assert!(result.is_ok(), "{mode} {result:?} {:?}", case.lines);
+            if mode == "mixed" {
+                assert!(collect(&s.path("home")).iter().any(|(p, data)| {
+                    p.to_string_lossy().contains("runtime.retained-") && data == b"old runtime"
+                }));
+            }
             assert!(s.path(r"home\accounts\scratch").exists());
             assert!(
                 collect(&s.path("home"))
@@ -374,6 +407,89 @@ fn a_moved_installation_needs_two_complete_trees() {
         }
     }
 }
+#[test]
+fn a_moved_or_picked_home_is_installed_from_every_interruption() {
+    let asked = &ARGS[..1];
+    for phase in crate::plan::INSTALL.0.iter().map(|step| step.phase) {
+        for point in [Checkpoint::Intent, Checkpoint::Completed] {
+            for (pick, other) in [(false, true), (true, true), (true, false)] {
+                let few = matches!(phase, Phase::Verified | Phase::RootsReplacing);
+                if pick && other && !few {
+                    continue;
+                }
+                let what = format!("{phase:?} {point:?} {pick} {other}");
+                let s = seed(false);
+                cut(&s, &mut scenario(false), asked, phase, point);
+                if other {
+                    another_owner(&s);
+                }
+                if pick {
+                    let pick = crate::records::pick::Pick::new("1.1.0", true, vec![], None);
+                    let name = format!(r"home\{}", crate::records::pick::PICK);
+                    s.put(&name, pick.unwrap().bytes().unwrap());
+                }
+                // Putting the old version back, and settling a pick of its own, each
+                // end a run. What they say is to run it again, and that has to do.
+                let mut restored = 0;
+                for problem in ["", "later", "later"] {
+                    let mut case = Case {
+                        recover: true,
+                        running: 1,
+                        problem,
+                        ..Default::default()
+                    };
+                    let answer = case.run_install(&s, asked, false);
+                    if case.restored {
+                        restored += 1;
+                        assert!(restored <= 1 + usize::from(pick), "{what}");
+                        continue;
+                    }
+                    assert!(answer.is_ok(), "{what} {answer:?} {:?}", case.lines);
+                    assert_eq!(fs::read(mapped(&s, "home", MANIFEST)).unwrap(), NEW);
+                    assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
+                    assert!(s.path(r"home\accounts\scratch").exists(), "{what}");
+                    assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history");
+                    restored = 9;
+                    break;
+                }
+                assert_eq!(restored, 9, "{what}: never installed");
+            }
+        }
+    }
+}
+
+#[test]
+fn another_spelling_of_the_folder_is_not_another_folder() {
+    let s = seed(false);
+    cut(
+        &s,
+        &mut scenario(false),
+        ARGS,
+        Phase::TreesMoving,
+        Checkpoint::Completed,
+    );
+    let path = s.path("home");
+    let journal = fs::read(path.join(JOURNAL)).unwrap();
+    let typed = path.to_str().unwrap();
+    for spelling in [
+        typed.to_uppercase(),
+        typed.to_lowercase(),
+        format!(r"\\?\{typed}"),
+    ] {
+        assert!(!Journal::previous_root(&journal, &spelling).unwrap());
+        assert!(Journal::read(&journal, &spelling).is_ok(), "{spelling}");
+    }
+    // The record as well: the whole recovery under the upper-case spelling.
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        problem: "upper",
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(case.restored, "{:?}", case.lines);
+}
+
 #[test]
 fn changing_observations_are_not_request_choices() {
     let first = Origin::Script {

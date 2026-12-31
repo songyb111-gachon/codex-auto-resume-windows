@@ -1,4 +1,4 @@
-"""Seat proxy5f: `Turns.latest` replaced by a test, asked by car-adv's measure (advserve `p4b2`, the helper
+"""`Turns.latest` replaced by a test, asked by car-adv's measure (advserve `p4b2`, the helper
 `Turns.latest` of proxy4b3_helpers' ask).
 
 `patch.object(turns.Turns, "latest", newest)` (test_advanced_measure_v020's SteerTests and Steer2Tests) replaces the

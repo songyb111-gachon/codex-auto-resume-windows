@@ -230,12 +230,14 @@ impl AdvancedState {
         if matches!(movement, Value::Array(_) | Value::Object(_)) {
             return Err(Error::type_error("unhashable type"));
         }
-        let Some((reason, state)) = py::text(movement).and_then(ends) else {
+        let Some((told, (reason, state))) =
+            py::text(movement).and_then(|told| Some((told, ends(told)?)))
+        else {
             return Err(Error::state("invalid move"));
         };
         let now = self.now(at)?;
         self.writing(|connection| {
-            if self.of_another(connection, record_id, py::text(movement).unwrap_or_default())? {
+            if self.of_another(connection, record_id, told)? {
                 return Ok(false);
             }
             let ended = sql::exec(

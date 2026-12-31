@@ -112,9 +112,9 @@ impl Plugin<'_> {
         match cli.plugin_source(io, self.name)? {
             Source::Late => {
                 say(out, M::TimedOut((CODEX_LIMIT.as_secs() / 60) as u32));
-                say(out, M::StillListed);
-                say(out, M::ManualRemoval);
+                say(out, M::CheckSources);
                 say(out, M::ManualPlugin(plugin));
+                say(out, M::CheckMarket);
                 say(out, M::ManualMarket(market));
                 return Ok(Removed::LeftRegistered);
             }

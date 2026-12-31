@@ -1,4 +1,4 @@
-"""S6.1, car-watcher: the launcher's logic (scripts/watcher_launcher.py of the tag) and car-watcher's `launcher`.
+"""car-watcher: the launcher's logic (scripts/watcher_launcher.py of the tag) and car-watcher's `launcher`.
 
 `LAUNCHER` loads the tag's own launcher file from a scratch folder beside its runtime.json and runs its `main` with the
 scenario's world: the installed edition's plug answering P13 (a script, or NULL), the supervised children's exit codes
@@ -9,11 +9,11 @@ answers checked by car-policy's own `Guarded`.
 
 Equal: the exit code; every question put to the plug, with its facts; every child started and every relaunch, by their
 arguments after the program (the program itself is the host's image in Rust and an interpreter with the remote-debug
-option in Python, both retired by D8); every sleep; every watcher run with its command; and the files - launcher.log
+option in Python, both retired); every sleep; every watcher run with its command; and the files - launcher.log
 and errors.log (each line's time stamp aside), unsupervised.txt - through the intended rails: where no watcher program
 is there, the Rust launcher's line names none of Python's pythonw.exe (intended.json, pyword-launcher-no-program).
 
-What D8 retired is not compared: the remote-debug relaunch, and the Python choice (`_on_chosen` and the rest); no
+Retired code is not compared: the remote-debug relaunch, and the Python choice (`_on_chosen` and the rest); no
 scenario has a chosen.json, so the reference never reaches them.
 """
 from __future__ import annotations
@@ -258,5 +258,5 @@ class LauncherDiff(diffs.Base):
                 rs_files = {k: v.replace(str(Path(laid_rs["home"]).parent), "<CASE>") if v else v
                             for k, v in self.files(laid_rs).items()}
                 # The files through the intended rails (intended.json): the Rust launcher's two lines where no watcher
-                # program is there name none of Python's (maintainer 2026-12-05, seat pyword); every other case is EQUAL.
+                # program is there name none of Python's; every other case is EQUAL.
                 intended.held(self, label + ": files", py_files, rs_files, label)

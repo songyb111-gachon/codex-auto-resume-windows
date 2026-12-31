@@ -1,6 +1,6 @@
-"""The final-port seat (FINAL-DELTA.md, v0.6.26 final): the rows a diff of their own holds to the tag.
+"""v0.6.26 final: the rows a diff of their own holds to the tag.
 
-* StatusMeterDiff - `control/watcher.py` `get_status` (FINAL-DELTA #15, with #12/#13's `domain/usage.newest` and
+* StatusMeterDiff - `control/watcher.py` `get_status` (with `domain/usage.newest` and
   `meter_windows`): the last usage reading every surface says is the newest of the watcher's and the meter's an
   advanced plug adds to the status. A plug whose STATUS surface adds the world's `status_plug` (test_status_newest_usage's
   `MeterPlug`, on both sides: actworld's HOOK, car-harness `bridge.rs` `StatusPlug`) over the golden installation, the
@@ -10,7 +10,7 @@
   does (diffs_bridge_acting).
 
 * PackageEnginesDiff - `codex/pairing.py` `package_engines`, `compat/probes.py` `_package_engines` and
-  `compat/views.py` `_binding_holds` (FINAL-DELTA #6-#9, live acceptance R2b): the world's package folders
+  `compat/views.py` `_binding_holds`: the world's package folders
   (`packages`: appserverdiff's `fake_packages`, car-harness `appserver.rs` `World::package_roots`; never this PC's) over
   a scratch WindowsApps - the package engine (signed or not), the update trampoline, the main's slot, a program that is
   not codex, names in any case, a folder called codex.exe, depths 1 to 5, a junction, a root outside WindowsApps, with a

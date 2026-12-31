@@ -1,4 +1,4 @@
-"""The Rust core's catalogs say what the Python's catalogs say (seat catjson, the maintainer's decision of 2026-12-09: one
+"""The Rust core's catalogs say what the Python's catalogs say (one
 source per language, the JSON catalogs).
 
 The language checks (test_l10n, test_typeface, test_language_faces, test_words_fit, ...) read the Python's catalogs,
@@ -26,7 +26,7 @@ EXCEPTIONS = {
     # tag's sentence (gen_catalogs.NOPY, intended.json nopy-not-installed-hint).
     "msg.not_installed_hint": "the Rust copy drops the Python clause (nopy)",
 }
-# key -> why the key is in the Python catalog alone. None since seat catjson moved car-words' beta.rs words into both.
+# key -> why the key is in the Python catalog alone. None since the catalogs took car-words' beta.rs words into both.
 PYTHON_ONLY: dict = {}
 
 

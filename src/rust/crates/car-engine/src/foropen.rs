@@ -4,12 +4,12 @@
 //! Core keeps it in Codex's queue only while the plug still says so, and 30 days and an hour at most; opened, it has
 //! the delivery window like any queued item, and then is taken back as not delivered on open.
 
-use car_machine::domain::record::Timestamp;
+use car_machine::domain::record::{Record, Timestamp};
 use car_machine::domain::states::may_be_queued;
 use car_machine::json::Value;
 use car_machine::pyval::{self, Py};
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, WAIT, decode_gates, gate};
-use car_policy::plug::{Alternative, UnloadedAnswer};
+use car_policy::plug::{Alternative, QueuedRoute, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
 use crate::py::{self, get, with};
@@ -89,8 +89,10 @@ impl Engine {
             row,
             vec![("loaded", loaded.clone()), ("queued_since", since)],
         );
-        let answer = self.plug.unloaded(&Value::Object(told));
-        if !matches!(answer, UnloadedAnswer::Queued(Alternative::QueueForOpen)) {
+        let answer = self
+            .plug
+            .unloaded_question(Record::from_row(told).as_ref().into());
+        if !matches!(answer, UnloadedAnswer::Queued(QueuedRoute::QueueForOpen)) {
             return Ok(Some("window_ended".into()));
         }
         // Kept: the one-second watch looks again only once a poll has passed on the engine's clock.

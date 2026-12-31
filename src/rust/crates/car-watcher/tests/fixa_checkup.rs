@@ -232,5 +232,7 @@ fn rediscovery_obeys_a_new_managed_pause_even_if_the_build_fails() {
 
 #[path = "fixa_checkup/odd.rs"]
 mod odd;
+#[path = "fixa_checkup/refusals.rs"]
+mod refusals;
 #[path = "support/written.rs"]
 mod written;

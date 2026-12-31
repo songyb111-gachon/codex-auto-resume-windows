@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5c (proxy completion part 5, the accounts and the auto-switch): the saved accounts, Codex's
+"""The forwarders: the saved accounts, Codex's
 sign-in file, the switch and the account's pure readings as car-adv's, through advserve's `p5c` call
 (examples/advserve/ops_proxy5c.rs), each with the reference's signature.
 
@@ -556,7 +556,7 @@ class AutoSwitch(_World):
         if isinstance(store, Profiles):
             directory = store.directory
         elif store is not None:
-            # seat proxy5c2: a stand-in store of the test's own: its folder is what the look sweeps; what it keeps is
+            # A stand-in store of the test's own: its folder is what the look sweeps; what it keeps is
             # asked of it (`_replaced`'s store.*)
             directory = getattr(store, "directory", None)
         elif getattr(paths, "home", None) is not None:
@@ -571,7 +571,7 @@ class AutoSwitch(_World):
                             faults=_faults(), view=view, replaced=self._replaced(),
                             args=[plain(each) for each in arguments])
 
-    # seat proxy5c2: the methods of this class and the swap functions a test replaced (`patch.object(AutoSwitch,
+    # The methods of this class and the swap functions a test replaced (`patch.object(AutoSwitch,
     # "waiting", ...)`, `patch.object(swap, "switch", ...)`): car-adv's look asks each of them here by name
     _METHODS = {"waiting": "waiting", "_why_not": "why_not", "choose": "choose"}
 
@@ -805,7 +805,7 @@ def card_in_use(rows):
 
 
 class _ReadingView(dict):
-    """`control.autoswitch._READING` (seat proxy5c2): Read usage's memory per installation home. What the reference's
+    """`control.autoswitch._READING`: Read usage's memory per installation home. What the reference's
     own `read` keeps (a test that hands its own store or start) is kept here as the reference keeps it; a home it never
     read is car-adv's - the bridge's `advanced-accounts-read` reads and its job ends there (advserve `p5c`
     card.reading, car-adv's test seam `reading_of`). `pop` lets go of both."""

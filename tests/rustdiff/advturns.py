@@ -1,4 +1,4 @@
-"""The engine's capabilities for sends and turns traced (seat S7.2e1, P7-DESIGN 3.2 `diffs_advturns_*`): one scenario
+"""The engine's capabilities for sends and turns traced: one scenario
 format, run by the v0.6.26 tag's own `Runtime` over its own capability classes and by car-adv's `runtime` in the example
 `advturns` over the ported ones, each made with the scenario's fakes (`seams`: a session's answers, a conversation's
 turns, the run follower's state, the app's look), on the same clock and the same catalogs, each on a scratch home.

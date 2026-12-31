@@ -436,8 +436,7 @@ impl GoalContinuation {
         (self.hands.world.clock)()
     }
 
-    /// **Test seam** (seat proxy5a2): what the reference's code is besides its hooks - the route and the channel a test
-    /// calls on the code itself (`made.resume(...)`, `made.send(...)`).
+    #[cfg(feature = "proxy-test")]
     pub fn hands(&self) -> &GoalHands {
         &self.hands
     }

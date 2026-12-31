@@ -1,4 +1,4 @@
-"""What the S7.2c diffs (diffs_advcodex_*.py) share: the advanced edition's codex parts, autocheck, compatdata and inuse,
+"""What the diffs (diffs_advcodex_*.py) share: the advanced edition's codex parts, autocheck, compatdata and inuse,
 run by the v0.6.26 final's own advanced edition and by car-adv's `advcodex` probe, on the same inputs, held equal.
 
 A request is `{"world": {...}, "cases": [[op, arg, ...], ...]}`. The reference (`REFERENCE`, run by `advref.run` under
@@ -16,7 +16,7 @@ answers and both sets of files must be equal. The engine is car-adv's example `a
 answers from a script beside it and logs what it was asked), copied into a scratch folder that both runs share and
 neither changes; nothing else is ever started.
 
-D17: the reference is the v0.6.26 final (`inuse.saw`/`elsewhere` are the final's), CODEX_AR_REFERENCE names another.
+the reference is the v0.6.26 final (`inuse.saw`/`elsewhere` are the final's), CODEX_AR_REFERENCE names another.
 Not a test module (no `test` in its name, and not `diffs_*`).
 """
 from __future__ import annotations
@@ -365,7 +365,7 @@ def environment(profile: Path) -> dict:
 
 
 def environment_with(profile: Path, changes: dict | None) -> dict:
-    """`environment(profile)` with `changes` put on it: a name to its value, or to None to take it away (W1: the
+    """`environment(profile)` with `changes` put on it: a name to its value, or to None to take it away (the
     temporary folder's variables, and the profile Python's `gettempdir` falls back on)."""
     made = environment(profile)
     for name, value in (changes or {}).items():
@@ -455,7 +455,7 @@ class Engine:
 
 
 class AdvCodexDiff(unittest.TestCase):
-    """A diff of S7.2c's modules: `same(...)` runs one request through both sides and holds every answer equal."""
+    """Codex module comparison: `same(...)` runs one request through both sides and holds every answer equal."""
 
     @classmethod
     def setUpClass(cls):
@@ -474,7 +474,7 @@ class AdvCodexDiff(unittest.TestCase):
         from rustdiff import intended
         self.assertEqual(len(want), len(got), label)
         for index, (one, other) in enumerate(zip(want, got)):
-            # Seat GF5: through the intended differences' rails (advdiff's way, seat fixb), each case named by its label
+            # Through the intended differences' rails (as in advdiff), each case named by its label
             # and content; an equal case no entry names passes as it always did.
             intended.held_where_named(
                 self, label, cases[index], one, other, diffs.encode(one) == diffs.encode(other),

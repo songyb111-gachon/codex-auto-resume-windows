@@ -481,7 +481,11 @@ fn an_engine_a_cache_and_reported_counts_are_read_as_they_were() {
     let bare = Value::from("0.171.0");
     lines.push(format!(
         "lookup missing {}",
-        show(&reported::lookup(&bare, &table).unwrap().to_value())
+        show(
+            &reported::lookup(car_machine::pyval::text(&bare), &table)
+                .unwrap()
+                .to_value()
+        )
     ));
     std::fs::write(&table, counts).unwrap();
     for (name, value) in odd().into_iter().chain([
@@ -491,14 +495,18 @@ fn an_engine_a_cache_and_reported_counts_are_read_as_they_were() {
         let version = value.unwrap_or(Value::Null);
         lines.push(format!(
             "lookup {name} {}",
-            show(&reported::lookup(&version, &table).unwrap().to_value())
+            show(
+                &reported::lookup(car_machine::pyval::text(&version), &table)
+                    .unwrap()
+                    .to_value()
+            )
         ));
     }
     std::fs::write(text("broken.json"), "{").unwrap();
     lines.push(format!(
         "lookup broken {}",
         show(
-            &reported::lookup(&bare, &text("broken.json"))
+            &reported::lookup(car_machine::pyval::text(&bare), &text("broken.json"))
                 .unwrap()
                 .to_value()
         )

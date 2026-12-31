@@ -1,4 +1,4 @@
-"""The surface ledger (P6-DESIGN 3.4, seat S6.4): every test file that imports the Python UI has a row, and no row lies.
+"""The surface ledger: every test file that imports the Python UI has a row, and no row lies.
 
 `tests/rustdiff/surface_ledger.json` sorts the test files that import `codex_auto_resume.ui`, `notice_window` or
 `tray_place` into four kinds - pure, drawn, window behaviour, source scan - and says, for each, where it also runs on the
@@ -29,7 +29,7 @@ PENDING_CEILING = 28
 
 
 def imports_the_ui(path: Path) -> bool:
-    """The rule P6-DESIGN 3.4 counts by: the file imports a module of the UI, or names one as a string a test opens."""
+    """Count a file if the file imports a module of the UI, or names one as a string a test opens."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):

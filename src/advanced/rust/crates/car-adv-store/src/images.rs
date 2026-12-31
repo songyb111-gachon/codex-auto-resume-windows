@@ -222,18 +222,22 @@ pub fn kept(folder: &Path, pending: &[String]) -> (i64, u64) {
 /// `images.place` as a test replaced it (`patch.object(images, "place", ...)`), handed the prompt's id and the images:
 /// Some(what the replacement did), None where it is car-adv's own. A test seam of the advanced proxy (advserve
 /// ops_proxy4b3); the product installs none.
+#[cfg(feature = "proxy-test")]
 pub type ReplacedPlace = Box<
     dyn Fn(&car_machine::json::Value, &[String]) -> Option<Result<(), ImageError>> + Send + Sync,
 >;
 
+#[cfg(feature = "proxy-test")]
 static REPLACED_PLACE: std::sync::OnceLock<ReplacedPlace> = std::sync::OnceLock::new();
 
 /// Install the test's replaced `place` (once; the product never calls this).
+#[cfg(feature = "proxy-test")]
 pub fn install_replaced_place(seam: ReplacedPlace) {
     let _ = REPLACED_PLACE.set(seam);
 }
 
 /// What a test's replaced `place` did with `prompt`'s pictures, None where none is installed or it is not replaced.
+#[cfg(feature = "proxy-test")]
 pub fn replaced_place(
     prompt: &car_machine::json::Value,
     images: &[String],

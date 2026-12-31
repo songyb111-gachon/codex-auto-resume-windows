@@ -1,4 +1,4 @@
-"""S6.1, car-watcher: the watcher's smaller pieces, case by case, on the reference and through `watcher.batch`.
+"""car-watcher: the watcher's smaller pieces, case by case, on the reference and through `watcher.batch`.
 
 * SweepDiff - setaside.sweep over fixture homes made twice, one copy for each side: set-aside folders and files by
   name (every digit count, `.sweep` twins, case, a name that only looks like one), the installer's journal, an

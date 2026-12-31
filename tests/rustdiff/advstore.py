@@ -1,4 +1,4 @@
-"""What the advanced store's diffs share (seat S7.1a): the reference runner, the Rust harness, the dump.
+"""What the advanced store's diffs share: the reference runner, the Rust harness, the dump.
 
 One request - a scratch home, a pinned clock, the registry, a token counter and a list of operations - runs through
 the reference tag's own `codex_auto_resume_advanced` (advref.py: the tag's core and advanced trees, the

@@ -1,6 +1,152 @@
 use super::*;
+use car_policy::plug::{
+    AdmissionDecision, ClaimDecision, ClaimQuestion, DeliveryDecision, DeliveryQuestion,
+    FailureFacts, GateDecision, GateQuestion, Movement, NoticeFacts, OutcomeDecision,
+    OutcomeQuestion, PartitionQuestion, PowerAnswer, PowerFacts, RecordCandidates, RecordQuery,
+    ResidentQuestion, ScheduleDecision, ScheduleQuestion, SenderQuestion, SessionKind,
+    StartRequest, SupervisionDecision, SupervisionFacts, SurfaceFacts, SurfaceFields, TextQuestion,
+    TickQuestion, UnloadedQuestion, VerifyDecision, VerifyQuestion, Widening, WorkerCount, answers,
+    held_value, session_values, widening_values,
+};
 
 impl Plug for AdvancedPlug {
+    fn claim_question(&self, q: ClaimQuestion<'_>) -> Hook<ClaimDecision> {
+        failed(self.runtime().enter(|runtime| runtime.claim_question(q)))
+    }
+
+    fn record_candidates(&self, q: RecordQuery<'_>) -> Hook<RecordCandidates> {
+        let found = failed(self.runtime().enter(|runtime| runtime.record_candidates(q)))?;
+        Ok(if found.is_empty() {
+            Answer::Defer
+        } else {
+            Answer::Is(found)
+        })
+    }
+
+    fn partition_question(&self, q: PartitionQuestion<'_>) -> Hook<WorkerCount> {
+        let answer = failed(
+            self.runtime()
+                .enter(|runtime| runtime.partition_question(q)),
+        )?;
+        Ok(answer.map_or(Answer::Defer, Answer::Is))
+    }
+
+    fn widenings(&self) -> Hook<Vec<Widening>> {
+        let found = failed(self.runtime().enter(|runtime| runtime.widenings()))?;
+        Ok(found.map_or(Answer::Defer, Answer::Is))
+    }
+
+    fn session_kinds(&self) -> Hook<Vec<SessionKind>> {
+        let found = failed(self.runtime().enter(|runtime| runtime.session_kinds()))?;
+        Ok(found.map_or(Answer::Defer, Answer::Is))
+    }
+
+    fn movement(&self, q: Movement<'_>) -> Hook<()> {
+        failed(self.runtime().enter(|runtime| runtime.movement(q)))?;
+        Ok(Answer::Defer)
+    }
+
+    fn resident_question(&self, q: ResidentQuestion<'_>) -> Hook<Box<dyn Errand>> {
+        let errands = failed(self.runtime().enter(|runtime| runtime.resident_question(q)))?;
+        Ok(match errands {
+            Some(errands) => Answer::Is(Box::new(errands)),
+            None => Answer::Defer,
+        })
+    }
+
+    fn tick_question(&self, q: TickQuestion<'_>) -> Hook<Box<dyn Errand>> {
+        let errands = failed(self.runtime().enter(|runtime| runtime.tick_question(q)))?;
+        Ok(match errands {
+            Some(errands) => Answer::Is(Box::new(errands)),
+            None => Answer::Defer,
+        })
+    }
+
+    fn notice_question(&self, q: NoticeFacts<'_>) -> Hook<()> {
+        failed(self.runtime().enter(|runtime| runtime.notice_question(q)))
+    }
+
+    fn surface_question(&self, q: SurfaceFacts<'_>) -> Hook<SurfaceFields> {
+        let fields = self
+            .runtime()
+            .enter(|runtime| crate::surfaces::answer(runtime, q.name, q.fields))
+            .map_err(|_| HookFailed)?;
+        Ok(fields
+            .as_ref()
+            .and_then(SurfaceFields::checked)
+            .map_or(Answer::Defer, Answer::Is))
+    }
+    fn power_question(&self, q: PowerFacts<'_>) -> Hook<PowerAnswer> {
+        let answer = failed(self.runtime().enter(|runtime| runtime.power_answer(q)))?;
+        Ok(answer.checked(|value| PowerAnswer::candidate(&value)))
+    }
+
+    fn start_request(&self, q: StartRequest<'_>) -> Hook<Box<dyn StartRoute>> {
+        failed(self.runtime().enter(|runtime| runtime.start_request(q)))
+    }
+
+    fn supervision_question(&self, q: SupervisionFacts<'_>) -> Hook<SupervisionDecision> {
+        // Retired phases defer before opening the runtime or clearing any previous reason.
+        if matches!(q.phase(), car_machine::domain::record::Field::Present(phase)
+            if matches!(phase.as_str(), Some("runtime" | "runtime_failed")))
+        {
+            return Ok(Answer::Defer);
+        }
+        failed(
+            self.runtime()
+                .enter(|runtime| runtime.supervision_question(q)),
+        )
+    }
+
+    fn read_supervise_held(&self) -> Result<Option<Str>, HookFailed> {
+        Ok(self
+            .runtime()
+            .enter(|runtime| runtime.read_supervise_held()))
+    }
+
+    fn read_start_held(&self) -> Result<Option<Str>, HookFailed> {
+        Ok(self.runtime().enter(|runtime| runtime.read_start_held()))
+    }
+
+    fn admission_question(&self, q: FailureFacts<'_>) -> Hook<AdmissionDecision> {
+        failed(
+            self.runtime()
+                .enter(|runtime| runtime.admission_question(q)),
+        )
+    }
+
+    fn unloaded_question(&self, q: UnloadedQuestion<'_>) -> Hook<answers::Unloaded> {
+        failed(self.runtime().enter(|runtime| runtime.unloaded_question(q)))
+    }
+
+    fn verify_question(&self, q: VerifyQuestion<'_>) -> Hook<VerifyDecision> {
+        failed(self.runtime().enter(|runtime| runtime.verify_question(q)))
+    }
+
+    fn delivery_question(&self, q: DeliveryQuestion<'_>) -> Hook<DeliveryDecision> {
+        failed(self.runtime().enter(|runtime| runtime.delivery_question(q)))
+    }
+
+    fn sender_question(&self, q: SenderQuestion<'_>) -> Hook<Box<dyn Channel>> {
+        failed(self.runtime().enter(|runtime| runtime.sender_question(q)))
+    }
+
+    fn text_question(&self, q: TextQuestion<'_>) -> Hook<Str> {
+        failed(self.runtime().enter(|runtime| runtime.text_question(q)))
+    }
+
+    fn schedule_question(&self, q: ScheduleQuestion<'_>) -> Hook<ScheduleDecision> {
+        failed(self.runtime().enter(|runtime| runtime.schedule_question(q)))
+    }
+
+    fn outcome_question(&self, q: OutcomeQuestion<'_>) -> Hook<OutcomeDecision> {
+        failed(self.runtime().enter(|runtime| runtime.outcome_question(q)))
+    }
+
+    fn gate_question(&self, q: GateQuestion<'_>) -> Hook<GateDecision> {
+        failed(self.runtime().enter(|runtime| runtime.gate_question(q)))
+    }
+
     fn edition(&self) -> Edition {
         Edition::Advanced
     }
@@ -10,12 +156,9 @@ impl Plug for AdvancedPlug {
     }
 
     fn records(&self, view: &dyn View) -> Hook<Vec<Value>> {
-        let found = failed(self.runtime().enter(|runtime| runtime.records(view)))?;
-        Ok(if found.is_empty() {
-            Answer::Defer
-        } else {
-            Answer::Is(found)
-        })
+        Ok(self
+            .record_candidates(view.into())?
+            .map(RecordCandidates::into_values))
     }
 
     fn gate(&self, name: &str, record: &Value, facts: &Value) -> Hook<Alternative> {
@@ -26,19 +169,14 @@ impl Plug for AdvancedPlug {
     }
 
     fn text(&self, record: &Value, text: &Str) -> Hook<Str> {
-        let said = self.ask(Point::Text, &[record, &Value::Str(text.clone())])?;
-        Ok(match said {
-            Said::Word(word) => Answer::Is(word.as_str().into()),
-            Said::Value(value) => value.into_text().map_or(Answer::Defer, Answer::Is),
-            _ => Answer::Defer,
-        })
+        failed(
+            self.runtime()
+                .enter(|runtime| runtime.text_for(record, text)),
+        )
     }
 
     fn sender(&self, record: &Value) -> Hook<Box<dyn Channel>> {
-        Ok(match self.ask(Point::Sender, &[record])? {
-            Said::Channel(channel) => Answer::Is(channel),
-            _ => Answer::Defer,
-        })
+        failed(self.runtime().enter(|runtime| runtime.sender_for(record)))
     }
 
     fn outcome(&self, record: &Value, outcome: &str) -> Hook<Alternative> {
@@ -53,27 +191,15 @@ impl Plug for AdvancedPlug {
     }
 
     fn tick(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {
-        let errands = failed(self.runtime().enter(|runtime| runtime.tick(view)))?;
-        Ok(match errands {
-            Some(errands) => Answer::Is(Box::new(errands)),
-            None => Answer::Defer,
-        })
+        self.tick_question(view.into())
     }
 
     fn resident(&self, view: &dyn View) -> Hook<Box<dyn Errand>> {
-        let errands = failed(self.runtime().enter(|runtime| runtime.resident(view)))?;
-        Ok(match errands {
-            Some(errands) => Answer::Is(Box::new(errands)),
-            None => Answer::Defer,
-        })
+        self.resident_question(view.into())
     }
 
     fn start_route(&self, request: &Value) -> Hook<Box<dyn StartRoute>> {
-        let said = failed(self.runtime().enter(|runtime| runtime.start_route(request)))?;
-        Ok(match said {
-            Said::StartRoute(route) => Answer::Is(route),
-            _ => Answer::Defer,
-        })
+        self.start_request(request.into())
     }
 
     fn surface(&self, name: Surface, facts: &Value) -> Hook<Value> {
@@ -109,15 +235,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn supervise(&self, facts: &Value) -> Hook<Alternative> {
-        // v0.6.23 (python_choice): which Python the watcher runs under. D8 retired the picker, the maintainer's Q1 (a): DEFER.
-        if let Value::Object(map) = facts
-            && matches!(map.get("phase"), Some(Value::Str(phase)) if matches!(phase.as_str(), Some("runtime" | "runtime_failed")))
-        {
-            return Ok(Answer::Defer);
-        }
-        Ok(decided(failed(
-            self.runtime().enter(|runtime| runtime.supervise(facts)),
-        )?))
+        Ok(self.supervision_question(facts.into())?.map(Into::into))
     }
 
     fn moved(&self, record: &Value, state: &str) -> Hook<()> {
@@ -130,13 +248,7 @@ impl Plug for AdvancedPlug {
     }
 
     fn unloaded(&self, record: &Value) -> Hook<Unloaded> {
-        Ok(match self.ask(Point::Unloaded, &[record])? {
-            Said::Route(route) => Answer::Is(Unloaded::Route(route)),
-            said => match said.text().and_then(Alternative::parse) {
-                Some(word) => Answer::Is(Unloaded::Queued(word)),
-                None => Answer::Defer,
-            },
-        })
+        failed(self.runtime().enter(|runtime| runtime.unloaded_for(record)))
     }
 
     fn admission(&self, failure: &Value) -> Hook<Alternative> {
@@ -144,40 +256,22 @@ impl Plug for AdvancedPlug {
     }
 
     fn sessions(&self) -> Hook<Vec<Value>> {
-        let found = failed(self.runtime().enter(|runtime| runtime.sessions()))?;
-        Ok(found.map_or(Answer::Defer, |words| {
-            Answer::Is(
-                words
-                    .into_iter()
-                    .map(|word| Value::Str(word.into()))
-                    .collect(),
-            )
-        }))
+        Ok(self.session_kinds()?.map(|words| session_values(&words)))
     }
 
     fn eligibility(&self) -> Hook<Vec<Value>> {
-        let found = failed(self.runtime().enter(|runtime| runtime.eligibility()))?;
-        Ok(found.map_or(Answer::Defer, |words| {
-            Answer::Is(
-                words
-                    .into_iter()
-                    .map(|word| Value::Str(word.into()))
-                    .collect(),
-            )
-        }))
+        Ok(self.widenings()?.map(|words| widening_values(&words)))
     }
 
     fn notice(&self, facts: &Value) -> Hook<()> {
-        // P20 (v0.6.20): told to push_notices only while the plug wants it, as Guarded.notice asks first; not read.
-        self.ask(Point::Notice, &[facts])?;
-        Ok(Answer::Defer)
+        self.notice_question(facts.into())
     }
 
     fn power(&self, facts: &Value) -> Hook<Value> {
-        Ok(match self.ask(Point::Power, &[facts])? {
-            Said::Defer => Answer::Defer,
-            said => said.to_value().map_or(Answer::Defer, Answer::Is),
-        })
+        failed(
+            self.runtime()
+                .enter(|runtime| runtime.power_answer(facts.into())),
+        )
     }
 
     fn verify(&self, record: &Value) -> Hook<Alternative> {
@@ -221,11 +315,11 @@ impl Plug for AdvancedPlug {
     }
 
     fn start_held(&self) -> Result<Value, HookFailed> {
-        Ok(self.runtime().enter(|runtime| runtime.start_held()))
+        self.read_start_held().map(held_value)
     }
 
     fn supervise_held(&self) -> Result<Value, HookFailed> {
-        Ok(self.runtime().enter(|runtime| runtime.supervise_held()))
+        self.read_supervise_held().map(held_value)
     }
 
     fn served_elsewhere(&self) -> Result<Vec<String>, HookFailed> {

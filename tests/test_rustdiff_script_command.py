@@ -96,10 +96,10 @@ class NoMoreSystemExecutable(unittest.TestCase):
 
     FILES = ("advref.py", "diffs_store.py", "diffs_engine.py", "cliworld.py", "gen_cli.py", "gen_vocab.py", "gen_logbook.py",
              "gen_advcodex.py", "productpy.py",
-             # Integration 10: every advanced family of the P7 seats, and the advanced proxy's two lanes (advproxy/ledger.py)
+             # Every advanced family, and the advanced proxy's two lanes (advproxy/ledger.py)
              "advdiff.py", "advplug.py", "advstore.py", "advcodex.py", "advcodexd.py", "advreport.py", "diffs_advhook_claim.py",
              "advcourier.py", "advaccount.py", "advusage.py", "advturns.py", "advturnsworld.py", "advtime.py",
-             # Integration 11: S7.4's measurement family
+             # measurement family
              "advmeasure.py",
              "advproxy/ledger.py")
 

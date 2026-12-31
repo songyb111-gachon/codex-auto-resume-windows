@@ -1,5 +1,5 @@
-//! The setup program's progress window during a handover (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10; the
-//! beta's live acceptance, finding 2), moved out of lib.rs as it was written (seat setupsmall): the window's line
+//! The setup program's progress window during a handover (v0.6.27-beta.4):
+//! the window's line
 //! ([`progress_argv`]), the installer run that hands it every line and keeps them in the setup log ([`run_handed`]), and
 //! the pieces they share. [`crate::setup_main`] is its one caller.
 
@@ -13,7 +13,7 @@ use car_platform::spawn::{Spawn, Stream, SystemStarter};
 use crate::answers::is_answer;
 use crate::{FAILED, Handover};
 
-/// The archive's window program, at the payload's root beside app\ (BRIDGE.md section 1).
+/// The archive's window program, at the payload's root beside app\.
 pub const WINDOW_PROGRAM: &str = "CodexAutoResumeSettings.exe";
 /// The window program's switch for the setup's progress window (src/gui/InstallerFlow.cs, InstallerHandover.Switch).
 pub const PROGRESS_SWITCH: &str = "--setup-progress";
@@ -23,7 +23,7 @@ pub const PROGRESS_END: &str = "codex-auto-resume-setup: ended ";
 /// the installer where a window shows it (src/gui/InstallerFlow.cs, InstallerProgress.Variable): the bar moves on counts.
 pub const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
 /// What the Setup program's window alone says (src/setup/window/Setup.cs): that a person has just answered "Run at Windows
-/// sign-in". This program asks nobody, so the installer never hears it from here (REV-INST-12).
+/// sign-in". This program asks nobody, so the installer never hears it from here.
 pub const SIGN_IN_ANSWERED: &str = "CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED";
 /// How long the progress window may take to close itself after an install that ended well: it closes as its bar fills.
 pub const WINDOW_CLOSES: std::time::Duration = std::time::Duration::from_secs(30);
@@ -32,8 +32,8 @@ pub const WINDOW_CLOSES: std::time::Duration = std::time::Duration::from_secs(30
 /// Dashboard, which waits for this program, gives the whole update 20 minutes.
 pub const WINDOW_READ: std::time::Duration = std::time::Duration::from_secs(300);
 
-/// The progress window's line (v0.6.27-beta.4, the maintainer's decision 5 of 2026-12-10; the beta's live acceptance,
-/// finding 2: during a handover the person saw no window of this program's): the archive's window program,
+/// The progress window's line (v0.6.27-beta.4:
+/// during a handover the person saw no window of this program's): the archive's window program,
 /// `<root>\payload\CodexAutoResumeSettings.exe`, with [`PROGRESS_SWITCH`] and the handover's mode. None for `-Silent`
 /// (no person in front of it), without a mode, or where the archive carries no window program. Pure but for the one
 /// file it looks for.
@@ -234,7 +234,7 @@ fn run_logged(
     code
 }
 
-/// Each line of one of the installer's streams into the log and to the progress window (D15): a panic in the reading
+/// Each line of one of the installer's streams into the log and to the progress window: a panic in the reading
 /// ends that stream's logging quietly, and the setup still answers the installer's code. The window's counts
 /// ([`is_progress_line`]) go to the window alone.
 fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink, feed: &Feed) {
@@ -290,7 +290,7 @@ mod tests {
         }
     }
 
-    /// D15: an installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
+    /// An installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
     #[test]
     fn an_installer_stream_that_panics_ends_its_logging_quietly() {
         let sink: Sink = Arc::new(Mutex::new(None));

@@ -1,5 +1,6 @@
 //! The watcher logs the fault class and keeps the message for callers.
 
+use car_control::error::{ControlError, Failure};
 use car_machine::caught::{Payload, catch, class_of, raised};
 use car_machine::lax::FaultKind;
 use car_store::errors::Kind;
@@ -25,8 +26,10 @@ pub enum Fault {
         kind: Kind,
         message: String,
     },
+    /// With the refusal itself, its code and its sentence, where the control layer let one out.
     Control {
         message: String,
+        refusal: Option<ControlError>,
     },
     NotJoined {
         message: String,
@@ -63,7 +66,10 @@ impl Fault {
                 kind: Kind::UpgradePending,
                 message,
             },
-            FaultKind::Control => Self::Control { message },
+            FaultKind::Control => Self::Control {
+                message,
+                refusal: None,
+            },
             FaultKind::EngineNotJoined => Self::NotJoined { message },
             kind => Self::Named {
                 class: FailureClass::Known(kind),
@@ -102,7 +108,7 @@ impl Fault {
             Self::Newer { message, .. }
             | Self::Unreadable { message }
             | Self::Store { message, .. }
-            | Self::Control { message }
+            | Self::Control { message, .. }
             | Self::NotJoined { message }
             | Self::Panic { message, .. }
             | Self::Named { message, .. } => message,
@@ -153,26 +159,36 @@ impl From<car_store::errors::Error> for Fault {
     }
 }
 
-impl From<car_control::error::Failure> for Fault {
-    fn from(error: car_control::error::Failure) -> Fault {
+impl From<Failure> for Fault {
+    fn from(error: Failure) -> Fault {
         match error {
-            car_control::error::Failure::Control(refused) => {
-                Fault::new(FaultKind::Control, lossy(&refused.message))
-            }
-            car_control::error::Failure::Other(class) => Fault::named(&class, ""),
+            Failure::Control(refused) => Self::Control {
+                message: lossy(&refused.message),
+                refusal: Some(refused),
+            },
+            Failure::Other(class) => Fault::named(&class, ""),
         }
     }
 }
 
 impl From<car_control::host::Raised> for Fault {
     fn from(error: car_control::host::Raised) -> Fault {
-        Fault::named(&error.class, error.message)
+        match error.as_control() {
+            Some(refused) => Failure::Control(refused).into(),
+            None => Fault::named(&error.class, error.message),
+        }
     }
 }
 
 impl From<Fault> for car_control::host::Raised {
     fn from(failed: Fault) -> Self {
-        Self::new(failed.class(), failed.message())
+        match &failed {
+            Fault::Control {
+                refusal: Some(refused),
+                ..
+            } => Self::control(refused),
+            _ => Self::new(failed.class(), failed.message()),
+        }
     }
 }
 

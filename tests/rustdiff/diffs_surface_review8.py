@@ -1,4 +1,4 @@
-"""review8 (REVIEW-surface.md): car-surface over inputs no S6.0 diff feeds. Both diffs FAIL today, on purpose.
+"""Additional car-surface inputs missing from the original diffs. Both diffs FAIL today, on purpose.
 
 * EdgeDiff - the reference interpreter the harness runs (3.13.15 here): the card at scales 0.5-5.0 (custom scaling,
   225%, 350%, 450%) with names of 1,000 characters, `CardMotion` at clocks near 10**12 and holds of NaN and infinity,
@@ -7,14 +7,14 @@
   C runtime's edges, `int()` of texts in the near-limit, sleep and memory notices - all equal - but for two: the
   icon's `snapshot_from` over a row whose conversation id cannot be hashed beside a store whose disabled list fails
   (the reference raises the store's OSError, as it calls `disabled_threads()` before `in` hashes the id; car-surface
-  TypeError, tray/model.rs hashing first: REVIEW-surface N1), and `corner_coverage` of a NaN radius (ValueError in
-  the reference, `int(math.ceil(nan))`; an empty corner in car-surface: N2). 7 cases differ.
+  TypeError, tray/model.rs hashing first), and `corner_coverage` of a NaN radius (ValueError in
+  the reference, `int(math.ceil(nan))`; an empty corner in car-surface). 7 cases differ.
 * ShippedInterpreterDiff - the same cases with the tag run by the interpreter the product ships (3.14; 3.14.10 is
   bundled, scripts/build/make_release.py PYTHON_VERSION; Unicode 16.0 against 3.13's 15.1): `int()` reads the eight digit
   blocks Unicode 16 added (Garay, Ol Onal, ...), so "\\U0001e5f9\\U0001e5f5" (Ol Onal 8, 4) is a near-limit share
   of 84 used ("16% left") and car-surface, whose digits are car-machine's 3.13 table (pytext_tables.rs), says no
-  share at all. 13 cases differ (S1's 6 and EdgeDiff's 7). Found with `py -3.14`; CAR_REVIEW8_PYTHON names another
-  interpreter. REVIEW-surface S1.
+  share at all. 13 cases differ. Found with `py -3.14`; CAR_REVIEW8_PYTHON names another
+  interpreter.
 """
 from __future__ import annotations
 

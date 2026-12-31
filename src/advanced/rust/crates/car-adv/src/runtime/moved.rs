@@ -32,6 +32,10 @@ fn move_code(movement: &str) -> Option<&'static str> {
 }
 
 impl Runtime {
+    pub(crate) fn movement(&self, q: car_policy::plug::Movement<'_>) -> HookResult<()> {
+        self.moved(q.record.as_value(), q.state.as_str())
+    }
+
     /// `moved(record, state)`: P14 - core has moved `record` to `state`.
     pub fn moved(&self, record: &Value, state: &str) -> HookResult<()> {
         if self.registry.is_empty() {

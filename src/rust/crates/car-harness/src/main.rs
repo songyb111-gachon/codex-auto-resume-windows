@@ -2,9 +2,9 @@
 //! `controlcli serve` uses: `{"id": n, "call": "...", ...}` in, `{"id": n, "reply": {...}}` out.
 //!
 //! Calls: `store.record_state` {home, interruption_id}, `store.schema_version` {home}, `sqlite.version`
-//! (S0.4's, now through car-store), and car-store's own (S1.2): `store.script`, `store.legacy`,
+//! (now through car-store), and car-store's own: `store.script`, `store.legacy`,
 //! `store.downgrade`, `store.open_state` (src/store.rs says what each takes). Anything else is answered
-//! `not_ported`. Later seats add their calls here, and the calls that need the outside world (the backend,
+//! `not_ported`. Register new calls here, and the calls that need the outside world (the backend,
 //! the registry) are asked back over the same pipe.
 
 use std::io::Write;
@@ -46,7 +46,7 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
         (Some("store.legacy"), Some(home)) => ok("value", store::legacy(home, &whole())),
         (Some("store.downgrade"), Some(home)) => ok("value", store::downgrade(home, &whole())),
         (Some("store.open_state"), Some(home)) => ok("value", store::open(home, &whole())),
-        // Seat nu-c: car-store's claim ledger and errand guard asked by a scripted ledger (src/storeledger.rs).
+        // car-store's claim ledger and errand guard asked by a scripted ledger (src/storeledger.rs).
         (Some("store.ledger"), Some(home)) => {
             ok("value", car_harness::storeledger::run(home, &whole()))
         }
@@ -76,7 +76,7 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
                 _ => rejected("cases are required", "request_failed"),
             }
         }
-        // S4.1: car-engine's sessions (src/engine.rs), whose backend is asked back over this pipe.
+        // car-engine's sessions (src/engine.rs), whose backend is asked back over this pipe.
         (Some(call), _) if call.starts_with("engine.") => {
             ok("value", car_harness::engine::answer(call, &whole()))
         }
@@ -89,7 +89,7 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
                 _ => rejected("cases are required", "request_failed"),
             }
         }
-        // S6.1: car-watcher's loop over a scripted world (src/watcher.rs).
+        // car-watcher's loop over a scripted world (src/watcher.rs).
         (Some("watcher.loop"), _) => ok("value", car_harness::watcher::run_loop(&whole())),
         (Some("watcher.launcher"), _) => ok("value", car_harness::watcher::launcher(&whole())),
         (Some("watcher.batch"), _) => {
@@ -101,11 +101,11 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
                 _ => rejected("cases are required", "request_failed"),
             }
         }
-        // Seat ui5: car-watcher's own App over a test's scratch home (src/watcherapp.rs, tests/rustdiff/appproxy.py).
+        // car-watcher's own App over a test's scratch home (src/watcherapp.rs, tests/rustdiff/appproxy.py).
         (Some(call), _) if call.starts_with("app.") => {
             ok("value", car_harness::watcherapp::answer(call, &whole()))
         }
-        // Seat covhost: once-words, the app's list of homes and a plug's declared tools (src/covhost.rs).
+        // once-words, the app's list of homes and a plug's declared tools (src/covhost.rs).
         (Some(call), _) if call.starts_with("covhost.") => {
             car_harness::covhost::answer(call, &whole())
         }
@@ -124,14 +124,14 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
 
 fn serve() -> i32 {
     // One line at a time, stdin locked only while a line is read and stdout only while a reply is written: an engine
-    // step asks back on the same pipe, and so does a thread of an `app.*` step (seat ui6: the host's answer to
-    // `surfaces`), and a P12 worker writes its own asks beside the tick thread's (seat proxy5h2).
+    // step asks back on the same pipe, and so does a thread of an `app.*` step (the host's answer to
+    // `surfaces`), and a P12 worker writes its own asks beside the tick thread's.
     while let Some(line) = car_harness::engine::read_line() {
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
             continue;
         }
-        // S2.2's calls read the line as Python's json.loads does (NaN, lone surrogates), which serde refuses.
+        // Policy calls read lines like Python's json.loads (NaN, lone surrogates), which serde refuses.
         // The core proxy (lib.rs `coreproxy`, whose areas register there, not here) is asked first: its call name is
         // known only once the line is read, and a store row's text may hold another call's word.
         let core = if line.contains("\"coreproxy.") {
@@ -182,7 +182,7 @@ fn serve() -> i32 {
     0
 }
 
-/// Seat R0: allocations are counted for `bench tick` (src/bench/alloc.rs). The counting allocator exists in this binary
+/// allocations are counted for `bench tick` (src/bench/alloc.rs). The counting allocator exists in this binary
 /// alone, never in a shipped crate; while it is not counting it costs one relaxed load per allocation.
 #[global_allocator]
 static COUNTING: car_harness::bench::alloc::Counting = car_harness::bench::alloc::Counting;
@@ -213,7 +213,7 @@ fn run() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     match arguments.first().map(String::as_str) {
         Some("serve") => std::process::exit(serve()),
-        // Seat R0: the baseline's Rust side (src/bench/mod.rs).
+        // The baseline's Rust side (src/bench/mod.rs).
         Some("bench") => std::process::exit(car_harness::bench::run(&arguments[1..])),
         // The emulation ratchet (src/ratchet.rs): the counts against the baseline file, or the file rewritten.
         Some("ratchet") => std::process::exit(car_harness::ratchet::run(&arguments[1..])),

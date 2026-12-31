@@ -1,4 +1,4 @@
-"""Seat nu-c (v0.6.27 beta; NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): an engine signed by
+"""v0.6.27 beta: an engine signed by
 the same signer as the installed Codex app package's main is official, beside the exact "OpenAI OpCo, LLC" (#58).
 
 The reference (v0.6.26, `codex/pairing.py` `official_engine`) knows one signer, compared exactly; car-codex adds one
@@ -198,7 +198,7 @@ class PackageSignerDiff(AppBase):
         bin_engine = each.write(each.local / "OpenAI" / "Codex" / "bin" / "abcd" / "codex.exe", b"engine")
         add("renamed engine in the official folder", each.world({bin_engine: RENAMED, each.main: "Someone Else"}),
             [op("official_engine", str(bin_engine))])
-        # Seat nufix (REVIEW-nu NUR-N1, NUR-N2): only the app's own Store package, and only the whole same signer - each
+        # Only the app's own Store package, and only the whole same signer - each
         # refused here exactly as v0.6.26 refuses every renamed signer (the reference reads neither key).
         for label, record in (("registered in developer mode or sideloaded", {"name": "OpenAI.Codex", "from_store": False}),
                               ("another app's name", {"name": "OpenAI.CodexHelper", "from_store": True})):

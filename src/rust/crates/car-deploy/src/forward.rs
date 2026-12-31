@@ -23,9 +23,12 @@ include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
 pub use recover::{Registration, Resolution};
+pub(crate) use recover::restore_pick;
+pub(crate) use inspect::{edition, version};
 mod inspect;
 mod install;
 mod replace;
+pub(crate) use replace::retire_named;
 mod setup;
 use inspect::*;
 
@@ -44,12 +47,15 @@ pub struct Input<'a> {
     pub transaction: u128,
     pub stamp: Stamp,
     pub written: &'a str,
+    /// What an earlier call in this process still owes (Stop::reopen).
+    pub reopen: Option<windows::Reopen>,
 }
 
 pub enum ClaimReply {
     Owned(String),
     Second(String),
-    Foreign,
+    /// The names the core gave for what is not ours.
+    Foreign(Vec<String>),
     Refused(i32),
     NoAnswer(i32),
 }
@@ -109,16 +115,25 @@ pub struct Stop {
     pub code: i32,
     pub recovery: Option<Recovery>,
     pub fault: Option<Fault>,
+    /// Dashboard windows this run closed and has not opened again. Hand them to
+    /// the recovery, which opens each of them once.
+    pub reopen: Option<windows::Reopen>,
+}
+impl Stop {
+    fn new(recovery: Option<Recovery>, fault: Option<Fault>) -> Self {
+        Self {
+            code: 1,
+            recovery,
+            fault,
+            reopen: None,
+        }
+    }
 }
 type Result<T> = std::result::Result<T, Stop>;
 
 impl From<Fault> for Stop {
     fn from(fault: Fault) -> Self {
-        Self {
-            code: 1,
-            recovery: None,
-            fault: Some(fault),
-        }
+        Self::new(None, Some(fault))
     }
 }
 impl From<Unreadable> for Stop {
@@ -127,32 +142,27 @@ impl From<Unreadable> for Stop {
     }
 }
 
-fn lines(out: &mut dyn Output, values: impl IntoIterator<Item = Line>) {
+pub(crate) fn lines(out: &mut dyn Output, values: impl IntoIterator<Item = Line>) {
     for line in values {
         let _ = out.emit(Event::Line(line));
     }
 }
-fn say(out: &mut dyn Output, m: M<'_>) {
+pub(crate) fn say(out: &mut dyn Output, m: M<'_>) {
     lines(out, [m.line()]);
 }
-fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
+pub(crate) fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
     lines(out, outcome.last().into_iter().map(M::line));
     Stop {
         code: outcome.code(),
-        recovery: None,
-        fault: None,
+        ..Stop::new(None, None)
     }
 }
-fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
+pub(crate) fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
     end(out, Outcome::Failed(failure))
 }
 fn defer(out: &mut dyn Output, recovery: Recovery) -> Stop {
     say(out, M::PreserveJournal);
-    Stop {
-        code: 1,
-        recovery: Some(recovery),
-        fault: None,
-    }
+    Stop::new(Some(recovery), None)
 }
 
 struct Run<'a> {
@@ -170,6 +180,7 @@ struct Run<'a> {
     written: &'a str,
     originals: replace::Originals,
     uninstaller: Option<&'a [u8]>,
+    reopen: Option<windows::Reopen>,
 }
 
 impl Run<'_> {
@@ -271,7 +282,10 @@ fn retained_name(dir: &str, name: &str) -> bool {
     records::PUBLICATIONS
         .iter()
         .any(|n| relative == Path::new(n))
-        || matches!(original, "app" | "runtime" | "advanced.migrating")
+        || matches!(
+            original,
+            "app" | "runtime" | "accounts" | "advanced.migrating"
+        )
         || original.starts_with(".restoring-")
         || original == records::TAG.replace('\\', "-")
         || records::backup::Aside::parse(original).is_some()

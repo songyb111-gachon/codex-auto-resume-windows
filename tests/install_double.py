@@ -1,4 +1,4 @@
-"""The installer proofs' test double (seat S8.2): the Rust core the stub cannot be yet, v0.6.26's engine, and both
+"""The installer proofs' test double: the Rust core the stub cannot be yet, v0.6.26's engine, and both
 watchers, on scratch homes only.
 
 Three roles, one file:
@@ -8,14 +8,14 @@ Three roles, one file:
   CODEX_AUTO_RESUME_TEST_CORE_EXE, which is how this role is told. It answers the commands install.ps1, the bootstrap
   and car-legacy hand on with plugin_setup.py's codes and lines (the contract the real core keeps, P5/P6): `claim-home`,
   `verify-home`, `setup [--keep-state] [--no-startup] [--watcher-was-stopped] [--edition-from E]` (0, 2 unconfirmed,
-  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - O2, as car-bin answers - where
+  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - as car-bin answers - where
   the engine keeps v0.6.26's 2), `doctor`, `uninstall [--purge]`, `remove-entry`, `downgrade-state --to N
   --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1; 0 with
   CAR_DOUBLE_ENGINE_TRUSTED set), `enter-edition E`. Its advanced features are one file, config\\advanced\\armed: on while
   it is there. Entering the advanced edition from the standard one (`enter-edition standard`, or setup's
   `--edition-from standard`) removes it. Its uninstall that keeps the state notes the edition it took away, and its
   setup takes the note back, as car-bin's do.
-  Its registrations are the Rust ones PLAN 6.4 names: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
+  Its registrations are the Rust ones: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
   "<home>" run` - with --home, which is how v0.6.26's startup.belongs_to knows it as this installation's - and the
   link handler `"<home>\\app\\bin\\codex-auto-resume.exe" --home "<home>" activate "%1"`.
 * `engine` - v0.6.26's plugin_setup.py, run by a real Python at runtime\\python.exe of a v0.6.26-shaped home (the
@@ -23,11 +23,11 @@ Three roles, one file:
   (its startup.command_line and notification_command) and writing watcher-launcher.py and runtime.json as its
   install_launcher does.
 * `watch --flavour python|rust` - a watcher: it takes the home's watcher mutex and ends when the home's stop event is
-  set. Each flavour names them by its own rule (review 9, S5): the Python one by the tag's win/sync.py, the Rust one
+  set. Each flavour names them by its own rule: the Python one by the tag's win/sync.py, the Rust one
   by car-platform's `names` (asked of its dev-only probe, CAR_DOUBLE_PROBE), each made test-only by CAR_DOUBLE_NAMES
-  in place of the product's prefix - so the two exclude each other only because the two rules agree, as PLAN 6.2's
+  in place of the product's prefix - so the two exclude each other only because the two rules agree, as the
   handover needs. The Rust one also ends once its own program is no longer where it started (an installer that cannot
-  see it moved app\\ aside: PLAN 6.10, the host's contract for P6). `--role names` prints both. The Python one
+  see it moved app\\ aside). `--role names` prints both. The Python one
   runs as runtime\\pythonw.exe <home>\\watcher-launcher.py run (a shim), the Rust one as app\\bin\\CodexAutoResume.exe
   (a copy of pythonw.exe the test puts there for P6's host), so install.ps1 finds each by what it is.
 
@@ -203,8 +203,8 @@ def rust_names(home: Path) -> tuple:
 
 def names(home: Path, flavour: str) -> tuple:
     """The watcher mutex and stop event of `flavour` - 'python' (v0.6.26's engine and watcher) or 'rust' (the core and
-    the host) - each by its own naming rule (review 9, S5): never one name the two share by construction, so a
-    handover proof holds only where the two rules agree, as PLAN 6.2 needs them to."""
+    the host) - each by its own naming rule: never one name the two share by construction, so a
+    handover proof holds only where the two rules agree."""
     flavour = FLAVOURS[flavour]
     key = (flavour, os.path.normcase(str(home)))
     if key not in _NAMES:
@@ -390,7 +390,7 @@ def watch(words: list) -> int:
     lifetime = float(os.environ.get("CAR_DOUBLE_LIFETIME", "600"))
     deadline = time.monotonic() + lifetime
     outcome = "lifetime"
-    # The host's contract for P6 (PLAN 6.10; review 9, S2): it ends, as on its stop event, once its own program is no
+    # The host's contract: it ends, as on its stop event, once its own program is no
     # longer at the path it was started from - an installer that cannot see it (v0.6.26's, run by hand) moved app\
     # aside under it, or another file is there now - so it never runs on from app.old-<stamp> holding the mutex that
     # installer's watcher needs. Looked at with every wait, five times a second. The Python watcher (v0.6.26, frozen)
@@ -480,7 +480,7 @@ def command(role: str, words: list) -> int:
     if name == "watcher-running":
         running = held(names(home, role)[0])
         print("watcher: running" if running else "watcher: stopped")
-        # The Rust core answers O2's 1 when the mutex was free (car-bin `watcher_running_code`); v0.6.26's engine
+        # The Rust core answers 1 when the mutex was free (car-bin `watcher_running_code`); v0.6.26's engine
         # answered 2 for that too. The bootstrap's Stop-WatcherBeforeOlder reads only 1 as stopped.
         return 0 if running else (1 if role == "core" else 2)
     if name == "doctor":

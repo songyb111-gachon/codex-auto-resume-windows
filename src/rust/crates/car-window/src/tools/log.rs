@@ -91,7 +91,7 @@ fn lines(w: &Words<'_>, m: Option<&Map>) -> (String, Vec<Row>) {
             let Value::Object(l) = line else { return None };
             let at = text(l, "at").unwrap_or_default();
             let s = text(l, "text").unwrap_or_default();
-            // Identical events can be written in the same second. W1 needs unique keys.
+            // Identical events can be written in the same second. The list needs unique keys.
             let n = seen.entry((at, s)).or_insert(0usize);
             *n += 1;
             Some(Row::new(

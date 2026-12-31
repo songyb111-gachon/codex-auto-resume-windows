@@ -275,7 +275,7 @@ pub fn marker_row(row: &Map, marker: &str) -> Py<Option<Map>> {
     // An arbitrary row has no SQL proof match. Only `EvidenceRow::checked` is used for reconciliation.
     let row = EvidenceRow::of_map(row);
     let payload = json_of(&row.item).unwrap_or(Value::Null);
-    let copies = item_copies(&payload, marker);
+    let copies = UserMessage::read(&payload).map_or(0, |item| item.copies(marker));
     match row.facts(&payload, copies) {
         Ok(found) => Ok(found.map(|(evidence, _)| evidence.to_map())),
         Err(error) => Err(error.class()),
@@ -289,10 +289,7 @@ pub fn admissible(row: &Value) -> Py<Option<Map>> {
 }
 
 /// Count only as far as ambiguity, without joining separate text parts.
-fn marker_copies(content: &Value, marker: &str) -> usize {
-    let Value::Array(items) = content else {
-        return 0;
-    };
+fn marker_copies(items: &[Value], marker: &str) -> usize {
     let mut count = 0;
     for item in items {
         if pyval::is(dict_field(item, "type"), "text")
@@ -316,7 +313,7 @@ fn marker_copies(content: &Value, marker: &str) -> usize {
 }
 
 pub fn content_has_marker(content: &Value, marker: &str) -> bool {
-    marker_copies(content, marker) > 0
+    matches!(content, Value::Array(items) if marker_copies(items, marker) > 0)
 }
 
 /// The digest of a queued item's words: of its one text item, whatever pictures stand beside it (a message of the
@@ -357,19 +354,13 @@ pub fn queue_has_marker(payload: &Value, marker: &str) -> bool {
     pyval::is(dict_field(content, "client_id"), marker)
 }
 
-/// `_item_is_ours(payload, proof)`: whether a history row's user message is our continuation: it carries our marker
-/// in its words, or - sent with none (P15) - Codex keeps our client id on it as `clientId`.
-pub fn item_is_ours(payload: &Value, proof: &str) -> bool {
-    item_copies(payload, proof) > 0
-}
-
 // Only called for a userMessage containing the candidate proof in the raw data.
 pub(crate) fn checked_copies(item: &Value, proof: &str) -> Result<usize> {
-    if !pyval::is(dict_field(item, "type"), "userMessage") {
+    let Some(message) = UserMessage::read(item) else {
         return Err(Error::Python("SourceError"));
-    }
+    };
     if ids::is_marker(&Value::from(proof)) {
-        let Value::Array(parts) = dict_field(item, "content") else {
+        let Some(parts) = message.content else {
             return Err(Error::Python("SourceError"));
         };
         for part in parts {
@@ -380,17 +371,36 @@ pub(crate) fn checked_copies(item: &Value, proof: &str) -> Result<usize> {
             }
         }
     }
-    Ok(item_copies(item, proof))
+    Ok(message.copies(proof))
 }
 
-fn item_copies(payload: &Value, proof: &str) -> usize {
-    if !pyval::is(dict_field(payload, "type"), "userMessage") {
-        return 0;
+/// A history message can carry either marker text or a client id.
+pub struct UserMessage<'a> {
+    content: Option<&'a [Value]>,
+    client_id: Option<&'a str>,
+}
+
+impl<'a> UserMessage<'a> {
+    pub fn read(item: &'a Value) -> Option<Self> {
+        if !pyval::is(dict_field(item, "type"), "userMessage") {
+            return None;
+        }
+        Some(Self {
+            content: match dict_field(item, "content") {
+                Value::Array(parts) => Some(parts),
+                _ => None,
+            },
+            client_id: pyval::text(dict_field(item, "clientId")),
+        })
     }
-    if ids::is_marker(&Value::from(proof)) {
-        return marker_copies(dict_field(payload, "content"), proof);
+
+    /// Count matches only as far as ambiguity.
+    pub fn copies(&self, proof: &str) -> usize {
+        if ids::is_marker(&Value::from(proof)) {
+            return marker_copies(self.content.unwrap_or_default(), proof);
+        }
+        usize::from(self.client_id == Some(proof))
     }
-    usize::from(pyval::is(dict_field(payload, "clientId"), proof))
 }
 
 /// When a limit resets, and how sure that is.

@@ -1,4 +1,4 @@
-//! The core proxy's platform, surface and watcher area (seat coreproxy-platform, TESTS-RUST-DESIGN 8 row 3d): a module
+//! The core proxy's platform, surface and watcher area: a module
 //! function the Python reference has (tests/rustdiff/coreproxy/platform.py) answered by its Rust crate, as one case of
 //! the batch the diff families already prove - `policy.batch` (car-policy: the power action's decision), `leaves.batch`
 //! (car-policy's keep-awake and after-sleep reads, through classify.rs) and `surface.batch` (car-surface).
@@ -9,10 +9,10 @@
 //!
 //! Every case answered here is a pure function of its arguments: none reaches the registry, a process list, a power
 //! call, a toast or a pipe of this PC (and car-harness runs under every CAR_NO_REAL_* guard all the same). The one read
-//! of this PC is family `words` (coreproxy_words.rs, seat watchproxy): this user's preferred UI languages, which the
+//! of this PC is family `words` (coreproxy_words.rs): this user's preferred UI languages, which the
 //! reference reads in every process that renders a word.
 //!
-//! The mutation switch (TESTS-RUST-DESIGN 6): `CAR_COREPROXY_FAULT` naming a forwarded method changes its answer
+//! The mutation switch: `CAR_COREPROXY_FAULT` naming a forwarded method changes its answer
 //! (`coreproxy_store::fault`: a value into another of its kind, an error into no error). Read here only: this crate
 //! is the dev-only harness, never shipped.
 

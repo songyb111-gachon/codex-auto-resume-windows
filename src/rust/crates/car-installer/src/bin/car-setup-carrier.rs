@@ -1,4 +1,4 @@
-//! Stand-alone program. W4b supplies the resource and the three archive constants.
+//! Stand-alone program. The release build supplies the resource and the three archive constants.
 #![forbid(unsafe_code)]
 #![windows_subsystem = "windows"]
 

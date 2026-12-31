@@ -1,4 +1,4 @@
-//! car-codex's readers (S3.2), two ways in:
+//! car-codex's readers, two ways in:
 //!
 //! * `leaves.batch` cases named `codex.*`, `eligibility.*`, `rollout.*`, `workspace.*` and `paths.*` ([`case`]): the
 //!   pure readers and the file readers, one function at a time, as `tests/rustdiff/diffs_codex_*.py` writes them;
@@ -103,7 +103,7 @@ fn cell_of(value: &Value) -> car_codex::sql::Cell {
     }
 }
 
-/// One case of `leaves.batch`: `Some(answer)` where the name is one of this seat's.
+/// One case of `leaves.batch`: `Some(answer)` where this module handles the name.
 pub fn case(name: &str, args: &Args) -> Option<Py<Value>> {
     let os = PlatformOs;
     let kinds_of = |at: usize| set_of(args.get(at));
@@ -131,7 +131,7 @@ pub fn case(name: &str, args: &Args) -> Option<Py<Value>> {
         },
         "codex.item_is_ours" => args
             .text(1)
-            .map(|proof| Value::Bool(payload::item_is_ours(args.get(0), proof))),
+            .map(|proof| Value::Bool(crate::facade::item_is_ours(args.get(0), proof))),
         "codex.queue_has_marker" => args
             .text(1)
             .map(|marker| Value::Bool(payload::queue_has_marker(args.get(0), marker))),

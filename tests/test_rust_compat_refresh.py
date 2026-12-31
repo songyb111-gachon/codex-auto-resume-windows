@@ -1,4 +1,4 @@
-r"""Seat compatfix: the Codex compatibility data is refreshed on a Rust installation, by both routes v0.6.26 refreshed it.
+r"""The Codex compatibility data is refreshed on a Rust installation, by both routes v0.6.26 refreshed it.
 
 v0.6.26 refreshes the data at exactly two moments (scripts/bootstrap.ps1, "Refreshing the Codex compatibility data"):
 

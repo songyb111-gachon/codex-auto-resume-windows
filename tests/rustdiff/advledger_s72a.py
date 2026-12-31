@@ -1,12 +1,12 @@
-"""S7.2a's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): for every `advanced/tests/test_*.py` of the
-reference tag, the seats whose modules it imports, and the one that unlocks it on Rust through the advanced proxy - the
-last of them in the waves (2.3) - or the ledger's reason it runs on the reference only (the C# page, D8, D10).
+"""For every `advanced/tests/test_*.py` of the
+reference tag, the module groups it imports and the last one that unlocks it on Rust through the advanced proxy
+or the ledger's reason it runs on the reference only (the C# page or retired tests).
 
     python -X utf8 tests/rustdiff/advledger_s72a.py [--tag v0.6.26] [--markdown]
 
-The table only shrinks (`tests/rustdiff/LEDGER` discipline): a seat that ports a module moves its files from "waits" to
-"green through the proxy" in its own ledger, `advledger_<seat>.py`. Reads the tag out of git; runs nothing of it.
-S7.2a3: the proxy's own per-file table, run by run, is tests/rustdiff/advproxy/ledger.py (this file is its import
+The table only shrinks (`tests/rustdiff/LEDGER` discipline): ported modules move from "waits" to
+"green through the proxy" in `advledger_*.py`. Reads the tag out of git; runs nothing of it.
+The proxy's own per-file table, run by run, is tests/rustdiff/advproxy/ledger.py (this file is its import
 analysis).
 """
 from __future__ import annotations
@@ -25,13 +25,13 @@ from older_layout import revision_path
 
 PACKAGE = "codex_auto_resume_advanced"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# The waves (P7-DESIGN 2.3): a file is unlocked by the latest seat it needs.
+# A file runs once every module it imports is available.
 ORDER = ["S7.1", "S7.2c", "S7.3c", "S7.2a", "S7.3b", "S7.2b", "S7.2d", "S7.2e1", "S7.2e2", "S7.3a", "S7.4", "S7.3d"]
 DONE = {"S7.1", "S7.2c", "S7.3c"}
 
 
 def seat(module: str) -> str:
-    """The seat that owns `module` (a dotted name below the package), P7-DESIGN 2.2."""
+    """The group containing `module` (a dotted name below the package)."""
     parts = module.split(".")
     top = parts[0]
     engine = {
@@ -126,8 +126,8 @@ def ledger(tag: str) -> list:
             reason, unlock = "C# page (S6.2a's window, pagecase.py)", "S6.2a"
         elif "retired" in seats and seats <= {"retired", "S7.1", "S7.2a"}:
             reason, unlock = "retired by D8", "-"
-        # S7.4 and S7.4b ported every measurement probe (53 of 53): a measurement file waits for the proxy as any
-        # other (proxy4b2 forwards `measure.run`), no longer for the harness
+        # Rust covers every measurement probe (53 of 53): a measurement file waits for the proxy as any
+        # other (the proxy forwards `measure.run`), no longer for the harness
         else:
             live = [each for each in ORDER if each in seats]
             unlock = live[-1] if live else "S7.2a"

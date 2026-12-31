@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/anchor.py` (window_anchor, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::anchor`.
+"""`engine/anchor.py` (window_anchor, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::anchor`.
 
 The pure functions over generated inputs, each under three local clocks (the process's own zone, `JST-9` and `EST5EDT`,
 whose summer-time changes the calendar arithmetic of `occurrence` must cross): the time options' code, the times

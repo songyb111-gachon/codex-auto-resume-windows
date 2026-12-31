@@ -8,7 +8,7 @@ locales every key's sentence as the core reads it (`text`), the Dashboard's stri
 bridge's `strings`) and the self-check's unknown-label line (`label`). `--compare` prints, per locale, how many of each
 are the same and every difference; the one difference it lets through is a key of `--added` that the after table's
 strings carry and the before's did not, at any place, with the sentence the before table's `text` gave it. Exit 0 only
-when nothing else differs. Run by hand around such a change (seat catjson's before/after); never by the lanes.
+when nothing else differs. Run by hand around such a change; never by the lanes.
 """
 from __future__ import annotations
 

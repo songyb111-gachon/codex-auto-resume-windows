@@ -1,4 +1,4 @@
-//! The review of v0.6.29 step R4: lookups in the compiled tables that miss, nearly miss, or run while the language changes.
+//! v0.6.29: lookups in the compiled tables that miss, nearly miss, or run while the language changes.
 
 use car_words::l10n;
 

@@ -1,4 +1,4 @@
-"""S7.2b: `codex/authfile.py`'s acts on files - read, replace atomically, the owned folder and its marker, confined,
+"""`codex/authfile.py`'s acts on files - read, replace atomically, the owned folder and its marker, confined,
 the removal that follows no link, the sweep of what a kill left, the scratch home - held equal to the v0.6.26 final on
 copies of the same folders, the files left compared byte for byte. Junctions are the test's own, made in scratch.
 

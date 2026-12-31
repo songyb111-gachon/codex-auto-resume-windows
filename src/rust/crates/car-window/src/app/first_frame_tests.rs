@@ -8,7 +8,7 @@ use car_platform::ui::frame::Bounds;
 use car_platform::ui::window::{Event, Held, Pointer, Press};
 use car_ui::list::List;
 
-/// LED1. A switch paints the list on the first pass, including a switch
+/// A switch paints the list on the first pass, including a switch
 /// before the Dashboard reply. No second timer or pointer event is sent.
 #[test]
 fn the_first_frame_after_each_tab_press_has_a_whole_list() {

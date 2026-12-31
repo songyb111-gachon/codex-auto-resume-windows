@@ -7,7 +7,7 @@ read from the tag (`ref26.published`), every action with its option strings, des
 metavar, and every parser's usage and help text as argparse formats them in a pipe (no COLUMNS: 80 wide), so car-bin's
 parser (`argparse.rs`) accepts, refuses and prints exactly what the tag's does.
 
-One parser is no longer the tag's (`uninstall_keeps`, the maintainer, 2026-12-27): auto_resume's `uninstall` keeps settings,
+One parser is no longer the tag's (`uninstall_keeps`): auto_resume's `uninstall` keeps settings,
 history and logs, and takes `--purge` to delete them.
 
     python -X utf8 tests/rustdiff/gen_cli.py --write [--reference v0.6.26]

@@ -1,4 +1,4 @@
-"""Seat mwhelper: measurement MW's helper and heartbeat (`codex/wmi_escape.py`'s `_role`, `_helper_main` and
+"""measurement MW's helper and heartbeat (`codex/wmi_escape.py`'s `_role`, `_helper_main` and
 `_heartbeat_main` as the v0.6.26 final has them) held to the Rust edition's: car-adv's `codex::wmi_escape` Rust route
 and roles, and car-adv-bin's windowless `codex-auto-resume-measure.exe`.
 

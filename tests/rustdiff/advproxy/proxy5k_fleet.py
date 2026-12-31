@@ -1,4 +1,4 @@
-"""Seat proxy5k: fleet_view on Rust (test_advanced_fleet) - engine/fleet.py's functions a test calls by name, control/
+"""fleet_view on Rust (test_advanced_fleet) - engine/fleet.py's functions a test calls by name, control/
 fleet.py's two commands, and the world of the code `runtime._code_of(FLEET_VIEW)` hands a test, as car-adv's
 (car_adv::engine::fleet, car_adv::control::fleet; advserve `p5k`, examples/advserve/ops_proxy5k.rs).
 
@@ -12,7 +12,7 @@ replaced (`patch.object(fleet, "_read_one", ...)`) is asked in car-adv's place (
 `inuse.home` and `config.codex_home`. A pass the test's spawn runs on a thread of its own is answered on that thread
 through the side channel (proxy5k_side.py); one run inline is run inside the call that runs it.
 
-Kept the reference's: `_status_now` (core's store, settings and version: the entry points' - S7.2e2 left car-adv's
+From the reference: `_status_now` (core's store, settings and version: the entry points' - the port left car-adv's
 `status` seam for them), `_thread` (the spawn a test hands, a thread of this process), the constants.
 """
 from __future__ import annotations
@@ -105,7 +105,7 @@ def waiting_word(stamp):
 
 
 def folder_problem(folder, paths):
-    # Integration 15 part 2: the reference reads `_guarded(paths)` only once the folder's shape passed, so a folder
+    # The reference reads `_guarded(paths)` only once the folder's shape passed, so a folder
     # refused by its shape is INVALID even where `paths` cannot be read (test_advanced_remote_reach hands None). Where
     # the guarded homes raise, car-adv is asked with none: its shape's INVALID is the answer, anything else the raise.
     try:

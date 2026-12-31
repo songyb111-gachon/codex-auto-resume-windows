@@ -99,7 +99,7 @@ GUI_EXE = "CodexAutoResumeSettings.exe"
 # inside the plugin, so the launcher ships in the plugin payload and finds the bundled
 # interpreter itself. `.mcp.json` names it by that contained path.
 MCP_EXE = "codex-auto-resume-mcp.exe"
-# v0.6.27: the launcher is car-bin's Rust one (D18), built by cargo in the standard workspace with the core it starts,
+# v0.6.27: the launcher is car-bin's Rust one, built by cargo in the standard workspace with the core it starts,
 # One launcher in both editions.
 RUST_BUILT = ROOT / "src" / "rust" / "target" / "release"
 # Every top-level document the shipped README links to, so the installed copy does not
@@ -451,8 +451,8 @@ def check_courier_starts(stage: Path, timeout: float = 120) -> None:
 
     An installed copy runs the embeddable runtime, whose python3XX._pth makes it ignore the environment: a PYTHONPATH
     reaches nothing there. v0.6.22-beta.2 started the courier with its import roots only in PYTHONPATH, and every start
-    from an installation failed on its first import while CI, under a system Python, saw none of it (the live
-    acceptance's F7). So the staged runtime is asked for the courier's command line as the staged code builds it, and
+    from an installation failed on its first import while CI, under a system Python, saw none of it.
+    So the staged runtime is asked for the courier's command line as the staged code builds it, and
     that command is run with `--check` - every module a round can need imported, nothing read, written or sent - in a
     scratch home, from a scratch directory, with no PYTHONPATH. Offline, and seconds. Both runs take -B: an import
     writes no bytecode into the stage, so the archive holds only what the build put there (the release run's edition
@@ -631,7 +631,7 @@ def write_sidecar(target: Path) -> str:
     return digest
 
 
-# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# v0.6.27: this file stays the release workflow's
 # command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the edition's Rust-shaped
 # archive (and with --setup its one-file setup program), handed the rest of the line as it is (scripts/build/rust_release.py).
 # Without --rust nothing here changed.

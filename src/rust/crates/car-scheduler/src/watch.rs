@@ -9,14 +9,15 @@
 use std::time::Instant;
 
 use car_machine::domain::newtypes::InterruptionId;
+use car_machine::domain::record::{ColumnsRef, Field, NumberRef, Timestamp};
 use car_machine::domain::states::{RecordState, may_be_queued, still_followed};
-use car_machine::json::{Map, Str, Value};
-use car_machine::lax::{Fault, Lax};
-use car_machine::pyval::{self, Py, truthy};
+use car_machine::json::{Map, NULL, Str, Value};
+use car_machine::lax::{Fault, FaultKind};
+use car_machine::pyval::{self, Py};
 use car_machine::vocab_beta::{stored_withdrawal, undetermined_wait};
 use car_machine::vocab_gen::domain_public::{RELEASABLE_WITHDRAWALS, SUPERSEDE_WITHDRAWALS};
 use car_policy::classify::gates::was_resent;
-use car_policy::classify::value::{get, number, or_zero, text, text_of};
+use car_policy::classify::value::{get, text};
 use car_policy::plug::{Alternative, Answer, Guarded};
 
 use crate::{Correlate, Host, Row, Withdrawn};
@@ -51,8 +52,9 @@ pub fn channel_reason_of(plug: &Guarded, row: &Row, now: f64) -> Option<String> 
 /// Whether `row` was taken back because Codex did not take a channel's continuation in time (P23): its stored word is
 /// `not_delivered_on_open`, its shown reason [`CHANNEL_NOT_TAKEN`].
 fn channel_taken_back(row: &Row) -> bool {
-    text_of(row, "last_error") == Some(CHANNEL_NOT_TAKEN)
-        && text_of(row, "withdraw_reason") == Some(stored_withdrawal(CHANNEL_NOT_TAKEN))
+    let row = columns(row);
+    row.last_error().as_str() == Some(CHANNEL_NOT_TAKEN)
+        && row.withdraw_reason().as_str() == Some(stored_withdrawal(CHANNEL_NOT_TAKEN))
 }
 
 /// What an owned queue item becomes when it was taken back and nothing ran (`SETTLED`).
@@ -73,11 +75,11 @@ pub const SETTLED: &[(&str, &str)] = &[
 
 /// `SETTLED.get(reason, "submission_unknown")`.
 pub fn settled(reason: &Value) -> &'static str {
-    settled_state(reason).as_str()
+    settled_state(text(reason)).as_str()
 }
 
-fn settled_state(reason: &Value) -> RecordState {
-    text(reason)
+fn settled_state(reason: Option<&str>) -> RecordState {
+    reason
         .and_then(|reason| SETTLED.iter().find(|(key, _)| *key == reason))
         .and_then(|(_, state)| RecordState::parse(state))
         .unwrap_or(RecordState::SubmissionUnknown)
@@ -94,9 +96,18 @@ fn has(group: &[&str], word: &str) -> bool {
     group.contains(&word)
 }
 
-fn has_value(group: &[&str], value: &Value) -> bool {
-    text(value).is_some_and(|word| has(group, word))
+fn columns(row: &Row) -> ColumnsRef<'_> {
+    ColumnsRef::of(row)
 }
+
+/// Whether the record's withdrawal has a reason of `group`.
+fn withdrawn_for(row: &Row, group: &[&str]) -> bool {
+    let reason = columns(row).withdraw_reason().as_str();
+    reason.is_some_and(|word| has(group, word))
+}
+
+/// What a kept value of the wrong kind answers. The old watch seams pass on this class alone.
+const WRONG_KIND: &str = FaultKind::WrongKind.class();
 
 fn row_of(pairs: Vec<(&'static str, Value)>) -> Row {
     let mut row = Row::new();
@@ -107,44 +118,27 @@ fn row_of(pairs: Vec<(&'static str, Value)>) -> Row {
 }
 
 pub(super) fn key_of(row: &Row) -> String {
-    text_of(row, "interruption_id")
-        .unwrap_or_default()
-        .to_owned()
+    columns(row).id().or_empty().to_owned()
 }
 
 pub(super) fn thread_of(row: &Row) -> String {
-    text_of(row, "thread_id").unwrap_or_default().to_owned()
+    columns(row).thread_id().or_empty().to_owned()
 }
 
 fn state_of(row: &Row) -> Option<RecordState> {
-    text_of(row, "state").and_then(RecordState::parse)
+    columns(row).state().present()
 }
 
-fn wrong_kind(_: &Value) -> Fault {
-    Fault::from_class("TypeError")
-}
-
-/// The old watch seams keep the class-only answer. The typed fault is made at the original failure point.
-fn required<T: Copy>(value: &Value, parsed: Option<T>) -> Result<T, Fault> {
-    let view = match parsed {
-        Some(parsed) => Lax::Typed(parsed),
-        None => Lax::Odd(value.clone()),
+/// The next number of a stored count. A boolean counts, a missing count does not.
+fn plus_one(count: Field<'_, i64>) -> Result<Value, Fault> {
+    let next = match count {
+        Field::Present(count) => count.checked_add(1).map(Value::from),
+        Field::Odd(Value::Int(_)) => None,
+        Field::Odd(Value::Bool(on)) => Some(Value::from(i64::from(*on) + 1)),
+        Field::Odd(Value::Float(number)) => Some(Value::Float(number + 1.0)),
+        _ => return Err(Fault::from_class(WRONG_KIND)),
     };
-    view.require(wrong_kind).copied()
-}
-
-/// `int + 1` of a stored count.
-fn plus_one(value: &Value) -> Result<Value, Fault> {
-    match value {
-        Value::Int(number) => number
-            .as_i64()
-            .and_then(|n| n.checked_add(1))
-            .map(Value::from)
-            .ok_or_else(|| Fault::from_class("OverflowError")),
-        Value::Bool(on) => Ok(Value::from(i64::from(*on) + 1)),
-        Value::Float(number) => Ok(Value::Float(number + 1.0)),
-        _ => Err(wrong_kind(value)),
-    }
+    next.ok_or_else(|| Fault::from_class(FaultKind::NumberOverflow.class()))
 }
 
 /// `watch_needed()`: whether anything may be sitting in Codex's queue right now.
@@ -160,16 +154,16 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
         if host.ordinary_only(record.to_row()) {
             continue;
         }
-        let owns_queue_row = !matches!(record.field("queue_id"), Value::Null);
-        let queued = match record.state() {
-            Lax::Typed(state) => state.may_be_queued(owns_queue_row),
-            // Hashability and an unknown state must keep the value seam's existing answer.
-            Lax::Odd(state) => may_be_queued(&state, record.field("queue_id"))?,
+        let state = record.as_ref().state();
+        let queued = match state.required() {
+            Ok(state) => state.may_be_queued(!record.as_ref().queue_id().absent()),
+            // No known state may be queued, whatever it owns. A list or an object is still refused.
+            Err(odd) => may_be_queued(odd, &NULL)?,
         };
         if queued
-            || (record.state().typed() == Some(&RecordState::SubmissionUnknown)
+            || (state.present() == Some(RecordState::SubmissionUnknown)
                 && stops::recent(
-                    host.clock() - submitted_or(record.to_row(), 0.0)?,
+                    host.clock() - submitted_or(record.to_row(), 0.0).ok_or(WRONG_KIND)?,
                     host.option("conservative_poll_seconds"),
                 )
                 && stops::requested(host, record.to_row())
@@ -217,10 +211,10 @@ pub fn pass<H: Host>(host: &mut H, between: bool) -> Result<(), Fault> {
         if between && host.ordinary_only(row) {
             continue;
         }
-        if record.state().typed() == Some(&RecordState::SubmissionUnknown)
-            && matches!(get(row, "queue_id"), Value::Null)
+        if record.as_ref().state().present() == Some(RecordState::SubmissionUnknown)
+            && record.as_ref().queue_id().absent()
             && (!stops::following(host, row, now)?
-                || (or_zero(get(row, "next_retry_at")) > now
+                || (record.as_ref().timestamp(Timestamp::NextRetry).or_zero() > now
                     && stops::requested(host, row)?.is_none()))
         {
             continue;
@@ -240,15 +234,13 @@ pub fn pass<H: Host>(host: &mut H, between: bool) -> Result<(), Fault> {
                 .record(&key)
                 .map_err(|fault| fault.class())?;
             if let Some(current) = current
-                && current
-                    .state()
-                    .typed()
-                    .is_some_and(|state| state.is_watched())
+                && let Some(state) = current.as_ref().state().present()
+                && state.is_watched()
             {
                 let row = current.to_row();
-                if current.state().typed() == Some(&RecordState::SubmissionUnknown)
-                    && matches!(get(row, "queue_id"), Value::Null)
-                    && or_zero(get(row, "next_retry_at")) > now
+                if state == RecordState::SubmissionUnknown
+                    && current.as_ref().queue_id().absent()
+                    && current.as_ref().timestamp(Timestamp::NextRetry).or_zero() > now
                 {
                     // Between polls only look for the stopped item. In particular an
                     // empty queue must not move the next history check forward.
@@ -328,15 +320,15 @@ fn watch_one<H: Host>(
     if state_of(row) == Some(RecordState::WithdrawnUnconfirmed) {
         return settle(host, row, held);
     }
-    if truthy(get(row, "queue_id")) {
-        let queue_id = required(get(row, "queue_id"), text_of(row, "queue_id"))
-            .map_err(|fault| fault.class())?
-            .to_owned();
-        let known = host.watch_source().queue_row(&thread, &queue_id, &marker)?;
-        if truthy(get(&known, "exists")) {
+    let owned = columns(row).queue_id();
+    if owned.is_set() {
+        let queue_id = owned.as_str().ok_or(WRONG_KIND)?;
+        let known = host.watch_source().queue_row(&thread, queue_id, &marker)?;
+        let known = columns(&known);
+        if known.exists().coerced() {
             host.sighted(&key);
         }
-        if truthy(get(&known, "exists")) && !truthy(get(&known, "has_marker")) {
+        if known.exists().coerced() && !known.has_marker().coerced() {
             // Somebody edited our queued message in Codex. It is theirs now: nothing is deleted and nothing more is
             // sent.
             return host.transition(
@@ -355,24 +347,22 @@ fn watch_one<H: Host>(
         return stops::guard(host, row, &queued, None, held).map_err(|f| f.class());
     }
     if state_of(row) == Some(RecordState::SubmissionUnknown) {
-        let extra = if truthy(get(row, "queue_id")) {
+        let extra = if owned.is_set() {
             row_of(vec![("queue_id", Value::Null)])
         } else {
             Row::new()
         };
-        let last = get(row, "last_error");
-        let reason = if truthy(last) {
-            required(last, text(last))
-                .map_err(|fault| fault.class())?
-                .to_owned()
+        let last = columns(row).last_error();
+        let reason = if last.is_set() {
+            last.as_str().ok_or(WRONG_KIND)?
         } else {
-            "no_receipt_do_not_resend".to_owned()
+            "no_receipt_do_not_resend"
         };
         let poll = host.option("conservative_poll_seconds");
         host.transition(
             row,
             RecordState::SubmissionUnknown.as_str(),
-            Some(&reason),
+            Some(reason),
             Some(poll),
             None,
             extra,
@@ -380,13 +370,13 @@ fn watch_one<H: Host>(
         host.traceless(row, now);
         return Ok(());
     }
-    let age = now - submitted_or(row, now)?;
-    let state = text_of(row, "state").unwrap_or_default().to_owned();
+    let age = now - submitted_or(row, now).ok_or(WRONG_KIND)?;
+    let state = columns(row).state_text().or_empty();
     if age < host.option("delivery_timeout_seconds") {
         // Between leaving the queue and appearing in history. Waiting is safe.
         host.transition(
             row,
-            &state,
+            state,
             Some("awaiting_delivery_receipt"),
             Some(1.0),
             None,
@@ -405,18 +395,16 @@ fn watch_one<H: Host>(
     }
 }
 
-/// `row.get("submitted_at") or now`.
-fn submitted_or(row: &Row, now: f64) -> Py<f64> {
-    let submitted = get(row, "submitted_at");
-    if truthy(submitted) {
-        required(
-            submitted,
-            car_policy::classify::value::arithmetic(submitted),
-        )
-        .map_err(|fault| fault.class())
-    } else {
-        Ok(now)
-    }
+/// When the record was sent: `now` where no time is kept.
+fn submitted_or(row: &Row, now: f64) -> Option<f64> {
+    columns(row).timestamp(Timestamp::Submitted).or(now)
+}
+
+/// Codex's turns after the one the record is about. The place in the history goes back to Codex as it came.
+fn turns_after<H: Host>(host: &H, row: &Row, thread: &str, proof: &str) -> Py<Vec<Map>> {
+    let turn = columns(row).turn_id().as_str();
+    host.watch_source()
+        .later_turns(thread, get(row, "ordinal"), turn, proof)
 }
 
 /// `guard_queued(row, queued)`: our item is in Codex's queue. Leave it there only while it is still right.
@@ -438,16 +426,11 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
         return take(&reason);
     }
     // v0.6.16-beta.3: a turn a wrap-up of this product's started is not someone else's (persons_turns).
-    let later = host.watch_source().later_turns(
-        &thread,
-        get(row, "ordinal"),
-        text_of(row, "turn_id"),
-        &marker,
-    )?;
+    let later = turns_after(host, row, &thread, &marker)?;
     let turns = host.persons_turns(&thread, later);
     let undetermined = turns
         .iter()
-        .any(|turn| text_of(turn, "kind") == Some("undetermined"));
+        .any(|turn| columns(turn).turn_kind().as_str() == Some("undetermined"));
     if turns.iter().any(|turn| host.foreign(row, turn)) {
         return take("superseded_by_user");
     }
@@ -483,7 +466,9 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
         }
         if pyval::is(&loaded, "notLoaded") {
             return take("not_loaded");
-        } else if now - submitted_or(row, now)? >= host.option("delivery_timeout_seconds") {
+        } else if now - submitted_or(row, now).ok_or(WRONG_KIND)?
+            >= host.option("delivery_timeout_seconds")
+        {
             return Ok(if undetermined {
                 Err(Undetermined)
             } else {
@@ -512,8 +497,8 @@ fn stored_reason(reason: &str) -> String {
 /// `withdraw(row, queue_ids, reason)`: delete our queued item. A successful delete is not proof that it never ran:
 /// Codex can report the delete after the turn has already started. The settle that follows decides.
 pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &str) -> Py<()> {
-    stops::withdraw_checked(host, row, queue_ids, reason, false, None)
-        .map_err(|fault| fault.class())
+    let ids: Vec<_> = queue_ids.iter().map(text).collect();
+    stops::withdraw_checked(host, row, &ids, reason, false, None).map_err(|fault| fault.class())
 }
 
 /// `settle(row)`: decide what a withdrawn item became, once it can be decided.
@@ -532,23 +517,22 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
     // Looked at on every pass of the window, so a lag anywhere in it is known - to a watcher started after it too: the
     // row keeps that its history was behind, which is never released below.
     let current = host.projection_now(&thread) == Some(true);
-    if !current
-        && truthy(get(row, "withdraw_deleted"))
-        && has_value(RELEASABLE_WITHDRAWALS, get(row, "withdraw_reason"))
-    {
+    let deleted = columns(row).withdraw_deleted().coerced();
+    let releasable = withdrawn_for(row, RELEASABLE_WITHDRAWALS);
+    if !current && deleted && releasable {
         let behind = row_of(vec![("withdraw_reason", Value::from("projection_stale"))]);
         host.watch_store()
             .update(&key, &behind, Some(now), None, 0)?;
     }
-    let withdrawn = get(row, "withdrawn_at");
-    let withdrawn_at = required(withdrawn, number(withdrawn)).map_err(|fault| fault.class())?;
+    let withdrawn_at = columns(row).timestamp(Timestamp::Withdrawn);
+    let withdrawn_at = withdrawn_at.exact().ok_or(WRONG_KIND)?;
     if now - withdrawn_at < host.option("delivery_timeout_seconds") {
         return Ok(());
     }
     let fresh = current && host.fresh_throughout(&thread, withdrawn_at);
-    let reason = get(row, "withdraw_reason").clone();
+    let reason = columns(row).withdraw_reason().as_str();
     let poll = host.option("conservative_poll_seconds");
-    if !fresh || !truthy(get(row, "withdraw_deleted")) || pyval::is(&reason, "projection_stale") {
+    if !fresh || !deleted || reason == Some("projection_stale") {
         return host.transition(
             row,
             RecordState::SubmissionUnknown.as_str(),
@@ -558,16 +542,8 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
             Row::new(),
         );
     }
-    if has_value(RELEASABLE_WITHDRAWALS, &reason) {
-        let later = !host
-            .watch_source()
-            .later_turns(
-                &thread,
-                get(row, "ordinal"),
-                text_of(row, "turn_id"),
-                &marker,
-            )?
-            .is_empty();
+    if releasable {
+        let later = !turns_after(host, row, &thread, &marker)?.is_empty();
         let target = host.waiting_state(row)?;
         let proofs = Withdrawn {
             window: host.option("delivery_timeout_seconds"),
@@ -581,14 +557,15 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
         if host.watch_store().release_withdrawn(&key, now, &proofs)? {
             // Only a settled take-back proves an Agents miss. The old row still has the
             // receipt and the SDK of this submission, including after a watcher restart.
-            if text_of(row, "last_error") == Some("session_expired")
+            if columns(row).last_error().as_str() == Some("session_expired")
                 && session_owner(get(row, "gate_eval")).is_some()
                 && host.to_session(row)
             {
                 host.moved(row, "session_withdrawn");
             }
             host.moved(row, &target);
-            host.log(Some(&thread), "released_after_withdrawal", reason);
+            let detail = reason.map_or(Value::Null, Value::from);
+            host.log(Some(&thread), "released_after_withdrawal", detail);
             return Ok(());
         }
         return host.transition(
@@ -600,8 +577,8 @@ fn settle<H: Host>(host: &mut H, row: &Row, held: stops::Dispatch<'_>) -> Py<()>
             Row::new(),
         );
     }
-    let target = settled_state(&reason);
-    let why = if pyval::is(&reason, "duplicate_owner") {
+    let target = settled_state(reason);
+    let why = if reason == Some("duplicate_owner") {
         "duplicate_owner"
     } else {
         "owned_queue_removed"

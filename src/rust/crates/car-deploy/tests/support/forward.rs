@@ -1,5 +1,7 @@
 #[path = "replacement.rs"]
 mod replacement;
+#[path = "uninstall.rs"]
+mod uninstall;
 use super::*;
 use crate::event::{Engine, EngineRole as Role, EngineSource, Event, Identity, Output};
 use crate::forward::*;
@@ -53,6 +55,18 @@ impl windows::Catalog for Desk {
                     created: Some(200),
                     name: image.file_name().unwrap().to_str().unwrap().into(),
                     image: Some(image.display().to_string()),
+                });
+            }
+        }
+        for (what, name) in [("python", "python.exe"), ("host", "CodexAutoResume.exe")] {
+            if self.5 == what {
+                // Another account's program: Windows shows its name and nothing more.
+                programs.push(Program {
+                    pid: 22,
+                    parent: 0,
+                    created: None,
+                    name: name.into(),
+                    image: None,
                 });
             }
         }
@@ -141,6 +155,8 @@ struct Case {
     root: PathBuf,
     recover: bool,
     restored: bool,
+    kept: bool,
+    reopen: Option<windows::Reopen>,
     claim: Option<ClaimReply>,
     stderr: Vec<String>,
     interactive: bool,
@@ -226,7 +242,13 @@ impl Case {
         counts: bool,
     ) -> std::result::Result<crate::outcome::Success, Stop> {
         self.root = s.0.clone();
-        let home = Folder::open(&s.path("home")).unwrap();
+        let typed = s.path("home").into_os_string().into_string().unwrap();
+        let home = Folder::open(Path::new(&if self.problem == "upper" {
+            typed.to_uppercase()
+        } else {
+            typed
+        }))
+        .unwrap();
         let payload = Folder::open(&s.path("payload")).unwrap();
         let lock = s.lock();
         let guard = lock.enter(|_| Ok(())).unwrap();
@@ -275,6 +297,7 @@ impl Case {
             })
             .unwrap(),
             written: WHEN,
+            reopen: self.reopen.take(),
         };
         let recover = self.recover;
         let mut services = Services {
@@ -291,12 +314,15 @@ impl Case {
         let result = if recover {
             match guard.resume(input, &mut services) {
                 Ok(Resolution::Installed(ok)) => Ok(ok),
-                Ok(Resolution::Restored(_)) => {
-                    self.restored = true;
+                Ok(ended) => {
+                    assert_eq!(ended.code(), 1);
+                    self.restored = matches!(ended, Resolution::Restored(_));
+                    self.kept = matches!(ended, Resolution::KeptNew);
                     Err(Stop {
                         code: 1,
                         recovery: None,
                         fault: None,
+                        reopen: None,
                     })
                 }
                 Err(stop) => Err(stop),
@@ -571,7 +597,7 @@ fn forward_refusals_have_no_extra_banner_or_other_writes() {
     .unwrap();
     for (route, args, claim) in [
         ("refused", &[][..], None),
-        ("unreadable", &[], Some(ClaimReply::Foreign)),
+        ("unreadable", &[], Some(ClaimReply::Foreign(vec![]))),
         (
             "second",
             &[],
