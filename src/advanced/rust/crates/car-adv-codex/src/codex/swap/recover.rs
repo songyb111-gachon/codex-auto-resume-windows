@@ -89,7 +89,7 @@ pub fn recover(
     read_real: &dyn Fn() -> Value,
     restart: Option<&mut Restart>,
 ) -> Result<Option<&'static str>, Fault> {
-    if matches!(store.intent()?, Value::Null) {
+    if is_null(&store.intent()?) {
         return Ok(None);
     }
     match locked(store, 0.0, || {
@@ -108,13 +108,13 @@ fn recover_held(
     restart: Option<&mut Restart>,
 ) -> Result<Option<&'static str>, Fault> {
     let intent = store.intent()?;
-    if matches!(intent, Value::Null) {
+    if is_null(&intent) {
         return Ok(None);
     }
     let mut kept = false;
     let outcome = (|| -> Result<&'static str, Fault> {
-        let to = get(&intent, "to").cloned().unwrap_or(Value::Null);
-        let target = if matches!(to, Value::Str(_)) {
+        let to = part(&intent, "to");
+        let target = if is_text(&to) {
             match store.get(&to) {
                 Ok(target) => Some(target),
                 Err(error) => {
@@ -130,44 +130,38 @@ fn recover_held(
         };
         let to_email = match &target {
             Some(target) => field(target, "email"),
-            None => get(&intent, "to_email").cloned().unwrap_or(Value::Null),
+            None => part(&intent, "to_email"),
         };
         // What the switch itself put in, whatever the account was saved with since; and the account's own copy: a switch
         // of v0.6.30's that ended before it was read kept no other, and Codex may have written the file anew.
-        let own = Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null));
+        let own = Copy::kept(&part(&intent, "put_in"));
         let saved = target
             .as_ref()
             .map(|target| Copy::auth(&field(target, "auth")));
         let copies: Vec<Copy> = own.into_iter().chain(saved).collect();
-        let step = get(&intent, "step").cloned().unwrap_or(Value::Null);
-        let from = get(&intent, "from").cloned().unwrap_or(Value::Null);
+        let step = part(&intent, "step");
+        let from = part(&intent, "from");
         let found = read_real();
         let now = account::identity(&found)?;
-        if let (Value::Str(email), Some(now)) = (&to_email, &now) {
-            let lowered = Str::from_code_points(car_policy::classify::text::lower(email))
-                .map_or(Value::Null, Value::Str);
-            if pyval::eq(now, &lowered) {
-                let stamp = Value::from(clock(store).trunc() as i64);
-                if target.is_some() {
-                    store.update(
-                        &to,
-                        &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp.clone())]),
-                    )?;
-                }
-                let _ = in_use(store, target.is_some().then_some(&to), &stamp);
-                store.mark_switched(email.as_str().unwrap_or_default())?;
-                return Ok(SWITCHED);
-            }
-        }
-        if !word(&step, BACK)
-            && !known(&found)?
-            && !copies.is_empty()
-            && matches!(from, Value::Str(_))
+        if let (Value::Str(email), Some(now)) = (&to_email, &now)
+            && pyval::eq(now, &lowered(email))
         {
+            let stamp = Value::from(clock(store).trunc() as i64);
+            if target.is_some() {
+                store.update(
+                    &to,
+                    &pairs(vec![("used_at", stamp.clone()), ("seen_at", stamp.clone())]),
+                )?;
+            }
+            let _ = in_use(store, target.is_some().then_some(&to), &stamp);
+            store.mark_switched(email.as_str().unwrap_or_default())?;
+            return Ok(SWITCHED);
+        }
+        if !word(&step, BACK) && !known(&found)? && !copies.is_empty() && is_text(&from) {
             kept = true; // R1: no answer, nothing undone - read again next look
             return Ok(UNVERIFIED);
         }
-        if !matches!(from, Value::Str(_)) {
+        if !is_text(&from) {
             return Ok(LEFT);
         }
         let mut in_place = None;
@@ -266,14 +260,13 @@ fn tries_plus(tries: &Value, made: i64) -> Option<Value> {
 /// one that v0.6.30 began is without them; what its accounts no longer hold stays as it is.
 pub fn carry(store: &Profiles) -> profiles::Result<()> {
     let intent = store.intent()?;
-    let kept = |key: &str| get(&intent, key).cloned().unwrap_or(Value::Null);
+    let kept = |key: &str| part(&intent, key);
     let (from, to) = (kept("from"), kept("to"));
-    if !matches!((&from, &to), (Value::Str(_), Value::Str(_))) {
+    if !is_text(&from) || !is_text(&to) {
         return Ok(());
     }
     let had = [kept("put_in"), kept("previous"), kept("to_email")];
-    let lacks = |value: &Value| matches!(value, Value::Null);
-    if !had.iter().any(lacks) {
+    if !had.iter().any(is_null) {
         return Ok(());
     }
     let of = |id: &Value, key: &str| match store.get(id) {
@@ -281,7 +274,7 @@ pub fn carry(store: &Profiles) -> profiles::Result<()> {
         Err(_) => Value::Null,
     };
     let or = |value: &Value, id: &Value, key: &str| {
-        if lacks(value) {
+        if is_null(value) {
             of(id, key)
         } else {
             value.clone()
@@ -292,8 +285,8 @@ pub fn carry(store: &Profiles) -> profiles::Result<()> {
         or(&had[1], &from, "auth"),
         or(&had[2], &to, "email"),
     ];
-    if has.iter().filter(|value| lacks(value)).count()
-        == had.iter().filter(|value| lacks(value)).count()
+    if has.iter().filter(|value| is_null(value)).count()
+        == had.iter().filter(|value| is_null(value)).count()
     {
         return Ok(());
     }
@@ -310,11 +303,11 @@ pub fn unwind(world: &World, store: &Profiles, codex_home: Option<&Path>) -> Res
     let Some(codex_home) = codex_home else {
         return Ok(true);
     };
-    if matches!(intent, Value::Null) || truthy(get(&intent, "damaged")) {
+    if is_null(&intent) || truthy(get(&intent, "damaged")) {
         return Ok(true);
     }
     let found = (|| -> Result<Option<(Copy, Vec<u8>)>, Fault> {
-        let mut put_in = Copy::kept(get(&intent, "put_in").unwrap_or(&Value::Null));
+        let mut put_in = Copy::kept(&part(&intent, "put_in"));
         if put_in.is_none()
             && let Some(to @ Value::Str(_)) = get(&intent, "to")
         {

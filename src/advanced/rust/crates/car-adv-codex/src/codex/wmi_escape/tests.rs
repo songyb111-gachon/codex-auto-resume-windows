@@ -35,10 +35,10 @@ impl Chain for Table {
     fn launcher(&mut self) -> Option<String> {
         Some("measure.exe".into())
     }
-    fn make_workdir(&mut self, _: &str) -> Result<String, Raised> {
+    fn make_workdir(&mut self, _: &str) -> Step<String> {
         Ok(r"C:\scratch".into())
     }
-    fn write_text(&mut self, _: &str, _: &str) -> Result<(), Raised> {
+    fn write_text(&mut self, _: &str, _: &str) -> Step<()> {
         Ok(())
     }
     fn create_job_object(&mut self) -> Handle {
@@ -68,10 +68,10 @@ impl Chain for Table {
         self.closed += 1;
         true
     }
-    fn spawn(&mut self, _: &[String], _: u32) -> Result<i64, Raised> {
+    fn spawn(&mut self, _: &[String], _: u32) -> Step<i64> {
         Ok(HELPER)
     }
-    fn wait_child(&mut self, _: i64, _: f64) -> Result<(), Raised> {
+    fn wait_child(&mut self, _: i64, _: f64) -> Step<()> {
         Ok(())
     }
     fn resume_process(&mut self, _: Handle) {}

@@ -146,10 +146,7 @@ pub fn read_all(
             Err(error) => return Err(profile(error)),
         };
         let email = match found.get("email") {
-            Some(Value::Str(email)) if !email.is_empty() => {
-                Str::from_code_points(car_policy::classify::text::lower(email))
-                    .map_or(Value::Null, Value::Str)
-            }
+            Some(Value::Str(email)) if !email.is_empty() => swap::lowered(email),
             Some(other) if pyval::truthy(other) => {
                 return Err(Fault::new(
                     "AttributeError",

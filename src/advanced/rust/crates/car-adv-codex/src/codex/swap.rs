@@ -121,6 +121,19 @@ fn field(map: &Map, key: &str) -> Value {
     map.get(key).cloned().unwrap_or(Value::Null)
 }
 
+/// What an object keeps under `key`; null where it keeps nothing.
+fn part(value: &Value, key: &str) -> Value {
+    get(value, key).cloned().unwrap_or(Value::Null)
+}
+
+fn is_null(value: &Value) -> bool {
+    matches!(value, Value::Null)
+}
+
+fn is_text(value: &Value) -> bool {
+    matches!(value, Value::Str(_))
+}
+
 fn is_true(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Bool(true)))
 }
@@ -264,7 +277,7 @@ pub fn other_engines_with(
     }
     let mut listed: Vec<(Value, Option<&Value>)> = Vec::new();
     for each in rows.iter().filter(|each| matches!(each, Value::Object(_))) {
-        let pid = get(each, "pid").cloned().unwrap_or(Value::Null);
+        let pid = part(each, "pid");
         hashed(&pid)?;
         match listed.iter_mut().find(|(key, _)| pyval::eq(key, &pid)) {
             Some(slot) => slot.1 = None,
@@ -274,9 +287,9 @@ pub fn other_engines_with(
     let under_main = |row: &Value| -> Result<bool, Fault> {
         let mut seen: Vec<Value> = Vec::new();
         let mut child = row;
-        let mut at = get(row, "parent").cloned().unwrap_or(Value::Null);
+        let mut at = part(row, "parent");
         loop {
-            if matches!(at, Value::Null) {
+            if is_null(&at) {
                 return Ok(false);
             }
             hashed(&at)?;
@@ -298,18 +311,18 @@ pub fn other_engines_with(
             }
             seen.push(at.clone());
             child = up;
-            at = get(up, "parent").cloned().unwrap_or(Value::Null);
+            at = part(up, "parent");
         }
     };
     for row in rows {
         if !matches!(row, Value::Object(_)) || !matches!(get(row, "path"), Some(Value::Str(_))) {
             return Ok(true);
         }
-        let pid = get(row, "pid").cloned().unwrap_or(Value::Null);
+        let pid = part(row, "pid");
         if !engine_row(row)? || own.iter().any(|each| pyval::eq(each, &pid)) {
             continue;
         }
-        if !matches!(main, Value::Null) && !pyval::eq(&pid, &main) && under_main(row)? {
+        if !is_null(&main) && !pyval::eq(&pid, &main) && under_main(row)? {
             continue;
         }
         return Ok(true);
@@ -371,7 +384,7 @@ pub fn meters(windows: &[Value]) -> Result<Map, Fault> {
                 },
             ),
             _ => {
-                let which = get(window, "window").cloned().unwrap_or(Value::Null);
+                let which = part(window, "window");
                 hashed(&which)?;
                 if word(&which, "primary") {
                     Some("five_hour")
@@ -563,21 +576,17 @@ fn read_one(
             return Ok(found);
         }
     };
-    let present = get(&account, "present").cloned().unwrap_or(Value::Null);
+    let present = part(&account, "present");
     found.insert(Str::new("present"), present.clone());
     let own = match profile.get("email") {
         Some(Value::Str(saved)) if pyval::truthy(&present) => {
-            let lowered = car_policy::classify::text::lower(saved);
-            let saved = Str::from_code_points(lowered).map_or(Value::Null, Value::Str);
+            let saved = lowered(saved);
             Value::Bool(account::identity(&account)?.is_some_and(|text| pyval::eq(&text, &saved)))
         }
         _ => Value::Null,
     };
     found.insert(Str::new("own"), own);
-    found.insert(
-        Str::new("plan"),
-        get(&account, "plan_word").cloned().unwrap_or(Value::Null),
-    );
+    found.insert(Str::new("plan"), part(&account, "plan_word"));
     if let Some(usage) = &usage {
         for (key, value) in usage_of(usage)? {
             found.insert(key, value);
@@ -610,7 +619,8 @@ fn note_read(
     found: &Map,
     now: Option<f64>,
 ) -> Result<(), Fault> {
-    if is_false(found.get("present")) || is_false(found.get("own")) {
+    let has = |key: &str| found.get(key);
+    if is_false(has("present")) || is_false(has("own")) {
         store.update(
             profile_id,
             &pairs(vec![("failed_at", stamp_of(store, now))]),
@@ -621,7 +631,7 @@ fn note_read(
     if let Some(after) = after.filter(|after| *after != auth) {
         changes.push(("auth", bytes_value(after)));
     }
-    if truthy(found.get("full_until")) {
+    if truthy(has("full_until")) {
         let until = field(found, "full_until");
         let until = match &until {
             Value::Float(x) if x.is_finite() => Value::from(x.trunc() as i64),
@@ -633,8 +643,7 @@ fn note_read(
         };
         changes.push(("exhausted_until", until));
     }
-    if is_true(found.get("present")) && !matches!(found.get("available"), None | Some(Value::Null))
-    {
+    if is_true(has("present")) && !is_null(&field(found, "available")) {
         let mut usage = Map::new();
         usage.insert(Str::new("read_at"), stamp_of(store, now));
         for key in ["available", "most_used", "five_hour", "weekly"] {
@@ -749,7 +758,7 @@ fn switch_held(
     read_real: &Reading,
     now: Option<f64>,
 ) -> Result<&'static str, Fault> {
-    if !matches!(store.intent()?, Value::Null) {
+    if !is_null(&store.intent()?) {
         return Ok(LOCKED); // another switch left something to settle: it is not written over
     }
     if authfile::usable(codex_home)? != authfile::USABLE {
@@ -771,16 +780,12 @@ fn switch_held(
     if !is_true(get(&before, "present")) || !truthy(get(&before, "email")) {
         return Ok(NOT_USABLE); // an account that cannot be told apart is never swapped out
     }
-    let email = get(&before, "email").cloned().unwrap_or(Value::Null);
+    let email = part(&before, "email");
     let source_id = match (|| -> Result<String, Fault> {
         // The account in use is kept first - saved now if it never was - so its sign-in is never lost by the swap.
         match store.find(&email)? {
             Some(found) => Ok(found),
-            None => Ok(store.save(
-                &current,
-                &email,
-                &get(&before, "plan_word").cloned().unwrap_or(Value::Null),
-            )?),
+            None => Ok(store.save(&current, &email, &part(&before, "plan_word"))?),
         }
     })() {
         Ok(found) => found,
@@ -864,10 +869,7 @@ fn switch_held(
         let after = read_answer_reading(world, read_real, AFTER_TRIES)?;
         let wanted = match target.get("email") {
             Some(found) if pyval::truthy(found) => match found {
-                Value::Str(email) => {
-                    Str::from_code_points(car_policy::classify::text::lower(email))
-                        .map_or(Value::Null, Value::Str)
-                }
+                Value::Str(email) => lowered(email),
                 _ => {
                     return Err(no_attribute("lower"));
                 }
@@ -895,27 +897,25 @@ fn switch_held(
                 SWITCHED
             });
         }
+        let previous = || -> Result<_, Fault> { Ok(auth_of(&store.get(&source)?)) };
         if !known(&after)? {
             // R1: no answer is not "not signed in": the intent keeps what a put-back needs; the next look reads again.
-            let previous = auth_of(&store.get(&source)?);
-            begin(VERIFY, &previous)?;
+            begin(VERIFY, &previous()?)?;
             done.kept = true;
             return Ok(UNVERIFIED);
         }
         // Not the target: the previous file back, Codex started on it once more, and the target set aside.
         store.update(target_id, &pairs(vec![("failed_at", stamp.clone())]))?;
-        let previous = auth_of(&store.get(&source)?);
         if put_back(
             world,
             codex_home,
             &Copy::Bytes(target_auth.clone()),
-            &previous,
+            &previous()?,
             Some(&mut *restart),
         )? {
             return Ok(NOT_SIGNED_IN);
         }
-        let previous = auth_of(&store.get(&source)?);
-        begin(BACK, &previous)?;
+        begin(BACK, &previous()?)?;
         done.kept = true;
         Ok(NOT_PUT_BACK)
     })();

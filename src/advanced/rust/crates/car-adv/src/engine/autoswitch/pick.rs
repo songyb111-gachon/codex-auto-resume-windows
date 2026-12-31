@@ -1,6 +1,6 @@
 //! Which saved account a look switches to: every one but the account in use read, one after another.
 
-use car_machine::json::{Str, Value};
+use car_machine::json::Value;
 use car_machine::pyval;
 
 use super::{Fault, Inner, text};
@@ -58,10 +58,7 @@ pub fn choose(inner: &mut Inner, now: f64) -> Result<Pick, Fault> {
         };
         let email = match profile.get("email") {
             Some(found) if pyval::truthy(found) => match found {
-                Value::Str(email) => {
-                    Str::from_code_points(car_policy::classify::text::lower(email))
-                        .map_or(Value::Null, Value::Str)
-                }
+                Value::Str(email) => swap::lowered(email),
                 _ => {
                     return Err(Fault::new(
                         "AttributeError",
@@ -97,7 +94,7 @@ pub fn choose(inner: &mut Inner, now: f64) -> Result<Pick, Fault> {
     if current.is_none() {
         return Ok(Pick::NoRoom); // nothing is read or switched
     }
-    let mut candidates: Vec<(Value, Value, Value)> = Vec::new();
+    let mut candidates = Vec::new();
     for (id, profile) in others {
         inner.others += 1;
         if store.state(&profile, Some(now)) != profiles::READY {

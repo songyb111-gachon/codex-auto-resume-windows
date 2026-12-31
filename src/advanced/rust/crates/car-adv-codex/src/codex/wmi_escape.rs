@@ -229,6 +229,7 @@ pub struct Facts {
 /// What a step of the chain raised: the probe lets it out, after its cleanup, as the reference does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raised(pub &'static str);
+pub type Step<T> = Result<T, Raised>;
 
 /// A handle, 0 for none.
 pub type Handle = isize;
@@ -245,9 +246,9 @@ pub trait Chain {
     /// `startup.python_launcher()`, or None where it raises; on [`Route::Role`], [`ROLE_PROGRAM`] where it is there.
     fn launcher(&mut self) -> Option<String>;
     /// `tempfile.mkdtemp(prefix="car-mw-")`.
-    fn make_workdir(&mut self, prefix: &str) -> Result<String, Raised>;
+    fn make_workdir(&mut self, prefix: &str) -> Step<String>;
     /// `Path(...).write_text(text, encoding="utf-8")`.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     fn create_job_object(&mut self) -> Handle;
     fn set_information_job_object(&mut self, job: Handle, class: i32, limit_flags: u32) -> bool;
     fn assign_process_to_job_object(&mut self, job: Handle, process: Handle) -> bool;
@@ -256,9 +257,9 @@ pub trait Chain {
     fn wait_for_single_object(&mut self, handle: Handle, millis: u32) -> u32;
     fn close_handle(&mut self, handle: Handle) -> bool;
     /// `subprocess.Popen(argv, creationflags=flags, ...)`: the child's pid.
-    fn spawn(&mut self, argv: &[String], flags: u32) -> Result<i64, Raised>;
+    fn spawn(&mut self, argv: &[String], flags: u32) -> Step<i64>;
     /// `helper.wait(timeout=...)`: Err where it did not end in time.
-    fn wait_child(&mut self, pid: i64, timeout: f64) -> Result<(), Raised>;
+    fn wait_child(&mut self, pid: i64, timeout: f64) -> Step<()>;
     /// `NtResumeProcess(handle)`.
     fn resume_process(&mut self, process: Handle);
     /// `_await_json(path, timeout)`: the heartbeat's record once whole, or None.
@@ -302,8 +303,7 @@ fn int_pid(value: Option<&Value>) -> Option<i64> {
     }
 }
 
-/// `probe(paths)`: run the whole chain once and report the heartbeat's job words. `src_paths` is what the reference's
-/// `_src_paths()` answers (its own import roots; unused on [`Route::Role`]).
+/// `probe(paths)`: the whole chain run once, and the heartbeat's job words. `src_paths`: the import roots of [`Route::Python`].
 pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
     let route = chain.route();
     let mut facts = Facts::default();
@@ -400,9 +400,9 @@ pub trait RoleHands {
     /// `os.getpid()`.
     fn pid(&mut self) -> i64;
     /// `open(path, "w", encoding="utf-8")` and `json.dump`'s text into it.
-    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised>;
+    fn write_text(&mut self, path: &str, text: &str) -> Step<()>;
     /// `os.replace(from, to)`.
-    fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised>;
+    fn replace(&mut self, from: &str, to: &str) -> Step<()>;
 }
 
 // Wait after a returned exit code, including a refusal or missing reply.

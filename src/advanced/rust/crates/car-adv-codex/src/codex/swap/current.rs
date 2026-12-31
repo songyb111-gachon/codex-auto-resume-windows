@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// An address as [`account::identity`] tells accounts apart by it.
+pub fn lowered(email: &Str) -> Value {
+    Str::from_code_points(car_policy::classify::text::lower(email)).map_or(Value::Null, Value::Str)
+}
+
 /// The account in use is the saved account `current`, or none of them where it is none (signed out, or an account that is
 /// not saved). That one alone keeps the time it was seen at, so a clock that was set back changes nothing. The caller
 /// holds the saved accounts.
@@ -56,7 +61,7 @@ pub struct Current {
 
 /// Whether no switch was made since `switched` and none waits to be settled. The caller holds the saved accounts.
 pub fn unmoved(store: &Profiles, switched: &Value) -> profiles::Result<bool> {
-    Ok(matches!(store.intent()?, Value::Null) && pyval::eq(&store.last_switch_at()?, switched))
+    Ok(is_null(&store.intent()?) && pyval::eq(&store.last_switch_at()?, switched))
 }
 
 /// Who is signed in, read while the saved accounts are held, so no switch is made meanwhile; None where one was, or waits

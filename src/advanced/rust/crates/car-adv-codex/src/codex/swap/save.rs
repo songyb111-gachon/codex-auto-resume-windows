@@ -42,8 +42,8 @@ pub fn add_by_login(
     if !is_true(get(&found, "present")) || !truthy(get(&found, "email")) {
         return Ok(None);
     }
-    let email = get(&found, "email").cloned().unwrap_or(Value::Null);
-    let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
+    let email = part(&found, "email");
+    let plan = part(&found, "plan_word");
     match locked(store, profiles::LOCK_SECONDS, || {
         carry(store)?;
         Ok(store.save(&data, &email, &plan)?)
@@ -83,8 +83,8 @@ pub fn save_current(
             if authfile::read(codex_home)? != data {
                 continue; // whose it is was asked of another file
             }
-            let email = get(&found, "email").cloned().unwrap_or(Value::Null);
-            let plan = get(&found, "plan_word").cloned().unwrap_or(Value::Null);
+            let email = part(&found, "email");
+            let plan = part(&found, "plan_word");
             carry(store)?;
             let saved = store.save(&data, &email, &plan)?;
             let seen = Value::from(clock(store).trunc() as i64);

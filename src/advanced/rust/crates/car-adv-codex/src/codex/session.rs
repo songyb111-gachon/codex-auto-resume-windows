@@ -122,11 +122,7 @@ type Events = Arc<Mutex<VecDeque<Map>>>;
 
 /// A notification kept. Where there is no more room it is dropped, but for the end of a turn: that takes the place of the
 /// oldest of the others.
-fn keep(events: &mut VecDeque<Map>, value: Map) {
-    let ends = |value: &Map| {
-        let method = value.get("method");
-        method.is_some_and(|method| pyval::is(method, "turn/completed"))
-    };
+fn keep<T>(events: &mut VecDeque<T>, value: T, ends: impl Fn(&T) -> bool) {
     if events.len() >= EVENTS {
         if !ends(&value) {
             return;
@@ -189,10 +185,11 @@ fn read(
                 Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => return,
             }
         } else if value.contains_key("method") {
-            keep(
-                &mut events.lock().unwrap_or_else(PoisonError::into_inner),
-                value,
-            );
+            let mut events = events.lock().unwrap_or_else(PoisonError::into_inner);
+            keep(&mut events, value, |kept| {
+                let method = kept.get("method");
+                method.is_some_and(|method| pyval::is(method, "turn/completed"))
+            });
         }
     }
 }
