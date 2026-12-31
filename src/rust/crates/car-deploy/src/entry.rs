@@ -42,11 +42,13 @@ pub struct Call {
     pub environment: Vec<(OsString, OsString)>,
 }
 
-/// What this crate is given because its owners stand above it: car-store's read-only look at a database, and the start
-/// of an engine that holds its image until the process is there.
-pub struct Outside<T> {
+/// What this crate is given because its owners stand above it: car-store's read-only look at a database, the start of an
+/// engine that holds its image until the process is there, and the registry.
+pub struct Outside<'a, T> {
     pub reads: fn(&Path, u8) -> bool,
     pub codex: T,
+    /// Where Add or remove programs is written down: this user's, or a proof's own.
+    pub registry: &'a dyn car_platform::registry::Registry,
 }
 
 struct Variables(Vec<(OsString, OsString)>);
@@ -220,7 +222,7 @@ pub(crate) fn settles(home: &Folder, stop: &Stop, transaction: u128) -> bool {
 pub fn install(
     installer: &Installer,
     call: &Call,
-    outside: Outside<impl Transport>,
+    outside: Outside<'_, impl Transport>,
     said: &mut dyn FnMut(&Line),
 ) -> i32 {
     let refusals = Refusals::default();
@@ -241,7 +243,7 @@ pub fn install(
 fn under_lock(
     locked: &crate::transaction::Locked<'_>,
     call: &Call,
-    mut outside: Outside<impl Transport>,
+    mut outside: Outside<'_, impl Transport>,
     refusals: &Refusals,
     out: &mut Relay<'_>,
 ) -> i32 {
@@ -360,7 +362,7 @@ impl Run<'_> {
         &self,
         locked: &crate::transaction::Locked<'_>,
         places: &Places,
-        outside: &mut Outside<impl Transport>,
+        outside: &mut Outside<'_, impl Transport>,
         refusals: &Refusals,
         out: &mut Relay<'_>,
     ) -> i32 {
@@ -387,7 +389,7 @@ impl Run<'_> {
         let mut reply = self.reply();
         let switches: Vec<&str> = self.call.switches.iter().map(String::as_str).collect();
         let environment = Here::new(|core, engine: &Path| places.trusted(refusals, core, engine));
-        let mut cores = Cores::new(places, refusals, outside.reads);
+        let mut cores = Cores::new(places, refusals, outside.reads, outside.registry);
         let mut reopen = None;
         let mut settling = false;
         loop {

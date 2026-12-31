@@ -108,6 +108,12 @@ impl Worker for Case {
             created: 123,
         }))
     }
+    fn forget_entry(&mut self, proof: &VerifiedHome, out: &mut dyn Output) {
+        // Told for ours by the script it names, so that one has to be there still.
+        assert!(self.root.join("home").join(records::KEPT).is_file());
+        crate::removal::unregister(proof, &self.registry, out).unwrap();
+        crate::points::at("forgotten", "entry").unwrap();
+    }
     fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32> {
         assert_eq!(
             child,

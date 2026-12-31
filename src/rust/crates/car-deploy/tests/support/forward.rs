@@ -173,6 +173,7 @@ struct Case {
     phases: Vec<(Phase, Checkpoint)>,
     refused: Option<i32>,
     counted: bool,
+    registry: car_platform::registry::FakeRegistry,
 }
 #[path = "worker.rs"]
 mod worker;

@@ -426,6 +426,11 @@ impl Run<'_> {
             if must_end {
                 stopped(self.site, io.worker, io.out)?;
             }
+            // The new version has written itself down in Add or remove programs. One that never did, and never kept a
+            // script for it, comes back: while that script is there, the entry can be told for ours.
+            if changed && self.upgrade() && !self.goes_on && self.saved()?.roots[2] == "-" {
+                io.worker.forget_entry(self.site.proof, io.out);
+            }
             self.reverse(io.out)?;
             self.advance(Undo::Registering)?;
             if moved && self.upgrade() && !self.goes_on {

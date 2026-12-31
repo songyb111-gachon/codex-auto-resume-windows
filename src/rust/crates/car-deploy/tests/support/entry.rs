@@ -37,6 +37,7 @@ impl Scratch {
         let mut said = Vec::new();
         let outside = Outside {
             reads: |_, _| false,
+            registry: &car_platform::registry::FakeRegistry::new(),
             codex: Native(|_, _| panic!("no engine was found")),
         };
         let code = install(
@@ -80,6 +81,7 @@ fn the_thread_that_holds_the_lock_is_let_in_and_holds_it_still() {
         let mut said = Vec::new();
         let outside = Outside {
             reads: |_, _| false,
+            registry: &car_platform::registry::FakeRegistry::new(),
             codex: Native(|_, _| panic!()),
         };
         let code = install(&Installer::scratch(&name), &archive, outside, &mut |line| {

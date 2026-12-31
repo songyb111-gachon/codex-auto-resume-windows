@@ -40,6 +40,11 @@ impl Installer {
         Self(KeptMutex::new(name))
     }
 
+    /// Whether this is the lock of the product itself, and no proof's.
+    pub fn real(&self) -> bool {
+        self.0.name() == INSTALL_MUTEX
+    }
+
     /// Resolve any outside relaunch first. Reconciliation and snapshot verification
     /// are mandatory even on a clean acquisition. The bool reports abandoned ownership.
     pub fn enter(

@@ -454,6 +454,10 @@ impl KeptMutex {
         }
     }
 
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     /// The kept handle, opened on first use. A squatted object is closed (the reference then closes its value a
     /// second time, which can only fail or close an unrelated handle: here it is closed once); one whose label could
     /// not be read is closed, as the reference closes it.

@@ -244,6 +244,9 @@ impl Worker for CoreReply<'_> {
     fn start_setup(&mut self, _: &VerifiedHome, _: Role) -> Answer<Launch> {
         panic!()
     }
+    fn forget_entry(&mut self, _: &VerifiedHome, _: &mut dyn Output) {
+        panic!()
+    }
     fn wait_setup(&mut self, _: Identity, _: &mut dyn Output) -> Answer<i32> {
         panic!()
     }

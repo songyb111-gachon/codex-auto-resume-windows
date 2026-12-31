@@ -83,6 +83,8 @@ pub trait Worker: Engine {
     /// the child's environment alone.
     fn start_setup(&mut self, proof: &VerifiedHome, setup: Role) -> Answer<Launch>;
     fn wait_setup(&mut self, child: Identity, out: &mut dyn Output) -> Answer<i32>;
+    /// Take this installation's entry out of Add or remove programs. One that will not go is said and stops nothing.
+    fn forget_entry(&mut self, proof: &VerifiedHome, out: &mut dyn Output);
 }
 
 /// A known start refusal cannot leave an unidentified child. Failure to

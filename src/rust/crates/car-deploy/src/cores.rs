@@ -14,6 +14,7 @@ use car_platform::addremove::KEEP_ENTRY_ENV;
 use car_platform::deployment::{Folder, Program, child_created};
 use car_platform::job::run_tree;
 use car_platform::kernel::PackageRecord;
+use car_platform::registry::Registry;
 use car_platform::spawn::{Child, Spawn, SpawnError, Stream, SystemStarter};
 use car_platform::startup::NO_REMOTE_DEBUG;
 use std::cell::RefCell;
@@ -234,16 +235,23 @@ pub struct Cores<'a> {
     pub refusals: &'a Refusals,
     /// The store's read-only look at a database, which this crate has no store to make.
     pub reads: fn(&Path, u8) -> bool,
+    registry: &'a dyn Registry,
     counted: bool,
     setup: Option<(Identity, Child)>,
 }
 
 impl<'a> Cores<'a> {
-    pub fn new(places: &'a Places, refusals: &'a Refusals, reads: fn(&Path, u8) -> bool) -> Self {
+    pub fn new(
+        places: &'a Places,
+        refusals: &'a Refusals,
+        reads: fn(&Path, u8) -> bool,
+        registry: &'a dyn Registry,
+    ) -> Self {
         Self {
             places,
             refusals,
             reads,
+            registry,
             counted: false,
             setup: None,
         }
@@ -407,6 +415,12 @@ impl Worker for Cores<'_> {
             self.setup = Some((who, running));
         }
         code
+    }
+    fn forget_entry(&mut self, proof: &VerifiedHome<'_>, out: &mut dyn Output) {
+        if let Err(error) = crate::removal::unregister(proof, self.registry, out) {
+            let line = M::EntryFailed(crate::output::Detail(error.0)).line();
+            let _ = out.emit(Event::Line(line));
+        }
     }
 }
 

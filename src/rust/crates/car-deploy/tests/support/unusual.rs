@@ -230,3 +230,49 @@ fn the_icon_that_the_new_version_writes_itself_is_no_foreign_change() {
         assert_eq!(leftovers(&s), [""; 0]);
     }
 }
+
+/// A version from before Add or remove programs comes back: the entry of the newer one goes, and nobody else's.
+#[test]
+fn the_entry_of_a_version_that_did_not_stay_goes_with_it() {
+    use car_platform::addremove::key_path;
+    use car_platform::registry::{Root, TYPE_SZ, Value as Stored};
+    for kept in [false, true] {
+        let s = seed(false);
+        if !kept {
+            fs::remove_dir_all(s.path(r"home\uninstall")).unwrap();
+        }
+        let guard = crate::points::observe(|action, _| {
+            if action == "exit" {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        scenario(false).run_install(&s, ARGS, false).unwrap_err();
+        drop(guard);
+        let mut case = next(false);
+        let home = s.path("home").canonicalize().unwrap();
+        let home = home.to_str().unwrap().trim_start_matches(r"\\?\");
+        let entry = |edition: &str, home: &str| {
+            let script = format!(r"{home}\uninstall\install.ps1");
+            let shown = format!(r#""{home}\CodexAutoResumeSettings.exe" "--uninstall" "{script}""#);
+            let text = |value: String| Stored::Str(value);
+            case.registry.seed(
+                Root::CurrentUser,
+                &key_path(edition),
+                &[
+                    ("InstallLocation", text(home.into()), TYPE_SZ),
+                    ("UninstallString", text(shown), TYPE_SZ),
+                ],
+            );
+        };
+        entry("standard", home);
+        entry("advanced", r"C:\another");
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(case.restored, "{:?}", case.lines);
+        let left = case.registry.dump();
+        let there = |edition: &str| left.contains_key(&format!("HKCU|{}", key_path(edition)));
+        assert_eq!(there("standard"), kept);
+        assert!(there("advanced"));
+        assert_eq!(s.path(r"home\uninstall\install.ps1").exists(), kept);
+    }
+}
