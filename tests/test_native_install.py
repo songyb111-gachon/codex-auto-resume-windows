@@ -294,6 +294,15 @@ def plain(world: World, lines: list) -> list:
     return out
 
 
+def as_the_script(calls: list) -> list:
+    """The native installation starts the new core once where it stays, before anything the core replaces is gone (Starts);
+    the script had started it out of the archive before. That one start, before the setup it is for, is no difference."""
+    for index, (call, after) in enumerate(zip(calls, calls[1:])):
+        if call == "verify-home" and after.split()[0] in ("setup", "enter-edition"):
+            return calls[:index] + calls[index + 1:]
+    return calls
+
+
 def both(name: str, folder: Path) -> dict:
     """The differences of one scenario: {step: {aspect: [lines of the script's with -, of the native one's with +]}}."""
     prepared, steps = SCENARIOS[name]
@@ -314,6 +323,8 @@ def both(name: str, folder: Path) -> dict:
             world.native = native
             for step in steps:
                 seen = world.step(*step)
+                if world.native:
+                    seen["core"] = as_the_script(seen["core"])
                 found.append({aspect: plain(world, seen[aspect]) for aspect in ASPECTS})
             known.update(origins(world))
         finally:

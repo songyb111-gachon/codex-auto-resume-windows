@@ -524,7 +524,7 @@ class CarrierSourceTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         entry = self.carrier[self.carrier.index("pub fn entry("):]
         self.assertLess(entry.index("match checked("), entry.index("archive.start("))
-        self.assertLess(entry.index("match checked("), entry.index("return show("))
+        self.assertLess(entry.index("match checked("), entry.index("show(archive, args, outside)"))
 
     def test_it_installs_in_its_own_process_and_starts_install_cmd_only_for_what_that_cannot_do(self):
         self.assertIn("car_setup::OWN", self.main)
@@ -564,8 +564,8 @@ class CarrierSourceTests(unittest.TestCase):
 
     def test_ctrl_c_is_handled_before_starting_the_installer(self):
         # car-platform's setup tests also exercise a close during cleanup.
-        self.assertLess(self.install.index("setup::outlive_ctrl_c();"),
-                        self.install.index("install_with(folder, args, out, &home(), &mut ask, &mut launch)"))
+        body = self.install[self.install.index("pub(crate) fn install("):self.install.index("struct Claim")]
+        self.assertLess(body.index("setup::outlive_ctrl_c();"), body.index("install_with("))
 
 
 class ReleaseTests(unittest.TestCase):
