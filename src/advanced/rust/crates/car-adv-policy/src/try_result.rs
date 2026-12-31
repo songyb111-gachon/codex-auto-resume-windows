@@ -2,7 +2,7 @@
 
 use car_machine::json::{Map, Value};
 
-/// How long Codex has to take the item before it is taken back (the maintainer's Q2: 150 s, not M2b's 60 s).
+/// How long Codex has to take the item before it is taken back (150 s, not M2b's 60 s).
 pub const WINDOW_SECONDS: f64 = 150.0;
 
 /// What a try came to. VOID is no result: nothing is counted.

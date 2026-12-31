@@ -16,33 +16,33 @@ pub const IN_FLIGHT_LIMIT: usize = 32;
 pub const ENTRY_LIFE_SECONDS: f64 = 86_400.0;
 /// A file larger than this is read as damaged.
 pub const MAX_BYTES: u64 = 131_072;
-/// The verified outcomes in a row an evidence-gated route needs where the design names no other number (NO-UPKEEP-PLAN
-/// question 1's recommendation, K = 3 per route per engine, taken by the maintainer's Q-A).
+/// The verified outcomes in a row an evidence-gated route needs where its gate names no other number:
+/// three per route per engine.
 pub const K: u32 = 3;
 
 /// How a narrowed route widens on an engine its measurement did not pass on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gate {
-    /// After `k` verified outcomes in a row on the engine, none unknown, none contradicted (Q-A).
+    /// After `k` verified outcomes in a row on the engine, none unknown, none contradicted.
     Evidence { k: u32 },
-    /// Seat rcnow (maintainer 2026-12-04, Q-C revised "일단 우리 앱이 바로 시도"): wide on an engine with nothing recorded
-    /// (UNTRIED - the route's first use there is the try, verified as it goes), wide after one verified outcome in a row
-    /// (PROVEN), narrow after a contradiction or an unknown until the next verified one (NARROWED).
+    /// Wide on an engine with nothing recorded (UNTRIED - the route's first use there is the try, verified as it goes),
+    /// wide after one verified outcome in a row (PROVEN), narrow after a contradiction or an unknown
+    /// until the next verified one (NARROWED).
     Tried,
     /// The capability checks itself on every look (or a person starts it and its outcome is read back): it widens at
-    /// once on an unsettled engine (Q-B, Q-E); the records are shown, never decide.
+    /// once on an unsettled engine; the records are shown, never decide.
     SelfChecked,
 }
 
 /// One narrowed route: the closed list the store knows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
-    /// reset_credit (MR): a due rule spends on its own (Q-C revised 2026-12-04: tried at once on an untried engine,
+    /// reset_credit (MR): a due rule spends on its own (since 2026-12-04: tried at once on an untried engine,
     /// verified; a contradiction or an unknown narrows it until a verified spend - a person's own - opens it again).
     ResetCreditAutoSpend,
     /// keep_going (MK): the person's count instead of three (KG).
     KeepGoingFullCount,
-    /// parallel_dispatch (MQ): the person's Workers at once (Q-E, not the ramp).
+    /// parallel_dispatch (MQ): the person's Workers at once (not the ramp).
     ParallelWorkers,
     /// prompt_queue (MT): After this turn without the "unproven" mark (PQ; the route already runs).
     PromptQueueAfterTurn,
@@ -52,7 +52,7 @@ pub enum Route {
     AnalyticsPerDay,
     /// account_switch (MALR): the Sign out / Sign in / Restart button (AS).
     AccountSwitchButton,
-    /// goal_continuation (M2b): #70's Goal channel try (GF2; Q-B "and M2b").
+    /// goal_continuation (M2b): #70's Goal channel try.
     GoalChannel,
 }
 
@@ -73,9 +73,8 @@ pub const ROUTES: &[RouteDef] = &[
         name: "reset_credit.auto_spend",
         capability: "reset_credit",
         measurement: Measurement::Mr,
-        // Q-C revised (maintainer 2026-12-04, "일단 우리 앱이 바로 시도"): the app tries the automatic spend itself on a Codex
-        // where nothing is recorded, and that spend is verified as a person's is (seat rcnow; 12-02's "after the person's
-        // own first spend" replaced).
+        // The app tries the automatic spend itself on a Codex where nothing is recorded, and that spend is
+        // verified as a person's is; it does not wait for the person's own first spend.
         gate: Gate::Tried,
     },
     RouteDef {
@@ -129,11 +128,11 @@ pub const ROUTES: &[RouteDef] = &[
     },
 ];
 
-/// The routes whose outcomes something writes into [`FILE`]: Diagnostics' `local_proof` has an entry for these alone (seat
-/// b6fix, "hide what cannot work"), so it never says "none yet" of a route that is never counted. Absent, as nothing
-/// records them: the account switch's button (the Dashboard runs it; the watcher is the file's only writer) and parallel
+/// The routes whose outcomes something writes into [`FILE`]: Diagnostics' `local_proof` has an entry for these alone
+/// ("hide what cannot work"), so it never says "none yet" of a route that is never counted. Absent, as nothing records
+/// them: the account switch's button (the Dashboard runs it; the watcher is the file's only writer) and parallel
 /// workers (a self-checked stand, read on every look, never recorded). The Goal channel keeps its tries in
-/// `goaltries.json` and has an entry only where the file holds a record of it. A route that starts recording joins here.
+/// `goaltries.json` and has an entry only where the file holds a record of it. One that starts recording joins here.
 pub const RECORDING: &[Route] = &[
     Route::ResetCreditAutoSpend,
     Route::KeepGoingFullCount,
@@ -459,7 +458,7 @@ impl Proofs {
     }
 
     /// At most [`ENGINES_LIMIT`] engines: the one moved longest ago goes whole (every route of it closes). Attempts in
-    /// flight are never dropped here. Seat rcnow: a [`Gate::Tried`] route reads a dropped record as UNTRIED - wide again -
+    /// flight are never dropped here. A [`Gate::Tried`] route reads a dropped record as UNTRIED - wide again -
     /// so an engine holding one NARROWED (a contradiction or an unknown since its last verified outcome) is kept while any
     /// other engine can go; only where every engine holds one does the oldest go anyway (it may then be tried once more,
     /// verified as before).
@@ -537,7 +536,7 @@ impl Proofs {
     }
 }
 
-// ------------------------------------------------------------------------------------------------- the maintainer's rules
+// ------------------------------------------------------------------------------------------------- the rules
 
 pub use crate::assessment::{Standing, standing};
 
@@ -548,14 +547,14 @@ pub enum Because {
     Measured,
     /// A FAIL on the engine in force (v0.6.26's; never overridden).
     FailedHere,
-    /// The capability checks itself; no evidence needed (Q-B, Q-E).
+    /// The capability checks itself; no evidence needed.
     SelfChecked,
-    /// `k` verified outcomes in a row on this engine (Q-A).
+    /// `k` verified outcomes in a row on this engine.
     Verified,
     /// Not yet `k` verified outcomes in a row on this engine (or none at all); for a [`Gate::Tried`] route, a
     /// contradiction or an unknown since the last verified outcome (NARROWED).
     NotYet,
-    /// A [`Gate::Tried`] route with nothing recorded on this engine: its next use is the try (seat rcnow).
+    /// A [`Gate::Tried`] route with nothing recorded on this engine: its next use is the try.
     Untried,
     /// The engine in force cannot be told: no evidence can be keyed to it.
     NoEngine,
@@ -585,7 +584,7 @@ pub struct Decision {
     pub because: Because,
 }
 
-/// The maintainer's rules as a pure function: whether `route` takes its wider route on `engine`, given how its measurement
+/// The rules as a pure function: whether `route` takes its wider route on `engine`, given how its measurement
 /// stands there ([`standing`]), its record on that engine, and whether the evidence can be trusted at all (`readable`:
 /// the file not refused, no write failed).
 pub fn decide(
@@ -614,7 +613,7 @@ pub fn decide(
     }
     match record.filter(|record| record.route == route && record.engine == engine) {
         Some(record) if record.streak >= i64::from(k) => answer(true, Because::Verified),
-        // Seat rcnow: nothing ever counted on this engine - UNTRIED, the use itself is the try.
+        // Nothing ever counted on this engine - UNTRIED, the use itself is the try.
         found
             if route.def().gate == Gate::Tried
                 && found.is_none_or(|record| record.last.is_none()) =>
