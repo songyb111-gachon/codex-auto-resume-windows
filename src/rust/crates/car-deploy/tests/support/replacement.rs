@@ -118,8 +118,8 @@ fn exact_copies_match_the_script() {
 }
 
 #[test]
-fn locked_or_occupied_never_merges_or_launches() {
-    for mode in ["collision", "locked tree", "locked root", "disk full"] {
+fn locked_or_full_never_merges_or_launches() {
+    for mode in ["locked tree", "locked root", "disk full"] {
         let s = Scratch::new();
         prepare(&s, "update");
         extras(&s);
@@ -130,12 +130,7 @@ fn locked_or_occupied_never_merges_or_launches() {
                 .open(mapped(&s, "home", name))
                 .unwrap()
         };
-        let foreign = r"home\runtime.old-20260101121314\keep";
         let _guard = match mode {
-            "collision" => {
-                s.put(foreign, b"mine");
-                None
-            }
             "locked tree" => Some(lock(REQUIRED[1])),
             "locked root" => Some(lock(REQUIRED[4])),
             _ => None,
@@ -148,14 +143,12 @@ fn locked_or_occupied_never_merges_or_launches() {
                 Ok(())
             }
         });
-        let answer = case.run_install(&s, &[], false).unwrap_err();
+        let answer = case.run_install(&s, &[], false);
+        assert!(answer.is_err(), "{mode} {:?}", case.lines);
+        let answer = answer.unwrap_err();
         assert_eq!(answer.code, 1);
         assert!(case.calls.is_empty());
         assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
-        if mode == "collision" {
-            assert_eq!(fs::read(s.path(foreign)).unwrap(), b"mine");
-            assert!(!s.path(r"home\runtime.old-20260101121314\runtime").exists());
-        }
         if mode == "disk full" {
             let journal = Journal::read(
                 &fs::read(mapped(&s, "home", JOURNAL)).unwrap(),

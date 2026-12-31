@@ -180,6 +180,9 @@ fn a_second_that_an_earlier_run_has_used_is_not_used_again() {
     assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
     consistent(&s, false, false);
     assert_eq!(leftovers(&s), [""; 0]);
+    for tree in ["app", "runtime"] {
+        assert!(!s.path(&format!(r"home\{tree}\left")).exists(), "{tree}");
+    }
     let theirs = s.path(r"home\config\advanced.rust-20260101121312\left");
     assert_eq!(fs::read(theirs).unwrap(), b"earlier");
 }
