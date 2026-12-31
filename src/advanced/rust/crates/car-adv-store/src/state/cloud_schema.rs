@@ -60,7 +60,7 @@ pub enum Stage {
 }
 
 impl Stage {
-    const ALL: [Self; 13] = [
+    pub const ALL: [Self; 13] = [
         Self::LimitSeen,
         Self::ResetKnown,
         Self::Cancelled,
@@ -89,6 +89,21 @@ impl Stage {
             Self::Elsewhere => "elsewhere",
             Self::LimitAgain => "limit_again",
             Self::Failed => "failed",
+            Self::SubmissionUnknown => "submission_unknown",
+        }
+    }
+    /// Its word in the journal, one of the capability's own codes.
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::LimitSeen => "limit_seen",
+            Self::ResetKnown => "reset_known",
+            Self::Claimed => "claimed",
+            Self::Sent => "sent",
+            Self::Answering => "seen_answered",
+            Self::Finished => "done",
+            Self::Cancelled | Self::NotSent => "given_up",
+            Self::EndUnseen | Self::Elsewhere => "outcome_unverified",
+            Self::LimitAgain | Self::Failed => "failed_after_send",
             Self::SubmissionUnknown => "submission_unknown",
         }
     }

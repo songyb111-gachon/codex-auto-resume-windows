@@ -19,6 +19,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use car_policy::plug::Point;
 
+use crate::cloud_time::{RULE, Rule};
 use crate::measured::{self, Table};
 use crate::standards;
 use crate::vocabulary::{CapabilityKind, Measurement, OptionKey, Verdict, WordingKey};
@@ -603,7 +604,7 @@ pub fn installed_only() -> Vec<CapabilityDef> {
 
 /// `offered(measured)`: the waiting capabilities `measured` lets out: those whose measurements all passed (on whichever Codex).
 pub fn offered(measured: &Table) -> Vec<CapabilityDef> {
-    passing(waiting(), measured)
+    passing(waiting(), measured, &RULE)
 }
 
 /// The reference registry keeps the historical waiting list. The product
@@ -614,12 +615,15 @@ pub fn product_waiting() -> Vec<(CapabilityDef, Vec<Measurement>)> {
     entries
 }
 
-fn passing(
+/// The words of the Cloud recovery promise what `rule` finds only once that was measured.
+pub(crate) fn passing(
     entries: Vec<(CapabilityDef, Vec<Measurement>)>,
     measured: &Table,
+    rule: &Rule,
 ) -> Vec<CapabilityDef> {
     entries
         .into_iter()
+        .filter(|(def, _)| def.id != crate::cloud::ID || rule.finds_cuts())
         .filter(|(_definition, needs)| {
             needs.iter().all(|measurement| {
                 measured
@@ -659,7 +663,7 @@ pub fn shipped(installed: bool) -> Result<Registry, RegistryError> {
 /// arming row of this installation takes it, so the revision a person says yes to is the one every reader holds it to.
 pub fn product(installed: bool) -> Result<Registry, RegistryError> {
     let mut all = revised(definitions());
-    all.extend(passing(product_waiting(), &measured::table()));
+    all.extend(passing(product_waiting(), &measured::table(), &RULE));
     all.extend(on_an_installation(installed));
     Registry::new(all)
 }

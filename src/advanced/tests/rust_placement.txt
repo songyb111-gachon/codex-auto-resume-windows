@@ -17,6 +17,8 @@ engine capabilities::report policy registry report::flow report::seam vocabulary
 engine capabilities::sendnow control::kit state::freshness
 engine capabilities::stophook codex::inuse control::hookplugin state::seam::hooks state::session
 policy cloud vocabulary
+policy cloud_course
+policy cloud_course::tests
 policy cloud_failure
 policy cloud_time vocabulary
 policy cloud_time::tests
@@ -28,10 +30,11 @@ codex codex::cloud_exec state::cloud
 codex codex::cloud_exec::tests
 codex codex::cloud_list
 codex codex::cloud_list::confirm
+codex codex::cloud_list::shown cloud_time
 codex codex::cloud_list::tests
 codex codex::cloud_screen
 codex codex::cloud_start cloud
-codex codex::cloud_usage cloud
+codex codex::cloud_usage cloud cloud_time
 codex codex::conversation
 codex codex::credits vocabulary
 codex codex::discovery
@@ -289,6 +292,7 @@ store state::chat vocabulary
 store state::choices vocabulary
 store state::cloud cloud cloud_failure cloud_time contracts
 store state::cloud_schema cloud_time
+store state::cloud_settle cloud cloud_course cloud_time
 store state::continuations vocabulary
 store state::continuations::pending vocabulary
 store state::errors
