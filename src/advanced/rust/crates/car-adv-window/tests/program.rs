@@ -26,8 +26,7 @@ fn it_opens_no_console_and_holds_the_editions_commands() {
 
 #[test]
 fn both_dashboards_and_the_standalone_setup_use_the_same_installer_window() {
-    let setup =
-        include_str!("../../../../../rust/crates/car-setup/src/bin/car-setup-carrier.rs");
+    let setup = include_str!("../../../../../rust/crates/car-setup/src/bin/car-setup-carrier.rs");
     let standard = include_str!("../../../../../rust/crates/car-window/src/main.rs");
     let advanced = include_str!("../src/main.rs");
     for entry in [standard, advanced, setup] {
@@ -46,9 +45,9 @@ fn both_dashboards_and_the_standalone_setup_use_the_same_installer_window() {
     let modal = include_str!("../../../../../rust/crates/car-window/src/app/setup.rs");
     assert!(modal.contains("use car_installer::{"));
     assert!(modal.contains("Live::open(window, Some(&over),"));
-    assert!(
-        setup.contains("car_installer::carrier::entry(guarded, late, car_setup::OWN, car_installer::live::setup)")
-    );
+    assert!(setup.contains(
+        "car_installer::carrier::entry(guarded, late, car_setup::OWN, car_installer::live::setup)"
+    ));
     assert!(
         include_str!("../../../../../rust/crates/car-installer/src/live.rs")
             .contains("present(Window::new(flow, words),")
