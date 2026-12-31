@@ -961,7 +961,11 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
                   "page.analytics.lifetime_checked",
                   "page.anchor.last.fixed", "page.anchor.last.unfixed", "page.anchor.last.failed",
                   "page.anchor.last.timed_out", "page.anchor.last.started", "page.anchor.last.tokens",
-                  "page.powertasks.last.not_met", "page.anchor_limits"}
+                  "page.powertasks.last.not_met", "page.anchor_limits",
+                  # A conversation in the VS Code Agents window, and where longer messages are turned on: later than the
+                  # published list of keys.
+                  "page.row.kind.agent_host", "page.row.agent_host_held", "page.row.agent_host_wait",
+                  "page.row.vscode_required", "page.resets.longer"}
 
 # The warning key a maintainer-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
 # only expired compatibility data keeps (the maintainer's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
