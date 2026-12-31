@@ -1,5 +1,5 @@
 //! Short-lived views of the arguments held at each decision.
-use car_machine::domain::record::{Field, NumberRef, RecordRef};
+use car_machine::domain::record::{Field, NumberRef, RecordKind, RecordRef};
 use car_machine::domain::states::RecordState;
 use car_machine::json::Value::{Array, Float, Int, Null, Object, Str as Text};
 use car_machine::json::{Str, Value};
@@ -9,7 +9,7 @@ use crate::classify::gates::Vector;
 
 type Cell<'a> = &'a Value;
 
-fn field<'a, T>(
+pub(super) fn field<'a, T>(
     source: Cell<'a>,
     key: &str,
     read: impl FnOnce(Cell<'a>) -> Option<T>,
@@ -24,7 +24,7 @@ fn field<'a, T>(
     }
 }
 
-fn number(cell: Cell<'_>) -> Option<NumberRef<'_>> {
+pub(super) fn number(cell: Cell<'_>) -> Option<NumberRef<'_>> {
     match cell {
         Int(i) => Some(NumberRef::Int(i)),
         Float(f) => Some(NumberRef::Float(*f)),
@@ -253,10 +253,9 @@ pub enum MovementState<'a> {
 }
 impl<'a> Movement<'a> {
     pub fn new(record: RecordRef<'a>, word: &'a str) -> Self {
-        let row = record.to_row();
         let state = if word == "session_withdrawn" {
             MovementState::SessionWithdrawn
-        } else if row.contains_key("record_id") && !row.contains_key("interruption_id") {
+        } else if record.kind() == RecordKind::Outgoing {
             RecordMove::parse(word).map_or(MovementState::Other(word), MovementState::Own)
         } else {
             RecordState::parse(word).map_or(MovementState::Other(word), MovementState::Core)

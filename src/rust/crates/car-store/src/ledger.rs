@@ -11,9 +11,14 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::path::Path;
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
+use car_machine::lax::{Fault, FaultKind};
 use car_machine::winpath;
-use car_policy::plug::{Alternative, Answer, Guarded, Ledger, Point, ReadFailed};
+use car_policy::plug::{
+    Answer, ClaimDecision as LedgerDecision, ClaimQuestion, Guarded, Ledger, LedgerRows, Point,
+    ReadFailed,
+};
 use rusqlite::{Connection, ffi};
 
 use crate::errors::Result;
@@ -297,12 +302,12 @@ fn one_statement<'s>(
     handle: &Handle<'_>,
     connection: &Connection,
     sql: &'s str,
-) -> std::result::Result<Option<&'s str>, ReadFailed> {
+) -> std::result::Result<Option<&'s str>, Fault> {
     if sql.contains('\0') {
-        return Err(ReadFailed("ProgrammingError"));
+        return Err(Fault::from_class("ProgrammingError"));
     }
     let Ok(size) = c_int::try_from(sql.len()) else {
-        return Err(ReadFailed("DataError"));
+        return Err(Fault::from_class("DataError"));
     };
     // SAFETY: the judge outlives the handle (`ledger_holds`), and no SQLite call is running on this thread.
     let mark = unsafe { (*handle.attached).len() };
@@ -326,7 +331,7 @@ fn one_statement<'s>(
         (*handle.attached).truncate(mark);
     }
     if code != ffi::SQLITE_OK {
-        return Err(ReadFailed(class_of(code)));
+        return Err(statement_fault(code));
     }
     if empty {
         return Ok(None);
@@ -339,16 +344,16 @@ fn one_statement<'s>(
             .min(sql.len())
     };
     if lstrip_sql(&sql.as_bytes()[offset..]).is_some() {
-        return Err(ReadFailed("ProgrammingError"));
+        return Err(Fault::from_class("ProgrammingError"));
     }
     Ok(Some(sql.get(..offset).unwrap_or(sql)))
 }
 
-/// The `sqlite3` exception class of SQLite's result code `code` (CPython's `get_exception_class`, its primary code).
-fn class_of(code: c_int) -> &'static str {
+/// The `sqlite3` fault of SQLite's result code `code` (CPython's `get_exception_class`, its primary code).
+fn statement_fault(code: c_int) -> Fault {
     match code & 0xff {
-        ffi::SQLITE_INTERNAL | ffi::SQLITE_NOTFOUND => "InternalError",
-        ffi::SQLITE_NOMEM => "MemoryError",
+        ffi::SQLITE_INTERNAL | ffi::SQLITE_NOTFOUND => Fault::from_class("InternalError"),
+        ffi::SQLITE_NOMEM => Fault::from_class("MemoryError"),
         ffi::SQLITE_ERROR
         | ffi::SQLITE_PERM
         | ffi::SQLITE_ABORT
@@ -361,12 +366,12 @@ fn class_of(code: c_int) -> &'static str {
         | ffi::SQLITE_CANTOPEN
         | ffi::SQLITE_PROTOCOL
         | ffi::SQLITE_EMPTY
-        | ffi::SQLITE_SCHEMA => "OperationalError",
-        ffi::SQLITE_TOOBIG => "DataError",
-        ffi::SQLITE_CONSTRAINT | ffi::SQLITE_MISMATCH => "IntegrityError",
-        ffi::SQLITE_MISUSE | ffi::SQLITE_RANGE => "InterfaceError",
+        | ffi::SQLITE_SCHEMA => Fault::new(FaultKind::DatabaseOperation, ""),
+        ffi::SQLITE_TOOBIG => Fault::from_class("DataError"),
+        ffi::SQLITE_CONSTRAINT | ffi::SQLITE_MISMATCH => Fault::from_class("IntegrityError"),
+        ffi::SQLITE_MISUSE | ffi::SQLITE_RANGE => Fault::from_class("InterfaceError"),
         // SQLITE_CORRUPT, SQLITE_AUTH (a statement the authorizer refused) and every other code.
-        _ => "DatabaseError",
+        _ => Fault::new(FaultKind::Database, ""),
     }
 }
 
@@ -375,14 +380,23 @@ impl Ledger for Handle<'_> {
         &mut self,
         statement: &str,
         parameters: &[Value],
-    ) -> std::result::Result<Vec<Vec<Value>>, ReadFailed> {
+    ) -> std::result::Result<LedgerRows, ReadFailed> {
+        self.execute_fault(statement, parameters)
+            .map_err(Into::into)
+    }
+
+    fn execute_fault(
+        &mut self,
+        statement: &str,
+        parameters: &[Value],
+    ) -> std::result::Result<LedgerRows, Fault> {
         let Some(connection) = self.live else {
-            return Err(ReadFailed("ProgrammingError"));
+            return Err(Fault::from_class("ProgrammingError"));
         };
         let Some(statement) = one_statement(self, connection, statement)? else {
             return Ok(Vec::new());
         };
-        tuples(connection, statement, parameters).map_err(|error| ReadFailed(sqlite_class(&error)))
+        tuples(connection, statement, parameters).map_err(sqlite_fault)
     }
 
     fn lend(&mut self, with: &mut dyn FnMut(&dyn std::any::Any)) -> bool {
@@ -395,16 +409,16 @@ impl Ledger for Handle<'_> {
 }
 
 /// The class of the `sqlite3` exception a failed statement raises: SQLite's own failures by their code as CPython maps
-/// them ([`class_of`]; seat nu-c: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
+/// them ([`statement_fault`]; seat nu-c: an authorizer's refusal, SQLITE_AUTH, is `DatabaseError`, which this answered
 /// `OperationalError`), the wrong number of parameters `ProgrammingError`, and a value that cannot be read (text that
 /// is not UTF-8) `OperationalError`.
-fn sqlite_class(error: &rusqlite::Error) -> &'static str {
+fn sqlite_fault(error: rusqlite::Error) -> Fault {
     match error {
-        rusqlite::Error::SqliteFailure(failure, _) => class_of(failure.extended_code),
+        rusqlite::Error::SqliteFailure(failure, _) => statement_fault(failure.extended_code),
         rusqlite::Error::InvalidParameterCount(..) | rusqlite::Error::MultipleStatement => {
-            "ProgrammingError"
+            Fault::from_class("ProgrammingError")
         }
-        _ => "OperationalError",
+        _ => Fault::new(FaultKind::DatabaseOperation, ""),
     }
 }
 
@@ -455,13 +469,19 @@ pub(crate) fn ledger_holds(
         let authorizer = Authorizer::install(connection, &mut judge);
         let mut handle = authorizer.handle();
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            ledger.claim_ledger_checked(&mut handle, row, now, carried)
+            if let Some(record) = RecordRef::from_value(row) {
+                ledger.claim_question_checked(ClaimQuestion::new(&mut handle, record, now, carried))
+            } else {
+                // Compatibility for a caller without a record object.
+                let (answer, broke) = ledger.claim_ledger_checked(&mut handle, row, now, carried);
+                (answer.decision(), broke)
+            }
         }))
     }
     .unwrap_or((Answer::Defer, true));
     drop(judge);
     cap_attached(connection);
-    let held = matches!(answer, Answer::Is(Alternative::Hold)) || (broke && !carried.is_empty());
+    let held = matches!(answer, Answer::Is(LedgerDecision::Hold)) || (broke && !carried.is_empty());
     savepoint.finish(held || broke)?;
     Ok(held)
 }

@@ -5,12 +5,12 @@
 //! through its own backend, under the one claim, the thread_available gate passed with the word `session` - and only
 //! while the same session, by pid and creation time, still holds it at the re-check under the dispatch lock.
 
-use car_machine::domain::record::Timestamp;
+use car_machine::domain::record::{Record, Timestamp};
 use car_machine::hash::{hex, sha256};
 use car_machine::json::{self, Options, Value};
 use car_machine::pyval;
 use car_policy::classify::gates::{PASS, SESSION, Vector, decode_gates, gate};
-use car_policy::plug::{Alternative, UnloadedAnswer};
+use car_policy::plug::{Alternative, QueuedRoute, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
 use crate::py::{self, get, with};
@@ -107,8 +107,10 @@ impl Engine {
         {
             told.insert("agent_host_version".into(), version.clone());
         }
-        let answer = self.plug.unloaded(&Value::Object(told));
-        if !matches!(answer, UnloadedAnswer::Queued(Alternative::ToSession)) {
+        let answer = self
+            .plug
+            .unloaded_question(Record::from_row(told).as_ref().into());
+        if !matches!(answer, UnloadedAnswer::Queued(QueuedRoute::ToSession)) {
             return None;
         }
         let thread = columns(row).thread_id().or_empty().to_owned();

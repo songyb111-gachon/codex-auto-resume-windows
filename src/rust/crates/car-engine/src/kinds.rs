@@ -36,8 +36,18 @@ impl Engine {
 
     /// `session_kinds()`: P18 and P19, asked once a tick while not paused, and set on the reader.
     pub fn session_kinds(&mut self) -> Py<()> {
-        let kinds: BTreeSet<String> = self.plug.sessions().into_iter().collect();
-        let mut widened: BTreeSet<String> = self.plug.eligibility().into_iter().collect();
+        let kinds: BTreeSet<String> = self
+            .plug
+            .session_kinds()
+            .into_iter()
+            .map(|word| word.as_str().to_owned())
+            .collect();
+        let mut widened: BTreeSet<String> = self
+            .plug
+            .widenings()
+            .into_iter()
+            .map(|word| word.as_str().to_owned())
+            .collect();
         if self.policy_map().get("allow_agent_created_threads") == Some(&Value::Bool(true)) {
             widened.insert("agent_created_threads".to_owned());
         }

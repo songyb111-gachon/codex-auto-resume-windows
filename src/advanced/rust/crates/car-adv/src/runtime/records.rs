@@ -2,9 +2,10 @@
 
 use std::collections::BTreeSet;
 
+use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
 use car_policy::plug::hands::RECORDS_LIMIT;
-use car_policy::plug::{Point, View};
+use car_policy::plug::{Point, RecordCandidates, RecordQuery, View};
 
 use super::ask::{hook, null_answer};
 use super::{HookFault, HookResult, Runtime, caught, field, key_value, number};
@@ -25,6 +26,12 @@ impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
     pub fn records(&self, view: &dyn View) -> HookResult<Vec<Value>> {
+        self.record_candidates(view.into())
+            .map(RecordCandidates::into_values)
+    }
+
+    pub(crate) fn record_candidates(&self, q: RecordQuery<'_>) -> HookResult<RecordCandidates> {
+        let view = q.view;
         let now = |runtime: &Runtime| Value::Float(runtime.now());
         let after = Value::Float(UNLAUNCHED_AFTER);
         // A claim whose launch never began is handed back first (state/resets.release_unlaunched); tried again at the
@@ -141,7 +148,7 @@ impl Runtime {
         self.records_turn.set(self.records_turn.get() + 1);
         if view.watch_only() {
             flying.truncate(RECORDS_LIMIT);
-            return Ok(flying);
+            return Ok(RecordCandidates::new(flying));
         }
         let states = self.try_states(false, &[])?;
         let mut due: Vec<Vec<Value>> = Vec::new();
@@ -167,38 +174,30 @@ impl Runtime {
                 _ => {}
             }
         }
-        let firsts: Vec<Value> = due
-            .iter()
-            .filter_map(|answer| answer.first().cloned())
-            .collect();
-        let rest: Vec<Value> = due
-            .iter()
-            .flat_map(|answer| answer.iter().skip(1).cloned())
-            .collect();
+        let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
+        let rest = due.iter().flat_map(|answer| answer.iter().skip(1)).cloned();
         let held = self.holders(&states)?;
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut found = Vec::new();
-        for answer in [flying, firsts, rest] {
-            for record in answer {
-                let key = match &record {
-                    Value::Object(map) => map
-                        .get("record_id")
-                        .filter(|key| !matches!(key, Value::Null))
-                        .map(key_value),
-                    _ => None,
-                };
-                let Some(key) = key else {
-                    continue;
-                };
-                if self.held(&held, &record) {
-                    continue; // held back this tick (usage_pause's `holds`)
-                }
-                if seen.insert(key) {
-                    found.push(record);
-                }
+        for record in flying.into_iter().chain(firsts).chain(rest) {
+            let key = match &record {
+                Value::Object(map) => map
+                    .get("record_id")
+                    .filter(|key| !matches!(key, Value::Null))
+                    .map(key_value),
+                _ => None,
+            };
+            let Some(key) = key else {
+                continue;
+            };
+            if self.held(&held, &record) {
+                continue; // held back this tick (usage_pause's `holds`)
+            }
+            if seen.insert(key) {
+                found.push(record);
             }
         }
-        Ok(found)
+        Ok(RecordCandidates::new(found))
     }
 
     /// `_holders(states)`: the `holds` of every capability on (v0.6.16-beta.3, usage_pause); each says whether a record
@@ -316,9 +315,12 @@ impl Runtime {
 
     /// `_own_record_answer(point, arguments)`: P5 and P15 for a record of this edition's own - the prompt queue's
     /// pictures, the chat's own channel while chat is on, and NULL's answer for everything else.
-    pub(crate) fn own_record_answer(&self, point: Point, args: &[&Value]) -> HookResult<Said> {
-        let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
-        if let Some(pictured) = self.pictured_answer(point, args)? {
+    pub(crate) fn own_record_answer(
+        &self,
+        point: Point,
+        record: RecordRef<'_>,
+    ) -> HookResult<Said> {
+        if let Some(pictured) = self.pictured_answer(point, record)? {
             return Ok(pictured);
         }
         let armed = self.try_states(false, &[])?.state_of(CHAT) == ArmingState::Armed;
@@ -326,18 +328,21 @@ impl Runtime {
             let definition = self.registry.get(CHAT);
             let owned = definition.is_some()
                 && matches!(
-                    caught(self.state.chat_by_record(field(record, "record_id"))),
+                    caught(
+                        self.state
+                            .chat_by_record(field(record.as_value(), "record_id"))
+                    ),
                     Ok(Some(Some(_)))
                 );
             if let (true, Some(definition)) = (owned, definition) {
-                return Ok(self.call(definition, |code| hook(code, point, args))?);
+                return Ok(self.call(definition, |code| hook(code, point, &[record.as_value()]))?);
             }
         }
         Ok(null_answer(point))
     }
 
     /// `_pictured_answer(point, arguments)`: P5 and P15 for a scheduled message with pictures (v0.6.20).
-    fn pictured_answer(&self, point: Point, args: &[&Value]) -> HookResult<Option<Said>> {
+    fn pictured_answer(&self, point: Point, record: RecordRef<'_>) -> HookResult<Option<Said>> {
         if !matches!(point, Point::Sender | Point::Delivery) {
             return Ok(None);
         }
@@ -349,12 +354,13 @@ impl Runtime {
         {
             return Ok(None);
         }
-        let record = args.first().copied().unwrap_or(&car_machine::json::NULL);
-        // `if not code.images_of(record)`: inside the reference's try, so a raise - or no code - is None.
-        match self.call_own(definition, |code| code.images_of(record)) {
+        // `if not code.images_of(record.as_value())`: inside the reference's try, so a raise - or no code - is None.
+        match self.call_own(definition, |code| code.images_of(record.as_value())) {
             Ok(Some(Ok(images))) if images.truthy() => {}
             _ => return Ok(None),
         }
-        Ok(self.call(definition, |code| hook(code, point, args)).ok())
+        Ok(self
+            .call(definition, |code| hook(code, point, &[record.as_value()]))
+            .ok())
     }
 }

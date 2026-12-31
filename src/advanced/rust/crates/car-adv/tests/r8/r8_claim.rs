@@ -215,3 +215,73 @@ fn the_proxy_uses_the_lent_object_until_its_scope_ends() {
     });
     assert!(autocommit(&connection));
 }
+
+#[test]
+fn acted_is_consumed_once_and_only_a_paid_claim_publishes_texted_and_pooled() {
+    let home = Home::new("consumed");
+    let plug = home.plain();
+    let own = car_machine::json::from_str(r#"{"record_id":"self","phase":null}"#).unwrap();
+    let row = car_machine::json::from_str(r#"{"interruption_id":"row"}"#).unwrap();
+    let key = key_of(&row);
+    let points = [Point::Text, Point::Concurrency];
+    let mut loan = Unreliable(Some(Connection::open_in_memory().unwrap()));
+    let calls = Rc::new(Cell::new(0));
+    let n = calls.clone();
+    let replaced = Rc::new(
+        move |_: &Connection, _: &Value, _: f64, acted: &Value, _: &Value, _: bool| {
+            let step = n.get();
+            n.set(step + 1);
+            let expected = if step == 0 {
+                Map::new()
+            } else {
+                Map::from([(ID.into(), Value::Array(vec![]))])
+            };
+            assert_eq!(acted, &Value::Object(expected));
+            match step {
+                0 | 1 => Err(crate::state::Error::type_error("test")),
+                2 => Ok(Answer::Hold),
+                _ => Ok(Answer::Defer),
+            }
+        },
+    );
+    with_replaced_claim(replaced, || {
+        plug.runtime().enter(|r| {
+            let act = |row, point| {
+                r.acted
+                    .borrow_mut()
+                    .entry(key_of(row))
+                    .or_default()
+                    .insert((point, ID.into(), None));
+            };
+            let hold = Ok(Some(Alternative::Hold));
+            act(&own, Point::Text);
+            assert_eq!(r.claim(&mut Absent, &own, NOW, &points), hold);
+            assert!(r.acted.borrow_mut().remove(&key_of(&own)).is_some());
+            act(&row, Point::Text);
+            assert_eq!(r.claim(&mut loan, &row, NOW, &points), hold);
+            assert_eq!(calls.get(), 0);
+            assert!(r.acted_entries().is_empty());
+            act(&row, Point::Text);
+            assert_eq!(r.claim(&mut loan, &row, NOW, &[]), Err(Raise("TypeError")));
+            assert!(r.acted_entries().is_empty());
+            for step in 1..=3 {
+                for point in points {
+                    act(&row, point);
+                }
+                assert_eq!(
+                    r.claim(&mut loan, &row, NOW, &points),
+                    if step == 3 { Ok(None) } else { hold.clone() }
+                );
+                assert!(r.acted_entries().is_empty());
+                assert_eq!(r.claim(&mut loan, &row, NOW, &points), hold);
+                assert_eq!(calls.get(), step + 1);
+                if step < 3 {
+                    assert!(r.texted.borrow().is_empty() && r.pooled.borrow().is_empty());
+                } else {
+                    assert_eq!(r.texted.borrow()[&key], [ID]);
+                    assert_eq!(r.pooled.borrow()[&key], [ID]);
+                }
+            }
+        })
+    });
+}

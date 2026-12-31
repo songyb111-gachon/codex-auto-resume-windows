@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use car_machine::domain::public::eligible_at;
-use car_machine::domain::record::{RecordRef, Timestamp};
+use car_machine::domain::record::{Record, RecordRef, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::FaultKind;
 use car_machine::pyval::Py;
@@ -19,9 +19,9 @@ use car_policy::classify::gates::{
     birth_stop, gate, gate_schedule, own_budget_only,
 };
 use car_policy::classify::ladder::{self, EARLY_STATES};
-use car_policy::plug::{Alternative, Answer, Point, paced_as};
+use car_policy::plug::{Alternative, Answer, GateQuestion, Point, ScheduleQuestion, paced_as};
 
-use crate::dispatch::{Known, vector_value};
+use crate::dispatch::Known;
 use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, WRONG_KIND, get, row, with};
 use crate::rec::columns;
@@ -196,7 +196,10 @@ impl Engine {
             Value::Array(offered.iter().map(|word| Value::from(*word)).collect()),
         );
         failure.insert(Str::from("chain"), chain);
-        let mut answer = self.plug.admission(&Value::Object(failure));
+        let mut answer = self
+            .plug
+            .admission_question(Record::from_row(failure).as_ref().into())
+            .map(Alternative::from);
         if let Answer::Is(word) = answer
             && !offered.contains(&word.as_str())
         {
@@ -270,11 +273,16 @@ impl Engine {
                 return Ok(Known::Go(None));
             }
             let chained = self.chained(row)?;
-            let answer = self.plug.gate(
-                "known_failure",
-                chained.as_ref().unwrap_or(rec.whole()),
-                &vector_value(vector),
-            );
+            let answer = self
+                .plug
+                .gate_question(GateQuestion::new(
+                    "known_failure",
+                    chained
+                        .as_ref()
+                        .map_or_else(|| rec.as_ref(), Record::as_ref),
+                    vector,
+                ))
+                .map(Alternative::from);
             if self.held("known_failure", row, vector, &answer)? {
                 return Ok(Known::Stopped);
             }
@@ -307,11 +315,16 @@ impl Engine {
             return self.not_recovered(row, vector, "admission_expired");
         }
         let chained = self.chained(row)?;
-        let answer = self.plug.gate(
-            "known_failure",
-            chained.as_ref().unwrap_or(rec.whole()),
-            &vector_value(vector),
-        );
+        let answer = self
+            .plug
+            .gate_question(GateQuestion::new(
+                "known_failure",
+                chained
+                    .as_ref()
+                    .map_or_else(|| rec.as_ref(), Record::as_ref),
+                vector,
+            ))
+            .map(Alternative::from);
         if self.held("known_failure", row, vector, &answer)? {
             return Ok(Known::Stopped);
         }
@@ -381,7 +394,13 @@ impl Engine {
             return Ok(false);
         }
         let whole = rec.whole();
-        let said = self.plug.schedule(whole, &eligible_at(whole)?);
+        let said = self
+            .plug
+            .schedule_question(ScheduleQuestion::from_due(
+                rec.as_ref(),
+                &eligible_at(whole)?,
+            ))
+            .map(Alternative::from);
         self.schedule_said = Some(said.clone());
         if said != Answer::Is(Alternative::Early) {
             return Ok(false);
@@ -421,7 +440,10 @@ impl Engine {
                 let Ok(due) = eligible_at(whole) else {
                     return false;
                 };
-                let said = self.plug.schedule(whole, &due);
+                let said = self
+                    .plug
+                    .schedule_question(ScheduleQuestion::from_due(rec.as_ref(), &due))
+                    .map(Alternative::from);
                 self.schedule_said = Some(said.clone());
                 said
             }
@@ -488,11 +510,11 @@ impl Engine {
     }
 
     /// `_chained(row)`: a record as known_failure is put to the plug, read only while the plug wants the gates.
-    fn chained(&self, row: &Row) -> Py<Option<Value>> {
+    fn chained(&self, row: &Row) -> Py<Option<Record>> {
         if !self.plug.wants(Point::Gates) {
             return Ok(None);
         }
-        Ok(Some(Value::Object(with(
+        Ok(Some(Record::from_row(with(
             row,
             vec![("chain_started_at", self.chain_started_at(row)?)],
         ))))
