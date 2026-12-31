@@ -99,6 +99,26 @@ pub fn followed(row: &Row, now: f64) -> Result<bool> {
 }
 
 impl Store {
+    /// Whether a cancel asked for earlier is still being carried out on this recovery or another of its chain.
+    pub fn being_withdrawn(&self, interruption_id: &str, now: f64) -> Result<bool> {
+        self.transaction(|connection| {
+            let Some(row) = self.row(connection, interruption_id)? else {
+                return Ok(false);
+            };
+            let origin = get(&row, "chain_origin_id").clone();
+            for found in self.record_rows(connection, " WHERE chain_origin_id=?", &[origin])? {
+                let each = found.as_ref();
+                if each.cancel_requested().coerced()
+                    && (!each.state().required().is_ok_and(RecordState::is_terminal)
+                        || followed(found.to_row(), now)?)
+                {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })
+    }
+
     /// `cancel_interruption(interruption_id, now, actor="gui")`: one recovery stopped, and its whole chain.
     pub fn cancel_interruption(
         &self,

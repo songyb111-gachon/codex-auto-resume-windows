@@ -501,7 +501,7 @@ impl Features {
         } else if get(m, "kind") != "action" {
             for k in ["per_day", "per_conversation"] {
                 let value = object(m, "ceilings")
-                    .filter(|o| matches!(o.get(k), Some(Value::Int(_) | Value::Float(_))))
+                    .filter(|o| car_window::display::numeric(o, k))
                     .map_or_else(|| "-".into(), |o| int(o, k).to_string());
                 fact(v, limits, c.w(k), value);
             }

@@ -192,6 +192,7 @@ fn the_first_wait_and_the_draft_move_together_in_both_directions() {
             w.store
                 .postpone(&id, thread, &when, BASE + 2., "gui")
                 .unwrap()
+                .answer
                 .0
         );
         let before = w.store.get(&id).unwrap().unwrap();
@@ -546,6 +547,7 @@ fn a_role_mismatch_closed_by_an_old_reader_keeps_the_first_deadline() {
         w.store
             .postpone(&id, thread, &deadline, BASE + 2., "gui")
             .unwrap()
+            .answer
             .0
     );
     reader(&w, &a, &folder, "").tick().unwrap();

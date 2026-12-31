@@ -6,6 +6,7 @@ use car_machine::{
     caught, hash,
     json::{self, Map, Options, Value},
 };
+use car_window::display::text;
 use std::{
     cell::{OnceCell, RefCell},
     fs,
@@ -87,13 +88,6 @@ fn catalogs(folder: &Path) -> Option<Vec<PathBuf>> {
 fn object(bytes: &[u8]) -> Option<Map> {
     let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
     json::from_slice(bytes).ok()?.into_object().ok()
-}
-
-fn text<'a>(map: &'a Map, key: &str) -> Option<&'a str> {
-    match map.get(key)? {
-        Value::Str(s) => s.as_str(),
-        _ => None,
-    }
 }
 
 /// StringsCache.Key: this installation, its Interface language and Windows' languages.

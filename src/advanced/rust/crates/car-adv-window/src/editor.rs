@@ -517,8 +517,8 @@ impl Editor {
             let (was, is) = (asked.get(k).unwrap_or(&unsaid), row.get(k));
             is.is_none_or(|is| {
                 is == was
-                    || crate::joined::numeric(row, k)
-                        && crate::joined::numeric(asked, k)
+                    || car_window::display::numeric(row, k)
+                        && car_window::display::numeric(asked, k)
                         && number(row, k) == number(asked, k)
             })
         };
@@ -645,7 +645,7 @@ impl Editor {
                     if let Some(s) = shared {
                         let mut state = s.borrow_mut();
                         state.adopt("advanced-prompts", &r, d);
-                        if k != "advanced-steer" && crate::joined::numeric(&r, "prompt") {
+                        if k != "advanced-steer" && car_window::display::numeric(&r, "prompt") {
                             state.saved = Some(format!("prompt {}", int(&r, "prompt")))
                         }
                     }

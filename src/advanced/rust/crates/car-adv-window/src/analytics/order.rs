@@ -25,15 +25,11 @@ impl Order {
     }
     /// What has no name of its own stands last.
     pub fn sorted<'a>(&self, m: &'a Map, key: &str, locale: &str) -> Vec<&'a Map> {
-        let mut rows: Vec<_> = maps(m, key).collect();
+        let mut rows: Vec<_> = maps(m, key).map(|r| (text(r, "label"), r)).collect();
         if self.by_name {
-            rows.sort_by(|a, b| {
-                known(text(a, "label"), text(b, "label"), false, |a, b| {
-                    compare(locale, a, b)
-                })
-            });
+            rows.sort_by(|(a, _), (b, _)| known(*a, *b, false, |a, b| compare(locale, a, b)));
         }
-        rows
+        rows.into_iter().map(|(_, r)| r).collect()
     }
     pub fn clear(&self) {
         self.lines.borrow_mut().clear()

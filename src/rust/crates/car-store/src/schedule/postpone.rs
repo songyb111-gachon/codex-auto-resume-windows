@@ -4,24 +4,25 @@ use crate::actions::not_waiting;
 use crate::machine::policy::postponement_problem;
 use crate::machine::{own_postponement, raised};
 use crate::value::set;
+use car_machine::domain::record::Record;
 
-/// What a write of a postponement came to: its answer, and the whole record as it left it where it was accepted.
+/// What a write of a postponement came to: its answer, and the record as it left it where it was accepted.
 pub struct Settled {
     pub answer: Answer,
-    pub record: Value,
+    pub record: Option<Record>,
 }
 impl Settled {
     fn no(why: &str) -> Settled {
         Settled {
             answer: (false, string(why)),
-            record: Value::Null,
+            record: None,
         }
     }
-    fn postponed(mut row: Row, not_before: Value) -> Settled {
-        set(&mut row, "not_before", not_before.clone());
+    fn postponed(mut row: Row, answer: Answer) -> Settled {
+        set(&mut row, "not_before", answer.1.clone());
         Settled {
-            answer: (true, not_before),
-            record: Value::Object(row),
+            answer,
+            record: Some(Record::from_row(row)),
         }
     }
 }
@@ -29,31 +30,6 @@ impl Settled {
 impl Store {
     /// `postpone(interruption_id, thread_id, until, now, actor="gui")`: only ever later.
     pub fn postpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        until: &Value,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        let settled = self.postpone_settled(interruption_id, thread_id, until, now, actor)?;
-        Ok(settled.answer)
-    }
-
-    /// `unpostpone(interruption_id, thread_id, now, actor="gui")`: a person's postponement taken away.
-    pub fn unpostpone(
-        &self,
-        interruption_id: &str,
-        thread_id: &str,
-        now: f64,
-        actor: &str,
-    ) -> Result<Answer> {
-        let settled = self.unpostpone_settled(interruption_id, thread_id, now, actor)?;
-        Ok(settled.answer)
-    }
-
-    /// [`Store::postpone`], and the record as the write left it.
-    pub fn postpone_settled(
         &self,
         interruption_id: &str,
         thread_id: &str,
@@ -98,12 +74,12 @@ impl Store {
                     ..Event::default()
                 },
             )?;
-            Ok(Settled::postponed(row, Value::Float(until)))
+            Ok(Settled::postponed(row, (true, Value::Float(until))))
         })
     }
 
-    /// [`Store::unpostpone`], and the record as the write left it.
-    pub fn unpostpone_settled(
+    /// `unpostpone(interruption_id, thread_id, now, actor="gui")`: a person's postponement taken away.
+    pub fn unpostpone(
         &self,
         interruption_id: &str,
         thread_id: &str,
@@ -148,7 +124,7 @@ impl Store {
                     ..Event::default()
                 },
             )?;
-            Ok(Settled::postponed(row, left))
+            Ok(Settled::postponed(row, (true, left)))
         })
     }
 }

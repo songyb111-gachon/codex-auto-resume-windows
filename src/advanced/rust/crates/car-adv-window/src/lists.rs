@@ -175,7 +175,7 @@ impl State {
         ];
         let next = if keys
             .iter()
-            .any(|k| *k != "ready" && crate::joined::numeric(&self.status, k))
+            .any(|k| *k != "ready" && car_window::display::numeric(&self.status, k))
         {
             keys.iter()
                 .map(|k| self.status.get(*k).cloned().unwrap_or(Value::Null))

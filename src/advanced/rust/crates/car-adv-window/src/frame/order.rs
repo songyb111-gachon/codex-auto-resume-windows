@@ -11,6 +11,11 @@ pub(super) fn chosen(list: &List) -> Option<usize> {
     let key = &list.selected()?.key;
     list.rows().iter().position(|r| r.key == *key)
 }
+/// The row at the top of what is seen, unless the list is at its start.
+pub(crate) fn top_key(list: &List) -> Option<String> {
+    let first = usize::try_from(list.first_row()).ok().filter(|&i| i > 0)?;
+    list.rows().get(first).map(|r| r.key.clone())
+}
 #[derive(Default)]
 pub(crate) struct Bookmark {
     order: Order,
@@ -106,11 +111,7 @@ impl Features {
         if scrolling {
             self.list_row = None;
         }
-        self.list_anchor = if self.order.is_some() && first > 0 {
-            list.rows().get(first as usize).map(|r| r.key.clone())
-        } else {
-            None
-        };
+        self.list_anchor = top_key(list).filter(|_| self.order.is_some());
         self.list_top = Some(first);
     }
 

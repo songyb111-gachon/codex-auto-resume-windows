@@ -267,7 +267,8 @@ impl Sheet {
         true
     }
     fn sort(&self, d: &mut Dialog, list: NodeId, i: usize) {
-        self.order.set(press(self.order.get(), i));
+        let order = press(self.order.get(), i);
+        self.order.set(order);
         let rows = self.filtered(&self.query);
         let clock = Clock::new(Motion::Nothing);
         let pos = Where {
@@ -277,7 +278,7 @@ impl Sheet {
             rect: d.tree.rect(list),
         };
         d.tree.change::<List>(list, |l| {
-            l.reorder(pos, self.order.get(), rows);
+            l.reorder(pos, order, rows);
             Some(Change::Look)
         });
     }

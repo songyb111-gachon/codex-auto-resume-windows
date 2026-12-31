@@ -105,20 +105,15 @@ impl Fields {
                 "advanced-rule-add" => k.starts_with("rule."),
                 _ => false,
             })
-            .map(|(&k, e)| {
-                (
-                    k,
-                    (
-                        self.revisions.get(k).copied().unwrap_or_default(),
-                        e.value().to_owned(),
-                    ),
-                )
-            })
+            .map(|(&k, e)| (k, (self.revision(k), e.value().to_owned())))
             .collect();
+    }
+    fn revision(&self, key: &str) -> u64 {
+        self.revisions.get(key).copied().unwrap_or_default()
     }
     pub fn clear_submitted(&mut self, key: &str) {
         if let Some((version, words)) = self.submitted.remove(key)
-            && self.revisions.get(key).copied().unwrap_or_default() == version
+            && self.revision(key) == version
             && self.edits.get(key).is_some_and(|e| e.value() == words)
         {
             self.edits.remove(key);

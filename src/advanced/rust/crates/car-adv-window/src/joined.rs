@@ -2,10 +2,7 @@
 //! Keep their ids out of the recovery command path.
 use crate::{lists::State, model::*};
 use car_machine::json::{Map, Value};
-use car_window::display::{Words, items, number, text, yes};
-pub fn numeric(m: &Map, k: &str) -> bool {
-    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
-}
+use car_window::display::{Words, items, number, numeric, text, yes};
 enum History {
     Completed,
     Retry(String),

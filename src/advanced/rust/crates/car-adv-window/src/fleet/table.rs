@@ -23,43 +23,70 @@ const ARROW: f32 = 13.;
 const BESIDE: f32 = 14.;
 
 /// What a PC is said to be, the one that needs a look most first.
-pub fn standing(r: &Map) -> usize {
-    match (get(r, "seen"), get(r, "watcher"), get(r, "recovery")) {
-        ("old", ..) => 0,
-        ("quiet", ..) => 1,
-        (_, "stopped", _) => 2,
-        (.., "paused") => 3,
-        (.., "observe_only") => 4,
-        _ => 5,
-    }
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Standing {
+    NotSeen,
+    LastHeard,
+    Stopped,
+    Paused,
+    Observing,
+    Running,
 }
-fn stamp(r: &Map, key: &str) -> Option<f64> {
-    Some(number(r, key)).filter(|at| *at > 0.)
+/// One PC as its own file told of it.
+pub struct Peer {
+    pub alias: String,
+    pub standing: Standing,
+    /// None of one not seen, whose count is long out of date.
+    pub waiting: Option<i32>,
+    pub next: Option<f64>,
+    pub written: f64,
+    /// Its clock is not this PC's, so that when it wrote cannot be told.
+    pub other_clock: bool,
 }
-impl Catalog {
-    /// Each PC's row, as the folder has them or in the order asked for: by what a cell stands for, never by its words.
-    pub fn peers(&self, w: &Words<'_>, m: &Map, order: Order) -> Vec<Row> {
-        let mut rows: Vec<_> = maps(m, "peers").map(|r| (r, self.peer(w, r))).collect();
-        let waiting = |r: &Map| (standing(r) > 0).then(|| int(r, "pending").into());
-        let written = |r: &Map| stamp(r, "written_at").filter(|_| get(r, "seen") != "clock");
-        let times = |a, b, down| known(a, b, down, f64::total_cmp);
-        if let Some((column, down)) = order {
-            rows.sort_by(|(a, _), (b, _)| match column {
-                0 => turned(compare(w.locale, get(a, "alias"), get(b, "alias")), down),
-                1 => turned(standing(a).cmp(&standing(b)), down),
-                2 => times(waiting(a), waiting(b), down),
-                3 => times(stamp(a, "next_check_at"), stamp(b, "next_check_at"), down),
-                _ => times(written(a), written(b), down),
-            });
+impl Peer {
+    pub fn read(r: &Map) -> Self {
+        let seen = get(r, "seen");
+        let standing = match (seen, get(r, "watcher"), get(r, "recovery")) {
+            ("old", ..) => Standing::NotSeen,
+            ("quiet", ..) => Standing::LastHeard,
+            (_, "stopped", _) => Standing::Stopped,
+            (.., "paused") => Standing::Paused,
+            (.., "observe_only") => Standing::Observing,
+            _ => Standing::Running,
+        };
+        Self {
+            alias: get(r, "alias").into(),
+            standing,
+            waiting: (standing != Standing::NotSeen).then(|| int(r, "pending")),
+            next: Some(number(r, "next_check_at")).filter(|at| *at > 0.),
+            written: number(r, "written_at"),
+            other_clock: seen == "clock",
         }
-        rows.into_iter().map(|(_, row)| row).collect()
     }
+    fn wrote_at(&self) -> Option<f64> {
+        (self.written > 0. && !self.other_clock).then_some(self.written)
+    }
+}
+/// The PCs in the order asked for, or as the folder has them: by what a cell stands for, never by its words.
+fn sort<'a>(peers: &'a [Peer], locale: &str, order: Order) -> Vec<&'a Peer> {
+    let mut rows: Vec<_> = peers.iter().collect();
+    if let Some((column, down)) = order {
+        rows.sort_by(|a, b| match column {
+            0 => turned(compare(locale, &a.alias, &b.alias), down),
+            1 => turned(a.standing.cmp(&b.standing), down),
+            2 => known(a.waiting, b.waiting, down, Ord::cmp),
+            3 => known(a.next, b.next, down, f64::total_cmp),
+            _ => known(a.wrote_at(), b.wrote_at(), down, f64::total_cmp),
+        });
+    }
+    rows
 }
 #[derive(Default)]
 pub struct Table {
     pub order: Order,
+    peers: Vec<Peer>,
     /// The list was made anew, and has neither its place nor its headings' room yet.
-    pub fresh: bool,
+    fresh: bool,
     held: bool,
     /// The keyboard comes with the pointer, which needs no ring to be found.
     clicked: bool,
@@ -94,6 +121,14 @@ fn make_room(l: &mut List, m: car_ui::layout::Measuring<'_>, width: f32) {
     }
 }
 impl Table {
+    pub fn take(&mut self, peers: Vec<Peer>) {
+        self.peers = peers;
+        self.fresh = true;
+    }
+    pub fn rows(&self, c: &Catalog, w: &Words<'_>) -> Vec<Row> {
+        let peers = sort(&self.peers, w.locale, self.order);
+        peers.into_iter().map(|peer| c.peer(w, peer)).collect()
+    }
     pub fn update(&mut self, v: &mut View<'_>) {
         let Some(id) = v.nodes.id(LIST) else { return };
         let pos = at(v, id);
@@ -115,9 +150,7 @@ impl Table {
                 {
                     l.set_first_row(pos, i as i32);
                 }
-                let first = l.first_row();
-                let first = l.rows().get(first as usize).filter(|_| first > 0);
-                self.top = first.map(|r| r.key.clone());
+                self.top = crate::frame::order::top_key(l);
             }
             if (l.touch().press().focus() != Focus::Away) != focus {
                 let told = if focus {
@@ -139,13 +172,13 @@ impl Table {
             change
         });
     }
-    fn sort(&mut self, c: &Catalog, m: &Map, v: &mut View<'_>, i: usize) {
+    fn sort(&mut self, c: &Catalog, v: &mut View<'_>, i: usize) {
         self.order = press(self.order, i);
         let w = Words {
             locale: v.locale,
             data: v.data,
         };
-        let rows = c.peers(&w, m, self.order);
+        let rows = self.rows(c, &w);
         let id = v.nodes.id(LIST).unwrap();
         let pos = at(v, id);
         v.tree.change::<List>(id, |l| {
@@ -153,11 +186,11 @@ impl Table {
             Some(Change::Look)
         });
     }
-    pub fn access(&mut self, c: &Catalog, m: &Map, v: &mut View<'_>, act: Act, part: Option<Part>) {
+    pub fn access(&mut self, c: &Catalog, v: &mut View<'_>, act: Act, part: Option<Part>) {
         let Some(id) = v.nodes.id(LIST) else { return };
         let pos = at(v, id);
         match (&act, &part) {
-            (Act::Press, Some(Part::Heading(i))) => self.sort(c, m, v, *i),
+            (Act::Press, Some(Part::Heading(i))) => self.sort(c, v, *i),
             (Act::Focus, Some(Part::Heading(_))) | (Act::ScrollTo(_) | Act::ScrollBy(_), None) => {
                 v.tree.change::<List>(id, |l| {
                     l.perform(pos, part.as_ref(), act);
@@ -170,7 +203,6 @@ impl Table {
     pub fn input(
         &mut self,
         c: &Catalog,
-        m: &Map,
         v: &mut View<'_>,
         e: &Event,
         out: &mut Vec<Effect>,
@@ -236,7 +268,7 @@ impl Table {
             Some(Change::Look)
         });
         if let Some(Hit::Heading(i)) = hit {
-            self.sort(c, m, v, i);
+            self.sort(c, v, i);
         }
         used
     }

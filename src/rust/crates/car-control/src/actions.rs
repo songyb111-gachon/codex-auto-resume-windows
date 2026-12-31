@@ -458,16 +458,19 @@ impl Control {
         // Answered from the write itself: a read after it could fail, or tell of what another surface did since.
         let settled = self
             .open_current()?
-            .postpone_settled(&key, &thread, &when, now, actor)
+            .postpone(&key, &thread, &when, now, actor)
             .map_err(from_store)?;
         let (accepted, detail) = settled.answer;
+        let state = settled
+            .record
+            .map_or(Value::Null, |found| found.field("state").clone());
         if !accepted {
             return Err(Asked::Postpone.refused(Refused::read(&detail)));
         }
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", Value::from(thread.as_str())),
-            ("state", pyval::get(&settled.record, "state")?.clone()),
+            ("state", state),
             ("not_before", detail),
             (
                 "note",
@@ -482,18 +485,24 @@ impl Control {
         let thread = thread_id(thread)?;
         let settled = self
             .open_current()?
-            .unpostpone_settled(&key, &thread, self.host.now(), actor)
+            .unpostpone(&key, &thread, self.host.now(), actor)
             .map_err(from_store)?;
         let (accepted, detail) = settled.answer;
         if !accepted {
             return Err(Asked::Unpostpone.refused(Refused::read(&detail)));
         }
         let woke = self.wake();
-        let eligible = public::eligible_at(&settled.record)?;
+        let (state, eligible) = match &settled.record {
+            Some(found) => (
+                found.field("state").clone(),
+                public::eligible_at(found.as_value())?,
+            ),
+            None => (Value::Null, Value::Null),
+        };
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", Value::from(thread.as_str())),
-            ("state", pyval::get(&settled.record, "state")?.clone()),
+            ("state", state),
             ("not_before", detail),
             ("eligible_at", eligible),
             ("woke", Value::Bool(woke)),

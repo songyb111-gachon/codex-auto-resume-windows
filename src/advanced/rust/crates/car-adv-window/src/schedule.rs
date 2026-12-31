@@ -227,7 +227,7 @@ impl Bar {
                 ids.len(),
             )
             .replace("{recoveries}", &s.c.embed(n));
-        let generation = if crate::joined::numeric(&s.prompts, "generation") {
+        let generation = if car_window::display::numeric(&s.prompts, "generation") {
             int(&s.prompts, "generation").into()
         } else {
             s.c.generation()

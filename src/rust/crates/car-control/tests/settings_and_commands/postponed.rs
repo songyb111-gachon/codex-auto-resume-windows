@@ -27,14 +27,14 @@ fn a_postponement_is_told_as_it_was_written() {
             .unwrap();
         let until = Value::Float(NOW + 1800.0);
         let settled = if code == "postponed" {
-            store.postpone_settled(&key(1), &thread(1), &until, NOW, "gui")
+            store.postpone(&key(1), &thread(1), &until, NOW, "gui")
         } else {
-            store.unpostpone_settled(&key(1), &thread(1), NOW, "gui")
+            store.unpostpone(&key(1), &thread(1), NOW, "gui")
         }
         .unwrap();
         assert!(settled.answer.0, "{:?}", settled.answer.1);
         assert_eq!(cell(&made, 1, "state"), Cell::Text("superseded".into()));
-        let told = settled.record.into_object().unwrap();
+        let told = settled.record.unwrap().into_row();
         assert_eq!(word(&told, "state"), *waiting);
         assert_eq!(told.get("not_before"), Some(&settled.answer.1));
     }

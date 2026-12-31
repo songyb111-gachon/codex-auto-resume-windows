@@ -1,11 +1,4 @@
-use crate::{
-    frame::*,
-    joined::{active, numeric},
-    keep_on::button,
-    model::*,
-    options::named,
-    page::Features,
-};
+use crate::{frame::*, joined::active, keep_on::button, model::*, options::named, page::Features};
 use car_machine::json::Map;
 use car_ui::{
     edit::Kind,
@@ -14,7 +7,7 @@ use car_ui::{
     tree::NodeId,
 };
 use car_window::{
-    display::{Words, number, object, text, yes},
+    display::{Words, number, numeric, object, text, yes},
     page::{Effect, Key, Label, View},
 };
 fn capital(s: String) -> String {

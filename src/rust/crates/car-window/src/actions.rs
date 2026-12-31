@@ -2,12 +2,15 @@
 use crate::{
     bridge::{Answer, Call},
     data::Data,
-    display::{Words, conversation, items, number, object, text, yes},
+    display::{Words, conversation, items, number, numeric, object, text, yes},
     page::{Ask, Effect, Key, ResultOf, Work},
     prompts,
 };
 use car_machine::json::{Map, Value};
-use car_surface::wire::{Part, Reply};
+use car_surface::{
+    popup::once::OnceWords,
+    wire::{Part, Reply},
+};
 use car_ui::{
     controls::button::Weight,
     dialog::{self, Dialog, Outcome, Prompt},
@@ -81,12 +84,9 @@ pub(crate) fn retry(m: &Map, now: f64) -> bool {
             .any(|s| overlay(m, s))
         && number(m, "not_before") <= now
 }
-/// The row's words for this time cannot be read now, which is not to have none.
-pub(crate) fn unread_words(m: &Map) -> bool {
-    m.get("once_words") == Some(&Value::Null)
-}
-pub(crate) fn unread_said(w: &Words<'_>) -> String {
-    format!("{} · {}", w.s("once.title"), w.s("pending.unavailable"))
+/// The row's words for this time. A row that tells nothing of them has none.
+pub(crate) fn once_words(m: &Map) -> OnceWords {
+    m.get("once_words").map_or(OnceWords::None, OnceWords::read)
 }
 pub(crate) fn cancel_word(w: &Words<'_>) -> String {
     w.data
@@ -130,7 +130,7 @@ impl Action {
             Timeline => true,
             Thread | Switch | Message => thread,
             Postpone(_) => thread && waiting(r),
-            Once => thread && waiting(r) && !unread_words(r),
+            Once => thread && waiting(r) && once_words(r) != OnceWords::Unread,
             Unpostpone => thread && waiting(r) && number(r, "postponed_until") > now,
             Release => {
                 thread
@@ -139,7 +139,7 @@ impl Action {
                     && !yes(r, "cancel_requested")
             }
             Tier(_) | Project(_) => thread && !yes(r, "terminal"),
-            Remove => thread && yes(r, "once_words"),
+            Remove => thread && once_words(r) == OnceWords::There,
             Reset => {
                 text(r, "code") == Some("exhausted")
                     && !yes(r, "cancel_requested")

@@ -65,9 +65,7 @@ pub fn bounds(field: &Map) -> Bounds {
     }
 }
 pub fn limited(f: &Map) -> bool {
-    yes(f, "managed")
-        && text(f, "type") == Some("integer")
-        && matches!(f.get("ceiling"), Some(Value::Int(_) | Value::Float(_)))
+    yes(f, "managed") && text(f, "type") == Some("integer") && numeric(f, "ceiling")
 }
 pub fn held(f: &Map) -> bool {
     yes(f, "managed") && !limited(f)

@@ -4,6 +4,7 @@ use car_platform::ui::{
     Pixels, Point, Rect,
     window::{Pointer, Press},
 };
+use car_surface::popup::once::OnceWords;
 use car_ui::{
     controls::{Input, Where},
     menu::{self, Item, Menu, Metrics, Reply},
@@ -80,7 +81,7 @@ fn entries(w: &Words<'_>, r: &Map, commands: &mut Vec<Action>) -> Vec<Item> {
         entry.marked = text(r, "tier") == name;
         tiers.children.push(entry)
     }
-    let worded = yes(r, "once_words");
+    let words = actions::once_words(r);
     let mut result = vec![
         postpone,
         item(w.s("action.continue"), Action::Release),
@@ -90,18 +91,9 @@ fn entries(w: &Words<'_>, r: &Map, commands: &mut Vec<Action>) -> Vec<Item> {
         item(w.s("menu.project_never"), Action::Project(false)),
         Item::rule(),
         item(w.s("menu.conversation_message"), Action::Message),
-        item(
-            if actions::unread_words(r) {
-                actions::unread_said(w)
-            } else if worded {
-                w.s("menu.once_words_change")
-            } else {
-                w.s("menu.once_words_add")
-            },
-            Action::Once,
-        ),
+        item(words.entry(|key| w.s(key)), Action::Once),
     ];
-    if worded {
+    if words == OnceWords::There {
         result.push(item(w.s("menu.once_words_remove"), Action::Remove))
     }
     result

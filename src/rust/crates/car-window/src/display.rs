@@ -35,6 +35,9 @@ pub fn number(m: &Map, k: &str) -> f64 {
         _ => 0.,
     }
 }
+pub fn numeric(m: &Map, k: &str) -> bool {
+    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
+}
 pub fn yes(m: &Map, k: &str) -> bool {
     m.get(k) == Some(&Value::Bool(true))
 }
@@ -235,7 +238,7 @@ impl Words<'_> {
         parts.join(" · ")
     }
     pub fn rate(&self, m: &Map) -> String {
-        if matches!(m.get("success_rate"), Some(Value::Int(_) | Value::Float(_))) {
+        if numeric(m, "success_rate") {
             self.embed(format!(
                 "{}%",
                 (number(m, "success_rate") * 100.).round_ties_even() as i32

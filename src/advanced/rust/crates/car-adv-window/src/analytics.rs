@@ -1,9 +1,9 @@
 use crate::{figures::Numbers, frame::*, keep_on::button, model::*, page::Features};
-use car_machine::json::{Map, Value};
+use car_machine::json::Map;
 use car_platform::ui::desktop::{Native, Picked};
 use car_ui::{layout::Edges, theme::Token, tree::NodeId};
 use car_window::{
-    display::{Words, number, object, text, yes},
+    display::{Words, number, numeric, object, text, yes},
     page::{Ask, Effect, Key, ResultOf, View},
 };
 use std::collections::HashSet;
@@ -23,9 +23,6 @@ fn left(used: f64) -> f64 {
         ((100. - used.max(0.)) * 10.).round_ties_even().max(1.) / 10.
     }
 }
-fn counted(m: &Map, k: &str) -> bool {
-    matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))
-}
 impl Catalog {
     fn tokens(&self, numbers: &Numbers, name: &str, m: &Map) -> String {
         let count = |k| numbers.count(number(m, k).round_ties_even() as i64);
@@ -41,7 +38,7 @@ impl Catalog {
             s.push_str(" · ");
             s.push_str(&n);
         }
-        if counted(m, "lifetime") {
+        if numeric(m, "lifetime") {
             s.push_str(" · ");
             s.push_str(&self.fill("analytics.lifetime", "n", count("lifetime")))
         }
@@ -54,7 +51,7 @@ impl Catalog {
             data: v.data,
         };
         let mut seen = false;
-        for r in maps(m, "paces").filter(|m| counted(m, "used")) {
+        for r in maps(m, "paces").filter(|m| numeric(m, "used")) {
             seen = true;
             let percent = left(number(r, "used"));
             let mut s = self
@@ -64,7 +61,7 @@ impl Catalog {
                     w.window_name(number(r, "minutes")),
                 )
                 .replace("{percent}", &numbers.share(percent));
-            if counted(r, "change_hour") {
+            if numeric(r, "change_hour") {
                 s.push_str(" · ");
                 s.push_str(&self.fill(
                     "analytics.change",

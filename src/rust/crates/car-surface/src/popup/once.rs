@@ -1,93 +1,75 @@
-//! A row's words for this time in the popup: whether there are any, and what its menu offers.
-use super::model::{entry, tuple};
-use super::words::say;
-use car_machine::json::{Map, Value};
+//! A row's words for this time: whether there are any, which every surface reads and says in the same way.
+use car_machine::json::Value;
+use car_machine::lax::Decode;
 
-/// Whether there are any, or None where they cannot be read now, which is not to have none.
-pub(super) fn held(row: &Value) -> Option<bool> {
-    let Value::Object(row) = row else {
-        return Some(false);
-    };
-    match row.get("once_words") {
-        Some(Value::Null) => None,
-        found => Some(matches!(found, Some(Value::Bool(true)))),
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnceWords {
+    None,
+    There,
+    /// They cannot be read now, which is not to have none.
+    Unread,
 }
-
-/// Adding or changing them, and taking them off; neither while they cannot be read.
-pub(super) fn entries(
-    task: &Value,
-    strings: &Map,
-    key: &Value,
-    thread: &Value,
-    waiting: bool,
-) -> Vec<Value> {
-    let held = held(task);
-    let unread = held.is_none();
-    let worded = held == Some(true);
-    let label = if unread {
-        format!(
-            "{} · {}",
-            say(strings, "once.title", &[]),
-            say(strings, "pending.unavailable", &[])
-        )
-    } else if worded {
-        say(strings, "menu.once_words_change", &[])
-    } else {
-        say(strings, "menu.once_words_add", &[])
-    };
-    let write = ["dashboard_row", "once_words"].map(Value::from);
-    let write = write.into_iter().chain([key.clone(), thread.clone()]);
-    let mut found = vec![entry(
-        label,
-        tuple(write.collect()),
-        waiting && !unread,
-        false,
-        Value::Null,
-    )];
-    if worded {
-        found.push(entry(
-            say(strings, "menu.once_words_remove", &[]),
-            tuple(vec![Value::from("unsay"), key.clone(), thread.clone()]),
-            true,
-            false,
-            Value::Null,
-        ));
+impl OnceWords {
+    pub fn read(told: &Value) -> Self {
+        match bool::decode(told) {
+            Some(false) => Self::None,
+            Some(true) => Self::There,
+            None => Self::Unread,
+        }
     }
-    found
+    pub(super) fn told(self) -> Option<bool> {
+        (self != Self::Unread).then_some(self == Self::There)
+    }
+    /// What the menu's entry for them says, by the sentences `say` has.
+    pub fn entry(self, say: impl Fn(&str) -> String) -> String {
+        match self {
+            Self::None => say("menu.once_words_add"),
+            Self::There => say("menu.once_words_change"),
+            Self::Unread => Self::unread(say),
+        }
+    }
+    pub fn unread(say: impl Fn(&str) -> String) -> String {
+        format!("{} · {}", say("once.title"), say("pending.unavailable"))
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::model::row_menu;
     use super::*;
-    use car_machine::json::from_str;
+    use car_machine::json::{Map, from_str};
 
     #[test]
     fn words_that_cannot_be_read_are_neither_changed_nor_taken_off() {
-        let ids = Value::from("a");
         let menu = |held: &str| {
-            let row = from_str(&format!("{{{held}}}")).unwrap();
-            entries(&row, &Map::new(), &ids, &ids, true)
-                .iter()
-                .map(|item| {
-                    let Value::Object(item) = item else { panic!() };
-                    (item["text"].clone(), item["enabled"].clone())
+            let row = from_str(&format!(
+                r#"{{"interruption_id":"a","thread_id":"a","waiting":true,"postponed":false,"held":false,"tier":null,"once_words":{held}}}"#
+            ))
+            .unwrap();
+            let menu = row_menu(&row, &Map::new(), &Value::Null).unwrap();
+            let Value::Array(menu) = &menu else { panic!() };
+            menu.iter()
+                .filter_map(|item| {
+                    let Value::Object(item) = item else {
+                        return None;
+                    };
+                    let text = car_machine::pyval::text(&item["text"])?.to_owned();
+                    let on = item["enabled"] == Value::Bool(true);
+                    text.contains("ords for this time").then_some((text, on))
                 })
                 .collect::<Vec<_>>()
         };
-        let said = |text: &str, on: bool| (Value::from(text), Value::Bool(on));
-        let add = said("Add words for this time...", true);
-        assert_eq!(menu(""), std::slice::from_ref(&add));
-        assert_eq!(menu(r#""once_words":false"#), [add]);
+        let said = |text: &str, on| (text.to_owned(), on);
+        assert_eq!(menu("false"), [said("Add words for this time...", true)]);
         assert_eq!(
-            menu(r#""once_words":true"#),
+            menu("true"),
             [
                 said("Change words for this time...", true),
                 said("Remove words for this time", true)
             ]
         );
         assert_eq!(
-            menu(r#""once_words":null"#),
+            menu("null"),
             [said(
                 "Words for this time · This cannot be read right now",
                 false
