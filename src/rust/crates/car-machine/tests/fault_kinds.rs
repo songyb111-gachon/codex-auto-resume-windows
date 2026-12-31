@@ -1,4 +1,4 @@
-use car_machine::caught::{self, Raised};
+use car_machine::caught;
 use car_machine::json::{self, Int, Options, Str, Value};
 use car_machine::lax::{Fault, FaultContext, FaultKind, Lax};
 
@@ -39,11 +39,6 @@ fn the_complete_diagnostic_keeps_empty_and_unusual_text() {
                 format!("{fault:?}"),
                 format!("Fault {{ class: {class:?}, message: {message:?} }}")
             );
-            let payload = Raised {
-                class,
-                message: message.into(),
-            };
-            assert_eq!(caught::class_of(&payload), class);
         }
     }
 }
@@ -169,38 +164,24 @@ fn external_text_can_be_borrowed_or_moved_without_normalization() {
 }
 
 #[test]
-fn panic_prefixes_only_classify_text_and_never_consume_it() {
-    for (text, class) in [
-        ("StoreError: later", "StoreError"),
-        ("IO2Error:detail:more", "IO2Error"),
-        ("OtherException:", "OtherException"),
-        ("StateFromNewerVersion: x", "Exception"),
-        ("a_bError: x", "Exception"),
-        ("éError: x", "Exception"),
-        ("Error", "Exception"),
-        ("", "Exception"),
+fn a_panics_text_is_kept_whole_and_never_makes_a_kind() {
+    for text in [
+        "StoreError: later",
+        "IO2Error:detail:more",
+        "StateFromNewerVersion: x",
+        "éError: x",
+        "Error",
+        "",
     ] {
         let owned = text.to_owned();
         for payload in [&owned as &(dyn std::any::Any + Send), &text] {
             let view = caught::fault_of(payload);
-            assert_eq!((view.class(), view.message()), (class, text));
-            assert_eq!(caught::class_of(payload), class);
-            assert_eq!(view.kind(), Fault::from_class(class).kind());
+            assert_eq!(view, FaultContext::new(FaultKind::UnexpectedPanic, text));
+            assert_eq!(caught::kind_of(payload), FaultKind::UnexpectedPanic);
+            assert_eq!(caught::words(payload), Some(text));
         }
         assert_eq!(caught::fault_of(&owned).message().as_ptr(), owned.as_ptr());
     }
-    let explicit = Raised {
-        class: "a_bError",
-        message: "ValueError: bad".into(),
-    };
-    assert_eq!(
-        caught::fault_of(&explicit),
-        FaultContext::from_external("a_bError", "ValueError: bad")
-    );
-    assert_eq!(
-        caught::fault_of(&explicit).message().as_ptr(),
-        explicit.message.as_ptr()
-    );
     assert_eq!(
         caught::fault_of(&5_u8),
         Fault::new(FaultKind::UnexpectedPanic, "").context()
@@ -229,26 +210,13 @@ fn ordered_messages_survive_the_fault_and_the_catcher_byte_for_byte() {
         let bytes = json::to_string(&value, &Options::new()).unwrap();
         for class in ["ValueError", "外部:1"] {
             let expected = answer(class, &bytes, &format!("{class}: {bytes}"));
-            let old = Raised {
-                class,
-                message: bytes.clone(),
-            };
-            let view = caught::fault_of(&old);
-            let typed = Fault::of(old.class, old.message.as_str());
-            assert_eq!(view, typed.context());
+            let typed = Fault::of(class, bytes.as_str());
+            let view = typed.context();
             assert_eq!(
                 answer(view.class(), view.message(), &view.to_string()),
                 expected
             );
-            let back = Raised {
-                class: typed.class(),
-                message: view.message().into(),
-            };
-            assert_eq!(
-                answer(back.class, &back.message, &typed.to_string()),
-                expected
-            );
-            assert_eq!(back, old);
+            assert_eq!(caught::fault_of(&bytes).message(), bytes);
         }
     }
 }

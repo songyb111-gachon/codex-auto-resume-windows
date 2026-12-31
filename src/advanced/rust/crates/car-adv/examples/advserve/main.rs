@@ -276,22 +276,14 @@ pub fn handle(line: &Value) -> Value {
             ("message", text(&fault.message)),
             ("word", fault.word.as_deref().map_or(Value::Null, text)),
         ]),
-        Err(payload) => {
-            let message = payload
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| {
-                    payload
-                        .downcast_ref::<&str>()
-                        .map(|each| (*each).to_owned())
-                })
-                .unwrap_or_default();
-            object([
-                ("raised", text("RustPanic")),
-                ("message", text(&message)),
-                ("word", Value::Null),
-            ])
-        }
+        Err(payload) => object([
+            ("raised", text("RustPanic")),
+            (
+                "message",
+                text(car_machine::caught::words(&*payload).unwrap_or_default()),
+            ),
+            ("word", Value::Null),
+        ]),
     };
     wire::serve_workers();
     object([

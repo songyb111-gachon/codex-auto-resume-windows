@@ -171,12 +171,7 @@ fn append(home: &Path, text: &str) {
 }
 
 fn described(info: &PanicHookInfo<'_>) -> String {
-    let said = info
-        .payload()
-        .downcast_ref::<&str>()
-        .copied()
-        .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
-        .unwrap_or("a panic without words");
+    let said = caught::words(info.payload()).unwrap_or("a panic without words");
     let at = info.location().map_or_else(String::new, |at| {
         format!("\n   at {}:{}", source(at.file()), at.line())
     });

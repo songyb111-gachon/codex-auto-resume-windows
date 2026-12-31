@@ -266,14 +266,14 @@ mod tests {
         events.attach_cards();
         let settings = std::sync::Mutex::new(Map::new());
         let lines = std::sync::Mutex::new(Vec::new());
-        let probe = || -> Result<Value, Fault> { panic!("KeyError: 'notification_state'") };
+        let probe = || -> Result<Value, Fault> { panic!("no notification state") };
         demo_worker(
             &events,
             &settings,
             &|line| lines.lock().unwrap().push(line.to_owned()),
             &probe,
         );
-        assert_eq!(*lines.lock().unwrap(), ["demo card not shown (KeyError)"]);
+        assert_eq!(*lines.lock().unwrap(), ["demo card not shown (Exception)"]);
         demo_worker(&events, &settings, &|_| panic!("OSError: the log"), &probe);
         assert!(events.next(Duration::ZERO).is_none());
     }

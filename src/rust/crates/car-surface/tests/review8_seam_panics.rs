@@ -4,7 +4,7 @@
 //! `ui/popup/model.perform` wraps every control call in `except Exception` ("a front end reports; it never raises into
 //! the loop") and answers `("failed", type(exc).__name__)`; `notifier.activate` answers "failed" with one log line
 //! (`notification card: the cancel failed (<class>)`). The port's convention for an exception a seam's `Result` cannot
-//! carry is a panic (another port's `Raised`), and the runtime catches panics only at thread and DLL
+//! carry is a panic, and the runtime catches panics only at thread and DLL
 //! boundaries: `perform` and `activate` here let the panic leave, so the popup's worker loses its outcome (its busy key
 //! is never discarded by `apply_outcome`) and the card's press leaves no log line, where the reference reports and
 //! goes on.
@@ -19,11 +19,11 @@ use car_surface::popup::model::perform;
 use car_surface::seam::{CardControl, PopupControl, Raised};
 use car_surface::speech::Speech;
 
-/// A control layer whose reads break the way a ported seam carries a TypeError: by panicking.
+/// A control layer whose reads break by panicking.
 struct Breaking;
 
 fn broken() -> Result<Value, Raised> {
-    std::panic::panic_any("TypeError: a value of the wrong type crossed the seam")
+    std::panic::panic_any("a value of the wrong type crossed the seam")
 }
 
 impl PopupControl for Breaking {
@@ -100,9 +100,9 @@ fn seams_that_break_are_reported() {
             Value::from("0a1b2c3d-3d4e-7f80-9a0b-1c2d3e4f5a6b"),
         ],
     ] {
-        // The reference: ("failed", "TypeError") - an answer, never an exception into the popup's worker.
+        // ("failed", "Exception") - an answer, never an exception into the popup's worker.
         match quietly(|| perform(&action, &Breaking, None, None)) {
-            Ok((verdict, _)) if verdict == "failed" => {}
+            Ok((verdict, note)) if verdict == "failed" && note == "Exception" => {}
             Ok(other) => wrong.push(format!("perform({action:?}) answered {other:?}")),
             Err(()) => wrong.push(format!(
                 "perform({action:?}) let the seam's panic leave; the reference answers (\"failed\", <class>)"

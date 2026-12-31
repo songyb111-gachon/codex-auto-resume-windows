@@ -394,7 +394,7 @@ mod tests {
             vec!["first", "second", "third"],
             |notice| {
                 if *notice == "first" {
-                    panic!("KeyError: 'id'");
+                    panic!("the notice has no id");
                 }
                 completed.lock().unwrap().push(notice);
                 true
@@ -404,7 +404,7 @@ mod tests {
         assert_eq!(*completed.lock().unwrap(), ["second", "third"]);
         assert_eq!(
             *lines.lock().unwrap(),
-            ["notification card callback failed (KeyError)"]
+            ["notification card callback failed (Exception)"]
         );
     }
     use std::sync::atomic::{AtomicI64, Ordering};
@@ -532,10 +532,10 @@ mod tests {
             match caught {
                 Ok(()) => false,
                 Err(payload) => {
-                    let found = car_machine::caught::raised(&*payload).expect("a Raised");
+                    assert!(payload.is::<car_machine::caught::NoHome>());
                     assert_eq!(
-                        (found.class, found.message.as_str()),
-                        ("RuntimeError", "Could not determine home directory.")
+                        car_machine::caught::fault_of(&*payload).to_string(),
+                        "RuntimeError: Could not determine home directory."
                     );
                     true
                 }

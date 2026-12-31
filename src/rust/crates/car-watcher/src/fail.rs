@@ -1,7 +1,7 @@
 //! The watcher logs the fault class and keeps the message for callers.
 
 use car_control::error::{ControlError, Failure};
-use car_machine::caught::{Payload, catch, class_of, raised};
+use car_machine::caught::{Payload, catch, fault_of, kind_of};
 use car_machine::lax::FaultKind;
 use car_store::errors::Kind;
 use car_surface::seam::FailureClass;
@@ -121,20 +121,12 @@ impl Fault {
         matches!(self, Self::Store { .. })
     }
 
+    /// A panic that reached a boundary of the watcher's: its kind and its words. No kind the loop decides by comes this
+    /// way; those are answers.
     pub fn of_panic(payload: &Payload) -> Self {
-        let message = raised(&**payload)
-            .map(|found| found.message.clone())
-            .or_else(|| {
-                payload
-                    .downcast_ref::<&str>()
-                    .map(|text| (*text).to_owned())
-            })
-            .or_else(|| payload.downcast_ref::<String>().cloned())
-            .unwrap_or_default();
-        // A panic carrying a known class must still reach that class's loop branch.
-        match Self::named(&class_of(&**payload), message) {
-            Self::Named { class, message } => Self::Panic { class, message },
-            classified => classified,
+        Self::Panic {
+            class: FailureClass::Known(kind_of(&**payload)),
+            message: fault_of(&**payload).message().to_owned(),
         }
     }
 }

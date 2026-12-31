@@ -321,17 +321,13 @@ pub fn home_text() -> Option<String> {
     car_machine::winpath::expanduser("~", &env).ok()
 }
 
-/// The text of the RuntimeError `Path.home()` raises.
-pub const NO_HOME_TEXT: &str = "Could not determine home directory.";
-
-/// The exception `Path.home()` raises where no home can be told, raised as the port raises an exception where a result
-/// cannot carry it (a panic carrying [`car_machine::caught::Raised`], read at each boundary as the class). No
-/// panic location: `resume_unwind` calls no hook and names no source file in the binary.
+/// Leaves everything up to the edge of the process, where no home can be told ([`car_machine::caught::NoHome`]). No panic
+/// location: `resume_unwind` calls no hook and names no source file in the binary.
+///
+/// Not an answer, on purpose: an answer would be taken by the first caller that has one for a mutex, a signal or a
+/// shortcut it could not make, and the person would read about that instead of the home that is missing.
 pub fn raise_no_home() -> ! {
-    std::panic::resume_unwind(Box::new(car_machine::caught::Raised {
-        class: "RuntimeError",
-        message: NO_HOME_TEXT.to_owned(),
-    }))
+    std::panic::resume_unwind(Box::new(car_machine::caught::NoHome))
 }
 
 /// `str(Path.home())`, raising where Python does ([`raise_no_home`]).
