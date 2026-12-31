@@ -72,6 +72,7 @@ impl Homes {
                 }
             }
             let old = self.failed.get(&run.key);
+            let previous_wait = old.map(|retry| retry.wait);
             let common = changed || old.is_some_and(|r| r.common);
             // Once a local retry is due, let the existing pair observe and
             // refund. HomeRun::refresh skips local rebuilds during retirement.
@@ -86,7 +87,6 @@ impl Homes {
                 self.runs[index].refresh(app, store, exe, now, common && !lost)
             });
             let run = &mut self.runs[index];
-            let old = self.failed.get(&run.key);
             match result {
                 Ok(()) => {
                     self.failed.remove(&run.key);
@@ -96,8 +96,8 @@ impl Homes {
                 Err(error) if error.is_newer() => return Err(error),
                 Err(error) => {
                     app.record_failure("other Codex homes", &error);
-                    let wait = old.map_or(ELSEWHERE_FIRST_WAIT, |r| {
-                        (2. * r.wait).min(ELSEWHERE_LONGEST_WAIT)
+                    let wait = previous_wait.map_or(ELSEWHERE_FIRST_WAIT, |wait| {
+                        (2. * wait).min(ELSEWHERE_LONGEST_WAIT)
                     });
                     self.failed.insert(
                         run.key.clone(),

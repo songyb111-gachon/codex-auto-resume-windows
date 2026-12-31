@@ -375,8 +375,8 @@ fn compare_lag(reader: Reader, id: &str, after: &After, marker: &str, lag_ms: u6
 
 /// The same rows in the same order. `ordinal` is left out: in the file it is a turn's place among all that was written, with
 /// gaps, in Codex's answer only which turn came first, and the order of the rows says that.
-fn alike(got: &[Map], want: &[Map]) -> bool {
-    let rest = |rows: &[Map]| -> Vec<Value> {
+fn alike(got: &TurnRows, want: &TurnRows) -> bool {
+    let rest = |rows: &TurnRows| -> Vec<Value> {
         rows.iter()
             .map(|row| {
                 let mut row = row.clone();
@@ -396,11 +396,17 @@ fn alike(got: &[Map], want: &[Map]) -> bool {
 #[path = "measurement_tests.rs"]
 mod measurement_tests;
 
-fn marker_comparison(got: &[Map], want: &[Map], turns: Option<&(Vec<Map>, Vec<Map>)>) -> bool {
+type TurnRows = [Map];
+
+fn marker_comparison(
+    got: &TurnRows,
+    want: &TurnRows,
+    turns: Option<&(Vec<Map>, Vec<Map>)>,
+) -> bool {
     use car_machine::domain::record::ColumnsRef;
     // Match the watcher's correlation rule within each snapshot. The two
     // sources need not use the same numbering scheme.
-    let linked = |rows: &[Map], later: &[Map]| {
+    let linked = |rows: &TurnRows, later: &TurnRows| {
         rows.iter().map(ColumnsRef::of).all(|found| {
             let Some(id) = found.turn_id().as_str() else {
                 return false;

@@ -4,9 +4,10 @@ CODEX_AR_CORE=rust so the runtime, its state and every surface are car-adv's (ad
 
 two tended capabilities standing off, the first one's `make` raising: the tag lets it out of the whole tick (and
 the other is never tended); car-adv fails that capability's tend alone and tends the other, every tick.
-the four surfaces the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
+the calls the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
 advanced-chat-read / advanced-conversations / advanced-steer / advanced-prompt-follow with a Codex home that cannot be
 named, advanced-prompt-add naming a kept picture by a list - each refused by car-adv with its closed code.
+Status and tray show a valid reading and omit a damaged one.
 
 The script is advsurface.SCRIPT's own head (its helpers, `make`, `arm`, `bridge`) and the scenarios below; every home is
 the run's scratch profile (CODEX_HOME), so no Codex of this PC is read.

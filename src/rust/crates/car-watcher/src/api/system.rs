@@ -117,7 +117,7 @@ impl LauncherWorld for SystemLauncher {
         let mut store = car_store::Store::open_with(state, options).ok()?;
         let status = store.watcher_status().ok().flatten();
         store.close();
-        end_mark(status.as_ref(), self.child.take())
+        end_mark(status, self.child.take())
     }
     fn probe_available(&mut self, home: &Path) -> bool {
         home_paths(home, &self.project_root).is_some()
@@ -243,20 +243,18 @@ pub(super) fn complete_untaken<T>(
     }
 }
 
-fn end_mark(status: Option<&car_machine::json::Map>, child: Option<(u32, f64)>) -> Option<bool> {
+fn end_mark(status: Option<car_store::Row>, child: Option<(u32, f64)>) -> Option<bool> {
+    let row = car_machine::domain::record::Record::from_row(status?);
     if let Some((pid, before)) = child {
-        let row = status?;
-        if row.get("pid") != Some(&Value::from(i64::from(pid)))
-            || !matches!(row.get("started_at"), Some(Value::Float(at)) if at.is_finite() && *at >= before && *at <= crate::clock::wall())
+        if crate::join::int(row.field("pid")) != Some(i64::from(pid))
+            || !matches!(row.field("started_at"), Value::Float(at) if at.is_finite() && *at >= before && *at <= crate::clock::wall())
         {
             return None;
         }
     }
-    match status.and_then(|row| row.get("end_mark")) {
-        Some(Value::Str(mark)) if matches!(mark.as_str(), Some("clean" | "memory_guard")) => {
-            Some(true)
-        }
-        Some(Value::Str(mark)) if mark.as_str() == Some("running") => Some(false),
+    match crate::join::text(row.field("end_mark")) {
+        Some("clean" | "memory_guard") => Some(true),
+        Some("running") => Some(false),
         _ => None,
     }
 }
@@ -268,7 +266,7 @@ fn end_marks_belong_to_one_start() {
         row.insert("pid".into(), 42.into());
         row.insert("started_at".into(), Value::Float(100.));
         row.insert("end_mark".into(), mark.into());
-        let judge = |pid, at| end_mark(Some(&row), Some((pid, at)));
+        let judge = |pid, at| end_mark(Some(row.clone()), Some((pid, at)));
         assert_eq!(judge(42, 99.), Some(mark != "running"));
         assert_eq!(judge(43, 99.), None);
         assert_eq!(judge(42, 101.), None);

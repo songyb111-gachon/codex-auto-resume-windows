@@ -20,7 +20,7 @@ pub const SURFACE_WAIT_SECONDS: f64 = 5.0;
 #[derive(Default)]
 struct Queue {
     hidden: bool,
-    events: VecDeque<Value>,
+    events: VecDeque<Queued>,
     /// The host said the icon came up (`tray_started`) or went (`closed`).
     started: Option<bool>,
     attempts: u8,
@@ -32,17 +32,17 @@ struct Queue {
     stop_asked: bool,
 }
 
+struct Queued {
+    kind: &'static str,
+    payload: Value,
+}
+
 impl Queue {
     // Leave room for the three startup attempts, closing and the final event.
     // Once a host falls behind, only its newest view of each kind matters.
-    fn push_view(&mut self, value: Value) {
+    fn push_view(&mut self, value: Queued) {
         if self.events.len() >= 48 {
-            let kind = |v: &Value| match v {
-                Value::Object(m) => m.get("kind").cloned(),
-                _ => None,
-            };
-            let incoming = kind(&value);
-            self.events.retain(|prior| kind(prior) != incoming);
+            self.events.retain(|prior| prior.kind != value.kind);
         }
         self.events.push_back(value);
     }
@@ -67,14 +67,17 @@ pub struct Events {
     clicks: Arc<crate::plugnotices::Clicks>,
 }
 
-fn event<const N: usize>(kind: &str, fields: [(&str, Value); N]) -> Value {
+fn event<const N: usize>(kind: &'static str, fields: [(&str, Value); N]) -> Queued {
     crate::numbers::COUNTS.event(kind);
     let mut map = Map::new();
     map.insert("kind".into(), Value::from(kind));
     for (name, value) in fields {
         map.insert(name.into(), value);
     }
-    Value::Object(map)
+    Queued {
+        kind,
+        payload: Value::Object(map),
+    }
 }
 
 pub(crate) struct Stops {
@@ -141,12 +144,12 @@ impl Events {
         self.queue.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn push(&self, value: Value) {
+    fn push(&self, value: Queued) {
         let mut queue = self.lock();
         if queue.ended {
             return;
         }
-        if matches!(&value, Value::Object(m) if m.get("kind") == Some(&"surfaces".into())) {
+        if value.kind == "surfaces" {
             queue.events.push_back(value);
         } else {
             queue.push_view(value);
@@ -160,7 +163,7 @@ impl Events {
         let mut queue = self.lock();
         loop {
             if let Some(found) = queue.events.pop_front() {
-                return Some(found);
+                return Some(found.payload);
             }
             let now = Instant::now();
             if now >= until {
@@ -524,7 +527,7 @@ mod tests {
         let queue = events.lock();
         assert!(queue.events.len() <= 65);
         let last = |key: &str| {
-            queue.events.iter().rev().find_map(|v| match v {
+            queue.events.iter().rev().find_map(|v| match &v.payload {
                 Value::Object(m) => m.get(key),
                 _ => None,
             })
