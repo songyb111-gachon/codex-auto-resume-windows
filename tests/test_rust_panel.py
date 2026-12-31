@@ -374,8 +374,8 @@ class NumberShownTests(unittest.TestCase):
         data = snapshot(max_recovery_attempts=2)
         data["schema"] = ceiling.managed_schema(max_recovery_attempts=4)
         seen = run_page(ELSEWHERE + """choose('car-max_recovery_attempts', '9'); byId('car-max_recovery_attempts').fire('change');
-            saveButton().onclick(); await settle();"""
-                        + say("{shows: Number(byId('car-max_recovery_attempts').value), sent: calls('update_settings')}"), data=data)
+            var shows = Number(byId('car-max_recovery_attempts').value); saveButton().onclick(); await settle();"""
+                        + say("{shows: shows, sent: calls('update_settings')}"), data=data)
         self.assertEqual(seen, {"shows": 4, "sent": [{"max_recovery_attempts": 4}]})
 
     def test_a_wait_over_an_hour_is_said_to_the_second(self):
