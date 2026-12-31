@@ -71,6 +71,9 @@ pub(super) fn check_request(
         }
         return Ok((Some(saved), true));
     }
+    if moved::superseded(home, &saved)? {
+        return Ok((None, false));
+    }
     if version(archive).as_ref() != Some(&target.version)
         || edition(archive).ok() != Some(target.edition)
         || !flags.compatible(origin, intent, answered)
@@ -210,7 +213,14 @@ impl Locked<'_> {
             clock: io.environment,
         };
         let store = Store::inspect_only(&proof, home)?;
-        let Some(record) = store.coordinator()? else {
+        let mut record = store.coordinator()?;
+        if let Some(over) = record.take_if(|_| checked.is_none()) {
+            moved::let_go(home, &over, io.out)?;
+            if store.pick()?.is_none() {
+                return Ok(None);
+            }
+        }
+        let Some(record) = record else {
             // It names only the two trees and one stamp, whatever folder they were in.
             if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)?
                 && let Some(ours) =
@@ -279,7 +289,7 @@ impl Locked<'_> {
     }
 }
 fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Result<()> {
-    let scan = site.scan()?;
+    let scan = site.settled()?;
     if let Some(who) = child {
         require(!scan.still_running(who)?)?;
     }
@@ -306,7 +316,7 @@ fn ended(site: &Installation<'_>, worker: &mut dyn Worker) -> Result<bool> {
 }
 /// A watcher that is still there may never have been asked: the cut can lie before the request it follows.
 fn stopped(site: &Installation<'_>, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
-    let scan = site.scan()?;
+    let scan = site.settled()?;
     if !scan.occupants(crate::event::Role::Watcher)?.is_empty()
         || !scan.runtime_candidates()?.is_empty()
     {
