@@ -71,8 +71,8 @@ pub fn ask_schema(backend: &Backend) -> Asked {
 }
 
 /// [`ask_schema`], and what `read` makes of the document where one was read before the scratch folder is removed (the
-/// MQR probe's finer look at the same document: which of the add's names are listed). `read` sees the document and
-/// nothing else; the verdict is the same one `ask_schema` gives.
+/// measuring probe's finer look at the same document: which of the add's names are listed). `read` sees the document
+/// and nothing else; the verdict is the same one `ask_schema` gives.
 pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> (Asked, Option<T>) {
     let mut asked = Asked {
         verdict: UNAVAILABLE,
@@ -85,7 +85,7 @@ pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> 
         return (asked, None);
     };
     let home = scratch.join("codex-home");
-    // Seat nufix2 (REVIEW-nu11 NU11R-3): one CHILD_SECONDS for the whole request (design 1.2, 1.11), both forms within
+    // One CHILD_SECONDS for the whole request, both forms within
     // it; the plain form is asked only where the first ENDED refusing - one killed at the cap is UNAVAILABLE.
     let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
     if std::fs::create_dir(&home).is_ok() {

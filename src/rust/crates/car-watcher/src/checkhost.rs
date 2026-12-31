@@ -1,4 +1,4 @@
-//! The host the bridge runs on in the product (S6.2b4): car-control's [`Host`] as another host answers it, with the
+//! The host the bridge runs on in the product: car-control's [`Host`] as another host answers it, with the
 //! three calls the control layer leaves to the watcher answered by the watcher's own rules -
 //!
 //! * `checkup(home)` - `checkup.run(control)`, Diagnostics' check, in the Interface language;

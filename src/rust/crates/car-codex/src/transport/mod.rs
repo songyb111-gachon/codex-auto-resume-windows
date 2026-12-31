@@ -139,7 +139,7 @@ pub struct Backend {
     pub layout: Option<Arc<layout::Snapshot>>,
     /// What the helper last met on this backend (`protocol_results`).
     pub protocol_results: Results,
-    /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
+    /// Whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
     pub second_route: bool,
     /// Measurement only, off by default. Require the schema route even when CLI flags pass.
     pub force_app_server: bool,
@@ -286,13 +286,13 @@ impl Backend {
         let Ok(flags) = self.queue_interface_ok() else {
             return self.keep(checks);
         };
-        // The MQR probe's forced route (`force_app_server`, second route on): the flags are not looked at - the schema
-        // decides, and `queue_flags` reads FAIL as it does on the route.
+        // The measuring probe's forced route (`force_app_server`, second route on): the flags are not looked at - the
+        // schema decides, and `queue_flags` reads FAIL as it does on the route.
         let forced = self.second_route && self.force_app_server;
         if !flags || forced {
             checks.queue_flags = FAIL;
             if self.second_route {
-                // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
+                // The help ran and no longer offers the flags - the engine's own schema decides.
                 let verdict = self.schema_verdict(signature);
                 self.queue_add_check = Some(verdict);
                 if verdict == PASS {
@@ -439,7 +439,7 @@ impl Backend {
     }
 
     /// `send(thread_id, prompt, launch_guard=)`: only a spawn failure permits a retry; every uncertainty after it is
-    /// terminal. On the second route (NU11) the "spawn" is the add's one write to the helper opened before the guard.
+    /// terminal. On the second route the "spawn" is the add's one write to the helper opened before the guard.
     pub fn send(
         &mut self,
         thread_id: &str,
@@ -472,7 +472,7 @@ impl Backend {
         sent(thread_id, Ok(()), Some(started)).to_map()
     }
 
-    /// `send(...)` with a launch guard of the other shape (Integration 6, for car-engine's `store.submission_guard`):
+    /// `send(...)` with a launch guard of the other shape (for car-engine's `store.submission_guard`):
     /// `scope(body)` enters the guard, runs `body(permitted)` inside it and leaves it - an `Err` is an exception the
     /// guard raised entering or leaving. The process is started inside `body`, where `with launch_guard as permitted:`
     /// starts it; every answer is `send`'s: refused before the guard is asked, `queue_consent_refused` where it did not
@@ -503,7 +503,7 @@ impl Backend {
     /// while the start is made ready (on the second route: the helper's opening), both before the guard, and never
     /// inside the guard or while the receipt is waited for. The guard is the state database's write lock and the tick
     /// holds the backend across a whole App Server call (up to 25 s): a send that took the backend inside it held every
-    /// other writer - a Pause, a Cancel - past SQLite's busy time (REVRACE F2). Inside the guard only the ready start
+    /// other writer - a Pause, a Cancel - past SQLite's busy time. Inside the guard only the ready start
     /// runs (`codex queue`'s process, or the add's one write), so sends wait for their receipts beside each other and
     /// the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
     pub fn send_shared(
@@ -535,7 +535,7 @@ impl Backend {
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line
     /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses. On the
-    /// second route (NU11) the helper is opened here, before the guard: a helper that cannot be opened is
+    /// second route the helper is opened here, before the guard: a helper that cannot be opened is
     /// `queue_spawn_failed` with nothing written, as a `codex queue` that never started.
     fn send_preflight(
         &mut self,
@@ -578,7 +578,7 @@ impl Backend {
 
     /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
     /// managed daemon), console-less, its output piped. All but the start is made ready here, the engine read and held: that
-    /// is never done inside the guard, and calling the answer needs no backend (REVRACE F2).
+    /// is never done inside the guard, and calling the answer needs no backend.
     fn send_start(&self, thread_id: &str, text: &str, remote: bool) -> SendStart {
         let spawn = Spawn::new(self.send_argv(thread_id, text, remote))
             .with_env(self.environment())
@@ -726,7 +726,7 @@ mod tests {
         )
     }
 
-    /// D15: an output whose read panics is read as empty, and its reader thread ends clean.
+    /// An output whose read panics is read as empty, and its reader thread ends clean.
     #[test]
     fn an_output_whose_read_panics_is_empty_and_its_reader_ends_clean() {
         struct Panicking;

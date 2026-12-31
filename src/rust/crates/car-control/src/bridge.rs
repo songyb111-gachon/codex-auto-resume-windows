@@ -12,7 +12,7 @@
 //! the stable code, and nothing else - no traceback, no path, no identifier.
 //!
 //! The wire is UTF-8 and one line per message, written by car-machine's writer exactly as
-//! `json.dumps(..., ensure_ascii=False, allow_nan=False)` writes it (D5, D12).
+//! `json.dumps(..., ensure_ascii=False, allow_nan=False)` writes it.
 
 use std::io::{Read, Write};
 
@@ -300,7 +300,7 @@ fn answer(control: &Control, line: &str) -> (Value, Value) {
     (id, reply)
 }
 
-/// D15's boundary for the bridge: Python's `except Exception` around a command (`dispatch`, :550-553, and `serve`,
+/// The bridge's boundary for a panic: Python's `except Exception` around a command (`dispatch`, :550-553, and `serve`,
 /// :607-611) is, for a panic, an unwind caught here. A panic is the generic refusal, as any exception the reference
 /// does not name is, and the caller goes on to read the next line (or to exit as the refusal does).
 fn unwound(work: impl FnOnce() -> Reply) -> Value {

@@ -19,7 +19,7 @@ use indexmap::Equivalent;
 ///
 /// A text of [`SHORT`] bytes or fewer is held in the `Str` itself, no larger for it: nearly every key and word of an
 /// answer. A map the watcher keeps from one tick to the next had a block for each of its keys, made wherever the tick
-/// had left room, and each could hold back a whole page of the heap (seat memclimb, 2026-12-24).
+/// had left room, and each could hold back a whole page of the heap (2026-12-24).
 #[derive(Clone)]
 pub struct Str(Held);
 

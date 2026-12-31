@@ -1,4 +1,4 @@
-//! v0.6.27 beta.2 (NO-UPKEEP-PLAN NU5): the labels of Codex's that this version does not know, counted.
+//! v0.6.27 beta.2: the labels of Codex's that this version does not know, counted.
 //!
 //! A conversation Codex marks in a way no list here names is passed over (`source.rs` `passed_over`: reason `other_kind`,
 //! kind `thread_source <word>` or `originator <word>`), and that is all anyone sees of it - a skip word in a log. This

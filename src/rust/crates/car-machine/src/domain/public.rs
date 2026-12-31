@@ -2,7 +2,7 @@
 //!
 //! A closed vocabulary throughout. A surface never reads a stored state, a category or a gate vector directly - it
 //! reads `describe`. Nothing here reads settings or the clock. The word lists are generated into
-//! [`crate::vocab_gen::domain_public`]; `self_check` (which reads `failures.TAG_SHAPE`) is car-policy's (cut C1).
+//! [`crate::vocab_gen::domain_public`]; `self_check` (which reads `failures.TAG_SHAPE`) is car-policy's.
 
 use super::record::{Field, PendingRef};
 use super::states::RecordState;

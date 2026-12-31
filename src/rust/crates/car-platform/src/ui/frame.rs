@@ -1,6 +1,6 @@
 //! What a window with its own caption is, worked out with no window: what the pointer is over, where its client area
 //! lies, which outer corner it has, how large it may be, and what a press on a caption button does (SoftChrome.cs
-//! `Chrome`, SoftWindowShape.cs `WindowShape.Decide`; WINDOW-DESIGN.md 3.6 and 3.9; seat W0a).
+//! `Chrome`, SoftWindowShape.cs `WindowShape.Decide`).
 //!
 //! Every style Windows has is kept (caption, thick frame, both boxes); only the caption strip and the top frame are
 //! taken out of the client calculation, and all of the frame while the outer corner is ours. So Windows still gives the

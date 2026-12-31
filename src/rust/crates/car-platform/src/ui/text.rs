@@ -1,4 +1,4 @@
-//! Words on the screen, through DirectWrite (WINDOW-DESIGN.md 3.5): the face each language is set in, a paragraph laid
+//! Words on the screen, through DirectWrite: the face each language is set in, a paragraph laid
 //! out in a room, and where each of its letters stands.
 //!
 //! **A Korean word is never broken inside.** DirectWrite ends a line between any two Hangul syllables, whatever
@@ -347,7 +347,7 @@ impl Paragraph {
     }
 
     /// The box its ink fills, which is not the box its letters are set in: a title is lined up by its first letter's
-    /// own edge (audit G3), asked of the font rather than looked for in a picture.
+    /// own edge, asked of the font rather than looked for in a picture.
     pub fn ink(&self) -> Drawn<Rect> {
         // SAFETY: a plain question to a layout this value owns.
         let over = unsafe { self.layout.GetOverhangMetrics() }.step("GetOverhangMetrics")?;

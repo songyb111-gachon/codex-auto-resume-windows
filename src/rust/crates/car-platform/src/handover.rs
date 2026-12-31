@@ -56,7 +56,7 @@ struct Search<'a> {
 }
 
 unsafe extern "system" fn each(window: HWND, lparam: LPARAM) -> BOOL {
-    // A callback Windows makes: a panic must not unwind into it (D15); a window that cannot be judged is skipped.
+    // A callback Windows makes: a panic must not unwind into it; a window that cannot be judged is skipped.
     let _ = std::panic::catch_unwind(|| judge(window, lparam));
     BOOL(1)
 }
@@ -180,7 +180,7 @@ pub fn ask(window: isize, pid: u32, text: &str) -> bool {
 /// True when a window of `exe` that is already open took the request to come forward on `page` - with `row`, also to
 /// open that row's dialog.
 pub fn hand_over(exe: &str, page: Option<&str>, row: Option<&str>) -> bool {
-    // The Rust lane's guard (seat coreport2): no window is asked where `CAR_NO_REAL_LAUNCH` is set.
+    // The Rust lane's guard: no window is asked where `CAR_NO_REAL_LAUNCH` is set.
     if crate::realworld::hand_over_refused(exe, page, row) {
         return false;
     }

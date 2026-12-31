@@ -267,7 +267,7 @@ pub fn is_sandbox_group(name: &str, domain: &str, kind: i32, computer: &str) -> 
 }
 
 /// (name, domain, kind) Windows gives for an identifier on this machine, or None (`_account`; public for the
-/// platform probe's diff of it, seat covinst).
+/// platform probe's diff of it).
 pub fn account(sid_text: &str) -> Option<Account> {
     let text = crate::paths::wide(sid_text);
     let mut sid = PSID::default();

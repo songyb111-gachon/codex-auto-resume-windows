@@ -1,4 +1,4 @@
-//! Windows' data protection for the current user (seat S7.2a; the advanced edition's `win/dpapi.py`):
+//! Windows' data protection for the current user (the advanced edition's `win/dpapi.py`):
 //! `CryptProtectData` and `CryptUnprotectData` with no prompt (`CRYPTPROTECT_UI_FORBIDDEN`), no machine scope and the
 //! caller's entropy label, so a blob made here opens only for this Windows user and only with that label.
 //!
@@ -106,7 +106,7 @@ pub fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Vec<u8>, DpapiError> {
 mod tests {
     use super::*;
 
-    /// P7-DESIGN 4: the one round trip a seat may make - random bytes of the test's own, in memory, no file.
+    /// The one round trip a test makes - random bytes of the test's own, in memory, no file.
     #[test]
     fn random_bytes_sealed_in_memory_open_with_their_label_alone() {
         let data = crate::random::bytes(48).expect("random");

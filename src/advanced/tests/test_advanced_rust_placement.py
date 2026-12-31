@@ -58,9 +58,6 @@ PLACED = {
     "capabilities::codexstart": ENGINE, "capabilities::sendnow": ENGINE, "capabilities::opencodex": ENGINE,
     # the runtime as the control layer's cards borrow it (control::context)
     "capabilities::live": ENGINE,
-    # The test seam a code's own method asks first (a test's patch.object of the reference's class
-    # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
-    "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
     "compat_views": POLICY, "seam": POLICY, "assessment": POLICY,
     # the foundations: Python's JSON and time, and the shared borrow guard
@@ -118,9 +115,6 @@ PLACED = {
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
     # product::measuring's MSWAP hand, a child of it
     "product::measuring::mswap": TOOLING,
-    # The test seam control::steer and control::sendnow ask first (a test's patch of steer.latest_status or
-    # sendnow.wake, while car-adv answers the page's bridge; the product installs none) - beside its only two callers
-    "asked": CONTROL,
     # The soak's look at what the runtime and its codes hold (feature `soak-probe`, never in a shipped
     # build), asked by the plug - beside the runtime it reads
     "memprobe": ENGINE,

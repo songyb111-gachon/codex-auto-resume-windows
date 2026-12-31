@@ -1,4 +1,4 @@
-//! Rust twin of the pairing step in tests/test_doctor_engine_elsewhere.py (seat heldfix; tests/tag_amendments.json class
+//! Rust twin of the pairing step in tests/test_doctor_engine_elsewhere.py (tests/tag_amendments.json class
 //! W-d, the first holder src/rust/crates/car-codex/tests/twin_doctor_signer.rs, the command lines
 //! src/rust/crates/car-bin/tests/twin_doctor_elsewhere.rs). The tag test's doctor and status pair the app through the
 //! reference's `_app_paired`: the engine found first has no server of the app's; where the engine moved (the app serving

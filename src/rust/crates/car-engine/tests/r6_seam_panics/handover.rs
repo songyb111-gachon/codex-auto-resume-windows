@@ -91,6 +91,7 @@ fn only_two_literal_permissions_allow_delivery() {
                         Some("client"),
                         &guard,
                     )
+                    .map_err(|fault| fault.class())
                 } else {
                     before(&channel, &guard)
                 };

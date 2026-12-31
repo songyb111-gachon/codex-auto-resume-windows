@@ -4,17 +4,17 @@
 //! later turn whose items are a contextCompaction and only reasoning beside it leaves the failure the one to continue.
 
 use car_machine::json::{Map, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 
 use crate::py::{get, s, text_of};
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// The kind of record a compaction turn supersedes nothing of: a full context window, taken up (P17).
 pub const COMPACTED: &str = "terminal_invalid";
 
 impl Engine {
     /// `compacted_since(row, latest)`: whether every turn after a full context window's failure is a compaction alone.
-    pub fn compacted_since(&self, row: &Row, latest: &Map) -> Py<bool> {
+    pub fn compacted_since(&self, row: &Row, latest: &Map) -> Res<bool> {
         if text_of(row, "category") != Some(COMPACTED) {
             return Ok(false);
         }

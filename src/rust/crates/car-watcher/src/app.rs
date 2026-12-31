@@ -84,7 +84,7 @@ pub trait EngineMaker {
     }
 }
 
-/// The standard maker before the integration joins car-engine here: every build refused, typed.
+/// The standard maker before car-engine is joined here: every build refused, typed.
 pub struct NotJoined;
 
 impl EngineMaker for NotJoined {
@@ -206,7 +206,7 @@ pub struct App {
     watcher_notices: std::sync::OnceLock<Arc<crate::notices::WatcherNotices>>,
     /// The icon's look at the demo event (`on_demo=self._demo`), while the surfaces are up.
     demo: Option<crate::demo::DemoLook>,
-    /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`, seat coreport); the watcher the host starts has
+    /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`); the watcher the host starts has
     /// none.
     codex_exe_arg: Option<String>,
     /// The number line, from the first wait between two ticks on.
@@ -229,14 +229,14 @@ impl App {
         App::with_codex_exe(start, None)
     }
 
-    /// `App(paths, codex_exe=...)`: the command line's `run` (seat coreport), whose `--codex-exe` comes before the
+    /// `App(paths, codex_exe=...)`: the command line's `run`, whose `--codex-exe` comes before the
     /// `codex_exe` setting, now and at every read of the settings after (`self._codex_exe_arg or ...`).
     pub fn with_codex_exe(start: Start, codex_exe: Option<String>) -> App {
         App::for_command_line(start, codex_exe, false)
     }
 
     /// `App(paths, codex_exe=..., console=not args.quiet)` of the command line's `run`: with `console`, every line of
-    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`, seat coreport2).
+    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`).
     pub fn for_command_line(start: Start, codex_exe: Option<String>, console: bool) -> App {
         let codex_exe_arg = codex_exe.filter(|named| !named.is_empty());
         let paths = &start.paths;
@@ -351,8 +351,7 @@ impl App {
     }
 
     /// `watcher_running()`: True/False, or None when the probe itself is unavailable.
-    /// Asked off the calling thread, as control's probe is: on the thread holding the mutex it would be had again
-    /// (seat popfix).
+    /// Asked off the calling thread, as control's probe is: on the thread holding the mutex it would be had again.
     pub fn watcher_running(state_dir: &str) -> Option<bool> {
         car_platform::sync::held_elsewhere(state_dir)
     }
@@ -459,7 +458,7 @@ impl World for App {
         let mut stop =
             car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
         stop.enter().map_err(adapter)?;
-        // REVRACE F1: replay a host request made before the event existed or while clearing an old event.
+        // Replay a host request made before the event existed or while clearing an old event.
         if self.events.stop_asked() {
             let _ = stop.signal();
         }

@@ -3,7 +3,7 @@
 //! One question, asked of the Network List Manager through COM - `INetworkListManager::GetConnectivity` - which
 //! answers from what Windows already knows: nothing is sent, no host is named and no socket is opened, and it is
 //! asked only while "Wait for an internet connection" is on. The reference reached the interface through a vtable
-//! slot number (13); here it is the typed interface of the `windows` crate (D3), so the slot cannot drift.
+//! slot number (13); here it is the typed interface of the `windows` crate, so the slot cannot drift.
 //!
 //! COM comes up multithreaded on the calling thread for the question, or is used as it is where the thread already
 //! has it another way, and goes down again only if this brought it up; the interface pointer is released whatever
@@ -38,7 +38,7 @@ pub fn internet() -> Option<bool> {
     connectivity().map(|flags| flags & (IPV4_INTERNET | IPV6_INTERNET) != 0)
 }
 
-/// `socket.getfqdn()` as smtplib names this PC in its EHLO (the advanced courier's mail, seat S7.3d): Windows' DNS
+/// `socket.getfqdn()` as smtplib names this PC in its EHLO (the advanced courier's mail): Windows' DNS
 /// fully qualified name of this computer (`GetComputerNameExW(ComputerNameDnsFullyQualified)`), else its NetBIOS name,
 /// else `localhost`. Nothing is resolved and no socket is opened.
 pub fn fqdn() -> String {

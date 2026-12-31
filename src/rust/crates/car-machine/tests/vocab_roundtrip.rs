@@ -1,4 +1,4 @@
-//! Seat R1's property for the generated vocabularies (RUSTIFY-DESIGN 3.3): for every enum `gen_vocab.py` writes into
+//! A property of the generated vocabularies: for every enum `gen_vocab.py` writes into
 //! `vocab_gen.rs`, `parse(as_str(s)) == s` for each member, `ALL` holds the tag's words in the tag's order (the
 //! `EnumDef` the diff exports), no word twice, and no near miss parses. A new generated enum fails the count until it
 //! is listed here.

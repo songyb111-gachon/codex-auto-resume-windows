@@ -1,8 +1,8 @@
-//! `courier/launch.py` (seat S7.3b): starting the courier - from the watcher at P8 (`engine::push`, `engine::feed`,
+//! `courier/launch.py`: starting the courier - from the watcher at P8 (`engine::push`, `engine::feed`,
 //! `engine::remote`) and from the Dashboard's service for a test notice, a pairing or a feed read now
 //! (`control::courier`). No network here.
 //!
-//! The alpha's courier is `<home>\app\bin\codex-auto-resume.exe courier --home <home> [extra]` (PLAN 1.7; the tag's
+//! The alpha's courier is `<home>\app\bin\codex-auto-resume.exe courier --home <home> [extra]` (the tag's
 //! `pythonw.exe -c <BOOTSTRAP> <roots> --home <home>`), with no console (CREATE_NO_WINDOW) and suspended
 //! (CREATE_SUSPENDED) until it is in this process's one job object, made KILL_ON_JOB_CLOSE (car-platform `job`): it
 //! ends with the process that started it, however that ends. One that cannot be put in the job is ended before it runs.

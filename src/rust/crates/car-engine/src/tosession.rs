@@ -15,7 +15,7 @@ use car_policy::plug::{Alternative, QueuedRoute, answers::UnloadedAnswer};
 use crate::dispatch::Route;
 use crate::py::{self, get, with};
 use crate::rec::{columns, state_of};
-use crate::{Engine, RecordState, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// The cache version's existing private stamp (1 means no readable version).
 pub fn sdk_stamp(version: &str) -> i64 {
@@ -50,7 +50,7 @@ pub use car_scheduler::watch::session_owner;
 impl Engine {
     /// Only the dispatch that passed the final checks can bind the queue.
     /// No external send can start before this write, even on the pool.
-    pub(crate) fn bind_session(&mut self, claim: &Row) -> pyval::Py<()> {
+    pub(crate) fn bind_session(&mut self, claim: &Row) -> Res<()> {
         let record = columns(claim);
         let thread = record.thread_id().or_empty();
         let held = self.session_holders.remove(thread).ok_or("ValueError")?;

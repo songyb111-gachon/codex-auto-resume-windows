@@ -111,7 +111,7 @@ fn files(data: &IDataObject) -> Vec<PathBuf> {
     }
 }
 impl Target {
-    /// Every answer goes through here: a panic of ours stops here (D15).
+    /// Every answer goes through here: a panic of ours stops here.
     fn answer(&self, body: impl FnOnce() -> Result<()>) -> Result<()> {
         car_machine::caught::caught(body, |_| Error::from_hresult(E_UNEXPECTED))
     }

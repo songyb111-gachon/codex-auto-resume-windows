@@ -1,4 +1,4 @@
-//! REVRACE F1: the host's one stop (`car_stop`, HostPump's moved-aside image) ends the watcher whenever it comes - while
+//! The host's one stop (`car_stop`, HostPump's moved-aside image) ends the watcher whenever it comes - while
 //! the launcher waits, after the watcher's state is known but before its stop event exists, after that event was made
 //! but before the watcher's reset of it, and once the watcher runs. The real launcher and watcher (`Watcher::start`) on
 //! scratch homes, as tests/watcher_api.rs runs them: every home variable points at the scratch folder, so the mutex

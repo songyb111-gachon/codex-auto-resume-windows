@@ -7,7 +7,7 @@
 //!
 //! `proofs`, `persons` and `judge` are here, over [`RescanEngine`]: the engine's own calls the reference makes of
 //! `engine` and `engine.source` (car-engine's and car-codex's, each diffed on its own). `judge_for` - an engine of each
-//! record's own Codex home, with no backend and no store - is here too (S6.2b4),
+//! record's own Codex home, with no backend and no store - is here too,
 //! answering car-control's `Host::rescan_judge` through [`crate::checkhost::WatcherHost`].
 
 use car_machine::domain::ids;
@@ -216,7 +216,7 @@ fn judged(
     Ok((UNRESOLVED, Some(reason.into())))
 }
 
-// ------------------------------------------------------------------------------------------- judge_for (S6.2b4)
+// ------------------------------------------------------------------------------------------- judge_for
 
 use std::collections::HashMap;
 

@@ -8,7 +8,7 @@
 use crate::RecordState;
 use car_machine::domain::record::{Field, Timestamp};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::gates::{
     HELD, POSTPONED, RESEND_RETURNED, Vector, WAIT, decode_gates, gate,
 };
@@ -16,7 +16,7 @@ use car_policy::settings::keys;
 
 use crate::py::{self, WRONG_KIND, get, text, with};
 use crate::rec::{columns, state_of};
-use crate::{Engine, Rec, Row};
+use crate::{Engine, Rec, Res, Row};
 
 /// States worth telling a person about, and which notification setting governs each.
 fn notify_on(state: RecordState) -> Option<&'static str> {
@@ -88,7 +88,7 @@ impl Engine {
         delay: Option<f64>,
         event: Option<&str>,
         extra: Row,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let mut values = py::row(vec![
             ("state", Value::from(state)),
             ("last_error", py::word(reason)),
@@ -188,7 +188,7 @@ impl Engine {
         claim: &Row,
         target: &str,
         reason: &str,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let now = self.now();
         let next = now + self.word_delay(columns(before).id().or_empty());
         let stamp = get(claim, "submitted_at");
@@ -229,7 +229,7 @@ impl Engine {
                         retry: next,
                     },
                 );
-                return Err(e);
+                return Err(e.into());
             }
         }
         Ok(())
@@ -250,7 +250,7 @@ impl Engine {
     }
 
     /// `_stop_for_budget(row, gate, reason)`.
-    pub(crate) fn stop_for_budget(&mut self, row: &Row, gate: &str, reason: &str) -> Py<()> {
+    pub(crate) fn stop_for_budget(&mut self, row: &Row, gate: &str, reason: &str) -> Res<()> {
         let state = if gate == "no_progress_budget" {
             "no_progress_exhausted"
         } else {
@@ -267,7 +267,7 @@ impl Engine {
         target: &str,
         reason: &str,
         delay: f64,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let now = self.now();
         let next = self.now() + delay;
         if self
@@ -276,7 +276,7 @@ impl Engine {
         {
             match claim {
                 Some(claim) => self.moved(claim, target),
-                None if !self.plug.is_null() => return Err("AttributeError"),
+                None if !self.plug.is_null() => return Err("AttributeError".into()),
                 None => {}
             }
         }
@@ -311,7 +311,7 @@ impl Engine {
 
     /// `_objection(row, vector, now)`: the objection-window tier (v0.6.11): before a record is first sent, its minutes
     /// for a person to stop it. True if the record waits instead of being sent now.
-    pub(crate) fn objection(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
+    pub(crate) fn objection(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Res<bool> {
         let record = columns(row);
         // Any value but null, zero and "" too, says that the window was opened once.
         if !record.timestamp(Timestamp::Objection).absent() {
@@ -348,7 +348,7 @@ impl Engine {
         row: &Row,
         refusing: Option<&str>,
         reason: Option<&str>,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let record = columns(row);
         let early = self.early_look.as_deref() == Some(record.id().or_empty());
         let refusing = refusing.unwrap_or_default();
@@ -401,7 +401,7 @@ impl Engine {
     }
 
     /// `_cap_delay(row, reason)`: how long a record waits that the claim found over its day or within its spacing.
-    fn cap_delay(&mut self, row: &Row, reason: &str) -> Py<f64> {
+    fn cap_delay(&mut self, row: &Row, reason: &str) -> Res<f64> {
         let now = self.now();
         if reason == "daily_submission_cap" {
             let recent = self
@@ -422,7 +422,7 @@ impl Engine {
     }
 
     /// `_quiet(row, vector, delay)`: a record that fell due in quiet hours, parked until they end.
-    pub(crate) fn quiet(&mut self, row: &Row, vector: &mut Vector, delay: f64) -> Py<()> {
+    pub(crate) fn quiet(&mut self, row: &Row, vector: &mut Vector, delay: f64) -> Res<()> {
         if !self.parked(row, vector)? {
             let now = self.now();
             let record = columns(row);
@@ -441,7 +441,7 @@ impl Engine {
     }
 
     /// `_would_send(row, vector, now)`: Observe only - every gate but consent passed; nothing is claimed or sent.
-    pub(crate) fn would_send(&mut self, row: &Row, vector: &Vector, now: f64) -> Py<()> {
+    pub(crate) fn would_send(&mut self, row: &Row, vector: &Vector, now: f64) -> Res<()> {
         let next = now + self.options.conservative_poll_seconds;
         let record = columns(row);
         if self
@@ -456,7 +456,7 @@ impl Engine {
 
     /// A postponement's deadline stands in not_before alone, so its record is due at every poll until then: its wait is
     /// written once.
-    pub(crate) fn postponed(&mut self, rec: &Rec, vector: &mut Vector, now: f64) -> Py<()> {
+    pub(crate) fn postponed(&mut self, rec: &Rec, vector: &mut Vector, now: f64) -> Res<()> {
         let row = rec.row();
         let written = decode_gates(get(row, "gate_eval"));
         if ["consent", "schedule"]
@@ -480,7 +480,7 @@ impl Engine {
         reason: Option<&str>,
         delay: f64,
         vector: &mut Vector,
-    ) -> Py<()> {
+    ) -> Res<()> {
         if self.parked(row, vector)? {
             return Ok(());
         }

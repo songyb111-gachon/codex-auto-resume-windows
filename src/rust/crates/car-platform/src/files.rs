@@ -1,10 +1,10 @@
-//! `os.replace` and `os.rename` as CPython makes them on Windows: `MoveFileExW`, and nothing more (review 5, S2).
+//! `os.replace` and `os.rename` as CPython makes them on Windows: `MoveFileExW`, and nothing more.
 //!
 //! `std::fs::rename` retries MoveFileExW's ERROR_ACCESS_DENIED with a POSIX-semantics `FileRenameInfoEx` rename,
 //! which replaces a target another handle holds open with FILE_SHARE_DELETE; Python stops with PermissionError 5 (the
 //! settings save then answers "cannot save settings"). These are the product's: car-codex calls them, and the binaries
 //! hand them to car-policy (`settings::os::Os::replace`) and car-config (`Logbook::with_rename`), which cannot reach
-//! this crate (PLAN 1.3); car-machine's `files::{replace, rename}` are the std-only defaults where nothing is handed in.
+//! this crate; car-machine's `files::{replace, rename}` are the std-only defaults where nothing is handed in.
 //! `file_index` is `os.stat(path).st_ino`, which std's stable surface cannot read (car-control's `SystemHost::file_id`).
 
 use std::path::Path;

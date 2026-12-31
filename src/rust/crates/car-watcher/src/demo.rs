@@ -1,4 +1,4 @@
-//! Show me what happens (v0.6.11, `App._demo`, `runtime/app.py:537-547`) through the event table (S6.2b4).
+//! Show me what happens (v0.6.11, `App._demo`, `runtime/app.py:537-547`) through the event table.
 //!
 //! The reference's icon makes the demo event (`DemoEvent(str(paths.state_dir))`, `ui/tray/icon.py:270-286`) when it
 //! comes up and looks at it on its one-second timer; Diagnostics signals it. Here the core does the look while the
@@ -151,7 +151,7 @@ fn demo(events: &Arc<Events>, settings: &Arc<std::sync::Mutex<Map>>, log: &Log, 
 }
 
 /// The demo worker's whole body: `show()`'s `try` - the settings read and the card - with its `except` line; anything
-/// that escapes it (the log line itself) ends the worker quietly, as it ended the reference's thread (D15).
+/// that escapes it (the log line itself) ends the worker quietly, as it ended the reference's thread.
 fn demo_worker(
     events: &Events,
     settings: &std::sync::Mutex<Map>,
@@ -258,7 +258,7 @@ mod tests {
         assert!(show(&events, &Value::Object(Map::new()), 1.8e9, &card_answers).unwrap());
     }
 
-    /// D15: a demo whose presence probe panics is the reference's one line; a log line that panics as well ends the
+    /// A demo whose presence probe panics is the reference's one line; a log line that panics as well ends the
     /// worker quietly.
     #[test]
     fn a_panicking_demo_worker_says_its_line_or_ends_quietly() {

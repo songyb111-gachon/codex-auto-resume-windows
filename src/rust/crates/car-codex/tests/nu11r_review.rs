@@ -1,10 +1,9 @@
-//! v0.6.27 beta.3, seat nu11r (the reproducing reviewer of NU11-13; plans/v0627-rust/REVIEW-nu11.md): car-codex's
-//! reproductions. Each test names its finding and FAILS on the tree it was written against (6e0f51082); it passes once
-//! the finding is fixed (or the design is amended and the test with it).
+//! v0.6.27 beta.3: an unknown failure is judged the same
+//! with and without the history's byte-bound column. Each test failed when it was written.
 //!
-//! NU11R-2 - NU11-13-DESIGN 2.3 moves `thread_turns.rollout_end_byte_offset` to optional because "only a hint reads it":
+//! `thread_turns.rollout_end_byte_offset` is optional because "only a hint reads it":
 //! "Without it the hint is None and the usage-limit policy reads the usage or polls", and nothing else changes. The same
-//! `LocalSource::hint` also answers `failure_snapshot` (NU6), which car-engine `detect.rs` `corroborated` reads to DECIDE
+//! `LocalSource::hint` also answers `failure_snapshot`, which car-engine `detect.rs` `corroborated` reads to DECIDE
 //! whether a failure with an error tag this version does not know is taken up as a usage limit at all. Without the
 //! column that decision input is always "unknown", so the take-up silently stops - a decision degrades, not a hint.
 //! A home is a scratch folder of this process's own, removed at the end; nothing else of the machine is read.
@@ -20,7 +19,7 @@ use car_policy::settings::os::Os;
 const A: &str = "0a1b2c3d-0001-7000-8000-00000000000a";
 const T: &str = "0a1b2c3d-0001-7000-8000-0000000000c1";
 const DONE: i64 = 1_788_628_000;
-/// An error tag this version does not know (NU6's case).
+/// An error tag this version does not know.
 const NEW_TAG: &str = "{\"codexErrorInfo\":\"weeklyLimitReached\"}";
 
 /// The questions about a path the reader asks of Windows, answered by the standard library.
@@ -69,7 +68,7 @@ fn unknown_tag_spent(name: &str, bound: bool) -> (PathBuf, LocalSource) {
 }
 
 /// The same failed turn, its codex window spent either before its own task_complete (`late` false) or only in a
-/// snapshot written AFTER that end, a later turn's (`late` true), which must never speak for it (seat nufix2).
+/// snapshot written AFTER that end, a later turn's (`late` true), which must never speak for it.
 /// `later` bytes of other turns' lines (no snapshot, no task_complete) follow the turn's end.
 fn unknown_tag_failure(
     name: &str,
@@ -152,14 +151,14 @@ fn unknown_tag_failure(
     (folder, source)
 }
 
-/// NU11R-2: what NU6 decides from (`failures::snapshot_spent` / `snapshot_high` of `failure_snapshot`) is the same
-/// whether or not the history has the byte-bound column - as design 2.3 says of the only column it makes optional.
+/// What an unknown failure is decided from (`failures::snapshot_spent` / `snapshot_high` of `failure_snapshot`) is the
+/// same whether or not the history has the byte-bound column - the only optional one.
 #[test]
 fn nu11r_2_the_hint_column_s_absence_changes_no_decision_input_of_nu6() {
     let (with_folder, with_column) = unknown_tag_spent("nu6-with", true);
     let with = with_column.failure_snapshot(A, T).expect("a hint");
     let _ = std::fs::remove_dir_all(&with_folder);
-    // The reproduction is meaningful: with the column, NU6 corroborates this failure as a spent codex window.
+    // The reproduction is meaningful: with the column, this failure is corroborated as a spent codex window.
     assert!(
         failures::snapshot_spent(&with),
         "with the column the snapshot is spent: {with:?}"
@@ -181,7 +180,7 @@ fn nu11r_2_the_hint_column_s_absence_changes_no_decision_input_of_nu6() {
     );
 }
 
-/// Seat nufix2 (NU11R-2's fix): without the column the snapshot is read up to the end of the turn's own task_complete
+/// Without the column the snapshot is read up to the end of the turn's own task_complete
 /// and never past it - a spent window written only after that end (a later turn's) does not corroborate the failure,
 /// with the column or without it.
 #[test]
@@ -197,7 +196,7 @@ fn nufix2_a_snapshot_after_the_turn_s_own_end_never_speaks_for_it_with_or_withou
     }
 }
 
-/// Seat nufix2 (NU11R-2's fix): the usage-limit reset hint keeps design 2.3's degradation - without the column it is
+/// The usage-limit reset hint degrades - without the column it is
 /// the unknown hint, whatever the file holds.
 #[test]
 fn nufix2_the_reset_hint_without_the_column_is_still_none() {
@@ -207,7 +206,7 @@ fn nufix2_the_reset_hint_without_the_column_is_still_none() {
     assert_eq!(hint, car_codex::payload::unknown_reset());
 }
 
-/// Seat nufix2 (NU11R-2's fix): where more than the scan's 8 MiB of later lines follow the failed turn, the bytes read
+/// Where more than the scan's 8 MiB of later lines follow the failed turn, the bytes read
 /// without the column are still the turn's own (found by its task_complete), not the file's last 8 MiB: the same
 /// decision input as with the column.
 #[test]

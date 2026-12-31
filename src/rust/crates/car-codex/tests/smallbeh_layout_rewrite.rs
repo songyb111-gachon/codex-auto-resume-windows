@@ -1,4 +1,4 @@
-//! Seat smallbeh (beta.2's acceptance V14 and finding 7): `config\codex-layout.json` named app 26.1120 while 26.1201 ran.
+//! v0.6.27-beta.2: `config\codex-layout.json` named app 26.1120 while 26.1201 ran.
 //! The file is v0.6.26's (`codex/layout.py` `Watch`): written at a look of the app's processes that differs from what it
 //! keeps, and the watcher looks only where a record is checked. This holds the port to the same: a watcher started
 //! after the app's update writes nothing before it looks, and its first look rewrites the file with the new version.

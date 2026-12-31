@@ -217,10 +217,9 @@ impl History {
             .first()
             .is_some_and(|s| self.0.len() > SPANS || s.until < at - HORIZON)
         {
-            let closed = |at: usize| self.0.get(at).is_some_and(|s| s.usage == Usage::Closed);
-            let gone = match (closed(0), closed(1)) {
-                (true, _) => closed_until(&self.0, 0),
-                (_, true) => closed_until(&self.0, 1),
+            let gone = match self.0.as_slice() {
+                [first, ..] if first.usage == Usage::Closed => closed_until(&self.0, 0),
+                [_, second, ..] if second.usage == Usage::Closed => closed_until(&self.0, 1),
                 _ => 1,
             };
             self.0.drain(..gone);

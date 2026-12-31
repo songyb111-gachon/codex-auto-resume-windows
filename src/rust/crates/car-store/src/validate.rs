@@ -359,7 +359,7 @@ pub fn is_usage(row: &Row) -> bool {
     text_of(row, "category") == Some(USAGE_LIMIT)
 }
 
-/// `progress_link(row, parent)` (v0.6.27, issue #73, maintainer 2026-12-05): whether a claim of `row` spends no link of its
+/// `progress_link(row, parent)` (v0.6.27, issue #73, 2026-12-05): whether a claim of `row` spends no link of its
 /// chain - a usage limit that ended, after it had made progress, a turn its `parent`'s own continuation started (the
 /// sign the no-progress count took at its birth, `inherited`: no more than its parent's - 0 from v0.6.29, its parent's
 /// own in a row of v0.6.27 or v0.6.28 - where a turn with no progress left one more), its budget not given back since. A usage limit after a turn with no progress, a chain's first record and every other kind spend one link; a

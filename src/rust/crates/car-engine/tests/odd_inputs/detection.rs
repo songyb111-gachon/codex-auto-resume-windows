@@ -1,7 +1,7 @@
 //! Detection and freshness: what Codex recorded, read into a record, and whether Codex can be read at all.
 use crate::records::{changed, ready, whole};
 use crate::world::{KEY, NOW, Script, object};
-use crate::{Odd, Table, told, value};
+use crate::{Odd, Table, classed, told, value};
 use car_engine::py::row;
 use car_engine::{Engine, Row};
 use car_machine::json::Value::{self, Null};
@@ -270,7 +270,7 @@ fn a_failure_put_to_the_plug_answers_odd_columns_as_before() {
                 .unwrap();
             let parent = parent.into_object().unwrap();
             let started = engine.chain_started_at(&parent);
-            let kinds = engine.chain_categories(&parent);
+            let kinds = classed(engine.chain_categories(&parent));
             script.answers.lock().unwrap().remove("get other");
             let answer = engine.collect();
             let words = format!("{:?} {kinds:?}", value(started));
@@ -530,7 +530,7 @@ fn freshness_answers_odd_columns_as_before() {
                 let answer = script
                     .engine()
                     .after_sleep(NOW - 9000.0, 8900.0, NOW - 100.0);
-                (script, answer.map(|held| held.to_string()))
+                (script, classed(answer.map(|held| held.to_string())))
             },
         );
     }
@@ -591,7 +591,7 @@ fn freshness_answers_odd_columns_as_before() {
                 script.set("admissible", odd.answer("found", kept.clone()));
                 let engine: Engine = script.engine();
                 let answer = engine.valid_interruption(&odd.put("row", kept));
-                (script, answer.map(|still| still.to_string()))
+                (script, classed(answer.map(|still| still.to_string())))
             },
         );
     }

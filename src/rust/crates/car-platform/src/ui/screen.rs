@@ -1,5 +1,5 @@
 //! The monitors, and where a window goes on them (SettingsApp.cs `OpeningPlace`, WindowReopen.cs `PlaceOnScreen`,
-//! SoftChrome.cs `CentreOn` and `LeaveForAppBars`; WINDOW-DESIGN.md 3.9; seat W0a).
+//! SoftChrome.cs `CentreOn` and `LeaveForAppBars`).
 //!
 //! What Windows says is read once into [`Screens`]; where a window goes is worked out from that alone. Pixels of the
 //! whole desktop: a monitor left of or above the first has negative ones.
@@ -183,7 +183,7 @@ pub(super) fn from_rect(rect: &RECT) -> Pixels {
 }
 
 unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, found: LPARAM) -> BOOL {
-    // A callback Windows makes: no panic goes back into it (D15); a monitor that cannot be read is left out.
+    // A callback Windows makes: no panic goes back into it; a monitor that cannot be read is left out.
     let _ = catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: `now` passed its own `Screens`, alive and otherwise untouched for the whole enumeration.
         let found = unsafe { &mut *(found.0 as *mut Screens) };

@@ -1,5 +1,5 @@
 //! The listed start hands its child only its three stream handles, as v0.6.26's `subprocess.Popen(..., close_fds=True)`
-//! does (seat spawnfix, AUDIT-v0628 :419), and starts it as `Popen` starts it (seat spawnfix2): no application name, so
+//! does, and starts it as `Popen` starts it: no application name, so
 //! Windows finds the program from the `list2cmdline` command line (or .NET's quoted one), one NUL for every stream on
 //! NUL, and a stream of this process's own that it does not have handed as a pipe whose other end is closed.
 //!
@@ -785,7 +785,7 @@ fn windows_is_handed_create_no_window_whatever_flag_is_added() {
         // CREATE_UNICODE_ENVIRONMENT, as std adds it.
         assert_eq!(handed & 0x400, 0x400, "{extra:#x}");
     }
-    // What Windows did, as the child sees it (the review of seat spawnfix, MINOR 3): a console program started with
+    // What Windows did, as the child sees it: a console program started with
     // CREATE_NO_WINDOW has a console with no window, whatever flag is added.
     for extra in [0, CREATE_NEW_PROCESS_GROUP] {
         let child = SystemStarter
@@ -964,7 +964,7 @@ fn a_parent_with_no_standard_handle_hands_popen_s_closed_pipe_or_none() {
 #[test]
 fn no_pipe_of_a_start_has_a_name_anyone_can_open() {
     let _one = one();
-    // The review of seat spawnfix, MINOR 2: the pipes are unnamed, as Popen's CreatePipe and std's are.
+    // The pipes are unnamed, as Popen's CreatePipe and std's are.
     let prefix = format!("car-spawn.{}.", std::process::id());
     let mut child = SystemStarter
         .start_listed(&helping("hang", &[]).with_streams(
@@ -991,7 +991,7 @@ fn no_pipe_of_a_start_has_a_name_anyone_can_open() {
 #[test]
 fn a_start_handed_no_stream_inherits_nothing() {
     let _one = one();
-    // The review of seat spawnfix, NOTE 3: a parent with no standard handle whose streams are all its own hands no
+    // A parent with no standard handle whose streams are all its own hands no
     // handle, so no list and bInheritHandles FALSE - a marker it makes does not reach the child.
     let folder = scratch("emptylist");
     let to = folder.join("said.txt");
@@ -1022,7 +1022,7 @@ fn a_start_handed_no_stream_inherits_nothing() {
 #[test]
 fn many_starts_leave_the_parent_s_handle_count_as_it_was() {
     let _one = one();
-    // The review of seat spawnfix, NOTE 4: every start, made or refused, closes what it opened.
+    // Every start, made or refused, closes what it opened.
     let count = || {
         let mut handles = 0u32;
         // SAFETY: only counts this process's handles.
@@ -1065,7 +1065,7 @@ fn many_starts_leave_the_parent_s_handle_count_as_it_was() {
 #[test]
 fn two_threads_starting_piped_children_at_once_each_see_their_own() {
     let _one = one();
-    // The review of seat spawnfix, NOTE 5: each child's streams are its own, and each reads its end promptly.
+    // Each child's streams are its own, and each reads its end promptly.
     let run = |tag: u8| {
         std::thread::spawn(move || {
             for round in 0..10u8 {
@@ -1091,7 +1091,7 @@ fn two_threads_starting_piped_children_at_once_each_see_their_own() {
 #[test]
 fn a_child_outliving_its_parent_does_not_hold_the_parent_s_pipe() {
     let _one = one();
-    // The review of seat spawnfix, NOTE 6, for the Popen callers: this test reads a parent's output to its end; the
+    // For the Popen callers: this test reads a parent's output to its end; the
     // parent starts a child that outlives it and ends. The end comes when the parent ends (the child holds none of
     // the parent's pipe), not when the child does, a minute later.
     let started = std::time::Instant::now();
@@ -1129,7 +1129,7 @@ fn a_child_outliving_its_parent_does_not_hold_the_parent_s_pipe() {
 
 #[test]
 fn environment_names_are_ordered_and_merged_as_winapi_does_without_regard_to_case() {
-    // REVIEW-int15a n2: 3.14.10's _winapi.CreateProcess compares names with CompareStringOrdinal(ignoreCase), which
+    // 3.14.10's _winapi.CreateProcess compares names with CompareStringOrdinal(ignoreCase), which
     // folds every letter Windows has a capital for. The answers are the bundled reference's (diffs_spawnfix2 Env).
     let block = |pairs: &[(&str, &str)]| -> Vec<String> {
         let env: Vec<(OsString, OsString)> = pairs
