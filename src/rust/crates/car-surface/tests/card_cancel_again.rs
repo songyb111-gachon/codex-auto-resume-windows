@@ -32,7 +32,10 @@ fn a_second_press_says_whether_it_is_over() {
         ),
     ] {
         let lines = RefCell::new(vec![]);
-        let log = |line: &str| lines.borrow_mut().push(line.to_owned());
+        let log = |line: &str| {
+            lines.borrow_mut().push(line.to_owned());
+            Ok(())
+        };
         let with = Activation {
             control: Some(&Asked(reply)),
             announce: Some(&|_| panic!("nothing changed, so nothing is announced")),

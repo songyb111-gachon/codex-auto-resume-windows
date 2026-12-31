@@ -467,7 +467,7 @@ impl Control {
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", Value::from(thread.as_str())),
-            ("state", get(&settled.record, "state").clone()),
+            ("state", pyval::get(&settled.record, "state")?.clone()),
             ("not_before", detail),
             (
                 "note",
@@ -493,7 +493,7 @@ impl Control {
         Ok(object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", Value::from(thread.as_str())),
-            ("state", get(&settled.record, "state").clone()),
+            ("state", pyval::get(&settled.record, "state")?.clone()),
             ("not_before", detail),
             ("eligible_at", eligible),
             ("woke", Value::Bool(woke)),
