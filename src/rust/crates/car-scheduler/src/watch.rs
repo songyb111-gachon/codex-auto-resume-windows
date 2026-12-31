@@ -160,7 +160,10 @@ pub fn watch_needed<H: Host>(host: &H) -> Py<bool> {
             // No known state may be queued, whatever it owns. A list or an object is still refused.
             Err(odd) => may_be_queued(odd, &NULL)?,
         };
-        if queued
+        // One that was taken back later than now, as the clock tells it, is not followed each second until then.
+        let ahead = state.present() == Some(RecordState::WithdrawnUnconfirmed)
+            && record.as_ref().timestamp(Timestamp::Withdrawn).or_zero() > host.clock();
+        if (queued && !ahead)
             || (state.present() == Some(RecordState::SubmissionUnknown)
                 && stops::recent(
                     host.clock() - submitted_or(record.to_row(), 0.0).ok_or(WRONG_KIND)?,
@@ -372,7 +375,8 @@ fn watch_one<H: Host>(
     }
     let age = now - submitted_or(row, now).ok_or(WRONG_KIND)?;
     let state = columns(row).state_text().or_empty();
-    if age < host.option("delivery_timeout_seconds") {
+    // Sent later than now, as the clock tells it, is not "just sent".
+    if (0.0..host.option("delivery_timeout_seconds")).contains(&age) {
         // Between leaving the queue and appearing in history. Waiting is safe.
         host.transition(
             row,
@@ -486,7 +490,7 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
     })
 }
 
-use ownership::delete;
+use ownership::{Deleted, Target, delete};
 
 /// `SESSION_WITHDRAWALS.get(reason, reason)`, and a beta's `CHANNEL_WITHDRAWALS` (P23's `channel_not_taken` is stored
 /// as `not_delivered_on_open`).
@@ -497,7 +501,8 @@ fn stored_reason(reason: &str) -> String {
 /// `withdraw(row, queue_ids, reason)`: delete our queued item. A successful delete is not proof that it never ran:
 /// Codex can report the delete after the turn has already started. The settle that follows decides.
 pub fn withdraw<H: Host>(host: &mut H, row: &Row, queue_ids: &[Value], reason: &str) -> Py<()> {
-    let ids: Vec<_> = queue_ids.iter().map(text).collect();
+    let named = |id| text(id).map_or(Target::Unnamed, Target::Row);
+    let ids: Vec<_> = queue_ids.iter().map(named).collect();
     stops::withdraw_checked(host, row, &ids, reason, false, None).map_err(|fault| fault.class())
 }
 

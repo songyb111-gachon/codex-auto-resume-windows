@@ -409,7 +409,7 @@ impl Engine {
                 now,
                 channel: carrier == Carrier::Channel,
                 opening: std::cell::Cell::new(carrier == Carrier::Channel),
-                check_age: Default::default(),
+                documented: Default::default(),
                 usage: Default::default(),
                 idle: Default::default(),
             };

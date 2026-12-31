@@ -21,7 +21,8 @@ pub(super) struct RecordGuard<'a> {
     pub(super) now: f64,
     pub(super) channel: bool,
     pub(super) opening: std::cell::Cell<bool>,
-    pub(super) check_age: std::cell::Cell<bool>,
+    /// Whether a file of Codex's could not be read as usual before one of these looks: the turn witnessed there counts.
+    pub(super) documented: std::cell::Cell<bool>,
     pub(super) usage: crate::launches::LaunchUsage,
     pub(super) idle: std::cell::Cell<Option<bool>>,
 }
@@ -48,7 +49,7 @@ impl LaunchGuard for RecordGuard<'_> {
             crate::launches::Held::Loaded(self.app),
             &proof,
             |latest| {
-                if self.check_age.get() {
+                if self.documented.get() {
                     self.idle.set(Some(has_ended(columns(latest))));
                 }
                 // Opening a session can change idle status. The ledger checks that
@@ -65,13 +66,9 @@ impl LaunchGuard for RecordGuard<'_> {
                 // Keep the requirement through consent even if a file starts
                 // reading again during the independent queue/history check.
                 if self.engine.documented_reads() {
-                    self.check_age.set(true);
+                    self.documented.set(true);
                 }
-                let current = if self.check_age.get() {
-                    self.usage.refresh(self.engine)
-                } else {
-                    self.engine.same_image()
-                };
+                let current = self.usage.refresh(self.engine);
                 if !current {
                     self.changed_image();
                 }
@@ -120,8 +117,7 @@ impl LaunchGuard for RecordGuard<'_> {
                 changed = permitted && !self.engine.same_image();
                 // The ordinary submission guard checks usage under final consent
                 // too. No helper or file read belongs inside this transaction.
-                let current =
-                    !self.check_age.get() || self.usage.fresh(self.engine, self.engine.now());
+                let current = self.usage.fresh(self.engine, self.engine.now());
                 body(!changed && current && self.engine.launch_now(permitted))
             },
         );

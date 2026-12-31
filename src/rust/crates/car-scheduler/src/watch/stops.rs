@@ -204,6 +204,9 @@ pub(super) fn returned_checked<H: Host>(
     let Some(first) = queued.first() else {
         return Ok(false);
     };
+    if host.watch_source().queue_fingerprints() && ownership::edited(host, row, queued)? {
+        return Ok(false);
+    }
     let pace = host.option("delete_retry_seconds");
     if retry_pending(host, row, first) {
         return Ok(false);
@@ -219,17 +222,19 @@ pub(super) fn returned_checked<H: Host>(
     )
     .map_err(Fault::from_class)?;
     let thread = thread_of(row);
-    let Some((failed, _)) = deleting(host, &key_of(row), &mut dispatch, |host| {
-        let mut failed = false;
-        for item in queued {
-            let id = ownership::deletion_id(columns(item));
-            failed |= !delete(host, row, &thread, id, strict);
-        }
-        failed
+    let targets = ownership::targets(host, row, queued.iter().map(columns));
+    let Some((results, current)) = deleting(host, &key_of(row), &mut dispatch, |host| {
+        let one = |target: &_| delete(host, row, &thread, *target, strict);
+        targets.iter().map(one).collect::<Vec<_>>()
     })?
     else {
         return Ok(false);
     };
+    if theirs(&results) {
+        ownership::hand_over(host, &current)?;
+        return Ok(false);
+    }
+    let failed = results.contains(&Deleted::No);
     if failed {
         // Pace another deletion as usual, without opening a new settlement window.
         let now = host.clock();
@@ -318,34 +323,36 @@ pub(super) fn guard<H: Host>(
     {
         return Ok(()); // the last delete failed; the next one is paced
     }
-    let ids: Vec<_> = queued
-        .iter()
-        .map(|item| ownership::deletion_id(columns(item)))
-        .collect();
-    withdraw_checked(host, row, &ids, &reason, false, dispatch)
+    let targets = ownership::targets(host, row, queued.iter().map(columns));
+    withdraw_checked(host, row, &targets, &reason, false, dispatch)
+}
+
+/// Nothing of ours is left in the queue, and one of the items was seen to be a person's.
+pub(super) fn theirs(results: &[Deleted]) -> bool {
+    results.contains(&Deleted::Theirs) && !results.contains(&Deleted::No)
 }
 
 pub(super) fn withdraw_checked<H: Host>(
     host: &mut H,
     row: &Row,
-    queue_ids: &[Option<&str>],
+    targets: &[Target<'_>],
     reason: &str,
     strict: bool,
     mut dispatch: Dispatch<'_>,
 ) -> Result<(), Fault> {
     let (shown, reason) = (reason.to_owned(), stored_reason(reason)); // v0.6.16-beta.4 (tosession.py)
-    let now = host.clock();
     let (thread, marker) = (thread_of(row), host.proof(row));
     let key = key_of(row);
     let Some((results, current)) = deleting(host, &key, &mut dispatch, |host| {
-        queue_ids
-            .iter()
-            .map(|id| delete(host, row, &thread, *id, strict))
-            .collect::<Vec<_>>()
+        let one = |target: &_| delete(host, row, &thread, *target, strict);
+        targets.iter().map(one).collect::<Vec<_>>()
     })?
     else {
         return Ok(());
     };
+    if theirs(&results) {
+        return ownership::hand_over(host, &current);
+    }
     // A concurrent stop wins over a releasable reason, but can never
     // convert an uncertain or duplicate submission into a releasable one.
     let reason = if columns(&current).cancel_requested().coerced() {
@@ -361,13 +368,18 @@ pub(super) fn withdraw_checked<H: Host>(
         told.insert(Str::lit("withdraw_reason"), Value::from(reason));
         told
     };
-    if !results.is_empty() && results.iter().all(|done| *done) {
+    if !results.is_empty() && results.iter().all(|done| *done == Deleted::Yes) {
+        let Target::Row(queue_id) = targets[0] else {
+            return Ok(()); // only a named row can have been deleted
+        };
+        // The whole observation time runs from here: the delete itself may have taken a good part of it.
+        let now = host.clock();
         let changes = row_of(vec![
             ("state", Value::from("withdrawn_unconfirmed")),
             ("withdraw_reason", Value::from(reason.as_str())),
             ("withdrawn_at", Value::Float(now)),
             ("withdraw_deleted", Value::Bool(true)),
-            ("queue_id", queue_ids[0].map_or(Value::Null, Value::from)),
+            ("queue_id", queue_id.into()),
             ("last_error", Value::from(shown.as_str())),
             ("next_retry_at", Value::Float(now + 1.0)),
         ]);
@@ -427,6 +439,7 @@ pub(super) fn withdraw_checked<H: Host>(
         return remaining.map(|_| ()).map_err(Fault::from_class);
     }
     // Gone, but not by our hand: dispatched, or removed in Codex.
+    let now = host.clock();
     let changes = row_of(vec![
         ("state", Value::from("withdrawn_unconfirmed")),
         ("withdraw_reason", Value::from(reason.as_str())),

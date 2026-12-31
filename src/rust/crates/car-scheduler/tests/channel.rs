@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use car_machine::domain::states::{RecordState, plain_move};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_public::RELEASABLE_WITHDRAWALS;
@@ -39,6 +40,10 @@ fn merge(row: &mut Row, changes: &Row) {
 mod questions;
 use questions::stub;
 
+#[path = "channel/clock.rs"]
+mod clock;
+#[path = "channel/edited.rs"]
+mod edited;
 #[path = "channel/interleaved.rs"]
 mod interleaved;
 #[path = "channel/lasting.rs"]
@@ -60,6 +65,8 @@ struct World {
     log_outage: Cell<bool>,
     /// Codex's queue: (queue id, thread, proof).
     queue: RefCell<Vec<(String, String, String)>>,
+    /// What each read of the queue says of its items' words, the last one from then on. None: that read fails.
+    digests: RefCell<Vec<edited::Read>>,
     /// Codex's history rows that hold a proof: (proof, row).
     history: RefCell<Vec<(String, Map)>>,
     /// What the next deletes answer (true: deleted and gone); empty is true.
@@ -83,6 +90,11 @@ impl Store for World {
     fn update(&self, key: &str, changes: &Row, _: Option<f64>, _: Option<&str>, _: i64) -> Py<()> {
         self.writes.set(self.writes.get() + 1);
         if let Some(row) = self.rows.borrow_mut().get_mut(key) {
+            if let Some(to) = text_of(changes, "state") {
+                let state = |word: Option<&str>| word.and_then(RecordState::parse).unwrap();
+                let from = state(text_of(row, "state"));
+                assert!(plain_move(from, state(Some(to))), "{from:?} to {to}");
+            }
             merge(row, changes);
         }
         Ok(())
