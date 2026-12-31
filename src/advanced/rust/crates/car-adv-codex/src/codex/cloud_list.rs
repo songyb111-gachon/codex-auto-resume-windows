@@ -12,6 +12,7 @@ mod confirm;
 mod shown;
 pub use confirm::{Confirmed, confirm};
 use shown::Times;
+pub(super) use shown::clock;
 pub use shown::{Less, Listed};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -347,7 +348,7 @@ impl<'a> Walk<'a> {
         stopped: &'a dyn Fn() -> bool,
         deadline: Instant,
     ) -> Result<Self, Coverage> {
-        let at = shown::clock();
+        let at = clock();
         let (console, folder) = open(system, program, home)?;
         Ok(Walk {
             console,

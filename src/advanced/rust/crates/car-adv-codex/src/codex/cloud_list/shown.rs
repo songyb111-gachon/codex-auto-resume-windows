@@ -119,7 +119,7 @@ impl super::Census {
     }
 }
 
-pub(super) fn clock() -> i64 {
+pub(in crate::codex) fn clock() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs() as i64)
