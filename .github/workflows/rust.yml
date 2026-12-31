@@ -99,6 +99,7 @@ jobs:
           # Empty but in a release's call (the push's or dispatch's own commit); there, the release's commit or ref.
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          fetch-depth: 0  # car-ui's render_jobs reads the pictures of tag v0.6.26.
 
       - name: Install the pinned toolchain
         # Reads rust-toolchain.toml: channel, components and target.
