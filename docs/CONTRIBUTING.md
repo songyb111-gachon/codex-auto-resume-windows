@@ -54,7 +54,9 @@ That runs the suite against the Python reference in `src/`. From v0.6.27 the sam
 also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
 --release --locked` in `src/rust/` and in `src/advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
 --lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
-the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
+the engine and the advanced package to the Rust builds. There a test that skips because a program is not built
+fails the run, and names the program: the installers' tests also need the test programs the job `builds` in
+`.github/workflows/rust.yml` makes. The crates have tests of their own: in each
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
 --all-targets -- -D warnings`, `cargo test --locked` and `cargo deny --locked check`, as CI runs them.
 
@@ -73,7 +75,7 @@ only a push to `dev` or `main` and a release run, nor `rustdiff.yml`, which comp
 Python one every week and in a release: a green pull request says nothing about either. `rust.yml` also runs by
 itself on a push to the Rust work branches.
 
-What waits for what: three build jobs run beside each other and are joined into the one Rust build every
+What waits for what: the build jobs run beside each other and are joined into the one Rust build every
 suite part takes. The advanced edition's twenty-four simulated days, over an hour by themselves, are
 `.github/workflows/long-days.yml`, beside every push to `dev` and `main`; a release asks for a green run
 of it on the tagged commit and runs the days itself when there is none.

@@ -85,11 +85,17 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                      "--example advserve)",
                      # seat coreharness: the advanced lane's stub, with the advanced edition's plug
                      "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin "
-                     "--example car-core-stub)"):
+                     "--example car-core-stub)",
+                     # The installers' tests' reader and stand-ins, and the two proof cores as their own tests say.
+                     *("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-platform "
+                       "--example %s)" % name for name in ("probe", "standin_host", "standin_console")),
+                     *("(cd %s && . tools/rustflags.sh release && CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked "
+                       "-p %s --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg)"
+                       % each for each in (("src/rust", "car-bin"), ("src/advanced/rust", "car-adv-bin")))):
             self.assertIn(line + "\n", step + "\n")
         self.assertIn("shell: bash", step)
 
-    def test_the_three_builds_are_joined_whole_under_the_one_name(self):
+    def test_the_builds_are_joined_whole_under_the_one_name(self):
         """A build nobody joins, or one that keeps less than the lanes read, would show as skipped tests only."""
         builds, joined = self.jobs["builds"], self.jobs["rust-build"]
         listed = re.search(r"(?m)^        build: \[([a-z, -]+)\]\s*$", builds).group(1).split(", ")
@@ -99,11 +105,15 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         made = []
         for name, lines, kept in cases:
             with self.subTest(build=name):
-                folder = "src/rust" if name == "standard" else "src/advanced/rust"
+                folder = "src/rust" if name.startswith("standard") else "src/advanced/rust"
                 self.assertEqual(set(re.findall(r"\(cd (\S+) &&", lines)), {folder})
                 # Whatever a build keeps, it built: an example by its name, the programs by the build of the whole workspace.
                 whole = "cargo build --release --locked)" in lines
                 for path in kept.split():
+                    if path == folder[len("src/"):] + "/target/proofreg/release/codex-auto-resume.exe":
+                        self.assertEqual(lines.count(" --target-dir target/proofreg)"), 1)
+                        made.append("src/" + path)
+                        continue
                     self.assertTrue(path.startswith(folder[len("src/"):] + "/target/release/"), path)
                     self.assertTrue("--example %s)" % Path(path).stem in lines if "/examples/" in path else whole, path)
                     made.append("src/" + path)
@@ -111,7 +121,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         self.assertEqual(sorted(made), sorted(re.findall(r"(?m)^            (\S+)$", upload.split("path: |", 1)[1])))
         self.assertIn("          name: rust-part-${{ matrix.build }}\n          path: part\n",
                       _step(builds, "Keep this build's programs"))
-        taken = _step(joined, "Take the three builds")
+        taken = _step(joined, "Take the builds")
         self.assertIn("          pattern: rust-part-*\n          merge-multiple: true\n          path: src", taken)
         self.assertRegex(joined, r"(?m)^    needs: builds\s*$")
         self.assertIn("fail-fast: false", builds)
@@ -126,7 +136,8 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         read = ["src/rust/target/release/car-core-stub.exe", "src/rust/target/release/car-harness.exe",
                 "src/rust/target/release/examples/surface_probe.exe",
                 "src/advanced/rust/target/release/examples/advserve.exe",
-                "src/advanced/rust/target/release/examples/car-core-stub.exe", *lanes.MUST_RUN.values()]
+                "src/advanced/rust/target/release/examples/car-core-stub.exe",
+                *(build for builds in lanes.MUST_RUN.values() for build in builds)]
         for path in read:
             with self.subTest(path=path):
                 self.assertTrue(any(fnmatch.fnmatch(path, each) for each in globs), globs)
@@ -172,7 +183,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                 self.assertTrue(all(dealt))
                 self.assertEqual(sorted(name for part in dealt for name in part), sorted(lanes.files(lane)))
 
-    def test_the_suite_step_is_this_parts_run_on_rust_with_the_hook_launcher_held_to_run(self):
+    def test_the_suite_step_is_this_parts_run_on_rust_with_what_reads_a_build_held_to_run(self):
         step = _step(self.jobs["rust-core"], "Run the suite on the Rust core, this part")
         self.assertIn("CODEX_AR_EDITION: ${{ matrix.edition }}", step)
         self.assertIn("PART: ${{ matrix.part }}", step)
@@ -181,7 +192,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                                        '--part "$env:PART/$env:PARTS" -v --annotate '), run)
         self.assertIn('--outcomes "$env:RUNNER_TEMP\\outcomes.json"', run)
         self.assertIn('--seconds "$env:RUNNER_TEMP\\seconds.json"', run)
-        self.assertIn("--must-run tests/test_hook_launcher.py", run)
+        self.assertTrue(run.endswith(" --must-run built"), run)
         self.assertLess(self.jobs["rust-core"].index("Take the Rust build"), self.jobs["rust-core"].index(
             "Run the suite on the Rust core, this part"))
 
@@ -277,6 +288,75 @@ class WhichFilesALaneRunsTests(unittest.TestCase):
 
 class MustRunTests(unittest.TestCase):
     HOOK = "tests/test_hook_launcher.py"
+    # Tests of a skip that says so, and this file: no test of theirs reads a build.
+    PLANTED = {"tests/test_release_rust_payload.py", "tests/test_rust_lanes.py"}
+
+    def setUp(self):
+        self.jobs = _jobs()
+
+    def test_a_skip_for_want_of_a_build_fails_the_run_whatever_the_file(self):
+        """As the lane meets it: planted files, each through the worker every part starts."""
+        plants = {"says": ("not built: D:/x/examples/probe.exe (cargo build)", 1), "has": ("cargo has not built x.exe", 1),
+                  "none": ("cargo has built no release program in here", 1), "class": ("the core is not built", 1),
+                  "sub": ("not built here: x.exe", 1), "other": ("no Windows PowerShell", 0),
+                  "twin": ("a check the Rust core cannot be asked; twin: src/rust/x.rs", 0)}
+        bodies = {"class": "    @classmethod\n    def setUpClass(cls):\n        raise unittest.SkipTest(%r)\n"
+                           "    def test_it(self):\n        pass\n",
+                  "sub": "    def test_it(self):\n        with self.subTest(name='x'):\n            self.skipTest(%r)\n"}
+        with tempfile.TemporaryDirectory(prefix="car-lanes-") as folder:
+            root = Path(folder).resolve()
+            for part in ("tests/rustdiff", "tests/data", "scripts"):
+                (root / part).mkdir(parents=True)
+            tp = lanes.parts_module()
+            (root / "scripts" / "test_parts.py").write_bytes((ROOT / "scripts" / "test_parts.py").read_bytes())
+            for name, (reason, _code) in plants.items():
+                body = bodies.get(name, "    def test_it(self):\n        self.skipTest(%r)\n") % reason
+                (root / "tests" / ("test_%s.py" % name)).write_text(
+                    "import unittest\nclass T(unittest.TestCase):\n%s    def test_runs(self):\n        pass\n" % body, encoding="utf-8")
+            said = []
+            environment = {name: value for name, value in os.environ.items() if name != "CODEX_AR_CORE"}
+            with unittest.mock.patch.dict(os.environ, environment, clear=True), \
+                    unittest.mock.patch.object(lanes, "ENVIRONMENT", {}), \
+                    unittest.mock.patch.object(tp, "ROOT", root), \
+                    unittest.mock.patch.object(tp, "__file__", str(root / "scripts" / "test_parts.py")), \
+                    unittest.mock.patch.object(tp, "write_out", lambda data: None), \
+                    unittest.mock.patch.object(tp, "say", said.append):
+                for name, (reason, code) in plants.items():
+                    for lane in lanes.LANES:
+                        with self.subTest(plant=name, lane=lane):
+                            said.clear()
+                            self.assertEqual(lanes.run_files(lane, ["tests/test_%s.py" % name], None, False, []), code)
+                            self.assertEqual(sum(reason in line for line in said if line.startswith("::error ")), code)
+
+    def test_a_part_of_a_lane_fails_by_the_same_look(self):
+        tp = lanes.parts_module()
+        for reason, code in (("not built: probe.exe", 1), ("no Windows PowerShell", 0)):
+            def main(argv):
+                Path(argv[argv.index("--outcomes") + 1]).write_text(json.dumps({
+                    "files": ["tests/test_x.py"], "outcomes": {"test_x.T.test_a": "skip"}, "skips": {"test_x.T.test_a": reason}}),
+                    encoding="utf-8")
+                return 0
+            with self.subTest(reason), unittest.mock.patch.object(tp, "LANES", tp.LANES), unittest.mock.patch.object(tp, "main", main), \
+                    unittest.mock.patch.object(tp, "say"), unittest.mock.patch.dict(os.environ, {}):
+                self.assertEqual(lanes.run_lane("standard", (1, 7), [], None, []), code)
+
+    def test_only_what_the_package_job_proves_may_say_so(self):
+        setup = "not built here: CodexAutoResume-Advanced-Setup-v0.6.30.exe"
+        record = "x.exe was not built by cargo in this checkout (no x.d)"
+        for test, reason, fails in (("test_rust_release.A.test_b (edition='advanced')", setup, 0), ("test_x.A.test_b", setup, 1),
+                                    ("test_rust_release.A.test_b", "not built here: codex-auto-resume.exe", 1),
+                                    ("test_launcher_provenance.A.test_b", record, 0),
+                                    ("test_launcher_provenance.A.test_b", "x.exe is not built here", 1),
+                                    ("setUpClass (test_rust_release.A)", "not built: cargo build --release", 1)):
+            with self.subTest(test=test, reason=reason):
+                self.assertEqual(len(lanes.unbuilt({"skips": {test: reason}})), fails)
+
+    def test_the_word_for_all_of_them_is_every_file_that_reads_a_build(self):
+        with unittest.mock.patch.object(lanes, "missing", lambda must: []), unittest.mock.patch.dict(os.environ), \
+                unittest.mock.patch.object(lanes, "surface_probe", lambda: "painter"), \
+                unittest.mock.patch.object(lanes, "run_lane", return_value=0) as run:
+            self.assertEqual(lanes.main(["--lane", "standard", "--part", "1/7", "--must-run", "built"]), 0)
+        self.assertEqual(run.call_args.args[4], sorted(lanes.MUST_RUN))
 
     def test_a_skip_in_a_file_of_this_part_fails_it(self):
         document = {"files": [self.HOOK], "outcomes": {"test_hook_launcher.SourceTests.test_a": "pass",
@@ -313,16 +393,32 @@ class MustRunTests(unittest.TestCase):
             tp.LANES = original
 
     def test_each_must_run_file_names_the_build_it_reads_and_a_missing_build_is_named(self):
-        self.assertEqual(sorted(lanes.MUST_RUN), ["src/advanced/tests/test_advanced_page_standard.py", self.HOOK])
-        for path, built in lanes.MUST_RUN.items():
+        for path, builds in lanes.MUST_RUN.items():
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_file())
-                self.assertTrue(built.startswith(("src/rust/target/release/", "src/advanced/rust/target/release/")))
+                self.assertTrue(builds)
+                for built in builds:
+                    self.assertRegex(built, r"^src/(advanced/)?rust/target/(proofreg/)?release/")
+        # Every file that can skip for want of a build is one of them, or one the package job runs whole.
+        texts = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in (ROOT / "tests").glob("test_*.py")}
+        skips = {name for name, text in texts.items()
+                 if re.search(r"proofs\.SKIP|(?:[Ss]kip\w*|return)\b.*\b(?:not built|built no)\b", text)}
+        while more := {name for name, text in texts.items() if name not in skips
+                       and any("tests/%s.py" % each in skips for each in re.findall(r"(?m)^import (test_\w+)", text))}:
+            skips |= more
+        self.assertEqual(skips - {path for path, _said in lanes.IN_PACKAGE} - self.PLANTED, {
+            path for path in lanes.MUST_RUN if path.startswith("tests/")})
+        package = " ".join(_run(_step(self.jobs["package"], step)) for step in (
+            "The installer's proofs on scratch homes", "The programs cargo built here are this tree's")).split()
+        for path, _said in lanes.IN_PACKAGE:
+            self.assertIn(Path(path).stem, package)
         with tempfile.TemporaryDirectory() as scratch:
             with unittest.mock.patch.object(lanes, "ROOT", Path(scratch)):
                 found = lanes.missing([self.HOOK])
+                every = lanes.missing(sorted(lanes.MUST_RUN))
         self.assertEqual(len(found), 1)
         self.assertIn("codex-auto-resume-hook.exe", found[0])
+        self.assertEqual(len(every), sum(len(builds) for builds in lanes.MUST_RUN.values()))
         self.assertEqual(lanes.missing(["tests/test_other.py"]), [])
 
     def test_the_command_refuses_before_running_where_a_build_is_missing(self):
@@ -427,7 +523,7 @@ class MainViewTests(unittest.TestCase):
     def test_the_run_lines_are_the_lanes_own(self):
         core = _run(_step(self.jobs["rust-main-view"], "Run the standard lane on main's tree on the Rust core, this part"))
         self.assertEqual(core, 'python tests/rustdiff/rust_lanes.py --lane standard --part "$env:PART/$env:PARTS" -v '
-                               '--annotate --outcomes "$env:RUNNER_TEMP\\outcomes.json" --must-run tests/test_hook_launcher.py')
+                               '--annotate --outcomes "$env:RUNNER_TEMP\\outcomes.json" --must-run built')
         proxy = self.jobs["rust-main-view-proxy"]
         run = _run(_step(proxy, "The advanced proxy's GREEN files on main's tree, on the reference and on Rust, this part"))
         self.assertEqual(run, 'python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" '
