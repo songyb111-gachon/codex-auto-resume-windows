@@ -68,8 +68,9 @@ pub(crate) fn not_waiting(state: &str) -> &'static str {
 /// (accepted, detail): the answer of a person's action.
 pub type Answer = (bool, Value);
 
+/// Whether a sending nobody confirmed is still looked for in Codex.
 // At the last instant of reconciliation a late queue receipt can still change the row.
-fn followed(row: &Row, now: f64) -> Result<bool> {
+pub fn followed(row: &Row, now: f64) -> Result<bool> {
     if text_of(row, "state") != Some(RecordState::SubmissionUnknown.as_str()) {
         return Ok(false);
     }

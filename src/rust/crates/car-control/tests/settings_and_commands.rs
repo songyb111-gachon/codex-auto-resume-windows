@@ -4,6 +4,8 @@
 mod answers;
 mod twin_common;
 
+#[path = "settings_and_commands/cancelled.rs"]
+mod cancelled;
 #[path = "settings_and_commands/held_project.rs"]
 mod held_project;
 #[path = "settings_and_commands/once_words.rs"]

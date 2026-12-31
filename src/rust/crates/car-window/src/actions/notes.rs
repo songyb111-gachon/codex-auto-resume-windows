@@ -133,6 +133,14 @@ impl Note {
                         w.embed(failed)
                     ));
                 }
+                let withdrawing = number(r, "withdrawing") as i32;
+                if withdrawing > 0 {
+                    body.push_str(&format!(
+                        " · {}: {}",
+                        w.s("code.withdrawing"),
+                        w.embed(withdrawing)
+                    ));
+                }
                 body
             }
             Rescan => {

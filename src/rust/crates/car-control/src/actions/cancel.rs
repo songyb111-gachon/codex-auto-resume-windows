@@ -1,6 +1,39 @@
 use super::*;
 
+/// What a repeated cancel says while the first one is still being carried out.
+const WITHDRAWING: &str = "already cancelled; a continuation already handed to Codex is withdrawn if it is still \
+                           queued, and one already running is not stopped";
+
+pub(super) fn still_withdrawing(message: &Value) -> bool {
+    pyval::text(message) == Some(WITHDRAWING)
+}
+
 impl Control {
+    /// Whether a cancel asked for earlier is still being carried out on one of these records.
+    fn being_withdrawn(&self, effects: &Value) -> Res<bool> {
+        let Value::Object(effects) = effects else {
+            return Ok(false);
+        };
+        let store = self.open_current()?;
+        for id in effects.keys() {
+            let Some(found) = store
+                .record(&InterruptionId::new(id.clone()))
+                .map_err(from_store)?
+            else {
+                continue;
+            };
+            let each = found.as_ref();
+            if each.cancel_requested().coerced()
+                && (!in_state(each, RecordState::is_terminal)
+                    || car_store::actions::followed(found.to_row(), self.host.now())
+                        .map_err(from_store)?)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// One exact interruption stopped, and what continues it. Retried while the watcher is writing, for
     /// CANCEL_RETRY_SECONDS.
     pub fn cancel_interruption(&self, id: &Value, actor: &str) -> Res<Value> {
@@ -74,7 +107,9 @@ impl Control {
                 .any(|effect| pyval::text(effect) == Some("cancel_requested")),
             _ => false,
         };
-        let message = if !changed {
+        let message = if !changed && self.being_withdrawn(&effects)? {
+            WITHDRAWING
+        } else if !changed {
             "already finished; nothing to stop"
         } else if requested {
             "cancelled; a continuation already handed to Codex is withdrawn if it is still queued, and one already \

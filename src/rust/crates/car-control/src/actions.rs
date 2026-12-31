@@ -576,6 +576,8 @@ impl Control {
     pub fn cancel_all_pending(&self, actor: &str) -> Res<Value> {
         let records = self.open_current()?.pending_records().map_err(from_store)?;
         let (mut cancelled, mut finished, mut failed) = (0i64, 0i64, 0i64);
+        // Cancelled before, and not over yet.
+        let mut withdrawing = 0i64;
         for each in &records {
             match self.cancel_interruption(each.field("interruption_id"), actor) {
                 Err(Failure::Control(_)) => failed += 1,
@@ -583,18 +585,24 @@ impl Control {
                 Ok(result) => {
                     if pyval::get(&result, "changed").is_ok_and(pyval::truthy) {
                         cancelled += 1;
+                    } else if pyval::get(&result, "message").is_ok_and(cancel::still_withdrawing) {
+                        withdrawing += 1;
                     } else {
                         finished += 1;
                     }
                 }
             }
         }
-        Ok(object(vec![
+        let mut reply = vec![
             ("requested", Value::from(records.len() as i64)),
             ("cancelled", Value::from(cancelled)),
             ("already_finished", Value::from(finished)),
             ("failed", Value::from(failed)),
-        ]))
+        ];
+        if withdrawing > 0 {
+            reply.push(("withdrawing", Value::from(withdrawing)));
+        }
+        Ok(object(reply))
     }
 
     /// Finished recoveries hidden from History; nothing deleted.
