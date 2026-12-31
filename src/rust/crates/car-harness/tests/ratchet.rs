@@ -121,7 +121,7 @@ fn the_baseline_holds_every_shipped_crate_of_the_standard_workspace() {
         .expect("the standard workspace");
     assert_eq!(
         standard.len(),
-        22,
+        23,
         "{:?}",
         standard.keys().collect::<Vec<_>>()
     );
@@ -131,6 +131,7 @@ fn the_baseline_holds_every_shipped_crate_of_the_standard_workspace() {
     );
     for name in [
         "car-deploy",
+        "car-setup",
         "car-machine",
         "car-engine",
         "car-platform",
