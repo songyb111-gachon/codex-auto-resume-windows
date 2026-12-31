@@ -450,6 +450,16 @@ pub fn uninstall(registry: &dyn Registry) -> Result<bool, StartupError> {
 
 // ------------------------------------------------------------------------------------------ a key's own values
 
+impl crate::registry::Value {
+    /// The text of a text value.
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            Self::Str(text) => Some(text),
+            _ => None,
+        }
+    }
+}
+
 /// The values of `names` under the HKCU key `path` that exist, or None when the key does not.
 pub fn read_key(
     registry: &dyn Registry,
