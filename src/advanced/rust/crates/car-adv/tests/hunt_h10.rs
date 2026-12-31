@@ -120,6 +120,47 @@ fn a_sent_continuation_spends_one_in_the_same_write() {
     }
 }
 
+/// Codex took it and the watcher ended before that was written down: the first look after finds it, and it was one.
+#[test]
+fn one_found_to_have_gone_is_counted_as_one() {
+    for movement in ["delivered", "unproven", "handed_over"] {
+        let home = Home::new(&format!("found-{movement}"));
+        let state = &home.0;
+        let key = Value::from("c".repeat(64));
+        let next = Value::from("d".repeat(64));
+        state
+            .set_keep_going(&THREAD.into(), &1.into(), &Value::Null)
+            .unwrap();
+        assert!(add(state, &key, "keep_going", ContinuationKind::KeepGoing));
+        state
+            .launch_continuation(&key, &"keep_going".into(), Some(NOW as f64))
+            .unwrap();
+        // The turn it started has ended well, and the next one was decided on before this one was looked for.
+        assert!(add(state, &next, "keep_going", ContinuationKind::KeepGoing));
+        let one = rusqlite::Connection::open(&state.path).unwrap();
+        one.execute(
+            "UPDATE records SET state='in_flight',claimed_at=1,claims=1 WHERE record_id=?",
+            ["c".repeat(64)],
+        )
+        .unwrap();
+        for _ in 0..2 {
+            state
+                .continuation_moved(&key, &movement.into(), &Value::Null, &Value::Null)
+                .unwrap();
+            let Value::Object(row) = &state.keep_going(&THREAD.into()).unwrap() else {
+                panic!()
+            };
+            assert_eq!(row.get("used"), Some(&1.into()), "{movement}");
+            assert_eq!(row.get("state"), Some(&"done".into()));
+            assert_eq!(row.get("reason"), Some(&"count_spent".into()));
+        }
+        let waiting = state
+            .continuations(&"keep_going".into(), &Value::Null, &Value::Bool(true))
+            .unwrap();
+        assert!(waiting.is_empty(), "nothing past the number: {waiting:?}");
+    }
+}
+
 #[test]
 fn disabling_after_reset_cancels_only_the_follow_up() {
     let home = Home::new("later");

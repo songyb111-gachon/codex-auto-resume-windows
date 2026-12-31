@@ -313,13 +313,15 @@ impl AdvancedState {
             if self.of_another(connection, record_id, &movement)? {
                 return Ok(None);
             }
+            // Clearing the words is also the receipt: a replayed move costs nothing, and one whose send was never written
+            // down is counted by the first move that says it had left.
+            if matches!(movement.as_str(), "sent" | "delivered" | "unproven" | "handed_over")
+                && py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])
+                && !matches!(sql::get(&row, "words"), Value::Null)
+            {
+                Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
+            }
             if movement == "sent" {
-                // Clearing the words is also the receipt. Replaying the move costs nothing.
-                if py::is_word(sql::get(&row, "capability"), &[KEEP_GOING])
-                    && !matches!(sql::get(&row, "words"), Value::Null)
-                {
-                    Self::use_one(connection, sql::get(&row, "thread_id"), now)?;
-                }
                 left(connection, Kind::Continuation, record_id)?;
                 sql::exec(
                     connection,
@@ -563,6 +565,18 @@ impl AdvancedState {
                 thread_id.clone(),
             ],
         )?;
+        if spent {
+            // Decided on while the last one was not known to have gone: past the number the person chose.
+            let last = "n.capability='keep_going' AND n.thread_id=? AND c.state='waiting'";
+            let thread = std::slice::from_ref(thread_id);
+            finish(
+                connection,
+                last,
+                thread,
+                ContinuationReason::ChainSpent.as_str(),
+                now,
+            )?;
+        }
         Ok(true)
     }
 
