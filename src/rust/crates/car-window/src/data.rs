@@ -33,6 +33,9 @@ pub enum Read {
     Plugin,
     Access,
     Host,
+    PluginAt(u64),
+    AccessAt(u64),
+    HostAt(u64),
     Compatibility,
     Status,
     StatusAt(u64),
@@ -51,9 +54,9 @@ impl Read {
             Self::Settings | Self::Observe => "settings",
             Self::Dashboard => "dashboard",
             Self::Statistics | Self::Recovered(_) => "statistics",
-            Self::Plugin => "plugin-copy",
-            Self::Access => "state-access",
-            Self::Host => "host-app",
+            Self::Plugin | Self::PluginAt(_) => "plugin-copy",
+            Self::Access | Self::AccessAt(_) => "state-access",
+            Self::Host | Self::HostAt(_) => "host-app",
             Self::Compatibility => "compatibility",
             Self::Status | Self::StatusAt(_) | Self::Failure => "status",
             Self::Seen => "failure-seen",
@@ -177,6 +180,7 @@ pub struct Data {
     retained_facts: Option<StatusSnapshot>,
     pub status: Option<StatusSnapshot>,
     pub(crate) heard: heard::Heard,
+    order: heard::Order,
     pub enabled: Option<bool>,
     pub results: HashMap<Read, Map>,
     pub live_compatibility: Option<(u64, Map)>,
@@ -275,8 +279,8 @@ impl Data {
             self.latest_status = Some(r);
             self.statuses += 1;
         }
-        // Independent fallback reads can outlive their batch's Compatibility reply.
-        let repeat = matches!(r, Read::Status | Read::Plugin | Read::Access | Read::Host);
+        r = self.order.asked(r, self.loading.contains(&r));
+        let repeat = r == Read::Status;
         if !self.loading.insert(r) && !repeat {
             return;
         }
@@ -365,14 +369,6 @@ impl Data {
             "statistics" => self.ask(Read::Statistics),
             "diagnostics" => self.diagnostics(),
             _ => {}
-        }
-    }
-    pub(crate) fn diagnostics(&mut self) {
-        if self.loading(Read::Compatibility) {
-            return;
-        }
-        for r in [Read::Plugin, Read::Access, Read::Host, Read::Compatibility] {
-            self.ask(r)
         }
     }
     pub fn period(&mut self, days: Option<u32>) {
@@ -552,6 +548,10 @@ impl Data {
     pub fn receive(&mut self, r: Read, update: crate::bridge::Update, now: u64) {
         let crate::bridge::Update { answer, tail } = update;
         self.loading.remove(&r);
+        let (r, number) = self.order.answered(r);
+        if self.order.old(r, number) {
+            return;
+        }
         if matches!(r, Read::Status | Read::StatusAt(_)) {
             self.statuses = self.statuses.saturating_sub(1);
             if self.busy.starting || self.latest_status.is_some_and(|last| last != r) {
@@ -675,6 +675,7 @@ impl Data {
                     if r == Read::Homes {
                         self.homes_generation = self.homes_generation.wrapping_add(1);
                     }
+                    self.order.show(r, number);
                     self.results.insert(target, result);
                 } else if !matches!(r, Read::Power | Read::Homes) {
                     self.results.remove(&target);
