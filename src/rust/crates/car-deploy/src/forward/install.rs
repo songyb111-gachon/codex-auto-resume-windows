@@ -202,11 +202,10 @@ impl Run<'_> {
 
     pub(super) fn backup(&mut self, file: RootFile) -> Result<()> {
         self.confirm_root(file)?;
-        if self.restore() {
-            self.store.save_original(&self.intent().inventory, file)?;
-            self.record.progress.migration = self.store.migration()?;
-            self.store.checkpoint(&self.record)?;
-        }
+        // A home that a removal left half taken away is installed as a new one and has originals all the same.
+        self.store.save_original(&self.intent().inventory, file)?;
+        self.record.progress.migration = self.store.migration()?;
+        self.store.checkpoint(&self.record)?;
         Ok(())
     }
 

@@ -1,6 +1,6 @@
 //! What an installation meets that no ordinary one does: a folder that is held, a file that was lost before, a clock that
 //! was set back.
-use super::recover::consistent;
+use super::recover::{consistent, interrupt};
 use super::*;
 use std::os::windows::fs::OpenOptionsExt;
 
@@ -96,4 +96,65 @@ fn a_missing_version_file_stops_no_recovery() {
         }
         consistent(&s, false, false);
     }
+}
+
+/// Everything of the installation's that a recovered home may not show any more, but for what was set aside for a person.
+fn leftovers(s: &Scratch) -> Vec<String> {
+    fs::read_dir(s.path("home"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| {
+            !name.contains(".retained-")
+                && [".migrating", ".old-", ".writing", ".codex-auto-resume-"]
+                    .iter()
+                    .any(|part| name.contains(part))
+        })
+        .collect()
+}
+
+/// A removal that keeps the settings was cut short, and the version is installed again: a new installation over files
+/// that are still there. They are saved before they are replaced, as an update saves them.
+#[test]
+fn an_installation_over_a_half_removed_one_saves_what_it_replaces() {
+    let note = format!(r"home\{REMOVING}");
+    let half = || {
+        let s = seed(false);
+        s.put(
+            &note,
+            "An uninstall of Codex Auto Resume is under way here.\r\n",
+        );
+        s
+    };
+    let count = |event: &'static str| {
+        let s = half();
+        let guard = crate::points::observe(move |action, name| {
+            if format!("{action}:{name}") == event {
+                return Err(Unreadable::Denied);
+            }
+            Ok(())
+        });
+        let mut case = scenario(false);
+        case.setup = 0;
+        case.run_install(&s, &[], false).unwrap_err();
+        drop(guard);
+        let record = Coordinator::read(&fs::read(s.path("home").join(PHASE)).unwrap()).unwrap();
+        assert!(record.intent.source.is_none());
+        let saved = s.path(r"home\CodexAutoResumeSettings.exe.migrating");
+        assert_eq!(fs::read(saved).unwrap(), b"old", "{event}");
+        let mut case = next(true);
+        let answer = case.run_install(&s, &[], false);
+        assert!(answer.is_ok(), "{event} {answer:?} {:?}", case.lines);
+        for path in &REQUIRED[4..] {
+            assert_eq!(fs::read(mapped(&s, "home", path)).unwrap(), b"content");
+        }
+        assert_eq!(leftovers(&s), [""; 0], "{event}");
+        assert_eq!(fs::read(s.path(r"home\config\keep")).unwrap(), b"data");
+    };
+    count("replaced:CodexAutoResumeSettings.exe");
+    count("exit:setup");
+    let s = half();
+    let mut case = scenario(false);
+    case.setup = 0;
+    case.run_install(&s, &[], false).unwrap();
+    assert_eq!(leftovers(&s), [""; 0]);
 }

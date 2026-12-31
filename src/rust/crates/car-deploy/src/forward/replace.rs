@@ -315,19 +315,16 @@ impl Run<'_> {
                 let _ = self.home.retire(path);
             }
         }
-        if self.restore() {
-            for (file, proof) in &self.originals.roots {
-                if proof.is_none() || (*file == RootFile::Uninstaller && self.uninstaller.is_none())
-                {
-                    continue;
-                }
-                // Only the journal and the pending line decide anything. A copy
-                // that is held now is removed by the next run (leftovers).
-                let _ = Records::retire(self.home, &file.backup());
+        for (file, proof) in &self.originals.roots {
+            if proof.is_none() || (*file == RootFile::Uninstaller && self.uninstaller.is_none()) {
+                continue;
             }
-            if let Some(proof) = &self.originals.settings {
-                let _ = self.retire_tree(Path::new(SETTINGS_BACKUP), proof);
-            }
+            // Only the journal and the pending line decide anything. A copy
+            // that is held now is removed by the next run (leftovers).
+            let _ = Records::retire(self.home, &file.backup());
+        }
+        if let Some(proof) = &self.originals.settings {
+            let _ = self.retire_tree(Path::new(SETTINGS_BACKUP), proof);
         }
         if self.legacy {
             say(out, if busy { M::RuntimeBusy } else { M::RuntimeGone });
