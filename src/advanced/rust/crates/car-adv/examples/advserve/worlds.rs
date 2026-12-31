@@ -1,9 +1,8 @@
-//! The worlds of the shipped codes (maintainer Q3 (c), completion part 1): what a code made by car-adv's own `make` reads of
-//! the outside world - Codex's home and files, the app's channel, the backend and its sessions, the settings' locale -
-//! asked back of the test, each seam by its name (`{"ask": "world", "capability", "seam", "args"}`). The test answers
-//! with the reference's own function for it at the time of the ask (tests/rustdiff/advproxy/worlds.py), so what a test
-//! patched or set on the code (`code._stop = ...`, `patch.object(inuse, "home", ...)`) is what car-adv meets; what the
-//! code decides is car-adv's.
+//! The worlds of the shipped codes: what a code made by car-adv's own `make` reads of the outside world - Codex's home
+//! and files, the app's channel, the backend and its sessions, the settings' locale - asked back of the test, each seam
+//! by its name (`{"ask": "world", "capability", "seam", "args"}`). The test answers with the reference's own function
+//! for it at the time of the ask (tests/rustdiff/advproxy/worlds.py), so what a test patched or set on the code
+//! (`code._stop = ...`, `patch.object(inuse, "home", ...)`) is what car-adv meets; what the code decides is car-adv's.
 //!
 //! A shipped code this module makes no world for is car-adv's `capabilities::make`; the world those reach (the usage
 //! family's installed one) is [`refusing`] here, so nothing in this process ever reaches this PC's Codex.
@@ -302,7 +301,7 @@ impl Channel for AskObject {
             ],
         ))
     }
-    /// `session.call(method, params)` asked whole (seat proxy4a2): the reference's code calls `call`, which a test's own
+    /// `session.call(method, params)` asked whole: the reference's code calls `call`, which a test's own
     /// session may have alone (test_advanced_usage's `Session`); advproxy answers a session with none as its
     /// `receive(method, submit(method, params), params)`, which is the reference Session's own `call`.
     fn call(&mut self, method: &str, params: Option<Value>) -> Result<Value, SessionError> {
@@ -428,7 +427,7 @@ pub fn refusing() -> usage::World {
         backend: Arc::new(|_: &Paths| Err(Raised::new("AdapterError"))),
         open: Arc::new(|_: &Paths, _: &str| Err(SessionError::Adapter("backend_unavailable"))),
         keys: Arc::new(String::new),
-        // car-adv's own `_switched_at` over the saved accounts of a home of the run's temp tree (proxy5c2); none read
+        // car-adv's own `_switched_at` over the saved accounts of a home of the run's temp tree; none read
         // elsewhere
         switched: Arc::new(crate::ops_proxy5c::switched_at),
         ipc: Arc::new(Refuse),
@@ -447,7 +446,7 @@ pub fn make(
     let made: Box<dyn Code> = match definition.id.as_str() {
         "usage_meter" => {
             let meter = usage::UsageMeter::new(paths.clone(), world());
-            // seat proxy4a2: the test's `code._app_running`, asked at each look (None where it set none)
+            // The test's `code._app_running`, asked at each look (None where it set none)
             let asker = Asker {
                 session,
                 capability: definition.id.clone(),
@@ -469,7 +468,7 @@ pub fn make(
                 look_world(session, &definition.id, catalogs),
             ));
         }
-        // seat proxy4a2: the failed turn's items read of the Codex home the test told (its `plug.codex(...)`, kept in
+        // The failed turn's items read of the Codex home the test told (its `plug.codex(...)`, kept in
         // car-adv's registry by advproxy's `inuse.tell`) - nothing where none was told, as the reference's `_items`
         "unknown_failure_budget" => {
             return Some(car_adv::engine::admitted::make_unknown_failure_budget_with(
@@ -477,7 +476,7 @@ pub fn make(
                 told_items(&paths.home),
             ));
         }
-        // seat proxy4a2: keep_going's looks are empty_response's (its Codex home, turns and plan), asked of the test
+        // keep_going's looks are empty_response's (its Codex home, turns and plan), asked of the test
         "keep_going" => {
             return Some(car_adv::engine::keepgoing::make_with(
                 paths,
@@ -496,7 +495,7 @@ pub fn make(
                 goal_world(session, &definition.id),
             ));
         }
-        // seat proxy5a2: marker_free's session asked of the test - the code's `_session()`: a test's patched one, its
+        // marker_free's session asked of the test - the code's `_session()`: a test's patched one, its
         // `_open`, else the reference's default over the guarded `inuse.backend` (advproxy proxy5a2_goal.py)
         "marker_free_continuation" => {
             return Some(car_adv::engine::markerfree::make_with(
@@ -504,7 +503,7 @@ pub fn make(
                 open_of(session, &definition.id),
             ));
         }
-        // seat proxy5a: the run kinds' session, follower, app look, turns and unheld look asked of the test (the code's
+        // The run kinds' session, follower, app look, turns and unheld look asked of the test (the code's
         // `_open`, `follower`, `_app`, `_turns`, `_unheld`; ops_proxy5a.rs `run_world`) - none set, none reached
         "headless_run" => {
             return Some(car_adv::engine::headless::make_with(
@@ -524,15 +523,15 @@ pub fn make(
                 crate::ops_proxy5a::run_world(session, &definition.id),
             ));
         }
-        // seat proxy5g: the four codes withheld before, every hand asked of the test (ops_proxy5g.rs) - a hand it set
+        // The four codes withheld before, every hand asked of the test (ops_proxy5g.rs) - a hand it set
         // none of is refused.rs's refusing one
         "wake_for_reset" => crate::ops_proxy5g::wake_world(paths, session, &definition.id),
         "idle_update_check" => crate::ops_proxy5g::update_world(paths, session, &definition.id),
         "crash_restart" => crate::ops_proxy5g::restart_world(paths, session, &definition.id),
         "usage_analytics" => crate::ops_proxy5g::analytics_world(paths, session, &definition.id),
-        // seat proxy5h: core's records and the turn history asked of the test (ops_proxy5h.rs `power_code`)
+        // Core's records and the turn history asked of the test (ops_proxy5h.rs `power_code`)
         "power_after_tasks" => crate::ops_proxy5h::power_code(paths, session, &definition.id),
-        // seat proxy5i: open_to_send's five hands asked of the test (ops_proxy5i.rs `open_world`): the reference
+        // open_to_send's five hands asked of the test (ops_proxy5i.rs `open_world`): the reference
         // module's as the test replaced them, one it did not replace answering as the bare world
         "open_to_send" => {
             return Some(car_adv::engine::opentarget::make_with(
@@ -544,17 +543,17 @@ pub fn make(
         "stop_hook_continuation" => {
             return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));
         }
-        // seat proxy5e2: the shipped report flow, its hands asked of the test (ops_proxy5e_flow.rs `shipped`)
+        // The shipped report flow, its hands asked of the test (ops_proxy5e_flow.rs `shipped`)
         "compat_report" => return Some(crate::ops_proxy5e_flow::shipped(paths, session)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
-        // seat proxy5c: account_switch's read, salt, hold and record asked of the test (ops_proxy5c.rs)
+        // account_switch's read, salt, hold and record asked of the test (ops_proxy5c.rs)
         "account_switch" => return Some(crate::ops_proxy5c::account_world(paths, session)),
-        // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
+        // The status feed's start asked of the test (`code._launch`, else its patched start_due)
         "status_feed" => Box::new(car_adv::engine::feed::StatusFeed::new(
             paths.clone(),
             feed_launch(session, &definition.id),
         )),
-        // seat proxy5b2: the resident's mutex and start asked of the test (`code._running`, `code._launch`)
+        // The resident's mutex and start asked of the test (`code._running`, `code._launch`)
         "push_notices" => return Some(crate::ops_proxy5b3::push(paths, session, &definition.id)),
         "local_api" | "telegram_remote" => {
             return Some(crate::ops_proxy5b3::resident(
@@ -563,13 +562,13 @@ pub fn make(
                 &definition.id,
             ));
         }
-        // seat proxy4a: every hand of window_anchor asked of the test (worlds_proxy4a.rs)
+        // Every hand of window_anchor asked of the test (worlds_proxy4a.rs)
         "window_anchor" => Box::new(crate::worlds_proxy4a::anchor_world(
             paths,
             session,
             &definition.id,
         )),
-        // seat proxy5a3: the chat channel's session asked of the test - the code's `channel._open` the test set, else the
+        // The chat channel's session asked of the test - the code's `channel._open` the test set, else the
         // reference's default over the guarded `inuse.backend` (advproxy proxy5a3_chat.py)
         "codex_chat" => {
             return Some(car_adv::engine::chat::make_with(
@@ -583,7 +582,7 @@ pub fn make(
                 paths, open, running,
             ));
         }
-        // seat proxy5f3: steer_send's looks and its one write asked of the test (ops_proxy5f3.rs)
+        // steer_send's looks and its one write asked of the test (ops_proxy5f3.rs)
         "steer_send" => {
             return Some(crate::ops_proxy5f3::steer_code(
                 paths,
@@ -591,7 +590,7 @@ pub fn make(
                 &definition.id,
             ));
         }
-        // seat proxy5k: every hand of fleet_view asked of the test, its file calls too (ops_proxy5k.rs)
+        // Every hand of fleet_view asked of the test, its file calls too (ops_proxy5k.rs)
         "fleet_view" => crate::ops_proxy5k::fleet_world(paths, session),
         "reset_credit" => {
             let made = world();
@@ -606,9 +605,9 @@ pub fn make(
     Some(Some(made))
 }
 
-// ------------------------------------------------------------------ the continuation family's worlds (step 2)
+// ------------------------------------------------------------------ the continuation family's worlds
 
-/// Seat proxy5a: the session object `found` (`{"object": n}`) the test kept for `session`'s world of `capability`, as
+/// The session object `found` (`{"object": n}`) the test kept for `session`'s world of `capability`, as
 /// a channel - every call asked of it as the world's objects are (`seam: "object"`).
 pub fn channel_of(session: i64, capability: &str, found: &Value) -> Box<dyn Channel> {
     Box::new(AskObject {
@@ -644,7 +643,7 @@ fn ask_open(asker: &Asker) -> car_adv::engine::markerfree::Open {
     })))
 }
 
-/// seat proxy5a2: the session opener of a code a test made itself (its forwarder is its own world), asked as the
+/// The session opener of a code a test made itself (its forwarder is its own world), asked as the
 /// runtime's code's is (`{"ask": "world", "seam": "session"}`).
 pub fn open_of(session: i64, capability: &str) -> car_adv::engine::markerfree::Open {
     ask_open(&Asker {
@@ -653,7 +652,7 @@ pub fn open_of(session: i64, capability: &str) -> car_adv::engine::markerfree::O
     })
 }
 
-/// seat proxy5a2: a session object of the test's own, kept by its forwarder as number `object` (the `object` seam).
+/// A session object of the test's own, kept by its forwarder as number `object` (the `object` seam).
 pub fn object_of(session: i64, capability: &str, object: i64) -> Box<dyn Channel> {
     Box::new(AskObject {
         asker: Asker {
@@ -766,7 +765,7 @@ impl Looks for AskLooks {
     }
 }
 
-/// unknown_failure_budget's one seam (seat proxy4a2): `LocalSource(told home).turn_item_counts(thread, turn)` of the
+/// unknown_failure_budget's one seam: `LocalSource(told home).turn_item_counts(thread, turn)` of the
 /// Codex home the watcher told for `home` (car-adv `inuse::told`), counts only; None where none was told, where either
 /// id is no text, or where the read fails (the reference's `except Exception: return None`).
 pub fn told_items(home: &str) -> car_adv::engine::admitted::Items {
@@ -838,7 +837,7 @@ pub fn goal_world(session: i64, capability: &str) -> GoalWorld {
                 .and_then(|found| number(&found))
                 .unwrap_or(0.0)
         }),
-        // v0.6.26's tests have no seam for the Goal try (seat GF2): nothing is tried, as the reference.
+        // v0.6.26's tests have no seam for the Goal try: nothing is tried, as the reference.
         held: Arc::new(|_| None),
         engine: Arc::new(|| None),
         tries: None,
@@ -863,7 +862,7 @@ pub fn queue_world(session: i64, capability: &str) -> (Open, TurnRunning) {
     )
 }
 
-// ------------------------------------------------------------------ the codes S7.3a2 made (seat proxy3, step 2)
+// ------------------------------------------------------------------ the other codes
 
 /// The class a Python raise names, as the OSError car-platform's spawn reports (`os_class`'s kinds, reversed).
 fn os_error(class: &str) -> Option<std::io::Error> {
@@ -981,7 +980,7 @@ pub fn button_world(
     )
 }
 
-/// The status feed's `_launch(paths, now)` (seat proxy4b4): asked of the test (advproxy seam `p4b4_feed_launch`) - the
+/// The status feed's `_launch(paths, now)`: asked of the test (advproxy seam `p4b4_feed_launch`) - the
 /// code's `_launch` it set, else `launch.start_due(paths, now, "--feed")` as it patched it; nothing is started here.
 fn feed_launch(session: i64, capability: &str) -> car_adv::engine::feed::Launch {
     let asker = Asker {

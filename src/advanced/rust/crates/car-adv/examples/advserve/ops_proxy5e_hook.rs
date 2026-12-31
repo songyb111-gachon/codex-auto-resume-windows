@@ -1,4 +1,4 @@
-//! advserve's `p5e` calls of the Stop hook (seat proxy5e; advproxy `proxy5e_hook.py`): its format, its handler and its
+//! advserve's `p5e` calls of the Stop hook (advproxy `proxy5e_hook.py`): its format, its handler and its
 //! declaration, car-adv's `hook::format`, `hook::handler` and `control::hookplugin`.
 //!
 //! A format the test made crosses as its fields and is held here as car-adv's `HookFormat` (its words kept for the life

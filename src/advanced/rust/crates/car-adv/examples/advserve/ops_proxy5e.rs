@@ -1,9 +1,8 @@
-//! advserve's calls of seat proxy5e (proxy completion part 5, S7.3c's files): the compatibility report's reader and its
-//! file, answered by car-adv's (advproxy `proxy5e_*.py` forward them). Call `p5e` with `method` the function's dotted
-//! name and `args` its arguments as JSON. What the reference reads at the time of the call is handed (a constant a test
-//! patched) or asked back (`{"ask": "p5e", "name"}`: the watcher's view, the product's version, the Windows build), so a
-//! test's patch is what car-adv meets. A raise is the class the reference raises (`ReadRefused` and `DocumentRefused`
-//! with their code as the word).
+//! advserve's calls: the compatibility report's reader and its file, answered by car-adv's (advproxy `proxy5e_*.py`
+//! forward them). Call `p5e` with `method` the function's dotted name and `args` its arguments as JSON. What the
+//! reference reads at the time of the call is handed (a constant a test patched) or asked back (`{"ask": "p5e",
+//! "name"}`: the watcher's view, the product's version, the Windows build), so a test's patch is what car-adv meets. A
+//! raise is the class the reference raises (`ReadRefused` and `DocumentRefused` with their code as the word).
 //!
 //! `trace`: the test has replaced `sqlite3.connect` to see what is asked of the databases. While the call runs, every
 //! connection SQLite opens in this process is recorded with its file, whether it is read-only and every statement it

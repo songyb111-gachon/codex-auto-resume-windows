@@ -1,4 +1,4 @@
-//! advserve's calls of seat proxy4b4: the courier's address checks and its one way to a service, car-adv's
+//! advserve's calls: the courier's address checks and its one way to a service, car-adv's
 //! (`courier::address`, `courier::http`), forwarded by advproxy `proxy4b4_courier.py`. Call `p4b4` with `method`:
 //!
 //! * `address.url` / `address.smtp` / `address.token` / `address.mailbox` / `address.host` -
@@ -181,14 +181,14 @@ impl Opener for AskedOpener {
 /// opener, made by the courier's entry point alone).
 struct NoOpener;
 
-/// Seat proxy5b: the test's opener asked (`asker` the call's), for the courier's rounds (ops_proxy5b2.rs).
+/// The test's opener asked (`asker` the call's), for the courier's rounds (ops_proxy5b2.rs).
 pub(crate) fn asked_opener(asker: &Value) -> std::sync::Arc<dyn Opener> {
     std::sync::Arc::new(AskedOpener {
         asker: asker.clone(),
     })
 }
 
-/// Seat proxy5b: no opener handed - refused, nothing reaches the network.
+/// No opener handed - refused, nothing reaches the network.
 pub(crate) fn no_opener() -> std::sync::Arc<dyn Opener> {
     std::sync::Arc::new(NoOpener)
 }

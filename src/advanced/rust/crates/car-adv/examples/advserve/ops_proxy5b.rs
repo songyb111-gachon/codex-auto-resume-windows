@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5b (proxy completion part 5, the REST): call `p5b`, `method` the function's dotted
-//! name, `args` its arguments, `session` the runtime or state it takes, `asker` the test's side of the call.
+//! advserve's calls (the REST): call `p5b`, `method` the function's dotted name, `args` its arguments, `session` the
+//! runtime or state it takes, `asker` the test's side of the call.
 //!
 //! **The asked Secrets backend** ([`Asked`]): car-adv's `Secrets::new(registry, backend)` over a `credman::Backend`
 //! whose every target (`CodexAutoResume/advanced/<capability>/<name>`) is mapped back to (capability, name) and asked

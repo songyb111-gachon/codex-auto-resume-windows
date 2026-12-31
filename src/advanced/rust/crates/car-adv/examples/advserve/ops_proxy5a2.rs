@@ -1,5 +1,5 @@
-//! advserve's calls of seat proxy5a2 (the engine families, completion part 5 continued), forwarded by advproxy's
-//! `proxy5a2_*.py`. Call `p5a2` with `method`:
+//! advserve's calls (the engine families, continued), forwarded by advproxy's `proxy5a2_*.py`. Call `p5a2` with
+//! `method`:
 //!
 //! * `goal.new` / `goal.hook` / `goal.resume` / `goal.send` - a `GoalContinuation(paths, session=, home=, view=,
 //!   measured=, clock=)` a test makes itself: car-adv's, its world (the session, the goal read, M2b and the clock)
@@ -63,7 +63,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             word(field(line, "hook")).unwrap_or_default(),
         )
         .map_err(|class| Fault::class(&class)),
-        // seat inthost (H3a): usage_pause's own method an older version's replaced method calls on the code
+        // usage_pause's own method an older version's replaced method calls on the code
         Some(("hooked", "method")) => crate::hooked::method_call(
             word(field(line, "capability")).unwrap_or_default(),
             word(field(line, "name")).unwrap_or_default(),

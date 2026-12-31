@@ -1,5 +1,4 @@
-//! advserve's calls of seat proxy5f (proxy completion part 5): call `p5f`, `method` what is asked, `session` the
-//! runtime it is of.
+//! advserve's calls: call `p5f`, `method` what is asked, `session` the runtime it is of.
 //!
 //! `code.hook` - a hook of a shipped capability's code a test calls on the code itself (`code.gate("usage", record,
 //! {})` of `runtime._code_of(definition)`, test_advanced_reset_message): car-adv's code of that capability, made once by
@@ -10,7 +9,7 @@
 //! calls by name (test_advanced_watched_setup): car-adv's `watchlog::view_with` / `exported_with` over the runtime's
 //! state, its faults consulted as `surfaces` consults them, the runtime's clock.
 //!
-//! Seat proxy5f2 (test_advanced_keep_on): `arming.resender(record, states)` a test calls on the runtime's Arming
+//! test_advanced_keep_on: `arming.resender(record, states)` a test calls on the runtime's Arming
 //! ([`resender`]: car-adv's `Arming::resender`); the runtime's private `_send_again(record, states)` a test reads and
 //! replaces (`runtime._send_again`, `patch.object(runtime, "_send_again", side_effect=...)`): [`send_again`] answers
 //! car-adv's own, and an `ask` whose request says `send_again_replaced` runs under car-adv's test seam
@@ -83,7 +82,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
     }
 }
 
-// ------------------------------------------------------------------ seat proxy5f2: Keep on's Send again
+// ------------------------------------------------------------------ Keep on's Send again
 
 /// The states a test hands (`{capability: ArmingState}`, or the runtime's pairs), as car-adv's `States`.
 fn states_of(value: &Value) -> car_adv_policy::arming::States {

@@ -1,4 +1,4 @@
-//! P11 over the proxy (seat proxy3): the plug's ledger asked inside core's claim, answered by car-adv's ledger.
+//! P11 over the proxy: the plug's ledger asked inside core's claim, answered by car-adv's ledger.
 //!
 //! Core's claim runs in the test's process (the scenario proxy's store is the test's own), inside its
 //! `BEGIN IMMEDIATE` and under a savepoint (`store/ledger.py` `_ledger_holds`); there `Runtime.claim` (advproxy
