@@ -82,8 +82,14 @@ impl Claim {
             })
     }
 
-    fn message(&self) -> String {
-        format!("{MESSAGE}\n\n{}\n", ids::short_marker(&self.record))
+    /// The marker says whose message it is. It proves nothing here: that the message arrived is known by Codex's own
+    /// events, and that a later activity is this message's by the time of the claim.
+    fn message(&self, marked: bool) -> String {
+        if marked {
+            format!("{MESSAGE}\n\n{}\n", ids::short_marker(&self.record))
+        } else {
+            format!("{MESSAGE}\n")
+        }
     }
 }
 
@@ -93,6 +99,8 @@ pub struct Engine<'a> {
     pub program: &'a str,
     pub home: &'a Path,
     pub start: Start<'a>,
+    /// Whether the message ends with the marker of this program.
+    pub marked: bool,
     /// Whether the switch still stands as it stood for the claim (`AdvancedState::cloud_armed`).
     pub armed: &'a dyn Fn() -> bool,
     /// The wall clock, in seconds: a PC that slept since the claim must notice.
@@ -115,6 +123,7 @@ impl<'a> Engine<'a> {
             program,
             home,
             start: &cloud_apart::start,
+            marked: true,
             armed,
             clock: &clock,
             admission: Duration::from_secs(120),
@@ -375,7 +384,7 @@ pub fn send(
     let Some(output) = drain(&mut running.child) else {
         return Answer::Refused(Refusal::NotStarted);
     };
-    let message = claim.message();
+    let message = claim.message(engine.marked);
     let mut input = running.child.stdin.take();
     let mut held = Some(Refusal::NotPermitted);
     // An error of the guard on its way out comes after the message: what was handed over stays handed over.

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-use car_adv::engine::cloud::{Codex, Hands};
+use car_adv::engine::cloud::{Codex, Hands, Message};
 use car_adv_codex::codex::cloud_exec::{Answer, Refusal, Seen};
 use car_adv_policy::cloud::Scope;
 use car_adv_policy::cloud_time::Owner;
@@ -149,12 +149,17 @@ fn exercise(root: &Path) {
             claimed_at: Some(now()),
             ended_at: None,
         };
+        let message = Message {
+            row,
+            now: now(),
+            marked: true,
+        };
         let mut heard = Vec::new();
         let mut guard = |body: &mut dyn FnMut(bool)| {
             body(permitted);
             Ok(())
         };
-        let answer = hands.send(row, now(), &|| true, &mut guard, &going, &mut |seen| {
+        let answer = hands.send(message, &|| true, &mut guard, &going, &mut |seen| {
             heard.push(seen);
         });
         (answer, heard)

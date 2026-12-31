@@ -137,6 +137,7 @@ fn exercise(root: &Path) {
         let _ = fs::remove_file(&log);
         let mut engine = engine(&system, program, &home);
         (engine.admission, engine.follow) = (admission, follow);
+        engine.marked = index % 2 == 0;
         let asked = Cell::new(0);
         let mut heard = Vec::new();
         let start = Instant::now();
@@ -163,9 +164,11 @@ fn exercise(root: &Path) {
                 "||[codex-auto-resume:{}]|\n",
                 &format!("{index:064x}")[..16]
             );
-            assert!(
-                took.starts_with(THREAD) && took.ends_with(&marker),
-                "{took}"
+            let there = took.contains("codex-auto-resume");
+            assert!(took.starts_with(THREAD), "{took}");
+            assert_eq!(
+                (there, took.ends_with(&marker)),
+                (engine.marked, engine.marked)
             );
         }
     }

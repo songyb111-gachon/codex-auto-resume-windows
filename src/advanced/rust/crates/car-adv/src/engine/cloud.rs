@@ -20,15 +20,17 @@ use car_policy::plug::{Errand, Guards, View};
 use rusqlite::{Connection, OpenFlags, TransactionBehavior};
 
 use super::hookclaims::CORE_FILE;
+use super::markerfree;
 use super::supervise::{lock, word};
 use crate::capabilities::{Binding, Code, Ran, Said, Spoke, Told};
 use crate::codex::cloud_exec::{Answer, Seen};
 use crate::codex::cloud_usage::{Hold, observe, scopes};
+use crate::runtime::{Shared, scoped_for};
 use crate::state::cloud::{Armed, Recovery, Stage};
 use crate::state::{AdvancedState, Result};
 
 mod hands;
-pub use hands::{Codex, Hands, Listed};
+pub use hands::{Codex, Hands, Listed, Message};
 
 /// After a step the store refused.
 const QUIET: i64 = 60;
@@ -52,6 +54,15 @@ struct Memory {
     who: Option<Arc<Who>>,
     course: Course,
     quiet_until: i64,
+    /// Whether something else kept the messages back when it was last asked, and until when it did.
+    held: bool,
+    held_until: i64,
+}
+
+impl Memory {
+    fn held_until(&self, now: i64) -> i64 {
+        if self.held { now } else { self.held_until }
+    }
 }
 
 struct Inner {
@@ -78,9 +89,13 @@ fn started(body: impl FnOnce() + Send + 'static) -> bool {
 }
 
 impl Inner {
-    /// The state and the time. Never asked while `memory` is held: the runtime may be waiting for it.
+    /// The runtime. Never entered while `memory` or the binding is held: it may be waiting for them.
+    fn shared(&self) -> Option<Arc<Shared>> {
+        lock(&self.binding).as_ref()?.runtime.upgrade()
+    }
+
     fn state(&self) -> Option<(Arc<AdvancedState>, i64)> {
-        let shared = lock(&self.binding).as_ref()?.runtime.upgrade()?;
+        let shared = self.shared()?;
         Some(shared.enter(|runtime| (Arc::clone(&runtime.state), runtime.now() as i64)))
     }
 
@@ -99,7 +114,8 @@ impl Inner {
         ask: impl FnOnce(&mut Course, &World<'_>) -> R,
     ) -> Result<R> {
         let who = self.who();
-        let history = state.cloud_usage()?;
+        let held = lock(&self.memory).held_until(now);
+        let history = state.cloud_usage()?.held_until(held);
         let kept = match &who {
             Some(who) => state.cloud_rows(&who.scope)?,
             None => Vec::new(),
@@ -178,7 +194,8 @@ impl Inner {
             let known = signed_in.zip(owner).filter(|_| seen != Err(Hold::Identity));
             lock(&self.memory).who = known.map(|(scope, owner)| Arc::new(Who { scope, owner }));
             if let Ok(seen) = seen {
-                state.note_cloud_usage(seen.reading)?;
+                let held = lock(&self.memory).held_until(at);
+                state.note_cloud_usage(seen.reading, held)?;
                 percent = Some(seen.percent);
             }
         }
@@ -238,14 +255,34 @@ impl Inner {
         }
     }
 
-    /// The steps that need no guard, one after another. Whether the tick is to go on.
-    fn steps(&self) -> bool {
+    /// Whether a message may not go now: core says no, or another capability that is on keeps the messages of this
+    /// edition back. Then nothing is searched for either, and the day after the opening does not begin.
+    fn held(&self, now: i64, guards: &mut Guards<'_>) -> bool {
+        let mut permitted = false;
+        let asked = guards(&mut |yes| {
+            permitted = yes;
+            NULL.clone()
+        });
+        let shared = self.shared();
+        let held = !permitted
+            || asked.is_err()
+            || shared.is_none_or(|shared| shared.enter(|runtime| runtime.holds_back(ID)));
+        let mut memory = lock(&self.memory);
+        memory.held_until = if held { now } else { memory.held_until(now) };
+        memory.held = held;
+        held
+    }
+
+    /// The steps that need no guard, one after another. Whether the tick is to go on. `may`: a message may go now, so a
+    /// conversation is searched for.
+    fn steps(&self, may: bool) -> bool {
         for _ in 0..STEPS {
             let Some((state, now)) = self.state().filter(|_| !self.stopping.load(SeqCst)) else {
                 break;
             };
             let done = match self.next(&state, now) {
                 Ok(Next::Claim { .. } | Next::Send { .. }) => return true,
+                Ok(Next::Look { .. }) if !may => return true,
                 Ok(Next::Nothing | Next::Wait { .. }) => break,
                 Ok(next) => self.step(&state, &next, now),
                 Err(error) => Err(error),
@@ -258,7 +295,7 @@ impl Inner {
         false
     }
 
-    fn begin(self: &Arc<Self>) {
+    fn begin(self: &Arc<Self>, may: bool) {
         if self.stepping.swap(true, SeqCst) {
             return;
         }
@@ -266,7 +303,7 @@ impl Inner {
         let run = move || {
             let on = {
                 let _busy = Busy(&inner.stepping);
-                car_machine::caught::catch(|| inner.steps()).unwrap_or_else(|_| {
+                car_machine::caught::catch(|| inner.steps(may)).unwrap_or_else(|_| {
                     if let Some((_, now)) = inner.state() {
                         inner.quiet(now);
                     }
@@ -309,14 +346,9 @@ impl Inner {
         now: i64,
         guards: &mut Guards<'_>,
     ) -> Result<bool> {
-        let mut permitted = false;
-        let asked = guards(&mut |yes| {
-            permitted = yes;
-            NULL.clone()
-        });
-        let armed = lock(&self.memory).armed;
         // Nor for an account that another one may have taken the place of since it was read.
-        let may = permitted && asked.is_ok() && self.hands.stands();
+        let may = !self.held(now, guards) && self.hands.stands();
+        let armed = lock(&self.memory).armed;
         let Some(armed) = armed.filter(|_| may) else {
             return Ok(false);
         };
@@ -346,10 +378,17 @@ impl Inner {
         let _ = Self::note(state, &Next::Send { id: id.clone() }, now);
         let standing = || state.cloud_armed().is_ok_and(|found| found == Some(armed));
         let stopped = || self.stopping.load(SeqCst);
+        // `marker_free_continuation` is on: no message of this program carries the marker, this one neither.
+        let plain = |shared: &Arc<Shared>| {
+            scoped_for(shared, ID, |scoped| {
+                scoped.armed(&word(markerfree::CAPABILITY))
+            })
+        };
+        let marked = !self.shared().as_ref().is_some_and(plain);
+        let message = Message { row, now, marked };
         let sent = car_machine::caught::catch(|| {
             self.hands.send(
-                row,
-                now,
+                message,
                 &standing,
                 &mut |body| line.guarded(body),
                 &stopped,
@@ -417,8 +456,12 @@ impl Inner {
                 Ok(Next::Claim { id, due }) => self.claim(&state, (&id, &due), now, guards),
                 Ok(Next::Send { id }) => self.send(state, &id, now, guards).map(|()| false),
                 Ok(Next::Nothing | Next::Wait { .. }) => Ok(false),
-                Ok(_) => {
-                    self.begin();
+                Ok(next) => {
+                    let look = matches!(next, Next::Look { .. });
+                    let may = look && !self.held(now, guards);
+                    if may || !look {
+                        self.begin(may);
+                    }
                     Ok(false)
                 }
                 Err(error) => Err(error),

@@ -282,6 +282,17 @@ impl Runtime {
         Ok(found)
     }
 
+    /// Whether a capability that is on, other than `asking`, holds a continuation of this edition back now.
+    pub(crate) fn holds_back(&self, asking: &str) -> bool {
+        let states = self.states.borrow().clone();
+        let waiting = [("state", "waiting"), ("purpose", "continuation")]
+            .map(|(name, word)| (name.into(), Value::from(word)));
+        let on = |id: &&String| states.state_of(id) == ArmingState::Armed && *id != asking;
+        let holders = self.registry.iter().map(|definition| &definition.id);
+        let holders: Vec<_> = holders.filter(on).cloned().collect();
+        self.held(&holders, &Value::Object(waiting.into_iter().collect()))
+    }
+
     /// Whether one of `holders` holds `record` back this tick (`holds(dict(record)) is True`).
     fn held(&self, holders: &[String], record: &Value) -> bool {
         holders.iter().any(|id| {

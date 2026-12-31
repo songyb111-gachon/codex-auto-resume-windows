@@ -15,7 +15,7 @@ fn note(state: &AdvancedState, usage: Usage, from: i64, until: i64) -> History {
     for at in (from..=until).step_by(60) {
         let owner = owner(&scope());
         history = state
-            .note_cloud_usage(Reading { owner, usage, at })
+            .note_cloud_usage(Reading { owner, usage, at }, 0)
             .unwrap();
     }
     history
@@ -279,7 +279,7 @@ fn nothing_from_before_the_switch_or_after_its_end_is_kept() {
         at,
     };
     assert_eq!(
-        state.note_cloud_usage(reading(AT)).unwrap(),
+        state.note_cloud_usage(reading(AT), 0).unwrap(),
         History::default()
     );
     assert_eq!(state.cloud_armed().unwrap(), None);
@@ -287,7 +287,7 @@ fn nothing_from_before_the_switch_or_after_its_end_is_kept() {
     arm(&state);
     // `arm` is a minute before AT.
     assert_eq!(
-        state.note_cloud_usage(reading(AT - 61)).unwrap(),
+        state.note_cloud_usage(reading(AT - 61), 0).unwrap(),
         History::default()
     );
     let history = note(&state, Usage::Closed, CLOSED, LAST);
@@ -326,7 +326,7 @@ fn nothing_from_before_the_switch_or_after_its_end_is_kept() {
         Admission::Invalid
     );
     assert_eq!(
-        product.note_cloud_usage(reading(NOW)).unwrap(),
+        product.note_cloud_usage(reading(NOW), 0).unwrap(),
         History::default()
     );
     assert_eq!(state.cloud_usage().unwrap(), history);
@@ -367,7 +367,7 @@ fn a_damaged_usage_table_is_not_read_as_an_empty_one() {
             usage: Usage::Open,
             at: NOW + 60,
         };
-        assert!(state.note_cloud_usage(reading).is_err());
+        assert!(state.note_cloud_usage(reading, 0).is_err());
     }
 }
 

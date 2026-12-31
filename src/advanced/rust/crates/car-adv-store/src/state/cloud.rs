@@ -303,7 +303,8 @@ impl AdvancedState {
     }
 
     /// Keep one more usage reading, and end the waiting rows that have nothing left to wait for. Nothing is kept while the switch is off, and turning it off forgets them all.
-    pub fn note_cloud_usage(&self, reading: Reading) -> Result<History> {
+    /// `held`: until when something else kept the messages back.
+    pub fn note_cloud_usage(&self, reading: Reading, held: i64) -> Result<History> {
         if !self.registry.contains_capability(ID) {
             return Ok(History::default());
         }
@@ -314,7 +315,7 @@ impl AdvancedState {
             if !armed_before(db, reading.at)? {
                 return Ok(History::default());
             }
-            let mut history = cloud_schema::history(db)?;
+            let mut history = cloud_schema::history(db)?.held_until(held);
             let (owner, now) = (reading.owner.clone(), reading.at);
             history.read(reading);
             cloud_schema::keep(db, &history)?;

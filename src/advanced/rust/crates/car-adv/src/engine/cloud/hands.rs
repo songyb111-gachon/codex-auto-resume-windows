@@ -21,6 +21,14 @@ use crate::state::cloud::Recovery;
 /// Every conversation of a list with the look its row made.
 pub type Listed<'a> = &'a [(&'a str, Option<Look<'a>>)];
 
+/// The one message of a claimed row.
+pub struct Message {
+    pub row: Recovery,
+    pub now: i64,
+    /// Whether it ends with the marker of this program.
+    pub marked: bool,
+}
+
 pub trait Hands: Send + Sync {
     /// The Codex home the watcher drives.
     fn home(&self) -> Option<String>;
@@ -46,8 +54,7 @@ pub trait Hands: Send + Sync {
     /// The one message of a claimed row.
     fn send(
         &self,
-        row: Recovery,
-        now: i64,
+        message: Message,
         armed: &dyn Fn() -> bool,
         guard: &mut LaunchScope<'_>,
         stopped: &dyn Fn() -> bool,
@@ -169,13 +176,13 @@ impl Hands for Codex {
 
     fn send(
         &self,
-        row: Recovery,
-        now: i64,
+        message: Message,
         armed: &dyn Fn() -> bool,
         guard: &mut LaunchScope<'_>,
         stopped: &dyn Fn() -> bool,
         seen: &mut dyn FnMut(Seen),
     ) -> Answer {
+        let Message { row, now, marked } = message;
         let mut confirmed = std::mem::take(&mut *lock(&self.confirmed));
         confirmed.retain(|each| each.id() == row.thread);
         let claim = confirmed.pop().and_then(|each| Claim::of(row, &each, now));
@@ -186,6 +193,7 @@ impl Hands for Codex {
         let begin = |system: &dyn System, spawn: &Spawn| self.apart.start(system, spawn);
         let engine = Engine {
             start: &begin,
+            marked,
             ..Engine::new(codex.system.as_ref(), &codex.codex_exe, home, armed)
         };
         cloud_exec::send(&engine, claim, guard, stopped, seen)
