@@ -247,7 +247,6 @@ impl Store for Caught<dyn Store> {
         fn session() -> Session;
         fn errand_guard(check: &mut dyn FnMut() -> Py<bool>, body: &mut dyn FnMut(bool) -> Value) -> Value;
         fn submission_guard(interruption_id: &str, body: &mut dyn FnMut(bool) -> Value) -> Value;
-        fn submission_consent(id: &str, body: &mut dyn FnMut(Option<bool>) -> Value) -> Value;
         fn recent_claims(thread_id: &str, since: f64) -> Vec<Value>;
         fn reserve_detailed(interruption_id: &str, now: f64, claim: &Claim) -> Claimed;
         fn refund_launch(before: &Row, submitted: &Value, target: &str, reason: &str, now: f64, next: f64) -> bool;
