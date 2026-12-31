@@ -237,11 +237,12 @@ fn migration(
             exchange(
                 home,
                 &[
-                    (path.into(), dest.into(), proof.clone()),
+                    (path.into(), dest.clone().into(), proof.clone()),
                     (source.into(), path.into(), home.evidence(source)?),
                 ],
                 out,
             )?;
+            let _ = home.retire(Path::new(&dest));
         } else {
             home.restore_backup(source, path, &home.evidence(source)?, prior.as_ref())?;
         }

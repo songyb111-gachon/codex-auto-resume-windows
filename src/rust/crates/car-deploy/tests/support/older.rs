@@ -235,6 +235,14 @@ fn a_released_installers_journal_never_blocks_an_installation() {
             );
             assert!(!mapped(&s, "home", JOURNAL).exists(), "{what}");
             assert_eq!(fs::read(settings_db(&s)).unwrap(), b"history", "{what}");
+            // No program runs from them here, so nothing is left for a later sweep.
+            let left = super::recover::leftovers(&s);
+            assert!(
+                !left
+                    .iter()
+                    .any(|name| name.contains(".exe.old-") || name.contains(".ico.old-")),
+                "{what} {left:?}"
+            );
             if case.restored && !python {
                 super::recover::consistent(&s, false, true);
             }
