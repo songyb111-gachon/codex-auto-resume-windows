@@ -86,10 +86,9 @@ pub fn request(paths: &Paths, extra: &[&str]) -> Spawn {
 fn spawn_child(paths: &Paths, extra: &[&str], seams: &Seams<'_>) -> Option<Child> {
     let mut child = (seams.start)(&request(paths, extra)).ok()?;
     if (seams.adopt)(&mut child).is_err() {
-        let until = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < until && matches!(child.try_wait(), Ok(None)) {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        let _ = wait_for_exit(Duration::from_secs(5), false, |left| {
+            child.wait_timeout(left)
+        });
         return None;
     }
     let mut children = CHILDREN
@@ -181,21 +180,45 @@ pub fn start_due(paths: &Paths, now: Option<f64>, extra: &[&str]) -> bool {
 /// where it did not start or has not finished (it is then left to finish, in the job).
 pub fn run_with(paths: &Paths, extra: &[&str], timeout: i64, seams: &Seams<'_>) -> Option<i32> {
     let mut child = spawn_child(paths, extra, seams)?;
-    let until = Instant::now() + Duration::from_secs(timeout.max(0) as u64);
+    let limit = Duration::from_secs(timeout.max(0) as u64);
+    if let Some(status) = wait_for_exit(limit, true, |left| child.wait_timeout(left)) {
+        return status.code();
+    }
+    CHILDREN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(child);
+    None
+}
+
+fn wait_for_exit<T>(
+    limit: Duration,
+    retry_errors: bool,
+    mut wait: impl FnMut(Duration) -> std::io::Result<Option<T>>,
+) -> Option<T> {
+    // Leave Windows' INFINITE value out even for a very long timeout.
+    const LONGEST: Duration = Duration::from_millis(u32::MAX as u64 - 1);
+    let start = Instant::now();
+    let mut left = limit;
     loop {
-        if let Ok(Some(status)) = child.try_wait() {
-            return status.code();
+        match wait(left.min(LONGEST)) {
+            Ok(None) if left > LONGEST => {}
+            Ok(status) => return status,
+            // A failed adoption stops at the first error. A running child still gets
+            // the original retry interval, within the same deadline.
+            Err(_) if retry_errors && start.elapsed() < limit => {
+                std::thread::sleep(
+                    Duration::from_millis(20).min(limit.saturating_sub(start.elapsed())),
+                );
+            }
+            Err(_) => return None,
         }
-        if Instant::now() >= until {
-            CHILDREN
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push(child);
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(20));
+        left = limit.saturating_sub(start.elapsed());
     }
 }
+
+#[cfg(test)]
+mod waits;
 
 /// `run(paths, *extra, timeout=)` with the product's seams.
 pub fn run(paths: &Paths, extra: &[&str], timeout: i64) -> Option<i32> {

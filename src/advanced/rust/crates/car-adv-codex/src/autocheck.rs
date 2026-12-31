@@ -20,7 +20,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
 
 use car_codex::system::System;
 use car_codex::transport::Backend;
@@ -661,6 +660,8 @@ fn decode_text(bytes: &[u8]) -> String {
     text
 }
 
+mod exit;
+
 #[cfg(feature = "proxy-test")]
 #[path = "../tests/proxy/autocheck.rs"]
 mod proxy;
@@ -692,20 +693,14 @@ fn run_child(
     );
     let mut child = car_codex::pairing::start_engine_here(&spawn, cfg!(test)).ok()?;
     let reading = child.stdout.take().map(read_out);
-    let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(_) => return None,
-        }
-        if Instant::now() >= until {
+    let status = exit::status(
+        &mut child,
+        car_platform::spawn::Child::wait_timeout,
+        |child| {
             let _ = child.kill();
             let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    };
+        },
+    )?;
     let bytes = reading
         .and_then(|thread| thread.join().ok())
         .unwrap_or_default();

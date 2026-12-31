@@ -738,26 +738,8 @@ impl States {
     }
 
     pub fn to_json(&self) -> Value {
-        object(
-            self.0
-                .iter()
-                .map(|(id, state)| (leak(id), text(state.as_str()))),
-        )
+        keys::states(self)
     }
-}
-
-static LEAKED: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
-    std::sync::LazyLock::new(Default::default);
-
-/// `object` takes `&'static str` keys; ids are the registry's own few dozen words, leaked once each.
-fn leak(word: &str) -> &'static str {
-    let mut kept = LEAKED.lock().expect("the keys");
-    if let Some(found) = kept.get(word) {
-        return found;
-    }
-    let leaked: &'static str = Box::leak(word.to_owned().into_boxed_str());
-    kept.insert(leaked);
-    leaked
 }
 
 fn row_of<'a>(rows: &'a [(String, ArmRow)], capability: &str) -> Option<&'a ArmRow> {
@@ -2129,20 +2111,7 @@ impl<'a> Arming<'a> {
         } else {
             Vec::new()
         };
-        let wordings = object(definition.wordings.iter().map(|key| {
-            (
-                leak(key.as_str()),
-                found
-                    .get(key)
-                    .cloned()
-                    .flatten()
-                    .map_or(Value::Null, |words| text(&words)),
-            )
-        }));
-        let previews =
-            object(shown.iter().map(|(minutes, words)| {
-                (leak(&minutes.to_string()), maybe_text(words.as_deref()))
-            }));
+        let (wordings, previews) = keys::fields(&definition.wordings, &found, &shown);
         Ok(record([
             completion(true),
             ("refusal", Value::Null),
@@ -2707,6 +2676,8 @@ impl ArmRequest {
     }
 }
 
+#[path = "arming_keys.rs"]
+mod keys;
 #[path = "arming_localproof.rs"]
 mod localproof_view;
 #[cfg(test)]
