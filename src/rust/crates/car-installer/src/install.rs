@@ -119,10 +119,12 @@ fn run(spawn: &Spawn, wait: Wait, got: impl FnMut(bool, &[u8])) -> Result<i32, S
 fn here(work: Work, wait: Wait, got: &mut dyn FnMut(bool, &[u8])) -> Result<i32, SpawnError> {
     let (send, receive) = mpsc::sync_channel(16);
     let thread = car_machine::stack::try_spawn_deep("setup installation", move || {
-        let heard = &mut |err: bool, bytes: &[u8]| {
-            let _ = send.send((err, bytes.to_vec()));
-        };
-        car_machine::caught::catch(|| work(heard)).unwrap_or(1)
+        car_machine::caught::catch(|| {
+            work(&mut |err, bytes| {
+                let _ = send.send((err, bytes.to_vec()));
+            })
+        })
+        .unwrap_or(1)
     })
     .map_err(SpawnError::Os)?;
     let mut thread = Some(thread);

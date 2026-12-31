@@ -297,7 +297,7 @@ def plain(world: World, lines: list) -> list:
 def as_the_script(calls: list) -> list:
     """The native installation starts the new core once where it stays, before anything the core replaces is gone (Starts);
     the script had started it out of the archive before. That one start, before the setup it is for, is no difference."""
-    for index, (call, after) in enumerate(zip(calls, calls[1:])):
+    for index, (call, after) in enumerate(zip(calls, calls[1:] + ["setup"])):  # a run may be cut before its setup
         if call == "verify-home" and after.split()[0] in ("setup", "enter-edition"):
             return calls[:index] + calls[index + 1:]
     return calls
