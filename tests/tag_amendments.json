@@ -3963,9 +3963,10 @@
       "class": "H",
       "decision": "published-python",
       "commits": [
-        "4c4d8baf9"
+        "4c4d8baf9",
+        "15716e31e"
       ],
-      "sha256": "e64460b1358bd530002f71283890ca3c4b5a6b670c72d0ea1664492b6de7d367",
+      "sha256": "5b495e3592ff92871b6cbda68484bbadc7afd1a5028e729aa053e45b8a5e2776",
       "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
     },
     "advanced/tests/test_advanced_report_document.py": {
@@ -5063,8 +5064,8 @@
       },
       "advanced/tests/test_advanced_word_keys.py": {
         "decision": "csharp1228",
-        "sha256": "e6b57c3b3867445850aefeec1e434c017944eaae88d6677fc34f5cf1ec63172c",
-        "keeps": "paths csharp1228: Native literal keys, chat prefix and editor limits remain tied to catalogs and image policy."
+        "sha256": "4b5d7ec3590fc450d401a02d6cf5508e16038d4cac27655b7269bb45fe38ea3c",
+        "keeps": "paths csharp1228: Native literal keys, chat prefix and editor limits remain tied to catalogs and image policy. The catalogs read are this tree's own (published-python)."
       },
       "advanced/tests/test_advanced_words_v019.py": {
         "sha256": "b880fd8f4314de8836e3452c9a685ca09750fd40743bf962e59ffe4f82ccbbba",
