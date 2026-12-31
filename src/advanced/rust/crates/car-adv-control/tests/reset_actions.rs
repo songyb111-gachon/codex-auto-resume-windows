@@ -435,10 +435,9 @@ const USE_ORDER: &[&str] = &[
     "meta",
     "states",
     "reset_rule",
-    "add_reset_rule",
-    "created",
     "now",
-    "change_rule",
+    "add_ready_credit",
+    "created",
     "wake",
 ];
 
@@ -586,8 +585,7 @@ fn use_once_keeps_the_selected_family_and_marks_only_the_new_row() {
     let c = Card::new();
     c.before.set(&[
         ("reset_rule", SEED),
-        ("add_reset_rule", "UPDATE reset_rules SET minutes=90"),
-        ("change_rule", SEED),
+        ("add_ready_credit", "UPDATE reset_rules SET minutes=90"),
     ]);
     c.check(
         resets::credit_now(&c, &args(NOW)).unwrap(),
@@ -607,15 +605,11 @@ fn use_once_keeps_the_selected_family_and_marks_only_the_new_row() {
 }
 
 #[test]
-fn cancelled_before_ready_stays_cancelled_even_on_success() {
+fn the_only_full_window_is_taken_where_none_is_named() {
     let c = Card::new();
     c.before.set(&[
         ("windows", WINDOW),
-        ("add_reset_rule", "DELETE FROM windows"),
-        (
-            "change_rule",
-            "UPDATE reset_rules SET state='cancelled',reason='by_person',finished_at=150",
-        ),
+        ("add_ready_credit", "DELETE FROM windows"),
     ]);
     c.check(
         resets::credit_now(&c, &args(r#"{"generation":0}"#)).unwrap(),
@@ -624,10 +618,9 @@ fn cancelled_before_ready_stays_cancelled_even_on_success() {
             "meta",
             "states",
             "windows",
-            "add_reset_rule",
-            "created",
             "now",
-            "change_rule",
+            "add_ready_credit",
+            "created",
             "wake",
         ],
     );
@@ -636,19 +629,19 @@ fn cancelled_before_ready_stays_cancelled_even_on_success() {
         r#"{
         "rule_id":1,"capability":"reset_credit","bucket":"codex","minutes":300,"ordinal":0,
         "repeat":false,"ask_first":false,"record_id":null,"words":null,"created_at":100.25,
-        "adopted_at":null,"base":null,"state":"cancelled","reason":"by_person","gate":null,"gate_reason":null,
-        "due_at":null,"launching_at":null,"sent_at":null,"finished_at":150.0,"thread_id":null,
+        "adopted_at":null,"base":null,"state":"ready","reason":null,"gate":null,"gate_reason":null,
+        "due_at":200.5,"launching_at":null,"sent_at":null,"finished_at":null,"thread_id":null,
         "record_state":null,"queue_id":null,"withdraw":false,"waiting_since":null}"#,
     );
     assert!(c.db.credit_spends(&Value::Null).unwrap().is_empty());
 }
 
 #[test]
-fn refused_ready_leaves_the_first_write_and_never_wakes() {
+fn a_refused_use_now_answers_with_the_generation_of_now_and_never_wakes() {
     let c = Card::new();
     c.write(SEED);
     c.before
-        .set(&[("change_rule", "refused"), ("meta", NEW_GENERATION)]);
+        .set(&[("add_ready_credit", "refused"), ("meta", NEW_GENERATION)]);
     c.check(
         resets::credit_now(&c, &args(NOW)).unwrap(),
         r#"{"done":false,"refusal":"unknown_rule","generation":7}"#,
@@ -656,21 +649,30 @@ fn refused_ready_leaves_the_first_write_and_never_wakes() {
             "meta",
             "states",
             "reset_rule",
-            "add_reset_rule",
-            "created",
             "now",
-            "change_rule",
+            "add_ready_credit",
             "meta",
         ],
     );
-    same(
-        &Value::Object(c.db.reset_rule(&int(2)).unwrap().unwrap()),
-        r#"{
-        "rule_id":2,"capability":"reset_credit","bucket":"premium","minutes":60,"ordinal":0,
-        "repeat":false,"ask_first":false,"record_id":null,"words":null,"created_at":100.25,
-        "adopted_at":null,"base":null,"state":"counting","reason":null,"gate":null,"gate_reason":null,
-        "due_at":null,"launching_at":null,"sent_at":null,"finished_at":null,"thread_id":null,
-        "record_state":null,"queue_id":null,"withdraw":false,"waiting_since":null}"#,
-    );
+    assert_eq!(c.db.reset_rule(&int(2)).unwrap(), None);
     assert!(c.db.credit_spends(&Value::Null).unwrap().is_empty());
+}
+
+/// Windows, the disk or another program can refuse any write. Where the rule cannot be made ready, there is no rule: one
+/// left counting would spend a credit a moment after the person was told that nothing was done.
+#[test]
+fn a_refused_use_now_leaves_no_rule_behind() {
+    const NEVER_READY: &str =
+        "CREATE TRIGGER never_made BEFORE INSERT ON reset_rules WHEN NEW.state='ready'
+        BEGIN SELECT RAISE(ABORT,'refused'); END;
+        CREATE TRIGGER never_changed BEFORE UPDATE ON reset_rules WHEN NEW.state='ready'
+        BEGIN SELECT RAISE(ABORT,'refused'); END";
+    let c = Card::new();
+    c.write(SEED);
+    c.write(NEVER_READY);
+    let answer = resets::credit_now(&c, &args(NOW)).unwrap();
+    TRACE.with_borrow_mut(|log| assert!(!std::mem::take(log).contains(&"wake".to_owned())));
+    same(&answer, UNAVAILABLE);
+    let rules = c.db.reset_rules(&Value::Null, &Value::Null).unwrap();
+    assert_eq!(rules.len(), 1, "{rules:?}");
 }
