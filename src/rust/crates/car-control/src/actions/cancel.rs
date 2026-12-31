@@ -6,9 +6,9 @@ const WITHDRAWING: &str = "already cancelled; a continuation already handed to C
 
 impl Control {
     /// Whether a cancel asked for earlier is still being carried out on one of these records.
-    fn being_withdrawn(&self, effects: &Map) -> Res<bool> {
+    fn being_withdrawn<'a>(&self, ids: impl Iterator<Item = &'a Str>) -> Res<bool> {
         let store = self.open_current()?;
-        for id in effects.keys() {
+        for id in ids {
             let Some(found) = store
                 .record(&InterruptionId::new(id.clone()))
                 .map_err(from_store)?
@@ -104,7 +104,7 @@ impl Control {
             Value::Object(map) => (
                 map.values()
                     .any(|effect| pyval::text(effect) == Some("cancel_requested")),
-                !changed && self.being_withdrawn(map)?,
+                !changed && self.being_withdrawn(map.keys())?,
             ),
             _ => (false, false),
         };

@@ -20,8 +20,7 @@ use std::path::Path;
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FileAttributeTagInfo, FindClose, FindFirstFileW,
-    GetFileInformationByHandleEx, WIN32_FIND_DATAW,
+    FILE_FLAG_OPEN_REPARSE_POINT, FindClose, FindFirstFileW, WIN32_FIND_DATAW,
 };
 use windows::core::{HRESULT, PCWSTR};
 
@@ -74,18 +73,10 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
             return found_tag(&name);
         }
     };
-    let mut information = FILE_ATTRIBUTE_TAG_INFO::default();
-    // SAFETY: `handle` is open and `information` is a FILE_ATTRIBUTE_TAG_INFO of the size given.
-    let read = unsafe {
-        GetFileInformationByHandleEx(
-            handle.raw(),
-            FileAttributeTagInfo,
-            (&mut information as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
-            std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
-        )
-    };
+    let read = crate::files::told::<FILE_ATTRIBUTE_TAG_INFO>(handle.raw());
     drop(handle);
-    (read.is_ok() && information.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
+    let information = read?;
+    (information.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
         .then_some(information.ReparseTag)
 }
 
