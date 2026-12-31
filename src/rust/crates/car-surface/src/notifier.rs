@@ -862,9 +862,9 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
             Ok(Value::Bool(true)) => ("withdrawing", "it is still being taken back"),
             _ => ("already_finished", "it had already finished"),
         };
-        let thread = display_value(&thread_id);
         say(&format!(
-            "thread {thread}: a notification card's cancel changed nothing; {why}"
+            "thread {}: a notification card's cancel changed nothing; {why}",
+            display_value(&thread_id)
         ));
         return Ok(word.into());
     }
