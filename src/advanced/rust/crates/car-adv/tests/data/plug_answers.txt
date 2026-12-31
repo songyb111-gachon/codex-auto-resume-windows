@@ -1,0 +1,1250 @@
+## gates armed: consent
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+hold
+    {"word": "hold"} ; {"word": "hold"} ; asked 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ; stand armed armed
+text hold
+    {"value": "hold"} ; {"value": "hold"} ; asked 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ; stand armed armed
+verified_reset
+    {"word": "verified_reset"} ; {"word": "verified_reset"} ; asked 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.verified_reset ; stand armed armed
+text verified_reset
+    {"value": "verified_reset"} ; {"value": "verified_reset"} ; asked 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.verified_reset ; stand armed armed
+## outcome armed: failed
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.outcome 2.outcome ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.outcome 2.outcome 2.outcome ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.outcome 1.outcome ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.outcome 2.outcome 1.outcome 2.outcome ; journal  ; stand armed armed
+## schedule armed: due
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.schedule 2.schedule ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 2.schedule ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.schedule 1.schedule ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal  ; stand armed armed
+hold
+    {"word": "hold"} ; {"word": "hold"} ; asked 1.schedule 1.schedule ; journal acted.1.-.schedule.hold ; stand armed armed
+text hold
+    {"value": "hold"} ; {"value": "hold"} ; asked 1.schedule 1.schedule ; journal acted.1.-.schedule.hold ; stand armed armed
+early
+    {"word": "early"} ; {"word": "early"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.early ; stand armed armed
+text early
+    {"value": "early"} ; {"value": "early"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.early ; stand armed armed
+resend
+    {"word": "resend"} ; {"word": "resend"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.resend ; stand armed armed
+text resend
+    {"value": "resend"} ; {"value": "resend"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.resend ; stand armed armed
+send_now
+    {"word": "send_now"} ; {"word": "send_now"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.send_now ; stand armed armed
+text send_now
+    {"value": "send_now"} ; {"value": "send_now"} ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal acted.1.-.schedule.send_now ; stand armed armed
+## text armed: words
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.text 2.text ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 2.text ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.text 1.text ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal  ; stand armed armed
+half a surrogate
+    {"value": "\ud800"} ; {"value": "\ud800"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.text ; stand armed armed
+words
+    {"value": "Please go on."} ; {"value": "Please go on."} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.text ; stand armed armed
+hold
+    {"word": "hold"} ; {"word": "hold"} ; asked 1.text 1.text ; journal acted.1.-.text.hold ; stand armed armed
+text hold
+    {"value": "hold"} ; {"value": "hold"} ; asked 1.text 1.text ; journal acted.1.-.text.hold ; stand armed armed
+client_id
+    {"word": "client_id"} ; {"word": "client_id"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.client_id ; stand armed armed
+text client_id
+    {"value": "client_id"} ; {"value": "client_id"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.client_id ; stand armed armed
+silent
+    {"word": "silent"} ; {"word": "silent"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.silent ; stand armed armed
+text silent
+    {"value": "silent"} ; {"value": "silent"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.silent ; stand armed armed
+queue_for_open
+    {"word": "queue_for_open"} ; {"word": "queue_for_open"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.queue_for_open ; stand armed armed
+text queue_for_open
+    {"value": "queue_for_open"} ; {"value": "queue_for_open"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.queue_for_open ; stand armed armed
+to_session
+    {"word": "to_session"} ; {"word": "to_session"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.to_session ; stand armed armed
+text to_session
+    {"value": "to_session"} ; {"value": "to_session"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.to_session ; stand armed armed
+admit
+    {"word": "admit"} ; {"word": "admit"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.admit ; stand armed armed
+text admit
+    {"value": "admit"} ; {"value": "admit"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.admit ; stand armed armed
+as_network_transient
+    {"word": "as_network_transient"} ; {"word": "as_network_transient"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_network_transient ; stand armed armed
+text as_network_transient
+    {"value": "as_network_transient"} ; {"value": "as_network_transient"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_network_transient ; stand armed armed
+as_timeout
+    {"word": "as_timeout"} ; {"word": "as_timeout"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_timeout ; stand armed armed
+text as_timeout
+    {"value": "as_timeout"} ; {"value": "as_timeout"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_timeout ; stand armed armed
+as_rate_limit_transient
+    {"word": "as_rate_limit_transient"} ; {"word": "as_rate_limit_transient"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_rate_limit_transient ; stand armed armed
+text as_rate_limit_transient
+    {"value": "as_rate_limit_transient"} ; {"value": "as_rate_limit_transient"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_rate_limit_transient ; stand armed armed
+as_server_5xx
+    {"word": "as_server_5xx"} ; {"word": "as_server_5xx"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_server_5xx ; stand armed armed
+text as_server_5xx
+    {"value": "as_server_5xx"} ; {"value": "as_server_5xx"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_server_5xx ; stand armed armed
+as_stream_interrupted
+    {"word": "as_stream_interrupted"} ; {"word": "as_stream_interrupted"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_stream_interrupted ; stand armed armed
+text as_stream_interrupted
+    {"value": "as_stream_interrupted"} ; {"value": "as_stream_interrupted"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.as_stream_interrupted ; stand armed armed
+capacity
+    {"word": "capacity"} ; {"word": "capacity"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.capacity ; stand armed armed
+text capacity
+    {"value": "capacity"} ; {"value": "capacity"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.capacity ; stand armed armed
+verified_reset
+    {"word": "verified_reset"} ; {"word": "verified_reset"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.verified_reset ; stand armed armed
+text verified_reset
+    {"value": "verified_reset"} ; {"value": "verified_reset"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.verified_reset ; stand armed armed
+early
+    {"word": "early"} ; {"word": "early"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.early ; stand armed armed
+text early
+    {"value": "early"} ; {"value": "early"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.early ; stand armed armed
+resend
+    {"word": "resend"} ; {"word": "resend"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.resend ; stand armed armed
+text resend
+    {"value": "resend"} ; {"value": "resend"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.resend ; stand armed armed
+send_now
+    {"word": "send_now"} ; {"word": "send_now"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.send_now ; stand armed armed
+text send_now
+    {"value": "send_now"} ; {"value": "send_now"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.send_now ; stand armed armed
+supervise
+    {"word": "supervise"} ; {"word": "supervise"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.supervise ; stand armed armed
+text supervise
+    {"value": "supervise"} ; {"value": "supervise"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.supervise ; stand armed armed
+restart
+    {"word": "restart"} ; {"word": "restart"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.restart ; stand armed armed
+text restart
+    {"value": "restart"} ; {"value": "restart"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.restart ; stand armed armed
+not_confirmed
+    {"word": "not_confirmed"} ; {"word": "not_confirmed"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.not_confirmed ; stand armed armed
+text not_confirmed
+    {"value": "not_confirmed"} ; {"value": "not_confirmed"} ; asked 1.text 2.text 1.text 2.text ; journal acted.1.-.text.not_confirmed ; stand armed armed
+## sender armed: record
+no such hook
+    "BACKEND" ; "BACKEND" ; asked 2.sender 2.sender ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "BACKEND" ; "BACKEND" ; asked 1.sender 2.sender 2.sender ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.sender 1.sender ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "BACKEND" ; "BACKEND" ; asked 1.sender 2.sender 1.sender 2.sender ; journal  ; stand armed armed
+channel | pooled channel
+    {"object": "channel"} ; {"object": "channel"} ; asked 1.sender 2.sender 1.sender 2.sender ; journal acted.1.-.sender.sender ; stand armed armed
+## delivery armed: record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.delivery 2.delivery ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 2.delivery ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.delivery 1.delivery ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal  ; stand armed armed
+client_id
+    {"word": "client_id"} ; {"word": "client_id"} ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal acted.1.-.delivery.client_id ; stand armed armed
+text client_id
+    {"value": "client_id"} ; {"value": "client_id"} ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal acted.1.-.delivery.client_id ; stand armed armed
+silent
+    {"word": "silent"} ; {"word": "silent"} ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal acted.1.-.delivery.silent ; stand armed armed
+text silent
+    {"value": "silent"} ; {"value": "silent"} ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal acted.1.-.delivery.silent ; stand armed armed
+## unloaded armed: record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.unloaded 2.unloaded ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 2.unloaded ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.unloaded 1.unloaded ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal  ; stand armed armed
+route
+    {"object": "route"} ; {"object": "route"} ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal acted.1.-.unloaded.unloaded ; stand armed armed
+queue_for_open
+    {"word": "queue_for_open"} ; {"word": "queue_for_open"} ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal acted.1.-.unloaded.queue_for_open ; stand armed armed
+text queue_for_open
+    {"value": "queue_for_open"} ; {"value": "queue_for_open"} ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal acted.1.-.unloaded.queue_for_open ; stand armed armed
+to_session
+    {"word": "to_session"} ; {"word": "to_session"} ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal acted.1.-.unloaded.to_session ; stand armed armed
+text to_session
+    {"value": "to_session"} ; {"value": "to_session"} ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal acted.1.-.unloaded.to_session ; stand armed armed
+## admission armed: failure
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.admission 2.admission ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 2.admission ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.admission 1.admission ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal  ; stand armed armed
+admit
+    {"word": "admit"} ; {"word": "admit"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.admit ; stand armed armed
+text admit
+    {"value": "admit"} ; {"value": "admit"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.admit ; stand armed armed
+as_network_transient
+    {"word": "as_network_transient"} ; {"word": "as_network_transient"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_network_transient ; stand armed armed
+text as_network_transient
+    {"value": "as_network_transient"} ; {"value": "as_network_transient"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_network_transient ; stand armed armed
+as_timeout
+    {"word": "as_timeout"} ; {"word": "as_timeout"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_timeout ; stand armed armed
+text as_timeout
+    {"value": "as_timeout"} ; {"value": "as_timeout"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_timeout ; stand armed armed
+as_rate_limit_transient
+    {"word": "as_rate_limit_transient"} ; {"word": "as_rate_limit_transient"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_rate_limit_transient ; stand armed armed
+text as_rate_limit_transient
+    {"value": "as_rate_limit_transient"} ; {"value": "as_rate_limit_transient"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_rate_limit_transient ; stand armed armed
+as_server_5xx
+    {"word": "as_server_5xx"} ; {"word": "as_server_5xx"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_server_5xx ; stand armed armed
+text as_server_5xx
+    {"value": "as_server_5xx"} ; {"value": "as_server_5xx"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_server_5xx ; stand armed armed
+as_stream_interrupted
+    {"word": "as_stream_interrupted"} ; {"word": "as_stream_interrupted"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_stream_interrupted ; stand armed armed
+text as_stream_interrupted
+    {"value": "as_stream_interrupted"} ; {"value": "as_stream_interrupted"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.as_stream_interrupted ; stand armed armed
+capacity
+    {"word": "capacity"} ; {"word": "capacity"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.capacity ; stand armed armed
+text capacity
+    {"value": "capacity"} ; {"value": "capacity"} ; asked 1.admission 2.admission 1.admission 2.admission ; journal acted.1.-.admission.capacity ; stand armed armed
+## start_route armed: request
+no such hook
+    ["DEFER", "hook_exception"] ; ["DEFER", "refused"] ; asked 2.start_route 2.start_route ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    ["DEFER", "hook_exception"] ; ["DEFER", "refused"] ; asked 1.start_route 2.start_route 2.start_route ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.start_route 1.start_route ; journal  ; stand armed armed
+DEFER
+    ["DEFER", "refused"] ; ["DEFER", "refused"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal  ; stand armed armed
+BACKEND
+    ["BACKEND", null] ; ["BACKEND", null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+null
+    [{"value": null}, null] ; [{"value": null}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+true
+    [{"value": true}, null] ; [{"value": true}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+false
+    [{"value": false}, null] ; [{"value": false}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+0
+    [{"value": 0}, null] ; [{"value": 0}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+1
+    [{"value": 1}, null] ; [{"value": 1}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+2
+    [{"value": 2}, null] ; [{"value": 2}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+2.0
+    [{"value": 2.0}, null] ; [{"value": 2.0}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+8
+    [{"value": 8}, null] ; [{"value": 8}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+9
+    [{"value": 9}, null] ; [{"value": 9}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+huge
+    [{"value": 99999999999999999999999}, null] ; [{"value": 99999999999999999999999}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+empty text
+    [{"value": ""}, null] ; [{"value": ""}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+half a surrogate
+    [{"value": "\ud800"}, null] ; [{"value": "\ud800"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+words
+    [{"value": "Please go on."}, null] ; [{"value": "Please go on."}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+empty list | empty tuple | empty set
+    [{"value": []}, null] ; [{"value": []}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+empty object
+    [{"value": {}}, null] ; [{"value": {}}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+object
+    [{"value": {"a": 1}}, null] ; [{"value": {"a": 1}}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+tasks
+    [{"value": {"tasks": "running", "threads": []}}, null] ; [{"value": {"tasks": "running", "threads": []}}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+odd tasks
+    [{"value": {"tasks": "other", "threads": []}}, null] ; [{"value": {"tasks": "other", "threads": []}}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+channel | pooled channel
+    [{"object": "channel"}, null] ; [{"object": "channel"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+route
+    [{"object": "route"}, null] ; [{"object": "route"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+errand | raising errand
+    [{"object": "errand"}, null] ; [{"object": "errand"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+start
+    [{"object": "start"}, null] ; [{"object": "start"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+list: cli and ide | tuple: cli and ide | set: cli and ide
+    [{"value": ["cli", "ide"]}, null] ; [{"value": ["cli", "ide"]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+list: a desktop | tuple: a desktop | set: a desktop
+    [{"value": ["every_desktop"]}, null] ; [{"value": ["every_desktop"]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+list: one unknown | tuple: one unknown
+    [{"value": ["cli", "nonsense", "every_desktop", 3]}, null] ; [{"value": ["cli", "nonsense", "every_desktop", 3]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+set: one unknown
+    [{"value": [3, "cli", "every_desktop", "nonsense"]}, null] ; [{"value": [3, "cli", "every_desktop", "nonsense"]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+list: records | tuple: records
+    [{"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]}, null] ; [{"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+set: records
+    [{"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]}, null] ; [{"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.start_route ; stand armed armed
+hold
+    [{"word": "hold"}, null] ; [{"word": "hold"}, null] ; asked 1.start_route 1.start_route ; journal acted.1.-.start_route.hold ; stand armed armed
+text hold
+    [{"value": "hold"}, null] ; [{"value": "hold"}, null] ; asked 1.start_route 1.start_route ; journal acted.1.-.start_route.hold ; stand armed armed
+client_id
+    [{"word": "client_id"}, null] ; [{"word": "client_id"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.client_id ; stand armed armed
+text client_id
+    [{"value": "client_id"}, null] ; [{"value": "client_id"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.client_id ; stand armed armed
+silent
+    [{"word": "silent"}, null] ; [{"word": "silent"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.silent ; stand armed armed
+text silent
+    [{"value": "silent"}, null] ; [{"value": "silent"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.silent ; stand armed armed
+queue_for_open
+    [{"word": "queue_for_open"}, null] ; [{"word": "queue_for_open"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.queue_for_open ; stand armed armed
+text queue_for_open
+    [{"value": "queue_for_open"}, null] ; [{"value": "queue_for_open"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.queue_for_open ; stand armed armed
+to_session
+    [{"word": "to_session"}, null] ; [{"word": "to_session"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.to_session ; stand armed armed
+text to_session
+    [{"value": "to_session"}, null] ; [{"value": "to_session"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.to_session ; stand armed armed
+admit
+    [{"word": "admit"}, null] ; [{"word": "admit"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.admit ; stand armed armed
+text admit
+    [{"value": "admit"}, null] ; [{"value": "admit"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.admit ; stand armed armed
+as_network_transient
+    [{"word": "as_network_transient"}, null] ; [{"word": "as_network_transient"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_network_transient ; stand armed armed
+text as_network_transient
+    [{"value": "as_network_transient"}, null] ; [{"value": "as_network_transient"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_network_transient ; stand armed armed
+as_timeout
+    [{"word": "as_timeout"}, null] ; [{"word": "as_timeout"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_timeout ; stand armed armed
+text as_timeout
+    [{"value": "as_timeout"}, null] ; [{"value": "as_timeout"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_timeout ; stand armed armed
+as_rate_limit_transient
+    [{"word": "as_rate_limit_transient"}, null] ; [{"word": "as_rate_limit_transient"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_rate_limit_transient ; stand armed armed
+text as_rate_limit_transient
+    [{"value": "as_rate_limit_transient"}, null] ; [{"value": "as_rate_limit_transient"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_rate_limit_transient ; stand armed armed
+as_server_5xx
+    [{"word": "as_server_5xx"}, null] ; [{"word": "as_server_5xx"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_server_5xx ; stand armed armed
+text as_server_5xx
+    [{"value": "as_server_5xx"}, null] ; [{"value": "as_server_5xx"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_server_5xx ; stand armed armed
+as_stream_interrupted
+    [{"word": "as_stream_interrupted"}, null] ; [{"word": "as_stream_interrupted"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_stream_interrupted ; stand armed armed
+text as_stream_interrupted
+    [{"value": "as_stream_interrupted"}, null] ; [{"value": "as_stream_interrupted"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.as_stream_interrupted ; stand armed armed
+capacity
+    [{"word": "capacity"}, null] ; [{"word": "capacity"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.capacity ; stand armed armed
+text capacity
+    [{"value": "capacity"}, null] ; [{"value": "capacity"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.capacity ; stand armed armed
+verified_reset
+    [{"word": "verified_reset"}, null] ; [{"word": "verified_reset"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.verified_reset ; stand armed armed
+text verified_reset
+    [{"value": "verified_reset"}, null] ; [{"value": "verified_reset"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.verified_reset ; stand armed armed
+early
+    [{"word": "early"}, null] ; [{"word": "early"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.early ; stand armed armed
+text early
+    [{"value": "early"}, null] ; [{"value": "early"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.early ; stand armed armed
+resend
+    [{"word": "resend"}, null] ; [{"word": "resend"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.resend ; stand armed armed
+text resend
+    [{"value": "resend"}, null] ; [{"value": "resend"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.resend ; stand armed armed
+send_now
+    [{"word": "send_now"}, null] ; [{"word": "send_now"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.send_now ; stand armed armed
+text send_now
+    [{"value": "send_now"}, null] ; [{"value": "send_now"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.send_now ; stand armed armed
+supervise
+    [{"word": "supervise"}, null] ; [{"word": "supervise"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.supervise ; stand armed armed
+text supervise
+    [{"value": "supervise"}, null] ; [{"value": "supervise"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.supervise ; stand armed armed
+restart
+    [{"word": "restart"}, null] ; [{"word": "restart"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.restart ; stand armed armed
+text restart
+    [{"value": "restart"}, null] ; [{"value": "restart"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.restart ; stand armed armed
+not_confirmed
+    [{"word": "not_confirmed"}, null] ; [{"word": "not_confirmed"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.not_confirmed ; stand armed armed
+text not_confirmed
+    [{"value": "not_confirmed"}, null] ; [{"value": "not_confirmed"}, null] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal acted.1.-.start_route.not_confirmed ; stand armed armed
+## supervision armed: start
+no such hook
+    ["DEFER", "hook_exception"] ; ["DEFER", "refused"] ; asked 2.supervise 2.supervise ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    ["DEFER", "hook_exception"] ; ["DEFER", "refused"] ; asked 1.supervise 2.supervise 2.supervise ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.supervise 1.supervise ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | not_confirmed | text not_confirmed
+    ["DEFER", "refused"] ; ["DEFER", "refused"] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal  ; stand armed armed
+supervise
+    [{"word": "supervise"}, null] ; [{"word": "supervise"}, null] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal acted.1.-.supervision.supervise ; stand armed armed
+text supervise
+    [{"value": "supervise"}, null] ; [{"value": "supervise"}, null] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal acted.1.-.supervision.supervise ; stand armed armed
+restart
+    [{"word": "restart"}, null] ; [{"word": "restart"}, null] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal acted.1.-.supervision.restart ; stand armed armed
+text restart
+    [{"value": "restart"}, null] ; [{"value": "restart"}, null] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal acted.1.-.supervision.restart ; stand armed armed
+## notice armed: facts
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.notice 2.notice ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 2.notice ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.notice 1.notice ; journal  ; stand armed armed
+DEFER
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal  ; stand armed armed
+BACKEND
+    "BACKEND" ; "BACKEND" ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+null
+    {"value": null} ; {"value": null} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+true
+    {"value": true} ; {"value": true} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+false
+    {"value": false} ; {"value": false} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+0
+    {"value": 0} ; {"value": 0} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+1
+    {"value": 1} ; {"value": 1} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+2
+    {"value": 2} ; {"value": 2} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+2.0
+    {"value": 2.0} ; {"value": 2.0} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+8
+    {"value": 8} ; {"value": 8} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+9
+    {"value": 9} ; {"value": 9} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+huge
+    {"value": 99999999999999999999999} ; {"value": 99999999999999999999999} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+empty text
+    {"value": ""} ; {"value": ""} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+half a surrogate
+    {"value": "\ud800"} ; {"value": "\ud800"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+words
+    {"value": "Please go on."} ; {"value": "Please go on."} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+empty list | empty tuple | empty set
+    {"value": []} ; {"value": []} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+empty object
+    {"value": {}} ; {"value": {}} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+object
+    {"value": {"a": 1}} ; {"value": {"a": 1}} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+tasks
+    {"value": {"tasks": "running", "threads": []}} ; {"value": {"tasks": "running", "threads": []}} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+odd tasks
+    {"value": {"tasks": "other", "threads": []}} ; {"value": {"tasks": "other", "threads": []}} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+channel | pooled channel
+    {"object": "channel"} ; {"object": "channel"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+route
+    {"object": "route"} ; {"object": "route"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+errand | raising errand
+    {"object": "errand"} ; {"object": "errand"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+start
+    {"object": "start"} ; {"object": "start"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+list: cli and ide | tuple: cli and ide | set: cli and ide
+    {"value": ["cli", "ide"]} ; {"value": ["cli", "ide"]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+list: a desktop | tuple: a desktop | set: a desktop
+    {"value": ["every_desktop"]} ; {"value": ["every_desktop"]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+list: one unknown | tuple: one unknown
+    {"value": ["cli", "nonsense", "every_desktop", 3]} ; {"value": ["cli", "nonsense", "every_desktop", 3]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+set: one unknown
+    {"value": [3, "cli", "every_desktop", "nonsense"]} ; {"value": [3, "cli", "every_desktop", "nonsense"]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+list: records | tuple: records
+    {"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]} ; {"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+set: records
+    {"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]} ; {"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.notice ; stand armed armed
+hold
+    {"word": "hold"} ; {"word": "hold"} ; asked 1.notice 1.notice ; journal acted.1.-.notice.hold ; stand armed armed
+text hold
+    {"value": "hold"} ; {"value": "hold"} ; asked 1.notice 1.notice ; journal acted.1.-.notice.hold ; stand armed armed
+client_id
+    {"word": "client_id"} ; {"word": "client_id"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.client_id ; stand armed armed
+text client_id
+    {"value": "client_id"} ; {"value": "client_id"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.client_id ; stand armed armed
+silent
+    {"word": "silent"} ; {"word": "silent"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.silent ; stand armed armed
+text silent
+    {"value": "silent"} ; {"value": "silent"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.silent ; stand armed armed
+queue_for_open
+    {"word": "queue_for_open"} ; {"word": "queue_for_open"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.queue_for_open ; stand armed armed
+text queue_for_open
+    {"value": "queue_for_open"} ; {"value": "queue_for_open"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.queue_for_open ; stand armed armed
+to_session
+    {"word": "to_session"} ; {"word": "to_session"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.to_session ; stand armed armed
+text to_session
+    {"value": "to_session"} ; {"value": "to_session"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.to_session ; stand armed armed
+admit
+    {"word": "admit"} ; {"word": "admit"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.admit ; stand armed armed
+text admit
+    {"value": "admit"} ; {"value": "admit"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.admit ; stand armed armed
+as_network_transient
+    {"word": "as_network_transient"} ; {"word": "as_network_transient"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_network_transient ; stand armed armed
+text as_network_transient
+    {"value": "as_network_transient"} ; {"value": "as_network_transient"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_network_transient ; stand armed armed
+as_timeout
+    {"word": "as_timeout"} ; {"word": "as_timeout"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_timeout ; stand armed armed
+text as_timeout
+    {"value": "as_timeout"} ; {"value": "as_timeout"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_timeout ; stand armed armed
+as_rate_limit_transient
+    {"word": "as_rate_limit_transient"} ; {"word": "as_rate_limit_transient"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_rate_limit_transient ; stand armed armed
+text as_rate_limit_transient
+    {"value": "as_rate_limit_transient"} ; {"value": "as_rate_limit_transient"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_rate_limit_transient ; stand armed armed
+as_server_5xx
+    {"word": "as_server_5xx"} ; {"word": "as_server_5xx"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_server_5xx ; stand armed armed
+text as_server_5xx
+    {"value": "as_server_5xx"} ; {"value": "as_server_5xx"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_server_5xx ; stand armed armed
+as_stream_interrupted
+    {"word": "as_stream_interrupted"} ; {"word": "as_stream_interrupted"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_stream_interrupted ; stand armed armed
+text as_stream_interrupted
+    {"value": "as_stream_interrupted"} ; {"value": "as_stream_interrupted"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.as_stream_interrupted ; stand armed armed
+capacity
+    {"word": "capacity"} ; {"word": "capacity"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.capacity ; stand armed armed
+text capacity
+    {"value": "capacity"} ; {"value": "capacity"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.capacity ; stand armed armed
+verified_reset
+    {"word": "verified_reset"} ; {"word": "verified_reset"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.verified_reset ; stand armed armed
+text verified_reset
+    {"value": "verified_reset"} ; {"value": "verified_reset"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.verified_reset ; stand armed armed
+early
+    {"word": "early"} ; {"word": "early"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.early ; stand armed armed
+text early
+    {"value": "early"} ; {"value": "early"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.early ; stand armed armed
+resend
+    {"word": "resend"} ; {"word": "resend"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.resend ; stand armed armed
+text resend
+    {"value": "resend"} ; {"value": "resend"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.resend ; stand armed armed
+send_now
+    {"word": "send_now"} ; {"word": "send_now"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.send_now ; stand armed armed
+text send_now
+    {"value": "send_now"} ; {"value": "send_now"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.send_now ; stand armed armed
+supervise
+    {"word": "supervise"} ; {"word": "supervise"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.supervise ; stand armed armed
+text supervise
+    {"value": "supervise"} ; {"value": "supervise"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.supervise ; stand armed armed
+restart
+    {"word": "restart"} ; {"word": "restart"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.restart ; stand armed armed
+text restart
+    {"value": "restart"} ; {"value": "restart"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.restart ; stand armed armed
+not_confirmed
+    {"word": "not_confirmed"} ; {"word": "not_confirmed"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.not_confirmed ; stand armed armed
+text not_confirmed
+    {"value": "not_confirmed"} ; {"value": "not_confirmed"} ; asked 1.notice 2.notice 1.notice 2.notice ; journal acted.1.-.notice.not_confirmed ; stand armed armed
+## power armed: facts
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.power 2.power ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 2.power ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.power 1.power ; journal  ; stand armed armed
+DEFER
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal  ; stand armed armed
+BACKEND
+    "BACKEND" ; "BACKEND" ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+null
+    {"value": null} ; {"value": null} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+true
+    {"value": true} ; {"value": true} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+false
+    {"value": false} ; {"value": false} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+0
+    {"value": 0} ; {"value": 0} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+1
+    {"value": 1} ; {"value": 1} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+2
+    {"value": 2} ; {"value": 2} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+2.0
+    {"value": 2.0} ; {"value": 2.0} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+8
+    {"value": 8} ; {"value": 8} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+9
+    {"value": 9} ; {"value": 9} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+huge
+    {"value": 99999999999999999999999} ; {"value": 99999999999999999999999} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+empty text
+    {"value": ""} ; {"value": ""} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+half a surrogate
+    {"value": "\ud800"} ; {"value": "\ud800"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+words
+    {"value": "Please go on."} ; {"value": "Please go on."} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+empty list | empty tuple | empty set
+    {"value": []} ; {"value": []} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+empty object
+    {"value": {}} ; {"value": {}} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+object
+    {"value": {"a": 1}} ; {"value": {"a": 1}} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+tasks
+    {"value": {"tasks": "running", "threads": []}} ; {"value": {"tasks": "running", "threads": []}} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+odd tasks
+    {"value": {"tasks": "other", "threads": []}} ; {"value": {"tasks": "other", "threads": []}} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+channel | pooled channel
+    {"object": "channel"} ; {"object": "channel"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+route
+    {"object": "route"} ; {"object": "route"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+errand | raising errand
+    {"object": "errand"} ; {"object": "errand"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+start
+    {"object": "start"} ; {"object": "start"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+list: cli and ide | tuple: cli and ide | set: cli and ide
+    {"value": ["cli", "ide"]} ; {"value": ["cli", "ide"]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+list: a desktop | tuple: a desktop | set: a desktop
+    {"value": ["every_desktop"]} ; {"value": ["every_desktop"]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+list: one unknown | tuple: one unknown
+    {"value": ["cli", "nonsense", "every_desktop", 3]} ; {"value": ["cli", "nonsense", "every_desktop", 3]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+set: one unknown
+    {"value": [3, "cli", "every_desktop", "nonsense"]} ; {"value": [3, "cli", "every_desktop", "nonsense"]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+list: records | tuple: records
+    {"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]} ; {"value": [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}, {"record_id": null}, {"bad": 1}, 7]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+set: records
+    {"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]} ; {"value": [7, {"bad": 1}, {"record_id": null}, {"record_id": "r1"}, {"record_id": "r2", "thread_id": "t"}]} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.power ; stand armed armed
+hold
+    {"word": "hold"} ; {"word": "hold"} ; asked 1.power 1.power ; journal acted.1.-.power.hold ; stand armed armed
+text hold
+    {"value": "hold"} ; {"value": "hold"} ; asked 1.power 1.power ; journal acted.1.-.power.hold ; stand armed armed
+client_id
+    {"word": "client_id"} ; {"word": "client_id"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.client_id ; stand armed armed
+text client_id
+    {"value": "client_id"} ; {"value": "client_id"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.client_id ; stand armed armed
+silent
+    {"word": "silent"} ; {"word": "silent"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.silent ; stand armed armed
+text silent
+    {"value": "silent"} ; {"value": "silent"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.silent ; stand armed armed
+queue_for_open
+    {"word": "queue_for_open"} ; {"word": "queue_for_open"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.queue_for_open ; stand armed armed
+text queue_for_open
+    {"value": "queue_for_open"} ; {"value": "queue_for_open"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.queue_for_open ; stand armed armed
+to_session
+    {"word": "to_session"} ; {"word": "to_session"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.to_session ; stand armed armed
+text to_session
+    {"value": "to_session"} ; {"value": "to_session"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.to_session ; stand armed armed
+admit
+    {"word": "admit"} ; {"word": "admit"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.admit ; stand armed armed
+text admit
+    {"value": "admit"} ; {"value": "admit"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.admit ; stand armed armed
+as_network_transient
+    {"word": "as_network_transient"} ; {"word": "as_network_transient"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_network_transient ; stand armed armed
+text as_network_transient
+    {"value": "as_network_transient"} ; {"value": "as_network_transient"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_network_transient ; stand armed armed
+as_timeout
+    {"word": "as_timeout"} ; {"word": "as_timeout"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_timeout ; stand armed armed
+text as_timeout
+    {"value": "as_timeout"} ; {"value": "as_timeout"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_timeout ; stand armed armed
+as_rate_limit_transient
+    {"word": "as_rate_limit_transient"} ; {"word": "as_rate_limit_transient"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_rate_limit_transient ; stand armed armed
+text as_rate_limit_transient
+    {"value": "as_rate_limit_transient"} ; {"value": "as_rate_limit_transient"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_rate_limit_transient ; stand armed armed
+as_server_5xx
+    {"word": "as_server_5xx"} ; {"word": "as_server_5xx"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_server_5xx ; stand armed armed
+text as_server_5xx
+    {"value": "as_server_5xx"} ; {"value": "as_server_5xx"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_server_5xx ; stand armed armed
+as_stream_interrupted
+    {"word": "as_stream_interrupted"} ; {"word": "as_stream_interrupted"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_stream_interrupted ; stand armed armed
+text as_stream_interrupted
+    {"value": "as_stream_interrupted"} ; {"value": "as_stream_interrupted"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.as_stream_interrupted ; stand armed armed
+capacity
+    {"word": "capacity"} ; {"word": "capacity"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.capacity ; stand armed armed
+text capacity
+    {"value": "capacity"} ; {"value": "capacity"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.capacity ; stand armed armed
+verified_reset
+    {"word": "verified_reset"} ; {"word": "verified_reset"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.verified_reset ; stand armed armed
+text verified_reset
+    {"value": "verified_reset"} ; {"value": "verified_reset"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.verified_reset ; stand armed armed
+early
+    {"word": "early"} ; {"word": "early"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.early ; stand armed armed
+text early
+    {"value": "early"} ; {"value": "early"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.early ; stand armed armed
+resend
+    {"word": "resend"} ; {"word": "resend"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.resend ; stand armed armed
+text resend
+    {"value": "resend"} ; {"value": "resend"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.resend ; stand armed armed
+send_now
+    {"word": "send_now"} ; {"word": "send_now"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.send_now ; stand armed armed
+text send_now
+    {"value": "send_now"} ; {"value": "send_now"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.send_now ; stand armed armed
+supervise
+    {"word": "supervise"} ; {"word": "supervise"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.supervise ; stand armed armed
+text supervise
+    {"value": "supervise"} ; {"value": "supervise"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.supervise ; stand armed armed
+restart
+    {"word": "restart"} ; {"word": "restart"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.restart ; stand armed armed
+text restart
+    {"value": "restart"} ; {"value": "restart"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.restart ; stand armed armed
+not_confirmed
+    {"word": "not_confirmed"} ; {"word": "not_confirmed"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.not_confirmed ; stand armed armed
+text not_confirmed
+    {"value": "not_confirmed"} ; {"value": "not_confirmed"} ; asked 1.power 2.power 1.power 2.power ; journal acted.1.-.power.not_confirmed ; stand armed armed
+## records armed: asked
+no such hook
+    [] ; [] ; asked 2.records 2.records ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    [] ; [] ; asked 1.records 2.records 2.records ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.records 1.records ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    [] ; [] ; asked 1.records 2.records 1.records 2.records ; journal  ; stand armed armed
+list: records | tuple: records
+    [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}] ; [{"record_id": "r2", "thread_id": "t"}, {"record_id": "r1"}] ; asked 1.records 2.records 1.records 2.records ; journal  ; stand armed armed
+## tick armed: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.tick 2.tick ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.tick 2.tick 2.tick ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.tick 1.tick ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.tick 2.tick 1.tick 2.tick ; journal  ; stand armed armed
+errand
+    ["errands", null] ; ["errands", null] ; asked 1.tick 2.tick 1.errand.run 1.errand.permitted.true 1.tick 2.tick 1.errand.run 1.errand.permitted.true ; journal acted.1.-.tick.tick ; stand armed armed
+raising errand
+    ["errands", null] ; "DEFER" ; asked 1.tick 2.tick 1.errand.run 2.tick ; journal acted.1.-.tick.tick tripped.1.hook_exception.-.- ; stand off armed
+## resident armed: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.resident 2.resident ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.resident 2.resident 2.resident ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.resident 1.resident ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.resident 2.resident 1.resident 2.resident ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+errand
+    ["errands", null] ; ["errands", null] ; asked 1.resident 2.resident 1.errand.run 1.errand.permitted.true 1.resident 2.resident 1.errand.run 1.errand.permitted.true ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.resident.tick ; stand armed armed
+raising errand
+    ["errands", null] ; "DEFER" ; asked 1.resident 2.resident 1.errand.run 2.resident ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.resident.tick tripped.1.hook_exception.-.- ; stand off armed
+## concurrency armed: one record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.partition 2.partition ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 2.partition ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.partition 1.partition ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2.0 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 1.partition 2.partition ; journal  ; stand armed armed
+2
+    2 ; 2 ; asked 1.partition 1.partition ; journal  ; stand armed armed
+8
+    8 ; 8 ; asked 1.partition 1.partition ; journal  ; stand armed armed
+raising errand
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 1.partition 2.partition ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+## sessions armed: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.sessions 2.sessions ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.sessions 2.sessions 2.sessions ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.sessions 1.sessions ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.sessions 2.sessions 1.sessions 2.sessions ; journal  ; stand armed armed
+tuple: cli and ide | set: cli and ide
+    ["cli", "ide"] ; ["cli", "ide"] ; asked 1.sessions 2.sessions 1.sessions 2.sessions ; journal acted.1.-.sessions.sessions ; stand armed armed
+## eligibility armed: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.eligibility 2.eligibility ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.eligibility 2.eligibility 2.eligibility ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.eligibility 1.eligibility ; journal  ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.eligibility 2.eligibility 1.eligibility 2.eligibility ; journal  ; stand armed armed
+tuple: a desktop | set: a desktop
+    ["every_desktop"] ; ["every_desktop"] ; asked 1.eligibility 2.eligibility 1.eligibility 2.eligibility ; journal acted.1.-.eligibility.eligibility ; stand armed armed
+## gates shadow: consent
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.gate 2.gate ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 2.gate ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.gate 1.gate ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 1.gate 2.gate ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+hold | text hold
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 1.gate 2.gate ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.gates.hold ; stand shadow armed
+verified_reset | text verified_reset
+    "DEFER" ; "DEFER" ; asked 1.gate 2.gate 1.gate 2.gate ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.gates.verified_reset ; stand shadow armed
+## outcome shadow: failed
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.outcome 2.outcome ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.outcome 2.outcome 2.outcome ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.outcome 1.outcome ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.outcome 2.outcome 1.outcome 2.outcome ; journal  ; stand shadow armed
+## schedule shadow: due
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.schedule 2.schedule ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 2.schedule ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.schedule 1.schedule ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal  ; stand shadow armed
+hold | text hold
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal would_have.1.-.schedule.hold ; stand shadow armed
+early | text early
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal would_have.1.-.schedule.early ; stand shadow armed
+resend | text resend
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal would_have.1.-.schedule.resend ; stand shadow armed
+send_now | text send_now
+    "DEFER" ; "DEFER" ; asked 1.schedule 2.schedule 1.schedule 2.schedule ; journal would_have.1.-.schedule.send_now ; stand shadow armed
+## text shadow: words
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.text 2.text ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 2.text ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.text 1.text ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal  ; stand shadow armed
+half a surrogate | words
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.text ; stand shadow armed
+hold | text hold
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.hold ; stand shadow armed
+client_id | text client_id
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.client_id ; stand shadow armed
+silent | text silent
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.silent ; stand shadow armed
+queue_for_open | text queue_for_open
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.queue_for_open ; stand shadow armed
+to_session | text to_session
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.to_session ; stand shadow armed
+admit | text admit
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.admit ; stand shadow armed
+as_network_transient | text as_network_transient
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.as_network_transient ; stand shadow armed
+as_timeout | text as_timeout
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.as_timeout ; stand shadow armed
+as_rate_limit_transient | text as_rate_limit_transient
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.as_rate_limit_transient ; stand shadow armed
+as_server_5xx | text as_server_5xx
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.as_server_5xx ; stand shadow armed
+as_stream_interrupted | text as_stream_interrupted
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.as_stream_interrupted ; stand shadow armed
+capacity | text capacity
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.capacity ; stand shadow armed
+verified_reset | text verified_reset
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.verified_reset ; stand shadow armed
+early | text early
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.early ; stand shadow armed
+resend | text resend
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.resend ; stand shadow armed
+send_now | text send_now
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.send_now ; stand shadow armed
+supervise | text supervise
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.supervise ; stand shadow armed
+restart | text restart
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.restart ; stand shadow armed
+not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.text 2.text 1.text 2.text ; journal would_have.1.-.text.not_confirmed ; stand shadow armed
+## sender shadow: record
+no such hook
+    "BACKEND" ; "BACKEND" ; asked 2.sender 2.sender ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "BACKEND" ; "BACKEND" ; asked 1.sender 2.sender 2.sender ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.sender 1.sender ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "BACKEND" ; "BACKEND" ; asked 1.sender 2.sender 1.sender 2.sender ; journal  ; stand shadow armed
+channel | pooled channel
+    "BACKEND" ; "BACKEND" ; asked 1.sender 2.sender 1.sender 2.sender ; journal would_have.1.-.sender.sender ; stand shadow armed
+## delivery shadow: record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.delivery 2.delivery ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 2.delivery ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.delivery 1.delivery ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal  ; stand shadow armed
+client_id | text client_id
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal would_have.1.-.delivery.client_id ; stand shadow armed
+silent | text silent
+    "DEFER" ; "DEFER" ; asked 1.delivery 2.delivery 1.delivery 2.delivery ; journal would_have.1.-.delivery.silent ; stand shadow armed
+## unloaded shadow: record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.unloaded 2.unloaded ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 2.unloaded ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.unloaded 1.unloaded ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal  ; stand shadow armed
+route
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal would_have.1.-.unloaded.unloaded ; stand shadow armed
+queue_for_open | text queue_for_open
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal would_have.1.-.unloaded.queue_for_open ; stand shadow armed
+to_session | text to_session
+    "DEFER" ; "DEFER" ; asked 1.unloaded 2.unloaded 1.unloaded 2.unloaded ; journal would_have.1.-.unloaded.to_session ; stand shadow armed
+## admission shadow: failure
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.admission 2.admission ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 2.admission ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.admission 1.admission ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal  ; stand shadow armed
+admit | text admit
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.admit ; stand shadow armed
+as_network_transient | text as_network_transient
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.as_network_transient ; stand shadow armed
+as_timeout | text as_timeout
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.as_timeout ; stand shadow armed
+as_rate_limit_transient | text as_rate_limit_transient
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.as_rate_limit_transient ; stand shadow armed
+as_server_5xx | text as_server_5xx
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.as_server_5xx ; stand shadow armed
+as_stream_interrupted | text as_stream_interrupted
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.as_stream_interrupted ; stand shadow armed
+capacity | text capacity
+    "DEFER" ; "DEFER" ; asked 1.admission 2.admission 1.admission 2.admission ; journal would_have.1.-.admission.capacity ; stand shadow armed
+## start_route shadow: request
+no such hook
+    ["DEFER", "watched"] ; ["DEFER", "refused"] ; asked 2.start_route 2.start_route ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    ["DEFER", "watched"] ; ["DEFER", "refused"] ; asked 1.start_route 2.start_route 2.start_route ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.start_route 1.start_route ; journal  ; stand shadow armed
+DEFER
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal  ; stand shadow armed
+BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.start_route ; stand shadow armed
+hold | text hold
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.hold ; stand shadow armed
+client_id | text client_id
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.client_id ; stand shadow armed
+silent | text silent
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.silent ; stand shadow armed
+queue_for_open | text queue_for_open
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.queue_for_open ; stand shadow armed
+to_session | text to_session
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.to_session ; stand shadow armed
+admit | text admit
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.admit ; stand shadow armed
+as_network_transient | text as_network_transient
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.as_network_transient ; stand shadow armed
+as_timeout | text as_timeout
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.as_timeout ; stand shadow armed
+as_rate_limit_transient | text as_rate_limit_transient
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.as_rate_limit_transient ; stand shadow armed
+as_server_5xx | text as_server_5xx
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.as_server_5xx ; stand shadow armed
+as_stream_interrupted | text as_stream_interrupted
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.as_stream_interrupted ; stand shadow armed
+capacity | text capacity
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.capacity ; stand shadow armed
+verified_reset | text verified_reset
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.verified_reset ; stand shadow armed
+early | text early
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.early ; stand shadow armed
+resend | text resend
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.resend ; stand shadow armed
+send_now | text send_now
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.send_now ; stand shadow armed
+supervise | text supervise
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.supervise ; stand shadow armed
+restart | text restart
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.restart ; stand shadow armed
+not_confirmed | text not_confirmed
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.start_route 2.start_route 1.start_route 2.start_route ; journal would_have.1.-.start_route.not_confirmed ; stand shadow armed
+## supervision shadow: start
+no such hook
+    ["DEFER", "watched"] ; ["DEFER", "refused"] ; asked 2.supervise 2.supervise ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    ["DEFER", "watched"] ; ["DEFER", "refused"] ; asked 1.supervise 2.supervise 2.supervise ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.supervise 1.supervise ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | not_confirmed | text not_confirmed
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal  ; stand shadow armed
+supervise | text supervise
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal would_have.1.-.supervision.supervise ; stand shadow armed
+restart | text restart
+    ["DEFER", "watched"] ; ["DEFER", "watched"] ; asked 1.supervise 2.supervise 1.supervise 2.supervise ; journal would_have.1.-.supervision.restart ; stand shadow armed
+## notice shadow: facts
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.notice 2.notice ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 2.notice ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.notice 1.notice ; journal  ; stand shadow armed
+DEFER
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal  ; stand shadow armed
+BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.notice ; stand shadow armed
+hold | text hold
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.hold ; stand shadow armed
+client_id | text client_id
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.client_id ; stand shadow armed
+silent | text silent
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.silent ; stand shadow armed
+queue_for_open | text queue_for_open
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.queue_for_open ; stand shadow armed
+to_session | text to_session
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.to_session ; stand shadow armed
+admit | text admit
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.admit ; stand shadow armed
+as_network_transient | text as_network_transient
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.as_network_transient ; stand shadow armed
+as_timeout | text as_timeout
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.as_timeout ; stand shadow armed
+as_rate_limit_transient | text as_rate_limit_transient
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.as_rate_limit_transient ; stand shadow armed
+as_server_5xx | text as_server_5xx
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.as_server_5xx ; stand shadow armed
+as_stream_interrupted | text as_stream_interrupted
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.as_stream_interrupted ; stand shadow armed
+capacity | text capacity
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.capacity ; stand shadow armed
+verified_reset | text verified_reset
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.verified_reset ; stand shadow armed
+early | text early
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.early ; stand shadow armed
+resend | text resend
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.resend ; stand shadow armed
+send_now | text send_now
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.send_now ; stand shadow armed
+supervise | text supervise
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.supervise ; stand shadow armed
+restart | text restart
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.restart ; stand shadow armed
+not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.notice 2.notice 1.notice 2.notice ; journal would_have.1.-.notice.not_confirmed ; stand shadow armed
+## power shadow: facts
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.power 2.power ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 2.power ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.power 1.power ; journal  ; stand shadow armed
+DEFER
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal  ; stand shadow armed
+BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.power ; stand shadow armed
+hold | text hold
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.hold ; stand shadow armed
+client_id | text client_id
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.client_id ; stand shadow armed
+silent | text silent
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.silent ; stand shadow armed
+queue_for_open | text queue_for_open
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.queue_for_open ; stand shadow armed
+to_session | text to_session
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.to_session ; stand shadow armed
+admit | text admit
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.admit ; stand shadow armed
+as_network_transient | text as_network_transient
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.as_network_transient ; stand shadow armed
+as_timeout | text as_timeout
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.as_timeout ; stand shadow armed
+as_rate_limit_transient | text as_rate_limit_transient
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.as_rate_limit_transient ; stand shadow armed
+as_server_5xx | text as_server_5xx
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.as_server_5xx ; stand shadow armed
+as_stream_interrupted | text as_stream_interrupted
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.as_stream_interrupted ; stand shadow armed
+capacity | text capacity
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.capacity ; stand shadow armed
+verified_reset | text verified_reset
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.verified_reset ; stand shadow armed
+early | text early
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.early ; stand shadow armed
+resend | text resend
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.resend ; stand shadow armed
+send_now | text send_now
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.send_now ; stand shadow armed
+supervise | text supervise
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.supervise ; stand shadow armed
+restart | text restart
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.restart ; stand shadow armed
+not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.power 2.power 1.power 2.power ; journal would_have.1.-.power.not_confirmed ; stand shadow armed
+## records shadow: asked
+no such hook | raises
+    [] ; [] ; asked 2.records 2.records ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+panics | DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    [] ; [] ; asked 2.records 2.records ; journal  ; stand shadow armed
+## tick shadow: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.tick 2.tick ; journal tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.tick 2.tick 2.tick ; journal tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.tick 1.tick ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.tick 2.tick 1.tick 2.tick ; journal  ; stand shadow armed
+errand | raising errand
+    "DEFER" ; "DEFER" ; asked 1.tick 2.tick 1.tick 2.tick ; journal would_have.1.-.tick.tick ; stand shadow armed
+## resident shadow: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.resident 2.resident ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.resident 2.resident 2.resident ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.resident 1.resident ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.resident 2.resident 1.resident 2.resident ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+errand | raising errand
+    "DEFER" ; "DEFER" ; asked 1.resident 2.resident 1.resident 2.resident ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.resident.tick ; stand shadow armed
+## concurrency shadow: one record
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.partition 2.partition ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 2.partition ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.partition 1.partition ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2.0 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 1.partition 2.partition ; journal  ; stand shadow armed
+2 | 8
+    "DEFER" ; "DEFER" ; asked 1.partition 2.partition 1.partition 2.partition ; journal would_have.1.-.concurrency.concurrency ; stand shadow armed
+## sessions shadow: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.sessions 2.sessions ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.sessions 2.sessions 2.sessions ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.sessions 1.sessions ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | list: a desktop | tuple: a desktop | set: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.sessions 2.sessions 1.sessions 2.sessions ; journal  ; stand shadow armed
+tuple: cli and ide | set: cli and ide
+    "DEFER" ; "DEFER" ; asked 1.sessions 2.sessions 1.sessions 2.sessions ; journal would_have.1.-.sessions.sessions ; stand shadow armed
+## eligibility shadow: asked
+no such hook
+    "DEFER" ; "DEFER" ; asked 2.eligibility 2.eligibility ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+raises
+    "DEFER" ; "DEFER" ; asked 1.eligibility 2.eligibility 2.eligibility ; journal watched.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; panics ; asked 1.eligibility 1.eligibility ; journal  ; stand shadow armed
+DEFER | BACKEND | null | true | false | 0 | 1 | 2 | 2.0 | 8 | 9 | huge | empty text | half a surrogate | words | empty list | empty tuple | empty set | empty object | object | tasks | odd tasks | channel | pooled channel | route | errand | raising errand | start | list: cli and ide | tuple: cli and ide | set: cli and ide | list: a desktop | list: one unknown | tuple: one unknown | set: one unknown | list: records | tuple: records | set: records | hold | text hold | client_id | text client_id | silent | text silent | queue_for_open | text queue_for_open | to_session | text to_session | admit | text admit | as_network_transient | text as_network_transient | as_timeout | text as_timeout | as_rate_limit_transient | text as_rate_limit_transient | as_server_5xx | text as_server_5xx | as_stream_interrupted | text as_stream_interrupted | capacity | text capacity | verified_reset | text verified_reset | early | text early | resend | text resend | send_now | text send_now | supervise | text supervise | restart | text restart | not_confirmed | text not_confirmed
+    "DEFER" ; "DEFER" ; asked 1.eligibility 2.eligibility 1.eligibility 2.eligibility ; journal  ; stand shadow armed
+tuple: a desktop | set: a desktop
+    "DEFER" ; "DEFER" ; asked 1.eligibility 2.eligibility 1.eligibility 2.eligibility ; journal would_have.1.-.eligibility.eligibility ; stand shadow armed
+## taken up and gone on with
+raises
+    "DEFER" ; null ; "DEFER" ; null ; "DEFER" ; asked 1.admission 2.admission 2.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; null ; panics ; null ; panics ; asked 1.admission 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | early | text early
+    "DEFER" ; null ; "DEFER" ; null ; "DEFER" ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+hold
+    "DEFER" ; null ; {"word": "hold"} ; null ; {"word": "hold"} ; asked 1.admission 2.admission 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ; stand armed armed
+text hold
+    "DEFER" ; null ; {"value": "hold"} ; null ; {"value": "hold"} ; asked 1.admission 2.admission 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ; stand armed armed
+admit
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+text admit
+    {"value": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"value": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"value": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+capacity
+    {"word": "capacity"} ; ["test_first", "capacity", null, false, "no column"] ; {"word": "capacity"} ; ["test_first", "capacity", null, false, "no column"] ; {"word": "capacity"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.capacity acted.1.-.gates.capacity ; stand armed armed
+text capacity
+    {"value": "capacity"} ; ["test_first", "capacity", null, false, "no column"] ; {"value": "capacity"} ; ["test_first", "capacity", null, false, "no column"] ; {"value": "capacity"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.capacity acted.1.-.gates.capacity ; stand armed armed
+verified_reset
+    "DEFER" ; null ; {"word": "verified_reset"} ; null ; {"word": "verified_reset"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.verified_reset ; stand armed armed
+text verified_reset
+    "DEFER" ; null ; {"value": "verified_reset"} ; null ; {"value": "verified_reset"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.verified_reset ; stand armed armed
+## taken up with one answer, gone on with another
+a text, then the word
+    {"value": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+the word, then a text
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"value": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"value": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+another word
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; "DEFER" ; ["test_first", "admit", null, false, "no column"] ; "DEFER" ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit ; stand armed armed
+held
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "hold"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "hold"} ; asked 1.admission 2.admission 1.gate 1.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.hold ; stand armed armed
+a verified reset
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "verified_reset"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "verified_reset"} ; asked 1.admission 2.admission 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.verified_reset ; stand armed armed
+## rule_for answers
+raises
+    "DEFER" ; null ; "DEFER" ; null ; "DEFER" ; asked 1.admission 2.admission 1.rule_for 2.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- ; stand off armed
+panics
+    panics ; null ; "DEFER" ; null ; "DEFER" ; asked 1.admission 2.admission 1.rule_for 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early | a sample | an odd sample | told the point | told the answer | told the gate
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.rule_for 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+0
+    {"word": "admit"} ; ["test_first", "admit", 0, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", 0, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.rule_for 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+2
+    {"word": "admit"} ; ["test_first", "admit", 2, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", 2, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.rule_for 1.gate 2.gate 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+## taken answers
+raises
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; "DEFER" ; ["test_first", "admit", null, false, "no column"] ; "DEFER" ; asked 1.admission 2.admission 1.gate 2.gate 1.taken 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit tripped.1.hook_exception.-.- ; stand off armed
+panics
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; panics ; ["test_first", "admit", null, false, "no column"] ; panics ; asked 1.admission 2.admission 1.gate 2.gate 1.taken 1.gate 2.gate 1.taken ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", null, true, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.taken 1.gate 2.gate ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+a sample | an odd sample | told the point | told the answer | told the gate
+    {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; ["test_first", "admit", null, false, "no column"] ; {"word": "admit"} ; asked 1.admission 2.admission 1.gate 2.gate 1.taken 1.gate 2.gate 1.taken ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.admission.admit acted.1.-.gates.admit ; stand armed armed
+## carries answers
+no such hook
+    {"word": "to_session"} ; "BACKEND" ; asked 1.unloaded 2.unloaded 1.sender 2.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.unloaded.to_session overruled.1.-.sender.1 ; stand armed armed
+raises | DEFER | BACKEND | null | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early | told | warning split
+    {"word": "to_session"} ; "BACKEND" ; asked 1.unloaded 2.unloaded 1.sender 1.carries 2.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.unloaded.to_session overruled.1.-.sender.1 ; stand armed armed
+panics
+    {"word": "to_session"} ; panics ; asked 1.unloaded 2.unloaded 1.sender 1.carries ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.unloaded.to_session ; stand armed armed
+true
+    {"word": "to_session"} ; {"object": "channel"} ; asked 1.unloaded 2.unloaded 1.sender 1.carries 2.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.unloaded.to_session acted.1.-.sender.sender ; stand armed armed
+warning unmeasured
+    {"word": "to_session"} ; "BACKEND" ; asked 1.unloaded 2.unloaded 1.sender 1.carries 2.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.unloaded.to_session overruled.1.unmeasured.sender.1 ; stand armed armed
+## not_taken answers
+no such hook
+    {"word": "send_now"} ; asked 1.schedule 2.schedule ; journal armed.1.-.-.- armed.2.-.-.- acted.2.-.schedule.send_now ; stand armed armed
+raises
+    {"word": "send_now"} ; asked 1.schedule 2.schedule 1.not_taken ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- acted.2.-.schedule.send_now ; stand off armed
+panics
+    panics ; asked 1.schedule 2.schedule 1.not_taken ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early | told | warning split | warning unmeasured
+    {"word": "send_now"} ; asked 1.schedule 2.schedule 1.not_taken ; journal armed.1.-.-.- armed.2.-.-.- acted.2.-.schedule.send_now ; stand armed armed
+## holds answers
+no such hook
+    [{"record_id": "r1"}] ; asked 1.records 2.records ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+raises | DEFER | BACKEND | null | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early | told | warning split | warning unmeasured
+    [{"record_id": "r1"}] ; asked 1.records 2.records 1.holds ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+panics
+    panics ; asked 1.records 2.records 1.holds ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+true
+    [] ; asked 1.records 2.records 1.holds ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+## watched_due answers
+no such hook
+    [] ; asked 2.records ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+raises | null | false | 0 | empty text | half a surrogate | empty list | empty object | tuple: records | told
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+panics
+    panics ; asked 1.watched_due ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+DEFER | BACKEND | true | 2 | 2.0 | channel | pooled channel | route | errand | raising errand | start | hold | admit | capacity | verified_reset | early
+    "raises TypeError" ; asked 1.watched_due ; journal watched.1.-.-.- armed.2.-.-.- ; stand shadow armed
+words
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+object | tuple: a desktop
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records ; stand shadow armed
+tasks | tuple: cli and ide
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+tuple: one unknown
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+text hold
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+text admit | text early | warning split
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+text capacity
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+text verified_reset
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+warning unmeasured
+    [] ; asked 1.watched_due 2.records ; journal watched.1.-.-.- armed.2.-.-.- would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records would_have.1.-.records.records ; stand shadow armed
+## acted_when_told answers
+no such hook
+    [{"object": "start"}, null] ; asked 1.start_route 2.start_route ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.start_route.start_route ; stand armed armed
+raises
+    "raises ValueError" ; asked 1.start_route 2.start_route 1.acted_when_told ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+panics
+    panics ; asked 1.start_route 2.start_route 1.acted_when_told ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+DEFER | BACKEND | null | true | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | hold | text hold | admit | text admit | capacity | text capacity | verified_reset | text verified_reset | early | text early | warning split | warning unmeasured
+    [{"object": "start"}, null] ; asked 1.start_route 2.start_route 1.acted_when_told ; journal armed.1.-.-.- armed.2.-.-.- ; stand armed armed
+told
+    [{"object": "start"}, null] ; asked 1.start_route 2.start_route 1.acted_when_told ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.start_route.start_route ; stand armed armed
+## a conversation that spent its day
+raises
+    "DEFER" ; "BACKEND" ; asked 1.gate ; journal armed.1.-.-.- armed.2.-.-.- tripped.1.hook_exception.-.- tripped.2.hook_exception.-.- ; stand off off
+panics
+    panics ; "BACKEND" ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- ceiling.1.-.sender.sender tripped.2.hook_exception.-.- ; stand armed off
+DEFER | BACKEND | null | true | false | 0 | 2 | 2.0 | empty text | half a surrogate | words | empty list | empty object | object | tasks | channel | pooled channel | route | errand | raising errand | start | tuple: cli and ide | tuple: a desktop | tuple: one unknown | tuple: records | admit | text admit | capacity | text capacity | early | text early
+    "DEFER" ; "BACKEND" ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- tripped.2.hook_exception.-.- ceiling.1.-.sender.sender ; stand armed off
+hold
+    {"word": "hold"} ; "BACKEND" ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ceiling.1.-.sender.sender tripped.2.hook_exception.-.- ; stand armed off
+text hold
+    {"value": "hold"} ; "BACKEND" ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- acted.1.-.gates.hold ceiling.1.-.sender.sender tripped.2.hook_exception.-.- ; stand armed off
+verified_reset
+    {"word": "verified_reset"} ; {"object": "channel"} ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- tripped.2.hook_exception.-.- acted.1.-.gates.verified_reset acted.1.-.sender.sender ; stand armed off
+text verified_reset
+    "DEFER" ; "BACKEND" ; asked 1.gate 1.sender ; journal armed.1.-.-.- armed.2.-.-.- ceiling.1.-.gates.verified_reset tripped.2.hook_exception.-.- ceiling.1.-.sender.sender ; stand armed off

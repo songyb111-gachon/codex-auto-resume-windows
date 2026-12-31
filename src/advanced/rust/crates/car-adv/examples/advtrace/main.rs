@@ -16,7 +16,7 @@ mod util;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use car_adv::capabilities::{Code, Said};
+use car_adv::capabilities::Code;
 use car_adv::runtime::{Options, Shared};
 use car_adv_machine::vocabulary::AutoResult;
 use car_adv_machine::vocabulary::{Measurement, OptionKey};
@@ -28,7 +28,7 @@ use car_adv_policy::statement::Catalogs;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Point, ReadFailed, View};
 
-use scripted::{Asked, Scripted};
+use scripted::{Asked, Scripted, said};
 
 fn text(word: &str) -> Value {
     Value::Str(word.into())
@@ -140,41 +140,6 @@ impl View for TraceView {
     fn get(&self, interruption_id: &str) -> Result<Value, ReadFailed> {
         Ok(get(&self.core, interruption_id).clone())
     }
-}
-
-fn said(found: &Said) -> Value {
-    let mut map = Map::new();
-    match found {
-        Said::Defer => return text("DEFER"),
-        Said::Backend => return text("BACKEND"),
-        Said::Word(word) => {
-            map.insert("word".into(), text(word.as_str()));
-        }
-        Said::Value(value) => {
-            map.insert("value".into(), value.clone());
-        }
-        Said::Tuple(items) => {
-            map.insert("value".into(), Value::Array(items.clone()));
-        }
-        Said::Set(items) => {
-            let mut items = items.clone();
-            items.sort_by_key(|item| format!("{item:?}"));
-            map.insert("value".into(), Value::Array(items));
-        }
-        Said::Channel(_) => {
-            map.insert("object".into(), text("channel"));
-        }
-        Said::Route(_) => {
-            map.insert("object".into(), text("route"));
-        }
-        Said::Errand(_) => {
-            map.insert("object".into(), text("errand"));
-        }
-        Said::StartRoute(_) => {
-            map.insert("object".into(), text("start"));
-        }
-    }
-    Value::Object(map)
 }
 
 fn value(found: Value) -> Value {
