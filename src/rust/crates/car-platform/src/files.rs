@@ -10,8 +10,9 @@
 use std::path::Path;
 
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, MOVE_FILE_FLAGS,
+    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAGS_AND_ATTRIBUTES, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FileBasicInfo, GetFileInformationByHandleEx, MOVE_FILE_FLAGS,
     MOVEFILE_REPLACE_EXISTING, MoveFileExW, OPEN_EXISTING,
 };
 use windows::core::PCWSTR;
@@ -89,6 +90,24 @@ pub fn file_index(path: &Path) -> Option<u128> {
 /// the volume's serial number and the file index, links followed. None where `stat` would raise OSError.
 pub fn file_identity(path: &Path) -> Option<(u32, u64)> {
     information(path).map(identity)
+}
+
+/// The change time NTFS keeps of an open file (FILE_BASIC_INFO's ChangeTime), in Windows' 100 ns ticks: it moves with
+/// every write, rename and attribute, and is not among the times a copy carries over. None where the volume keeps none.
+pub fn change_time(file: &std::fs::File) -> Option<i64> {
+    use std::os::windows::io::AsRawHandle;
+    let mut found = FILE_BASIC_INFO::default();
+    // SAFETY: the handle is open for the call, and `found` is a FILE_BASIC_INFO of the size given.
+    unsafe {
+        GetFileInformationByHandleEx(
+            windows::Win32::Foundation::HANDLE(file.as_raw_handle()),
+            FileBasicInfo,
+            (&mut found as *mut FILE_BASIC_INFO).cast(),
+            std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    }
+    .ok()?;
+    (found.ChangeTime != 0).then_some(found.ChangeTime)
 }
 
 /// Prepare an absolute image path once for the host pump. Reopen it on

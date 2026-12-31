@@ -6,8 +6,9 @@ pub fn read(os: &dyn Os, path: &Path) -> Result<Map, SettingsError> {
     Settings::from_file(os, path).map(Settings::into_map)
 }
 
-/// The identity compared at a tick. None records a missing file, never a failed lookup.
-pub type Stamp = Option<(std::time::SystemTime, u64)>;
+/// The identity compared at a tick: its time, its length and Windows' own change time. None records a missing file,
+/// never a failed lookup.
+pub type Stamp = Option<(std::time::SystemTime, u64, Option<i64>)>;
 
 fn unavailable(error: std::io::Error) -> SettingsError {
     SettingsError::Unreadable {
@@ -16,17 +17,28 @@ fn unavailable(error: std::io::Error) -> SettingsError {
     }
 }
 
-fn version(meta: &std::fs::Metadata) -> Result<Stamp, SettingsError> {
+fn version(meta: &std::fs::Metadata, changed: Option<i64>) -> Result<Stamp, SettingsError> {
     if !meta.is_file() {
         return Err(unavailable(std::io::ErrorKind::PermissionDenied.into()));
     }
-    Ok(Some((meta.modified().map_err(unavailable)?, meta.len())))
+    let written = meta.modified().map_err(unavailable)?;
+    Ok(Some((written, meta.len(), changed)))
 }
 
 /// Inspect the name without following a link. Only a missing name is absence, even if
 /// some other Windows errors also map to Python's FileNotFoundError.
-pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
-    match std::fs::symlink_metadata(path) {
+pub fn stamp(os: &dyn Os, path: &Path) -> Result<Stamp, SettingsError> {
+    // One handle for all three, as `symlink_metadata` opens one. A file that refuses it is asked that way still.
+    let mut changed = None;
+    let looked = match car_machine::files::inspect(path) {
+        Ok(file) => {
+            changed = os.changed(&file);
+            file.metadata()
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(error),
+        Err(_) => std::fs::symlink_metadata(path),
+    };
+    match looked {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(unavailable(error)),
         // A link is never followed. One that leads nowhere holds nobody's settings: there is no file, as in v0.6.26, and
@@ -35,7 +47,7 @@ pub fn stamp(path: &Path) -> Result<Stamp, SettingsError> {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             _ => Err(unavailable(std::io::ErrorKind::PermissionDenied.into())),
         },
-        Ok(meta) => version(&meta),
+        Ok(meta) => version(&meta, changed),
     }
 }
 
@@ -93,7 +105,7 @@ fn read_checked(
     power: bool,
     open: impl FnOnce(&Path) -> std::io::Result<std::fs::File>,
 ) -> Result<(Settings, Stamp), SettingsError> {
-    if stamp(path)?.is_none() {
+    if stamp(os, path)?.is_none() {
         return Ok((Settings { values: defaults() }, None));
     }
     if os.is_symlink(path) {
@@ -102,7 +114,7 @@ fn read_checked(
     // A failure after a successful lookup (even a disappearance) is retried next tick.
     let file = open(path).map_err(unavailable)?;
     let meta = file.metadata().map_err(unavailable)?;
-    let stamp = version(&meta)?;
+    let stamp = version(&meta, os.changed(&file))?;
     let bytes = bounded_bytes(file, meta.len())?;
     let Ok(text) = std::str::from_utf8(&bytes) else {
         return Err(SettingsError::Unreadable {
@@ -228,7 +240,10 @@ mod read_tests {
             values.as_map().get("recover_timeout"),
             Some(&Value::Bool(true))
         );
-        assert_eq!(stamp, Some((before.modified().unwrap(), before.len())));
+        assert_eq!(
+            stamp,
+            Some((before.modified().unwrap(), before.len(), None))
+        );
         assert_ne!(stamp, next.1);
         assert_eq!(next.0.get("recover_timeout"), Some(&Value::Bool(false)));
     }

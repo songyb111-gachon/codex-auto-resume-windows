@@ -48,6 +48,10 @@ impl Os for PlatformOs {
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
         car_platform::files::replace(from, to)
     }
+
+    fn changed(&self, file: &std::fs::File) -> Option<i64> {
+        car_platform::files::change_time(file)
+    }
 }
 
 /// The link probe for the store.

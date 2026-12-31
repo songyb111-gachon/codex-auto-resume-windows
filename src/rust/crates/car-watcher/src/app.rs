@@ -589,7 +589,7 @@ impl World for App {
         // v0.6.11: the policy keys are asked every tick, the way the file's stamp is, and a Pause one holds is made
         // good before the tick whatever else changed.
         let held = self.host.managed();
-        let now = car_policy::settings::stamp(self.paths.path(Which::SettingsFile)).ok();
+        let now = car_policy::settings::stamp(&*self.os, self.paths.path(Which::SettingsFile)).ok();
         let reread = now.is_none() || self.settings_unread || now != self.settings_stamp.get();
         if !reread && held == self.managed {
             if let Some(store) = engine.and_then(|reload| reload.store) {
