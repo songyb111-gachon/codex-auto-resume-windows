@@ -46,10 +46,8 @@ fn close_waits_for_whatever_stops_delays_or_takes_back() {
         Call::read("once-words"),
         Call::read("home-dismiss"),
         Call::read("update"),
-        edition("advanced-prompt-cancel"),
-        edition("advanced-reset-cancel"),
-        edition("advanced-disarm"),
-        edition("advanced-disarm-all"),
+        // An edition that does not say which of its orders matter has every one waited for.
+        edition("an-order"),
     ] {
         let name = call.command.clone();
         let done = r#"{"ok":true,"result":{"done":true}}"#;
