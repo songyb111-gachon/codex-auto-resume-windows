@@ -4,12 +4,10 @@
 use super::*;
 
 /// `_is_in_place(codex_home, data)`: whether the sign-in file at `codex_home` is, byte for byte, the copy (or a file of
-/// that digest).
+/// that digest). An error where the file cannot be looked at now: what is in place is not known.
 pub fn is_in_place(codex_home: &Path, data: &Copy) -> Result<bool, Fault> {
-    let found = match authfile::read(codex_home) {
-        Ok(found) => found,
-        Err(fault) if fault.is(Kind::SignIn) => return Ok(false),
-        Err(fault) => return Err(fault),
+    let Some(found) = authfile::present(codex_home)? else {
+        return Ok(false);
     };
     Ok(match data {
         Copy::Bytes(data) => found == *data,
@@ -55,7 +53,11 @@ pub fn put_back(
             Err(fault) => return Err(fault),
         }
     }
-    is_in_place(codex_home, &Copy::Bytes(previous.to_vec()))
+    // A file that cannot be looked at is not known to be back.
+    match is_in_place(codex_home, &Copy::Bytes(previous.to_vec())) {
+        Err(fault) if fault.is_os() => Ok(false),
+        found => found,
+    }
 }
 
 /// `_previous(store, intent)`: the copy a put-back puts in - the intent's own, else the previous profile's.
@@ -164,8 +166,21 @@ fn recover_held(
         let Some(put_in) = put_in else {
             return Ok(LEFT);
         };
-        if !matches!(from, Value::Str(_)) || !is_in_place(codex_home, &put_in)? {
+        if !matches!(from, Value::Str(_)) {
             return Ok(LEFT);
+        }
+        match is_in_place(codex_home, &put_in) {
+            Ok(true) => {}
+            Ok(false) => return Ok(LEFT),
+            Err(fault) if fault.is_os() => {
+                kept = true; // what is in place is not known: looked at again next look
+                return Ok(if word(&step, BACK) {
+                    NOT_PUT_BACK
+                } else {
+                    UNVERIFIED
+                });
+            }
+            Err(fault) => return Err(fault),
         }
         if word(&step, VERIFY) && target.is_some() {
             let stamp = Value::from(clock(store).trunc() as i64);
@@ -270,8 +285,11 @@ pub fn unwind(world: &World, store: &Profiles, codex_home: Option<&Path>) -> Res
         }
         Err(fault) => return Err(fault),
     };
-    if !is_in_place(codex_home, &put_in)? {
-        return Ok(true);
+    match is_in_place(codex_home, &put_in) {
+        Ok(true) => {}
+        Ok(false) => return Ok(true),
+        Err(fault) if fault.is_os() => return Ok(false), // it may be there still
+        Err(fault) => return Err(fault),
     }
     if put_back(world, codex_home, &put_in, &previous, None)? {
         store.end();
@@ -279,4 +297,3 @@ pub fn unwind(world: &World, store: &Profiles, codex_home: Option<&Path>) -> Res
     }
     Ok(false)
 }
-

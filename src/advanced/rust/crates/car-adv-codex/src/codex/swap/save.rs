@@ -85,4 +85,3 @@ pub fn save_current(
         Err(fault) => Err(fault),
     }
 }
-

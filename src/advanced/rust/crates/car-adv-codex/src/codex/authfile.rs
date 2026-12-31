@@ -236,6 +236,17 @@ pub fn read(codex_home: &Path) -> Result<Vec<u8>, Fault> {
     }
 }
 
+/// What stands in the sign-in file's place at `codex_home`, whatever it is; None where no file does. An error is neither:
+/// the file cannot be looked at now, as where another program holds it.
+pub fn present(codex_home: &Path) -> Result<Option<Vec<u8>>, Fault> {
+    let path = codex_home.join(NAME);
+    match std::fs::read(&path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if not_found(&error) || path.is_dir() => Ok(None),
+        Err(error) => Err(Fault::os(&error)),
+    }
+}
+
 /// `write_atomic(path, data)`: `data` at `path` whole or not at all - written beside it, flushed, then moved over it
 /// (one rename on one volume) - and the temporary taken away whatever happened.
 pub fn write_atomic(path: &Path, data: &[u8], tokens: &dyn Tokens) -> Result<(), Fault> {
