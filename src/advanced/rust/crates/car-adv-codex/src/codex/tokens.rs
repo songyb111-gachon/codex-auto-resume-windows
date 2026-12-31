@@ -369,6 +369,32 @@ pub fn unchanged(rollout: &Rollout, known: Option<&Map>) -> Result<bool, &'stati
     Ok(!pyval::less(&offset, &size)?)
 }
 
+/// Whether the pass of `last` left something of `rollout` that is to be read: a file it did not come to, or a whole line
+/// past where it stopped. What was written since is the next pass's, and so is a line still being written. `known`: how
+/// far it was read, and the size it had then.
+pub fn left_unread(rollout: &Rollout, known: Option<(i64, i64)>, last: Option<i64>) -> bool {
+    let since = last.is_some_and(|last| rollout.changed_ns > i128::from(last) * 1_000_000_000);
+    let Some((offset, size)) = known else {
+        return !since && matches!(first(&rollout.path), Ok((Some(_), _)));
+    };
+    let end = if since {
+        size.min(rollout.size)
+    } else {
+        rollout.size
+    };
+    if offset >= end {
+        return false;
+    }
+    let most = (end - offset).min(file_bytes()) as u64;
+    let read = std::fs::File::open(&rollout.path).and_then(|mut stream| {
+        stream.seek(SeekFrom::Start(offset as u64))?;
+        let mut chunk = Vec::new();
+        stream.take(most).read_to_end(&mut chunk)?;
+        Ok(chunk)
+    });
+    read.is_ok_and(|chunk| chunk.contains(&b'\n') || chunk.len() as i64 >= file_bytes())
+}
+
 /// `_first(path)`: (the conversation id, the 16-hex digest of the folder) its first line names.
 fn first(path: &str) -> Result<(Option<String>, Option<String>), ()> {
     let payload = session_meta(path).map_err(|_| ())?;

@@ -180,3 +180,54 @@ fn the_file_names_every_project_of_its_rows() {
         }
     });
 }
+
+#[test]
+fn what_the_last_pass_left_unread_is_said_however_little_it_is() {
+    let passed = table(&[(Measurement::Mtok, Verdict::Pass, ENGINE)]);
+    scratch("whole-behind", passed, |runtime, codex| {
+        let id = thread(1);
+        let path = codex.join(format!(
+            "sessions/2026/09/05/rollout-2026-09-05T00-00-00-{id}.jsonl"
+        ));
+        let meta = format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{id}\"}}}}\n");
+        let event = "{\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\"}}\n";
+        let file = std::fs::File::create(&path).unwrap();
+        let write = |text: &str, at: f64| {
+            std::io::Write::write_all(&mut &file, text.as_bytes()).unwrap();
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(at);
+            file.set_modified(at).unwrap();
+        };
+        write(&(meta.clone() + event), T0 - 600.0);
+        let behind = || get(&view(runtime, &7.into()).unwrap(), "behind").cloned();
+        let passed = |offset: usize| {
+            let homes = [codex.to_string_lossy().into_owned()];
+            let found = tokens::rollouts(&car_codex::system::PolicyOs, &homes, T0, 31).unwrap();
+            assert_eq!(found.len(), 1);
+            let state = &runtime.state;
+            state
+                .ingest_file(
+                    &found[0].key.as_str().into(),
+                    &id.as_str().into(),
+                    &found[0].size.into(),
+                    &(offset as i64).into(),
+                    &Value::Int((found[0].changed_ns as i64).into()),
+                    &Value::Object(Map::new()),
+                    &Value::Null,
+                    &Value::Null,
+                )
+                .unwrap();
+            let stamp = OptionKey::LastIngest.as_str().into();
+            state
+                .stamp(&"usage_analytics".into(), &stamp, &(T0 as i64 - 300).into())
+                .unwrap();
+        };
+        // The pass came to its end inside the file.
+        passed(meta.len());
+        assert_eq!(behind(), Some(Value::Bool(true)));
+        passed(meta.len() + event.len());
+        assert_eq!(behind(), Some(Value::Bool(false)));
+        // What Codex wrote since the pass is the next pass's, and no older conversation.
+        write(event, T0 - 100.0);
+        assert_eq!(behind(), Some(Value::Bool(false)));
+    });
+}

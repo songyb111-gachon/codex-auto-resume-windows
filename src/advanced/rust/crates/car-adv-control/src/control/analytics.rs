@@ -5,12 +5,12 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use car_machine::json::{Int, Map, Str, Value};
+use car_machine::json::{Int, Map, NULL, Str, Value};
 use car_machine::localclock::LocalClock;
 use car_machine::pyval;
 
 use super::context::Context;
-use super::kit::{field, get, int, object, text};
+use super::kit::{field, get, int, object, small, text};
 use super::meter::WINDOWS;
 use super::resets::{Result, refusal, standing, state};
 use crate::codex::finished::finished;
@@ -505,33 +505,18 @@ fn paces(runtime: &dyn Context, now: f64) -> Result<Vec<Value>> {
     Ok(found)
 }
 
-/// `_behind(runtime, homes, now)`: whether more is left to read than one pass reads.
-fn behind(runtime: &dyn Context, homes: &[String], now: f64) -> bool {
+/// `_behind(runtime, homes, now)`: whether the last pass, of `last`, left something that is to be read.
+fn behind(runtime: &dyn Context, homes: &[String], now: f64, last: &Value) -> bool {
+    let last = small(last);
     let read = || -> Option<bool> {
         let known = state(runtime, "token_files").ok()?.token_files().ok()?;
         let rollouts =
             tokens::rollouts(&car_codex::system::PolicyOs, homes, now, tokens::KEEP_DAYS).ok()?;
-        let mut left: i64 = 0;
-        for rollout in rollouts {
-            let row = known
-                .get(rollout.key.as_str())
-                .cloned()
-                .unwrap_or(Value::Null);
-            let offset =
-                if matches!(row, Value::Object(_)) && pyval::truthy(&field(&row, "thread_id")) {
-                    match &field(&row, "offset") {
-                        Value::Int(offset) => offset.as_i64()?,
-                        _ => return None,
-                    }
-                } else {
-                    0
-                };
-            left += rollout.size - offset;
-            if left > tokens::PASS_BYTES {
-                return Some(true);
-            }
-        }
-        Some(false)
+        Some(rollouts.iter().any(|rollout| {
+            let row = known.get(rollout.key.as_str()).unwrap_or(&NULL);
+            let kept = |name| small(&field(row, name));
+            tokens::left_unread(rollout, kept("offset").zip(kept("size")), last)
+        }))
     };
     read().unwrap_or(false)
 }
@@ -564,11 +549,9 @@ pub fn view(runtime: &dyn Context, days: &Value) -> Result<Value> {
         Value::Array(DAYS.iter().map(|days| int(*days)).collect()),
     );
     found.insert(Str::new("paces"), Value::Array(paces(runtime, now)?));
+    let behind = per_day && behind(runtime, &homes, now, &last);
     found.insert(Str::new("last_ingest"), last);
-    found.insert(
-        Str::new("behind"),
-        Value::Bool(per_day && behind(runtime, &homes, now)),
-    );
+    found.insert(Str::new("behind"), Value::Bool(behind));
     Ok(Value::Object(found))
 }
 
