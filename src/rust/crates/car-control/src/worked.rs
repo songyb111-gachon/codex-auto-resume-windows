@@ -1,4 +1,4 @@
-//! NU13 (v0.6.27 beta.3; plans/v0627-rust/NU11-13-DESIGN.md section 3): the "worked here" grade - how many recoveries this
+//! The "worked here" grade - how many recoveries this
 //! product made on this computer, with the exact Codex version a compatibility view names, worked, failed or neither.
 //!
 //! It is a count and nothing else. It reads what the own report already reads (`ownreport::reading` over the state, read
@@ -178,7 +178,7 @@ fn health_check_line(text: &str) -> bool {
 
 /// The engine lines the watcher itself wrote: `evidence::engine_timeline` without the health checks' lines. A doctor
 /// or status run beside the watcher names the engine ITS discovery finds (the command-line build while the Codex app is
-/// not asked), not the one the watcher drives (seat v23w2).
+/// not asked), not the one the watcher drives.
 fn watcher_timeline(lines: &[(f64, String)]) -> Vec<(f64, String)> {
     lines
         .iter()
@@ -274,10 +274,10 @@ impl Control {
         } else {
             Some(f64::INFINITY)
         };
-        // Seat nufix2 (REVIEW-nu11 NU11R-1): what it cannot tell the route of is not "none". The records no advanced
+        // What it cannot tell the route of is not "none". The records no advanced
         // route carried are placed before the reach is applied too: where one of them is on this version but beyond the
         // reach, the grade cannot say what this version came to - unavailable ("-"), never "none yet" nor a count short
-        // of the truth (design 3.3). The advanced edition's spend ledger would tell more, but core has no plug to it.
+        // of the truth. The advanced edition's spend ledger would tell more, but core has no plug to it.
         let every = rows.clone();
         let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
@@ -295,13 +295,13 @@ impl Control {
             return Worked::unavailable();
         }
         if placed.is_empty() {
-            // Seat v23w (beta.3 live V23): "none yet" says this product made no recovery on this version here. A record
+            // "none yet" says this product made no recovery on this version here. A record
             // the log's engine lines cannot place (`evidence::placement`'s rule, the own report's, kept as it is) may still
             // be on it: where the log names this version around such a record, the grade cannot say "none" - unavailable
             // ("-"), as for a record whose route it cannot tell. On a PC with the Codex app every watcher start names the
             // command-line engine first and the app's engine only once it is taken up, so every recovery on the app's
             // engine that a later start follows is unplaced ("next_line_other_version") - and was read as "none yet".
-            // Seat v23w2 (beta.6 live V23): still "none yet" over two such recoveries. Three more shapes keep it from
+            // Still "none yet" over two such recoveries. Three more shapes keep it from
             // saying so: a record an advanced route carried (the grade counts the standard route's alone, but it is this
             // product's recovery all the same); a health check's engine lines (`(doctor, pid N) engine ...`, its own
             // discovery's engine, often the command-line one) read as the watcher's and placing a record on another

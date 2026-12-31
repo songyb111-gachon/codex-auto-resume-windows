@@ -1,6 +1,6 @@
 //! In a Rust installation the watcher is its host, `app\bin\CodexAutoResume.exe --home <home> run`: the Dashboard's
 //! Start watcher (and the MCP tool) and the start with Codex start it, and the Dashboard's Start at sign-in writes the
-//! value `setup` writes (seat instfix, review install2 B2 and S2). Where neither the host nor a Python watcher is
+//! value `setup` writes. Where neither the host nor a Python watcher is
 //! there, the reference's refusals stand, in its order.
 //!
 //! A host over a scratch folder: launches are recorded (and end at once, as a watcher that exits does), the sign-in

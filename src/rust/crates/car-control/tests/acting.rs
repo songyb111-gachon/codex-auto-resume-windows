@@ -44,7 +44,7 @@ fn no_source_here_can_act_on_the_power() {
 fn the_stand_ins_refuse() {
     let host = SystemHost::new(".");
     let nowhere = Path::new("Z:\\car-v0627-bridge6-never");
-    // Seat compatfix: `compatio.run_refresh` is wired in (tests/test_rust_compat_refresh.py runs it on the built core). A
+    // `compatio.run_refresh` is wired in (tests/test_rust_compat_refresh.py runs it on the built core). A
     // project root with no bootstrap is `incomplete`, as the reference answers it, and nothing is started; where the
     // network guard is set (a Rust lane) nothing is started either, and it is a refresh that asked nothing.
     let rootless = SystemHost::new("Z:\\car-v0627-compatfix-never");
@@ -58,7 +58,7 @@ fn the_stand_ins_refuse() {
         _ => None,
     };
     assert_eq!(answer, Some(Value::from(expected)), "{refreshed:?}");
-    // Seat coreport: `compatio.import_document` and `live_view` are wired in (tests/rustdiff/diffs_coreport.py holds
+    // `compatio.import_document` and `live_view` are wired in (tests/rustdiff/diffs_coreport.py holds
     // them against v0.6.26). An import of a file that is not there is refused in its answer and writes nothing; the
     // live view is not asked here, as it discovers and starts the engine.
     let answer = host
@@ -114,7 +114,7 @@ fn a_scratch_home_asks_a_watcher_mutex_of_its_own() {
     assert_eq!(host.watcher_running(&scratch), Some(false));
 }
 
-/// Seat popfix: the watcher asks its own status on the thread that holds its mutex (car-watcher's `update_tray` reads
+/// The watcher asks its own status on the thread that holds its mutex (car-watcher's `update_tray` reads
 /// the popup's status in the watch loop). A Windows mutex is recursive there, so a probe made on that thread took it
 /// again and said "not running" - the installed alpha's popup showed "needs your attention" with a grey light while
 /// its watcher ran. The probe answers running, as the reference's popup thread did.

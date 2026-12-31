@@ -21,7 +21,7 @@ fn raised(error: Raised) -> Failure {
 
 impl Control {
     /// `_compatibility(control, payload)`: the watcher's report, validated - or, with `live`, a fresh check made
-    /// here and returned, never written. Either view carries `local` after `reported` (NU13, [`crate::worked`]).
+    /// here and returned, never written. Either view carries `local` after `reported` ([`crate::worked`]).
     pub fn compatibility(&self, payload: &Map) -> Res<Value> {
         if boolean(payload, "live")? {
             let settings = self.stored_settings()?;

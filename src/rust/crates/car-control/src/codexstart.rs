@@ -109,7 +109,7 @@ pub fn outcome_word(decision: &str) -> &'static str {
 }
 
 /// `_tell(route, word)`: a plug's start route told what core made of it. Never raises: the route is the plug's code, and
-/// what it does with the word changes nothing of core's (a panic in it is caught here, D15).
+/// what it does with the word changes nothing of core's (a panic in it is caught here).
 fn tell(route: &dyn StartRoute, word: &str) {
     let _ = car_machine::caught::catch(|| route.told(word));
 }
@@ -338,8 +338,8 @@ impl Control {
             return Ok("not started: an installation is in progress".to_owned());
         }
         // Uninstalling from Codex removes the launcher and leaves the program files; a start through anything but the
-        // launcher would bring back a watcher that was just removed. A Rust installation has no launcher of its own
-        // (seat cxstart): its host and the runtime.json its setup writes say it is installed, and its uninstall from
+        // launcher would bring back a watcher that was just removed. A Rust installation has no launcher of its own:
+        // its host and the runtime.json its setup writes say it is installed, and its uninstall from
         // Codex removes runtime.json with the launcher, so the reference's rule holds there too.
         if !self.rust_installed() && !self.home_dir().join(LAUNCHER).is_file() {
             return Ok("not started: not installed".to_owned());
@@ -439,8 +439,8 @@ impl Control {
         if self.host.install_in_progress() != Some(false) {
             return Ok("not started: an installation is in progress".to_owned());
         }
-        // The route starts the installation's watcher as every other starter does (seat cxstart): in a Rust one its host,
-        // the sign-in value's exact line (`launch_watcher`'s start, PLAN 6.4) - there is no pythonw.exe there, and
+        // The route starts the installation's watcher as every other starter does: in a Rust one its host,
+        // the sign-in value's exact line (`launch_watcher`'s start) - there is no pythonw.exe there, and
         // asking for one refused every start (`failed: StartupError`, the first beta's live acceptance). A Python
         // installation keeps v0.6.26's line: the windowless interpreter and the stable launcher.
         let home = self.home_dir();

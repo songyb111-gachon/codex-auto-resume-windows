@@ -1,4 +1,4 @@
-//! Seat auditbugs (REVRACE-FINDINGS, inherited 3; v0.6.26 `control/watcher.py` `stop_watcher`): Stop watcher signals
+//! Seat auditbugs (v0.6.26 `control/watcher.py` `stop_watcher`): Stop watcher signals
 //! the watcher's stop event once and waits for its mutex to be let go. A watcher in its first moments holds the mutex
 //! before it has made its stop event (car-watcher `watchloop::run`: `enter_mutex`, then `with_stop`'s `enter_stop`), so
 //! a stop asked then found no event to signal, and the wait ran its whole ten seconds to answer "still-finishing" while

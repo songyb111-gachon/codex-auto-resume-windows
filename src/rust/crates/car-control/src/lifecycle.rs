@@ -162,7 +162,7 @@ fn await_stopped_with(
 }
 
 /// A stop asked of the watcher: signalled once, as v0.6.26 does, and again - [`StopAsking::again`] - after a look that
-/// found the mutex held while no signal has found the watcher's event (seat auditbugs, REVRACE inherited 3; seat stopfix
+/// found the mutex held while no signal has found the watcher's event (seat stopfix
 /// for the command line's callers). A watcher in its first moments holds the mutex before it makes its stop event, so a
 /// stop asked then found nothing to open. Each signal opens the event and creates none, so no stop is left lying for a
 /// later watcher; the asking ends at the first that lands, and after a signal that raised (one asked again would raise
@@ -333,7 +333,7 @@ impl Control {
         }
         if enabled && car_platform::startup::host_program(&home).is_file() {
             // A Rust installation's sign-in value is the one its setup writes (`cli::watcher_command`), so the two
-            // writers of the value cannot disagree (`plugin_setup.py`'s rule; review install2 S2): never a
+            // writers of the value cannot disagree (`plugin_setup.py`'s rule): never a
             // Python-shaped value naming an auto_resume.py the installation does not have.
             self.host
                 .startup_install(&car_platform::startup::host_command(&self.paths.home))
@@ -412,7 +412,7 @@ impl Control {
     ) -> Res<Result<Box<dyn Launched>, Raised>> {
         let home = self.home_dir();
         let flags = DETACHED | extra_flags;
-        // A Rust installation's watcher is its host, started as `setup` starts it (PLAN 6.4; review install2 B2):
+        // A Rust installation's watcher is its host, started as `setup` starts it:
         // what `_launch_watcher` starts in a Python one - the stable launcher under the bundled pythonw.exe - is not
         // there, and a launcher a Python version left beside the host is not the installed watcher. Where the host is
         // missing, the reference's refusals follow in its order.

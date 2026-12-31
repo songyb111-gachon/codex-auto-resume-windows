@@ -1,5 +1,5 @@
 //! `control/policy.py`'s `set_aside` and `_prune_set_aside`: where Restore defaults keeps a settings file the
-//! product cannot read before it writes the defaults (v0.6.23, audit K1) - beside it, never over another.
+//! product cannot read before it writes the defaults (v0.6.23) - beside it, never over another.
 
 use std::path::{Path, PathBuf};
 
