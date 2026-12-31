@@ -1,4 +1,4 @@
-"""The bytes of the text files car-config writes, against the tag's (fix4, from the S7.1a seat's finding).
+"""The bytes of the text files car-config writes, against the tag's.
 
 config.py writes its provenance markers with `Path.write_text(OWNER_TEXT, encoding="utf-8")`: text mode on Windows, so
 the marker's line ends are CRLF. `ensure()` and `claim_home()` run on a fresh home on both sides (the tag's through its

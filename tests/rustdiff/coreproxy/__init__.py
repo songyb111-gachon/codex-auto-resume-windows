@@ -1,5 +1,5 @@
-"""CODEX_AR_CORE=rust for the core's own modules (seat coreproxy-store, TESTS-RUST-DESIGN sections 3.2, 5 Stage 2, 8 rows
-3a-3d; maintainer 2026-12-06 "테스트도 러스트 위주로", T3/T4): the Python-only tests reach the Rust core UNEDITED. As a module
+"""CODEX_AR_CORE=rust for the core's own modules:
+The Python-only tests reach the Rust core UNEDITED. As a module
 table.py names loads, each name its row forwards is replaced by this package's forwarder, which answers through one
 `car-harness serve` (src/rust/crates/car-harness/src/lib.rs `coreproxy`) - the advanced proxy's way (advproxy/), for core.
 
@@ -10,12 +10,12 @@ module the reference's under CODEX_AR_CORE=rust - the rust-core and rust-proxy l
 and reach's before.
 
     __init__.py  the pipe (Pipe.request: reach.py's route `core`), the questions the Rust side asks back, `patch`
-    table.py     THE place: every forwarded module, its seat, its names, and what of it is not (yet) forwarded
-    store.py     seat 3a: `codex_auto_resume.store.Store` as a session of car-store (car-harness coreproxy_store.rs)
+    table.py     THE place: every forwarded module, its area, its names, and what of it is not (yet) forwarded
+    store.py     `codex_auto_resume.store.Store` as a session of car-store (car-harness coreproxy_store.rs)
     ledger.py    every proxied file proved both ways, test by test (`--run`), and the mutation kills (`--faults`)
     CORE-LEDGER  the rows only grow: a file and the test ids held on Rust, with the forward that made them
 
-How a later seat adds its area (3b codex/classify, 3c settings/control, 3d platform/surface/watcher):
+How to add an area:
 1. Serve it: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)`, and one arm in car-harness/src/lib.rs
    `coreproxy` (`Some(("<area>", op)) => coreproxy_<area>::answer(op, request)`), and the fault switch
    (`coreproxy_store::FAULT`: the named method's answer changed).
@@ -57,7 +57,7 @@ def wanted() -> bool:
 
 
 def _lane_popen():
-    """The shim's own Popen (seat corefix), else this package's."""
+    """The shim's own Popen, else this package's."""
     taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
     return (taken() if callable(taken) else None) or _POPEN
 

@@ -1,7 +1,7 @@
-"""Two runs of the advanced surfaces' diff never meet in %TEMP% (Integration 14, item n).
+"""Two runs of the advanced surfaces' diff never meet in %TEMP%.
 
 advsurface.py's scenario - the tag's own script - makes `tempfile.gettempdir() / "car-surface-fleet-s73a"`, one name in
-every worktree: two whole runs at once (portfixa's, beside another seat's) met there, and the reference's mkdir failed
+every worktree: two whole runs at once met there, and the reference's mkdir failed
 on the folder the other run held. The script is not edited; instead advref.run(..., private_temp=True) gives the
 reference's process (and the Rust lane's, which advsurface runs through the same call) a TEMP and TMP that are that
 run's own scratch folder, and advsurface asks for it.

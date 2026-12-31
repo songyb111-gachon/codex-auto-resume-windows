@@ -1,11 +1,11 @@
-"""The bridge's two measurement commands as car-adv's (seat proxy5d2, advserve `p5d2` call `surface`,
+"""The bridge's two measurement commands as car-adv's (advserve `p5d2` call `surface`,
 examples/advserve/ops_proxy5d2.rs): `surfaces.answer(runtime, "bridge", {"command": "measure" | "measure-verdict"})`
 and `surfaces.bridge(runtime, command, argument)` for a runtime of car-adv's are car-adv's `surfaces::bridge`, with the
 surfaces' world's `measuring` handing it the seams this runtime was given (`measure_session_factory=`,
-`measure_backend=`, ..., `evidence_dir=`), each asked back here as proxy4b3's `run_measurement` asks them
-(`proxy4b3_measure.measuring_fields`). Every other command and surface is s73a's.
+`measure_backend=`, ..., `evidence_dir=`), each asked back here as `run_measurement` asks them
+(`proxy4b3_measure.measuring_fields`). The surfaces proxy handles the rest.
 
-The live builders are proxy4b3's (refused: the reference's own would open a real session or discover this PC's
+Refuse live builders (the originals would open a real session or discover this PC's
 Codex), but for two a test stands in for itself, which are built here over its own stand-ins and then read and asked
 as a given one is:
 
@@ -52,7 +52,7 @@ def _stood_in():
 
 
 class _BridgeAsker(proxy4b3_measure._RunAsker):
-    """proxy4b3's asker, and the two live builders a test stood in for, built over its stand-ins."""
+    """The measurement callback and both live builders use the test's stand-ins."""
 
     def _live(self, line):
         module = proxy4b2_measure._module()

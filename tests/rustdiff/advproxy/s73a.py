@@ -1,5 +1,5 @@
-"""The forwarders of S7.3a (maintainer Q3 (c)): `surfaces.answer` and the surface parts the advanced tests call by name, as
-car-adv's (`car_adv::surfaces`) over the pipe, for a runtime that is car-adv's (runtime.Runtime, S7.2a3's). A runtime
+"""The forwarders: `surfaces.answer` and the surface parts the advanced tests call by name, as
+car-adv's (`car_adv::surfaces`) over the pipe, for a runtime that is car-adv's (runtime.Runtime). A runtime
 of any other kind - a test's own stand-in - is handed to the reference's own function (`__advproxy_reference__`), as is
 a call that names a store or a source of the test's own (`rows(runtime, store=..., source=...)`): those are Python
 objects car-adv cannot read.
@@ -52,7 +52,7 @@ def mcp(runtime, facts):
     return _surface(runtime, "mcp", facts)
 
 
-# proxy4b: test_advanced_surfaces reads `surfaces.mcp`'s source (it names no write of the arming): the reference's
+# test_advanced_surfaces reads `surfaces.mcp`'s source (it names no write of the arming): the reference's
 mcp.__advproxy_source__ = True
 
 
@@ -89,7 +89,7 @@ FORWARDS = {name: "s73a." + name for name in (
     "autoswitch_view", "diagnostics", "feed_view", "fleet_view", "runs")}
 
 
-# ------------------------------------------------------------------ the cards' own functions (seat S7.3a2)
+# ------------------------------------------------------------------ the cards' own functions
 # Each card function a test calls by name answers what its bridge command answers (surfaces.bridge hands the command's
 # argument to exactly that function), so for a runtime of car-adv's it is asked as that command; a call that hands a
 # seam of the test's own (a store, a turn reader, a thread starter, a code ...) or an argument the command would not

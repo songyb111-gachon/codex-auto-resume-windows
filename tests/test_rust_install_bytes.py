@@ -1,4 +1,4 @@
-r"""F9 (AUDIT-v0628, seat fixa): the Rust edition's shipped scripts hold no control byte.
+r"""The Rust edition's shipped scripts hold no control byte.
 
 v0.6.26's src/setup/python/install.ps1 carries a BEL byte (0x07) in a comment: `app\app.old-<stamp>` was written with an `\a`
 that became the control byte. The Rust installer (src/setup/rust/install.ps1) says what the comment meant, and no

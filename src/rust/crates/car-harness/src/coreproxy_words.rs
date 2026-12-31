@@ -1,4 +1,4 @@
-//! The core proxy's catalogs family (seat watchproxy, plans/v0627-rust/WATCHPROXY.md group 1): what
+//! The core proxy's catalogs family: what
 //! tests/rustdiff/coreproxy/words.py forwards of `codex_auto_resume.l10n` that is not a pure case of `leaves.batch`.
 //!
 //! * `l10n.windows_preferred` (no arguments): `l10n._windows_preferred()` - this user's preferred UI languages, most

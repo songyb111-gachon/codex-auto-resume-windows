@@ -1,4 +1,4 @@
-//! car-policy's classifier half (S2.1), one case at a time through `leaves.batch`.
+//! car-policy's classifier half, one case at a time through `leaves.batch`.
 //!
 //! Each case is `[name, arg, ...]` as `tests/rustdiff/diffs_classify_*.py` writes it, and the answer is what the
 //! family script's reference side writes for the same case: a set as a sorted list, a tuple as a list, a refusal

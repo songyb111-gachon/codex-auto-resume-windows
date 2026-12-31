@@ -1,4 +1,4 @@
-"""The popup's `perform` and `PopupModel` under CODEX_AR_CORE=rust equal the reference's, call for call (S6.4b).
+"""The popup's `perform` and `PopupModel` under CODEX_AR_CORE=rust equal the reference's, call for call.
 
 `tests/rustdiff/surfaceproxy.py` answers `ui.popup.model.perform` and `PopupModel` from car-surface, handing the control
 layer, the opener and the source the test passed in back to the test's own objects: each control call is made once, in the

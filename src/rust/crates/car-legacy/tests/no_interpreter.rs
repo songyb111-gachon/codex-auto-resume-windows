@@ -1,5 +1,5 @@
-//! `runtime\python.exe` is car-legacy on a Rust installation, and it starts no interpreter (seat gate2twin, the twin of
-//! the check S6.2a took from v0.6.26's tests/test_remote_debug_off.py): the tag held that every python.exe the window
+//! `runtime\python.exe` is car-legacy on a Rust installation, and it starts no interpreter (Rust counterpart of
+//! the check removed from v0.6.26's tests/test_remote_debug_off.py): the tag held that every python.exe the window
 //! and the launchers start is given `-X disable-remote-debug` first (PEP 768). Those start sites now reach car-legacy,
 //! from a window or a launcher of an earlier version still running; what car-legacy runs for them is a Rust program in
 //! `app\bin`, never an interpreter, so there is nothing left to give the option to - and the option is never handed on

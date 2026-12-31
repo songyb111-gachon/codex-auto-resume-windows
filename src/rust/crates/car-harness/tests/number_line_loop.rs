@@ -1,4 +1,4 @@
-//! v0.6.28 (seat line): the watcher's loop asks for its number line between two ticks, on time inside a long wait, and
+//! v0.6.28: the watcher's loop asks for its number line between two ticks, on time inside a long wait, and
 //! the ticks come when they would have come without it. Run over car-harness's scripted world on a scratch home.
 
 use car_machine::json::{Map, Value, from_str};

@@ -3,7 +3,7 @@
 `scripts/build/make_release.py` bundles the embeddable CPython `PYTHON_VERSION` (3.14.10), whose `unicodedata` is Unicode 16.0.0.
 Every Unicode table the Rust crates read (`str.isspace`, `int()`'s decimal digits, `unicodedata.bidirectional`,
 `str.isprintable`, `str.lower`/`casefold`, `\\w`, `str.isalnum`) has to be the product's, not this PC's system Python's
-(3.13.15 is Unicode 15.1.0: 80 digits `int()` reads in the product and Rust refused, REVIEW-surface S1).
+(3.13.15 is Unicode 15.1.0: 80 digits `int()` reads in the product and Rust refused).
 
 This module is where the three generators (gen_tables, gen_codex, gen_policy) learn which runtime that is, find it,
 and run themselves under it:

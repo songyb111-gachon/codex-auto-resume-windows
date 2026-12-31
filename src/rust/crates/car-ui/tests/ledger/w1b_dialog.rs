@@ -1,4 +1,4 @@
-//! W1b, the ring a dialog opens with.
+//! The ring a dialog opens with.
 
 use car_platform::ui::{
     Drawing,

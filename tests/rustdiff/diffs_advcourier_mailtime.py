@@ -1,4 +1,4 @@
-"""The e-mail's time in all against the v0.6.26 tag (seat proxy5b): `channels.mail` against a loopback SMTP server that
+"""The e-mail's time in all against the v0.6.26 tag: `channels.mail` against a loopback SMTP server that
 answers every command at once but one - the second EHLO (after STARTTLS) or QUIT trickled a line every 0.1 s for 6 s,
 or nothing at all after the greeting - with MAIL_SECONDS at 1 s, as test_advanced_courier_mail_tls_time's server holds
 it. Both sides must say the same (a timeout, or "2xx" with QUIT cut) and end inside 3 s, each case a few times over: a cut

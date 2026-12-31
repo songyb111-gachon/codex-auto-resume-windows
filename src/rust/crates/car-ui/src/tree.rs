@@ -1,4 +1,4 @@
-//! The retained tree of a window (WINDOW-DESIGN.md 3.4): what is in what, where each thing stands, and which parts of
+//! The retained tree of a window: what is in what, where each thing stands, and which parts of
 //! the surface have to be drawn again.
 //!
 //! A change says what it is: [`Change::Look`] marks the thing's own rectangle, [`Change::Size`] asks for a layout if

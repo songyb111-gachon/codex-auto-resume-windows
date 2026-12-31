@@ -1,4 +1,4 @@
-//! The store's calls, through car-store (S1.2): this replaced S0.4's `state.rs` stand-in.
+//! The store's calls, through car-store: this replaced `state.rs` stand-in.
 //!
 //! `store.script` opens a `Store` the way the Python's `Store(home, migrate=..., check=..., clock=...)` does
 //! and runs a list of operations on it, each `{"method", "args", "kwargs"}` with the Python method's own
@@ -508,7 +508,7 @@ fn timed(operation: &Map, run: impl FnOnce() -> Value) -> Value {
 }
 
 /// One store call named as the Python's method (`{"method", "args", "kwargs"}`), answered as `store.script` answers
-/// each: the value, or `{"raised", "message"}` (S4.1's engine sessions make a person's actions through it).
+/// each: the value, or `{"raised", "message"}` (engine sessions make a person's actions through it).
 pub fn call(store: &Store, operation: &Map) -> Value {
     settle(operate(store, &method_of(operation), &Call::of(operation)))
 }
@@ -674,7 +674,7 @@ pub fn open(home: &Path, request: &Map) -> Value {
     }))
 }
 
-/// `store.record_state`: the state of one record, opened by car-store (S0.4's call, kept).
+/// `store.record_state`: the state of one record, opened by car-store.
 pub fn record_state(home: &Path, interruption_id: &str) -> Answer {
     let store = Store::open(home, crate::links::for_store())?;
     let id = InterruptionId::new(interruption_id.into());

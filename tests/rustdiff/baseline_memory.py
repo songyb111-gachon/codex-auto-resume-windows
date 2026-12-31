@@ -8,12 +8,12 @@ Rust host or for v0.6.26's Python watcher on the bundled 3.14.10.
 
 One watcher on baseline_host.py's scratch world (the stand-in app and engine beside it, every surface off, the state
 the product made itself) for `--after` seconds. The first sample is taken `--first` seconds (default 10) after the log says
-"watcher started" - the number S6.2b's Risk 3 table took (Rust 10.8 MiB, Python 27.8 MiB); then one every
+"watcher started" - the baseline sample (Rust 10.8 MiB, Python 27.8 MiB); then one every
 `--sample-seconds` (default 60) until `--after`; the last is the one reported as "after". Only the pid of the process this
 script started is read (`soak.sample_process`, ctypes on its own child, as the soak does); the host's children (the CLR has
 none) are named. The 24-hour soak is soak.py's, which samples the same numbers every minute and judges the slope.
 
-The goal (RUSTIFY-DESIGN 5): at most 9 MiB private after 1 h for Rust; the baselines are S6.2b's 10.8 MiB (Rust host) and
+The goal: at most 9 MiB private after 1 h for Rust; the baselines are 10.8 MiB (Rust host) and
 27.8 MiB (Python), taken again here with the same method.
 """
 from __future__ import annotations

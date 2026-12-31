@@ -1,6 +1,6 @@
 """The reference: a tag's own Python, in a process of its own, on scratch homes only.
 
-D17 makes the v0.6.26 tag the reference. `TAG` is that tag (v0.6.26 has been tagged since the final), and
+Use the v0.6.26 tag as the reference. `TAG` is that tag (v0.6.26 has been tagged since the final), and
 CODEX_AR_REFERENCE names another tag for one run. The pinned tree comes from scripts/build/ref26.py,
 other releases from tests/released.py. What differs from released.run is
 that the answer is kept as the bytes the process wrote, not parsed, because the diff is byte for byte.
@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/build"))
 import ref26
 from rustdiff import refguard, refpython, reftwin
 
-# D17's tag, the v0.6.26 final (it stood in as v0.6.26-beta.2 until the final was tagged; change this line, not the
+# The tag, the v0.6.26 final (it stood in as v0.6.26-beta.2 until the final was tagged; change this line, not the
 # callers). The tag that `run.py --reference` (CODEX_AR_REFERENCE) names is the one every run uses; this is only what
 # no one named.
 STAND_IN = ref26.TAG
@@ -59,7 +59,7 @@ def _intact(tagged, spoken):
 
 def package(tag: str | None = None) -> Path:
     """The source the reference runs from: the tag's (raw), its catalogs giving the values v0.6.29's review
-    changed (nu13.speak; seat l10n), so a stream is compared for what the code does with a sentence. Every other file, key
+    changed (nu13.speak), so a stream is compared for what the code does with a sentence. Every other file, key
     and value is the tag's. Another tag than TAG is that tag's tree untouched, and so is `raw(TAG)` itself:
     what the words are is judged against it (diffs_leaves_words, the generators, nu13.tag_pairs)."""
     tagged = raw(tag or TAG)
@@ -107,7 +107,7 @@ def run(script: str, *arguments, profile: Path | None = None, tag: str | None = 
         home = Path(profile) if profile is not None else Path(own)
         environment = scratch_environment(home, PYTHONPATH=str(source))
 
-        # A script too long for a command line (appserverdiff's, seat portfixa's op made it pass 32,767 with the
+        # A script too long for a command line (appserverdiff's, op made it pass 32,767 with the
         # boot) goes in a file of the scratch folder, as advref.run does.
         if len(script) > 8000:
             path = Path(own) / "reference-script.py"

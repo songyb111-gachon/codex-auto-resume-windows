@@ -1,6 +1,6 @@
-"""S7.4's ledger of the advanced tests (P7-DESIGN 3.1, the maintainer's Q3 (c)): every `src/advanced/tests/test_*.py` of the
-reference tag that S7.2a's ledger gives to S7.4 (it imports `measure` or `evidence`), with what it waits for before
-it can run unedited on Rust through the advanced proxy: the proxy itself (S7.2a3, being built), the other seats whose
+"""Every `src/advanced/tests/test_*.py` of the
+reference tag that imports `measure` or `evidence`, with what it waits for before
+it can run unedited on Rust through the advanced proxy: the proxy itself, the other groups whose
 modules it imports and that have not landed, and the measurements it drives whose probe car-adv has not ported yet.
 
     python -X utf8 tests/rustdiff/advledger_s74.py [--tag v0.6.26] [--markdown]
@@ -20,7 +20,7 @@ from rustdiff import advledger_s72a as base  # noqa: E402
 
 PORTED = {"M1", "M2", "M2b", "M3", "M5", "M6", "M7", "MH", "MA", "MQ", "MT", "MW", "MP1", "MP2", "MP3", "MU", "MN",
           "MR", "MIPC", "MAWS", "MCLOUD", "M6B",
-          # S7.4b: the 31 S7.4 left - every measurement is ported now.
+          # Every measurement is ported now.
           "M4", "ME", "MS", "MK", "MO", "MX", "MXA", "MF", "M3B", "MB", "MB2", "MC1", "MC2", "MQO", "MQP", "MQG",
           "MTOK", "MOPEN", "MAL", "MALR", "MWAKE", "MHK", "M4B", "MANCHOR", "MIMG", "MSTEER", "MSTEER2", "MGAVE",
           "MPROFILE", "MSWAP", "MAUTO"}
@@ -30,7 +30,7 @@ WORDS = ["M1", "M2", "M2B", "M3", "M4", "M5", "M6", "M7", "MH", "MA", "MW", "MP1
          "MQO", "MQP", "MQG", "MTOK", "MOPEN", "MAL", "MALR", "MWAKE", "MHK", "M4B", "MANCHOR", "MIMG", "MSTEER",
          "MSTEER2", "MGAVE", "MB2", "MPROFILE", "MSWAP", "MAUTO"]
 SPELLED = {"M2B": "M2b"}
-# The seats that have landed on this branch's base (car-v0627-rust at 8cbcd6ac3, Integration 11) besides S7.4 itself.
+# Module groups available at 8cbcd6ac3 plus the measurement probes.
 LANDED = {"S7.1", "S7.2c", "S7.3c", "S7.2a", "S7.4", "S7.2b", "S7.2d", "S7.2e1", "S7.2e2", "S7.3b"}
 
 

@@ -34,7 +34,7 @@ class LookTests(unittest.TestCase):
                       cost.read_text(encoding="utf-8"))
 
 
-# Seat memfix2: the soak's 24 hours still rose +6.51 MiB against v0.6.26's +3.12, linearly (about +0.27 MiB an hour).
+# The soak's 24 hours still rose +6.51 MiB against v0.6.26's +3.12, linearly (about +0.27 MiB an hour).
 # The core's probe (soak.py --probe) put it in the process heap that car_core.dll allocates from (Rust's System allocator
 # and SQLite's malloc both take it): over 345 accelerated events its committed pages went 5.9 -> 10.0 MiB while what its
 # blocks held went 2.4 -> 3.6 MiB. Each tick reads more as the world grows (the newest records, the failed turns, the

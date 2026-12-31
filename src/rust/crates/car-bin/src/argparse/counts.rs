@@ -1,4 +1,4 @@
-//! A negative number and a refused word, as the bundled Python's argparse takes and says them (CTL-7, CTL-8).
+//! A negative number and a refused word, as the bundled Python's argparse takes and says them.
 
 use super::{Exit, Namespace, parse_args};
 use crate::parsers_gen::{CLI, PARSERS};
@@ -14,7 +14,7 @@ fn refusal(value: &str) -> String {
     }
 }
 
-/// What the bundled Python's `int` and argparse say of each (CTL-05 to CTL-08 of the bug hunt).
+/// What the bundled Python's `int` and argparse say of each.
 #[test]
 fn a_count_is_read_and_refused_as_python_does() {
     assert!(logs(&"1".repeat(4300)).is_ok());

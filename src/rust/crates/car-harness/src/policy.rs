@@ -1,4 +1,4 @@
-//! car-policy's calls of the S2.2 seat (settings and the plug), one batch at a time: `policy.batch`.
+//! car-policy's calls (settings and the plug), one batch at a time: `policy.batch`.
 //!
 //! The request is read as Python's `json.loads` reads it (NaN, lone surrogates and ints of any size kept: the
 //! settings files hold them), so `main.rs` hands this module the raw line. `cases` is a list of `[name, arg, ...]`;

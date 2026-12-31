@@ -1,4 +1,4 @@
-"""S6.0, car-surface: ui/popup/model.py (the v0.6.26 final's), the words it reads, and ui/tray/model.py and stored.py.
+"""car-surface: ui/popup/model.py (the v0.6.26 final's), the words it reads, and ui/tray/model.py and stored.py.
 
 * WordsDiff - `say`, `one_line`, `locale_of`, `kept` and `vocabulary` over every catalog and the odd vocabularies.
 * HeaderDiff - `activity`, `light_for`, `icon_attention`, `watcher_known_running`, `snapshot_activity`, `urgency`,
@@ -8,7 +8,7 @@
 * ViewDiff - `task_item`, `row_menu` and `view_model` in all 22 languages over the picture inputs' rows (the
   Dashboard sample's, scripts/build/make_screenshots.py `popup_rows`/`popup_status`, rebuilt here) and generated ones: a reset
   waited for, a retry, offline, held, the app's server unmatched, Codex changed, paused, switched off, postponed,
-  words for this time, long and right-to-left names; the usage line, the share LEFT (the maintainer's rule for a glance
+  words for this time, long and right-to-left names; the usage line, the share LEFT (the rule for a glance
   surface), from the watcher's reading or the advanced meter's newer one (`newest`, v0.6.26 final).
 * ModelDiff - `PopupModel` over scripted reads, clicks, answers and refusals (stale rows, failed calls, busy
   switches), its row menus, the icon's attention while it is open (`tray.popup_attention`); `perform` over every
@@ -17,9 +17,9 @@
   that changes or not, a missing file, a read that fails, a control layer without the calls, Reduce motion said once).
 
 Two answers count a catalog's words rather than carry them: `vocabulary`'s `n` and the tray's `set_strings` record. Rust's
-catalogs hold this checkout's words beyond the tag's (NU13's eight, the four moved words, the installer's); a case whose
+catalogs include words added since the tag (the eight beta keys, the four moved words, the installer's); a case whose
 only difference is those counts, each larger by exactly that many, is judged by nu13.settle_counts under
-`<case digest> [nu13]`, `[catjson]` and `[setup]` (seat gate1fix; intended.json `*-surface-popup-*`). Anything else still
+`<case digest> [nu13]`, `[catjson]` and `[setup]` (intended.json `*-surface-popup-*`). Anything else still
 fails as before.
 """
 from __future__ import annotations

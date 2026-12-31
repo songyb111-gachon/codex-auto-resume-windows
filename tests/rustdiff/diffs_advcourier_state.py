@@ -1,4 +1,4 @@
-"""The courier's state, senders and server against the v0.6.26 tag (seat S7.3b): the outbox's rules over a real
+"""The courier's state, senders and server against the v0.6.26 tag: the outbox's rules over a real
 advanced state, each channel's request at the opener byte for byte (ntfy, webhook, Telegram), what a push says in two
 languages, the outbox drained against scripted replies (sent, refused, dropped, tripped), Telegram's pairing, and the
 loopback API answering raw requests - every answer, every request, and both advanced.sqlite files table by table.

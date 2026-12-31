@@ -26,7 +26,7 @@ _POPEN = subprocess.Popen
 
 
 def _lane_popen():
-    """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
+    """The lane's own process start: the shim's, taken before any test ran, so a test that patches
     subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
     taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
     return (taken() if callable(taken) else None) or _POPEN
@@ -218,30 +218,30 @@ def _mutated(op, fields, found):
         found = found + 1
     elif rule == "turn" and op == "icon_turn" and found is not None:
         found = found + 1.0
-    elif rule == "noarrow" and plan:                 # (ui2) a submenu's item without its arrow
+    elif rule == "noarrow" and plan:                 # a submenu's item without its arrow
         for item in plan["items"]:
             item.pop("arrow", None)
             if item.get("submenu"):
                 item["submenu"] = False
-    elif rule == "rtlflip" and plan and op != "render":     # (ui2) a plan read the other way
+    elif rule == "rtlflip" and plan and op != "render":     # a plan read the other way
         plan["rtl"] = not plan.get("rtl")
-    elif rule == "textshrink" and plan:              # (ui2) an item's words given less room than they take
+    elif rule == "textshrink" and plan:              # an item's words given less room than they take
         for item in plan["items"]:
             if item.get("text_rect"):
                 item["text_rect"][2] -= 1
-    elif rule == "alignflip" and texts:            # (ui2) every line aligned to the other side
+    elif rule == "alignflip" and texts:            # every line aligned to the other side
         for item in texts:
             item["align"] = {"left": "right", "right": "left"}.get(item.get("align"), item.get("align"))
-    elif rule == "chipdrop" and plan:                # (ui2) no edition chip
+    elif rule == "chipdrop" and plan:                # no edition chip
         plan["items"] = [item for item in plan["items"] if item.get("kind") != "chip" and item.get("role") != "chip"]
-    elif rule == "widen" and plan and plan.get("size"):   # (ui2) a card wider than it was laid out
+    elif rule == "widen" and plan and plan.get("size"):   # a card wider than it was laid out
         plan["size"][0] += 50
-    elif rule == "halostate" and plan:               # (ui2) the light in another state
+    elif rule == "halostate" and plan:               # the light in another state
         for item in plan["items"]:
             if item.get("kind") == "halo":
                 item["state"] = "idle" if item.get("state") != "idle" else "waiting"
     elif rule == "halostill" and op == "halo" and fields.get("elapsed"):
-        found = ask("halo", **dict(fields, elapsed=0.0))     # (ui2) a light that does not breathe
+        found = ask("halo", **dict(fields, elapsed=0.0))     # a light that does not breathe
     elif rule == "halo" and op == "halo" and found is not None:
         found["dim"] = found["dim"] + 0.01
     elif rule == "place" and op == "place":
@@ -251,7 +251,7 @@ def _mutated(op, fields, found):
     elif rule == "glide" and op in ("glide_amount", "next_glides"):
         found = [found[0] + 0.01, found[1]] if op == "glide_amount" else found[:-1]
     elif rule == "wellhalf" and op == "well_coverage":
-        # seat ui4: a well shaded at half its depth everywhere (the inset model the dark card's test reads row by row)
+        # A well shaded at half its depth everywhere (the inset model the dark card's test reads row by row)
         found["coverage"] = [level // 2 for level in found["coverage"]]
     elif rule == "mask" and op in ("lift_coverage", "well_coverage"):
         found["coverage"] = [255 - level if index == len(found["coverage"]) // 2 else level
@@ -310,27 +310,27 @@ def _mutated(op, fields, found):
         found = [[255 - level if 0 < level < 255 else level for level in row] for row in found]
     elif rule == "premultiply" and op == "premultiply":
         found = [min(255, level + 1) if index % 4 != 3 else level for index, level in enumerate(found)]
-    elif rule == "sweepreach" and plan:              # (ui3) a sweep's band narrower than half the light
+    elif rule == "sweepreach" and plan:              # a sweep's band narrower than half the light
         for item in plan["items"]:
             if item.get("kind") == "halo" and item.get("sweep_reach") is not None:
                 item["sweep_reach"] = item["radius"] * 0.25
-    elif rule == "spill" and plan and plan.get("card") and texts:   # (ui3) a line running past the card's right edge
+    elif rule == "spill" and plan and plan.get("card") and texts:   # a line running past the card's right edge
         texts[-1]["rect"][2] = plan["card"][2] + 1
-    elif rule == "textshort" and texts:              # (ui3) every wrapped line given a pixel less than it needs
+    elif rule == "textshort" and texts:              # every wrapped line given a pixel less than it needs
         for item in texts:
             if item.get("wrap") and item.get("rect"):
                 item["rect"][3] -= 1
-    elif rule == "animates" and op == "animates":    # (ui3) a light that runs where it holds, and holds where it runs
+    elif rule == "animates" and op == "animates":    # a light that runs where it holds, and holds where it runs
         found = not found
-    elif rule == "tileground" and op == "tile_ground":   # (ui3) a tile on another ground
+    elif rule == "tileground" and op == "tile_ground":   # a tile on another ground
         found = "#010203" if found != "#010203" else "#030201"
-    elif rule == "mixed" and op == "mixed":          # (ui3) a face a level off the way between its colours
+    elif rule == "mixed" and op == "mixed":          # a face a level off the way between its colours
         found = [min(255, found[0] + 1) if found[0] < 255 else 254] + list(found[1:])
-    elif rule == "facelength" and op == "face_length":   # (ui3) a face a millisecond longer
+    elif rule == "facelength" and op == "face_length":   # a face a millisecond longer
         found = found + 1
-    elif rule == "lines" and op == "renderer_lines" and isinstance(found, str) and found:   # (ui3) a line broken elsewhere
+    elif rule == "lines" and op == "renderer_lines" and isinstance(found, str) and found:   # a line broken elsewhere
         found = found.replace("\n", " ", 1) if "\n" in found else found[:len(found) // 2] + "\n" + found[len(found) // 2:]
-    elif rule == "facecolours" and op == "renderer_face_colours":   # (ui3) a button's fill a level off
+    elif rule == "facecolours" and op == "renderer_face_colours":   # a button's fill a level off
         found = [[found[0][0] + 1 if found[0][0] < 255 else 254] + list(found[0][1:]), found[1]]
     return found
 
@@ -359,12 +359,12 @@ def _picture(found) -> bytes:
         data = bytes(changed)
     elif rule == "ink":
         data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
-    elif rule == "holes" and len(data) >= 4:          # (ui2) one pixel in the middle no longer whole
+    elif rule == "holes" and len(data) >= 4:          # one pixel in the middle no longer whole
         changed = bytearray(data)
         middle = (len(changed) // 8) * 4 + 3
         changed[middle] = min(changed[middle], 254) if changed[middle] else 0
         data = bytes(changed)
-    elif rule == "vflip":                            # (ui2) the picture upside down
+    elif rule == "vflip":                            # the picture upside down
         row = int(found["width"]) * 4
         data = b"".join(data[start:start + row] for start in range(len(data) - row, -1, -row))
     return data
@@ -999,7 +999,7 @@ class _HostCanvas:
         data = _picture(ask("renderer_pixels", renderer=self._owner.handle))
         drawn = self._owner._drawn
         if os.environ.get("CAR_PLAN_MUTATE") == "halohole" and self._owner.__dict__.get("_halo_drawn"):
-            # the mutation checks (ui3): a breath of the light leaves one pixel of its band see-through
+            # The mutation checks: a breath of the light leaves one pixel of its band see-through
             top, bottom = ask("renderer_halo_rows", renderer=self._owner.handle) or (0, 0)
             width = int(ask("renderer_canvas", renderer=self._owner.handle)[0])
             if bottom > top:
@@ -1007,10 +1007,10 @@ class _HostCanvas:
                 changed[(top * width + width // 2) * 4 + 3] = 254
                 data = bytes(changed)
         if os.environ.get("CAR_PLAN_MUTATE") == "sweeptint" and self._owner.sweep_ms is not None:
-            # the mutation checks (ui3): a frame of the sweep drawn three levels darker all over
+            # The mutation checks: a frame of the sweep drawn three levels darker all over
             data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
         if os.environ.get("CAR_PLAN_MUTATE") == "canvasink":
-            # the mutation checks (ui3): the canvas three levels darker, and a still cut from it not
+            # The mutation checks: the canvas three levels darker, and a still cut from it not
             data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
         if os.environ.get("CAR_PLAN_MUTATE") == "flat" and isinstance(drawn, dict) and drawn.get("card"):
             # the mutation checks: nothing drawn round the card (its lift lost) - every pixel outside it the corner's
@@ -1034,7 +1034,7 @@ class _HostCanvas:
 
     @property
     def smoothing(self):
-        """The canvas's smoothing (seat ui2): SurfaceCanvas.Smoothing, which the C# renderer sets whenever its design or
+        """The canvas's smoothing: SurfaceCanvas.Smoothing, which the C# renderer sets whenever its design or
         High Contrast is set (CornersFollowTheLook), in the look the test's renderer has now."""
         found = ask("renderer_smoothing", renderer=self._owner.handle, look=self._owner._look())
         if os.environ.get("CAR_PLAN_MUTATE") == "smoothing" and found is not None:
@@ -1063,7 +1063,7 @@ class HostRenderer:
     LOOK = ("theme", "design", "contrast", "lone", "sweep_ms")
 
     def __init__(self):
-        found = ask("renderer_open")             # the C#'s own first look (S6.4f3), as the Python starts from its own
+        found = ask("renderer_open")             # the C#'s own first look, as the Python starts from its own
         if os.environ.get("CAR_PLAN_MUTATE") == "defaultdesign":
             found["design"] = "plain"
         self.handle = found["renderer"]
@@ -1078,10 +1078,10 @@ class HostRenderer:
         if os.environ.get("CAR_PLAN_MUTATE") == "hcdrop" and self.design == "classic":
             contrast = False                     # the mutation checks: one design escaping High Contrast
         elif os.environ.get("CAR_PLAN_MUTATE") == "hcdropall":
-            contrast = False                     # (ui3) every design escaping it
+            contrast = False                     # every design escaping it
         sweep = None if self.sweep_ms is None or os.environ.get("CAR_PLAN_MUTATE") == "nosweep" else float(self.sweep_ms)
         look = {"theme": self.theme, "design": self.design, "contrast": contrast, "lone": bool(self.lone),
-                "sweep_ms": sweep}           # (ui3) nosweep: the mutation checks' light drawn with no sweep
+                "sweep_ms": sweep}           # nosweep: the mutation checks' light drawn with no sweep
         system = self._system()
         if system is not None:
             look["system"] = system
@@ -1158,7 +1158,7 @@ class HostRenderer:
         return plan, index
 
     def _corner(self, item, scale):
-        """A laid-out item's corner (seat ui2): SurfaceRenderer.Corner on the item of the kept plan."""
+        """A laid-out item's corner: SurfaceRenderer.Corner on the item of the kept plan."""
         plan, index = self._item_of(item)
         found = ask("renderer_corner", renderer=self.handle, plan=handle_of(plan), index=index, scale=float(scale),
                     look=self._look())
@@ -1167,7 +1167,7 @@ class HostRenderer:
         return int(found) if float(found).is_integer() else found
 
     def _radii(self):
-        """The design's corner radii by role (seat ui2): SurfaceRenderer.Radius for every role brand names."""
+        """The design's corner radii by role: SurfaceRenderer.Radius for every role brand names."""
         from codex_auto_resume import brand
         roles = list(brand.design_radii(brand.DEFAULT_DESIGN))
         found = ask("renderer_radii", renderer=self.handle, roles=roles, look=self._look())
@@ -1175,7 +1175,7 @@ class HostRenderer:
 
     def _text(self, *unused):
         """The Python renderer's words. A test may stand a no-op in for it (patch.object(renderer, "_text", ...)): the host
-        then draws the plan without its lines of text (S6.4f3); called itself, it is refused."""
+        then draws the plan without its lines of text; called itself, it is refused."""
         raise TypeError("the host draws its own words; a stand-in for _text draws the plan without them")
 
     def _words(self) -> bool:
@@ -1202,7 +1202,7 @@ class HostRenderer:
         return self.canvas
 
     def draw_halo(self, plan, frame, *, restore=True):
-        self._halo_drawn = True                  # (ui3) for the mutation checks' halohole
+        self._halo_drawn = True                  # for the mutation checks' halohole
         ask("renderer_draw_halo", renderer=self.handle, plan=plan_handle(plan), frame=_frame_wire(frame), restore=bool(restore),
             look=self._look())
         return self.canvas
@@ -1215,7 +1215,7 @@ class HostRenderer:
         _tell_scene(self)
         return self.canvas
 
-    # What a test reads of the Python renderer's own state, answered from the C#'s (S6.4f3): its shadow images and its kept
+    # What a test reads of the Python renderer's own state, answered from the C#'s: its shadow images and its kept
     # ground, by the reference's tuple keys rebuilt from the C#'s string keys (SurfaceRenderer.KeyOf).
     @property
     def _images(self) -> dict:
@@ -1242,7 +1242,7 @@ class HostRenderer:
     def halo_rows(self):
         found = ask("renderer_halo_rows", renderer=self.handle)
         if os.environ.get("CAR_PLAN_MUTATE") == "halorows" and found is not None:
-            found = [found[0] + 2, found[1] - 2]          # the mutation checks (ui2): a band narrower than the one redrawn
+            found = [found[0] + 2, found[1] - 2]          # the mutation checks: a band narrower than the one redrawn
         return None if found is None else tuple(found)
 
     def _rgb(self, token) -> tuple:
@@ -1274,17 +1274,17 @@ class HostRenderer:
         rule = os.environ.get("CAR_PLAN_MUTATE")
         width, height = int(found["width"]), int(found["height"])
         if rule == "stillink":
-            # the mutation checks (ui3): the still's card three levels darker, and the canvas it was cut from not
+            # The mutation checks: the still's card three levels darker, and the canvas it was cut from not
             picture = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(picture))
         elif rule == "stilllight":
-            # (ui3) every part-clear pixel of the still as light as its alpha lets it be: a pale halo round the card
+            # Every part-clear pixel of the still as light as its alpha lets it be: a pale halo round the card
             changed = bytearray(picture)
             for index in range(3, len(changed), 4):
                 if 0 < changed[index] < 255:
                     changed[index - 3:index] = bytes((changed[index],) * 3)
             picture = bytes(changed)
         elif rule == "stillsize" and self.theme == "dark":
-            width += 1                               # (ui3) a dark still a pixel wider than a light one
+            width += 1                               # a dark still a pixel wider than a light one
         return width, height, picture
 
 
@@ -1326,7 +1326,7 @@ def _corners(module):
             key = ("host", radius, smoothing)
             kept = module._CORNERS.get(key)
             if kept is None:
-                # Seat core5: a radius JSON cannot carry goes as repr's word, and the C#'s refusal of it is the
+                # A radius JSON cannot carry goes as repr's word, and the C#'s refusal of it is the
                 # reference's ValueError (NaN) or OverflowError (an infinity), as test_surface_parity's corner edges ask.
                 number = float(radius)
                 try:
@@ -1384,13 +1384,13 @@ class _HostIconFrames:
             self.ground = bytes(max(0, level - 40) if index % 4 != 3 and index // row >= self.size * 0.7 else level
                                 for index, level in enumerate(self.ground))
         elif rule == "flicker":
-            # seat ui4: a host whose raster is not the same from one making to the next (every second frames made has
+            # A host whose raster is not the same from one making to the next (every second frames made has
             # its first pixel one level lighter), the one defect an ordinary icon's two makings can show
             _HostIconFrames.made += 1
             if _HostIconFrames.made % 2 == 0:
                 self.ground = bytes([min(255, self.ground[0] + 1)]) + self.ground[1:]
         elif rule == "budgetzero":
-            self.budget = -1.0                      # seat ui4: a host's budget below anything a build costs
+            self.budget = -1.0                      # a host's budget below anything a build costs
         self._count, self._heads, self._cache = int(found["count"]), None, {}
 
     made = 0
@@ -1556,7 +1556,7 @@ _contrast_colours = MODULES["codex_auto_resume.ui.popup.theme"]
 MODULES["codex_auto_resume.ui.popup.theme"] = lambda module: (_contrast_colours(module), _theme_readers(module))
 
 
-# ------------------------------------------------------------------------------------------- S6.4f3
+# ------------------------------------------------------------------------- Drawing
 def plan_handle(plan):
     """The probe's handle of the plan a renderer call names: the host's own plan as it laid it out, or - a dict the test
     built itself, or a host plan it changed after - the C#'s SurfacePlan of the same fields (PlanProbe `plan_from_dict`).
@@ -1820,7 +1820,7 @@ class HostTipRenderer(HostRenderer):
     def draw_tip(self, plan, frame=None):
         if os.environ.get("CAR_PLAN_MUTATE") == "slowdraw":
             import time
-            time.sleep(0.035)                             # the mutation checks (ui2): a draw slower than the card's budget
+            time.sleep(0.035)                             # the mutation checks: a draw slower than the card's budget
         ask("renderer_draw_tip", renderer=self.handle, plan=plan_handle(plan), frame=_frame_wire(frame), look=self._look(),
             specks=_specks(plan, 0.0))
         return self.canvas
@@ -1866,7 +1866,7 @@ def _tipcard(module):
                 renderer.theme, renderer.design, renderer.contrast = given["theme"], given["design"], given["contrast"]
                 day = ask("tip_day", look=given["day"], contrast=bool(given["contrast"]), design=given["design"])
                 if os.environ.get("CAR_PLAN_MUTATE") == "tipday":
-                    day = given["day"]                    # the mutation checks (ui2): the day whatever the look
+                    day = given["day"]                    # the mutation checks: the day whatever the look
                 plan = renderer.tip_layout(given["parts"], given["light"], given["scale"], given["locale"], day)
                 return plan, bytes(renderer.draw_tip(plan, given["frame"]).pixels())
             finally:
@@ -1883,8 +1883,8 @@ def _tipcard(module):
 MODULES["codex_auto_resume.ui.tray.tipcard"] = _tipcard
 
 
-# ------------------------------------------------------------------------------------------- seat ui2 (2026-11-29)
-# What a test stands in for under the host's drawing, told from S6.3e's seams (src/gui/SurfaceRenderer.cs TextDrawn, ScenePieces,
+# ------------------------------------------------------------------------------------------- Rendering
+# What a test stands in for under the host's drawing, told from the window's seams (src/gui/SurfaceRenderer.cs TextDrawn, ScenePieces,
 # SceneBrushes): the C# draws, and the test's own stand-in is then called once for each line, piece or brush the C# drew,
 # so the test's assertions run on the C#'s own record. The menu and the icon's card a test makes itself are the C#'s.
 _ORIGINALS: dict = {}

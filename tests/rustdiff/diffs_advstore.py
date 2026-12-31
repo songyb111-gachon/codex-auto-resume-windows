@@ -1,4 +1,4 @@
-"""The advanced store's diffs (seat S7.1a, car-adv `state/`, `ledger`, `profiles`, `watchlog`, `images`).
+"""The advanced store's diffs (car-adv `state/`, `ledger`, `profiles`, `watchlog`, `images`).
 
 Each case runs the same request through the reference tag's own advanced package and through car-adv's `advstore`
 example on two copies of one scratch home (advstore.py) and holds every answer and every file left equal:
@@ -8,7 +8,7 @@ example on two copies of one scratch home (advstore.py) and holds every answer a
 * FreshDiff - a file made by the first write, and every read of a home with none: equal answers, the same file.
 * MigrationDiff - historic and newer schemas, compared on read and write.
 * ScriptDiff - a script over the state methods, including refusals and wrong types, then each side reads
-  the other's file. J7-5 keeps a hold without a reason in place, compared at the decision and the next read.
+  the other's file. Keep a hold without a reason in place, compared at the decision and the next read.
 * ScopedDiff - a capability's view and every table's handle, on, off and unset, its own and another's.
 * DamagedDiff - rows hand-edited to words the vocabulary does not hold, the wrong types, a file that is not SQLite.
 * PruneDiff - the journal's 256th line and the bounds of every table, at old times.
@@ -76,7 +76,7 @@ def request(ops, **extra):
 # ------------------------------------------------------------------------------------------- generated
 class GeneratedDiff(unittest.TestCase):
     def test_generated(self):
-        # The store's statements are gen_advstore's; the closed words and the registry it reads are S7.1b's (Integration 5).
+        # The store's statements are gen_advstore's; the closed words and the registry it reads come from policy.
         for script in ("gen_advstore.py", "gen_advpolicy.py"):
             done = subprocess.run(reference.script_command(HERE / script, "--check", "--ref", reference.TAG, paths=[]),
                                   capture_output=True, encoding="utf-8", errors="replace")

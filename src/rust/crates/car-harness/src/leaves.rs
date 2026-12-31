@@ -1,4 +1,4 @@
-//! The leaf crates' calls (S1.1: car-machine, car-config, car-words, car-brand), one batch at a time.
+//! The leaf crates' calls (car-machine, car-config, car-words, car-brand), one batch at a time.
 //!
 //! `leaves.batch` takes `cases`, a list of `[name, arg, ...]`, and answers a list with one entry per case:
 //! `{"ok": value}` or `{"error": "ExceptionName"}`, the shape `tests/rustdiff/leaves.py`'s reference side

@@ -2,7 +2,7 @@ r"""Scan what a release is about to publish with Windows Defender, and fail unle
 
     python scripts/build/defender_scan.py --dist build/dist [--version 9.9.9]
 
-Nothing we build is signed, so a heuristic is the likeliest thing to stop an installation (issue #80; PLAN risk 8). This
+Nothing we build is signed, so a heuristic is the likeliest thing to stop an installation (issue #80). This
 runs in the release's build job before the archives are kept for the publish job, and in rust.yml's package job on dev. It
 scans both editions' archives, as files and unpacked, and both setup programs, with
 

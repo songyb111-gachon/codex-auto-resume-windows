@@ -1,4 +1,4 @@
-//! The bridge's `defaults` command, and nothing else of the settings: S0.4's end-to-end proof.
+//! The bridge's `defaults` command, and nothing else of the settings: end-to-end proof.
 //!
 //! The policy crate owns the defaults. This stub keeps no previous values.
 

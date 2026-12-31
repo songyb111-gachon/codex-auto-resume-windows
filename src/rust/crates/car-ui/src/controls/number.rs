@@ -1,7 +1,7 @@
 //! A number in a well with two small buttons, one more and one less (SoftFields.cs `SoftNumber`). It is as wide as its
 //! place in the C# window, and its buttons are Windows' own sixteen pixels at every scale.
 //!
-//! What is written in it is the editor's (W1a), which stands in [`Number::room`]. The arrows, the buttons and the pointer held on them ask for another number; the wheel does not.
+//! What is written in it is the editor's, which stands in [`Number::room`]. The arrows, the buttons and the pointer held on them ask for another number; the wheel does not.
 
 use crate::edit::{Editor, Field, Kind as FieldKind, TextField};
 use car_brand::checkbox::LAYOUT;

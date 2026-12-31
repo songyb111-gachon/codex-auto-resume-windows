@@ -1,4 +1,4 @@
-//! Ledger W1d behaviour tests: Korean confirmation questions wrap only between
+//! Korean confirmation questions wrap only between
 //! words across scales, and Dialog title-row and card geometry pass layout audit
 //! across Notice, Question, Wait, and Page forms at multiple scales.
 

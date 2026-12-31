@@ -1,4 +1,4 @@
-"""S7.2c remainder: `codex/turns.booted_of` as the v0.6.26 final has it, held equal to car-adv's `turns::booted_of`.
+"""`codex/turns.booted_of` as the v0.6.26 final has it, held equal to car-adv's `turns::booted_of`.
 
 The boot time core's store keeps in its watcher heartbeat (`watcher_status.booted_at`), read by opening the store as
 the reference does - which makes and migrates a state folder that has none yet, so the files left are compared too.

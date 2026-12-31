@@ -1,8 +1,8 @@
 """`os.path.realpath` of a home whose missing tail has a component spelled like a drive, on the bundled Python 3.14.10.
 
 3.13's `ntpath.realpath` joined the part it could not resolve with `ntpath.join`, which reads `a:b` as a new drive and
-drops everything before it; 3.14.10's `_getfinalpathname_nonstrict` joins with a local `join` that keeps it as a name
-(REFERENCE-314.md, finding C). The product ships 3.14.10, so `config.Paths(home)` of `<tree>\\h\\a:b` is `<tree>\\h\\a:b`
+drops everything before it; 3.14.10's `_getfinalpathname_nonstrict` joins with a local `join` that keeps it as a name.
+The product ships 3.14.10, so `config.Paths(home)` of `<tree>\\h\\a:b` is `<tree>\\h\\a:b`
 and its twenty-one names follow. The same fifteen homes run on the tag (bundled Python) and on car-config through
 `paths.build`; under `--reference-python system` (3.13.15) the eight that name a drive-like tail differ BY DESIGN.
 """

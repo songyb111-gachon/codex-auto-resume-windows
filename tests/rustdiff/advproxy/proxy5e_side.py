@@ -1,4 +1,4 @@
-"""A second pipe for one call of seat proxy5e (advserve `ops_proxy5e_side.rs`): the asks car-adv makes on a thread of
+"""A second pipe for a report proxy call (advserve `ops_proxy5e_side.rs`): the asks car-adv makes on a thread of
 its own while the test's thread waits on the main pipe for the call's reply - the Stop hook's worker (hook.handler.main:
 its hands read beside the budget the main thread waits out), the report's jobs (report.flow: gh asked while the
 Dashboard's bridge goes on).

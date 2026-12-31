@@ -4,8 +4,8 @@ Rust through the advanced proxy.
 
     python -X utf8 tests/rustdiff/advledger_s73b.py [--markdown]
 
-The proxy (an advancedcase serve loop over car-adv, S7.2a's note) is not built yet, so no file is "green through the
-proxy": each waits for it, and for the seats its other imports name (advledger_s72a.py has the import table). Until then
+The proxy (an advancedcase serve loop over car-adv) is required to run the tests. For a file to pass through the
+proxy, its other imports must also work (advledger_s72a.py has the import table). Until then
 the rules each file tests are held by `diffs_advcourier_*` over the same fakes the file uses (a scripted opener, a dict of
 secrets, a scripted SMTP server or none, a scripted layer), as the second column says. The table only shrinks.
 """

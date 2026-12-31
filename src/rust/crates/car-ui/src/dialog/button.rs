@@ -4,7 +4,7 @@ use car_brand::checkbox::LAYOUT;
 use car_platform::ui::Point;
 use controls::{Ability, Access, Control, Input, Paints, Reply, Touch, Where};
 
-/// SoftFields.cs 138-149. The surface and input are W1b's, with a single
+/// SoftFields.cs 138-149. Button draws and handles input for one
 /// ellipsised line and the optional keyboard cue in the whole face.
 pub struct AnswerButton {
     face: Button,

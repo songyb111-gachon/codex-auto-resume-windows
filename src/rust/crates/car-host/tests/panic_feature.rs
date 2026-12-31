@@ -1,4 +1,4 @@
-//! The panic test (P6-DESIGN 1.3, D15) over a core built with the feature `panic-test`: `CAR_CORE_PANIC` makes the
+//! The panic test over a core built with the feature `panic-test`: `CAR_CORE_PANIC` makes the
 //! first tick and the first `car_bridge` panic on purpose. The tick's panic costs that tick - it is recorded as an
 //! exception is, and the next tick runs; the export answers `panic`, the panic is recorded in the watcher's log and
 //! `errors.log`, and the next call is answered. (The worker thread's case is car-watcher's `toasts` test under the

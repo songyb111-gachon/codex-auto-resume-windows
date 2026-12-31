@@ -1,4 +1,4 @@
-"""Seat proxy4a's pure module functions: answers car-adv decides, reached through advserve's `op` (examples/advserve
+"""Pure module functions: answers car-adv decides, reached through advserve's `op` (examples/advserve
 ops_proxy4a.rs `op`), each with the reference's signature and its answer given back its Python shape.
 
     engine.anchor    encode_time, decode_time, clock_text, after_reset_on, reset_due, judge, signed_in, tokens_of,
@@ -6,8 +6,8 @@ ops_proxy4a.rs `op`), each with the reference's signature and its answer given b
     codex.protocol   methods_for, methods_for_capability
     engine.resetmessage  handed
     engine.chat      paused_by_stop
-    engine.keepgoing allowed (seat proxy4a2)
-    engine.analytics pace (seat proxy4a2)
+    engine.keepgoing allowed
+    engine.analytics pace
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def anchor_midnight(now, local=None) -> int:
 # ------------------------------------------------------------------ codex.protocol
 
 def protocol_methods_for(measurement) -> frozenset:
-    # seat proxy5d: the row is the test's table as it stands (`patch.dict(protocol.MEASUREMENT_METHODS, ...)`), read as
+    # The row is the test's table as it stands (`patch.dict(protocol.MEASUREMENT_METHODS, ...)`), read as
     # the reference reads it (`MEASUREMENT_METHODS[Measurement(measurement)]`); the rule car-adv's (advserve p5d)
     import sys
     from codex_auto_resume_advanced.vocabulary import Measurement
@@ -72,7 +72,7 @@ def protocol_methods_for(measurement) -> frozenset:
 
 
 def protocol_methods_for_capability(capability) -> frozenset:
-    # seat proxy5d: the row is the test's table as it stands (`patch.dict(protocol.CAPABILITY_METHODS, ...)`), the rule
+    # The row is the test's table as it stands (`patch.dict(protocol.CAPABILITY_METHODS, ...)`), the rule
     # car-adv's (`protocol::methods_for_row`, advserve p5d); what cannot be hashed raises as `.get` does
     import sys
     table = sys.modules["codex_auto_resume_advanced.codex.protocol"].CAPABILITY_METHODS
@@ -92,7 +92,7 @@ def chat_paused_by_stop(row, stops) -> bool:
     return bool(_op("chat.paused_by_stop", row, list(stops)))
 
 
-# ------------------------------------------------------------------ engine.keepgoing, engine.analytics (seat proxy4a2)
+# ------------------------------------------------------------------ engine.keepgoing, engine.analytics
 
 def keepgoing_allowed(count, measured):
     """`keepgoing.allowed(count, measured)`: car-adv's (op); `min(count, UNMEASURED_COUNT)` as Python compares."""
@@ -104,7 +104,7 @@ def analytics_pace(samples, row, now) -> dict:
     return dict(_op("analytics.pace", list(samples), row, now))
 
 
-# ------------------------------------------------------------------ engine.wrapwords (seat proxy4a2)
+# ------------------------------------------------------------------ engine.wrapwords
 
 class WordingError(ValueError):
     """`wrapwords.WordingError`, as the reference's: why a Custom wording is refused, one closed word (`code`)."""
@@ -146,7 +146,7 @@ def wrapwords_render(*, style, minutes, used, stop_at, locale, reset_at=None, in
                                                   "include_reset": bool(include_reset), "custom": custom})
 
 
-# ------------------------------------------------------------------ engine.usage (seat proxy4a2)
+# ------------------------------------------------------------------ engine.usage
 
 def usage_acting(options) -> frozenset:
     """`usage.acting(options)`: the windows a person lets a capability act on, car-adv's (op)."""

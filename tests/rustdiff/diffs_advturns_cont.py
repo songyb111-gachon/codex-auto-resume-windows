@@ -1,4 +1,4 @@
-"""S7.2e1b: the edition's own continuations against the v0.6.26 tag's (P7-DESIGN 3.2 `diffs_advturns_*`): empty_response
+"""The edition's own continuations against the v0.6.26 tag's: empty_response
 (P8 errand + P2), keep_going (P8 + P2) and subagent_parent (P4, words_sent, P8 + P2), each through the runtime off and
 on, over the scenario's looks of the Codex home (turns, goals, core's reader, the spawn edges) and the view's switch.
 
@@ -471,7 +471,7 @@ def prompt_corpus() -> list:
                   ["moved", {"record_id": token(1)}, "delivered"], ["records"],
                   ["moved", {"record_id": token(3)}, "superseded"], ["records"]],
                  enabled={thread(2): False}),
-        # Longer messages on (long_reset_message armed) waits for S7.2d's reset_message code: its own P2 is asked too.
+        # Longer messages on (long_reset_message armed) waits for reset_message code: its own P2 is asked too.
         scenario("prompts_dependency_failed", [PROMPT],
                  [arm(PROMPT), add(1), add(1, "Then this.", depends=True), ["records"],
                   ["moved", {"record_id": token(1)}, "superseded"], ["records"], ["records"]]),

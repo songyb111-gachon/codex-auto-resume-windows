@@ -1,7 +1,7 @@
-"""D15 stays true: every place a panic could leave the Rust product's code is caught (D15-PANIC-PLAN section 4).
+"""Every place a panic could leave the Rust product's code is caught.
 
-Decision D15 (plans/v0627-rust/DECISIONS.md): panics are caught at every thread and DLL boundary; abort is reconsidered
-in v0.6.28. The d15a-d seats put a catch at each boundary the plan's inventory found; this holds them there, on the
+Panics are caught at every thread and DLL boundary; abort is reconsidered
+in v0.6.28. This checks that each boundary keeps its catch, on the
 shipped sources of both workspaces (`src/rust/crates/*/src`, `src/advanced/rust/crates/*/src`; not car-harness, which never
 ships, nor tests, examples, a file's `#[cfg(test)]` items or the file a `#[cfg(test)] mod x;` names), read through tests/rustscan.py. Nothing is built or run.
 

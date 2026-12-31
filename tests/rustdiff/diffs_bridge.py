@@ -1,4 +1,4 @@
-"""car-control's quiet bridge commands (seat S5.1a): each runs the same requests through the reference tag's
+"""car-control's quiet bridge commands: each runs the same requests through the reference tag's
 `controlcli` (bridgeworld.SCRIPT) and through car-control (`car-harness serve`, `bridge.run`) over the same scratch
 installation and the same world, and holds the reply bytes, the exit code and every file the commands wrote equal.
 
@@ -135,17 +135,17 @@ class BridgeBase(Base):
                 intended.held(self, "%s / line %d" % (label, number), left[index], right[index])
                 right[index] = left[index]
             actual = b"".join(right)
-        # A whole stream an intended entry names (`<label>: stream`, seat amerge) is judged through the rails - its exit
+        # A whole stream an intended entry names (`<label>: stream`) is judged through the rails - its exit
         # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
         # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.
         name = "%s: stream" % label
         named = intended.entry_for(*intended.test_name(self), name) is not None
         if named or (actual != expected and os.environ.get(intended.COLLECT)):
-            # Seat b3int: NU13's pieces and the moved words come out of a named stream first and are judged as every
+            # The beta's pieces and the moved words come out of a named stream first and are judged as every
             # other stream's are (`<label> [nu13]`, `<label> [catjson]`), so a whole stream's digest holds only its own
             # difference.
             judged = nu13.settle_stream(self, label, actual) if named else actual
-            # The digest is taken with the tag's own words on both sides (seat l10n): it holds what the entry is about, and
+            # The digest is taken with the tag's own words on both sides: it holds what the entry is about, and
             # a reviewed sentence moves no digest.
             spoken = expected
             if named:
@@ -164,7 +164,7 @@ class BridgeBase(Base):
                           actual[max(0, at - 200):at + 200].decode("utf-8", "replace")))
         self.assertEqual(actual_code, code, "%s: the exit code differs" % label)
         if files:
-            # H14.2: judge the extra marker (including its bytes) separately. Every other file still
+            # judge the extra marker (including its bytes) separately. Every other file still
             # has to be present on both sides with the very same contents.
             marker = "config/homes-lost.txt"
             if marker in mine or marker in theirs:
@@ -180,7 +180,7 @@ class BridgeBase(Base):
 
     def _stream(self, code: int, output: bytes, files: dict) -> dict:
         """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>,
-        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (seat b3int: each version bump
+        and the heartbeat's `code_version`, this tree's own version, as OWN_VERSION (each version bump
         moved a whole stream's digest)."""
         ws = str(self.scratch / "ws")
         version = '"code_version": %s' % json.dumps(own_version())

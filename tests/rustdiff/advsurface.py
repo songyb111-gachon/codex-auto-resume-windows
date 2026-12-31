@@ -1,4 +1,4 @@
-"""The advanced surfaces' family (seat S7.3a, P7-DESIGN 3.2 `diffs_advsurface_*`): one scenario script, run twice on the
+"""The advanced surfaces' family: one scenario script, run twice on the
 reference tag's own trees and on the reference's Python (advref.run): once as the tag ships (every answer the tag's),
 once with tests/rustdiff/shim.py installed under CODEX_AR_CORE=rust, so the runtime, its state and arming and every
 `surfaces.*` name advproxy/table.py forwards are car-adv's (advserve). What the script prints - every answer of
@@ -11,7 +11,7 @@ a non-dict argument, an argument a command does not take, every wrong type a car
 marker, unicode, the MCP tools' every refusal. Every home is the scratch profile; CODEX_HOME is that profile too, so
 no Codex of this PC is read; no watcher holds the wake event, so a wake answers "no watcher".
 
-Scenario 6 and on (seat S7.3a2) add the cards ported last - power after tasks, the saved accounts, analytics - over a
+Scenario 6 and on add the cards ported last - power after tasks, the saved accounts, analytics - over a
 Codex home of the script's own written into the scratch profile (CODEX_HOME, which advserve was started with).
 """
 from __future__ import annotations
@@ -533,7 +533,7 @@ def advserve() -> Path:
 def run(rust: bool) -> tuple:
     """(the lines printed, stderr's tail, the exit code) of one lane."""
     arguments = (str(SHIM), str(advserve())) if rust else ()
-    # A TEMP of the run's own (Integration 14): the scenario's fleet folder has one name in every worktree.
+    # A TEMP of the run's own: the scenario's fleet folder has one name in every worktree.
     done = advref.run(scenario_script(rust), *arguments, timeout=1800, private_temp=True)
     return (done.stdout.decode("utf-8", "replace").splitlines(), done.stderr.decode("utf-8", "replace")[-4000:],
             done.returncode)

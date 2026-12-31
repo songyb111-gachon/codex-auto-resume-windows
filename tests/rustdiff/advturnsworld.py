@@ -1,4 +1,4 @@
-"""The fakes of the `advturns` traces (seat S7.2e1), the reference's half: `REFERENCE_WORLD` is put before
+"""The fakes of the `advturns` traces, the reference's half: `REFERENCE_WORLD` is put before
 `advturns.REFERENCE` and defines `World` - how each capability of the scenario is made (the tag's own class, with the
 scenario's fakes where the class takes them) and the steps that move a fake. `examples/advturns/world.rs` is the Rust
 half, the same rules. Every fake notes each call it is asked in `asked`, in order, as `[fake, call, ...]`.
@@ -14,26 +14,26 @@ whether it pools), ["resume", record, thread, still_unloaded] (the route P16 nam
 true | false | "raise" | null). A session answer "timeout" raises protocol_timeout, "refused" SessionRefused, "no"
 Codex's own refusal of that method (RefusedByCodex). A goal is a status or {goal_id, status}; for goal_continuation a list of
 them is read one after another (the last again).
-The admission capabilities' (S7.2e1b): ["rule", tag, from, to, category] (a person's rule), ["admit", key,
+The admission capabilities': ["rule", tag, from, to, category] (a person's rule), ["admit", key,
 capability, answer, rule_id] (an admission row as the runtime writes one).
-codex_chat's (S7.2e1b): ["chat_add", thread, words, record_id] writes a message as the Dashboard does.
-prompt_queue's (S7.2e1b): `running` {thread: bool | null} (a latest turn in progress; absent: false);
+codex_chat's: ["chat_add", thread, words, record_id] writes a message as the Dashboard does.
+prompt_queue's: `running` {thread: bool | null} (a latest turn in progress; absent: false);
 ["prompt_add", thread, words, trigger, {at, every, occurrences, until, depends, while_running}] writes one as the
 Dashboard does.
-steer_send's seam (S7.2e1b): `steer` {write: word | "raise", status/started/holders/held: {thread: ...}};
+steer_send's seam: `steer` {write: word | "raise", status/started/holders/held: {thread: ...}};
 ["steer_add", thread, words, client_id] asks for one as the Dashboard does.
-open_to_send's PC (S7.2e1b): `pc` {idle: seconds | null, handler: bool, running: bool | null, link: bool | "raise",
+open_to_send's PC: `pc` {idle: seconds | null, handler: bool, running: bool | null, link: bool | "raise",
 holds: {thread: bool | null}}; core's records the view hands `records_in` are `scenario["core_records"]`.
-Seat GF4's (#70's Goal try, beta only): `try` {engine: word | null, held: {thread: bool | null} | bool, auto: {m2b: word}}
+Goal try (#70, beta only): `try` {engine: word | null, held: {thread: bool | null} | bool, auto: {m2b: word}}
 switches the Rust side's try on (the reference has no seam for it and ignores it): M2b becomes the route's word over
 `measured` (+ the automatic check's `auto`), `held` is the app's hold, `engine` the Codex in force (default the view's
 "0.155.0"). Steps: ["tries"] (goaltries.json as the home holds it, null where there is none), ["tries_plant", "text" |
 "dir", text] (a file or a folder put where it goes, on both sides). A step may be moved by ["seam", "try", {...}].
-Seat nt-a's (keep_going's and subagent_parent's narrowed routes, beta.2 only): `local` {engine: word | null, table: false}
+Narrowed routes for keep_going and subagent_parent (beta.2 only): `local` {engine: word | null, table: false}
 switches the Rust side's narrowing on for those two (the reference ignores it): the measured table is `measured`, `engine`
 the Codex in force (default "0.155.0"), `table` false a table that cannot be read. Steps: ["localproof"] (localproof.json
 as the home holds it, null where there is none), ["localproof_plant", "text" | "dir", text] (on both sides).
-The continuation family's looks (S7.2e1b): `recent` [thread, ...] | "raise"; `between` {thread: n | "raise"}; `plans`
+The continuation family's looks: `recent` [thread, ...] | "raise"; `between` {thread: n | "raise"}; `plans`
 {thread: [status, ...] | null | "raise"}; `goals` {thread: status | null | "raise"}; `own` {thread: bool | "raise"}
 (core's reader takes it for a conversation it recovers; default true); `children` {parent: [{thread_id, turn_id, status,
 category}, ...] | "raise"}. The view's `thread_enabled` is `scenario["enabled"]` {thread: bool | "raise"}, default true.

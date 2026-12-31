@@ -1,4 +1,4 @@
-"""S7.2c remainder: `win/waketimer.py` and `win/stopflag.py` as the v0.6.26 final has them, held equal to car-adv's
+"""`win/waketimer.py` and `win/stopflag.py` as the v0.6.26 final has them, held equal to car-adv's
 `win::{waketimer, stopflag}` over car-platform's `wake` traits.
 
 Nothing real is asked of Windows on either side: kernel32 and powrprof are scripted stand-ins that answer each call
@@ -87,7 +87,7 @@ class WinDiff(AdvCodexRestDiff):
                  ["wn.timer", {"dc": ["raise"], "status": [0]}, [["allowed"]]],
                  ["wn.timer", {"free": ["raise"]}, [["allowed"]]],
                  ["wn.timer", {"status": ["raise"]}, [["on_battery"], ["allowed"]]],
-                 # seat fixb, the audit's F11: a scheme handed back with a failing code (freed in Rust only)
+                 # A scheme handed back with a failing code (freed in Rust only)
                  ["wn.timer", {"scheme": [[2, "ffeeddccbbaa99887766554433221100"]]}, [["allowed"]]]]
         cases += [["wn.timer", timer_script(rng), timer_steps(rng)] for _ in range(1500)]
         self.same("waketimer", cases)

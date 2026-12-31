@@ -1,4 +1,4 @@
-"""The compatibility report's reader and document against the tag, case by case (seat S7.3c, car-adv `report/`).
+"""The compatibility report's reader and document against the tag, case by case (car-adv `report/`).
 
 Every case is one question put to the tag's own advanced edition (`report/records.py`, `report/document.py` and the core
 `ownreport/*` they read through) and to car-adv's `advreport` example, over homes the tag's own fixtures make (a product

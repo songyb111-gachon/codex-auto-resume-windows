@@ -1,4 +1,4 @@
-"""S2.2, the administrator's policy keys, the status file's content, the power action's rules, the demo and the
+"""The administrator's policy keys, the status file's content, the power action's rules, the demo and the
 self-check, held to the tag.
 
 The policy keys two ways: `managed.parse` over generated places (every switch, ceiling and QuietHours form, each

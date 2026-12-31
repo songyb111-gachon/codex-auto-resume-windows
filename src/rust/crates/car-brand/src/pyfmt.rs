@@ -344,9 +344,9 @@ fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
 // math.erfc: Rust's std has none, and CPython calls the C library's, so this one calls the same function: one extern
 // declaration, held to the tag by the diff over elevation_colour and shadow_alpha.
 //
-// Seat erfc: the import is named, not left to the linker. CPython's python314.dll imports erfc from the C runtime's
+// The import is named, not left to the linker. CPython's python314.dll imports erfc from the C runtime's
 // API set api-ms-win-crt-math-l1-1-0.dll, which Windows resolves to ucrtbase.dll. The shipped programs link the C
-// runtime statically (+crt-static, seat crtfix), and the static libucrt's erfc is another build of the function: it
+// runtime statically (+crt-static), and the static libucrt's erfc is another build of the function: it
 // differs by one ulp on about one input in nine (shadow_alpha's (4, 4, 14, shadow_dark, 0.55) at 2 px from the left
 // edge came out 0.10762563303457683 against the tag's ...681). `raw-dylib` makes the program import erfc from the same
 // API set as CPython whatever the CRT linkage, so the bits are ucrtbase's by construction; the API set is one of the
@@ -403,7 +403,7 @@ mod tests {
         assert_eq!(hypot(3.0, 4.0), 5.0);
     }
 
-    /// Seat erfc: math.erfc's exact bits from the reference (v0.6.26's bundled CPython 3.14.10, math.erfc through
+    /// math.erfc's exact bits from the reference (v0.6.26's bundled CPython 3.14.10, math.erfc through
     /// ucrtbase.dll). Every input but the first three (the case, 0 and 27, a subnormal answer) is one where the static libucrt's erfc, which a +crt-static
     /// build links when the import is not named, answers one ulp away; the first is shadow_alpha's
     /// (4, 4, 14, shadow_dark, 0.55) at 2 px from the left edge. The test build is linked +crt-static as the shipped

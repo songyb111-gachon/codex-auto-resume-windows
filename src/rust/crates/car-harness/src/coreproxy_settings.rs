@@ -1,4 +1,4 @@
-//! The core proxy's settings area (seat coreproxy-settings, TESTS-RUST-DESIGN 8 row 3c): the Python `settings` module's
+//! The core proxy's settings area: the Python `settings` module's
 //! functions a test calls under CODEX_AR_CORE=rust are car-policy's own (`car_policy::settings`), answered here from the
 //! arguments the test passed - the file a call reads or writes is the file the test wrote, read from disk by Rust, never a
 //! copy held by Python (tests/rustdiff/coreproxy/settings.py is the Python side).
@@ -7,7 +7,7 @@
 //!   its arguments as JSON as `json.loads` reads them. The reply is the value, or `{"raised": class, "message": text, ...}`
 //!   (`Unreadable` also carries `reason` and `transient`).
 //!
-//! The mutation switch (TESTS-RUST-DESIGN 6, "a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
+//! The mutation switch ("a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
 //! forwarded function (`settings.read`); that function's answer is changed (`fault`) before it is written. Read here only:
 //! this crate is the dev-only harness, never shipped.
 

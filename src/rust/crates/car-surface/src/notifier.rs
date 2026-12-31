@@ -78,7 +78,7 @@ pub const BODY_PAGES: [(&str, &str); 8] = [
     ("power_stopped", "settings"),
 ];
 
-/// v0.6.27 beta.2 (NU5): the notices a beta added, beside the reference's `STATUS`: the watcher's one notice, per Codex
+/// v0.6.27 beta.2: the notices a beta added, beside the reference's `STATUS`: the watcher's one notice, per Codex
 /// version, of a label of Codex's this version does not know.
 pub const BETA_STATUS: [(&str, &str); 2] =
     [("unknown_label", "attention"), ("all_wait", "attention")];

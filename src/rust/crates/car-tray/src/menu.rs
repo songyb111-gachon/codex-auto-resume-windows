@@ -262,7 +262,7 @@ pub fn flow(plan: &Plan) -> Flow {
         Flow::LeftToRight
     }
 }
-/// W1c returns the card position. The layered window includes the shadow.
+/// Return the card position. The layered window includes the shadow.
 pub fn place(menu: &Menu, plan: &Plan, work: BoxPx, anchor: BoxPx, child: bool) -> (i32, i32) {
     let c = pixels(plan.card);
     let size = (c.w, c.h);

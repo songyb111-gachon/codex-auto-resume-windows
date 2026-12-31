@@ -1,4 +1,4 @@
-"""Seat covinst: the install / update / uninstall code no diff reached (COVERAGE-unreached.md, T3), against v0.6.26.
+"""The install / update / uninstall code no diff reached, against v0.6.26.
 
 Each class runs v0.6.26 and the Rust port on the same scratch machine and compares everything a person would see of
 it: exit code, standard output and error, the registry values left, the shortcuts written, the files under the home.
@@ -198,8 +198,8 @@ def read_links(paths: list) -> list:
 # ------------------------------------------------------------------------------------------------ RegistrationsDiff
 
 # The tag's command line and plugin_setup.py over the recorder (platform_registry_diffs.FAKE), seeded with the store
-# the case starts from; the Rust programs' own command lines where the reference would name its Python launcher (PLAN
-# 6.4: the sign-in value starts the host, the link handler and the Start-menu entry are the core's), as cliworld.HOOK
+# the case starts from; the Rust programs' own command lines where the reference would name its Python launcher
+# (the sign-in value starts the host, the link handler and the Start-menu entry are the core's), as cliworld.HOOK
 # has them. Everything else - the shortcuts (Windows PowerShell, into the scratch APPDATA and Desktop), the files, the
 # watcher's mutex and stop event of the scratch home - is the tag's own. sys.argv: the request file.
 REGISTRATIONS = FAKE + r'''
@@ -704,7 +704,7 @@ def hex_of(data: bytes) -> str:
 # A holder the core started keeps the core's output open past the core's end, and writes once after HOLD ms of its own.
 # Each launcher waits for the core's end, then gives its output relay 2 s and its error relay 2 s, one after the other,
 # while the holder holds both: what was read 4 s after the end is what is relayed (the hook launcher's answer; the MCP
-# launcher has gone by then). A hold of 4 s - the case until seat rdfix - wrote within some tens of milliseconds of that
+# launcher has gone by then). A hold of 4 s - the case previously - wrote within some tens of milliseconds of that
 # moment, so which side relayed "late" was the holder's start-up time against each launcher's timers, not the rule
 # (rustdiff run 48917070890: Rust relayed it, v0.6.26 did not; the run before, both alike). Each hold now stands a
 # second or more clear of it: 2 s past both joins (never relayed), and a second inside the first (relayed by both, the
@@ -758,7 +758,7 @@ class LaunchersDiff(diffs.Base):
         took = time.monotonic() - started
         log = home / "standin-log.txt"
         # The stand-in's argument count is each launcher's own command line (the tag's runtime\python.exe with the
-        # bridge's script, Rust's core with its words: PLAN 6.4), not a relay difference; the folder and the input are.
+        # bridge's script, Rust's core with its words), not a relay difference; the folder and the input are.
         given = ("\n".join(line for line in log.read_text(encoding="utf-8").replace(str(home), "<home>").splitlines()
                            if not line.startswith("args ")) if log.is_file() else None)
         return {"code": done.returncode, "out": done.stdout, "err": done.stderr.replace(str(home).encode(), b"<home>"),

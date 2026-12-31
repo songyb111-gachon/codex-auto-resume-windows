@@ -1,4 +1,4 @@
-"""Seat proxy5g: the hands of the four codes withheld before - wake_for_reset, idle_update_check, crash_restart,
+"""The hands of the four codes withheld before - wake_for_reset, idle_update_check, crash_restart,
 usage_analytics - asked of the test (advserve ops_proxy5g.rs), for the runtime's code (`runtime._code_of(...)`, a
 RustCode) and for a code a test makes itself (proxy5g_codes.py) alike: each seam reads what the test set on the code
 as the reference's own code reads it off itself.

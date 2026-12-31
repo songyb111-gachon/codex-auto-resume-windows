@@ -1,7 +1,7 @@
-//! car-harness: the Rust side of the differential harness (PLAN.md section 4). Dev only, never shipped.
+//! car-harness: the Rust side of the differential harness. Dev only, never shipped.
 //!
-//! It holds S0.4's skeleton (the bridge's `defaults`) and car-store's calls (S1.2, `store`), writing JSON
-//! through car-machine's Python-compatible writer. Every later port seat adds its calls to `serve` and moves the real code into its own crate.
+//! It holds the bridge's `defaults` and car-store's calls (`store`), writing JSON
+//! through car-machine's Python-compatible writer. Add calls to `serve` and keep the implementation in its own crate.
 
 pub mod acting;
 pub mod appserver;
@@ -64,8 +64,8 @@ pub fn object<const N: usize>(pairs: [(&str, Value); N]) -> Value {
 /// What anything not yet ported answers, so a shim-lane failure says why.
 pub const NOT_PORTED: &str = "not_ported";
 
-/// The core proxy's calls (tests/rustdiff/coreproxy/, TESTS-RUST-DESIGN 8 rows 3a-3d): `coreproxy.<area>.<op>`, each
-/// area a module of its own. THE seam later seats register through: one arm here per area (`coreproxy_codex`,
+/// The core proxy's calls (tests/rustdiff/coreproxy/): `coreproxy.<area>.<op>`, each
+/// area a module of its own. Register one arm here per area (`coreproxy_codex`,
 /// `coreproxy_settings`, `coreproxy_platform`), and its rows in tests/rustdiff/coreproxy/table.py.
 pub fn coreproxy(call: &str, request: &Map) -> Value {
     match call

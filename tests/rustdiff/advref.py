@@ -1,4 +1,4 @@
-"""The advanced reference (S7.1b): a tag's own advanced edition, in a process of its own, on scratch homes only.
+"""The advanced reference: a tag's own advanced edition, in a process of its own, on scratch homes only.
 
 Both editions use reference.package for v0.6.26, including the reviewed core catalogs. The advanced lane
 starts the reference's Python with PYTHONPATH `<folder>/src;<folder>/advanced/src` and CODEX_AR_EDITION=advanced - the
@@ -51,7 +51,7 @@ def package(tag: str | None = None) -> Path:
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
         tar.extractall(folder, filter="data")
     if tag == reference.TAG:
-        # The core catalogs speak v0.6.29's reviewed values, as the standard reference's do (reference.package, seat l10n).
+        # The core catalogs speak v0.6.29's reviewed values, as the standard reference's do (reference.package).
         # The advanced catalogs stay the tag's: a diff that speaks them hands the same folder (`locales`) to both sides.
         from rustdiff import nu13
         nu13.speak(folder / "src")

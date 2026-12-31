@@ -1,4 +1,4 @@
-"""The Dashboard opener under CODEX_AR_CORE=rust equals the reference's, call for call (S6.4e).
+"""The Dashboard opener under CODEX_AR_CORE=rust equals the reference's, call for call.
 
 `tests/rustdiff/surfaceproxy.py` answers `ui.tray.dashboard.open_dashboard`, `open_chat`, `PAGES` and `ROW_DIALOGS` from
 car-watcher's dashboard.rs (the harness's copy over a scratch world), asking the hand-over back of the test's
@@ -125,7 +125,7 @@ class OpenerAskBackTests(unittest.TestCase):
         self.assertIsInstance(dashboard.PAGES, tuple)
 
     def test_a_start_windows_refuses_raises_its_oserror_as_the_reference_does(self):
-        """dashboard.rs answers a failed start's OSError (Integration 13; S6.4e found it dropped): the proxy raises the
+        """dashboard.rs answers a failed start's OSError: the proxy raises the
         test's own exception, as the reference lets it out of Popen."""
         error = FileNotFoundError(2, "not started")
 

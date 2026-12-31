@@ -13,11 +13,11 @@ From the repository root, on any PYTHONPATH (it sets its own). Exit 0 when every
 difference (intended.py), 1 when one differs, fails or an intended entry is stale, 2 when the binaries are missing. The reference tag must be in the checkout (CI: fetch the
 tags; a missing tag on CI fails, as tests/released.py has it). CARGO_BUILD_JOBS defaults to 4.
 
-CAR_INTENDED_COLLECT (seat fixa's authoring aid in intended.py: an unnamed difference is written to the file it names
-and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always (seat guardfix,
-REVIEW-gate2 NOTE 4); an authoring run that collected a difference ends with 1, never as a pass.
+CAR_INTENDED_COLLECT (authoring aid in intended.py: an unnamed difference is written to the file it names
+and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always.
+An authoring run that collected a difference ends with 1, never as a pass.
 
-Parts (seat diffci; the maintainer's T6 of 2026-12-06): a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
+Parts: a FAMILY is one module of cases (`diffs`, every `diffs_*.py`, every
 `*_diffs.py`), the unit a part takes whole. `--part K/N` runs the K-th of N parts: scripts/test_parts.py's own `deal`
 (longest first, each to the lightest part, deterministic) over each family's seconds in tests/data/rustdiff_durations.json,
 which `--seconds` (one part's figures) and `--refresh-seconds` (every part's into the table) keep; a family the table lacks
@@ -51,8 +51,8 @@ UNMEASURED_RATE = 35.0
 
 
 def families() -> list[str]:
-    """Every family the run loads, in its order: `diffs` (S0.4's proof), every `diffs_*.py` beside it (S1.1, S1.2:
-    diffs_leaves_machine, diffs_store, ...) and every `*_diffs.py` (S3.1: platform_diffs, ...). Each seat's cases are a
+    """Every family the run loads, in its order: `diffs`, every `diffs_*.py` beside it (
+    diffs_leaves_machine, diffs_store, ...) and every `*_diffs.py` (platform_diffs, ...). Each family's cases are a
     module of their own with its own RECORD, and none edits another's."""
     return (["diffs"] + sorted(path.stem for path in HERE.glob("diffs_*.py"))
             + sorted(path.stem for path in HERE.glob("*_diffs.py")))
@@ -230,7 +230,7 @@ def authored(code: int, before: int, environ=None) -> int:
     return code
 
 
-# Seat rdfix: rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
+# rustdiff.yml's first run (48893220292) failed parts on two things a GitHub runner has and the PC the families
 # were written and gate 1 was run on has not. Every run now has this PC's, before any family is imported, and every process
 # either side starts inherits them (reference.scratch_environment copies os.environ):
 # * TEMP and TMP in their long form. A runner's are 8.3 short names (the home folder as RUNNER~1), so every scratch
@@ -422,10 +422,10 @@ def main(argv=None) -> int:
     shown: set = set()
     for module in modules:
         for line in getattr(module, "RECORD", []):
-            if line not in shown:  # the seats' modules may share one list
+            if line not in shown:  # modules may share one list
                 shown.add(line)
                 print(line)
-    # Gate check 1 (DECISIONS.md): every remaining difference is an intended entry resting on the maintainer's word.
+    # Every remaining difference needs an approved entry.
     from rustdiff import intended
     lines, holds = intended.report(outcomes)
     for line in lines:

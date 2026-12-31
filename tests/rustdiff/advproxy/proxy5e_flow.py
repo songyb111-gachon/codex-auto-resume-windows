@@ -1,4 +1,4 @@
-"""The forwarder of seat proxy5e2 for report.flow: the compatibility report's jobs, car-adv's `report::flow::Flow`
+"""The forwarder for report.flow: the compatibility report's jobs, car-adv's `report::flow::Flow`
 (advserve `p5e`, examples/advserve/ops_proxy5e_flow.rs), with the reference's signature.
 
     report.flow   Flow (its jobs car-adv's; `job` car-adv's, `wait` read here as the reference's)

@@ -1,10 +1,10 @@
-"""Every published command line end to end (seat S5.2): car-legacy's `runtime\\python.exe` / `pythonw.exe`, handed the
+"""Every published command line end to end: car-legacy's `runtime\\python.exe` / `pythonw.exe`, handed the
 exact words a published updater, registration, skill, launcher or window runs
 (`src/rust/crates/car-legacy/tests/data/published.txt`, 211 shapes, `src/rust/tools/legacy_lines.py`), hands them to `app\\bin\\codex-auto-resume.exe` - here car-harness's
 `car-core-world`, car-bin's dispatcher over a world - and the answer and the exit code are the reference's for the
 same words in the same world (`cliworld`: the tag's `plugin_setup.main`, `cli.main` or `mcpserver`), and what an old
-updater reads of each (S8.1/S8.2: `setup` 0 or 2, `watcher-running` 0 or 2, `downgrade-state` one closed line,
-`remove-entry` 0) holds. A window's bridge line (decision 8, seat legacybridge: `-c <controlcli code> <home>\\app\\src
+updater reads of each (`setup` 0 or 2, `watcher-running` 0 or 2, `downgrade-state` one closed line,
+`remove-entry` 0) holds. A window's bridge line (`-c <controlcli code> <home>\\app\\src
 <command> [- | <json>]`, and `serve`) is handed to the core's `bridge` with the words from the command on, and its answer
 and code are the core's own for those words run directly: car-legacy adds nothing and loses nothing (the core's bridge is
 held to the reference by the bridge diffs and the wire goldens).
@@ -104,7 +104,7 @@ def core_words(program: str, words: list, home: Path) -> list:
 def host_done(home: Path, seconds: float = 120.0):
     """Wait for the watcher host car-legacy started and did not wait for (its table: `run` is "started, not waited
     for") to end - its record is written as it ends. car-legacy returns once Windows started it, so its image is open
-    until it exits: it can be deleted only then (Integration 16: under load the record came ~0.2 s after car-legacy
+    until it exits: it can be deleted only then (under load the record came ~0.2 s after car-legacy
     returned, and the next line's fresh copy of the folder met the host's open image)."""
     image = home / "app" / "bin" / "CodexAutoResume.exe"
     deadline = time.monotonic() + seconds
@@ -208,7 +208,7 @@ class LegacyShapesDiff(CliBase):
                     if program == "python.exe":
                         self.assertEqual(done.stdout.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
                                          "%s: the answer differs from the reference's" % label)
-                    # Through the intended rails (beta.2 integration): O2's `watcher-running` 1 where v0.6.26 said 2
+                    # Through the intended rails (beta.2 integration): `watcher-running` 1 where v0.6.26 said 2
                     # reaches these published lines too; every other code is held equal as before.
                     intended.held(self, "%s code" % label, code, done.returncode,
                                   "the code differs from the reference's (%r)" % err[-400:])
@@ -217,7 +217,7 @@ class LegacyShapesDiff(CliBase):
                     self.assertEqual(len(lines), 1, label)
                     self.assertRegex(lines[0], r"^downgrade: (converted( \d+){5}|nothing|watcher-running|failed)$")
                 if handed[0] == "watcher-running":
-                    self.assertIn(done.returncode, (0, 1, 2), label)  # 1: O2, no watcher (intended.json)
+                    self.assertIn(done.returncode, (0, 1, 2), label)  # 1: no watcher (intended.json)
                 if handed[0] == "setup":
                     self.assertIn(done.returncode, (0, 1, 2, 4, 5), label)
                 seen[program] += 1

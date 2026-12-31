@@ -10,7 +10,7 @@ Each case is a fresh watcher (advtime's `an`) whose state holds a reset seen fou
 look the earlier one stamped; its first usage read fails.
 
 * the weekly reset still ahead, and the PC off through it - the reference ends the occasion; car-adv holds it and starts
-  the window: the INTENDED difference anchor-left-look (AUDIT-v0628.md, "Intended differences the maintainer accepted");
+  the window: the INTENDED difference anchor-left-look;
 
 From v0.6.28 a reset is tried for half an hour from the first look after a start or a sleep, however old it is
 (anchor-late-look, the second test):

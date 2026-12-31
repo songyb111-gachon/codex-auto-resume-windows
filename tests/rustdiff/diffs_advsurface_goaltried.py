@@ -1,7 +1,7 @@
-"""#70's Goal try as a person sees it (v0.6.27 beta, seat GF3): goal_continuation's statement, the listing and Diagnostics,
+"""#70's Goal try as a person sees it (v0.6.27 beta): goal_continuation's statement, the listing and Diagnostics,
 the reference tag's on its own and car-adv's through the advanced proxy in a world that CAN try - the only place they
-differ from v0.6.26, each difference an intended one (intended.json, DECISIONS.md "Goal continuation on unmeasured
-engines: try, verify, fall back").
+differ from v0.6.26, each difference an intended one (intended.json, goal continuation on unmeasured
+engines: try, verify, fall back).
 
 The scenario runs twice on the reference's Python (advsurface.py's way): as the tag ships, and with tests/rustdiff/shim.py
 under CODEX_AR_CORE=rust over advserve started with CAR_ADVSERVE_GOAL_TRIES (a goaltries.json document: advserve's
@@ -9,7 +9,7 @@ AskEdges then answers `goal_try` true and `goal_tries` from it). Every other dif
 there the world cannot try and every answer stays the tag's (advsurface, the proxy).
 
 Each answer is cut in two. The beta's part - the statement's `tried`, warning ids and `check`; the listing item's `tried`,
-warning ids, `check` and `measurements`; Diagnostics' `goal_tries` and (seat goaldiag, beta.2) the status's, which the
+warning ids, `check` and `measurements`; Diagnostics' `goal_tries` and (beta.2) the status's, which the
 Dashboard's Diagnostics page shows - goes through `intended.held` case by case. The rest (every field text, the revision,
 the other capabilities' items whole, the rest of Diagnostics and of the status) must be equal line by line.
 """

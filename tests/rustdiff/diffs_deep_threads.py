@@ -1,4 +1,4 @@
-"""portfixb b3, AUDIT-v0628 :195: a document nested as deep as the bundled Python 3.14.10 reads, on a thread the product made.
+"""A document nested as deep as the bundled Python 3.14.10 reads, on a thread the product made.
 
 car-machine's JSON reader takes what 3.14.10's `json.loads` takes (nearly 17,000 levels) and reads it with a list of its
 own; dropping the value it gives back recurses, and a value that deep aborts a thread of std's ordinary 2 MB - the whole

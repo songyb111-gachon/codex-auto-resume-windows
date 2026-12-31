@@ -1,4 +1,4 @@
-"""Seat proxy5k: the side channel of the advanced proxy - questions car-adv asks from a thread of its own, answered by a
+"""The side channel of the advanced proxy - questions car-adv asks from a thread of its own, answered by a
 thread of the test's own (examples/advserve/ops_proxy5k.rs).
 
 The pipe (pipe.py) is one request at a time, read by the thread that holds its lock. fleet_view's pass runs where the

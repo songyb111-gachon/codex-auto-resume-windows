@@ -1,7 +1,7 @@
 """The Rust installer's line after the copy names no Python, the setup window's bar moves on it as on the line an earlier
 version's own installer prints there, and the install motion's scripted run is what the Rust installer prints.
 
-Maintainer 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서" and "apng 설치 장면에
+"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서" and "apng 설치 장면에
 파이썬 언급이 있길래". From v0.6.27 no Python is installed: src/setup/rust/install.ps1 printed "[ok] Bundled Python is
 not needed any more: runtime\\ keeps only the two stand-ins earlier versions start" on every install and update, and the
 install motion (scripts/build/motion/install-scenes.json, update-preview-scenes.json) showed "[ok] Bundled Python 3.14 (no system
@@ -83,7 +83,7 @@ class RustInstallerLineTests(unittest.TestCase):
         self.assertEqual(sorted(TRUE_OF_A_PYTHON_VERSION - set(printed())), [])
 
     def test_a_migrations_held_leftover_is_said_to_go_once_its_holder_has_closed(self):
-        """The first beta's live acceptance (finding 3, plans/v0627-rust/ACC-BETA-FINDINGS.md): every in-app migration
+        """The first beta's live acceptance: every in-app migration
         printed that part of the Python version "is removed by the next update or repair", but what holds it is the
         waiting earlier Dashboard, and the new Dashboard's sweep (car-watcher setaside.rs) or the watcher's next start
         removes it within minutes of that window closing - the line says so, and promises no later update."""
@@ -115,7 +115,7 @@ class MilestoneTests(unittest.TestCase):
 
 
 class MotionScriptTests(unittest.TestCase):
-    """scripts/build/motion's installer plans (generator inputs; the pictures are the main session's)."""
+    """scripts/build/motion's installer plans (generator inputs)."""
 
     def plans(self) -> dict:
         """The installer plans and the scenes they read their events from."""

@@ -1,4 +1,4 @@
-"""The forwarders of S7.2a3 (maintainer Q3 (c)): `runtime.Runtime`, its `state` and `arming`, and `state.AdvancedState`, as
+"""The forwarders: `runtime.Runtime`, its `state` and `arming`, and `state.AdvancedState`, as
 car-adv's over the pipe (pipe.py). A test builds them with the reference's own constructors and reads them with the
 reference's own names; what they decide is car-adv's, and everything car-adv asks of the test's world - the clock,
 the policy, the view and the measurements handed in, a capability's `make` and its code's hooks, the objects those
@@ -6,8 +6,8 @@ hooks answer with, core's view, and `Arming`'s edges into modules not ported yet
 objects, unchanged (`Runtime.answer`).
 
 Not ported here, so not forwarded (each named in table.py): `Runtime.claim` (P11 runs on core's own SQLite connection,
-in core's process; car-store's claim is held by diffs_engine_records), `run_measurement` and `complete_measurement`
-(S7.4), a `state.scoped(...)` made by a test itself with lambdas of its own.
+in core's process; car-store's claim is held by diffs_engine_records), `run_measurement` and `complete_measurement`,
+a `state.scoped(...)` made by a test itself with lambdas of its own.
 """
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ class StateProxy(_Session):
     def raised(self, reply):
         return self._owner.raised(reply)
 
-    # seat proxy5g: the methods a test patches on this class (`patch.object(type(runtime.state), "restart_noted",
+    # The methods a test patches on this class (`patch.object(type(runtime.state), "restart_noted",
     # side_effect=...)`) exist on it; such a patch reaches car-adv's state as a class fault (proxy4b2_faults.py)
     def restart_noted(self, *arguments, **keywords):
         return self._call("restart_noted", *arguments, **keywords)
@@ -142,7 +142,7 @@ class StateProxy(_Session):
 
         def call(*arguments, **keywords):
             import sqlite3
-            found = _P5J.state_on(self, name, arguments, keywords)           # seat proxy5j: car-adv's, on it
+            found = _P5J.state_on(self, name, arguments, keywords)           # car-adv's, on it
             if found is not _P5J._UNSET:
                 return found
             if arguments and isinstance(arguments[0], sqlite3.Connection):
@@ -164,13 +164,13 @@ class StateProxy(_Session):
             raises = isinstance(effect, BaseException) or (isinstance(effect, type)
                                                            and issubclass(effect, BaseException))
             self._owner._call("fault", FAULT_NAMES.get(name, name), raises)
-            from .proxy5a3_state import told   # seat proxy5a3: a read replaced with a function of the test's
+            from .proxy5a3_state import told   # a read replaced with a function of the test's
             told(self, name, value)
-            from . import proxy5f3_state   # Integration 15 part 2: a write car-adv asks the test's replacement of
+            from . import proxy5f3_state   # a write car-adv asks the test's replacement of
             proxy5f3_state.told(name, value)
-            from . import proxy5h_state          # seat proxy5h: a replacement car-adv's Scoped asks back
+            from . import proxy5h_state          # a replacement car-adv's Scoped asks back
             proxy5h_state.told(self, name, value, self._owner)
-            _P5J.replaced(self, name, value)                                  # seat proxy5j: a function of the test's
+            _P5J.replaced(self, name, value)                                  # a function of the test's
 
     def __delattr__(self, name):
         object.__delattr__(self, name)
@@ -182,7 +182,7 @@ class StateProxy(_Session):
             proxy5f3_state.told(name, None)
             from . import proxy5h_state
             proxy5h_state.told(self, name, None, self._owner)
-            _P5J.replaced(self, name, None, gone=True)                        # seat proxy5j
+            _P5J.replaced(self, name, None, gone=True)
 
     def _owner_runtime(self):
         owner = self.__dict__.get("_owner")
@@ -208,7 +208,7 @@ class StateProxy(_Session):
         return connection
 
     def _open(self, *, create=True):
-        """`_open(create=...)` (seat proxy4a: a test that opens the file before its first call): car-adv opens it, and
+        """`_open(create=...)` (a test that opens the file before its first call): car-adv opens it, and
         with `create` makes it and its schema; its connection is car-adv's own, so what comes back is whether the file
         is open now (the reference's connection, or None)."""
         if create:
@@ -408,7 +408,7 @@ class ArmingProxy:
             return shape(self._call(name))
         return lambda *arguments, **keywords: shape(self._call(name, *arguments, **keywords))
 
-    # What the reference's Arming holds as an attribute, not a method (seat proxy4a2): `why`, the warning each
+    # What the reference's Arming holds as an attribute, not a method: `why`, the warning each
     # capability was last held back by (car-adv `Arming::why`).
     ATTRIBUTES = frozenset({"why"})
 
@@ -483,7 +483,7 @@ class _Catalogs:
         for old in Path(self.folder).glob("*"):
             if old.is_file():
                 old.unlink()
-        from .proxy5f_harness import place      # seat proxy5f: a link, not a fresh copy to scan
+        from .proxy5f_harness import place      # a link, not a fresh copy to scan
         for each in Path(catalogs.directory).glob("*.json"):
             place(each, Path(self.folder) / each.name)
 
@@ -504,7 +504,7 @@ class _RustThing:
 
     @property
     def errands(self):
-        """`_Errands.errands` (seat proxy5b4): (definition, errand) of each capability joined, in the order they run -
+        """`_Errands.errands`: (definition, errand) of each capability joined, in the order they run -
         each errand car-adv's own, held inside the joined one (None here)."""
         found = self.__dict__.get("_errand_ids")
         if found is None:
@@ -513,8 +513,8 @@ class _RustThing:
         return [(registry.get(each), None) for each in found]
 
     def send(self, thread_id, prompt, client_id=None, **keywords):
-        # Integration 15 part 2: core's engine proxy hands a channel the guard core already entered and let go
-        # (`launch_guard=nullcontext(True)`, seat corefix), as `resume` is handed one: car-adv's channel is past it
+        # Core's engine proxy hands a channel the guard core already entered and let go
+        # (`launch_guard=nullcontext(True)`), as `resume` is handed one: car-adv's channel is past it
         return self._ask("send", thread_id, prompt, client_id)
 
     def resume(self, thread_id, *arguments, words=None, client_id=None, still_unloaded=None, **keywords):
@@ -528,7 +528,7 @@ class _RustThing:
 
     @property
     def takes_words(self):
-        # P16 (seat proxy3): whether car-adv's route takes core's words (`Route::takes_words`); an object of another
+        # P16: whether car-adv's route takes core's words (`Route::takes_words`); an object of another
         # kind has no such attribute, as the reference's channel or errand has none (`getattr(..., False)`)
         if self.kind != "route":
             raise AttributeError("takes_words")
@@ -590,11 +590,11 @@ class Runtime(_Session):
         PIPE.request(self._session, "open", kind="runtime", home=str(paths.home), definitions=definitions(registry),
                      catalogs=str(self._catalogs.folder), view=arming.get("view") is not None,
                      measured=arming.get("measured") is not None,
-                     # seat proxy5g: with a view handed, live is asked too, so a test's later `arming._live = ...` is
+                     # With a view handed, live is asked too, so a test's later `arming._live = ...` is
                      # met; none set, the ask raises and car-adv reads it as the reference's `_live` None (no live view)
                      live=arming.get("live") is not None or arming.get("view") is not None)
         self.arming = ArmingProxy(self)
-        self.ledger = _P5J.LedgerProxy(self)          # seat proxy5j: car-adv's ClaimLedger on the connection handed
+        self.ledger = _P5J.LedgerProxy(self)          # car-adv's ClaimLedger on the connection handed
 
     # -------------------------------------------------------------- calls
     def _call(self, method, *arguments, view=None, **keywords):
@@ -625,9 +625,9 @@ class Runtime(_Session):
         if "rust" in reply:
             made = _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
             if "errands" in reply:
-                made._errand_ids = list(reply["errands"])     # `_Errands.errands`' capabilities (seat proxy5b4)
+                made._errand_ids = list(reply["errands"])     # `_Errands.errands`' capabilities
             if reply.get("capability") is not None:
-                # seat proxy5a3: a chat or picture channel car-adv named, as the reference's class (proxy5a3_chat.py)
+                # A chat or picture channel car-adv named, as the reference's class (proxy5a3_chat.py)
                 from .proxy5a3_chat import thing
                 return thing(self, made, reply["capability"])
             return made
@@ -716,14 +716,14 @@ class Runtime(_Session):
             self._code[definition.id] = RustCode(self, definition.id)
 
     def claim(self, connection, record, now, carried):
-        """P11 (seat proxy3): car-adv's ledger over the claim's file. The claim's connection (core's, in this process,
+        """P11: car-adv's ledger over the claim's file. The claim's connection (core's, in this process,
         inside its transaction) is asked which file it is - `PRAGMA database_list`, as the reference's `attach` asks
         it - and advserve runs car-adv's `Runtime::claim` on a connection of its own to that file (examples/advserve
         claim.rs): what it writes into the advanced file commits when it defers and is taken back when it holds."""
-        return _P5J.claim(self, connection, record, now, carried)     # seat proxy5j: on the claim's own connection
+        return _P5J.claim(self, connection, record, now, carried)     # on the claim's own connection
 
     def run_measurement(self, measurement, thread=None, may_spend=False):
-        """car-adv's (seat proxy4b3, proxy4b3_measure.py)."""
+        """car-adv's (proxy4b3_measure.py)."""
         from .proxy4b3_measure import run_measurement
         return run_measurement(self, measurement, thread, may_spend)
 
@@ -746,26 +746,26 @@ class Runtime(_Session):
         if kind == "view":
             return self._view(line["view"], line["method"], line.get("args") or [])
         if kind == "p5j_replaced":
-            return _P5J.replaced_answer(self, line)                           # seat proxy5j
+            return _P5J.replaced_answer(self, line)
         if kind == "world":
             from . import worlds
             return worlds.answer(self, line)
         if kind == "replaced":
-            from .proxy5a3_state import replaced   # seat proxy5a3: a state read the test replaced
+            from .proxy5a3_state import replaced   # a state read the test replaced
             return replaced(self, line)
         if kind == "p5h_state":
-            from . import proxy5h_state        # seat proxy5h: a state method the test replaced, asked back
+            from . import proxy5h_state        # a state method the test replaced, asked back
             return proxy5h_state.answer(self, line)
         if kind == "p5h_method":
-            from . import proxy5h_state        # seat proxy5h: a code method the test replaced on its class
+            from . import proxy5h_state        # a code method the test replaced on its class
             return proxy5h_state.method_answer(self, line)
         if kind == "edge":
             return {"value": plain(EDGES[line["name"]](self, *(line.get("args") or [])))}
         if kind == "errand_guard":
-            # core's errand guard as the test handed it to `run` (seat proxy4a): entered, then left after car-adv's body
+            # Core's errand guard as the test handed it to `run`: entered, then left after car-adv's body
             # A guard of core's engine through car-harness (engineproxy `_HarnessGuard`) is not entered from here: it
             # holds car-engine's guard under the store's lock while car-adv's body asks the test back, which deadlocked
-            # test_advanced_usagestop - seat proxy5h: it is entered now, as the reference's: car-harness's store has the
+            # test_advanced_usagestop - it is entered now, as the reference's: car-harness's store has the
             # errand guard (`store.errand_guard(held=engine.errand_held)` of the test's store, engineproxy
             # "errand_guard_enter"), so Observe only and an administrator's disable hold car-adv's errand there too.
             stack = self.__dict__.setdefault("_guards_held", [])
@@ -784,7 +784,7 @@ class Runtime(_Session):
             looks = self.__dict__.get("_still") or [None]
             return looks[-1] is not None and looks[-1]() is True
         if kind == "hooked":
-            from .proxy5a2_hooked import answer as hooked   # seat proxy5a2: a hook a test patched with a function
+            from .proxy5a2_hooked import answer as hooked   # a hook a test patched with a function
             return hooked(self, line)
         if kind == "log":
             import logging
@@ -806,10 +806,10 @@ class Runtime(_Session):
             return _arg(found)
         if name in ("view", "live"):
             if options.get(name) is None:
-                raise LookupError(name)          # seat proxy5g: no live view handed (the reference's `_live` None)
+                raise LookupError(name)          # no live view handed (the reference's `_live` None)
             return plain(options[name]())
         if name == "measured":
-            # proxy4b: a test's replacement of `measured` on this runtime's Arming (`patch.object(runtime.arming,
+            # A test's replacement of `measured` on this runtime's Arming (`patch.object(runtime.arming,
             # "measured", ...)`) is what the reference's `Arming._table` answers with, as here
             arming = vars(self).get("arming")
             replaced = vars(arming).get("measured") if arming is not None else None
@@ -828,7 +828,7 @@ class Runtime(_Session):
             return None
         self._code[capability] = code
         if getattr(code, "_p5e_flow", None) is not None:
-            return {"flow": code._p5e_flow}        # seat proxy5e2: the test's report flow (proxy5e_flow.py), car-adv's
+            return {"flow": code._p5e_flow}        # the test's report flow (proxy5e_flow.py), car-adv's
         return {"own": [name for name in OPTIONAL if _own(code, name) is not None]}
 
     def _decoded(self, value):
@@ -931,7 +931,7 @@ class MadeScoped:
         if name.startswith("_") or name not in _scoped_names(self._state, self.capability):
             raise AttributeError(name)
         if _is_handle(self._state, self.capability, name):
-            # seat proxy5g: a handle of the reference's Scoped (`scoped.restarts`): its methods by their dotted names
+            # A handle of the reference's Scoped (`scoped.restarts`): its methods by their dotted names
             return _MadeHandle(self, name)
 
         def call(*arguments, **keywords):
@@ -955,7 +955,7 @@ def _is_handle(state, capability, name) -> bool:
 
 
 class _MadeHandle:
-    """A handle of a test's own `state.scoped(...)` (seat proxy5g): `handle.noted(...)` is car-adv's `restarts.noted`."""
+    """A handle of a test's own `state.scoped(...)`: `handle.noted(...)` is car-adv's `restarts.noted`."""
 
     def __init__(self, scoped, name):
         self._scoped, self._name = scoped, name
@@ -997,7 +997,7 @@ def _edge_hook_follow(runtime, armed):
     from codex_auto_resume_advanced.codex import inuse
     from codex_auto_resume_advanced.control import hookplugin
     from .worlds import _inside_run
-    # seat proxy4a2: the reference's default home never outside the run's temp tree (the lane guard puts it there)
+    # The reference's default home never outside the run's temp tree (the lane guard puts it there)
     hookplugin.follow(runtime.paths, _inside_run(inuse.home(runtime.paths), "Codex home"), armed)
 
 
@@ -1085,7 +1085,7 @@ EDGES = {"hook_follow": _edge_hook_follow, "power_tasks_follow": _edge_power, "a
 
 
 def _proxy5f_keepon():
-    """Seat proxy5f2: Keep on's Send again (proxy5f_keepon.py)."""
+    """Keep on's Send again (proxy5f_keepon.py)."""
     return __import__(__spec__.parent + ".proxy5f_keepon", fromlist=["x"])
 
 
@@ -1094,12 +1094,12 @@ ArmingProxy.resender = lambda self, record, states: _proxy5f_keepon().resender(s
 
 
 def _proxy5f3_steer():
-    """Seat proxy5f3: steer_send through the advanced proxy (proxy5f3_steer.py)."""
+    """steer_send through the advanced proxy (proxy5f3_steer.py)."""
     return __import__(__spec__.parent + ".proxy5f3_steer", fromlist=["x"])
 
 
 def _proxy5f3_claim_steer(self, steer_id):
-    """`AdvancedState.claim_steer`, car-adv's: a class attribute, so a test can patch it on the class (proxy5f3)."""
+    """`AdvancedState.claim_steer`, car-adv's: a class attribute, so a test can patch it on the class."""
     return self._call("claim_steer", steer_id)
 
 

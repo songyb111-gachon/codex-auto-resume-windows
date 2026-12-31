@@ -1,4 +1,4 @@
-"""The pump of seat proxy5b4: the asks car-adv's own threads make, answered while the test does something else.
+"""The pump: the asks car-adv's own threads make, answered while the test does something else.
 
 car-adv's loopback server answers each request on a thread of its own (`local-api-request`) and the resident's Telegram
 poll runs on another (`telegram`): what they ask of the test (its layer, Secrets, clock, its poller's life) waits in

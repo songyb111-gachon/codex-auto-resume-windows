@@ -1,4 +1,4 @@
-//! P6 step 0's done-check, the Rust half: the built `car_core.dll` exports exactly the six names of `abi::EXPORTS`
+//! The built `car_core.dll` exports exactly the six names of `abi::EXPORTS`
 //! and nothing else, read from its PE export directory (the DLL is never loaded), and the six have the types
 //! `src/gui/HostCore.cs` imports them with. `tests/test_host_contract.py` is the C# half.
 //!
@@ -50,7 +50,7 @@ fn the_six_have_the_contracts_types() {
     assert_eq!(ActionKind::ALL.len(), 16);
 }
 
-/// P6-DESIGN 1.3's second test: the shipped DLL carries no panic wire (the feature `panic-test` names
+/// The shipped DLL carries no panic wire (the feature `panic-test` names
 /// `CAR_CORE_PANIC` and its own message; neither may be in a release build). Run with `CAR_CORE_DLL` naming the release
 /// DLL of each edition; a debug build may have been made with the feature by the panic test, so it is not read here.
 #[test]
@@ -73,7 +73,7 @@ fn the_release_dll_has_no_panic_wire() {
     }
 }
 
-/// Seat soakmem: the shipped DLL carries no soak probe (the feature `soak-probe` names `CAR_SOAK_PROBE` and writes
+/// The shipped DLL carries no soak probe (the feature `soak-probe` names `CAR_SOAK_PROBE` and writes
 /// `rust_live`), read as the panic wire is: `CAR_CORE_DLL` naming each edition's release DLL.
 #[test]
 fn the_release_dll_has_no_soak_probe() {

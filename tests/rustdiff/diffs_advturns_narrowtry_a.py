@@ -1,11 +1,11 @@
-"""Seat nt-a (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG): keep_going's and subagent_parent's answers on a Codex
+"""v0.6.27 beta.2: keep_going's and subagent_parent's answers on a Codex
 MK or MS has no verdict for, the beta's Rust beside the v0.6.26 tag's own code.
 
 The reference narrows both until the measurement passes on the engine in force: keep_going stops a conversation at three
 continuations whatever its plan reads (`engine/keepgoing.py` `allowed`), and subagent_parent's P8 answers DEFER, so 5b
 never looks (`engine/subagent.py` `tick`); there is no `localproof.json`. A scenario here is the same steps on both
-sides, and the question is which differences the maintainer chose (DECISIONS.md "The seven narrowed capabilities", Q-A: local
-evidence may open a wider route, never close one; Q-B: a FAIL made on another Codex no longer narrows where the capability
+sides, and the question is which differences are intended (local
+evidence may open a wider route, never close one; a FAIL made on another Codex no longer narrows where the capability
 checks itself at runtime). Every step, the calls the fakes were asked, the journal and every other table of
 advanced.sqlite are judged through `intended.held`: EQUAL where both sides answer the same, INTENDED where an entry of
 intended.json names the case and both sides still answer what it says, DIFFER otherwise.
@@ -103,22 +103,22 @@ def keep_corpus() -> list:
         return scenario(name, [KEEP], found["steps"], seams=found["seams"], measured=found["measured"])
     clean = {THREAD: ["completed", "in_progress", "pending"]}
     return [
-        # KF1: a plan that reads cleanly - the person's count (the fourth of five goes); the reading kept verified.
+        # A plan that reads cleanly - the person's count (the fourth of five goes); the reading kept verified.
         made("kf1_clean_plan_the_persons_count", plans=clean),
-        # KF2: a status the reader does not know - three, as v0.6.26; the reading kept contradicted.
+        # A status the reader does not know - three, as v0.6.26; the reading kept contradicted.
         made("kf2_unknown_status_three", plans={THREAD: ["pending", "blocked"]}),
-        # KF4: no plan on a fresh engine - three, nothing kept: v0.6.26's answers call for call.
+        # No plan on a fresh engine - three, nothing kept: v0.6.26's answers call for call.
         made("kf4_no_plan_fresh_engine_three"),
-        # KF3: no plan where three readings in a row were verified on this engine - the person's count.
+        # No plan where three readings in a row were verified on this engine - the person's count.
         made("kf3_no_plan_after_three_clean_readings",
              more=[["localproof_plant", "text", proofs(("keep_going.full_count", ENGINE, 3, 3))]]),
-        # KF3 short: two in a row are not three.
+        # Two in a row are not three.
         made("kf3_no_plan_after_two_readings_three",
              more=[["localproof_plant", "text", proofs(("keep_going.full_count", ENGINE, 2, 2))]]),
-        # KF5: another engine's record opens nothing.
+        # another engine's record opens nothing.
         made("kf5_another_engines_record_opens_nothing",
              more=[["localproof_plant", "text", proofs(("keep_going.full_count", OLDER, 3, 3))]]),
-        # KF6: a damaged file is refused and kept: the clean plan's conversation alone; the no-plan one three.
+        # A damaged file is refused and kept: the clean plan's conversation alone; the no-plan one three.
         made("kf6_damaged_file_per_conversation_check_only", plans=clean, threads=(THREAD, T2),
              more=[["localproof_plant", "text", "{not json"]]),
         # An engine that cannot be told: the plan's own check, nothing kept.
@@ -128,7 +128,7 @@ def keep_corpus() -> list:
         # MK PASS here, MK FAIL here: v0.6.26's answers, the file never written.
         made("kg_mk_pass_here_is_the_tags", plans=clean, measured={"mk": ["pass", ENGINE]}),
         made("kg_mk_fail_here_is_the_tags", plans=clean, measured={"mk": ["fail", ENGINE]}),
-        # Q-B: MK FAIL on another Codex - the plan's own check.
+        # MK FAIL on another Codex - the plan's own check.
         made("kg_mk_fail_elsewhere_checks_the_plan", plans=clean, measured={"mk": ["fail", OLDER]}),
         # The plain world (no `local`: every world but the product's) is v0.6.26's.
         made("kg_plain_world_is_the_tags", plans=clean, local=None),
@@ -150,19 +150,19 @@ def subagent_corpus() -> list:
         return scenario(name, [SUBAGENT], found["steps"], seams=found["seams"], measured=found["measured"])
     twice = looks(2) + [["records"], ["localproof"]]
     return [
-        # SF1: the same stopped children seen on two looks 61 s apart - one follow-up with their lines, kept verified.
+        # The same stopped children seen on two looks 61 s apart - one follow-up with their lines, kept verified.
         made("sf1_seen_twice_one_follow_up", twice + looks(1, NOW + 122) + [["records"]]),
-        # SF2: seen once, then gone - nothing.
+        # seen once, then gone - nothing.
         made("sf2_seen_once_then_gone", looks(1) + [["seam", "children", {THREAD: [child(5, "completed", None)]}]]
              + looks(1, NOW + 61) + [["records"], ["localproof"]]),
-        # SF4: the lineage reading raises (a missing table) - nothing; kept contradicted.
+        # The lineage reading raises (a missing table) - nothing; kept contradicted.
         made("sf4_lineage_raises_adds_nothing", twice, children="raise"),
-        # SF4: a child's status is a word the reader does not know - nothing; kept contradicted.
+        # A child's status is a word the reader does not know - nothing; kept contradicted.
         made("sf4_unknown_child_status_adds_nothing", twice, children=CHILDREN + [child(9, status="paused")]),
         # MS PASS here: v0.6.26's look (one look is enough, nothing kept); MS FAIL here: no look.
         made("sp_ms_pass_here_is_the_tags", twice, measured={"ms": ["pass", ENGINE]}),
         made("sp_ms_fail_here_is_the_tags", twice, measured={"ms": ["fail", ENGINE]}),
-        # Q-B: MS FAIL on another Codex - the self-checked look.
+        # MS FAIL on another Codex - the self-checked look.
         made("sp_ms_fail_elsewhere_self_checks", twice, measured={"ms": ["fail", OLDER]}),
         # The plain world waits for MS, as v0.6.26.
         made("sp_plain_world_waits_for_ms", twice, local=None),
@@ -172,7 +172,7 @@ def subagent_corpus() -> list:
 
 
 def restart_corpus() -> list:
-    """SF5: a restart (a new process over the same home) between the two looks - the first sighting was memory only."""
+    """A restart (a new process over the same home) between the two looks - the first sighting was memory only."""
     found = sub(looks(1))
     first = scenario("sf5_restart_1", [SUBAGENT], found["steps"], seams=found["seams"])
     second = scenario("sf5_restart_2", [SUBAGENT], [["states", True]] + looks(1, NOW + 61) + [["records"]],

@@ -1,4 +1,4 @@
-"""The platform seat's diffs (S3.1, PLAN 5.3): car-platform, the Windows layer, against the reference tag.
+"""The platform diffs: car-platform, the Windows layer, against the reference tag.
 
 Every comparison runs one input through the reference (the tag's own Python, `reference.py`) and through
 car-platform's probe (`src/rust/crates/car-platform/examples/probe.rs`, a dev-only example that is never shipped), and holds
@@ -14,7 +14,7 @@ the answers equal:
                   store they leave are equal. Never HKCU: the reference runs with its `winreg` replaced by a recorder,
                   the probe on `FakeRegistry`.
 * NoWindow      - every process the Rust core starts has CREATE_NO_WINDOW: the flags the starter applied are read, and no
-                  `Command::new` exists in the core (spawn.rs's listed start since seat spawnfix).
+                  `Command::new` exists in the core (spawn.rs's listed start).
 * Shortcuts     - the shortcut writers (what the shell is asked, every value, the refusals) behind a stand-in shell.
 * Pure rules, live questions - kernel, acl, authenticode, typeface, network, power and the rest, read only.
 

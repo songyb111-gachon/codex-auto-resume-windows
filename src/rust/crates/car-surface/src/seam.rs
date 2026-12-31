@@ -2,7 +2,7 @@
 //!
 //! Two kinds. What draws or raises something on the real desktop - the card's window and its text measure, the
 //! wake of the icon's thread, the presence probes, a native toast, explorer.exe - is never done here: the C#
-//! watcher host (D1) or car-platform implements it ([`CardHost`], [`Presence`], [`ToastSink`], [`Launch`]). And what
+//! watcher host or car-platform implements it ([`CardHost`], [`Presence`], [`ToastSink`], [`Launch`]). And what
 //! the reference's surfaces ask the control layer and the store - the card's buttons, the popup's reads and actions,
 //! the icon's snapshot, the stored settings - is a trait car-control and car-watcher implement ([`CardControl`],
 //! [`PopupControl`], [`TrayStore`], [`StoredSettings`], [`TraySurface`]).
@@ -81,7 +81,7 @@ pub fn caught<T>(body: impl FnOnce() -> Result<T, SurfaceError>) -> Result<T, Su
 }
 
 // ------------------------------------------------------------------ the desktop: C# host and car-platform
-/// The card's host on the icon's thread, which the C# watcher host is (D1; PLAN 1.5 "the surface port"): it draws the
+/// The card's host on the icon's thread, which the C# watcher host is: it draws the
 /// card `notice_card::layout` lays out, measuring its text with its own renderer, and it is woken to take what the
 /// inbox holds. `notice_window.py` and `ui/card/*` are its Python.
 pub trait CardHost {
@@ -92,7 +92,7 @@ pub trait CardHost {
     fn measure(&self, role: &str, text: &str, width: i64, wrap: bool) -> (i64, i64);
 }
 
-/// What Windows says about showing a card now (`notice_presence`'s probes), which car-platform asks (D3): each answer
+/// What Windows says about showing a card now (`notice_presence`'s probes), which car-platform asks: each answer
 /// one of the closed values `notice_presence` lists, or `Value::Null` for "cannot tell".
 pub trait Presence {
     /// `snapshot(aumid)`: the six answers `card_allowed` reads, keyed by its argument names.

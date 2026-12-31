@@ -1,4 +1,4 @@
-"""The baseline's tools (RUSTIFY-DESIGN 3.3 and 5, seat R0): the Python side of `car-harness bench`, the stage-4 scripts and
+"""The baseline's tools: the Python side of `car-harness bench`, the scripts and
 the rules they stand on, held by tests that need no baseline and no quiet PC.
 
 * the statistics - one nearest-rank rule in Python (`bench_reference`, `baseline_common`) and in Rust (`car-harness bench
@@ -386,7 +386,7 @@ class SafetyTests(Scratch):
         self.assertEqual(environment["X"], "1")
 
     def test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe(self):
-        # Seat corefix: a stub core wrote the real HKCU protocol handler once; every program these tools start carries the
+        # A stub core wrote the real HKCU protocol handler once; every program these tools start carries the
         # guards, over folders of the scratch tree.
         guards = baseline_common.guards(self.base)
         self.assertEqual(set(guards), {"CAR_NO_REAL_REGISTRY", "CAR_NO_REAL_TOAST", "CAR_NO_REAL_IPC", "CAR_NO_REAL_ENGINE",

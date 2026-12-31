@@ -1,4 +1,4 @@
-"""The worlds of seat proxy4b2 (proxy completion part 4, the REST families, continued): the seams car-adv asks the test
+"""The seams car-adv asks the test
 back for (`{"ask": "world", "seam": ...}`, worlds.py `answer`), registered in worlds.SEAMS by one line there.
 
     p4b2_home   car-adv's `supervise::codex_home` (advserve ops_proxy4b2.rs): the reference's `inuse.home(runtime.paths)`

@@ -1,5 +1,5 @@
 r"""The setup program asks the new core before install.ps1 starts, and install.ps1 believes only what it can see for itself
-(v0.6.28-beta.2, seat nostart; plans/v0628-nops, stage 1; issue #80).
+(v0.6.28-beta.2, issue #80).
 
 * WordsTests - install.ps1 against tests/data/start_refusals.json. The same table holds both Rust windows in
   car-installer's the_setup_and_dashboard_quote_the_shared_refusal_table and the setup program in car-bin.
@@ -39,7 +39,7 @@ INSTALL_PS1 = (ROOT / "src" / "setup" / "rust" / "install.ps1").read_text(encodi
 TABLE = json.loads((ROOT / "tests" / "data" / "start_refusals.json").read_text(encoding="utf-8"))
 POWERSHELL, NO_WINDOW = proofs.POWERSHELL, proofs.NO_WINDOW
 HOME, CORE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_HOME", "CODEX_AUTO_RESUME_SETUP_CLAIMED_CORE"
-# The setup program's own run (review finding 2): the token it wrote beside the marker, and the variable that names it.
+# The setup program's own run: the token it wrote beside the marker, and the variable that names it.
 TOKEN, TOKEN_FILE = "CODEX_AUTO_RESUME_SETUP_CLAIMED_TOKEN", ".setup-claim"
 RUN_DIGITS = "0123456789abcdef0123456789abcdef"
 
@@ -159,7 +159,7 @@ class AnswerTests(Proof):
         self.assertEqual(self.claims(), 0, "and it was used all the same")
 
     def test_a_pair_without_this_runs_token_is_asked_again(self):
-        """Review finding 2: a pair a person's shell or a bootstrap inherited - every other check agreeing - is no answer
+        """A pair a person's shell or a bootstrap inherited - every other check agreeing - is no answer
         without the token the setup program wrote for this run: none, another, or one not beside the marker."""
         stage = self.stage()
         for written in (None, "fedcba9876543210fedcba9876543210", RUN_DIGITS.upper()):
@@ -388,7 +388,7 @@ class EngineTests(Proof):
         self.assertNotIn("[ok] Codex plugin installed", done.stdout)
 
     def test_an_inherited_pair_still_has_plugin_support_known_before_a_file_moves(self):
-        """Review finding 2: the pair without this run's token, over a trusted Store engine: the archive's core is asked
+        """The pair without this run's token, over a trusted Store engine: the archive's core is asked
         about the engine and `codex plugin --help` runs before the copy, as on every road without the setup program."""
         done = self.install(answered=True, trusted=True, own=False)
         self.assertEqual(done.returncode, 0, self.said(done))

@@ -407,7 +407,7 @@ fn planted_leak() {
     keeps.push("a line that nothing ever gives back, 48 bytes ...".to_owned());
 }
 
-// ------------------------------------------------------------------ the seeded order (stage 4)
+// ------------------------------------------------------------------ the seeded order
 
 /// SplitMix64: the same seed gives the same order on every machine.
 pub struct Seeded(pub u64);

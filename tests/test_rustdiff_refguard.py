@@ -1,6 +1,6 @@
-"""No reference run reaches this PC's Codex or its processes (tests/rustdiff/refguard.py, Integration 10).
+"""No reference run reaches this PC's Codex or its processes (tests/rustdiff/refguard.py).
 
-Twice on 2026-11-27 a Rust-port seat's reference run (the v0.6.26 tag's own Python) fell into core's real engine discovery
+Twice on 2026-11-27 a reference run (the v0.6.26 tag's own Python) fell into core's real engine discovery
 and started this PC's installed codex.exe. Every harness that starts a tag's package - refpython.command / script_command
 (and so reference.run, advref.run and popen), tests/released.py's run - now runs refguard's program first. Held here by
 running the tag's own code through each of them: core's process lookups, pairing's engine lookups and the advanced
@@ -373,7 +373,7 @@ class TheSource(unittest.TestCase):
                        if path.name not in ("refguard.py", "refpython.py")
                        and re.search(r"(?s)\b(script_command|command|boot)\((?:[^()]|\([^()]*\))*\bguard\s*=\s*False",
                                      path.read_text(encoding="utf-8")))
-        # coreproxy/ledger.py (seat coreproxy-store) as advproxy's: both lanes of a test file of tests/, whose own
+        # coreproxy/ledger.py as advproxy's: both lanes of a test file of tests/, whose own
         # no_real_codex.py and stand-ins are the guard there - a test lane, not a reference run
         self.assertEqual(users, ["tests/rustdiff/advproxy/ledger.py", "tests/rustdiff/coreproxy/ledger.py"])
 

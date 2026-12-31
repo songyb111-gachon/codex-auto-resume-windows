@@ -1,7 +1,7 @@
-"""Seat nud (v0.6.27 beta.3; NU11-13-DESIGN 1.7, 2.3 and 3.4): the beta's behaviour changes of NU11 (the second send
+"""v0.6.27 beta.3: the beta's changes (the second send
 route), held to v0.6.26 as the named intended differences of `intended.json`, and everything else held EQUAL.
 
-The route is compiled OFF in the beta (`SECOND_ROUTE`, DECISIONS.md "NU11-NU13's design questions" Q2), so these cases turn
+The route is compiled OFF in the beta (`SECOND_ROUTE`), so these cases turn
 it on where they mean to (`backend.set {"second_route": true}`, car-harness; the reference ignores the key) and ask the
 same questions of the same fake engines of both sides. A fake engine here is `car-fake-codex`: `queue --help` that offers
 the flags or does not, `app-server generate-json-schema` that lists `thread/queue/add` (the advanced edition's own schema
@@ -25,8 +25,8 @@ the case says. Nothing of this PC's Codex is read or started; the fake is the on
 * RouteAutocheckDiff.test_the_autocheck_and_discovery_on_the_route - the advanced edition's automatic check and core's
   discovery on an engine whose `queue --help` lost the flags.
 * RouteMqrDiff.test_the_probe_is_listed - the one measurement and the one methods row `mqr` adds to the advanced
-  vocabulary, apart from the Goal try's (GF5): seat nu11p's probe (the existing vocabulary and protocol diffs hold the
-  whole lists, GF5's entries now allowing the id as well).
+  vocabulary, apart from the Goal try's: the probe (the existing vocabulary and protocol diffs hold the
+  whole lists, the entries now allowing the id as well).
 """
 from __future__ import annotations
 
@@ -630,7 +630,7 @@ class RouteAutocheckDiff(advcodex.AdvCodexDiff):
                                 world={"second_route": second}, engines=[engine], profile=profile)
 
 
-# The one measurement and the one methods row the MQR probe (seat nu11p) adds: slices of what the vocabulary and the
+# The one measurement and the one methods row the MQR probe adds: slices of what the vocabulary and the
 # protocol tables hold, so that the entry names what differs and nothing else.
 MQR = r'''
 import enum

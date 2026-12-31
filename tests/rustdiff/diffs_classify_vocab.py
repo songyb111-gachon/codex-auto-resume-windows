@@ -1,11 +1,11 @@
-"""S2.1, car-policy's generated files, held to the reference.
+"""car-policy's generated files, held to the reference.
 
-* VocabParity - every word of vocab.json (`scripts/build/vocab_export.py --ref TAG`) of the eleven Python modules S2.1 ports
+* VocabParity - all of vocab.json (`scripts/build/vocab_export.py --ref TAG`) of the eleven Python modules ported here
   is the same in Rust (`export()` of car-policy's `classify::vocab_gen::MODULES`, module by module), and the
   generated files are what the tag and the product's bundled Python generate (`gen_policy.py --check`, run as its own process).
 * TextTables - Python's `str.lower()`, `str.casefold()` and `re`'s `\\w`, for each of the 1,114,112 code points, as the
   reference's interpreter answers them.
-* SeamParity - the copy of S2.2's `ownvalues` and plug words in car-policy's seam is the reference's (the functions are
+* SeamParity - the copy of `ownvalues` and plug words in car-policy's seam is the reference's (the functions are
   held by diffs_classify_policy.py's `own.*` cases).
 """
 from __future__ import annotations

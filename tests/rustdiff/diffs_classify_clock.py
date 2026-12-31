@@ -1,7 +1,7 @@
 """The product's local clock (car-platform `localclock::Crt`) in zones with summer time, against the interpreter's own.
 
 Quiet hours, a postponement and a reset time read `time.localtime` and `time.mktime`, which on Windows are the C
-runtime's `_localtime64_s` and `_mktime64`; `Crt` calls the same two (REVIEW-int5 note 3). diffs_classify_policy.py
+runtime's `_localtime64_s` and `_mktime64`; `Crt` calls the same two. diffs_classify_policy.py
 holds it to the reference in this PC's own zone (the zone `"local"`). Here both processes run under a `TZ` the C
 runtime reads instead of Windows' setting - zones with summer time (the C runtime puts its changes on the US dates),
 one west of UTC, one with half hours, UTC - so every hour around both changes of the clock, the hour that is skipped and

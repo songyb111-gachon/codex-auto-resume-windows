@@ -1,4 +1,4 @@
-"""S7.2c remainder: `codex/tokens.py` as the v0.6.26 final has it, held equal to car-adv's `codex::tokens`.
+"""`codex/tokens.py` as the v0.6.26 final has it, held equal to car-adv's `codex::tokens`.
 
 `read` over generated rollouts: the first line's conversation (a uuid in either case, not one, missing, of no text) and
 folder; token_count lines with last and running totals (missing kinds, booleans, floats, negatives, past MOST), repeats

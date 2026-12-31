@@ -1,4 +1,4 @@
-"""Seat proxy5a2: a shipped code's hook a test patched with a FUNCTION of its own (`patch.object(UsageStop, "tick",
+"""A shipped code's hook a test patched with a FUNCTION of its own (`patch.object(UsageStop, "tick",
 tick)`, `type(code).records = lambda self, view: [...]`), on car-adv's code (advserve hooked.rs).
 
 * `function_hooks()` names each such hook on every request (pipe.py `patched_hooks`, as `[capability, hook,
@@ -33,7 +33,7 @@ def _classes():
 
 
 def _own(made, name, value) -> bool:
-    # seat inthost: its module too - an older version's UsageStop (test_advanced_usagestop_legacy_hold `legacy`, a
+    # Its module too - an older version's UsageStop (test_advanced_usagestop_legacy_hold `legacy`, a
     # module of its own) has the same class name, so its `tick` has the forwarder's own qualified name
     return (getattr(value, "__qualname__", None) == "%s.%s" % (made.__qualname__, name)
             and getattr(value, "__module__", None) == made.__module__)
@@ -71,7 +71,7 @@ def answer(runtime, line):
     made = _classes()[capability]
     function = vars(made)[hook]
     code = runtime._code_of(runtime.registry.get(capability))
-    # seat inthost (H3a): core's own view, the one the test gave car-adv's tick (an older version's tick keeps it for its
+    # Core's own view, the one the test gave car-adv's tick (an older version's tick keeps it for its
     # errand, which reads `thread_enabled` of it); _HookView where car-adv named none
     from .inthost_legacy import view_of
     seen = view_of(runtime, line)
@@ -102,7 +102,7 @@ def inner(code, hook):
 class UsageStop:
     """usage_pause's code class as a test patches it: its hooks car-adv's (`inner`).
 
-    Seat inthost (H3a): it also carries every other name of v0.6.25's and v0.6.26-beta's UsageStop, so a test's
+    it also carries every other name of v0.6.25's and v0.6.26-beta's UsageStop, so a test's
     `patch.multiple(UsageStop, **vars(old.UsageStop))` finds each (inthost_legacy.py). Where it holds its own, the code's
     own memory is car-adv's (`_waiting`, `_once`, `_notice`, `notices`: advserve hooked.rs `stop_method`, on the runtime's
     code); the steps car-adv runs only inside its own tick and errand (reading Codex, the stops, the continuations after

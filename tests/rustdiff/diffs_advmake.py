@@ -1,4 +1,4 @@
-"""A capability whose `make` raises (Integration 14, item k): the watcher's log line and the capability's row after a
+"""A capability whose `make` raises: the watcher's log line and the capability's row after a
 tick, the reference tag's on its own and car-adv's through the advanced proxy, line by line (advmake.py says how)."""
 from __future__ import annotations
 

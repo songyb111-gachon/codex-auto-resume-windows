@@ -1,11 +1,11 @@
-"""Prove that every published Python updater takes a Rust-shaped archive (D9), by one of its two means.
+"""Prove that every published Python updater takes a Rust-shaped archive, by one of its two means.
 
   (a) The compatibility entry: every bootstrap from v0.5.2 names the archive the build wrote and accepts it with its own
       Test-Archive, exactly as scripts/build/legacy_bootstraps.py holds the Python release (that module's `check`, unchanged).
-      It then runs the archive's install\\install.ps1 - the migration, seat S8.2's.
+      It then runs the archive's install\\install.ps1 - the migration.
   (b) The setup handover: a bootstrap that knows setup-handover.json (Read-SetupHandover, the v0.6.26 final's) holds the
-      archive to its Test-Archive first, because the archive carries install/install.ps1 and payload/runtime/python.exe
-      (BRIDGE.md section 2.3), then reads the marker - its format, the version and edition the run picked, a program of
+      archive to its Test-Archive first, because the archive carries install/install.ps1 and payload/runtime/python.exe,
+      then reads the marker - its format, the version and edition the run picked, a program of
       the archive by that exact name - and, unpacked, finds that program inside the folder with no link on the way, a
       PE image of the Windows GUI subsystem (Resolve-SetupProgram). It would then start it.
   (c) The compatibility entry run: every runtime\\python.exe line a bootstrap starts against the INSTALLED home (its
@@ -18,7 +18,7 @@
 
 Every tag from v0.5.2 below the version built is asked, and each bootstrap that has Read-SetupHandover is asked (b) as
 well; `--ref` adds a branch tip or a tag after the tags. The release check names the v0.6.26 final's tag
-(`--ref v0.6.26`, seat S8.2): from the tag on it is among the published ones, and a ref whose commit a listed tag has is
+(`--ref v0.6.26`): from the tag on it is among the published ones, and a ref whose commit a listed tag has is
 asked once, under the tag's name - so the check holds both before the tag is fetched and after. Only the bootstraps'
 own function definitions run, from git, in Windows PowerShell 5.1 as the settings window starts them, with no network
 and against nothing but the archives and a temporary folder: no installation, no registry, nothing started.
@@ -271,11 +271,11 @@ def check_entry(bootstraps, runtime: Path, core: Path) -> list:
     return found
 
 
-# v0.6.27 (S6.2b): the core the entry run reaches is the stub core, car-bin's car-core-proof.exe, built beside car-legacy
+# v0.6.27: the core the entry run reaches is the stub core, car-bin's car-core-proof.exe, built beside car-legacy
 # in the standard workspace - never the archive's real core, whose `setup` writes the Run value, the AUMID and the link
 # handler into the real HKCU, which the scratch profile does not redirect. Reaching it is what (c) proves (NOT_PORTED).
 #
-# Not the proof-registry core either (seat instfix's H1, asked of Integration 15): that is the real core with its registry
+# Not the proof-registry core either: that is the real core with its registry
 # a scratch hive, and (c) stays on the stub because
 #   1. (c) proves a line REACHED the core by an answer only the stub gives (3, NOT_PORTED); the real core's answers to
 #      these lines (0 done, 1 not installed or an error, 2 a usage error) are car-legacy's own refusal (2) and a missing

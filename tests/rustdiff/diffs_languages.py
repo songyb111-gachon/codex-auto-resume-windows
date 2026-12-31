@@ -9,7 +9,7 @@ with no environment (`platform.windows_preferred_choice`): the catalog a `system
 continuation's text, the notices and the icon are written in. A lone surrogate is compared by the choice alone (Rust's
 tag carries U+FFFD where Python's carries the surrogate; `normalize`, the tag's one reader, answers the same).
 
-The Rust watcher answered every one of these with English before this seat (`windows_languages` was `Vec::new`), where
+The Rust watcher answered every one of these with English previously (`windows_languages` was `Vec::new`), where
 the v0.6.26 watcher on a Korean Windows wrote the continuation in Korean.
 """
 from __future__ import annotations
