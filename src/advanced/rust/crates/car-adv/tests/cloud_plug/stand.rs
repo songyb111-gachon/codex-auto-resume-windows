@@ -20,8 +20,10 @@ pub use car_adv_store::state::AdvancedState;
 pub use car_adv_store::state::arming::Move;
 pub use car_adv_store::state::cloud::{Recovery, Stage};
 pub use car_codex::transport::LaunchScope;
+pub use car_machine::domain::record::Record;
+pub use car_machine::domain::states::RecordState;
 pub use car_machine::json::Value;
-pub use car_policy::plug::{Errand, HookFailed, Plug, Point, ReadFailed, View};
+pub use car_policy::plug::{Errand, HookFailed, Plug, Point, Read, View};
 pub use car_store::Store;
 
 pub const AT: i64 = 1_800_000_000;
@@ -109,7 +111,7 @@ impl Edges for NoEdges {
 pub struct Nothing;
 
 impl View for Nothing {
-    fn records_in(&self, _: &[&str]) -> Result<Vec<Value>, ReadFailed> {
+    fn read_records(&self, _: &[RecordState]) -> Read<Vec<Record>> {
         Ok(Vec::new())
     }
 }

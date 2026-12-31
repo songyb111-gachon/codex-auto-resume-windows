@@ -1,11 +1,12 @@
 //! The Cloud steps with another capability on beside them: both do their work.
 use super::stand::*;
 
-use car_adv::capabilities::{Said, Spoke};
+use car_adv::capabilities::Reply;
 use car_adv::engine::markerfree;
 use car_adv::engine::usage::{UsagePause, World};
 use car_adv::product::courier::CoreLayer;
 use car_adv_courier::courier::remote;
+use car_policy::plug::Answer as Told;
 
 pub fn shipped(id: &str) -> CapabilityDef {
     let all = car_adv_policy::registry::shipped(false).unwrap();
@@ -15,8 +16,8 @@ pub fn shipped(id: &str) -> CapabilityDef {
 struct Idle;
 
 impl Code for Idle {
-    fn tick(&mut self, _: &dyn View) -> Spoke {
-        Ok(Said::Defer)
+    fn tick(&mut self, _: &dyn View) -> Reply<Box<dyn Errand>> {
+        Ok(Told::Defer)
     }
 }
 
@@ -142,11 +143,11 @@ impl Errand for Greedy {
 }
 
 impl Code for Greedy {
-    fn tick(&mut self, _: &dyn View) -> Spoke {
+    fn tick(&mut self, _: &dyn View) -> Reply<Box<dyn Errand>> {
         Ok(if self.0.load(SeqCst) {
-            Said::Errand(Box::new(Greedy(Arc::clone(&self.0))))
+            Told::Is(Box::new(Greedy(Arc::clone(&self.0))))
         } else {
-            Said::Defer
+            Told::Defer
         })
     }
 }
