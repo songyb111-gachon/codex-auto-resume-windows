@@ -60,7 +60,7 @@ if _TESTS not in sys.path:
     sys.path.insert(0, _TESTS)
 
 import released  # noqa: E402
-from rustdiff import intended  # noqa: E402
+from rustdiff import intended, rust_settings  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
 REFERENCE = proofs.REFERENCE
@@ -461,7 +461,9 @@ class UpAndDown(unittest.TestCase):
             if name == "advanced-list" and side == "rust":
                 self.assert_listing(found[name], expected[name], when)
                 continue
-            self.assertEqual(found[name], expected[name], "%s: %s reads %s otherwise" % (when, side, name))
+            # The settings v0.6.26 has not are there, off, and nothing else is read otherwise (rust_settings.ADDITIONS).
+            read = rust_settings.project(found[name]) if name == "settings" and side == "rust" else found[name]
+            self.assertEqual(read, expected[name], "%s: %s reads %s otherwise" % (when, side, name))
 
     def assert_listing(self, found: dict, expected: dict, when: str) -> None:
         """The Rust core's advanced-list against v0.6.26's: the same rows, but python_choice and goal_continuation's
