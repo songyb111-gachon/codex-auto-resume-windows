@@ -95,11 +95,15 @@ pub enum EngineRole {
     Shortcut {
         make: bool,
     },
+    /// Run the existing combined stop-and-unregister command in English,
+    /// with KEEP_ENTRY_ENV=1 in the child only. A missing exit is an error.
     Uninstall(Removal),
     RemoveEntry,
 }
 #[derive(Clone, Copy)]
 pub enum EngineSource<'a> {
+    /// The only installed command allowed before verify-home answers.
+    Verifier(&'a car_platform::deployment::Folder),
     Archive,
     Installed(&'a VerifiedHome<'a>),
 }

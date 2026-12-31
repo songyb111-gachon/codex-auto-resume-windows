@@ -105,6 +105,16 @@ pub(super) fn encode(record: &Coordinator) -> Result<Vec<u8>> {
         body.push_str(&aside.name());
         body.push('\n');
     }
+    if let Some(r) = &p.removal {
+        body.push_str(&format!(
+            "removal {} {} {} {} {}\n",
+            r.root,
+            r.members.join(" "),
+            r.marked[0],
+            r.marked[1],
+            r.marked[2]
+        ));
+    }
     if let Some(e) = &p.evidence {
         body.push_str(&format!(
             "proof {} {} {} {} {} {:?} {} {} {} {} {} {} {} {} {} {}\n",
@@ -265,6 +275,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
         .ok_or(Fault::Damaged)?;
     let mut progress = Progress {
         evidence: None,
+        removal: None,
         phase,
         checkpoint: match f.word()? {
             "Intent" => Checkpoint::Intent,
@@ -313,31 +324,44 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Coordinator> {
             .push(Aside::parse(f.word()?).ok_or(Fault::Damaged)?);
     }
     if let Some(tag) = f.0.next() {
-        if tag != "proof" {
-            return Err(Fault::Damaged);
+        if tag == "removal" {
+            let root = f.value()?;
+            let mut members = std::array::from_fn(|_| String::new());
+            for item in &mut members {
+                *item = f.value()?;
+            }
+            progress.removal = Some(super::RemovalProof {
+                root,
+                members,
+                marked: [f.value()?, f.value()?, f.value()?],
+            });
+        } else {
+            if tag != "proof" {
+                return Err(Fault::Damaged);
+            }
+            progress.evidence = Some(Snapshot {
+                trees: [f.value()?, f.value()?],
+                roots: [f.value()?, f.value()?, f.value()?],
+                rollback: match f.word()? {
+                    "Forward" => Undo::Forward,
+                    "Reversing" => Undo::Reversing,
+                    "Registering" => Undo::Registering,
+                    "Registered" => Undo::Registered,
+                    "Unconfirmed" => Undo::Unconfirmed,
+                    "Kept" => Undo::Kept,
+                    _ => return Err(Fault::Damaged),
+                },
+                legacy: f.value()?,
+                keep: f.value()?,
+                finishing: f.value()?,
+                accounts: f.value()?,
+                staged: f.value()?,
+                fresh: f.value()?,
+                returning: f.value()?,
+                root: f.value()?,
+                manifests: [f.value()?, f.value()?],
+            });
         }
-        progress.evidence = Some(Snapshot {
-            trees: [f.value()?, f.value()?],
-            roots: [f.value()?, f.value()?, f.value()?],
-            rollback: match f.word()? {
-                "Forward" => Undo::Forward,
-                "Reversing" => Undo::Reversing,
-                "Registering" => Undo::Registering,
-                "Registered" => Undo::Registered,
-                "Unconfirmed" => Undo::Unconfirmed,
-                "Kept" => Undo::Kept,
-                _ => return Err(Fault::Damaged),
-            },
-            legacy: f.value()?,
-            keep: f.value()?,
-            finishing: f.value()?,
-            accounts: f.value()?,
-            staged: f.value()?,
-            fresh: f.value()?,
-            returning: f.value()?,
-            root: f.value()?,
-            manifests: [f.value()?, f.value()?],
-        });
     }
     let record = Coordinator { intent, progress };
     if record.bytes()? != bytes {

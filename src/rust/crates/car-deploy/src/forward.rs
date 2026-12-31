@@ -23,6 +23,8 @@ include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
 pub use recover::{Registration, Resolution};
+pub(crate) use recover::restore_pick;
+pub(crate) use inspect::{edition, version};
 mod inspect;
 mod install;
 mod replace;
@@ -140,22 +142,22 @@ impl From<Unreadable> for Stop {
     }
 }
 
-fn lines(out: &mut dyn Output, values: impl IntoIterator<Item = Line>) {
+pub(crate) fn lines(out: &mut dyn Output, values: impl IntoIterator<Item = Line>) {
     for line in values {
         let _ = out.emit(Event::Line(line));
     }
 }
-fn say(out: &mut dyn Output, m: M<'_>) {
+pub(crate) fn say(out: &mut dyn Output, m: M<'_>) {
     lines(out, [m.line()]);
 }
-fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
+pub(crate) fn end(out: &mut dyn Output, outcome: Outcome<'_>) -> Stop {
     lines(out, outcome.last().into_iter().map(M::line));
     Stop {
         code: outcome.code(),
         ..Stop::new(None, None)
     }
 }
-fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
+pub(crate) fn failed(out: &mut dyn Output, failure: F<'_>) -> Stop {
     end(out, Outcome::Failed(failure))
 }
 fn defer(out: &mut dyn Output, recovery: Recovery) -> Stop {

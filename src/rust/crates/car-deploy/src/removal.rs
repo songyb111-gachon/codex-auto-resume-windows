@@ -7,6 +7,13 @@ use crate::output::{Location, Message};
 use car_platform::deployment::{Folder, Kind};
 use std::path::{Path, PathBuf};
 
+mod entry;
+use entry::unregister;
+mod data;
+pub use data::purge;
+mod run;
+pub use run::{Input, Route, retained};
+
 fn token(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
@@ -46,6 +53,9 @@ fn collect(home: &Folder) -> Answer<Vec<PathBuf>> {
             }
             found.len() < 4096
         })?;
+    }
+    if found.len() >= 4096 {
+        return Err(crate::event::Unreadable::Invalid);
     }
     Ok(found)
 }

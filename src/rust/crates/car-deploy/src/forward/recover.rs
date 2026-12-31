@@ -14,6 +14,7 @@ use car_platform::deployment::Evidence;
 
 pub(super) mod files;
 mod historical;
+pub(crate) use historical::pick as restore_pick;
 pub(super) mod moved;
 mod reader;
 use files::*;
