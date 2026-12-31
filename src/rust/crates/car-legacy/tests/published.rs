@@ -86,7 +86,7 @@ fn published() -> Vec<(Program, Vec<String>, String, String)> {
         .collect()
 }
 
-/// A child of the test, with no console window (brief rule 12).
+/// A child of the test, with no console window.
 fn quiet(program: PathBuf) -> Command {
     let mut command = Command::new(program);
     command.creation_flags(car_platform::spawn::CREATE_NO_WINDOW);

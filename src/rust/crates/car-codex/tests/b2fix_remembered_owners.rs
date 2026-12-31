@@ -1,4 +1,4 @@
-//! b2fix (beta.2 review): NU5's unknown labels come back every minute over the last day's failed turns
+//! The labels this version does not know come back every minute over the last day's failed turns
 //! (`LocalSource::passed_over_remembered`). Each failed turn's owner - a threads scan with `instr(rollout_path, ?)` and
 //! a chain - is looked up once in the reader's life and remembered; the answer is `passed_over`'s, turn for turn. A home
 //! is a scratch folder of this process's own, removed at the end; nothing else of the machine is read.

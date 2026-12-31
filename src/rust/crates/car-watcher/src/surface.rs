@@ -174,7 +174,7 @@ pub fn held(popup: &Popup) -> MutexGuard<'_, Shared> {
 }
 
 /// The watch loop's turn at the popup after a tick (`update_tray`): the popup's read and view, and the tick's snapshot
-/// kept for a click's - or None at once, nothing read, while a click holds the popup (REVRACE F3). A click's action
+/// kept for a click's - or None at once, nothing read, while a click holds the popup. A click's action
 /// holds it across its store writes, which can wait out SQLite's busy time; the tick does not wait behind them: the
 /// click sends a snapshot of its own when it is done (`Watcher::snapshot_now`), and the next tick draws all of it again.
 pub fn tray_view(
@@ -413,8 +413,8 @@ pub fn activate(
 }
 
 /// What a card's press reaches beyond the control layer: the watcher's log, its events' card inbox, and the openers of
-/// the Dashboard and of a conversation's chat (`activate` hands the watcher's own; car-harness `app.notice_action`, seat
-/// ui6, hands a test's).
+/// the Dashboard and of a conversation's chat (`activate` hands the watcher's own; car-harness `app.notice_action`,
+/// hands a test's).
 pub struct Press<'a> {
     pub log: &'a dyn Fn(&str),
     pub events: &'a crate::events::Events,
@@ -622,7 +622,7 @@ mod tests {
     mod odd;
     mod readiness;
 
-    /// REVRACE F3: while a click's action waits on a store write holding the popup, the watch loop's turn at it
+    /// While a click's action waits on a store write holding the popup, the watch loop's turn at it
     /// (`update_tray`) gives up at once and reads nothing; once the click is done, the turn reads, draws and keeps the
     /// tick's snapshot.
     #[test]

@@ -1,6 +1,6 @@
 //! Two pages for the jobs to draw until the windows' own are here: a small one with one of everything that can go wrong,
 //! and an Overview, with today's words and the replies the C# window's Overview reads. Neither is a page of the
-//! product: the seat that makes one puts it in this one's place, behind the same job.
+//! product: whoever makes one puts it in this one's place, behind the same job.
 
 use std::time::Duration;
 

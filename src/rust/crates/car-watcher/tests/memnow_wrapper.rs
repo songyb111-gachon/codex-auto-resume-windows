@@ -1,4 +1,4 @@
-//! v0.6.27's *Current memory* row never showed (found 2026-12-20 on the maintainer's own Dashboard). The bridge the
+//! v0.6.27's *Current memory* row never showed (found 2026-12-20 on an installed Dashboard). The bridge the
 //! Dashboard asks is made over [`WatcherHost`] (car-bin `system_machine_for`), which hands every question on to the
 //! real host; it did not hand on `watcher_memory`, a question added to car-control's `Host` with a default of None, so
 //! the read was never made and the `dashboard` reply carried no `memory_now`. car-control's own test of the row asked a

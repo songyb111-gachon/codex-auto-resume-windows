@@ -1,4 +1,4 @@
-//! The version pill's hint as it is drawn: ledger LED6, tests/test_gui_pill_hint.py.
+//! The version pill's hint as it is drawn, as tests/test_gui_pill_hint.py held it.
 use super::*;
 use crate::{controls::pill::Pill, tree::Widget};
 

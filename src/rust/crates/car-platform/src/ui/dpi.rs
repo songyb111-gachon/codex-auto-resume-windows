@@ -1,4 +1,4 @@
-//! How many pixels a DIP is, by monitor (WINDOW-DESIGN.md 3.9; seat W0a).
+//! How many pixels a DIP is, by monitor.
 //!
 //! The window programs are Per-Monitor V2 by manifest. The notification area's host is aware of nothing and asks only
 //! where a surface is placed and drawn: [`PerMonitor`] is that scope, given back when it is dropped.

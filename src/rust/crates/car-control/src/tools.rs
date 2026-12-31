@@ -1,6 +1,6 @@
 //! `control/tools.py`: Diagnostics' own tools (v0.6.11) - the logs searched, who may open the state folder, and where
 //! the watcher and this bridge run. Each only reads, and each is asked only when a person asks for it.
-//! (`show_demo` signals the icon's event: it is not read-only, and is S5.1b's.)
+//! (`show_demo` signals the icon's event: it is not read-only.)
 
 use std::path::PathBuf;
 

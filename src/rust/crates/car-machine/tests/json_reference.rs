@@ -1,4 +1,4 @@
-//! The writer against the reference: Python's own `json.dumps`, byte for byte (PLAN 5.3, S0.2).
+//! The writer against the reference: Python's own `json.dumps`, byte for byte.
 //!
 //! Values are generated here from a seed, sent to `python -I` in a lossless form of our own
 //! (below), written there by the standard library's `json` with each place's options, and the
@@ -333,7 +333,7 @@ impl Generator {
                 }
             },
             // A power of two and the doubles around it: random bits reach one once in 2^52 draws, and the
-            // shortest-digits rule once wrote 46 of them a digit low (REVIEW-int5 S1).
+            // shortest-digits rule once wrote 46 of them a digit low.
             250..=299 => {
                 let exponent = self.rng.below(2046) + 1;
                 let step = self.rng.below(5) as i64 - 2;

@@ -1,4 +1,4 @@
-//! Seat compatfix: the bridge's `compat-refresh` on the product's host (`SystemHost`) is `compatio.run_refresh(home)` -
+//! The bridge's `compat-refresh` on the product's host (`SystemHost`) is `compatio.run_refresh(home)` -
 //! this installation's own `scripts\bootstrap.ps1 -Compatibility`, its one `compatibility:` line read back - where it
 //! answered `NotImplementedError` before, so the Diagnostics page's refresh never reached the bootstrap on a Rust
 //! installation. And where car-platform's network guard is set, the bootstrap (what reaches the network) is not started.

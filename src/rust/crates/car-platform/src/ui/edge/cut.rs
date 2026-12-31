@@ -1,4 +1,4 @@
-//! The two ways a window can be cut to its own corner (WINDOW-DESIGN.md 3.6), behind one trait: which of them a window
+//! The two ways a window can be cut to its own corner, behind one trait: which of them a window
 //! has is chosen once, as it is made, and nothing outside this file asks.
 
 use windows::Win32::Foundation::{HWND, RECT};

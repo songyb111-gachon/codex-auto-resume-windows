@@ -1,4 +1,4 @@
-//! The gate of the controls: every state of each in every design, theme, scale and letter
+//! The controls: every state of each in every design, theme, scale and letter
 //! size, read either way, is one picture and always the same one; it is the C# window's; and nothing but the light asks
 //! the clock for another frame while nothing happens.
 

@@ -1,4 +1,4 @@
-//! Seat sqlcache: the state connection keeps at most 256 KiB of pages (`session::CACHE_SIZE_KIB`), and nothing it
+//! The state connection keeps at most 256 KiB of pages (`session::CACHE_SIZE_KIB`), and nothing it
 //! answers changes. Each test runs the product's `connect` and, beside it, a connection opened the way v0.6.26's Python
 //! does (SQLite's default cache), so a cap that is gone, or one that changed a row or an error, fails here.
 

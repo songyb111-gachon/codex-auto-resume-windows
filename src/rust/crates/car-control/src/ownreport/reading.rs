@@ -3,7 +3,7 @@
 //! three-second busy timeout; a link, a reparse point or a path out of the home is refused. A refusal is one closed
 //! code and nothing else.
 //!
-//! One port for both readers (Integration 8 folded S7.3c's copy in). The functions the other edition's in-app report
+//! One port for both readers. The functions the other edition's in-app report
 //! (which re-exports this module) imports take the home's `Paths` and what a `Control` would give -
 //! the local clock, the watcher's report ([`WatcherView`], `compatio.reader_view`) and the reader of a file - as
 //! arguments; [`read_all`] and [`watcher_view`] (the Dashboard's every-version report) take the `Control` and hand
@@ -70,8 +70,8 @@ pub enum Refused {
     Raised(&'static str),
 }
 
-/// What the watcher's own report is, as a reader takes it (`compatio.reader_view`): the seam S3.3 fills. `None`: the
-/// reader could not be had (`watcher_view`'s `except Exception`), which `current_engine` reads as no view.
+/// What the watcher's own report is, as a reader takes it (`compatio.reader_view`): car-codex's `compat/*` fills it.
+/// `None`: the reader could not be had (`watcher_view`'s `except Exception`), which `current_engine` reads as no view.
 pub trait WatcherView {
     fn view(&self) -> Option<Value>;
 }

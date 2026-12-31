@@ -1,4 +1,4 @@
-//! The Rust lane's toast guard (seat corefix): where `CAR_NO_REAL_TOAST` is set, `pwsh::run` never starts a toast
+//! The Rust lane's toast guard: where `CAR_NO_REAL_TOAST` is set, `pwsh::run` never starts a toast
 //! script, and each refusal is one line of the file the variable names (tests/rustdiff/shim.py hands each to
 //! tests/no_real_toast.py, which fails the test that reached it). Any other script runs as before. One test in a file
 //! of its own: the variable is this process's.

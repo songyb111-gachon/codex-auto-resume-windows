@@ -8,7 +8,7 @@ use car_machine::json::{
     Value::{self, Bool},
 };
 use car_machine::lax::Fault;
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_scheduler::TurnRow;
 
 use crate::py::{get, truthy};
@@ -37,10 +37,10 @@ impl Default for Lags {
 impl Lags {
     /// A missing table leaves the clock and memory untouched. A failed
     /// reading is evidence of lag, just like a reading without a fresh flag.
-    pub(crate) fn fold(
+    pub(crate) fn fold<E>(
         &mut self,
         thread_id: &str,
-        found: &Py<Map>,
+        found: &Result<Map, E>,
         clock: &dyn Fn() -> f64,
     ) -> Option<bool> {
         if matches!(found, Ok(row) if matches!(get(row, "table"), Bool(false))) {
@@ -356,7 +356,7 @@ mod tests {
             calls.set(calls.get() + 1);
             f64::from(calls.get())
         };
-        let missing = Ok(row(vec![
+        let missing = Ok::<_, Fault>(row(vec![
             ("table", Value::Bool(false)),
             ("fresh", Value::Bool(true)),
         ]));
@@ -386,7 +386,7 @@ mod tests {
         }
         assert_eq!(lags.fold("a", &missing, &now), None);
         assert_eq!(lags.since("a"), Some(1.0));
-        let fresh = Ok(row(vec![("fresh", Value::Bool(true))]));
+        let fresh = Ok::<_, Fault>(row(vec![("fresh", Value::Bool(true))]));
         assert_eq!(lags.fold("a", &fresh, &now), Some(true));
         assert_eq!(calls.get(), 6);
         assert_eq!(lags.since("a"), None);
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn a_finished_lag_can_be_forgotten_while_older_active_ones_stay() {
         let mut lags = Lags::default();
-        let fresh = Ok(row(vec![("fresh", Value::Bool(true))]));
+        let fresh = Ok::<_, Fault>(row(vec![("fresh", Value::Bool(true))]));
         for i in 0..=512 {
             lags.fold(&i.to_string(), &Err("Exception"), &|| i as f64);
         }

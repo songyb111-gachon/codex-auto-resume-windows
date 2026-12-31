@@ -407,7 +407,7 @@ pub enum LoadsError {
     /// A `JSONDecodeError`.
     Value,
     Recursion,
-    /// The plain ValueError of an integer literal of more than 4300 digits (S2.2: the settings file names the class).
+    /// The plain ValueError of an integer literal of more than 4300 digits (the settings file names the class).
     IntTooLong,
 }
 

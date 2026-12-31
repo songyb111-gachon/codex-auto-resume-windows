@@ -581,7 +581,7 @@ fn admission_retries_a_failed_snapshot_in_scalar_order_and_keeps_the_scalar_erro
         let calls = Rc::new(RefCell::new(Vec::new()));
         let store: Caught<dyn Store> = Caught(Box::new(Batch(fault, calls.clone())));
         engine.store = Box::new(store);
-        assert_eq!(engine.collect(), expected);
+        assert_eq!(engine.collect(), expected.map_err(Into::into));
         assert_eq!(calls.borrow().join(" "), order);
     }
 }

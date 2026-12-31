@@ -1,9 +1,9 @@
-//! Rust twin of tests/test_control.py BridgeTests `test_a_dashboard_part_that_fails_costs_only_that_part` (seat amend,
-//! tests/tag_amendments.json class W-d; DECISIONS.md "Two maintainer answers", 2026-12-01). The tag test makes `Store.history`
-//! raise a StoreError whose text is the home's path, a Python patch no Rust store can see; it expects the Overview ok
-//! with the status, the pending list and the week, the history alone `history_error` with the generic words, and no
-//! path anywhere. No stored value fails the history alone on the Rust store: what the history reads, the pending list or
-//! the week reads too. So the history fails here twice, for two stored reasons whose path is the home's (seat heldfix):
+//! Rust twin of tests/test_control.py BridgeTests `test_a_dashboard_part_that_fails_costs_only_that_part`
+//! (tests/tag_amendments.json class W-d, 2026-12-01). The tag test makes `Store.history` raise a StoreError whose text
+//! is the home's path, a Python patch no Rust store can see; it expects the Overview ok with the status, the pending
+//! list and the week, the history alone `history_error` with the generic words, and no path anywhere. No stored value
+//! fails the history alone on the Rust store: what the history reads, the pending list or the week reads too. So the
+//! history fails here twice, for two stored reasons whose path is the home's:
 //!
 //! * a finished record the store refuses (its thread id is the home's path): the history and the week read it, the
 //!   pending list does not - the status and the pending list stay;

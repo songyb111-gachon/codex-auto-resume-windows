@@ -6,6 +6,9 @@ mod support;
 
 #[path = "cloud_store/stopped.rs"]
 mod stopped;
+
+#[path = "cloud_store/course.rs"]
+mod course;
 use car_adv_policy::cloud::{ID, Scope};
 use car_adv_store::state::{AdvancedState, arming::Move, seam::Tokens};
 use car_adv_store::state::{cloud::*, schema};

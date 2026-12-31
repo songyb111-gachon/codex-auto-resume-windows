@@ -479,7 +479,7 @@ mod covhost {
 
     #[test]
     fn setup_opens_the_new_dashboard_on_the_page_the_updating_one_stood_on() {
-        // v0.6.27-beta.4 (beta.3's live acceptance): the Dashboard that starts an update names its page in
+        // v0.6.27-beta.4: the Dashboard that starts an update names its page in
         // CODEX_AUTO_RESUME_UPDATING_PAGE; the new one opens on it. Anything that is not a page of the window: no page.
         let root = scratch("setup-page");
         let program = archive(&root, Some(SUCCEEDS));

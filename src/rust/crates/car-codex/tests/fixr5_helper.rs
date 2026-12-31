@@ -1,4 +1,4 @@
-//! What a helper that misbehaves does to its caller (v0.6.29, the correctness review of step R5: findings 6, 7 and 10).
+//! What a helper that misbehaves does to its caller (v0.6.29).
 //!
 //! Its own harness (`harness = false`), as nu11_route is: run with no arguments it is the test; started as `codex.exe` (a
 //! copy in a scratch bin folder) it is the engine, which does what `mode` beside it says. It never starts the real
@@ -155,7 +155,7 @@ fn within<T: Send + 'static>(most: u64, work: impl FnOnce() -> T + Send + 'stati
     answer.recv_timeout(Duration::from_secs(most)).ok()
 }
 
-/// Finding 6: a helper that asks and never reads the refusals fills its input's pipe. A call then ends at its 25 s, and
+/// A helper that asks and never reads the refusals fills its input's pipe. A call then ends at its 25 s, and
 /// closing it ends it, where both once waited for good behind the write that could not end.
 fn a_deaf_helper_is_ended(world: World) -> bool {
     let began = Instant::now();
@@ -175,7 +175,7 @@ fn a_deaf_helper_is_ended(world: World) -> bool {
     matches!(ended, Some(Ok((Err(_), _, _))))
 }
 
-/// Finding 7: an answer that came before its request was made is no answer to it.
+/// An answer that came before its request was made is no answer to it.
 fn an_early_answer_delivers_nothing(world: World) -> bool {
     let mut backend = world.backend();
     let helper = match Protocol::open_helper(&mut backend) {
@@ -193,7 +193,7 @@ fn an_early_answer_delivers_nothing(world: World) -> bool {
     answer == Ok(AddAnswer::Ended)
 }
 
-/// Finding 10: a server that does not say its home is not taken for ours, wherever this process was started.
+/// A server that does not say its home is not taken for ours, wherever this process was started.
 fn a_server_without_a_home_is_refused(world: World) -> bool {
     let mut backend = world.backend();
     let met = Protocol::open(&mut backend).err();

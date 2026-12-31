@@ -1,4 +1,4 @@
-//! What tests/test_gui_v065_rows.py held of the C# window's soft list, held on car-ui's own (ledger LED4, the
+//! What tests/test_gui_v065_rows.py held of the C# window's soft list, held on car-ui's own (the
 //! gui_v065_rows rows): the chosen row's fill, the keyboard mark, the switch's place and the headings'.
 
 use car_platform::ui::{

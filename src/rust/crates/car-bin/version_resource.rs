@@ -1,4 +1,4 @@
-// The version resource every Rust program of ours carries (Integration 16, seat relsmoke's alpha blocker): made from
+// The version resource every Rust program of ours carries: made from
 // .codex-plugin/plugin.json as v0.6.26's C# programs' were (scripts/build/make_gui.ps1's Get-VersionInfoSource; the tag's
 // tests/test_reproducible.py VersionResourceTests) - file version MAJOR.MINOR.PATCH.0, product version the manifest's
 // version as written, product the display name, company the publisher, `Copyright (c) <publisher>. MIT License.` and
@@ -7,7 +7,7 @@
 // with no product or publisher. The text is a pure function of the manifest, so every build stays reproducible.
 //
 // Not a module: each build script that links one `include!`s this file (car-bin, car-host, car-legacy and the other
-// edition's) and calls [`link_version`] once per program. Seat gate2twin wrote it for the MCP launcher in car-bin's build.rs.
+// edition's) and calls [`link_version`] once per program.
 
 /// The manifest's fields, read once per build script; `manifest` is .codex-plugin/plugin.json.
 fn manifest_fields(manifest: &std::path::Path) -> Fields {
@@ -28,9 +28,9 @@ enum Program<'a> {
     Dll(&'a str),
 }
 
-/// The manifest every executable of ours carries (FLOW-7, PLAT-7, PLAT-8): it runs as the signed-in user and is never
-/// raised - Windows' installer detection would ask for administrator rights for a program whose name says setup
-/// (BRIDGE.md section 4) - and it takes a path past 260 characters as it is, as python.exe and pythonw.exe did, where
+/// The manifest every executable of ours carries: it runs as the signed-in user and is never
+/// raised - Windows' installer detection would ask for administrator rights for a program whose name says setup -
+/// and it takes a path past 260 characters as it is, as python.exe and pythonw.exe did, where
 /// Windows allows it at all (LongPathsEnabled; where it does not, the core's own calls name such a path in the extended
 /// form, car-machine's winpath::extended). A DLL carries none: Windows reads the setting off the program it is loaded in
 /// (src/gui/host.manifest).

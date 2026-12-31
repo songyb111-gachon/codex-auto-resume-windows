@@ -1,11 +1,11 @@
-//! Review of the quiet bridge commands (seat review6b, outputs/plans/v0627-rust/REVIEW-bridge.md): what the
-//! differential harness cannot reach, held to the reference's rule as its source states it. Both tests FAIL today.
+//! What of the quiet bridge commands the
+//! differential harness cannot reach, held to the reference's rule as its source states it.
 //!
-//! * R-B1 (D15): `controlcli.serve` answers any exception of a command with the generic refusal and reads the next
+//! * `controlcli.serve` answers any exception of a command with the generic refusal and reads the next
 //!   line (controlcli.py:607-611, and `dispatch`'s own `except Exception`, :550-553). car-control's `serve` has no
 //!   unwind boundary, so a panic anywhere under a command - a Windows call, a dependency's `expect` - ends the
 //!   long-lived bridge and the window is left with a dead pipe.
-//! * R-N (seen cache): `_seen_file` re-reads the failure-seen file whenever its (st_ino, st_mtime_ns, st_size)
+//! * The seen cache: `_seen_file` re-reads the failure-seen file whenever its (st_ino, st_mtime_ns, st_size)
 //!   changes (control/seen.py:90); car-control's stamp leaves the file's identity out (seen.rs:178), so a file
 //!   replaced by another of the same size and modification time is not read again by a long-lived bridge.
 
@@ -29,7 +29,7 @@ struct Scratch {
     inner: SystemHost,
     codex: String,
     panic_once: AtomicBool,
-    /// F10: the race in which the record a cancel cancelled is gone before the read after it.
+    /// The race in which the record a cancel cancelled is gone before the read after it.
     gone_after_cancel: bool,
 }
 
@@ -319,7 +319,7 @@ impl car_store::session::Links for NoLinks {
     }
 }
 
-/// F10 (AUDIT-v0628): a record that is gone between the cancel and the read after it is answered as an interruption
+/// A record that is gone between the cancel and the read after it is answered as an interruption
 /// that does not exist, where v0.6.26 (and the port until now) answered the generic refusal for a cancel that had
 /// worked. The race is the test host's: it deletes the row the cancel cancelled before the read after it.
 #[test]
@@ -464,7 +464,7 @@ fn junction(link: &Path, target: &Path) -> bool {
         .is_ok_and(|made| made.status.success())
 }
 
-/// F1 (AUDIT-v0628), with the real probe: a `config` that is a junction to a folder inside the home is refused by
+/// With the real probe: a `config` that is a junction to a folder inside the home is refused by
 /// `ensure()` and by the store, and nothing is made or marked in the folder it names.
 #[test]
 fn a_junction_at_config_is_refused_by_ensure_and_by_the_store() {

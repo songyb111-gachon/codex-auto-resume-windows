@@ -1,4 +1,4 @@
-//! v0.6.27 beta (seat GF2; DECISIONS.md "GF2's F2 question", pick (a)): core's release of a continuation the Goal try's
+//! v0.6.27 beta: core's release of a continuation the Goal try's
 //! P23 took back (`last_error` `channel_not_taken`, stored `not_delivered_on_open`) clears `recovery_client_id`, so the
 //! ordinary continuation that follows is never correlated against the try's own client id. Every other release - every
 //! row v0.6.26, the standard edition or an advanced edition with goal continuation off writes - keeps it, as v0.6.26's

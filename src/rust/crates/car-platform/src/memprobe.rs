@@ -1,4 +1,4 @@
-//! The soak's memory probe (seat soakmem), built only with the feature `soak-probe`: what this process's heaps hold.
+//! The soak's memory probe, built only with the feature `soak-probe`: what this process's heaps hold.
 //!
 //! Never in a shipped build (car-host's `abi_exports` reads the release DLL for the probe's variable). It
 //! reads this process's address space, and `ownnumbers`' heaps beside it; nothing of any other process is read.

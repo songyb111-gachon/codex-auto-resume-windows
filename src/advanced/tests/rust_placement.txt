@@ -5,18 +5,18 @@ policy arming_nur_tests vocabulary
 policy arming_owed
 policy arming_raising
 policy arming_words_tests
-control asked
 policy assessment vocabulary
 codex autocheck assessment state::session vocabulary
 engine capabilities raised registry state::scoped
 engine capabilities::codexstart control::codexstart
-engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::faults state::sql surfaces vocabulary
+engine capabilities::live arming control control::context control::fleet control::meter control::opencodex control::powertasks courier::main registry report::flow report::seam state state::sql surfaces vocabulary
 engine capabilities::opencodex control::opencodex
-engine capabilities::replaced
 engine capabilities::report policy registry report::flow report::seam vocabulary
 engine capabilities::sendnow control::kit state::freshness
 engine capabilities::stophook codex::inuse control::hookplugin state::seam::hooks state::session
 policy cloud vocabulary
+policy cloud_course
+policy cloud_course::tests
 policy cloud_failure
 policy cloud_time vocabulary
 policy cloud_time::tests
@@ -28,10 +28,11 @@ codex codex::cloud_exec state::cloud
 codex codex::cloud_exec::tests
 codex codex::cloud_list
 codex codex::cloud_list::confirm
+codex codex::cloud_list::shown cloud_time
 codex codex::cloud_list::tests
 codex codex::cloud_screen
 codex codex::cloud_start cloud
-codex codex::cloud_usage cloud
+codex codex::cloud_usage cloud cloud_time
 codex codex::conversation
 codex codex::credits vocabulary
 codex codex::discovery
@@ -71,7 +72,7 @@ control control::autoswitch::choice codex::authfile codex::swap profiles
 control control::autoswitch::commands codex::swap
 control control::chat codex::conversation codex::home codex::turns state state::py vocabulary
 control control::codexstart
-control control::context arming courier::main registry state state::faults state::sql vocabulary
+control control::context arming courier::main registry state state::sql vocabulary
 control control::conversations codex::home codex::threads codex::turns state vocabulary
 control control::courier courier courier::address courier::feed courier::keep courier::main courier::outbox credentials jsonx state state::py state::sql vocabulary
 control control::earlycheck state state::freshness vocabulary
@@ -174,7 +175,7 @@ engine engine::resetwatch::last state::resets
 engine engine::retries codex::account codex::headless vocabulary
 engine engine::sessions
 engine engine::silent codex::headless
-engine engine::steer asked codex::ipc control::steer state::scoped state::sql vocabulary
+engine engine::steer codex::ipc control::steer state::scoped state::sql vocabulary
 engine engine::stopkept
 engine engine::subagent codex::lineage proof state::errors state::scoped vocabulary
 engine engine::supervise state state::scoped state::sql surfaces::supervised win::stopflag
@@ -259,16 +260,17 @@ control report::github::writes
 control report::reading vocabulary
 control report::records state state::journal state::schema state::spend
 control report::seam policy registry vocabulary
-engine runtime arming codex::headless kept ledger measured policy raised registry seam state state::faults state::schema state::scoped state::seam statement vocabulary
+engine runtime arming codex::headless kept ledger measured policy raised registry seam state state::schema state::scoped state::seam statement vocabulary
 engine runtime::agent_host codex::home control::resets
 engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
+engine runtime::ask::questions
 engine runtime::claim codex::home ledger state vocabulary
 engine runtime::fault raised state
-engine runtime::faults seam state::faults vocabulary
+engine runtime::faults seam state vocabulary
 engine runtime::lists vocabulary
 engine runtime::measurement measure vocabulary
-engine runtime::moved asked codex::headless control::resets proof state state::sql vocabulary
+engine runtime::moved codex::headless control::resets proof state state::sql vocabulary
 engine runtime::records arming codex::home registry state state::prompts state::resets state::sql vocabulary
 engine runtime::start registry vocabulary
 engine runtime::tick raised vocabulary
@@ -281,18 +283,16 @@ store state::agent_host
 store state::analytics
 store state::arming arming cloud registry vocabulary
 store state::ask registry vocabulary
-store state::asked
 store state::attempts
-store state::builds
 store state::calls
 store state::chat vocabulary
 store state::choices vocabulary
 store state::cloud cloud cloud_failure cloud_time contracts
 store state::cloud_schema cloud_time
+store state::cloud_settle cloud cloud_course cloud_time
 store state::continuations vocabulary
 store state::continuations::pending vocabulary
 store state::errors
-store state::faults seam
 store state::fleet vocabulary
 store state::freshness vocabulary
 store state::journal vocabulary
@@ -323,7 +323,6 @@ store state::session registry
 store state::small vocabulary
 store state::spend
 store state::sql
-store state::standin
 store state::unlaunched
 policy statement jsonx vocabulary
 policy statement_gen

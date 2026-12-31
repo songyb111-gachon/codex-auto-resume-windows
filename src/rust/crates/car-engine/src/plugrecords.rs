@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use car_machine::domain::record::{ColumnsRef, Field, Timestamp};
 use car_machine::json::{Map, Str, Value};
 use car_machine::lax::Fault;
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::continuation;
 use car_policy::classify::gates::{HELD, OBSERVE_ONLY, QUIET_HOURS};
 use car_policy::classify::power;
@@ -18,7 +18,7 @@ use crate::py::{WRONG_KIND, field, get, with};
 use crate::read_limit::conversation;
 use crate::rec::columns;
 use crate::recordchannel::Carrier;
-use crate::{Engine, Rec};
+use crate::{Engine, Rec, Res};
 use handover::RecordGuard;
 
 mod handed;
@@ -414,8 +414,11 @@ impl Engine {
                 idle: Default::default(),
             };
             let words = Str::from(words.as_str());
-            let sent = car_scheduler::caught(|| match &sender {
-                Sender::Backend => self.backend.send(&thread, &words, &guard),
+            let sent = crate::caught::guarded(|| match &sender {
+                Sender::Backend => self
+                    .backend
+                    .send(&thread, &words, &guard)
+                    .map_err(Fault::from),
                 Sender::Channel { channel, .. } => {
                     guarded_send(channel.as_ref(), &thread, &words, client.as_deref(), &guard)
                 }
@@ -483,9 +486,8 @@ impl Engine {
         &mut self,
         record: &Map,
         app: &Value,
-    ) -> Py<Option<(RecordMove, &'static str, &'static str)>> {
+    ) -> Res<Option<(RecordMove, &'static str, &'static str)>> {
         self.record_problem(record, app)
-            .map_err(|fault| fault.class())
     }
 
     /// `_record_problem(record, app)`: the last look before the one send - (move, gate, reason) to tell, or None.

@@ -1,5 +1,5 @@
 //! A key's value names read back whole (`winreg.EnumValue` until no more): the Rust twins ask how many values the Run
-//! key holds, as the tag tests asked their FakeWinreg (seat heldfix). No product code reads it. Kept beside
+//! key holds, as the tag tests asked their FakeWinreg. No product code reads it. Kept beside
 //! registry.rs, whose length is pinned (I15).
 
 use windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};

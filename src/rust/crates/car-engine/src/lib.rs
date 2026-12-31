@@ -23,8 +23,8 @@
 //! questions. The plug is car-policy's [`Guarded`]; the standard edition's is `Guarded::null()`.
 //!
 //! The port rule: the implementation is replaced, not the behaviour. A record is the store's `dict` (car-machine's
-//! [`Map`]), read and written with Python's operators ([`py`]); an error is the class of the exception the reference
-//! would raise, caught exactly where it catches one.
+//! [`Map`]), read and written with Python's operators ([`py`]); a step that fails answers with its whole fault ([`Res`]),
+//! caught exactly where the reference catches the exception.
 
 #![forbid(unsafe_code)]
 
@@ -64,6 +64,7 @@ use std::sync::{Arc, Mutex};
 use crate::rec::Rec;
 use car_machine::domain::{newtypes::HomeKey, states::RecordState};
 use car_machine::json::{Map, Value};
+use car_machine::lax::Fault;
 use car_machine::pyval::Py;
 use car_machine::textset::TextSet;
 use car_machine::vocab_gen::domain_skips::RECOVERY_OFF;
@@ -136,6 +137,10 @@ pub const UNSENT: &[RecordState] = &[
     RecordState::WaitingReset,
     RecordState::WaitingRetry,
 ];
+
+/// What a step of the engine answers: its result, or the whole fault that ended it. A caller that keeps only the class
+/// of a fault takes it where the answer leaves the engine.
+pub type Res<T> = Result<T, Fault>;
 
 /// `log(thread_id, event, detail)`.
 pub type ReconciliationLog = Box<dyn Fn(&str, &str) -> bool>;
@@ -444,8 +449,8 @@ impl Engine {
     // ------------------------------------------------------------------ tick
     /// `tick()`: one pass of the loop. v0.6.19 (issue #50): a person's usage check is served at this tick's looks or
     /// said not checked at its end.
-    pub fn tick(&mut self) -> Py<()> {
-        self.bind_home().map_err(|error| error.class())?;
+    pub fn tick(&mut self) -> Res<()> {
+        self.bind_home()?;
         let now = self.now();
         let before = self.store.try_usage_snapshot(now);
         // `try: self._tick() finally: self._usage_checks_left(before)`: run however the tick ends, a panic included,
@@ -467,7 +472,7 @@ impl Engine {
         }
     }
 
-    fn tick_once(&mut self) -> Py<()> {
+    fn tick_once(&mut self) -> Res<()> {
         self.detection_failed = None;
         self.handed_waits = Map::new();
         // A deliberately skipped projection says nothing about continuity.
@@ -495,7 +500,7 @@ impl Engine {
             return Ok(());
         }
         // v0.6.11: an administrator's DisableAutoResume is a Pause here too.
-        let settings = self.store.try_session().map_err(|error| error.class())?;
+        let settings = self.store.try_session()?;
         // Only what reads as true is on: a missing, null, zero or empty switch is off.
         if !settings.enabled().coerced() || self.managed.disable_auto_resume {
             if !self.off_told {
@@ -527,11 +532,11 @@ impl Engine {
         storeview::StoreView::new(self.store.as_ref(), now, self.last_usage(), &self.home_key)
     }
 
-    pub fn collect(&mut self) -> Result<(), &'static str> {
+    pub fn collect(&mut self) -> Res<()> {
         self.collect_for_tick(&mut false)
     }
 
-    fn tick_recover(&mut self, now: f64) -> Py<()> {
+    fn tick_recover(&mut self, now: f64) -> Res<()> {
         let mut recorded_only = false;
         let failed = self.collect_for_tick(&mut recorded_only).is_err();
         self.detection_failed = Some(failed);
@@ -564,7 +569,7 @@ impl Engine {
             if self.source.documented_service().1 || self.interrupted(false) {
                 break;
             }
-            if car_scheduler::caught(|| self.look(rec)).is_err() {
+            if caught::guarded(|| self.look(rec)).is_err() {
                 self.log(
                     Some(rec.thread()),
                     "eligibility_check_failed_no_submission",
@@ -626,7 +631,10 @@ impl Engine {
                 }
                 engine
                     .store
-                    .errand_guard(&mut || engine.errand_held(), body)
+                    .errand_guard(
+                        &mut || engine.errand_held().map_err(|fault| fault.class()),
+                        body,
+                    )
                     .map_err(|_| car_policy::plug::HookFailed)
             };
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -640,19 +648,19 @@ impl Engine {
 
     /// `_records(states)`: this engine's own home's records in `states` (v0.6.15-beta): never another home's.
     /// The scheduler's word interface also accepts unknown stored states.
-    pub fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
+    pub fn records(&self, states: &[&str]) -> Res<Vec<Row>> {
         self.store
             .records_where(states, Some(&self.home_key), &mut |_| true)
+            .map_err(Fault::from)
     }
 
-    fn records_of(&self, states: &[RecordState]) -> Py<Vec<Rec>> {
+    fn records_of(&self, states: &[RecordState]) -> Res<Vec<Rec>> {
         car_scheduler::Host::records_with(self, states)
             .map(|records| records.into_iter().map(Rec::of).collect())
-            .map_err(|fault| fault.class())
     }
 
     /// `_claimed(thread_id)`: this home's records that may have put a continuation into `thread_id`.
-    pub fn claimed(&self, thread_id: &str) -> Py<Vec<Row>> {
+    pub fn claimed(&self, thread_id: &str) -> Res<Vec<Row>> {
         let mut matches = Vec::new();
         for row in self.store.claimed_on_thread(thread_id)? {
             let Some(home) = rec::columns(&row).home_key().as_str() else {

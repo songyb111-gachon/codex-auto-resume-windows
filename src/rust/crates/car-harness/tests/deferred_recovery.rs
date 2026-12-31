@@ -127,7 +127,7 @@ fn a_deferred_tick_preserves_a_successful_pause_through_restart() {
     if w.sim.sends.load(SeqCst) == 1 {
         let row = w.store.all_records().unwrap().pop().unwrap();
         assert_eq!(row["last_error"], Value::from("thread_submission_cooldown"));
-        let next = car_engine::py::or_zero(&row["next_retry_at"]);
+        let next = car_policy::classify::value::or_zero(&row["next_retry_at"]);
         w.tick((next - w.clock.now()).max(60.) + 1.);
     }
     assert_eq!(w.sim.sends.load(SeqCst), 2, "{:?}", w.state(&id));

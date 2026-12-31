@@ -317,7 +317,7 @@ impl Numbers {
             if self.due <= now {
                 self.due = now + EVERY;
             }
-            // A reading that panics costs this line alone (D15).
+            // A reading that panics costs this line alone.
             let _ = crate::fail::guarded(|| {
                 self.write(now, wall);
                 Ok(())

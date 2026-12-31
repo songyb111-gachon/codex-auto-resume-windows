@@ -114,7 +114,7 @@ impl LocalSource {
         )
     }
 
-    /// b2fix (beta.2 review): `passed_over(since, before, known=known)` for a look that comes back every minute (NU5's
+    /// `passed_over(since, before, known=known)` for a look that comes back every minute (the
     /// unknown labels): each failed turn's owner is looked up once and remembered ([`Owners`]), so a second look over
     /// the same day reads the turns again but scans the threads table only for the turns it has not seen.
     pub fn passed_over_remembered(
@@ -350,7 +350,7 @@ impl LocalSource {
         self.hint(thread_id, turn_id, Ended::UsageLimit)
     }
 
-    /// v0.6.27 beta (seat nu-a, NU6): `failure_snapshot(thread_id, turn_id)`: the rate-limit snapshot Codex wrote
+    /// v0.6.27 beta: `failure_snapshot(thread_id, turn_id)`: the rate-limit snapshot Codex wrote
     /// before a failed turn whose error tag this version does not know, as the reset hint reads one
     /// (`rollout::failure_scan`, `payload::choose_reset`) - what may corroborate it as a usage limit
     /// (`failures::snapshot_spent`, `snapshot_high`). The unknown hint for anything else: a turn not failed, one
@@ -363,7 +363,7 @@ impl LocalSource {
         self.hint(thread_id, turn_id, Ended::AnyError)
     }
 
-    /// The reset hint of a usage limit (v0.6.26's `reset_hint`) or of an unknown failure (`Ended::AnyError`, NU6), read
+    /// The reset hint of a usage limit (v0.6.26's `reset_hint`) or of an unknown failure (`Ended::AnyError`), read
     /// the same way from the file its turn was written to.
     fn hint(&self, thread_id: &str, turn_id: &str, ended: Ended) -> Result<ResetHint> {
         let unknown_tag = matches!(ended, Ended::AnyError);
@@ -377,7 +377,7 @@ impl LocalSource {
         let (row, bounded) = self.with_db("history", About::Chain(&chain), |connection| {
             let mut parameters = texts(&chain);
             parameters.push(Param::Text(turn_id));
-            // v0.6.27 beta (NU12a): the byte bound is only a hint's - a history without that column is as supported as
+            // v0.6.27 beta: the byte bound is only a hint's - a history without that column is as supported as
             // one with it, and its turns have no bound: `NULL`, as a turn whose column holds none, so the hint is none.
             let bounded = sql::columns(connection, "thread_turns")?
                 .iter()
@@ -437,13 +437,13 @@ impl LocalSource {
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(ResetHint::unknown());
         };
-        // F5 (AUDIT-v0628): a rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
+        // A rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
         // - v0.6.26 let its OverflowError out of the call, so the one conversation's hint ended the tick's read.
-        // Seat nufix2 (REVIEW-nu11 NU11R-2): NU6's snapshot DECIDES whether an unknown failure is taken up (car-engine
+        // The snapshot DECIDES whether an unknown failure is taken up (car-engine
         // detect.rs `corroborated`), so where the history has no byte-bound column at all it is read up to the end of the
         // line holding the turn's own task_complete, found in the file (`rollout::turn_end`) - the bytes the column would
-        // name - and NU6 decides from what it would decide from with the column. The usage-limit reset hint keeps design
-        // 2.3's "None without the column" (the policy then reads the usage or polls).
+        // name - and it is decided from what it would decide from with the column. The usage-limit reset hint stays
+        // None without the column (the policy then reads the usage or polls).
         let end = if unknown_tag && !bounded {
             rollout::turn_end(&held, turn_id).map_or(Value::Null, |end| {
                 i64::try_from(end).map_or(Value::Null, Value::from)

@@ -2,10 +2,11 @@
 //! establish the two identities independently. A meter snapshot cannot do so.
 use super::credits::get;
 use car_adv_policy::cloud::Scope;
+use car_adv_policy::cloud_time::{self, Owner, Usage};
 use car_machine::domain::usage::{MAX_WINDOWS, UsageDecision};
 use car_machine::json::{
     Value,
-    Value::{Bool, Null, Object, Str},
+    Value::{Bool, Float, Int, Null, Object, Str},
 };
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -14,6 +15,8 @@ pub enum Hold {
     Permission,
     Spending,
     Malformed,
+    /// No bucket says whether there are credits.
+    Credits,
     Block,
     Reset,
     Stale,
@@ -29,6 +32,131 @@ pub struct Reading<'a> {
     reset_at: Option<i64>,
     credits: Option<bool>,
     reported: bool,
+}
+
+/// What a bucket says beside its windows.
+struct Terms {
+    spending: bool,
+    reported: bool,
+    credits: Option<bool>,
+}
+
+fn terms(bucket: &Value) -> Result<Terms, Hold> {
+    let Some(Bool(limit)) = get(bucket, "spendControlReached") else {
+        return Err(Hold::Malformed);
+    };
+    let (reported, spent) = match get(bucket, "rateLimitReachedType") {
+        None | Some(Null) => (false, false),
+        Some(Str(kind)) => match kind.as_str() {
+            Some("rate_limit_reached") => (true, false),
+            Some(
+                "workspace_owner_credits_depleted"
+                | "workspace_member_credits_depleted"
+                | "workspace_owner_usage_limit_reached"
+                | "workspace_member_usage_limit_reached",
+            ) => (false, true),
+            _ => return Err(Hold::Malformed),
+        },
+        _ => return Err(Hold::Malformed),
+    };
+    let credits = match get(bucket, "credits") {
+        None | Some(Null) => None,
+        Some(info) => match get(info, "hasCredits") {
+            Some(Bool(has)) => Some(*has || matches!(get(info, "unlimited"), Some(Bool(true)))),
+            _ => return Err(Hold::Malformed),
+        },
+    };
+    Ok(Terms {
+        spending: *limit || spent,
+        reported,
+        credits,
+    })
+}
+
+/// One usage reply as the rule by time reads it. It asks for no announced reset: the opening is a reading that is open.
+#[derive(Debug, PartialEq)]
+pub struct Observed {
+    pub reading: cloud_time::Reading,
+    /// The fullest ordinary window. The cadence of the readings follows it.
+    pub percent: Option<f64>,
+}
+
+/// Only the ordinary bucket opens or closes. Credits or a spending limit in any bucket are `Paid`. An error is a reading
+/// that says nothing and is not kept.
+pub fn observe(
+    owner: &Owner,
+    account: Option<&Scope>,
+    usage: Option<&Scope>,
+    reply: &Value,
+    at: i64,
+) -> Result<Observed, Hold> {
+    let same = |scope: Option<&Scope>| scope.is_some_and(|s| s.digest() == owner.scope());
+    if !same(account) || !same(usage) {
+        return Err(Hold::Identity);
+    }
+    if at <= 0 {
+        return Err(Hold::Stale);
+    }
+    let allowed = match get(reply, "ordinaryUsageAllowed") {
+        None | Some(Null) => None,
+        Some(Bool(allowed)) => Some(*allowed),
+        _ => return Err(Hold::Malformed),
+    };
+    let mut buckets = Vec::new();
+    match get(reply, "rateLimitsByLimitId") {
+        None | Some(Null) => {}
+        Some(Object(rows)) if rows.len() <= MAX_WINDOWS => {
+            buckets.extend(
+                rows.iter()
+                    .map(|(name, row)| (name.as_str() == Some("codex"), row)),
+            );
+        }
+        _ => return Err(Hold::Malformed),
+    }
+    // The older field repeats the ordinary bucket. Where the two differ the fuller one counts.
+    let older = get(reply, "rateLimits").filter(|row| !matches!(row, Null));
+    buckets.extend(older.map(|row| (true, row)));
+    let (mut spending, mut reported) = (false, false);
+    let (mut credits, mut percent) = (None, None::<f64>);
+    for (ordinary, bucket) in buckets {
+        let terms = terms(bucket)?;
+        spending |= terms.spending;
+        if let Some(has) = terms.credits {
+            credits = Some(credits.unwrap_or(false) || has);
+        }
+        if !ordinary {
+            continue;
+        }
+        reported |= terms.reported;
+        for slot in ["primary", "secondary"] {
+            let used = match get(bucket, slot) {
+                None | Some(Null) => continue,
+                Some(window) => match get(window, "usedPercent") {
+                    Some(Int(n)) => n.as_i64().map(|n| n as f64),
+                    Some(Float(used)) => Some(*used),
+                    _ => None,
+                },
+            };
+            let used = used.filter(|used| used.is_finite() && *used >= 0.0);
+            let used = used.ok_or(Hold::Malformed)?;
+            percent = Some(percent.map_or(used, |most| most.max(used)));
+        }
+    }
+    let usage = match Usage::of(percent, allowed, credits, spending) {
+        // A limit is reported and nothing else says which: neither open nor closed.
+        Some(Usage::Open) if reported => return Err(Hold::Permission),
+        Some(usage) => usage,
+        None if credits.is_none() => return Err(Hold::Credits),
+        None => return Err(Hold::Permission),
+    };
+    Ok(Observed {
+        reading: cloud_time::Reading {
+            owner: owner.clone(),
+            usage,
+            at,
+        },
+        percent,
+    })
 }
 
 impl<'a> Reading<'a> {
@@ -50,35 +178,14 @@ impl<'a> Reading<'a> {
         };
         let mut credits = None;
         let mut reported = false;
-        let mut check = |bucket: &Value| -> Result<(), Hold> {
-            match get(bucket, "spendControlReached") {
-                Some(Bool(true)) => return Err(Hold::Spending),
-                Some(Bool(false)) => {}
-                _ => return Err(Hold::Malformed),
+        let mut check = |bucket| -> Result<(), Hold> {
+            let terms = terms(bucket)?;
+            if terms.spending {
+                return Err(Hold::Spending);
             }
-            match get(bucket, "rateLimitReachedType") {
-                None | Some(Null) => {}
-                Some(Str(kind)) if kind.as_str() == Some("rate_limit_reached") => reported = true,
-                Some(Str(kind))
-                    if matches!(
-                        kind.as_str(),
-                        Some(
-                            "workspace_owner_credits_depleted"
-                                | "workspace_member_credits_depleted"
-                                | "workspace_owner_usage_limit_reached"
-                                | "workspace_member_usage_limit_reached"
-                        )
-                    ) =>
-                {
-                    return Err(Hold::Spending);
-                }
-                _ => return Err(Hold::Malformed),
-            }
-            if let Some(info) = get(bucket, "credits").filter(|v| !matches!(v, Null)) {
-                let Some(Bool(has)) = get(info, "hasCredits") else {
-                    return Err(Hold::Malformed);
-                };
-                credits = Some(credits.unwrap_or(true) && *has);
+            reported |= terms.reported;
+            if let Some(has) = terms.credits {
+                credits = Some(credits.unwrap_or(false) || has);
             }
             Ok(())
         };
@@ -101,9 +208,8 @@ impl<'a> Reading<'a> {
                 for slot in ["primary", "secondary"] {
                     if let Some(raw) = get(bucket, slot).filter(|v| !matches!(v, Null)) {
                         match get(raw, "usedPercent") {
-                            Some(Value::Int(n))
-                                if n.as_i64().is_some_and(|x| (0..100).contains(&x)) => {}
-                            Some(Value::Float(x)) if (0.0..100.0).contains(x) => {}
+                            Some(Int(n)) if n.as_i64().is_some_and(|x| (0..100).contains(&x)) => {}
+                            Some(Float(x)) if (0.0..100.0).contains(x) => {}
                             _ => return Err(Hold::Permission),
                         }
                     }

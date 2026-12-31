@@ -1,4 +1,4 @@
-//! PNG files: what a render job writes and what a comparison reads (WINDOW-DESIGN.md 5, step W0c). Windows' own codec
+//! PNG files: what a render job writes and what a comparison reads. Windows' own codec
 //! (WIC), no colour profile and no time in the file, so the same picture is the same bytes.
 
 use std::path::Path;

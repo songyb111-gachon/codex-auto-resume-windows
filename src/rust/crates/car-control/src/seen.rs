@@ -191,7 +191,7 @@ impl Control {
                         value = map.get("seen_at").and_then(number);
                     }
                     Ok(_) => {}
-                    // F4 (AUDIT-v0628): a file nested past the JSON depth is invalid, as any other that is not a
+                    // A file nested past the JSON depth is invalid, as any other that is not a
                     // time - v0.6.26 let a RecursionError out, so `status` answered the generic refusal every second
                     // until the file was replaced.
                     Err(_) => {}

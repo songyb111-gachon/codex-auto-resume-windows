@@ -1,4 +1,4 @@
-//! The edition's plug's own work, claimed and guarded as core's is (`store/plugclaims.py`, v0.6.14; seat S7.2a).
+//! The edition's plug's own work, claimed and guarded as core's is (`store/plugclaims.py`, v0.6.14).
 //!
 //! What a plug answers and core carries out of its own is held to the same write lock as core's claims and launches:
 //! P8's errand makes its one irrevocable write - a request to Codex - inside [`Store::errand_guard`], which a Pause,
@@ -7,7 +7,7 @@
 //!
 //! A record of the plug's own (P2, engine/plugrecords.rs) is claimed in [`Store::reserve_record`], which reads consent
 //! and quiet hours again and asks the plug's ledger (P11, [`crate::ledger`]), and launched inside
-//! [`Store::record_guard`], which reads consent again and asks the ledger once more (seat S7.2a2).
+//! [`Store::record_guard`], which reads consent again and asks the ledger once more.
 
 use car_machine::json::Str;
 use car_machine::json::{Map, Value};
@@ -64,7 +64,7 @@ impl Store {
     /// recovery on and not only observed, read under the lock, and nothing `held` says (asked only where the store
     /// permits). A `held` that raises ends the guard with its exception, as the reference's context manager does.
     ///
-    /// Seat fix72 (issue #72, an intended difference from v0.6.26): the transaction reserves core's file alone
+    /// Issue #72 (an intended difference from v0.6.26): the transaction reserves core's file alone
     /// ([`Store::transaction_alone`]) - not the plug's advanced.sqlite its ledger attached to this connection in an
     /// earlier claim - so an errand that writes its own state inside the guard (window_anchor's start stamp, the reset
     /// message's launch) never waits on a lock its own thread holds. The permission is read under core's write lock as
@@ -202,7 +202,7 @@ impl Store {
 
 #[cfg(test)]
 mod fix72 {
-    //! Seat fix72 (issue #72): core's errand guard reserves core's file alone, whatever a plug's ledger attached.
+    //! Issue #72: core's errand guard reserves core's file alone, whatever a plug's ledger attached.
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 

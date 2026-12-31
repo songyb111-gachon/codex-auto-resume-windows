@@ -1,6 +1,6 @@
-//! The one function of S3.3's `compat/*` the MCP server reads: `compat.mcp_view(view)`, pure, a view in and the summary
-//! a model may read out. S5.2 wrote it here behind a seam while car-codex's `compat/*` was another seat's; Integration 8
-//! hands it to car-codex's `compat::report::mcp_view`, the one port, and keeps the name the server calls.
+//! The one function of car-codex's `compat/*` the MCP server reads: `compat.mcp_view(view)`, pure, a view in and the
+//! summary a model may read out. It hands it to car-codex's `compat::report::mcp_view`, the one port, and keeps the
+//! name the server calls.
 //!
 //! The view itself is `Host::compat_view` (`compatio.reader_view`; `SystemHost` answers it over car-codex's views).
 

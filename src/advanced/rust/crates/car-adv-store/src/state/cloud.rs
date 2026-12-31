@@ -29,6 +29,8 @@ pub use cloud_schema::Stage;
 const DAY: i64 = 86400;
 const PER_SCOPE: i64 = 256;
 const TOTAL: i64 = 4096;
+/// Activity this soon after a claim is our own message, refused or barely begun. It earns no other one.
+const OWN: i64 = 180;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
 pub struct Occurrence<'a> {
@@ -146,7 +148,7 @@ fn armed_before(db: &Connection, at: i64) -> Result<bool> {
         .exists(params![ID, REVISION, at])?)
 }
 
-fn exactly_one(changed: usize) -> Result<()> {
+pub(super) fn exactly_one(changed: usize) -> Result<()> {
     if changed != 1 {
         return Err(Error::state("inconsistent Cloud recovery record"));
     }
@@ -267,17 +269,7 @@ impl AdvancedState {
 
     fn admit_cloud(&self, db: &Connection, row: &Row<'_>, now: i64) -> Result<Admission> {
         if !room(db, row.scope, now)? {
-            let empty = &car_machine::json::NULL;
-            self.note_in(
-                db,
-                now as f64,
-                &string("cloud.coverage_limited"),
-                &string(ID),
-                empty,
-                empty,
-                empty,
-                empty,
-            )?;
+            self.note_cloud(db, "coverage_limited", now)?;
             return Ok(Admission::CoverageLimited);
         }
         db.execute(
@@ -306,10 +298,11 @@ impl AdvancedState {
                 stage.as_str()
             ],
         )?;
+        self.note_cloud(db, stage.word(), now)?;
         Ok(Admission::Added(row.id.clone()))
     }
 
-    /// Keep one more usage reading. Nothing is kept while the switch is off, and turning it off forgets them all.
+    /// Keep one more usage reading, and end the waiting rows that have nothing left to wait for. Nothing is kept while the switch is off, and turning it off forgets them all.
     pub fn note_cloud_usage(&self, reading: Reading) -> Result<History> {
         if !self.registry.contains_capability(ID) {
             return Ok(History::default());
@@ -322,8 +315,10 @@ impl AdvancedState {
                 return Ok(History::default());
             }
             let mut history = cloud_schema::history(db)?;
+            let (owner, now) = (reading.owner.clone(), reading.at);
             history.read(reading);
             cloud_schema::keep(db, &history)?;
+            self.end_lost(db, &history, &owner, now)?;
             Ok(history)
         })
     }
@@ -352,7 +347,8 @@ impl AdvancedState {
     }
 
     /// A conversation that stands still by the time alone. `Duplicate`: this closed time or this last activity has its
-    /// record. While that one still waits it takes the newer activity and the opening, and an ended one stays ended.
+    /// record, or it is the activity of our own message. While its record waits it takes the newer activity and the opening
+    /// as the readings have it now, which is none where it closed again. An ended one stays ended.
     pub fn observe_stopped(&self, stopped: &Stopped, now: i64) -> Result<Admission> {
         let (updated, closed) = (stopped.updated_at(), stopped.closed_at());
         if !self.registry.contains_capability(ID)
@@ -375,9 +371,16 @@ impl AdvancedState {
             }
             cloud_schema::ensure(db)?;
             let id = stopped_id(stopped);
+            if stopped.opened_at().is_some()
+                && db
+                    .prepare("SELECT 1 FROM sqliteCloud_recoveries WHERE record_id=? AND stage='limit_seen'")?
+                    .exists([&id])?
+            {
+                self.note_cloud(db, Stage::ResetKnown.word(), now)?;
+            }
             db.execute(
-                "UPDATE sqliteCloud_recoveries SET failed_at=max(failed_at,?1),reset_at=coalesce(reset_at,?2),
-                 stage=CASE WHEN reset_at IS NULL AND ?2 IS NULL THEN stage ELSE 'reset_known' END
+                "UPDATE sqliteCloud_recoveries SET failed_at=max(failed_at,?1),reset_at=?2,
+                 stage=CASE WHEN ?2 IS NULL THEN 'limit_seen' ELSE 'reset_known' END
                  WHERE record_id=?3 AND stage IN ('limit_seen','reset_known')",
                 params![updated, stopped.opened_at(), id],
             )?;
@@ -385,9 +388,10 @@ impl AdvancedState {
                 .prepare(
                     "SELECT 1 FROM records WHERE record_id=?1 UNION ALL
                      SELECT 1 FROM sqliteCloud_recoveries
-                     WHERE record_id=?1 OR (scope=?2 AND thread_id=?3 AND failed_at=?4)",
+                     WHERE record_id=?1 OR (scope=?2 AND thread_id=?3 AND
+                      (failed_at=?4 OR ?4 BETWEEN claimed_at AND claimed_at+?5))",
                 )?
-                .exists(params![id, stopped.scope(), stopped.thread(), updated])?
+                .exists(params![id, stopped.scope(), stopped.thread(), updated, OWN])?
             {
                 return Ok(Admission::Duplicate);
             }
@@ -443,109 +447,6 @@ impl AdvancedState {
                 });
             }
             Ok(result)
-        })
-    }
-
-    pub fn cancel_cloud(&self, id: &str, now: i64) -> Result<bool> {
-        self.transaction(false, |db| {
-            let Some(db) = db else { return Ok(false) };
-            if !cloud_schema::present(db)? {
-                return Ok(false);
-            }
-            let changed = db.execute(
-                "UPDATE sqliteCloud_recoveries SET stage='cancelled',ended_at=?
-                 WHERE record_id=? AND stage IN ('limit_seen','reset_known') AND failed_at<=?",
-                params![now, id, now],
-            )?;
-            if changed == 0 {
-                return Ok(false);
-            }
-            exactly_one(db.execute(
-                "UPDATE records SET state='cancelled',finished_at=?
-                 WHERE record_id=? AND capability=? AND state='waiting' AND claims=0",
-                params![now, id, ID],
-            )?)?;
-            Ok(true)
-        })
-    }
-
-    /// What was seen of a claimed row, or how it ended. False where its stage does not allow it. An end is never left
-    /// again, so no answer of the sender is a permission to send once more.
-    pub fn move_cloud(&self, id: &str, stage: Stage, now: i64) -> Result<bool> {
-        self.transaction(false, |db| {
-            let Some(db) = db else { return Ok(false) };
-            if !cloud_schema::present(db)? {
-                return Ok(false);
-            }
-            let mut stmt =
-                db.prepare("SELECT stage FROM sqliteCloud_recoveries WHERE record_id=?")?;
-            let mut rows = stmt.query([id])?;
-            let Some(row) = rows.next()? else {
-                return Ok(false);
-            };
-            if !stage.follows(Stage::parse(&row.get::<_, String>(0)?)?) {
-                return Ok(false);
-            }
-            let ends = stage.ends();
-            exactly_one(db.execute(
-                "UPDATE sqliteCloud_recoveries SET stage=?,
-                 ended_at=CASE WHEN ? THEN max(?,claimed_at) END WHERE record_id=?",
-                params![stage.as_str(), ends, now, id],
-            )?)?;
-            if ends {
-                exactly_one(db.execute(
-                    "UPDATE records SET state='finished',finished_at=max(?,claimed_at)
-                     WHERE record_id=? AND capability=? AND state='in_flight'",
-                    params![now, id, ID],
-                )?)?;
-            }
-            Ok(true)
-        })
-    }
-
-    /// Settle a committed reservation under the watcher mutex before handover.
-    pub fn recover_cloud(&self, now: i64) -> Result<usize> {
-        // Handover also runs on older stores. Never open those for migration.
-        if !self.exists() {
-            return Ok(0);
-        }
-        self.checked()?;
-        {
-            let probe = Connection::open_with_flags(
-                car_machine::pyfile::extended(&self.path),
-                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
-            )?;
-            probe.busy_timeout(std::time::Duration::ZERO)?;
-            probe.execute_batch("PRAGMA trusted_schema=OFF")?;
-            if !cloud_schema::present(&probe)?
-                || !probe
-                    .prepare("SELECT 1 FROM sqliteCloud_recoveries WHERE claimed_at IS NOT NULL AND ended_at IS NULL")?
-                    .exists([])?
-            {
-                return Ok(0);
-            }
-        }
-        self.transaction(false, |db| {
-            let Some(db) = db else { return Ok(0) };
-            if !cloud_schema::present(db)? {
-                return Ok(0);
-            }
-            let records = db.execute(
-                "UPDATE records SET state='finished',finished_at=max(?,claimed_at)
-                 WHERE capability=? AND state='in_flight' AND record_id IN
-                 (SELECT record_id FROM sqliteCloud_recoveries WHERE claimed_at IS NOT NULL AND ended_at IS NULL)",
-                params![now, ID],
-            )?;
-            let changed = db.execute(
-                "UPDATE sqliteCloud_recoveries SET ended_at=max(?,claimed_at),
-                 stage=CASE stage WHEN 'claimed' THEN 'submission_unknown' ELSE 'end_unseen' END
-                 WHERE claimed_at IS NOT NULL AND ended_at IS NULL",
-                [now],
-            )?;
-            if records != changed {
-                return Err(Error::state("inconsistent Cloud recovery record"));
-            }
-            Ok(changed)
         })
     }
 
@@ -679,6 +580,11 @@ impl AdvancedState {
         {
             return Ok(false);
         }
+        // The core's connection: the journal is the attached one, and the next line written to it prunes it.
+        db.execute(
+            "INSERT INTO advanced.journal (at,capability,code) VALUES (?,?,'cloud.claimed')",
+            params![now as f64, ID],
+        )?;
         exactly_one(db.execute(
             "UPDATE advanced.sqliteCloud_recoveries SET stage='claimed',claimed_at=?
              WHERE record_id=? AND stage='reset_known'",

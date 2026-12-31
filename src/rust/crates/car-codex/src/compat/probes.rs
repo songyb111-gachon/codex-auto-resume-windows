@@ -43,7 +43,7 @@ fn columns(connection: &rusqlite::Connection, table: &str) -> rusqlite::Result<V
         .collect()
 }
 
-/// `source_checks(source)`: E6/E7 and the two directories, through a read-only connection; column names only.
+/// `source_checks(source)`: the databases' columns and the two directories, read-only; column names only.
 pub fn source_checks(system: &dyn System, home: &str) -> Map {
     inspect(home, |path| system.resolve(path)).0.to_map()
 }
@@ -268,7 +268,7 @@ pub fn engine_from_backend_typed(backend: &mut Backend) -> (Checks, Engine) {
     for (name, result) in ENGINE_CHECKS.into_iter().zip(results) {
         checks.put(name, Verdict::of_word(result));
     }
-    // NU11: the schema check, only where it was made (the help ran and no longer offers the flags).
+    // The schema check, only where it was made (the help ran and no longer offers the flags).
     if found.queue_flags == FAIL
         && let Some(verdict) = backend.queue_add_check()
     {
@@ -388,7 +388,7 @@ pub fn served_engines(system: &dyn System) -> Vec<String> {
         .collect()
 }
 
-/// `_package_engines()` (v0.6.26 final, live acceptance R2b): the engines in the folders of the Codex app's package
+/// `_package_engines()` (v0.6.26 final): the engines in the folders of the Codex app's package
 /// installed for this account, whether or not the app runs; nothing where the package manager cannot answer (any
 /// exception of `package_engines`). A generator in the reference, as `_served_engines` is: `official_engine` is asked
 /// of each only as the caller comes to it ([`official`] over this list).
@@ -570,7 +570,7 @@ fn ordinary_recovery(
     )
 }
 
-/// Decision 16 (the maintainer, 2026-12-10, from v0.6.27-beta.5): `discover_codex_exe` as the product's discoveries
+/// From v0.6.27-beta.5 (2026-12-10): `discover_codex_exe` as the product's discoveries
 /// call it - the watcher's (`seen`: the app was seen serving from another engine), the doctor's and status', the live
 /// check's and the advanced edition's own - asking the ChatGPT app which engine it runs (`ask_app`) whenever the app
 /// runs, so each names the engine the app runs from the start; v0.6.26 asked only where `seen`, or where nothing in bin
@@ -622,8 +622,8 @@ pub fn discover_asking_app(
 /// The record of discovery: every candidate's path and its checks, in the order they were made.
 pub type Discovery = Vec<(String, Value)>;
 
-/// `discover(codex_home, explicit)`: discovery as the watcher does it, recording every candidate's checks, and since
-/// decision 16 asking the app which engine it runs whenever it runs ([`discover_asking_app`]). (backend or None, the record).
+/// `discover(codex_home, explicit)`: discovery as the watcher does it, recording every candidate's checks,
+/// asking the app which engine it runs whenever it runs ([`discover_asking_app`]). (backend or None, the record).
 pub fn discover(
     system: &Arc<dyn System>,
     config: &car_config::Os,

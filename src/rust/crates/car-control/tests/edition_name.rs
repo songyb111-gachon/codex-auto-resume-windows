@@ -1,4 +1,4 @@
-//! Integration 16, item b: SystemHost's `edition_name` is the edition the build runs as - v0.6.26's
+//! SystemHost's `edition_name` is the edition the build runs as - v0.6.26's
 //! `edition.name().value`, the advanced package's presence beside core's `src` (car-policy `edition::name`, which car-bin's
 //! `edition_running` reads too) - not a constant "standard". Status's plugin copy (`Control::plugin_copy`), setup's Apps
 //! entry (car-bin setup.rs `addremove_register(home, edition_name, ...)`; v0.6.26 scripts/plugin_setup.py

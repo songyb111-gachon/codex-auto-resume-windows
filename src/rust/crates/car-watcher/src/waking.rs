@@ -4,7 +4,7 @@
 //! the PC awake; and when the watcher stops, to let go of everything. At the defaults it asks Windows nothing - no
 //! listener is registered, no clock is compared and no request is made. Keeping awake is a request the thread that
 //! ticks holds (SetThreadExecutionState), counted once per stretch of waiting; the PC's own power settings are never
-//! changed (F1).
+//! changed (standard F1).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

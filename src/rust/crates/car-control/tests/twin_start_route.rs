@@ -189,7 +189,7 @@ fn a_named_route_is_carried_out_outside_the_job() {
     assert_eq!(started.len(), 1);
     let command = started[0].join(" ");
     // The scratch installation is a Rust one (its host is there), so the route is handed the host's line, the sign-in
-    // value's (seat cxstart, 5adfe604a: no pythonw.exe beside a Rust core); rust_watcher.rs holds a Python one's line.
+    // value's (5adfe604a: no pythonw.exe beside a Rust core); rust_watcher.rs holds a Python one's line.
     assert_eq!(
         command,
         car_platform::startup::host_command(&case.made.control.paths.home)

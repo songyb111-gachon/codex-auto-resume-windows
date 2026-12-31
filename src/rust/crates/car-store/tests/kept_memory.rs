@@ -1,7 +1,7 @@
 //! What a read of the kept recoveries takes at its most: a state is opened and validated a record at a time, and a list
 //! of records that names its columns holds those alone. A watcher opens its state several times a tick, so what that
 //! takes is what the heap ends up keeping: with every record in memory at once it climbed with a person's history
-//! (seat memclimb, 2026-12-24: 200-300 KB a simulated day of sixteen recoveries).
+//! (2026-12-24: 200-300 KB a simulated day of sixteen recoveries).
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
