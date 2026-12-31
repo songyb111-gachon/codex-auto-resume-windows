@@ -16,6 +16,7 @@
 //! SEAT S7.3c. The runtime, the home's mutex, the Codex home and the watcher's report are the seams of `seam.rs`; the
 //! diffs hand them data (`tests/rustdiff/diffs_advreport_flow.py`).
 
+mod asking;
 mod kept;
 
 use std::panic::AssertUnwindSafe;
@@ -268,46 +269,6 @@ impl Flow {
         }
     }
 
-    // ------------------------------------------------------------------ standing
-    /// `standing(runtime, definition, sending=)`: why nothing of the kind may be done now, or None: a policy, off, or - to
-    /// check or send - watched. A policy is looked at first, since under one a capability reads as off.
-    pub fn standing(
-        &self,
-        runtime: &Arc<dyn Runtime>,
-        definition: &CapabilityDef,
-        sending: bool,
-    ) -> Result<Option<String>, String> {
-        let policy = runtime.policy()?;
-        if policy.forbid {
-            return Ok(Some(Refusal::ForbiddenByPolicy.as_str().to_owned()));
-        }
-        if !policy.admits(&definition.id) {
-            return Ok(Some(Refusal::NotAllowedByPolicy.as_str().to_owned()));
-        }
-        let state = runtime
-            .state_of(&definition.id)?
-            .unwrap_or(ArmingState::Off);
-        if state == ArmingState::Off {
-            return Ok(Some(ReportRefusal::NotOn.as_str().to_owned()));
-        }
-        if sending && state != ArmingState::Armed {
-            let stored = runtime.stored_state(&definition.id).unwrap_or(None);
-            return Ok(Some(
-                if policy.force_shadow && stored == Some(ArmingState::Armed) {
-                    Refusal::ShadowForcedByPolicy.as_str()
-                } else {
-                    ReportRefusal::Watched.as_str()
-                }
-                .to_owned(),
-            ));
-        }
-        Ok(None)
-    }
-
-    pub fn pause(&self) -> Option<String> {
-        reading::pause_reason(reading::paused(&self.paths)).map(|reason| reason.as_str().to_owned())
-    }
-
     // ------------------------------------------------------------------ writing and saving
     fn build(
         self: &Arc<Self>,
@@ -436,12 +397,9 @@ impl Flow {
         if text.contains('\0') {
             return Err("ValueError".to_owned());
         }
-        use std::io::Write;
-        let written = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(Path::new(text))
-            .and_then(|mut handle| handle.write_all(build.raw.as_bytes()));
+        let written = whole_or_none(Path::new(text), |handle| {
+            std::io::Write::write_all(handle, build.raw.as_bytes())
+        });
         match written {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -469,32 +427,6 @@ impl Flow {
     }
 
     // ------------------------------------------------------------------ checking and sending
-    fn gh(&self) -> Option<String> {
-        if let Some(find) = &self.config.find {
-            return find();
-        }
-        let mut places = vec![self.paths.home.clone()];
-        places.extend(self.config.unsafe_extra.iter().cloned());
-        let cwd = std::env::current_dir()
-            .map(|found| found.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        github::find_gh(&*self.config.os, None, &places, &cwd)
-    }
-
-    fn inspect(&self, build: &Build) -> Result<Inspected, GhError> {
-        let gh = self.gh();
-        reading::inspect_after_lock(reading::paused(&self.paths), || {
-            github::inspect(
-                build.raw.as_bytes(),
-                &build.document,
-                &build.login,
-                gh.as_deref(),
-                &self.paths.advanced_dir,
-                &reading::guard(&*self.config.runner, &|| reading::paused(&self.paths)),
-            )
-        })
-    }
-
     fn check(
         &self,
         runtime: &Arc<dyn Runtime>,
@@ -506,12 +438,9 @@ impl Flow {
         if abandoned {
             self.note(runtime, definition, "lost");
         }
-        let found = match self.inspect(build) {
+        let found = match self.inspect(runtime, definition, build) {
             Ok(found) => found,
-            Err(GhError::Refused(code)) => {
-                return Ok(self.refused(runtime, definition, code.as_str()));
-            }
-            Err(other) => return Err(gh_class(other)),
+            Err(ended) => return ended,
         };
         let ready = match found {
             Inspected::Web(web) => return self.web(build, &web),
@@ -569,12 +498,9 @@ impl Flow {
         shown: &[Value],
         context: &Arc<Mutex<Context>>,
     ) -> Done {
-        let found = match self.inspect(build) {
+        let found = match self.inspect(runtime, definition, build) {
             Ok(found) => found,
-            Err(GhError::Refused(code)) => {
-                return Ok(self.refused(runtime, definition, code.as_str()));
-            }
-            Err(other) => return Err(gh_class(other)),
+            Err(ended) => return ended,
         };
         let mut ready: Ready = match found {
             Inspected::Sent(sent) => {
@@ -593,17 +519,7 @@ impl Flow {
             _ => return Ok(self.refused(runtime, definition, ReportRefusal::Changed.as_str())),
         };
         locked(context).written = Some(Vec::new());
-        let mut before = || -> Result<(), GhError> {
-            let why = match self.standing(runtime, definition, true) {
-                Ok(Some(why)) => Some(why),
-                Ok(None) => self.pause(),
-                Err(class) => return Err(GhError::Raised(class)),
-            };
-            match why {
-                Some(why) => Err(GhError::Stopped(why)),
-                None => Ok(()),
-            }
-        };
+        let stop = || self.stopped(runtime, definition);
         let sleep = |seconds: f64| (self.config.sleep)(seconds);
         #[cfg(feature = "proxy-test")]
         if let Some(class) = self
@@ -620,8 +536,11 @@ impl Flow {
                 &mut ready,
                 build.raw.as_bytes(),
                 &build.document,
-                &mut before,
-                &reading::guard(&*self.config.runner, &|| reading::paused(&self.paths)),
+                &mut || stop(),
+                &reading::Guard {
+                    runner: &*self.config.runner,
+                    stop: &stop,
+                },
                 &sleep,
             )
         }));
@@ -823,3 +742,18 @@ impl Flow {
         let _ = runtime.note(definition, code, (self.config.clock)());
     }
 }
+
+/// A new file at `path` with what `write` puts in it.
+fn whole_or_none(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .and_then(|mut handle| write(&mut handle))
+}
+
+#[cfg(test)]
+mod tests;
