@@ -38,6 +38,11 @@ fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     };
     map.get(key).unwrap_or_else(|| panic!("missing {key}"))
 }
+/// The host is asked for the icon once, before anything it would show.
+fn icon_asked(events: &car_watcher::events::Events) {
+    let event = events.next(Duration::ZERO).expect("the icon");
+    assert_eq!(field(&event, "kind"), &Value::from("surfaces"));
+}
 fn snapshot(events: &car_watcher::events::Events) -> Value {
     let event = events.next(Duration::ZERO).expect("snapshot");
     assert_eq!(field(&event, "kind"), &Value::from("snapshot"));
@@ -96,6 +101,9 @@ fn completed_click_wins_over_earlier_read() {
             .unwrap();
         }));
         app.update_tray(&store, false);
+        if round == 0 {
+            icon_asked(&events);
+        }
         assert_eq!(
             store.settings_facts().unwrap().enabled,
             enabled,
@@ -158,6 +166,9 @@ fn each_failure_costs_only_its_original_part() {
     let db = connect(&store.path).unwrap();
     let mut check = |case: &str, expected: &[Surface]| {
         app.update_tray(&store, true);
+        if case == "start" {
+            icon_asked(&events);
+        }
         assert_eq!(
             std::mem::take(&mut *q.calls.lock().unwrap()),
             expected,
