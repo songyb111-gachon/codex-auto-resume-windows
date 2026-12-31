@@ -289,7 +289,7 @@ impl Run<'_> {
         let path = Path::new(SETTINGS);
         let mut steps = Vec::new();
         if self.home.inspect(path)?.is_some() {
-            let dest = format!("{SETTINGS}.rust-{}", self.intent().stamp.digits());
+            let dest = settings_aside(self.intent().stamp);
             steps.push((path.into(), dest.into(), self.home.evidence(path)?));
         }
         steps.push((saved.into(), path.into(), self.home.evidence(saved)?));

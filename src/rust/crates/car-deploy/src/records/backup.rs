@@ -8,6 +8,10 @@ use std::path::Path;
 
 pub const SETTINGS: &str = r"config\advanced";
 pub const SETTINGS_BACKUP: &str = r"config\advanced.migrating";
+/// Where the settings of the other edition go when the older ones come back.
+pub(crate) fn settings_aside(stamp: Stamp) -> String {
+    format!("{SETTINGS}.rust-{}", stamp.digits())
+}
 const MAX_FILE: u32 = 128 * 1024 * 1024;
 const MAX_NAMES: usize = 4096;
 
@@ -120,6 +124,9 @@ impl Aside {
             }
         }
         Err(Fault::Damaged)
+    }
+    pub(crate) fn stamp(self) -> Stamp {
+        self.stamp
     }
     pub(crate) fn stale(self, current: Stamp) -> Option<Item> {
         (self.stamp != current).then_some(self.item)
@@ -242,6 +249,18 @@ impl Store<'_> {
             uninstaller: length(self.home, KEPT)?,
             asides,
         })
+    }
+    /// The stamp of a run: its own second, or the nearest before it that nothing in the installation bears yet. Two runs
+    /// in one second, or a clock that was set back, would else take what an earlier one left for their own.
+    pub(crate) fn unused_stamp(&self, found: &Inventory, now: Stamp) -> Result<Stamp> {
+        for stamp in now.neighbours() {
+            if found.asides.iter().all(|aside| aside.stamp() != stamp)
+                && kind(self.home, &settings_aside(stamp))?.is_none()
+            {
+                return Ok(stamp);
+            }
+        }
+        Err(Fault::Damaged)
     }
     pub fn state_backups(&self) -> Result<Vec<Backup>> {
         if !directory(self.home, "config")? {

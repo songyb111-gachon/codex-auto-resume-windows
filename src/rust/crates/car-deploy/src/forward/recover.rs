@@ -3,7 +3,7 @@
 use super::*;
 use crate::outcome::Rollback;
 use crate::records::{
-    backup::{Aside, Item, Purpose, SETTINGS_BACKUP},
+    backup::{Aside, Item, Purpose, SETTINGS_BACKUP, settings_aside},
     journal::{JOURNAL, Tree},
     phase::{PHASE, Snapshot, Undo},
     pick::{PICK, Restore},

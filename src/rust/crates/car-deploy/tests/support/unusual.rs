@@ -158,3 +158,29 @@ fn an_installation_over_a_half_removed_one_saves_what_it_replaces() {
     case.run_install(&s, &[], false).unwrap();
     assert_eq!(leftovers(&s), [""; 0]);
 }
+
+/// Two runs in one second, or one after the clock was set back, with something left over from the first.
+#[test]
+fn a_second_that_an_earlier_run_has_used_is_not_used_again() {
+    let s = seed(false);
+    s.put(r"home\app.old-20260101121314\left", "earlier");
+    s.put(r"home\runtime.old-20260101121313.sweep\left", "earlier");
+    s.put(r"home\config\advanced.rust-20260101121312\left", "earlier");
+    let guard = crate::points::observe(|action, _| {
+        if action == "copied" {
+            return Err(Unreadable::Denied);
+        }
+        Ok(())
+    });
+    scenario(false).run_install(&s, ARGS, false).unwrap_err();
+    drop(guard);
+    assert!(s.path(r"home\app.old-20260101121311").is_dir());
+    assert!(s.path(r"home\app.old-20260101121314\left").is_file());
+    let mut case = next(true);
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    consistent(&s, false, false);
+    assert_eq!(leftovers(&s), [""; 0]);
+    let theirs = s.path(r"home\config\advanced.rust-20260101121312\left");
+    assert_eq!(fs::read(theirs).unwrap(), b"earlier");
+}
