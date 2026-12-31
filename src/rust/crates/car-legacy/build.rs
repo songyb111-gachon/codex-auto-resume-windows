@@ -1,5 +1,5 @@
-//! car-legacy's python.exe and pythonw.exe (the stand-ins under the old names, D9) carry a version resource made from
-//! the manifest (Integration 16, seat relsmoke's alpha blocker): car-bin's version_resource.rs, as every shipped
+//! car-legacy's python.exe and pythonw.exe (the stand-ins under the old names) carry a version resource made from
+//! the manifest: car-bin's version_resource.rs, as every shipped
 //! program of ours.
 use std::path::PathBuf;
 
