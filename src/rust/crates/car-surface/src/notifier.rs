@@ -852,6 +852,7 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
         }
     };
     let thread_id = py::get_or_empty(&result, "thread_id")?.clone();
+    let thread = display_value(&thread_id);
     let unchanged = match &result {
         Value::Object(map) => matches!(map.get("changed"), Some(Value::Bool(false))),
         found if pyval::truthy(found) => return Err("AttributeError"),
@@ -863,8 +864,7 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
             _ => ("already_finished", "it had already finished"),
         };
         say(&format!(
-            "thread {}: a notification card's cancel changed nothing; {why}",
-            display_value(&thread_id)
+            "thread {thread}: a notification card's cancel changed nothing; {why}"
         ));
         return Ok(word.into());
     }
@@ -875,8 +875,7 @@ pub fn activate(speech: &Speech, uri: &Value, with: &Activation) -> Py<String> {
         "cancelled"
     };
     say(&format!(
-        "thread {}: {outcome} from a notification card",
-        display_value(&thread_id)
+        "thread {thread}: {outcome} from a notification card"
     ));
     if let Some(announce) = with.announce
         && pyval::truthy(&thread_id)
