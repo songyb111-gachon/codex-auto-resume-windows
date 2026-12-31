@@ -4,16 +4,9 @@ use super::*;
 const WITHDRAWING: &str = "already cancelled; a continuation already handed to Codex is withdrawn if it is still \
                            queued, and one already running is not stopped";
 
-pub(super) fn still_withdrawing(message: &Value) -> bool {
-    pyval::text(message) == Some(WITHDRAWING)
-}
-
 impl Control {
     /// Whether a cancel asked for earlier is still being carried out on one of these records.
-    fn being_withdrawn(&self, effects: &Value) -> Res<bool> {
-        let Value::Object(effects) = effects else {
-            return Ok(false);
-        };
+    fn being_withdrawn(&self, effects: &Map) -> Res<bool> {
         let store = self.open_current()?;
         for id in effects.keys() {
             let Some(found) = store
@@ -37,6 +30,11 @@ impl Control {
     /// One exact interruption stopped, and what continues it. Retried while the watcher is writing, for
     /// CANCEL_RETRY_SECONDS.
     pub fn cancel_interruption(&self, id: &Value, actor: &str) -> Res<Value> {
+        Ok(self.cancel_told(id, actor)?.0)
+    }
+
+    /// The answer, and whether it is of a recovery cancelled before and not over yet.
+    pub(super) fn cancel_told(&self, id: &Value, actor: &str) -> Res<(Value, bool)> {
         let key = interruption_id(id)?;
         let deadline = self.host.monotonic() + CANCEL_RETRY_SECONDS;
         let (result, found) = loop {
@@ -51,7 +49,7 @@ impl Control {
                         } else {
                             "cancelled"
                         };
-                        return Ok(object(vec![
+                        let answer = object(vec![
                             ("thread_id", thread.into()),
                             ("changed", changed.into()),
                             (
@@ -62,7 +60,8 @@ impl Control {
                                     vec![]
                                 }),
                             ),
-                        ]));
+                        ]);
+                        return Ok((answer, false));
                     }
                     Ok(None) => return Err(Refused::UnknownRecord.into()),
                     Err(error) => Err(error),
@@ -101,13 +100,15 @@ impl Control {
         };
         let changed = pyval::truthy(get(&result, "changed"));
         let effects = get(&result, "effects").clone();
-        let requested = match &effects {
-            Value::Object(map) => map
-                .values()
-                .any(|effect| pyval::text(effect) == Some("cancel_requested")),
-            _ => false,
+        let (requested, withdrawing) = match &effects {
+            Value::Object(map) => (
+                map.values()
+                    .any(|effect| pyval::text(effect) == Some("cancel_requested")),
+                !changed && self.being_withdrawn(map)?,
+            ),
+            _ => (false, false),
         };
-        let message = if !changed && self.being_withdrawn(&effects)? {
+        let message = if withdrawing {
             WITHDRAWING
         } else if !changed {
             "already finished; nothing to stop"
@@ -117,13 +118,14 @@ impl Control {
         } else {
             "cancelled"
         };
-        Ok(object(vec![
+        let answer = object(vec![
             ("interruption_id", Value::from(key.as_str())),
             ("thread_id", found.field("thread_id").clone()),
             ("state", found.field("state").clone()),
             ("changed", get(&result, "changed").clone()),
             ("effects", effects),
             ("message", Value::from(message)),
-        ]))
+        ]);
+        Ok((answer, withdrawing))
     }
 }

@@ -585,13 +585,13 @@ impl Control {
         // Cancelled before, and not over yet.
         let mut withdrawing = 0i64;
         for each in &records {
-            match self.cancel_interruption(each.field("interruption_id"), actor) {
+            match self.cancel_told(each.field("interruption_id"), actor) {
                 Err(Failure::Control(_)) => failed += 1,
                 Err(other) => return Err(other),
-                Ok(result) => {
+                Ok((result, still)) => {
                     if pyval::get(&result, "changed").is_ok_and(pyval::truthy) {
                         cancelled += 1;
-                    } else if pyval::get(&result, "message").is_ok_and(cancel::still_withdrawing) {
+                    } else if still {
                         withdrawing += 1;
                     } else {
                         finished += 1;

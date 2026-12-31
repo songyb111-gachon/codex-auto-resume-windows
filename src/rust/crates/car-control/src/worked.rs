@@ -254,12 +254,12 @@ impl Control {
     /// The grade of `version` (`codex-cli X`, canonical) from this home's own records, computed now. None: something it
     /// is counted from is there and could not be read just now.
     fn count_worked(&self, version: &str) -> Option<Worked> {
-        let unread = std::cell::Cell::new(false);
-        let worked = self.count_read(version, &unread);
-        (!unread.get()).then_some(worked)
+        let mut unread = false;
+        let worked = self.count_read(version, &mut unread);
+        (!unread).then_some(worked)
     }
 
-    fn count_read(&self, version: &str, unread: &std::cell::Cell<bool>) -> Worked {
+    fn count_read(&self, version: &str, unread: &mut bool) -> Worked {
         {
             let mut counts = COMPUTED
                 .lock()
@@ -274,7 +274,7 @@ impl Control {
             // No state yet: this product has recovered nothing here, which is "none yet", not "cannot tell".
             Err(reading::Refused::Code(reading::NO_STATE)) => return Worked::of(NONE_YET),
             Err(why) => {
-                unread.set(matches!(why, reading::Refused::Code(reading::STATE_BUSY)));
+                *unread = matches!(why, reading::Refused::Code(reading::STATE_BUSY));
                 return Worked::unavailable();
             }
         };
@@ -292,13 +292,17 @@ impl Control {
         let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
         let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
+        let failed = std::cell::Cell::new(false);
         let lines = reading::log_lines_with(&self.paths, &*clock, &|path| {
             let read = self.host.read_file(path);
-            unread.set(unread.get() || read.is_err());
+            if read.is_err() {
+                failed.set(true);
+            }
             read
         });
         // The log that is missing may name another version around any of the records.
-        if unread.get() {
+        if failed.into_inner() {
+            *unread = true;
             return Worked::unavailable();
         }
         let timeline = evidence::engine_timeline(&lines);

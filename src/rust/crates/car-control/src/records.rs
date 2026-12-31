@@ -296,7 +296,7 @@ struct Listing<'a> {
     cwd_basename: Value,
     home: Value,
     /// Null while they cannot be read.
-    once_words: Value,
+    once_words: Option<bool>,
     usage_check: Value,
 }
 
@@ -313,7 +313,10 @@ impl Listing<'_> {
         item.insert(Str::from("project"), self.project);
         item.insert(Str::from("cwd_basename"), self.cwd_basename);
         item.insert(Str::from("home"), self.home);
-        item.insert(Str::from("once_words"), self.once_words);
+        item.insert(
+            Str::from("once_words"),
+            self.once_words.map_or(Value::Null, Value::Bool),
+        );
         item.insert(Str::from("usage_check"), self.usage_check);
         Ok(Value::Object(item))
     }
@@ -468,9 +471,9 @@ impl Control {
                     project: said("project"),
                     cwd_basename: said("cwd_basename"),
                     home: home.map_or(Value::Null, |home| home.alias.clone()),
-                    once_words: worded.as_ref().map_or(Value::Null, |worded| {
-                        Value::Bool(worded.iter().any(|each| each == key))
-                    }),
+                    once_words: worded
+                        .as_ref()
+                        .map(|worded| worded.iter().any(|each| each == key)),
                     usage_check: usage_check(checked.get(key), record),
                 }
                 .render(&enabled, &watcher)?,

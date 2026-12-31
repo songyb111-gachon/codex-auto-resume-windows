@@ -220,7 +220,7 @@ impl Control {
             .and_then(ticked_at)
             .map(|last| {
                 let now = self.host.now();
-                let beat = Beat::look(self.beat.get(), last, now, self.host.monotonic());
+                let beat = Beat::look(self.beat.take(), last, now, self.host.monotonic());
                 self.beat.set(Some(beat));
                 beat.ticking(now)
             });

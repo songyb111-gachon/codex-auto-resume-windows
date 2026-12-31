@@ -211,7 +211,7 @@ impl<'a> OnceWords<'a> {
     /// `count()`.
     /// A file that cannot be read now has no count.
     pub fn count(&self) -> Result<usize, &'static str> {
-        self.read()?.map(|held| held.len()).ok_or("OSError")
+        self.read()?.map(|held| held.len()).ok_or(READ_UNREADABLE)
     }
 
     /// `_change(change)`: take the lock, reread, `change` the entries (which returns the answer), and write them
