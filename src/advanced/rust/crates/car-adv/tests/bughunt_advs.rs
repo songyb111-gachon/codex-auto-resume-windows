@@ -24,6 +24,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+#[path = "bughunt_advs/late.rs"]
+mod late;
+
 const NOW: u64 = 1_800_000_000;
 
 #[derive(Debug)]
@@ -365,8 +368,9 @@ fn resident(
         offered: None,
         ignored_at: None,
         name: None,
-        alone: false,
-        cut: 0,
+        mailbox: car_adv_courier::courier::mailbox::Mailbox::new(
+            car_adv_courier::courier::telegram::UPDATES,
+        ),
     }
 }
 
@@ -589,7 +593,7 @@ fn a_run_of_a_strangers_long_messages_does_not_hold_the_paired_chats_command() {
             assert!(waited <= 20.0, "{units}: {waited} seconds and not read yet");
         }
         assert_eq!(poller.once(None).unwrap(), 0.0, "nothing is left to read");
-        assert_eq!(poller.cut, 0);
+        assert_eq!(poller.mailbox.cut, 0);
     }
 }
 

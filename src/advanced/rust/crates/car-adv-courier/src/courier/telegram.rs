@@ -6,9 +6,8 @@
 //! ignored without an answer, and so is one older than [`FRESH`] seconds (or more than [`AHEAD`] newer than this PC's
 //! clock). The paired chat's text is read as one of [`COMMANDS`] and nothing else; a command addressed to another bot
 //! by name is passed over. No command sends to Codex. Answers are closed words, numbers and `task N` alone. The offset
-//! is kept before a message is acted on: a command is carried out at most once. A reply that cannot be read makes the
-//! next read ask for one message alone, and one that alone is still too long is passed over by its update_id. Anyone may
-//! send a bot long messages: after [`CUT_WAITS`] replies cut at the limit they cost no more waits, until none is left.
+//! is kept before a message is acted on, and only a new update_id is: a command is carried out at most once. What a reply
+//! that cannot be read leads to is [`mailbox`]'s.
 
 #![allow(clippy::result_unit_err)]
 
@@ -24,6 +23,7 @@ use crate::courier::address;
 use crate::courier::channels::{self, TELEGRAM_API};
 use crate::courier::http::{self, Failure, Opener};
 use crate::courier::keep;
+use crate::courier::mailbox::{self, Mailbox, Unread};
 use crate::courier::main::SharedRuntime;
 use crate::courier::remote::{self as remote_layer, Failed, Layer};
 use crate::credentials::Secrets;
@@ -31,8 +31,9 @@ use crate::state::sql::{self, int, string};
 use crate::statement::Catalogs;
 use crate::vocabulary::ArmingState;
 
+pub use mailbox::{CUT_WAITS, first_update_id};
 use messages::py_split;
-pub use messages::{first_update_id, parse, readable};
+pub use messages::{parse, readable};
 
 pub const TELEGRAM: &str = "telegram_remote";
 pub const TELEGRAM_CONTINUE: &str = "telegram_continue";
@@ -44,7 +45,6 @@ pub const CONFLICT: i64 = 409;
 pub const FRESH: i64 = 300;
 pub const AHEAD: i64 = FRESH;
 pub const UPDATES: i64 = 2;
-pub const CUT_WAITS: usize = 2;
 pub const IGNORED_EVERY: f64 = 3600.0;
 pub const MAX_TEXT: usize = 64;
 pub const LISTED: usize = 20;
@@ -132,6 +132,8 @@ pub struct Listed {
     pub chat: Value,
     pub snapshot: String,
     pub shown: usize,
+    /// The list's own number in the chat, where Telegram said it.
+    pub message: Option<i64>,
 }
 
 /// `Poller(runtime, secrets=, opener=, layer=, clock=, locale=)`: one bot read at a time, and what the paired chat
@@ -149,9 +151,7 @@ pub struct Poller {
     pub ignored_at: Option<f64>,
     /// The bot whose name was asked, by its token, and that name.
     pub name: Option<(String, String)>,
-    pub alone: bool,
-    /// The replies cut at the limit since a read brought nothing.
-    pub cut: usize,
+    pub mailbox: Mailbox,
 }
 
 /// The place in the bot's messages a `remote` row keeps.
@@ -217,13 +217,16 @@ impl Poller {
             {
                 return Ok(false);
             }
-            sql::exec(
+            let kept = sql::exec(
                 connection,
                 "INSERT INTO remote (channel, paired_at, bad_codes, update_offset) VALUES ('telegram', NULL, 0, ?) \
                  ON CONFLICT(channel) DO UPDATE SET update_offset = excluded.update_offset",
                 &[int(offset)],
             )?;
-            Ok(true)
+            match kept {
+                1 => Ok(true),
+                _ => Err(crate::state::Error::state("the place could not be kept")),
+            }
         })
     }
 
@@ -256,11 +259,10 @@ impl Poller {
         if self.pairing_now() {
             return Ok(IDLE);
         }
-        let mut offset = self.offset();
-        let alone = std::mem::replace(&mut self.alone, false) || self.cut > CUT_WAITS;
+        let offset = self.offset();
         let url = format!(
             "{TELEGRAM_API}{token}/getUpdates?timeout={POLL}&offset={offset}&limit={}",
-            if alone { 1 } else { UPDATES }
+            self.mailbox.limit()
         );
         let reply = match http::get(
             &url,
@@ -294,81 +296,15 @@ impl Poller {
         }
         let found = match readable(&reply) {
             Ok(Some(found)) => found,
-            _ => return self.unread((&token, &chat), offset, alone, &reply),
+            _ => return self.unread((&token, &chat), offset, &reply),
         };
-        if found.is_empty() {
-            self.cut = 0;
-        }
-        let start = offset;
-        for update in &found {
-            if let Some(Value::Int(number)) = update.get("update_id")
-                && let Some(number) = number.as_i64()
-                && number >= offset
-            {
-                offset = number.saturating_add(1);
-            }
-        }
-        if !self.keep_offset((&token, &chat), start, offset)? {
+        self.mailbox.read(found.is_empty());
+        let (updates, after) = mailbox::unseen(&found, offset);
+        if !self.keep_offset((&token, &chat), offset, after)? {
             return Ok(0.0);
         }
-        let mut ignored = false;
+        let ignored = self.obey(&token, &chat, &updates);
         let now = (self.clock)();
-        for update in &found {
-            let message = match update.get("message") {
-                Some(Value::Object(message)) => message.clone(),
-                _ => Map::new(),
-            };
-            let sender = match message.get("chat") {
-                Some(Value::Object(chat)) => chat.get("id").cloned(),
-                _ => None,
-            };
-            let sent_at = message.get("date").cloned();
-            let fresh = match (&sender, &sent_at) {
-                (Some(Value::Int(_)), Some(Value::Int(at))) => match at.as_i64() {
-                    Some(at) => {
-                        let age = now - at as f64;
-                        sql::py_eq(sender.as_ref().unwrap_or(&Value::Null), &chat)
-                            && -(AHEAD as f64) <= age
-                            && age <= FRESH as f64
-                    }
-                    None => false,
-                },
-                _ => false,
-            };
-            if !fresh {
-                ignored = true;
-                continue;
-            }
-            if !self.stands(&token, &chat) {
-                break;
-            }
-            self.keep_name(&token, &chat, message.get("chat").unwrap_or(&Value::Null));
-            let text = message.get("text").cloned().unwrap_or(Value::Null);
-            if self.elsewhere(&token, &text) {
-                continue;
-            }
-            // asking a bot its own name can take as long as any request does
-            if !self.stands(&token, &chat) {
-                break;
-            }
-            self.offered = None;
-            self.listed = self
-                .listed
-                .take()
-                .filter(|listed| listed.token == token && sql::py_eq(&listed.chat, &chat));
-            let said = self.answer(&text);
-            if self.reply(&token, &chat, &said).is_err() {
-                continue;
-            }
-            if let Some((snapshot, shown)) = self.offered.take() {
-                self.listed = Some(Listed {
-                    token: token.clone(),
-                    chat: chat.clone(),
-                    snapshot,
-                    shown,
-                });
-            }
-        }
         if ignored
             && self
                 .ignored_at
@@ -377,7 +313,7 @@ impl Poller {
             self.ignored_at = Some(now);
             self.counted(TELEGRAM, "ignored")?;
         }
-        Ok(if !found.is_empty() && offset == start {
+        Ok(if !found.is_empty() && after == offset {
             AFTER_FAILURE
         } else {
             0.0
@@ -434,8 +370,8 @@ impl Poller {
         Some(name.to_lowercase()) != self.own_name(token)
     }
 
-    /// `reply(token, chat, text)`: the paired chat answered (sendMessage).
-    pub fn reply(&self, token: &str, chat: &Value, text: &str) -> Result<&'static str, Failure> {
+    /// `reply(token, chat, text)`: the paired chat answered (sendMessage); the answer's number in it, where it is said.
+    pub fn reply(&self, token: &str, chat: &Value, text: &str) -> Result<Option<i64>, Failure> {
         let mut body = Map::new();
         body.insert(Str::from("chat_id"), chat.clone());
         body.insert(Str::from("text"), Value::from(text));
@@ -445,13 +381,14 @@ impl Poller {
             &car_machine::json::Options::new().ensure_ascii(false),
         )
         .map_err(|_| car_machine::lax::FaultKind::Encoding)?;
-        http::post(
+        http::posted(
             &format!("{TELEGRAM_API}{token}/sendMessage"),
             body.as_bytes(),
             &[("Content-Type", "application/json")],
             http::TIMEOUT as f64,
             self.opener.as_ref(),
         )
+        .map(|reply| messages::number_sent(&reply))
     }
 
     // ---------------------------------------------------------------------------- the commands

@@ -143,7 +143,8 @@ fn item<'a>(row: &'a Value, key: &str) -> Result<&'a Value, Failed> {
     }
 }
 
-fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
+/// `row[key]`, or null where the row has no such key or is no object.
+pub(crate) fn field<'a>(row: &'a Value, key: &str) -> &'a Value {
     match row {
         Value::Object(map) => map.get(key).unwrap_or(&car_machine::json::NULL),
         _ => &car_machine::json::NULL,
