@@ -68,6 +68,17 @@ fn claim(index: usize, confirmed: &Confirmed) -> Claim {
     Claim::of(row, confirmed, NOW).unwrap()
 }
 
+fn engine<'a>(
+    system: &'a car_codex::system::Platform,
+    program: &'a str,
+    home: &'a Path,
+) -> Engine<'a> {
+    Engine {
+        clock: &|| NOW + 60,
+        ..Engine::new(system, program, home, &|| true)
+    }
+}
+
 fn exercise(root: &Path) {
     use Answer::*;
     let folder = root.join("OpenAI/Codex/bin/abc");
@@ -122,7 +133,7 @@ fn exercise(root: &Path) {
     {
         fs::write(folder.join("scenario"), scenario).unwrap();
         let _ = fs::remove_file(&log);
-        let mut engine = Engine::new(&system, program, &home);
+        let mut engine = engine(&system, program, &home);
         (engine.admission, engine.follow) = (admission, follow);
         let asked = Cell::new(0);
         let mut heard = Vec::new();
@@ -160,7 +171,7 @@ fn exercise(root: &Path) {
     // Nothing leaves without the guard's yes, and a stop asked for before the message is as good as a no.
     fs::write(folder.join("scenario"), "returns").unwrap();
     fs::remove_file(&log).unwrap_or_default();
-    let engine = Engine::new(&system, program, &home);
+    let engine = engine(&system, program, &home);
     let held = Refused(Refusal::NotPermitted);
     for (index, permitted, stopped) in [
         (100, Some(false), false),
@@ -181,11 +192,37 @@ fn exercise(root: &Path) {
         );
         assert_eq!(answer, held);
     }
+    // What was true for the claim is asked again at the hand-over itself: the PC slept, or the switch went off meanwhile.
+    for (index, late, armed, refusal) in [
+        (105, 61, true, Refusal::TooLate),
+        (106, -1, true, Refusal::TooLate),
+        (107, 60, false, Refusal::TurnedOff),
+    ] {
+        let (now, on) = (Cell::new(NOW), Cell::new(true));
+        let engine = Engine {
+            clock: &|| now.get(),
+            armed: &|| on.get(),
+            ..engine
+        };
+        let answer = send(
+            &engine,
+            claim(index, &confirmed),
+            &mut |body| {
+                now.set(NOW + late);
+                on.set(armed);
+                body(true);
+                Ok(())
+            },
+            &|| false,
+            &mut |_| panic!("nothing was sent"),
+        );
+        assert_eq!(answer, Refused(refusal));
+    }
     // A program that is not where an official one stands is not started, and the guard is not even asked.
     let copy = root.join("codex.exe");
     fs::copy(program, &copy).unwrap();
     let answer = send(
-        &Engine::new(&system, copy.to_str().unwrap(), &home),
+        &self::engine(&system, copy.to_str().unwrap(), &home),
         claim(103, &confirmed),
         &mut |_| panic!("no engine, no guard"),
         &|| false,

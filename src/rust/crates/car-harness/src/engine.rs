@@ -197,10 +197,10 @@ fn raised(class: &str) -> Value {
     object([("raised", Value::from(class))])
 }
 
-fn unit(found: Py<()>) -> Value {
+fn unit(found: car_engine::Res<()>) -> Value {
     match found {
         Ok(()) => Value::Null,
-        Err(class) => raised(class),
+        Err(fault) => raised(fault.class()),
     }
 }
 
@@ -360,7 +360,7 @@ fn step(session: &mut Session, request: &Map) -> Value {
                 now,
             ) {
                 Ok(held) => Value::from(held),
-                Err(class) => raised(class),
+                Err(fault) => raised(fault.class()),
             }
         }
         "retiring" => {
@@ -390,7 +390,7 @@ fn step(session: &mut Session, request: &Map) -> Value {
                     "watch_needed",
                     match engine.watch_needed() {
                         Ok(found) => Value::Bool(found),
-                        Err(class) => raised(class),
+                        Err(fault) => raised(fault.class()),
                     },
                 ),
                 ("activity", {

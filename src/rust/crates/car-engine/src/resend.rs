@@ -9,7 +9,6 @@
 use car_machine::domain::newtypes::HomeKey;
 use car_machine::domain::record::RecordRef;
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 use car_machine::vocab_gen::domain_states::{OBSERVING, OUTCOMES};
 use car_policy::classify::failures::{self, USAGE_LIMIT};
 use car_policy::classify::gates::{
@@ -21,7 +20,7 @@ use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, Sch
 use crate::delivery::Outcome;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
-use crate::{Engine, RecordState, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// How many records the memory of sightings - and of looks that found no trace - holds before it is emptied.
 pub const REMEMBERED: usize = 4096;
@@ -121,7 +120,7 @@ impl Engine {
                 continue;
             }
             self.glimpsed.set(false);
-            if car_scheduler::caught(|| self.resend(&key, now)).is_err() {
+            if crate::caught::guarded(|| self.resend(&key, now)).is_err() {
                 self.log(None, "eligibility_check_failed_no_submission", Value::Null);
             }
             // Any reader on the way may have been the only one to see it queued: by the next watch a person has taken
@@ -133,7 +132,7 @@ impl Engine {
     }
 
     /// `_resend(key, now)`: every condition the module names, in order; the first that fails returns, writing nothing.
-    fn resend(&mut self, key: &str, now: f64) -> Py<()> {
+    fn resend(&mut self, key: &str, now: f64) -> Res<()> {
         let Some(row) = self.store.get(key)? else {
             return Ok(());
         };
@@ -272,7 +271,7 @@ impl Engine {
 
     /// `_after_resend(reserved, outcome)`: what came of a resend's send that was not accepted: an uncertain submission
     /// again, never a wait.
-    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Py<()> {
+    pub(crate) fn after_resend(&mut self, reserved: &Row, outcome: Outcome) -> Res<()> {
         let reason = if outcome == Outcome::NotStarted {
             "queue_process_not_started"
         } else {
@@ -290,7 +289,7 @@ impl Engine {
 
     /// `watch_resent()`: once a tick, paused or not, only for a plug that may ask, at most once a minute: a resent
     /// continuation that ran whose proof Codex's history now holds twice.
-    pub fn watch_resent(&mut self) -> Py<()> {
+    pub fn watch_resent(&mut self) -> Res<()> {
         if self.plug.is_null() {
             return Ok(());
         }
@@ -318,8 +317,7 @@ impl Engine {
                     .is_some_and(|gates| gates.contains(RESEND) || gates.contains('\\'))
         };
         let home = HomeKey::new(self.home_key.as_str().into());
-        let found = self.swept(&states, Some(&home), None, &mut wanted);
-        for row in found.map_err(|fault| fault.class())? {
+        for row in self.swept(&states, Some(&home), None, &mut wanted)? {
             let row = row.into_row();
             if !was_resent(&row) {
                 continue;
@@ -329,18 +327,14 @@ impl Engine {
                 .into_iter()
                 .find_map(|name| py::arithmetic(get(&row, name)).filter(|at| at.is_finite()));
             let Some(sent) = sent else {
-                let id = s(&row, "interruption_id");
-                self.unjudged(
-                    &s(&row, "thread_id"),
-                    &Value::from(id),
-                    "reconciliation_unavailable",
-                );
+                let id = s(&row, "interruption_id").into();
+                self.unjudged(&s(&row, "thread_id"), &id, "reconciliation_unavailable");
                 continue;
             };
             if now - sent > window {
                 continue;
             }
-            let looked = (|| -> Py<()> {
+            let looked = (|| -> Res<()> {
                 let proof = self.proof(&row);
                 if self
                     .source
@@ -366,7 +360,8 @@ impl Engine {
                         Some(now),
                         None,
                         0,
-                    )
+                    )?;
+                    Ok(())
                 }
             })();
             if looked.is_err() {

@@ -1,4 +1,4 @@
-//! The reader: serde_json (D5), read straight into Python's values as `json.loads` gives them (seat R1: one pass and
+//! The reader: serde_json, read straight into Python's values as `json.loads` gives them (one pass and
 //! one tree, where it was serde_json's `Value` converted afterwards; every answer, error and order the same).
 //!
 //! Where serde_json and `json.loads` part (neither the wire nor the goldens reach these):
@@ -81,7 +81,7 @@ fn read<'de, R: serde_json::de::Read<'de>>(
 
 /// The first integer past Python's digit limit, in the order the reference met them: its reader built the whole
 /// document first and then converted it item by item, so a key given twice is met once, at its first place, with its
-/// last value (seat R1 reads straight into a `Value`, and keeps that order by looking only at what was kept).
+/// last value (this reads straight into a `Value`, and keeps that order by looking only at what was kept).
 fn first_long_int(value: &Value) -> Option<usize> {
     let mut pending = vec![value];
     while let Some(each) = pending.pop() {
@@ -99,7 +99,7 @@ fn first_long_int(value: &Value) -> Option<usize> {
 /// one-entry map under this key, as it reaches serde_json's own `Value`.
 const NUMBER_TOKEN: &str = "$serde_json::private::Number";
 
-/// Reads one value straight into [`Value`] (seat R1: once, where the reader before it built serde_json's tree and
+/// Reads one value straight into [`Value`] (once, where the reader before it built serde_json's tree and
 /// converted it). It notes in the cell that an integer past the digit limit was read, and keeps it: the limit is
 /// checked over the finished value, as the conversion checked it.
 #[derive(Clone, Copy)]

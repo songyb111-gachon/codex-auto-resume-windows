@@ -1,4 +1,4 @@
-//! car-scheduler: what became of a continuation that was sent (`engine/reconcile.py`, PLAN 1.2 row 9, seat S4.1).
+//! car-scheduler: what became of a continuation that was sent (`engine/reconcile.py`).
 //!
 //! The watch loop, the marker that says a message of ours is in Codex's queue, taking one back, and matching a turn
 //! that started to the record that asked for it. This is where a send that may have happened is settled one way or the
@@ -26,7 +26,7 @@ use car_machine::pyval::Py;
 
 pub use watch::{Reason, SETTLED, Undetermined, settled};
 
-/// `try: body() except Exception: ...` for a panic as well as an error (D15): where the reference catches every
+/// `try: body() except Exception: ...` for a panic as well as an error: where the reference catches every
 /// exception - one record's look, one send - a panic is caught too and answers as the exception the reference meets
 /// there would (`Err("Exception")`), so it costs that record alone and never the tick. car-machine's one catcher.
 pub fn caught<T>(body: impl FnOnce() -> Py<T>) -> Py<T> {

@@ -1,4 +1,4 @@
-//! `files::replace` and `files::rename` are os.replace and os.rename (review 5, S2): MoveFileExW alone. A target
+//! `files::replace` and `files::rename` are os.replace and os.rename: MoveFileExW alone. A target
 //! another handle holds open with FILE_SHARE_DELETE is not replaced (5), where std's rename would replace it; an
 //! existing target is not renamed over (183).
 

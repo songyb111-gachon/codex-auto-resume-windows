@@ -31,7 +31,7 @@ click: #1 missing null | #2 false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 reading: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 reading.available: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 answered: #3 missing | #4 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed | #5 map
-answered.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #6 later | #7 nan inf huge word surrogate listed
+answered.reset_at: = missing null false true 0 -0.0 7 -2 1.5 | #6 later | #7 nan inf huge empty word surrogate list listed map
 answered.category: #8 missing null | #9 false | #10 true | #11 0 | #12 -0.0 | #13 7 | #14 -2 | #15 1.5 | #16 later | #17 nan | #18 inf | #19 huge | #20 empty | #21 word | #22 surrogate | #23 list | #24 listed | #25 map
 row.category: #26 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.completed_at: = missing null false true 0 -0.0 7 -2 1.5 nan empty word surrogate list listed map | #27 later inf huge

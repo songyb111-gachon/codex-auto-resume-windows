@@ -1,6 +1,5 @@
 //! A window's surface: a D3D11 device, its flip-model swap chain and the Direct2D target on it, in one struct
-//! ([`Held`]) that is dropped and made again when the graphics card, its driver or the session it ran in goes away
-//! (WINDOW-DESIGN.md 3.4).
+//! ([`Held`]) that is dropped and made again when the graphics card, its driver or the session it ran in goes away.
 //!
 //! [`Canvas::draw`] is the whole of it for a caller: it hands the areas that changed, `paint` is asked to draw each,
 //! and the frame is shown. When the device is lost anywhere in between, everything on it is made again and `paint` is

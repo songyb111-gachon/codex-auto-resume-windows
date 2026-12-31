@@ -1,4 +1,4 @@
-//! The request files of `usage-checks/` are taken and read as Python's `Path.unlink` and `float` do (bug hunt CORE-2, CORE-7).
+//! The request files of `usage-checks/` are taken and read as Python's `Path.unlink` and `float` do.
 
 use std::path::Path;
 use std::sync::Arc;

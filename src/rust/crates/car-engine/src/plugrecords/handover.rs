@@ -7,6 +7,7 @@ use car_machine::pyval::Py;
 use car_policy::plug::{Edition, RecordPurpose};
 
 use super::{Engine, Handed, has_ended};
+use crate::Res;
 use crate::rec::columns;
 use crate::seam::{GuardBody, GuardReply, LaunchGuard};
 
@@ -140,13 +141,8 @@ pub(crate) fn guarded_send(
     words: &Str,
     client_id: Option<&str>,
     guard: &dyn LaunchGuard,
-) -> Py<Value> {
-    if !guard.prepared()
-        || !matches!(
-            guard.try_enter(&mut Bool).map_err(|e| e.class())?,
-            Bool(true)
-        )
-    {
+) -> Res<Value> {
+    if !guard.prepared() || !matches!(guard.try_enter(&mut Bool)?, Bool(true)) {
         return Ok(refused_launch());
     }
     let still = || guard.prepared() && matches!(guard.try_enter(&mut Bool), Ok(Bool(true)));

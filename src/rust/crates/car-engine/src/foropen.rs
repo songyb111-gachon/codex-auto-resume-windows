@@ -7,14 +7,14 @@
 use car_machine::domain::record::{Record, Timestamp};
 use car_machine::domain::states::may_be_queued;
 use car_machine::json::Value;
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::gates::{PASS, PLUGGED, Vector, WAIT, decode_gates, gate};
 use car_policy::plug::{Alternative, QueuedRoute, answers::UnloadedAnswer};
 
 use crate::dispatch::Route;
-use crate::py::{self, get, with};
+use crate::py::{self, get, kept_time, with};
 use crate::rec::{columns, state_of};
-use crate::{Engine, RecordState, Row};
+use crate::{Engine, RecordState, Res, Row};
 
 /// The longest a continuation is kept in Codex's queue for when its conversation is opened: 30 days and an hour.
 pub const DEFERRED_LONGEST: f64 = 30.0 * 86400.0 + 3600.0;
@@ -29,7 +29,7 @@ impl Engine {
         channel: bool,
         client: Option<&str>,
         vector: &mut Vector,
-    ) -> Py<bool> {
+    ) -> Res<bool> {
         let open = route.is_some_and(|route| route.is(Alternative::QueueForOpen));
         let session = route.is_some_and(|route| route.is(Alternative::ToSession));
         if !(open || session) || (!channel && client.is_none()) {
@@ -56,7 +56,7 @@ impl Engine {
     }
 
     /// `for_open(row)`: whether `row` was sent for its conversation to be opened.
-    pub fn for_open(row: &Row) -> Py<bool> {
+    pub fn for_open(row: &Row) -> Res<bool> {
         let queued = may_be_queued(get(row, "state"), get(row, "queue_id"))?
             || state_of(row) == Some(RecordState::Submitting);
         Ok(queued
@@ -65,7 +65,7 @@ impl Engine {
     }
 
     /// `_open_reason(row, loaded, now)`: why a continuation queued for opening is taken back now, or None.
-    pub fn open_reason(&mut self, row: &Row, loaded: &Value, now: f64) -> Py<Option<String>> {
+    pub fn open_reason(&mut self, row: &Row, loaded: &Value, now: f64) -> Res<Option<String>> {
         let record = columns(row);
         let key = record.id().or_empty();
         if pyval::is(loaded, "loaded") {
@@ -76,10 +76,7 @@ impl Engine {
         self.loaded_since.remove(key);
         // The plug is told the time as it is kept. Null, zero and "" are none: the send counts then, and now after it.
         let kept = |which, name| {
-            let set = record
-                .timestamp(which)
-                .arithmetic()
-                .is_some_and(py::kept_time);
+            let set = record.timestamp(which).arithmetic().is_some_and(kept_time);
             set.then(|| get(row, name).clone())
         };
         let since = kept(Timestamp::FirstQueued, "first_queued_at")
@@ -123,7 +120,7 @@ impl Engine {
     }
 
     /// `_for_open_rests(row)`: whether the one-second watch leaves a continuation queued for opening alone this pass.
-    pub fn for_open_rests(&mut self, row: &Row) -> Py<bool> {
+    pub fn for_open_rests(&mut self, row: &Row) -> Res<bool> {
         let record = columns(row);
         let Some(seen) = self.for_open_seen.get(record.id().or_empty()).copied() else {
             return Ok(false);

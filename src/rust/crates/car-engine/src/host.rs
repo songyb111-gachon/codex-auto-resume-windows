@@ -13,7 +13,12 @@ use car_machine::pyval::Py;
 use car_scheduler::Host;
 
 use crate::rec::columns;
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
+
+/// The watch still asks for the class of a fault alone.
+fn class(fault: Fault) -> &'static str {
+    fault.class()
+}
 
 impl Host for Engine {
     fn clock(&self) -> f64 {
@@ -88,7 +93,7 @@ impl Host for Engine {
         &mut self.watch_offset
     }
     fn records(&self, states: &[&str]) -> Py<Vec<Row>> {
-        Engine::records(self, states)
+        Engine::records(self, states).map_err(class)
     }
     fn records_with(&self, states: &[RecordState]) -> Result<Vec<Record>, Fault> {
         // The scenario proxy may change homes after constructing the engine.
@@ -131,7 +136,7 @@ impl Host for Engine {
         event: Option<&str>,
         extra: Row,
     ) -> Py<()> {
-        Engine::transition(self, row, state, reason, delay, event, extra)
+        Engine::transition(self, row, state, reason, delay, event, extra).map_err(class)
     }
     fn moved(&mut self, row: &Row, state: &str) {
         Engine::moved(self, row, state)
@@ -166,26 +171,25 @@ impl Host for Engine {
         Engine::foreign(self, row, turn)
     }
     fn valid_interruption(&mut self, row: &Row) -> Py<bool> {
-        Engine::valid_interruption(self, row)
+        Engine::valid_interruption(self, row).map_err(class)
     }
     fn superseded(&mut self, row: &Row) -> Result<bool, Fault> {
         // A missing turn during a rebuild is a wait, just as it is before a claim.
         Ok(self
-            .unsendable(row)
-            .map_err(Fault::from_class)?
+            .unsendable(row)?
             .is_some_and(|(_, _, delay)| delay == 0.0))
     }
     fn loaded(&mut self, thread_id: &str) -> Py<Value> {
-        Engine::loaded(self, thread_id)
+        Engine::loaded(self, thread_id).map_err(class)
     }
     fn for_open(&self, row: &Row) -> Py<bool> {
-        Engine::for_open(row)
+        Engine::for_open(row).map_err(class)
     }
     fn to_session(&self, row: &Row) -> bool {
         Engine::to_session(row)
     }
     fn open_reason(&mut self, row: &Row, loaded: &Value, now: f64) -> Py<Option<String>> {
-        Engine::open_reason(self, row, loaded, now)
+        Engine::open_reason(self, row, loaded, now).map_err(class)
     }
     fn session_reason(&self, row: &Row, loaded: &Value, now: f64) -> Option<String> {
         Engine::session_reason(self, row, loaded, now)
@@ -203,10 +207,10 @@ impl Host for Engine {
         Engine::observing(self, settings)
     }
     fn waiting_state(&self, row: &Row) -> Py<String> {
-        Engine::waiting_state(self, row)
+        Engine::waiting_state(self, row).map_err(class)
     }
     fn for_open_rests(&mut self, row: &Row) -> Py<bool> {
-        Engine::for_open_rests(self, row)
+        Engine::for_open_rests(self, row).map_err(class)
     }
     /// v0.6.27 beta (P23): `plug.verify(row)` - NOT_CONFIRMED is `channel_not_taken`; NULL is never asked.
     fn channel_reason(&self, row: &Row, now: f64) -> Py<Option<String>> {
@@ -239,15 +243,15 @@ impl Engine {
     }
 
     /// `watch_needed()` (engine/reconcile.py): whether anything may be sitting in Codex's queue right now.
-    pub fn watch_needed(&self) -> Py<bool> {
-        car_scheduler::watch::watch_needed(self)
+    pub fn watch_needed(&self) -> Res<bool> {
+        car_scheduler::watch::watch_needed(self).map_err(Fault::from)
     }
 
     /// `watch()` (engine/reconcile.py): one pass over everything that may be in Codex's queue.
-    pub fn watch(&mut self) -> Py<()> {
-        self.bind_home().map_err(|error| error.class())?;
+    pub fn watch(&mut self) -> Res<()> {
+        self.bind_home()?;
         self.retry_refunds();
-        car_scheduler::watch::watch(self)
+        car_scheduler::watch::pass(self, false)
     }
 
     /// The interruption id of a record, for the callers that name one.

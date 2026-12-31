@@ -1,5 +1,5 @@
 //! A window: from its creation to its end one owner, what happens to it in few typed words, and the frame Windows is
-//! told of it (WINDOW-DESIGN.md 3.2, 3.3, 3.6; seat W0a).
+//! told of it.
 //!
 //! | here | what |
 //! |---|---|

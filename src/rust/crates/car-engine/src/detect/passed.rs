@@ -42,11 +42,13 @@ impl Engine {
 
     /// A failed turn that cannot be judged as it reads now: the event is said once for it, and a later look may do more.
     pub(crate) fn unjudged(&mut self, thread_id: &str, turn_id: &Value, event: &str) {
-        if self
-            .skips_told
-            .keep_pair(&turn_key(turn_id), event, SKIPS_KEPT)
-        {
-            self.log(Some(thread_id), event, Value::Null);
+        self.say_once(thread_id, &turn_key(turn_id), event, event);
+    }
+
+    /// One line about what `id` names, once for each `why`.
+    pub(crate) fn say_once(&mut self, thread: &str, id: &str, why: &str, event: &str) {
+        if self.skips_told.keep_pair(id, why, SKIPS_KEPT) {
+            self.log((!thread.is_empty()).then_some(thread), event, Value::Null);
         }
     }
 
@@ -109,7 +111,7 @@ impl Engine {
         }
         if said.len() > SKIPS_AT_ONCE {
             let more = (said.len() - SKIPS_AT_ONCE).to_string();
-            self.log(None, "not_taken_up_more", Value::from(more));
+            self.log(None, "not_taken_up_more", more.into());
         }
         let seen = read.seen();
         if self
@@ -118,7 +120,7 @@ impl Engine {
             .is_none_or(|old| !py::eq(old, seen))
         {
             self.seen_failed = Some(seen.clone());
-            self.log(None, "failed_turns_seen", Value::from(py_str(seen)));
+            self.log(None, "failed_turns_seen", py_str(seen).into());
         }
     }
 }

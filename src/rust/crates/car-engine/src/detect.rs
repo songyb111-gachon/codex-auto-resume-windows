@@ -8,7 +8,7 @@ use crate::RecordState;
 use car_machine::domain::record::{RecordRef, Timestamp};
 use car_machine::domain::{skips, states};
 use car_machine::json::{Map, Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_machine::vocab_gen::domain_skips::{CATEGORY_OFF, CONVERSATION_OFF};
 use car_policy::classify::failures::{self, UNKNOWN, USAGE_LIMIT};
 use car_policy::classify::{guards, ladder, needsyou};
@@ -17,11 +17,11 @@ use car_scheduler::TurnRow;
 
 use crate::lags::available;
 use crate::options::limits_of;
-use crate::py::{self, WRONG_KIND, field, get, row};
+use crate::py::{self, WRONG_KIND, field, get, next_count, row};
 use crate::rec::{columns, state_of};
 use crate::relaxed::UNADMITTED_SECONDS;
 use crate::seam::{Register, ResetHint};
-use crate::{Detection, Engine, Rec, Row};
+use crate::{Detection, Engine, Rec, Res, Row};
 
 mod passed;
 pub use passed::{PASSED_OVER_SECONDS, SKIPS_AT_ONCE, SKIPS_KEPT};
@@ -32,20 +32,21 @@ pub type Why = (String, Value);
 
 impl Engine {
     /// `waiting_state(row)`: the wait a record returns to when it goes back to waiting now.
-    pub fn waiting_state(&self, row: &Row) -> Py<String> {
+    pub fn waiting_state(&self, row: &Row) -> Res<String> {
         states::waiting_state(&Value::Object(row.clone()), &Value::Float(self.now()))
             .map(str::to_owned)
+            .map_err(Into::into)
     }
 
     /// `_keyed(found)`: a failure as this engine's home knows it (v0.6.15-beta).
-    pub fn keyed(&self, found: Option<Map>) -> Py<Option<Map>> {
+    pub fn keyed(&self, found: Option<Map>) -> Res<Option<Map>> {
         let found = self.known_here(found.map(Detection::from_row))?;
         Ok(found.map(Detection::into_row))
     }
 
-    pub(crate) fn known_here(&self, found: Option<Detection>) -> Py<Option<Detection>> {
+    pub(crate) fn known_here(&self, found: Option<Detection>) -> Res<Option<Detection>> {
         let here = found.map(|found| found.in_home(&self.home_key));
-        here.transpose().map_err(|error| error.0)
+        here.transpose().map_err(|error| error.0.into())
     }
 
     /// `supersede_reason(row)`: why this interruption is no longer the one to recover.
@@ -93,18 +94,18 @@ impl Engine {
     }
 
     /// `detection_since(settings)`: where the look-back window opens (A16).
-    pub fn detection_since(&self, settings: &Row) -> Py<f64> {
+    pub fn detection_since(&self, settings: &Row) -> Res<f64> {
         self.since_armed(py::arithmetic(get(settings, "armed_at")))
     }
 
     /// Only a number, a boolean among them, says when recovery was armed. Without one nothing is detected.
-    fn since_armed(&self, at: Option<f64>) -> Py<f64> {
+    fn since_armed(&self, at: Option<f64>) -> Res<f64> {
         let armed = at.ok_or(WRONG_KIND)?;
         Ok(0.0_f64.max(armed - self.options.detection_lookback_seconds))
     }
 
     /// `not_taken_up(record)`: why a failure the history brought is still not taken up, or None.
-    pub fn not_taken_up(&self, record: &Map) -> Py<Option<Why>> {
+    pub fn not_taken_up(&self, record: &Map) -> Res<Option<Why>> {
         let enabled = self
             .store
             .thread_enabled(columns(record).thread_id().or_empty())?;
@@ -124,14 +125,14 @@ impl Engine {
 
     // --------------------------------------------------------------- collect
     /// `_owner(thread_id, turn_id)`: which of our records put its continuation into this turn, if any.
-    pub fn owner(&mut self, thread_id: &str, turn_id: &str) -> Py<Option<String>> {
+    pub fn owner(&mut self, thread_id: &str, turn_id: &str) -> Res<Option<String>> {
         self.lineage(thread_id, turn_id)
             .map(|(id, confirmed)| id.filter(|_| confirmed))
-            .map_err(|err| err.0)
+            .map_err(|err| err.0.into())
     }
 
     /// `_legacy_carry(detection)`: the v0.5 no-progress carry, for a predecessor recorded before chains existed.
-    fn legacy_carry(&mut self, detection: RecordRef<'_>) -> Py<Value> {
+    fn legacy_carry(&mut self, detection: RecordRef<'_>) -> Res<Value> {
         let thread = detection.thread_id().or_empty();
         let previous: Vec<Row> = self
             .claimed(thread)?
@@ -157,10 +158,10 @@ impl Engine {
         if progress.answered() {
             return Ok(Value::Null); // something happened; the chain starts over
         }
-        py::next_count(get(last, "no_progress_count"))
+        next_count(get(last, "no_progress_count"))
     }
 
-    pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Py<()> {
+    pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Res<()> {
         let settings = self.store.try_session().map_err(|error| error.class())?;
         if !settings.enabled().coerced() {
             return Ok(());
@@ -194,7 +195,7 @@ impl Engine {
                 if error.class() == "SourceError" && self.source.history_fallback() {
                     *recorded_only = true;
                 }
-                return Err(error.class());
+                return Err(error);
             }
         };
         for turn in &mut found {
@@ -272,7 +273,7 @@ impl Engine {
         failure: RecordRef<'_>,
         shape: &Value,
         quiet: bool,
-    ) -> Py<Option<(Detection, ResetHint)>> {
+    ) -> Res<Option<(Detection, ResetHint)>> {
         let mut entry = failure.to_row().clone();
         entry.insert(Str::from("shape"), shape.clone());
         let entry = Value::Object(entry);
@@ -297,7 +298,7 @@ impl Engine {
         match self.store.get(&key) {
             Ok(None) => {}
             Ok(Some(_)) => return Ok(None),
-            Err(error) if !self.damaged(thread) => return Err(error),
+            Err(error) if !self.damaged(thread) => return Err(error.into()),
             Err(_) => {
                 self.unjudged_turn(failure);
                 return Ok(None);
@@ -364,7 +365,7 @@ impl Engine {
         admissible: bool,
         asking: bool,
         corroborated: Option<ResetHint>,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let found = record.as_ref();
         let whole = found.to_row();
         let turn_id = get(whole, "turn_id");

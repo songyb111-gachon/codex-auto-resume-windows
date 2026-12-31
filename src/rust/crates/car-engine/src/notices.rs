@@ -7,13 +7,12 @@
 use car_machine::domain::ids;
 use car_machine::domain::record::Timestamp;
 use car_machine::json::{Map, Value};
-use car_machine::pyval::Py;
 use car_policy::classify::needsyou;
 use car_scheduler::TurnRow;
 
 use crate::py::{WRONG_KIND, get, row};
 use crate::rec::columns;
-use crate::{Detection, Engine};
+use crate::{Detection, Engine, Res};
 
 impl Engine {
     /// `tell_needs_you(failures, since)`: raise each notice not raised before. A notice that cannot be raised costs
@@ -29,7 +28,7 @@ impl Engine {
         }
     }
 
-    fn needs_you(&mut self, failures: &[TurnRow], since: f64, now: f64) -> Py<()> {
+    fn needs_you(&mut self, failures: &[TurnRow], since: f64, now: f64) -> Res<()> {
         let kinds = needsyou::kinds(&self.policy());
         for failure in failures {
             let turn = failure.as_ref();
@@ -59,7 +58,7 @@ impl Engine {
                         self.notice(key, thread, category, now, Map::new())?;
                     }
                     Ok(Some(_)) => {}
-                    Err(error) if !self.damaged(thread) => return Err(error),
+                    Err(error) if !self.damaged(thread) => return Err(error.into()),
                     Err(_) => {
                         let id = get(turn.to_row(), "turn_id");
                         self.unjudged(thread, id, "needs_you_unavailable");
@@ -88,7 +87,7 @@ impl Engine {
     }
 
     /// `_notice(key, thread_id, kind, now, **detail)`: one notice, kept and told the first time only.
-    fn notice(&mut self, key: &str, thread_id: &str, kind: &str, now: f64, detail: Map) -> Py<()> {
+    fn notice(&mut self, key: &str, thread_id: &str, kind: &str, now: f64, detail: Map) -> Res<()> {
         if !self.store.raise_notice(key, thread_id, kind, now)? {
             return Ok(());
         }

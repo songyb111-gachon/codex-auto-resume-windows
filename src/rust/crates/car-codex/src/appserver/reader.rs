@@ -212,7 +212,7 @@ impl Reader {
 }
 
 /// The reader's thread (a deep stack: car-machine `stack`). Anything `_read` does not catch ends it, as it ended the
-/// reference's thread (D15): quietly, its sender dropped, so the caller meets the closed stream (F6) and the session's
+/// reference's thread: quietly, its sender dropped, so the caller meets the closed stream and the session's
 /// close joins it clean.
 pub(super) fn spawn_reader(
     stdout: impl Read + Send + 'static,

@@ -1,5 +1,5 @@
-//! What Codex's own files are read as when one of them was away, unfinished or replaced at an earlier look (v0.6.29, the
-//! correctness review of step R5: findings 1, 2, 4, 5 and 8). Real files and SQLite databases in a scratch home.
+//! What Codex's own files are read as when one of them was away, unfinished or replaced at an earlier look (v0.6.29).
+//! Real files and SQLite databases in a scratch home.
 use car_codex::{LocalSource, rollout, system::PolicyOs};
 use car_machine::json::Value;
 use rusqlite::Connection;
@@ -85,7 +85,7 @@ impl World {
     }
 }
 
-/// Finding 1: A was split to B and then to C, and B's file was away when C was first read (archived, on a drive that was
+/// A was split to B and then to C, and B's file was away when C was first read (archived, on a drive that was
 /// not there). Once it is back, C is still the conversation's current id: its turns are the latest, its offset the one
 /// compared with its file.
 #[test]
@@ -121,7 +121,7 @@ fn a_split_found_late_never_becomes_the_current_one() {
     assert_eq!(reader.turn_chain(A).unwrap(), [A, B, C, D]);
 }
 
-/// Finding 1, for a chain an earlier version wrote down in the wrong order: the current id goes last at the next look.
+/// A chain an earlier version wrote down in the wrong order: the current id goes last at the next look.
 #[test]
 fn a_chain_remembered_out_of_order_is_put_right() {
     let (world, _) = World::new("order");
@@ -150,7 +150,7 @@ fn event(kind: &str) -> String {
     format!("{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"{kind}\",\"turn_id\":\"{T}\"}}}}\n")
 }
 
-/// Finding 2: a line after the failed turn's end that is not finished - Codex is writing it, or a power cut left it - may
+/// A line after the failed turn's end that is not finished - Codex is writing it, or a power cut left it - may
 /// be a rollback, so nothing in the file proves that a person went on.
 #[test]
 fn an_unfinished_line_after_the_failure_proves_nothing() {
@@ -208,7 +208,7 @@ fn an_unrecorded_trigger_needs_the_switch_even_beside_every_desktop() {
     }
 }
 
-/// Finding 4: a turn's trigger is remembered for the file it was read from, not for whatever stands at that path later.
+/// A turn's trigger is remembered for the file it was read from, not for whatever stands at that path later.
 #[test]
 fn a_replaced_rollout_is_asked_again_how_the_turn_started() {
     let (world, reader) = World::new("trigger");
@@ -232,7 +232,7 @@ fn a_replaced_rollout_is_asked_again_how_the_turn_started() {
     assert!(!taken(), "the turn of the new file was no person's");
 }
 
-/// Finding 5: an earlier file whose first line was not finished at the first look is asked again once it is.
+/// An earlier file whose first line was not finished at the first look is asked again once it is.
 #[test]
 fn a_first_line_finished_later_names_its_conversation() {
     let (world, _) = World::new("first");
@@ -246,7 +246,7 @@ fn a_first_line_finished_later_names_its_conversation() {
     assert_eq!(rollout::meta_id(path).as_deref(), Some(A));
 }
 
-/// Finding 8: while the batch waits for a lock on the history, it holds no handle on the state database (Windows refuses to
+/// While the batch waits for a lock on the history, it holds no handle on the state database (Windows refuses to
 /// replace a file SQLite has open); the single read never did.
 #[test]
 fn a_batch_that_waits_for_the_history_leaves_the_state_database_alone() {

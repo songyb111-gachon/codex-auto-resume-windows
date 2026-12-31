@@ -1,5 +1,5 @@
-//! Every golden file under tests/golden, read with serde_json (D5) and written back with our
-//! writer, is the same bytes (D12: no golden is regenerated for the port).
+//! Every golden file under tests/golden, read with serde_json and written back with our
+//! writer, is the same bytes (no golden is regenerated for the port).
 //!
 //! The wire goldens (`bridge/`, `mcp/`) are `json.dumps(document, ensure_ascii=False, indent=2)`
 //! and a line feed (tests/wiregolden.py `_render`); the file directly in tests/golden,

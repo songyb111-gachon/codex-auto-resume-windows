@@ -3,7 +3,7 @@
 //!
 //! A `HashSet<String>` gives each text a block of its own, made in the middle of a tick, on a page that tick's other
 //! blocks filled. The tick gives the others back, and the page stays for the one: over simulated days that was most of
-//! what the watcher's heap could not give back (seat memclimb, 2026-12-24). Here a text joins the end of one buffer.
+//! what the watcher's heap could not give back (2026-12-24). Here a text joins the end of one buffer.
 
 use std::collections::VecDeque;
 use std::collections::hash_map::RandomState;

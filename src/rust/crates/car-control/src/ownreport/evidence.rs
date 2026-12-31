@@ -4,7 +4,7 @@
 //! Python's `re` reads `\d` and `\s` as Unicode classes in a `str` pattern; the matchers here are written out by
 //! hand over code points for that reason (car-machine's `decimal_value`, `is_space`), not with an ASCII regex.
 //!
-//! One port for both readers (Integration 8 folded S7.3c's copy in): the Dashboard's report (`reading::read_all`) and
+//! One port for both readers: the Dashboard's report (`reading::read_all`) and
 //! the other edition's in-app report, which re-exports this module. That reader
 //! asks what the Dashboard's never does - a spend ledger's `paid` times (`another_route`, `by_route`), `ledger_reach`,
 //! `place`'s count of records on another version and a record's progress counts (`body`); the Dashboard's report passes
@@ -40,9 +40,9 @@ const PLUG_WORDS: &[&str] = &["plugged", "held"];
 const CONSENT: &str = "consent";
 /// `ENGINE_LOG_BEFORE_0_6_5`.
 pub const ENGINE_LOG_BEFORE_0_6_5: &str = "accepted because `codex queue` still offers";
-/// `runtime.app.ENGINE_LOG_WORDS` without "incompatible", and `ENGINE_LOG_CHECKS_ONLY` (crate-map cut C5: they move
-/// to car-config with the watcher; written out here until then, and held to the tag by the own report's diffs), and
-/// NU11's two second-route sentences after them.
+/// `runtime.app.ENGINE_LOG_WORDS` without "incompatible", and `ENGINE_LOG_CHECKS_ONLY` (written out
+/// here, and held to the tag by the own report's diffs), and
+/// the two second-route sentences after them.
 const ENGINE_LOG_PASSES: &[&str] = &[
     "is verified: its local checks pass, and the registry data in force verifies this build",
     "is compatible: its local checks pass (`codex queue` still offers --thread/--message), and the registry data in \
@@ -50,7 +50,7 @@ const ENGINE_LOG_PASSES: &[&str] = &[
     "is checked: its local checks pass, and the registry data in force records the maintainer's checks passing on \
      this build; no real recovery has verified it yet",
     "passes its local checks (`codex queue` still offers --thread/--message)",
-    // NU11 (beta.3): an engine accepted on the second route - `codex queue` no longer offers the flags and Codex's app
+    // An engine accepted on the second route - `codex queue` no longer offers the flags and Codex's app
     // server offers `thread/queue/add` - says so in these two sentences (car-watcher's `cliengine`); the own report
     // places records on that engine as it does on any that passed its checks.
     "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server \

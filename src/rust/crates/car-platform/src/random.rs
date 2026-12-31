@@ -1,4 +1,4 @@
-//! The operating system's random source (seat S7.2a): `os.urandom` and `secrets.token_hex`, which the advanced
+//! The operating system's random source: `os.urandom` and `secrets.token_hex`, which the advanced
 //! edition draws its tokens, salts and pairing codes from. Windows' system-preferred generator (`BCryptGenRandom` with
 //! `BCRYPT_USE_SYSTEM_PREFERRED_RNG`), which is what CPython's `os.urandom` calls on Windows.
 

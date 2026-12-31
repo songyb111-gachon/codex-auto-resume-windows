@@ -181,7 +181,10 @@ fn a_spent_budget_is_never_read_as_an_unspent_one() {
         }
     }
     // A usage limit's own wait counts no attempts: what stands there changes nothing.
-    let counts = vec![("recovery_attempts", "two".into()), ("retry_count", 0.into())];
+    let counts = vec![
+        ("recovery_attempts", "two".into()),
+        ("retry_count", 0.into()),
+    ];
     let log = not_started("usage_limit", counts);
     assert!(log.contains("queue_process_not_started"), "{log}");
 }

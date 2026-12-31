@@ -3,11 +3,9 @@
 
 use car_machine::domain::newtypes::HomeKey;
 use car_machine::domain::record::{Record, RecordRef};
-use car_machine::json::Value;
 use car_machine::lax::Fault;
 use car_scheduler::Sweep;
 
-use crate::detect::SKIPS_KEPT;
 use crate::{Engine, RecordState, UNSENT};
 
 /// What was left out since the last tick ended: the event to say, the record's id and its conversation.
@@ -56,9 +54,7 @@ impl Engine {
 
     pub(crate) fn say_left_out(&mut self) {
         for (event, id, thread) in std::mem::take(self.left_out.get_mut()) {
-            if self.skips_told.keep_pair(&id, event, SKIPS_KEPT) {
-                self.log((!thread.is_empty()).then_some(&*thread), event, Value::Null);
-            }
+            self.say_once(&thread, &id, event, event);
         }
     }
 }

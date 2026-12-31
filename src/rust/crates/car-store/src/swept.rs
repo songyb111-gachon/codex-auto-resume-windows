@@ -6,14 +6,13 @@
 use car_machine::domain::newtypes::HomeKey;
 use car_machine::domain::record::{Record, RecordRef};
 use car_machine::domain::states::RecordState;
-use car_machine::json::Value;
-use rusqlite::Connection;
 
 use crate::errors::{Error, Kind, Result};
 use crate::machine::vocab::STATES;
+use crate::records::selection;
 use crate::session::Store;
 use crate::validate::validated_record;
-use crate::value::{Sql, marks, rows_kept, string, words};
+use crate::value::{Sql, rows_kept, string};
 
 pub(crate) const OLDEST_FIRST: &str = " ORDER BY detected_at, interruption_id";
 
@@ -48,32 +47,6 @@ pub(crate) fn home_text(home: Option<&HomeKey>) -> Result<Option<&str>> {
     .transpose()
 }
 
-/// The restriction to these states, this home and what is still followed, with its parameters.
-pub(crate) fn selection(
-    wanted: &[&str],
-    home_key: Option<&str>,
-    follow: Option<(f64, f64)>,
-) -> (String, Vec<Value>) {
-    let mut parameters = words(wanted);
-    let home = match home_key {
-        Some(home) => {
-            parameters.push(string(home));
-            " AND home_key=?"
-        }
-        None => "",
-    };
-    // still_followed: never age out a queue receipt or a missing timestamp.
-    let live = if let Some((now, window)) = follow {
-        parameters.extend([now, now, window].map(Value::Float));
-        " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
-             ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
-    } else {
-        ""
-    };
-    let filter = format!(" AND state IN ({}){home}{live}", marks(wanted.len()));
-    (filter, parameters)
-}
-
 impl Store {
     /// [`Store::records_at`] for a look that goes on past a damaged record. A schema that is not this version's and a
     /// database that cannot be read are still the refusal of the whole listing.
@@ -95,9 +68,14 @@ impl Store {
         );
         let one = format!("{} WHERE interruption_id=?", self.record_sql);
         self.read(|connection| {
-            for key in named(connection, &keys, &parameters)? {
+            let mut statement = connection.prepare(&keys)?;
+            let named = rusqlite::params_from_iter(parameters.iter().map(Sql));
+            let named = statement.query_map(named, |row| {
+                Ok((row.get::<_, String>(0).ok(), row.get::<_, String>(1).ok()))
+            })?;
+            for key in named.collect::<rusqlite::Result<Vec<_>>>()? {
                 // A record is only known by a word: what stands under anything else is not one.
-                let found = match key.id.as_deref() {
+                let found = match key.0.as_deref() {
                     None => Err(Error::store("Invalid interruption_id")),
                     Some(id) => match rows_kept(connection, &one, &[string(id)]) {
                         Ok(rows) => rows.into_iter().map(validated_record).collect(),
@@ -114,8 +92,8 @@ impl Store {
                             .filter(|record| wanted(record.as_ref())),
                     ),
                     Err(Error::Store(Kind::Store, _)) => swept.left_out.push(LeftOut {
-                        id: key.id.unwrap_or_default(),
-                        thread: key.thread.unwrap_or_default(),
+                        id: key.0.unwrap_or_default(),
+                        thread: key.1.unwrap_or_default(),
                     }),
                     Err(error) => return Err(error),
                 }
@@ -124,23 +102,4 @@ impl Store {
         })?;
         Ok(swept)
     }
-}
-
-struct Key {
-    id: Option<String>,
-    thread: Option<String>,
-}
-
-fn named(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<Vec<Key>> {
-    let mut statement = connection.prepare(sql)?;
-    let keys = statement.query_map(
-        rusqlite::params_from_iter(parameters.iter().map(Sql)),
-        |row| {
-            Ok(Key {
-                id: row.get(0).ok(),
-                thread: row.get(1).ok(),
-            })
-        },
-    )?;
-    Ok(keys.collect::<rusqlite::Result<_>>()?)
 }

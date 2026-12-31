@@ -23,7 +23,7 @@ mod view;
 mod watching;
 mod world;
 
-use car_engine::Row;
+use car_engine::{Res, Row};
 use car_machine::json::{Str, Value};
 use car_machine::pyval::Py;
 use std::fmt::Write as _;
@@ -162,10 +162,15 @@ impl Table {
     }
 }
 
-pub fn told(answer: Py<()>) -> Py<String> {
-    answer.map(|()| "done".into())
+/// The tables name a fault by its class alone, as they did when that was all the engine answered.
+pub fn classed<T>(answer: Res<T>) -> Py<T> {
+    answer.map_err(|fault| fault.class())
 }
 
-pub fn value(answer: Py<Value>) -> Py<String> {
-    answer.map(|value| shown(&value))
+pub fn told(answer: Res<()>) -> Py<String> {
+    classed(answer.map(|()| "done".into()))
+}
+
+pub fn value(answer: Res<Value>) -> Py<String> {
+    classed(answer.map(|value| shown(&value)))
 }

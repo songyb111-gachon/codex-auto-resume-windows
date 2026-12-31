@@ -1,4 +1,4 @@
-//! The power-action guard, as a process the Python suite starts sees it (review 4, S3): with `CAR_NO_POWER_ACTION`
+//! The power-action guard, as a process the Python suite starts sees it: with `CAR_NO_POWER_ACTION`
 //! set (every test runner of the repository sets it) `act` refuses, without it a library built for use does not. The
 //! question is asked of `refuses()`; `act` is never called, so nothing here can sleep or shut down this PC.
 
@@ -40,7 +40,7 @@ fn the_variable_refuses_every_power_action() {
 
 const SHOWN: &str = "the_variable_shows_every_action_as_not_available";
 
-/// O4 (maintainer 2026-11-28): while the variable is set the product offers no power action and says why; without it
+/// While the variable is set the product offers no power action and says why; without it
 /// `available_here` is Windows' answer (`available`, read only: a token and the power capabilities).
 #[test]
 fn the_variable_shows_every_action_as_not_available() {

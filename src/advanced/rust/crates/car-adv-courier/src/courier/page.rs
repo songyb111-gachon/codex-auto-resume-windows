@@ -1,4 +1,4 @@
-//! `courier/page.py` (seat S7.3b): the loopback API's web view, one small page served at `/` by `api`.
+//! `courier/page.py`: the loopback API's web view, one small page served at `/` by `api`.
 //!
 //! It carries no data and needs no token itself: its script reads the token from the address's fragment and asks
 //! `status.json` and `pending` on this same origin, then writes what they answered as text. Its Content-Security-Policy

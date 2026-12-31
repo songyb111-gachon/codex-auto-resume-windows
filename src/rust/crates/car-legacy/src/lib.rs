@@ -27,7 +27,7 @@
 //! The child's environment is this process's with `CODEX_AUTO_RESUME_LEGACY_ENTRY` set to the line's [`Shape`] word, so
 //! the Rust side knows it was reached through a registration or an updater of a Python version, and re-registers the
 //! sign-in value and the protocol handler onto its own programs - `setup` does that in any case. Every child
-//! is started through car-platform's one starter, with `CREATE_NO_WINDOW` (brief rule 12).
+//! is started through car-platform's one starter, with `CREATE_NO_WINDOW`.
 //!
 //! Exit codes of this program itself: [`REFUSED`] (2, argparse's: an updater reads it as "this version has no such
 //! command", which is what it is) and [`MISSING`] (1: the Rust program is not there or could not be started, or this

@@ -1,6 +1,6 @@
 use super::*;
 
-/// The stub plug: wants P23 (or not), and answers NOT_CONFIRMED once `now - submitted_at >= WINDOW` - the design's E3
+/// The stub plug: wants P23 (or not), and answers NOT_CONFIRMED once `now - submitted_at >= WINDOW` - the
 /// window in its simplest form; what it was handed is kept.
 struct Stub {
     wants: bool,

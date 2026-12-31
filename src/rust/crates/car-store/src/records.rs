@@ -17,10 +17,10 @@ use crate::machine::policy::USAGE_LIMIT;
 use crate::machine::policy::gates::{Limits, birth_stop, inherited};
 use crate::machine::vocab::STATES;
 use crate::session::Store;
-use crate::swept::{OLDEST_FIRST, home_text, selection, state_words};
+use crate::swept::{OLDEST_FIRST, home_text, state_words};
 use crate::validate::{self, is_usage, validated_record};
 use crate::value::{
-    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of,
+    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, words,
 };
 
 mod changes;
@@ -110,6 +110,32 @@ pub const UNCONFIRMED_STATES: &[&str] = &[
     RecordState::SubmissionUnknown.as_str(),
     RecordState::OutcomeUnverified.as_str(),
 ];
+
+/// The restriction to these states, this home and what is still followed, with its parameters.
+pub(crate) fn selection(
+    wanted: &[&str],
+    home_key: Option<&str>,
+    follow: Option<(f64, f64)>,
+) -> (String, Vec<Value>) {
+    let mut parameters = words(wanted);
+    let home = match home_key {
+        Some(home) => {
+            parameters.push(string(home));
+            " AND home_key=?"
+        }
+        None => "",
+    };
+    // still_followed: never age out a queue receipt or a missing timestamp.
+    let live = if let Some((now, window)) = follow {
+        parameters.extend([now, now, window].map(Float));
+        " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
+             ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
+    } else {
+        ""
+    };
+    let filter = format!(" AND state IN ({}){home}{live}", marks(wanted.len()));
+    (filter, parameters)
+}
 
 impl Store {
     /// `register(record, now, ...)`: the record with its schedule and its chain, in one transaction. False,
@@ -254,7 +280,7 @@ impl Store {
             set_lit(&mut row, "last_error", crate::value::optional(reason));
             let row = validated_record(row)?;
             let columns = record_columns();
-            let values: Vec<Value> = columns.iter().map(|name| get(&row, name).clone()).collect();
+            let values: Vec<_> = columns.iter().map(|name| get(&row, name).clone()).collect();
             execute(
                 connection,
                 &format!(

@@ -1,10 +1,10 @@
-//! Windows Credential Manager (seat S7.2a; the advanced edition's `credentials.py`, `WindowsCredentials`): generic
+//! Windows Credential Manager (the advanced edition's `credentials.py`, `WindowsCredentials`): generic
 //! credentials of the signed-in user, persisted on this machine, under targets the caller built.
 //!
 //! [`Backend`] is what the caller stores through; [`Windows`] is the real one (`CredReadW`, `CredWriteW`,
 //! `CredDeleteW`), refusing any target outside the prefix it was made with; [`Memory`] is the stand-in every test and
-//! probe hands in. No test reaches the real Credential Manager (P7-DESIGN 4): [`Windows`] has no test here, and its one
-//! live round trip, if ever, is the main session's in acceptance.
+//! probe hands in. No test reaches the real Credential Manager: [`Windows`] has no test here, and its one
+//! live round trip, if ever, is made by hand.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -66,7 +66,7 @@ pub struct Found {
 }
 
 /// advapi32's four credential calls as [`Windows`] makes them: each its call's result, a failed one the error it left
-/// (`GetLastError`, `ctypes.get_last_error()`). The product's are [`System`]'s. **Test seam** (seat proxy5b4): a harness
+/// (`GetLastError`, `ctypes.get_last_error()`). The product's are [`System`]'s. **Test seam**: a harness
 /// hands a stand-in to [`Through`] (the reference's `WindowsCredentials(library)`), which the product never makes.
 pub trait Calls: Send + Sync {
     /// `CredWriteW(&credential, flags)`.
@@ -247,7 +247,7 @@ impl Backend for Windows {
     }
 }
 
-/// **Test seam** (seat proxy5b4; the product never makes one): [`Windows`]' rules over advapi32's calls as a harness
+/// **Test seam** (the product never makes one): [`Windows`]' rules over advapi32's calls as a harness
 /// hands them - the reference's `WindowsCredentials(library)` over a test's stand-in for advapi32.
 pub struct Through {
     pub prefix: &'static str,
@@ -360,7 +360,7 @@ mod tests {
         }
     }
 
-    /// The rules the real backend runs, over a stand-in (seat proxy5b4's seam): a generic credential persisted on this
+    /// The rules the real backend runs, over a stand-in: a generic credential persisted on this
     /// machine under this edition's user name, read and freed once, deleted, and none found read as none.
     #[test]
     fn the_rules_over_a_stand_in_write_a_generic_credential_read_it_and_free_it() {

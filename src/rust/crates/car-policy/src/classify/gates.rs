@@ -8,7 +8,8 @@
 //! caller hands one (the store validates each write); a record of other types is not one they are asked about.
 
 use car_machine::domain::ids;
-use car_machine::json::{Map, Options, Str, Value, to_string};
+use car_machine::json::Value::{self, Null};
+use car_machine::json::{Map, Options, Str, to_string};
 use car_machine::vocab_gen::domain_states::WAITING;
 
 use super::has;
@@ -99,13 +100,13 @@ pub fn gate_consent(
 
 /// Whether a time that is kept is still to come. One that cannot be read is: nothing goes by a time nobody knows.
 pub fn to_come(time: &Value, now: f64) -> bool {
-    truthy(time) && !arithmetic(time).is_some_and(|at| at <= now)
+    !matches!(time, Null) && !arithmetic(time).is_some_and(|at| at <= now)
 }
 
 /// A count against its budget. One that is no whole number from 0 is spent: it earns no further try.
 fn counted(count: &Value) -> f64 {
     match (count, arithmetic(count)) {
-        (Value::Null, _) => 0.0,
+        (Null, _) => 0.0,
         (_, Some(count)) if count >= 0.0 && count.fract() == 0.0 => count,
         _ => f64::INFINITY,
     }
@@ -167,7 +168,7 @@ pub fn resend_candidate(record: &Row, now: f64, window: (f64, f64)) -> bool {
     let sent = number(get(record, "submitted_at"));
     let client = get(record, "recovery_client_id");
     let own_client = match (client, text_of(record, "interruption_id")) {
-        (Value::Null, _) => true,
+        (Null, _) => true,
         (Value::Str(_), Some(key)) => {
             text(client) == Some(ids::continuation_client_id(key).as_str())
         }

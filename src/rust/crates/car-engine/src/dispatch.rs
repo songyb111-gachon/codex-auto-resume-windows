@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use car_machine::domain::public::eligible_at;
 use car_machine::domain::record::Timestamp;
 use car_machine::json::{Str, Value};
-use car_machine::pyval::{self, Py};
+use car_machine::pyval;
 use car_policy::classify::continuation::{self, Settings};
 use car_policy::classify::failures::{USAGE_LIMIT, reset_carried};
 use car_policy::classify::gates::{
@@ -22,7 +22,7 @@ use crate::options::{LimitsMap, limits_of};
 use crate::py::{self, field, get, truthy};
 use crate::rec::columns;
 use crate::seam::Claim;
-use crate::{Engine, Rec, RecordState, Row};
+use crate::{Engine, Rec, RecordState, Res, Row};
 
 /// What the app said of a conversation it does not hold, and the reason a record waits with (else UNKNOWN).
 const WAITS: &[(&str, &str)] = &[
@@ -86,11 +86,11 @@ fn reason_of(vector: &Vector, name: &str) -> String {
 
 impl Engine {
     /// `attempt(row)`: look at one record - every gate, and the send if all pass.
-    pub fn attempt(&mut self, row: &Row) -> Py<()> {
+    pub fn attempt(&mut self, row: &Row) -> Res<()> {
         self.look(&Rec::from_row(row.clone()))
     }
 
-    pub(crate) fn look(&mut self, rec: &Rec) -> Py<()> {
+    pub(crate) fn look(&mut self, rec: &Rec) -> Res<()> {
         self.early_look = None;
         self.schedule_said = None;
         let result = self.attempt_once(rec);
@@ -100,7 +100,7 @@ impl Engine {
         result
     }
 
-    fn attempt_once(&mut self, rec: &Rec) -> Py<()> {
+    fn attempt_once(&mut self, rec: &Rec) -> Res<()> {
         let row = rec.row();
         let now = self.now();
         let poll = self.options.state_poll_seconds;
@@ -364,7 +364,7 @@ impl Engine {
     }
 
     /// `_plugged(name, row, vector)`: P3 - gate `name`, which core has just passed, put to the plug. True if it held.
-    pub(crate) fn plugged(&mut self, name: &str, rec: &Rec, vector: &mut Vector) -> Py<bool> {
+    pub(crate) fn plugged(&mut self, name: &str, rec: &Rec, vector: &mut Vector) -> Res<bool> {
         if self.plug.is_null() || !is_pass(vector, "consent") {
             return Ok(false);
         }
@@ -384,7 +384,7 @@ impl Engine {
         relaxed: Option<&'static str>,
         resend: bool,
         forced: bool,
-    ) -> Py<()> {
+    ) -> Res<()> {
         self.take_slot(resend, route.is_none_or(Route::queued));
         let lock = self.dispatch_lock.clone();
         let mut held = lock.as_ref().map(|lock| lock.lock());
@@ -597,13 +597,14 @@ impl Engine {
         };
         self.log(Some(thread), "queue_submission_started", Value::Null);
         let claimed_thread = columns(&claim).thread_id().or_empty().to_owned();
+        let words = Str::from(words.as_str());
         if self.pooling && !self.documented_reads() {
             let slot = self.held_slot.take();
             self.pooling = false;
-            let call: crate::launches::Call = match sender {
+            let call: crate::launches::TryCall = match sender {
                 Sender::Backend => {
                     let send = self.backend.worker_send().ok_or("AttributeError")?;
-                    Box::new(move |guard| send(&claimed_thread, &Str::from(words.as_str()), guard))
+                    Box::new(move |guard| Ok(send(&claimed_thread, &words, guard)?))
                 }
                 Sender::Channel { channel, .. } => {
                     let client = client.clone();
@@ -611,7 +612,7 @@ impl Engine {
                         crate::plugrecords::guarded_send(
                             channel.as_ref(),
                             &claimed_thread,
-                            &Str::from(words.as_str()),
+                            &words,
                             client.as_deref(),
                             guard,
                         )
@@ -619,7 +620,7 @@ impl Engine {
                 }
             };
             if let (Some(slot), Some(pool)) = (slot, self.pool.as_mut()) {
-                pool.launch(slot, call, Some(key), (rec, claim));
+                pool.try_launch(slot, call, Some(key), (rec, claim));
             }
             return Ok(());
         }
@@ -627,9 +628,8 @@ impl Engine {
         let response = {
             let held = route.map_or(Held::Loaded(app), |_| Held::Routed);
             let guard = SubmissionGuard::new(self, key, &claim, held, forced);
-            let words = Str::from(words.as_str());
-            let sent = car_scheduler::caught(|| match &sender {
-                Sender::Backend => self.backend.send(&claimed_thread, &words, &guard),
+            let sent = crate::caught::guarded(|| match &sender {
+                Sender::Backend => Ok(self.backend.send(&claimed_thread, &words, &guard)?),
                 // `plughands.Channel.send`: the launch guard entered first, the channel called only where it held.
                 Sender::Channel { channel, .. } => crate::plugrecords::guarded_send(
                     channel.as_ref(),
@@ -653,7 +653,7 @@ impl Engine {
         rec: &Rec,
         values: &Value,
         limits: &LimitsMap,
-    ) -> Py<String> {
+    ) -> Res<String> {
         let environ = continuation::Environ {
             variable: &|name: &str| (self.environ)(name),
             windows: &|| (self.windows_languages)(),
@@ -665,7 +665,7 @@ impl Engine {
             environ: &environ,
             clock: self.local.as_ref(),
         };
-        continuation::for_settings(get(rec.row(), "category"), &at)
+        Ok(continuation::for_settings(get(rec.row(), "category"), &at)?)
     }
 }
 
@@ -683,7 +683,7 @@ fn static_word(word: &str) -> &'static str {
 }
 
 /// `max(values)` of the stored times, or `min(values)`: the first of the equal ones, as Python's.
-fn extreme(values: &[Value], greatest: bool) -> Py<f64> {
+fn extreme(values: &[Value], greatest: bool) -> Res<f64> {
     let refs: Vec<&Value> = values.iter().collect();
     let mut best = *refs.first().ok_or("ValueError")?;
     if greatest {

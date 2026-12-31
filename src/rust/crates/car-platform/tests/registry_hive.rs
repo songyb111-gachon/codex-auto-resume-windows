@@ -1,4 +1,4 @@
-//! The real registry writer, on a private hive (brief rule 3: never HKCU).
+//! The real registry writer, on a private hive (never HKCU).
 //!
 //! `PrivateHive` loads a scratch file as an application hive (`RegLoadAppKey`): a registry of its own that only this
 //! process sees, which `WinRegistry` is pointed at in place of HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE. The same

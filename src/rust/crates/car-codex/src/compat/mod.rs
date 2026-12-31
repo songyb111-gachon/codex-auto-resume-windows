@@ -3,7 +3,7 @@
 //! access happens in the model half.
 //!
 //! Two rules decide every answer: a failed local check always wins, and registry data can never raise a capability
-//! above what the local checks allow (`standing::resolve`). The model is car-machine's (cut C3) and `permits` is
+//! above what the local checks allow (`standing::resolve`). The model is car-machine's and `permits` is
 //! car-policy's; this front names them where the reference's `compat.X` did. The io half - `files`, `cache`,
 //! `probes`, `views`, `evaluator` - is re-exported by [`crate::compatio`] as well, as `compatio.py` re-exports it.
 

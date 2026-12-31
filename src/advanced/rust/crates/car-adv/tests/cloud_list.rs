@@ -1,4 +1,4 @@
-use car_adv_codex::codex::cloud_list::{Census, Coverage, scan};
+use car_adv_codex::codex::cloud_list::{Coverage, scan};
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -96,17 +96,16 @@ fn exercise(root: &Path) {
             scenario == "stopped"
         });
         let record = fs::read(&keys).unwrap();
+        let found: Vec<_> = answer.rows.iter().map(|row| row.thread()).collect();
         assert_eq!(
-            (answer, record.as_slice()),
-            (
-                Census {
-                    ids: ids.into_iter().map(str::to_owned).collect(),
-                    coverage
-                },
-                expected
-            ),
+            (found, answer.coverage, record.as_slice()),
+            (ids, coverage, expected),
             "{scenario}"
         );
+        for row in &answer.rows {
+            let printed = [row.created(), row.updated()].map(|time| time.unwrap().printed);
+            assert_eq!(printed, [Some(1_798_564_073), Some(1_798_580_745)]);
+        }
         if !expected.is_empty() {
             assert!(start.elapsed().as_secs() >= 4);
         }

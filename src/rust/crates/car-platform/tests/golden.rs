@@ -256,7 +256,7 @@ fn only_the_starter_makes_a_command() {
         assert!(asked.contains(held), "{held} in outside()");
     }
     // spawn.rs itself has no std `Command` (it hands a child every inheritable handle): its CreateProcessW calls are
-    // the Dashboard's start and the listed one (seat spawnfix).
+    // the Dashboard's start and the listed one.
     let text = std::fs::read_to_string(&starter).unwrap();
     assert_eq!(text.matches("Command::new(").count(), 0);
     assert_eq!(text.matches("CreateProcessW(").count(), 2);

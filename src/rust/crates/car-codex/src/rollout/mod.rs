@@ -109,7 +109,7 @@ fn caches() -> MutexGuard<'static, Caches> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The soak probe's look (seat soakmem, feature `soak-probe`): how many entries each cache holds.
+/// The soak probe's look (feature `soak-probe`): how many entries each cache holds.
 #[cfg(feature = "soak-probe")]
 pub fn probe_sizes() -> Vec<(&'static str, usize)> {
     let held = caches();

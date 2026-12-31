@@ -1,8 +1,8 @@
-//! Seat R2's audit FIX (AUDIT-v0628, "KeptMutex closes a squatted mutex once"): a named mutex a lower-integrity
+//! KeptMutex closes a squatted mutex once: a named mutex a lower-integrity
 //! process made first is refused, and its handle is closed - no leak - by `sync::KeptMutex` and `sync::Mutex` alike.
 //! The reference's `ReportMutex` then closes the same value a second time; no test can see that second close: outside a
 //! debugger `CloseHandle` of a value already closed fails silently, and Windows' strict handle checks
-//! (ProcessStrictHandleCheckPolicy) do not cover it (seat R2 tried: a second close put back into KeptMutex passed).
+//! (ProcessStrictHandleCheckPolicy) do not cover it (tried: a second close put back into KeptMutex passed).
 //! In car-platform the handle is a `win::Handle`, closed once by its drop, by construction.
 //!
 //! The squat is made here, not by another process: this process creates the mutex first with a Low mandatory label

@@ -1,4 +1,4 @@
-//! `ui/tray/dashboard.py`'s two openers (cut C6), as the host's `open_dashboard` and `open_chat` actions and a card's
+//! `ui/tray/dashboard.py`'s two openers, as the host's `open_dashboard` and `open_chat` actions and a card's
 //! buttons reach them: the Dashboard of this installation, by its own file beside the watcher, asked first to come
 //! forward (`win/handover.py`), else started with `CREATE_NO_WINDOW` like every start of ours.
 

@@ -66,9 +66,9 @@ row.category: #9 missing null | #10 false | #11 true | #12 0 | #13 -0.0 | #14 7 
 row.home_key: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.hold: = missing null | #27 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.cancel_requested: = missing null false 0 -0.0 empty list map | #28 true 7 -2 1.5 later nan inf huge word surrogate listed
-row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #29 later | #30 nan inf huge word surrogate listed
-row.reset_at: = missing null | #31 false true 0 -0.0 7 -2 1.5 empty list map | #32 later | #33 nan inf huge word surrogate listed
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #34 later | #30 nan inf huge word surrogate listed
+row.next_retry_at: = missing null false true 0 -0.0 7 -2 1.5 | #29 later | #30 nan inf huge empty word surrogate list listed map
+row.reset_at: = missing null | #31 false true 0 -0.0 7 -2 1.5 | #32 later | #33 nan inf huge empty word surrogate list listed map
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 | #34 later | #30 nan inf huge empty word surrogate list listed map
 row.objection_at: = missing null | #35 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.usage_probe_at: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -1093,7 +1093,7 @@ done
     notify(objection,{"thread_id": "thread", "interruption_id": "KEY", "category": "server_5xx", "reset_at": null, "until": 1790000300.0})
 
 row.objection_at: = missing null | #1 false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-row.not_before: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #2 later | #3 nan inf huge word surrogate listed
+row.not_before: = missing null false true 0 -0.0 7 -2 1.5 | #2 later | #3 nan inf huge empty word surrogate list listed map
 row.objection_until: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.state: #4 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate | #5 list listed map
 row.last_error: = missing null | #6 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #7 empty word
@@ -1224,7 +1224,7 @@ done
     clock
     UPDATE(KEY,{"state": "waiting_retry", "last_error": null, "usage_probe_at": null},Some(1790000000.0),None)
 
-row.not_before: #1 missing null false true 0 -0.0 7 -2 1.5 empty list map | = later | #2 nan inf huge word surrogate listed
+row.not_before: #1 missing null false true 0 -0.0 7 -2 1.5 | = later | #2 nan inf huge empty word surrogate list listed map
 row.gate_eval: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.last_error: = missing null | #3 false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #4 empty word
 row.state: #5 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge surrogate list listed map | #6 empty word
@@ -1680,7 +1680,7 @@ done
     clock
     CLAIM(KEY,consent/PASS/ok schedule/PASS/ok engine_compatible/PASS/ok single_owner/PASS/ok submission_safe/PASS/ok identity/PASS/ok known_failure/PASS/ok chain_budget/PASS/ok attempt_budget/PASS/ok no_progress_budget/PASS/ok thread_available/PASS/ok no_newer_user_work/PASS/ok usage/PASS/ok,Limits { max_no_progress: 3.0, max_chain_continuations: 6.0, max_recovery_attempts: 4.0, max_chain_seconds: None, managed_max_recovery_attempts: None } {} None None false (5.0, 900.0))
 
-row.reset_at: = missing null false 0 -0.0 empty list map | #1 true 7 -2 1.5 | #2 later | #3 nan inf huge word surrogate listed
+row.reset_at: = missing null false 0 -0.0 | #1 true 7 -2 1.5 | #2 later | #3 nan inf huge empty word surrogate list listed map
 
 #1
 @33 0

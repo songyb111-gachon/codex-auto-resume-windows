@@ -1,12 +1,10 @@
 //! A record whose schedule does not pass: what is written down for its wait, and how a damaged time is told.
 
 use car_machine::domain::record::Timestamp;
-use car_machine::pyval::Py;
 use car_policy::classify::gates::{POSTPONED, QUIET_HOURS, Vector};
 
-use crate::detect::SKIPS_KEPT;
 use crate::py::WRONG_KIND;
-use crate::{Engine, Rec};
+use crate::{Engine, Rec, Res};
 
 const NOT_DUE: &str = "not_due";
 const RESET: &str = "waiting_reset";
@@ -18,7 +16,7 @@ impl Engine {
         vector: &mut Vector,
         now: f64,
         quiet_until: Option<f64>,
-    ) -> Py<()> {
+    ) -> Res<()> {
         let row = rec.row();
         let due = rec.as_ref().timestamp(Timestamp::NextRetry).or_zero() <= now;
         let said = vector.or_unknown("schedule").1;
@@ -37,12 +35,7 @@ impl Engine {
         {
             // Nobody knows until when: it waits for a person, and is said once.
             const EVENT: &str = "eligibility_check_failed_no_submission";
-            if self
-                .skips_told
-                .keep_pair(rec.key(), &format!("{EVENT} {said}"), SKIPS_KEPT)
-            {
-                self.log(Some(rec.thread()), EVENT, car_machine::json::Value::Null);
-            }
+            self.say_once(rec.thread(), rec.key(), &format!("{EVENT} {said}"), EVENT);
             return Ok(());
         }
         if said == RESET && due {

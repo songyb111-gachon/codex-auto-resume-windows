@@ -1,4 +1,4 @@
-//! `courier/keep.py` (seat S7.3b): what the courier keeps, and where - with no network: push_notices' secrets in Windows
+//! `courier/keep.py`: what the courier keeps, and where - with no network: push_notices' secrets in Windows
 //! Credential Manager (through `crate::credentials`), and Telegram's one-time pairing in the `remote` table.
 //!
 //! Secrets: the ntfy topic's address, the webhook's address and its optional bearer token, the Telegram bot's token and

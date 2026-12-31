@@ -1,4 +1,4 @@
-//! Seat f6one (STANDARDS F6): the compatibility refresh's PowerShell line, pinned as `run_refresh` built it before the
+//! STANDARDS F6: the compatibility refresh's PowerShell line, pinned as `run_refresh` built it before the
 //! one builder (`car_platform::pwsh::argv`) and the one lookup (`car_platform::pwsh::under`) took it over. The runner is
 //! a stand-in that keeps the argv and starts nothing; the "Windows folder" is a scratch folder with an empty file where
 //! powershell.exe would be.

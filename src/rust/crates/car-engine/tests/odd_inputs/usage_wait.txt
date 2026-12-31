@@ -28,7 +28,7 @@ done
     UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_unavailable_seconds": 60.0, "usage_probe_at": 1790000000.0, "next_retry_at": 1790000900.0},Some(1790000000.0),None)
     LOG Some("thread") waiting_for_usage "usage_unavailable"
 
-row.reset_at: = missing null false 0 -0.0 empty list map | #1 true | #2 7 | #3 -2 | #4 1.5 | #5 later | #6 nan inf huge word surrogate listed
+row.reset_at: = missing null false 0 -0.0 | #1 true | #2 7 | #3 -2 | #4 1.5 | #5 later | #6 nan inf huge empty word surrogate list listed map
 row.usage_probe_at: #7 missing null false 0 -0.0 later inf huge empty list map | #8 true 7 -2 1.5 | #9 nan | #10 word surrogate listed
 row.usage_unavailable_seconds: #10 missing null empty word surrogate list listed map | = false 0 -0.0 | #11 true | #12 7 | #13 -2 | #14 1.5 | #15 later | #9 nan | #16 inf huge
 row.category: #17 missing null | #18 false | #19 true | #20 0 | #21 -0.0 | #22 7 | #23 -2 | #24 1.5 | #25 later | #26 nan | #27 inf | #28 huge | #29 empty | #30 word | #31 surrogate | #32 list | #33 listed | #34 map
@@ -471,7 +471,7 @@ done
     LOG Some("thread") terminal_failure "usage_not_restored_after_reset"
     notify(stopped,{"thread_id": "thread", "interruption_id": "KEY", "category": "usage_limit", "reset_at": 1789700000.0, "state": "terminal_failure", "reason": "usage_not_restored_after_reset"})
 
-row.reset_at: #1 missing null false 0 -0.0 empty list map | #2 true 7 -2 1.5 | #3 later | #4 nan inf huge word surrogate listed
+row.reset_at: #1 missing null false 0 -0.0 | #2 true 7 -2 1.5 | #3 later | #4 nan inf huge empty word surrogate list listed map
 row.usage_probe_at: #5 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 row.usage_unavailable_seconds: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.category: #6 missing null | #7 false | #8 true | #9 0 | #10 -0.0 | #11 7 | #12 -2 | #13 1.5 | #14 later | #15 nan | #16 inf | #17 huge | #18 empty | #19 word | #20 surrogate | #21 list | #22 listed | #23 map
@@ -814,7 +814,7 @@ done
     UPDATE(KEY,{"state": "waiting_for_usage", "last_error": "usage_unavailable", "usage_probe_at": null, "reset_at": 1790000700.0, "next_retry_at": 1790000760.0},Some(1790000000.0),None)
     LOG Some("thread") waiting_for_usage "usage_unavailable"
 
-row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 empty list map | #1 later | #2 nan inf huge word surrogate listed
+row.reset_at: = missing null false true 0 -0.0 7 -2 1.5 | #1 later | #2 nan inf huge empty word surrogate list listed map
 row.usage_probe_at: #3 missing null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 row.usage_unavailable_seconds: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 row.category: #4 missing null | #5 false | #6 true | #7 0 | #8 -0.0 | #9 7 | #10 -2 | #11 1.5 | #12 later | #13 nan | #14 inf | #15 huge | #16 empty | #17 word | #18 surrogate | #19 list | #20 listed | #21 map

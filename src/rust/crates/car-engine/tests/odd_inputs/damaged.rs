@@ -427,6 +427,7 @@ fn wake(column: &str, damaged: bool, retry: f64) -> (Result<i64, &'static str>, 
     let held = script
         .engine()
         .after_sleep(NOW - 9000.0, 8900.0, NOW - 100.0);
+    let held = held.map_err(|fault| fault.class());
     (held, script.said.lock().unwrap().join("\n"))
 }
 

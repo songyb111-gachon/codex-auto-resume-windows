@@ -9,11 +9,10 @@ use std::collections::BTreeSet;
 
 use crate::UNSENT;
 use car_machine::json::Value;
-use car_machine::pyval::Py;
 use car_policy::plug::{SessionKind, Widening};
 
 use crate::py::s;
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// The reason a kind no longer watched cancels its waiting records with.
 pub const OFF: &str = "session_kind_off";
@@ -35,7 +34,7 @@ impl Engine {
     }
 
     /// `session_kinds()`: P18 and P19, asked once a tick while not paused, and set on the reader.
-    pub fn session_kinds(&mut self) -> Py<()> {
+    pub fn session_kinds(&mut self) -> Res<()> {
         let kinds: BTreeSet<String> = self
             .plug
             .session_kinds()
@@ -79,7 +78,7 @@ impl Engine {
             for rec in self.records_of(UNSENT)? {
                 let thread = rec.thread();
                 // Taken now first: the app's own conversation, and every one still watched, costs one read.
-                let found = (|| -> Py<bool> {
+                let found = (|| -> Res<bool> {
                     Ok(!self.source.taken(thread, &kinds, &widened)?
                         && self.source.taken(thread, &every, &wide)?)
                 })();

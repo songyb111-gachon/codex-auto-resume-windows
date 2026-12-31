@@ -64,7 +64,7 @@ pub fn reason(status: i64) -> Option<&'static str> {
     }
 }
 
-/// Seat nufix (REVIEW-nu NUR-N2): who signed, as a whole - the signing certificate's entire subject (its encoded
+/// Who signed, as a whole - the signing certificate's entire subject (its encoded
 /// distinguished name, every attribute: organisation, place, country and common name alike) followed by the subject of
 /// every certificate its chain runs through, up to the root this PC trusts, each in hex and joined by `/`. Two files
 /// have the same identity only where the same subject signed them through the same chain; a certificate that merely
@@ -148,7 +148,7 @@ pub fn signer(path: &std::path::Path) -> Result<String, AdapterError> {
     verified(path, common_name)
 }
 
-/// Seat nufix (REVIEW-nu NUR-N2): [`signer`]'s verification, answering the signer's whole identity (its full subject
+/// [`signer`]'s verification, answering the signer's whole identity (its full subject
 /// and the subjects of its chain to a trusted root, `identity`) in place of the common name. The same refusals.
 pub fn signer_identity(path: &std::path::Path) -> Result<String, AdapterError> {
     verified(path, identity)

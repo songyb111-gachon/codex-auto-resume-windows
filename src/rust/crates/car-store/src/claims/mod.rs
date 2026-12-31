@@ -68,7 +68,7 @@ fn priced(store: &Store, connection: &Connection, row: &Row, refund: bool) -> Re
 /// A count that has no next one: SQLite would write the sum as a number no record may hold, and nothing could read the
 /// record again. No budget lets that many go.
 fn counted_out(row: &Row) -> bool {
-    matches!(get(row, "attempt_count"), Value::Int(count) if count.as_i64() == Some(i64::MAX))
+    *get(row, "attempt_count") == int(i64::MAX)
 }
 
 const COUNTED_OUT: (&str, &str) = ("attempt_budget", "recovery_budget");

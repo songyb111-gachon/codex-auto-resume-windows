@@ -1,4 +1,4 @@
-//! v0.6.27 beta.3 (seat nu12a; NU11-13-DESIGN 2.3): a history column only a hint reads stops being required.
+//! v0.6.27 beta.3: a history column only a hint reads stops being required.
 //! `thread_turns.rollout_end_byte_offset` bounds the reset hint's scan of the rollout file and decides nothing; a
 //! history database without it is as supported as one with it, and a usage limit's hint is then none - the answer for any
 //! record without a hint, which the usage-limit policy reads from the usage or polls for. Every column that decides
@@ -92,8 +92,8 @@ impl System for Stand {
     }
 }
 
-/// The columns of each table the reader requires, written out here on purpose: the list is the contract this seat
-/// changes by exactly one name.
+/// The columns of each table the reader requires, written out here on purpose: the list is the contract, and
+/// exactly one name left it.
 const THREADS: [&str; 6] = [
     "id",
     "rollout_path",

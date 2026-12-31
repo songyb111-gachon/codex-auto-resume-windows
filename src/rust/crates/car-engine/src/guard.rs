@@ -7,14 +7,13 @@
 //! goes on and its continuation's notice says the task changed. Neither guard sends anything or makes anything sooner.
 
 use car_machine::json::{Map, Value};
-use car_machine::pyval::Py;
 use car_policy::classify::gates::{HELD, Vector, WAIT, gate};
 use car_policy::classify::{guards, ladder};
 
-use crate::py::{self, get, row};
+use crate::py::{self, get, next_count, row};
 use crate::rec::columns;
 use crate::seam::TaskFacts;
-use crate::{Engine, Row};
+use crate::{Engine, Res, Row};
 
 /// The digest a guard keeps: what the source found where it is one, else the word for a task that could not be read.
 fn kept_print(found: Option<&Value>) -> Value {
@@ -31,13 +30,13 @@ impl Engine {
     }
 
     /// `_next_attempt(thread_id, turn_id, owner)`: which attempt at its task an interruption is.
-    fn next_attempt(&self, thread_id: &str, turn_id: &str, owner: Option<&str>) -> Py<Value> {
+    fn next_attempt(&self, thread_id: &str, turn_id: &str, owner: Option<&str>) -> Res<Value> {
         for row in self.claimed(thread_id)? {
             let claimed = columns(&row);
             if claimed.recovery_turn_id().as_str() == Some(turn_id)
                 || owner.is_some_and(|owner| claimed.id().as_str() == Some(owner))
             {
-                return py::next_count(get(&row, "recovery_attempts"));
+                return next_count(get(&row, "recovery_attempts"));
             }
         }
         Ok(Value::from(1))
@@ -51,7 +50,7 @@ impl Engine {
         turn_id: &str,
         owner: Option<&str>,
         retry_after: &Value,
-    ) -> Py<f64> {
+    ) -> Res<f64> {
         let values = self.policy();
         let mut delay = if ladder::walks(&values) {
             let attempt = self.next_attempt(thread_id, turn_id, owner)?;
@@ -114,7 +113,7 @@ impl Engine {
     }
 
     /// `_guarded(row, vector, now)`: at the moment of sending, True if the task-changed guard held this record.
-    pub(crate) fn guarded(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Py<bool> {
+    pub(crate) fn guarded(&mut self, row: &Row, vector: &mut Vector, now: f64) -> Res<bool> {
         let values = self.policy();
         let record = columns(row);
         // Only a record that kept no digest is let by. Any other value, an empty text too, is compared.

@@ -42,7 +42,7 @@
 //!   [`render_job::host::Surfaces`]. Neither opens a window. [`audit::audit`] says what is wrong with a page as it stands,
 //!   from [`tree::Tree::walk`]: a widget that draws words says what in ([`tree::Widget::ink`]) and on what
 //!   ([`tree::Widget::ground`]). [`audit::compare`] lays the page's picture over the C# window's of the same job; that is
-//!   the gate of every page.
+//!   the test of every page.
 //! * **Controls.** A control is a [`tree::Widget`]; its look in between two states is a [`clock::Glide`],
 //!   its body [`paint::Skin::body`]. SoftPin (a control kept at a card's bottom end) is a column whose middle grows.
 //! * **Special days.** [`theme::Theme::day`] says which day it is, and that none is drawn in high contrast; the

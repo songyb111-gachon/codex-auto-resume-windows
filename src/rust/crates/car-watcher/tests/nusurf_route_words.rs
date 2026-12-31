@@ -1,10 +1,10 @@
-//! v0.6.27 beta.3 (seat nusurf; NU11-13-DESIGN 1.8 and 1.7 "NU11-route-log", "NU11-route-ownreport"): what the engine log
+//! v0.6.27 beta.3: what the engine log
 //! and the command line's status say of an engine accepted on the second send route, and that the own report places
 //! records under those words.
 //!
 //! The route is forced on in these tests by the argument the words take (`app_server`), as `Backend::last_route()` hands
-//! it; the engine itself is nu11a's (tests/nu11_route.rs) and the engine-in-the-world cases are the diff family's. Nothing
-//! here starts a process, reads this PC's Codex or touches the registry.
+//! it; the engine itself is another test's (tests/nu11_route.rs) and the engine-in-the-world cases are the diff
+//! family's. Nothing here starts a process, reads this PC's Codex or touches the registry.
 
 use car_control::ownreport::evidence;
 use car_machine::json::Value;
@@ -34,7 +34,7 @@ const TAG: &[(&str, &str)] = &[
 ];
 const TAG_CHECKS_ONLY: &str =
     "passes its local checks (`codex queue` still offers --thread/--message)";
-/// NU11-13-DESIGN 1.8, word for word.
+/// The two sentences, word for word.
 const ROUTE_COMPATIBLE: &str = "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server offers thread/queue/add, so continuations go through it), and the registry data in force does not verify this build";
 const ROUTE_CHECKS_ONLY: &str = "passes its local checks (Codex's app server offers thread/queue/add; `codex queue` no longer offers --thread/--message)";
 /// Words the gate can answer that the table does not name: they fall to the checks-only form.

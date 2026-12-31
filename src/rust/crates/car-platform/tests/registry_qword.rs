@@ -1,4 +1,4 @@
-//! The administrator's policy keys read from a REG_QWORD (S2.2), on a private hive (brief rule 3: never HKCU).
+//! The administrator's policy keys read from a REG_QWORD, on a private hive (never HKCU).
 //!
 //! Python's winreg hands a REG_QWORD back as an int, and `managed.parse` honours a switch or a ceiling of that type. The
 //! real reader must too: read as bytes, an administrator's `DisableAutoResume` written as a QWORD would be lifted.

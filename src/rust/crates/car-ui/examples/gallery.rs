@@ -258,7 +258,7 @@ impl Page {
             self.add(Spoken(p), Style::default().least(200., 10.));
         }
     }
-    // W1c appends list, menu, pop-out and scrolling pages here.
+    // Append list, menu, pop-out and scrolling pages here.
     fn pages(theme: &Theme, clock: &Clock) -> Vec<Page> {
         let mut pages = vec![Self::new(), Self::new(), Self::new(), Self::new()];
         pages[0].buttons(theme);

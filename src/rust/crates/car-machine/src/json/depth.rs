@@ -19,7 +19,7 @@
 //! mean of the two rows above it: 2 / (1/16,917 + 1/14,314) = 15,507). Tried on ten other patterns (`LLO`, `LOO`, `LLLLO`,
 //! ...) the rule lands within three levels of the reference. The numbers move by about 20 between processes (the stack
 //! starts at a different place) and a thread with a smaller stack stops about 20 levels sooner: the constants are the
-//! middle of the runs, and a diff that straddles a limit stays outside that band (AUDIT-v0628).
+//! middle of the runs, and a diff that straddles a limit stays outside that band.
 //!
 //! The count here is of nested arrays and objects, empty ones included (the C code checks before it looks inside).
 //! A parse hook (`object_pairs_hook`, `parse_float`, `parse_constant`: what `compat.decode` passes) is a Python call

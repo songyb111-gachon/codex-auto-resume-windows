@@ -48,6 +48,7 @@ fn a_title_is_opaque_and_cannot_replace_structural_evidence() {
             age: (3600, 7200),
         }],
         id: None,
+        times: Times::default(),
     };
     assert!(recognize(&lines, "") == Some(expected));
     assert!(recognize(&lines, ID).is_none());
@@ -63,6 +64,10 @@ fn a_title_is_opaque_and_cannot_replace_structural_evidence() {
         assert!(recognize(&lines, "").is_none());
         lines[slot] = old;
     }
+}
+
+fn names(rows: &[Listed]) -> Vec<&str> {
+    rows.iter().map(Listed::thread).collect()
 }
 
 fn page(pos: usize, details: Option<&str>) -> Frame {
@@ -107,15 +112,21 @@ fn details_are_owned_until_collapse_and_duplicates_across_pages_count_once() {
     ]
     .into_iter();
     let mut ids = vec![];
-    let outcome = visit(page(1, None), &mut ids, |key| {
+    let outcome = visit(page(1, None), 7, &mut ids, |key| {
         let (expected, answer) = replies.next().unwrap();
         assert_eq!(key, expected);
         Ok(answer)
     });
     assert_eq!(
-        (outcome, replies.len(), ids),
-        (Ok(true), 0, vec![other.to_owned(), ID.to_owned()])
+        (outcome, replies.len(), names(&ids)),
+        (Ok(true), 0, vec![other, ID])
     );
+    // The first row of a conversation keeps its times, and all of them the time of the reading.
+    let updated = ids[1].updated().unwrap();
+    assert_eq!(updated.printed, Some(1_798_580_745));
+    assert_eq!(updated.age, Some((45, 46)));
+    assert_eq!(ids[1].created().unwrap().printed, Some(1_798_564_073));
+    assert!(ids.iter().all(|row| row.at() == 7));
 }
 
 /// A title may hold an id of its own. Where the line fills the screen, that id could stand last in it.
@@ -146,32 +157,20 @@ fn a_row_that_fills_the_line_names_no_conversation_and_the_list_is_not_whole() {
     shut.total = 1;
     let mut replies = [open, shut].into_iter();
     let mut ids = vec![];
-    let outcome = visit(base, &mut ids, |key| {
+    let outcome = visit(base, 7, &mut ids, |key| {
         assert_eq!(key, Details);
         Ok(replies.next().unwrap())
     });
-    assert_eq!((outcome, ids), (Ok(false), vec![]));
+    assert_eq!((outcome, names(&ids)), (Ok(false), vec![]));
 }
 
 #[test]
 fn changed_selection_discards_the_open_row() {
     let mut ids = vec![];
     let mut replies = [page(1, Some(ID)), page(2, None)].into_iter();
-    let outcome = visit(page(1, None), &mut ids, |key| {
+    let outcome = visit(page(1, None), 7, &mut ids, |key| {
         assert_eq!(key, Key::Details);
         Ok(replies.next().unwrap())
     });
-    assert_eq!((outcome, ids), (Err(Changed), vec![]));
-}
-
-#[test]
-fn invalid_dates_give_no_evidence() {
-    for text in [
-        "1 hour ago · 2026-12-29 00:22:00 AM",
-        "1 minute ago · 2026-12-29 2:90:00 PM",
-        "unknown ago · text: AM",
-    ] {
-        assert!(!date(text));
-    }
-    assert!(date("45 seconds ago · 2026-12-29 9:45:45 PM"));
+    assert_eq!((outcome, names(&ids)), (Err(Changed), vec![]));
 }
