@@ -14,6 +14,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -975,6 +976,12 @@ CLOUD_KEYS = {CLOUD_NAME} | {statement.key("cloud_continue", field) for field in
 
 class ShippedCatalogTests(unittest.TestCase):
     """The words this edition ships now: held to core's catalog rules by core's reader."""
+
+    def setUp(self):
+        shipped = ac.ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
+        ours = patch.multiple(statement, DIRECTORY=shipped, CATALOGS=statement.Catalogs(shipped))
+        ours.start()
+        self.addCleanup(ours.stop)
 
     def tables(self) -> dict:
         return {locale: l10n.read_catalog(statement.DIRECTORY / ("%s.json" % locale))

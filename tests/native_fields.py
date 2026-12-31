@@ -190,6 +190,8 @@ ABSENT = {
     "actions/notes c at", "actions/notes c read", "actions/notes c source",
     "actions/notes check at", "actions/notes check continued",
     "actions/notes check lifted", "actions/notes check read", "actions/notes check why",
+    # Said only where a sent message is still being taken back, or a usage limit could not be written down.
+    "actions/notes r withdrawing", "actions/notes r usage_not_written",
     "pending/explain c source",
     # Runtime and failure details absent on healthy golden snapshots.
     "compat/model local state", "diagnostics/health error code",
