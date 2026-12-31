@@ -80,7 +80,10 @@ def _evaluate(condition: str, private=False, test="success", build="success", ca
               # where the repository is public, and was skipped in a private one, where it does not run.
               "needs.rustdiff.result": rustdiff if rustdiff is not None else ("skipped" if private else "success"),
               "needs.rustdiff.outputs.tested": (rustdiff_tested if rustdiff_tested is not None
-                                                else ("" if private else "true"))}
+                                                else ("" if private else "true")),
+              # The long days (tests/test_long_days.py) passed, or did not run in a private repository.
+              "needs.long-days.result": "skipped" if private else "success",
+              "needs.long-days.outputs.tested": "" if private else "true", "needs.previous.outputs.days": ""}
     return bool(workflow_conditions.evaluate(condition, values))
 
 
@@ -377,7 +380,7 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
 
     def test_publishing_still_needs_a_tag_push_and_a_build_that_passed(self):
         # And the rustdiff call (tests/test_rust_diff_ci.py ReleaseTests holds its own cases).
-        self.assertIn("    needs: [build, rustdiff]\n", self.jobs["publish"])
+        self.assertIn("    needs: [previous, build, rustdiff, long-days]\n", self.jobs["publish"])
         condition = _condition(self.jobs["publish"])
         for private, build, event, tagged, cancelled, publishes in (
                 (False, "success", "push", True, False, True), (True, "success", "push", True, False, True),

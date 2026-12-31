@@ -1,0 +1,90 @@
+name: long days
+
+# The advanced edition's twenty-four simulated days (tests/fastcheck.py, the part `days`): one program for 74 minutes, day
+# 24 held against day 8 in the same process, so it cannot be cut into parts. In the run "tests" it alone set the end. Here it
+# runs beside that run, on every push to dev and main and by hand, on exactly the pushed commit, and "tests" says its word
+# without it.
+#
+# A release loses nothing by it. release.yml's `previous` asks for a green run of this file on exactly the tagged commit;
+# where there is none - none was made, it is still running, red, cancelled, or the answer cannot be read - release.yml calls
+# this file and `publish` waits for its word (tests/test_long_days.py).
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: "Called by release.yml: never cancelled, and release-gate says the days passed (its `tested` output)."
+        type: boolean
+        default: false
+      ref:
+        description: "What the job checks out: the release's own `github.event.inputs.ref || github.sha`."
+        type: string
+        default: ""
+    outputs:
+      tested:
+        description: "'true' only when release-gate ran: the days of this call passed. Empty otherwise."
+        value: ${{ jobs.release-gate.outputs.tested }}
+
+permissions:
+  contents: read
+
+# A run that has begun is finished: a push that changes only a document must not take away the days of the code before it, and
+# with steady pushes no commit would get a verdict. Of the runs that wait GitHub keeps the newest, so a newer push stands in
+# for one that has not begun. A release's call is in a group of its own and waits for no push's run (rust.yml's header says why
+# the group names no github.workflow).
+concurrency:
+  group: long-days-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_NET_RETRY: "5"
+
+jobs:
+  # release.yml looks for this job by its name: a run in which it did not run is no answer.
+  days:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
+    runs-on: windows-latest
+    # 82 minutes with its build (run 52759810459); a day grows with the recoveries kept.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's commit or ref.
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+      - name: Install the pinned toolchain
+        working-directory: src/rust
+        shell: bash
+        run: rustup toolchain install
+      - name: The twenty-four days
+        shell: pwsh
+        run: python -X utf8 tests/fastcheck.py --edition advanced --part days --keep "$env:RUNNER_TEMP\fastcheck"
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-fastcheck-advanced-days
+          path: ${{ runner.temp }}/fastcheck
+          retention-days: 30
+          if-no-files-found: warn
+
+  # No status function in its `if`: it is skipped unless `days` succeeded, and a skipped gate says nothing.
+  release-gate:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.release
+    needs: [days]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.passed.outputs.tested }}
+    steps:
+      - name: The twenty-four days passed
+        id: passed
+        shell: bash
+        run: echo "tested=true" >> "$GITHUB_OUTPUT"

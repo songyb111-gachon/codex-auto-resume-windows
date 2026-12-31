@@ -48,6 +48,9 @@ ORDINARY = {
                                                    "interface, an exit number back; no document (beta.2's shortcuts)"),
     "src/rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
                                               "the thread that may own it (seat popfix)"),
+    "src/rust/crates/car-platform/src/wmi.rs": (1, "`bounded`: one start asked of Windows, a command line in and a number back"),
+    "src/advanced/rust/crates/car-adv-codex/src/codex/cloud_exec.rs": (1, "`drain`: the program's standard output handed on as "
+                                                                         "bytes, its standard error dropped (one start, two threads)"),
     "src/advanced/rust/crates/car-adv-codex/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
     "src/advanced/rust/crates/car-adv-courier/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
     "src/advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),

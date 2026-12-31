@@ -87,8 +87,27 @@ jobs:
           echo "go=$go" >> "$GITHUB_OUTPUT"
 
       # The token here only reads the run's artifacts; nothing is run but gh.
-      - name: Read the run's seconds
+      - name: Ask whether it was a whole run
+        # A push of documents alone runs a few files of each lane (test.yml's `decide`) and keeps no seconds. Its marker job
+        # never ran.
+        id: whole
         if: steps.check.outputs.go == 'yes'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          go=yes
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" --jq '[.jobs[] | select(.name == "whole run") | .conclusion] | join(" ")')
+          if [ "$passed" != success ]; then
+            echo "that run tested only documents: its seconds are no lane's"
+            go=no
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - name: Read the run's seconds
+        if: steps.whole.outputs.go == 'yes'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,7 +115,7 @@ jobs:
         run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -p 'rust-outcomes-*' -p 'rust-proxy-*' -D "$RUNNER_TEMP/seconds"
 
       - name: Set up Python
-        if: steps.check.outputs.go == 'yes'
+        if: steps.whole.outputs.go == 'yes'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14.10"
@@ -105,7 +124,7 @@ jobs:
       # --parts is each lane's own count in rust.yml: seven parts of rust-core for each edition, three of rust-proxy.
       - name: Weigh a new deal
         id: weigh
-        if: steps.check.outputs.go == 'yes'
+        if: steps.whole.outputs.go == 'yes'
         shell: bash
         run: |
           set -euo pipefail

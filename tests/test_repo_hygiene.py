@@ -26,6 +26,7 @@ from pathlib import Path
 import re
 import subprocess
 import unittest
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,6 +41,17 @@ POSIX_HOME = re.compile(r"/home/([a-z0-9._-]+)/")
 UUID = re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b")
 SYNTHETIC_UUID = re.compile(
     r"^(?:0a1b2c3d-|(?:([0-9a-f])\1{7})-|deadbeef-|12345678-)", re.IGNORECASE)
+
+# The id a continuation is queued under is version 5 of its record's key, so the tables of odd inputs hold those of their
+# made-up keys. Each is worked out here from the key; any other value in those files is an offender still.
+CONTINUED = {"src/rust/crates/car-engine/tests/odd_inputs/": ("b" * 64, "a1".zfill(64)),
+             "src/rust/crates/car-watcher/tests/data/odd_rescan.txt": ("i-1",)}
+
+
+def continued(name):
+    space = uuid.uuid5(uuid.NAMESPACE_URL, "urn:codex-auto-resume:continuation-client-id")
+    return {str(uuid.uuid5(space, key)) for where, keys in CONTINUED.items() if name.startswith(where) for key in keys}
+
 
 # Windows' own published constants. These are real GUIDs that identify operating-system
 # concepts - the compatibility and DPI-awareness manifest ids, and the property key for
@@ -117,7 +129,7 @@ class RepositoryHygieneTests(unittest.TestCase):
                 continue
             for line_number, line in enumerate(self.read(path).splitlines(), 1):
                 for value in UUID.findall(line):
-                    if not SYNTHETIC_UUID.match(value):
+                    if not SYNTHETIC_UUID.match(value) and value not in continued(name):
                         offenders.append("%s:%d has a UUID that is not a fixture pattern: %s"
                                          % (name, line_number, value))
         self.assertEqual(offenders, [], "\n".join(offenders))

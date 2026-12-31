@@ -752,10 +752,11 @@
         "300d4ca36",
         "ba00d3f32",
         "97c4a90e2",
-        "e5782a806"
+        "e5782a806",
+        "686a34de3"
       ],
-      "sha256": "139e630d190c71644a4f0b53fc586618941f965ad066a1532878e21e3c26ce0f",
-      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page).",
+      "sha256": "7fc077d27a05e5ebcf10456ae1842ba4037264bf17df3e0b8116eb6ae347443c",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted; and, under decision 'setup-progress' (300d4ca36): CODE_NAMES carries window.code, the end code gui/SetupHandover.cs reads from the setup program's handover window, as it carries ended.code and error.code - every host rule and every other name unchanged csharp1228: The bare host scan covers native windows and setup with explicit field, version, manifest and fixture exceptions. Scan the CI script too and allow its exact registry host only there. One more name read in its file and found to be code (l.page). RUST_NAMES carries pending.work, a field the edition page reads; every host rule unchanged.",
       "also": [
         "maintainerword"
       ],
@@ -811,10 +812,11 @@
       "commits": [
         "b7edb2d51",
         "cb264c5ef",
-        "ba00d3f32"
+        "ba00d3f32",
+        "686a34de3"
       ],
-      "sha256": "e4140a12b479cceabff5ca5e13b176b0071138da2439d286aa879df634e9f7cf",
-      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs), and so do the three manifests of the Rust windows, host and setup program that took the C# ones' place (v0.6.29) csharp1228: GUID exceptions shrink and the hygiene checks follow native sources. Resolve test references within their crate as well.",
+      "sha256": "22195ef861425cb0e9f114aca01b4eae24f7ab8596bbffa858379ba4138c58c5",
+      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs), and so do the three manifests of the Rust windows, host and setup program that took the C# ones' place (v0.6.29) csharp1228: GUID exceptions shrink and the hygiene checks follow native sources. Resolve test references within their crate as well. The ids in the tables of odd inputs are version 5 of made-up keys: each is worked out from its key in its own file, and any other value there still fails.",
       "moved": "Checks source references against the same named tests, outside generated build output. Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
     "tests/test_reproducible.py": {
@@ -923,10 +925,13 @@
         "68f499ad4",
         "3deb42a69",
         "e37289382",
-        "54b1c845e"
-      ],
-      "sha256": "4a8261a2c266267cb403ca2430eacead199c7dfca5feab33ae036733b658df8f",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains codex-early.yml (the daily check of new Codex engines, the maintainer's yes of 2026-12-28; held by every privilege rule), rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run)",
+        "54b1c845e",
+     "194ad08c0",
+     "c72b8f91f",
+     "9be289db6"
+   ],
+      "sha256": "f92fcdeb8a4f8461907d0abe8e2e3ec90e868715c0fbd236ce5d634b3db0269c",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains codex-early.yml (the daily check of new Codex engines, the maintainer's yes of 2026-12-28; held by every privilege rule), rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run); and (maintainer, 2026-12-31) long-days.yml is known, read-only with no secret and held by every privilege rule, and release.yml's long-days job is in its job list; and (maintainer, 2026-12-31) test.yml's short run of a push that changed only documents: the whole run's jobs carry its one condition, the one job that reads the list of runs holds the one other permissions block, contents and actions read, and nothing else changed for a fork; and (maintainer, 2026-12-31) the standard workspace's cargo test is two jobs beside each other, and the second restores the first one's cache and saves none",
       "also": [
         "maintainerword"
       ],
@@ -1075,10 +1080,15 @@
         "9fb3be16b",
         "855b1eaf1",
         "e489a7677",
-        "1ec1601bb"
-      ],
-      "sha256": "a8f865698816b53c504a0eb45417ed6318dcb0180ca5f1d3d80abe992c89bb51",
-      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept; and (fastfix, 2026-12-21) count named parts as well as numeric parts, and include the fast check in the same 40-job limit; and (2026-12-24) the fast check's three jobs and the proxy's three parts are counted in that same limit, still 40",
+        "1ec1601bb",
+     "194ad08c0",
+     "75e55b1ec",
+     "051a21e41",
+     "c72b8f91f",
+     "9be289db6"
+   ],
+      "sha256": "7f7d8be0be7b2f50f108c2de281712b9df82a1f9c3f09237a57c49a284d9418d",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument; and (onewindowpython, kept from dev) the matrix reader evaluates a job's PARTS expression per edition and Python as GitHub expands it, while test.yml's 3.13/3.14/3.15 matrix it read went with the switch (seat gate2int); and (seat held2, gate 2, 2026-12-13) HeldTests add a python-lanes.yml outcomes rule (outcomes-<edition>-<part>: the old lanes on dev's tree, the report naming the trees a run proves) and its artifact names to the every-artifact-has-a-rule check - an addition only, every assertion kept; and (2026-12-16, v0.6.27-beta.9) the deal's long file weighs ten times the number of files, not 1000 s, which 1,002 files outgrew - every assertion kept; and (fastfix, 2026-12-21) count named parts as well as numeric parts, and include the fast check in the same 40-job limit; and (2026-12-24) the fast check's three jobs and the proxy's three parts are counted in that same limit, still 40; and (maintainer, 2026-12-31) the fast check is two jobs of rust.yml and the long days one of a workflow the same push starts, counted together in that same limit, still 40; the tooling job waits for the rest, so the limit is asked of the jobs that can run at one moment (none beside one it waits for), still 40; the build the lanes wait for is three jobs and the one that joins them, counted with the rest; and (maintainer, 2026-12-31) test.yml's short run of a push that changed only documents: the whole run's jobs carry its one condition, the one job that reads the list of runs holds the one other permissions block, contents and actions read, and the build it takes and the outcomes it keeps are counted; and (maintainer, 2026-12-31) the standard workspace's cargo test is two jobs beside each other, counted here, and of the rest's four parts three run at once",
       "also": [
         "maintainerword"
       ]
@@ -1091,10 +1101,11 @@
         "42c6e4982",
         "fc87bd17f",
         "68f499ad4",
-        "3deb42a69"
-      ],
-      "sha256": "6fd8fc449705facfc8666408fc3042f3ad27bdd9dd4e4a4ae451889dcf041486",
-      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts; and (commit C, 2026-12-07) durations.yml also wakes on the weekly python lanes run, takes a tests run's --python-share beside the rest's seconds and never a Rust folder, weighs the weekly run though dev moved or its head is a refresh, and writes it over a moved dev only where the table is unchanged; and (seat gate2int, the maintainer's 2026-12-12 word: gate 2 into beta.6) onewindowpython's --parts-without-window left durations.yml with test.yml's 3.14 and 3.15 jobs, since no workflow runs a lane without its window modules (tests/test_window_modules.py holds that)",
+        "3deb42a69",
+     "c72b8f91f"
+   ],
+      "sha256": "8dc2d130f61988c522fffb1351835c573c09270812fa062e302f2d058e5e448c",
+      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts; and (commit C, 2026-12-07) durations.yml also wakes on the weekly python lanes run, takes a tests run's --python-share beside the rest's seconds and never a Rust folder, weighs the weekly run though dev moved or its head is a refresh, and writes it over a moved dev only where the table is unchanged; and (seat gate2int, the maintainer's 2026-12-12 word: gate 2 into beta.6) onewindowpython's --parts-without-window left durations.yml with test.yml's 3.14 and 3.15 jobs, since no workflow runs a lane without its window modules (tests/test_window_modules.py holds that); and (maintainer, 2026-12-31) seconds are read from a whole tests run only: one more step holds the token, runs no Python, and is asked before the seconds are read",
       "also": [
         "maintainerword"
       ]
@@ -1105,10 +1116,11 @@
       "commits": [
         "2cf52fda9",
         "68f499ad4",
-        "e37289382"
-      ],
-      "sha256": "b938206f311e69a7f1e05b10469b5482541c5627c0ac5aeae32079f32298ee68",
-      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]",
+        "e37289382",
+     "dc4d703b8"
+   ],
+      "sha256": "90d0b848b9f4df5655f25ba55d279f47d44f801f22e4f3476acb0e652a5e416f",
+      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]; and (maintainer, 2026-12-31) the publish job also needs the advanced edition's simulated days, long-days.yml called or found green on the tagged commit",
       "also": [
         "maintainerword"
       ],
@@ -1145,10 +1157,11 @@
       "decision": "csharp1228",
       "commits": [
         "457e7d451",
-        "d0da80e95"
+        "d0da80e95",
+        "686a34de3"
       ],
-      "sha256": "d11f82401961c45afd20108c5069673b4e25dea9652fb9cda54ffc02f26023ee",
-      "keeps": "csharp1228: Native page, dialog, arrow and list comparisons at five scales and source checks for painter direction and numerical embedding replace the reflected forms.",
+      "sha256": "2fa92d90f317d339297051ff872cfda867ffa3865dcdee02979ca9fdd9b83db5",
+      "keeps": "csharp1228: Native page, dialog, arrow and list comparisons at five scales and source checks for painter direction and numerical embedding replace the reflected forms. The two number checks name l10n::embedded_text, the call that isolates them now.",
       "also": [
         "maintainerword"
       ]
@@ -1557,10 +1570,11 @@
       "class": "W-i",
       "decision": "maintainerword",
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "d2b070f38"
       ],
-      "sha256": "fa0de18fd202b160e62e2ffbe89004756dbf52e0bd78e862b1bd2f57343a4a57",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner"
+      "sha256": "c8a082dd36204268c6a8f27e8ffa7d80dd8051980b3d5079b48dda984e18b2d6",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner A message is superseded by the look before its own launch, so that case claims it through the state; reason, words and no trip are asserted as before."
     },
     "advanced/tests/test_advanced_meter_engine_elsewhere.py": {
       "class": "W-i",
@@ -2628,10 +2642,11 @@
       ],
       "commits": [
         "d0da80e95",
-        "ba00d3f32"
+        "ba00d3f32",
+        "686a34de3"
       ],
-      "sha256": "1570d73b1f06ebe12c7964af8071a0612e79aade088fb3f2c3e4dda6a098e6c5",
-      "keeps": "maintainerword: every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: First-frame timings stay beside native card, action, veil and owner assertions. csharp1228: Retain the native assertions and pin the former desktop observations in window_screen_cases."
+      "sha256": "2424208790763bcca9cbc21efedee76c7189fab0f28058f2fcd70df47921ba06",
+      "keeps": "maintainerword: every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: First-frame timings stay beside native card, action, veil and owner assertions. csharp1228: Retain the native assertions and pin the former desktop observations in window_screen_cases. Close cancels still, and over words not kept yet it asks first (v0.6.30): held in the orders and in the dialog's session."
     },
     "tests/test_gui_v0624_dialog_corner.py": {
       "class": "W-i",
@@ -3248,10 +3263,11 @@
         "d0da80e95",
         "93a38d8d4",
         "68f499ad4",
-        "3deb42a69"
-      ],
-      "sha256": "b4768a342db4dabb29f30911a006510dc3529a5e6855d3e1a54f208889082890",
-      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build; and (commit C, 2026-12-07) python-lanes.yml pins the bundled patch and never asks for the newest",
+        "3deb42a69",
+     "c72b8f91f"
+   ],
+      "sha256": "cf12ae55e861b1aa34ebb6c49cd378c0fd6dbedc4e8e404aa9701490600e47bb",
+      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build; and (commit C, 2026-12-07) python-lanes.yml pins the bundled patch and never asks for the newest; and (maintainer, 2026-12-31) test.yml's short run of a push that changed only documents names the bundled patch as its rest job does",
       "also": [
         "maintainerword"
       ],
@@ -3366,10 +3382,11 @@
         "maintainerword"
       ],
       "commits": [
-        "d0da80e95"
+        "d0da80e95",
+        "686a34de3"
       ],
-      "sha256": "2aa00dc0e0e191634e09a3e6ba8f9cb9d9566aaccb61cca75091502c92e9ef63",
-      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. csharp1228: Keep the pictures, capture script, generator and envelope contracts and check native job isolation, queued reads, page readiness, pointer state and pinned clocks.",
+      "sha256": "8c70e8f802d92bf75d0db8dda95bd76a7a7e635c93061ae14f0e3427fabb26e5",
+      "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner Under rustwindows, the compiler, job inputs and render checks follow the Rust picture programs with the same scale, clock, text and frame requirements. Under rustwindows the offscreen job keeps the pinned machine, timing and process lifetime checks without opening a window. csharp1228: Keep the pictures, capture script, generator and envelope contracts and check native job isolation, queued reads, page readiness, pointer state and pinned clocks. The lifted colour is mix_checked's, of the same two tokens.",
       "moved": "Keeps the window source and bridge input checks in their original source scopes and stats the same published files around an audit render. Keeps the test cases and their assertions on the same source inputs in the new layout. Uses the current tools directory for the digest and scheduling fixtures. Their assertions are unchanged."
     },
     "tests/test_send_command_line.py": {
@@ -3717,10 +3734,11 @@
       "commits": [
         "6587077ac",
         "dfc93365f",
-        "97c4a90e2"
+        "97c4a90e2",
+        "686a34de3"
       ],
-      "sha256": "bc9c88fb364bf0da2e12420859059718aa10ff06c303359e4bebb43beb253a9b",
-      "keeps": "csharp1228: Keep process tables, PowerShell gates, relay, bootstrap and catalog assertions while native startup, maintenance and foreground tests exercise the windows."
+      "sha256": "35783cb5a0f8767f7f07d2348f0b33543f5e694e91688e60292996b56dc74e33",
+      "keeps": "csharp1228: Keep process tables, PowerShell gates, relay, bootstrap and catalog assertions while native startup, maintenance and foreground tests exercise the windows. Coming forward is followed to car-platform's window calls: restore, activate, and raise where Windows refuses."
     },
     "tests/test_signed_engine.py": {
       "class": "W-i",
@@ -3913,10 +3931,11 @@
       "decision": "csharp1228",
       "commits": [
         "2acbb7cd1",
-        "69a260277"
+        "69a260277",
+        "686a34de3"
       ],
-      "sha256": "ffde8d6bf9ee47652731d344d711b40de50a3b94b6d531f46d017f0bd1db0971",
-      "keeps": "csharp1228: Follow native first-show filtering, deferred activation and shared handover constants, with all page acceptances and refusals exercised in car-window reopen tests."
+      "sha256": "48b4eee4336efaaafc6513198edb3f2e6d3620a41f00eee44a793914aac04563",
+      "keeps": "csharp1228: Follow native first-show filtering, deferred activation and shared handover constants, with all page acceptances and refusals exercised in car-window reopen tests. Restore and activate are followed to car-platform's window calls."
     },
     "tests/test_edition_audit.py": {
       "class": "W-i",
@@ -4436,8 +4455,8 @@
         "keeps": "paths"
       },
       "advanced/tests/test_advanced_report_records.py": {
-        "sha256": "099c5137369f3817433c8adb02fa433df82bc619cafe6bd89d8883c8f50ad344",
-        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout."
+        "sha256": "40838335d1035200c7a44abfa0f665038c3d22422c048b6b38b5ba480de7eea9",
+        "keeps": "Keeps the test cases and their assertions on the same source inputs in the new layout. One more read is allowed, by its whole text: how many units the ledger gave back, which were never pruned."
       },
       "advanced/tests/test_advanced_reset_message_counting_held.py": {
         "sha256": "d419dc21f0a98edc650abd58ebb6e243ec15e787db1e2194420755c34b779237",
@@ -4759,8 +4778,8 @@
       },
       "tests/test_gui_reopen_behind_finish.py": {
         "decision": "csharp1228",
-        "sha256": "350cffdd53e07921c545248b9b713ef83329e887e981a98dbf632ea4544adb67",
-        "keeps": "csharp1228: A window reopened by setup stays behind the active window without taking its keyboard or becoming topmost."
+        "sha256": "110f1a34ddd90482624cbf4c691c6f76f82ca49762774e383897869ca40c6c71",
+        "keeps": "csharp1228: A window reopened by setup stays behind the active window without taking its keyboard or becoming topmost. Each question and the placing are followed to car-platform's window calls."
       },
       "tests/test_gui_reopen_hand_over.py": {
         "decision": "csharp1228",

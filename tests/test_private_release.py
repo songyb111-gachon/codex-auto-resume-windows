@@ -228,14 +228,14 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
         # The others are this repository's own rust.yml, called as the release's test gate, and
         # rustdiff.yml, the diff families' call, whose actions are GitHub's own too.
         for used in re.findall(r"uses: (\S+)", self.source):
-            if used in ("./.github/workflows/rust.yml", "./.github/workflows/rustdiff.yml"):
+            if used in ("./.github/workflows/rust.yml", "./.github/workflows/rustdiff.yml", "./.github/workflows/long-days.yml"):
                 for inner in re.findall(r"uses: (\S+)", _text(used.rsplit("/", 1)[1])):
                     self.assertTrue(inner.startswith("actions/"), inner)
                 continue
             self.assertTrue(used.startswith("actions/"), used)
 
     def test_no_job_but_the_publish_job_has_a_token_that_writes(self):
-        for name in ("rust", "test", "rustdiff", "build"):
+        for name in ("rust", "test", "rustdiff", "long-days", "build"):
             with self.subTest(job=name):
                 self.assertIn("    permissions:\n      contents: read\n", self.jobs[name])
                 self.assertNotRegex(self.jobs[name], r"(?m)^\s+[a-z-]+: write\s*$")
@@ -276,7 +276,7 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 
 
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
-    GUARDED = ["codex-early.yml", "community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "python-lanes.yml",
+    GUARDED = ["codex-early.yml", "community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "long-days.yml", "python-lanes.yml",
                "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml"]
     # Turned off in the private repository's own settings instead.
     # Until the Rust gate
@@ -313,8 +313,9 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         among them - and test.yml builds nothing of its own."""
         build = _step(_jobs("rust.yml")["rust-build"], "Keep the binaries for the lanes")
         self.assertIn("src/rust/target/release/*.exe", build)
-        made = _step(_jobs("rust.yml")["rust-build"], "Build both workspaces (release, the checked flags) and the advanced "
-                                                     "proxy's server")
+        self.assertRegex(_jobs("rust.yml")["rust-build"], r"(?m)^    needs: builds\s*$")
+        made = _step(_jobs("rust.yml")["builds"], "Build both workspaces (release, the checked flags) and the advanced "
+                                                 "proxy's server")
         self.assertIn("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
         for job in ("rust-core", "rust-proxy", "rust-main-view", "rust-main-view-proxy"):
             with self.subTest(job=job):

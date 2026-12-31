@@ -246,7 +246,9 @@ class WorkflowShapeTests(unittest.TestCase):
         self.assertIn("(github.event.workflow_run.name == 'python lanes' ||", guard)
         self.assertNotIn("python-lanes.yml", self.commit)
         for name in ("Read the run's seconds", "Set up Python", "Weigh a new deal"):
-            self.assertIn("if: steps.check.outputs.go == 'yes'", self.measure_steps[name])
+            self.assertIn("if: steps.whole.outputs.go == 'yes'", self.measure_steps[name])
+        # Asked only once the check above let it through, and of a whole run only (tests/test_documents.py).
+        self.assertIn("if: steps.check.outputs.go == 'yes'", self.measure_steps["Ask whether it was a whole run"])
         self.assertIn("needs.measure.outputs.refresh == 'yes'", self.write)
 
     def test_a_refused_table_is_a_warning_and_nothing_committed(self):
@@ -295,7 +297,7 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_the_token_is_only_where_python_never_runs(self):
         holders = {name for name, block in {**self.measure_steps, **self.write_steps}.items()
                    if "secrets.GITHUB_TOKEN" in block}
-        self.assertEqual(holders, {"Read the run's seconds", "Commit to dev and test it"})
+        self.assertEqual(holders, {"Ask whether it was a whole run", "Read the run's seconds", "Commit to dev and test it"})
         for name in holders:
             block = {**self.measure_steps, **self.write_steps}[name]
             for code in ("python", ".py", ".ps1", "unittest", "pip install", "eval", "scripts/"):

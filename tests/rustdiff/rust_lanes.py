@@ -437,13 +437,14 @@ def release_plan(counts: dict) -> list:
 
 
 def run_release_rest(part, verbose: bool, annotate: bool, outcomes: str | None = None,
-                     seconds: str | None = None) -> int:
+                     seconds: str | None = None, names: list | None = None) -> int:
     """release.yml's `test` job, and test.yml's `rest` (from v0.6.27-beta.3): release_rest(), or part K of N of it dealt by
     the release lane's Python seconds, each suite in one of test_parts' workers with the release lane's environment for
     it - the Python core, as the lane ran them. `outcomes` and `seconds`: test_parts' files of the run, lane `release`
-    (durations.yml takes the seconds into the release lane's table; test_parts --held reads the outcomes)."""
+    (durations.yml takes the seconds into the release lane's table; test_parts --held reads the outcomes). `names`: these
+    of its files alone."""
     parts = parts_module()
-    names = release_rest()
+    names = release_rest() if names is None else names
     if part:
         names = parts.deal(names, part[1], dict(parts.python_load_durations("release")))[part[0] - 1]
     where = "the release's rest" + (" part %d of %d" % part if part else "")
@@ -535,14 +536,16 @@ def proxy_reach(ledger, scratch: Path, workers: list, outcomes: dict):
     return undo
 
 
-def proxy_outcomes(ledger, kept: dict):
+def proxy_outcomes(ledger, kept: dict, unseen: list):
     """ledger.py's `_lane` (unedited) wrapped for the run: each lane's outcomes, test by test, into `kept` ("rust" and
-    "reference"). Returns the function that puts it back."""
+    "reference"), and what its worker's document watch found (test_parts.py) into `unseen`. Returns the function that puts
+    it back."""
     lane = ledger._lane
 
     def wrapped_lane(files, proxied, scratch_, debug):
         found = lane(files, proxied, scratch_, debug)
         kept["rust" if proxied else "reference"].update(ledger._outcomes(found[0]))
+        unseen.extend(line for line in found[0].get("unseen") or () if line not in unseen)
         return found
 
     ledger._lane = wrapped_lane
@@ -567,27 +570,28 @@ def write_proxy_outcomes(path: str, part, names: list, kept: dict, intended: dic
 
 
 def run_proxy(part, report: str | None, reference_python: str, seconds: str | None = None,
-              reach: str | None = None, outcomes_file: str | None = None) -> int:
+              reach: str | None = None, outcomes_file: str | None = None, names: list | None = None) -> int:
     os.environ.update({name: value for name, value in ENVIRONMENT.items() if name != "CODEX_AR_CORE"})
     ledger = _load("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
     ledger.refpython.select(reference_python)
-    names = proxy_files(part)
+    names = proxy_files(part) if names is None else names
     took = {} if seconds else None
     kept = {"rust": {}, "reference": {}}
-    collected = proxy_outcomes(ledger, kept) if outcomes_file else None
+    unseen = []
+    collected = proxy_outcomes(ledger, kept, unseen)
     scratch = tempfile.TemporaryDirectory(prefix="car-rust-proxy-reach-") if reach else None
     workers, outcomes = [], {}
     undo = proxy_reach(ledger, Path(scratch.name), workers, outcomes) if reach else None
     try:
         if not report:
-            return ledger.run(names, False, seconds=took)
+            return ledger.run(names, False, seconds=took) or bool(unseen)
         Path(report).parent.mkdir(parents=True, exist_ok=True)
         with open(report, "w", encoding="utf-8") as copy:
             stdout = sys.stdout
             sys.stdout = _Tee(stdout, copy)
             try:
                 print("rust proxy%s: %d GREEN files" % (" part %d/%d" % part if part else "", len(names)), flush=True)
-                return ledger.run(names, False, seconds=took)
+                return ledger.run(names, False, seconds=took) or bool(unseen)
             finally:
                 sys.stdout = stdout
     finally:
@@ -598,11 +602,57 @@ def run_proxy(part, report: str | None, reference_python: str, seconds: str | No
             document["workers"] = len(workers)
             reach_module().write_part(reach, document)
             scratch.cleanup()
-        if collected is not None:
-            collected()
+        collected()
+        for line in unseen:
+            parts_module().say("::error title=a module that reads a document::" + line)
+        if outcomes_file:
             write_proxy_outcomes(outcomes_file, part, names, kept, dict(getattr(ledger, "RUN_INTENDED", {})))
         if seconds:
             write_seconds(seconds, "proxy", part, took)
+
+
+# --- the short run of a push that changed only documents ---------------------------------------------------------------
+# What test.yml's `documents` job asks for, one of these each: the modules that read a document (documents.py `readers`),
+# in every lane the whole run runs them in. Three parts of a core lane, dealt as the lane is.
+DOCUMENT_PARTS = 3
+DOCUMENT_RUNS = tuple("%s-%d" % (lane, part) for lane in LANES for part in range(1, DOCUMENT_PARTS + 1)) + ("proxy", "rest")
+
+
+def document_readers() -> frozenset:
+    return _load("rustdiff_documents", HERE / "documents.py").readers()
+
+
+def document_files(run: str) -> list:
+    """The files of one of DOCUMENT_RUNS, `<suite>/<name>`."""
+    readers = document_readers()
+    if run == "rest":
+        return [name for name in release_rest() if name in readers]
+    if run == "proxy":
+        return [deal.PROXY_PREFIX + name for name in proxy_files(None) if deal.PROXY_PREFIX + name in readers] + [
+            name for name in FILES_STEP if name in readers]
+    lane, part = run.rsplit("-", 1)
+    names = [name for name in files(lane) if name in readers]
+    return parts_module().deal(names, DOCUMENT_PARTS, parts_module().load_durations(lane))[int(part) - 1]
+
+
+def run_documents(run: str, outcomes: str | None, verbose: bool, annotate: bool) -> int:
+    """One of DOCUMENT_RUNS, each of its files as the whole run starts it: a core lane's on the Rust core, the proxy's on
+    both lanes (and the real launcher's file beside it), the rest on the Python core."""
+    names = document_files(run)
+    parts_module().say("documents %s: %d files that read a document" % (run, len(names)))
+    if run == "rest":
+        return run_release_rest(None, verbose, annotate, outcomes, names=names)
+    os.environ["CODEX_AR_TRAY_PROBE_EXE"] = str(surface_probe())
+    if run != "proxy":
+        must = [name for name in MUST_RUN if name in names]
+        return run_files(run.rsplit("-", 1)[0], names, outcomes, verbose, must)
+    beside = [name for name in names if name in FILES_STEP]
+    green = [name for name in names if name not in FILES_STEP]
+    code = run_proxy(None, None, "bundled", names=[name[len(deal.PROXY_PREFIX):] for name in green],
+                     outcomes_file=outcomes) if green else 0
+    if beside:
+        code = run_files("advanced", beside, None, verbose, beside) or code
+    return code
 
 
 def write_seconds(path: str, lane: str, part, took: dict) -> None:
@@ -633,6 +683,8 @@ def main(argv=None) -> int:
     which.add_argument("--python-share", nargs="+", metavar="DIR",
                        help="a tests run's rust-outcomes-* folders: the files that ran no Rust, as Python-core seconds "
                             "(with --rest and --out; durations.yml)")
+    which.add_argument("--documents", choices=DOCUMENT_RUNS, metavar="RUN",
+                       help="test.yml's documents job: the modules of %s that read a document" % ", ".join(DOCUMENT_RUNS))
     which.add_argument("--inventory", action="store_true",
                        help="every file of the release lane and the Rust job that runs it; run nothing")
     parser.add_argument("--markdown", action="store_true", help="with --inventory: as a Markdown table")
@@ -709,6 +761,10 @@ def main(argv=None) -> int:
                                                       round(deal.parts_module().REFRESH_SECONDS / 60),
                                                       deal.parts_module().STALE_FACTOR))
         return 0
+    if args.documents:
+        if args.part or args.files or args.must_run or args.report or args.reach or args.seconds:
+            parser.error("--documents takes -v, --annotate and --outcomes only")
+        return run_documents(args.documents, args.outcomes, args.verbose, args.annotate)
     part = parts_module().parse_part(args.part) if args.part else None
     if args.release_rest:
         if args.files or args.must_run or args.report or args.reach:

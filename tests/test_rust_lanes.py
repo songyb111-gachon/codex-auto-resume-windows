@@ -66,16 +66,17 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         self.jobs = _jobs()
 
     def test_there_is_one_build_and_both_runs_wait_for_it(self):
-        for name in ("rust-build", "rust-core", "rust-proxy"):
+        for name in ("builds", "rust-build", "rust-core", "rust-proxy"):
             with self.subTest(job=name):
                 self.assertIn(name, self.jobs)
-                self.assertEqual(_if(self.jobs[name]), GUARD)
+                # And never in the short run of a push that changed only documents (tests/test_documents.py).
+                self.assertEqual(_if(self.jobs[name]), GUARD + " && !inputs.documents")
         for name in ("rust-core", "rust-proxy"):
             with self.subTest(job=name):
                 self.assertRegex(self.jobs[name], r"(?m)^    needs: rust-build\s*$")
 
     def test_the_build_is_both_workspaces_release_locked_and_the_proxys_server(self):
-        step = _step(self.jobs["rust-build"], "Build both workspaces (release, the checked flags) and the advanced proxy's server")
+        step = _step(self.jobs["builds"], "Build both workspaces (release, the checked flags) and the advanced proxy's server")
         for line in ("(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked)",
                      "(cd src/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)",
                      "(cd src/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-tray "
@@ -87,6 +88,35 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                      "--example car-core-stub)"):
             self.assertIn(line + "\n", step + "\n")
         self.assertIn("shell: bash", step)
+
+    def test_the_three_builds_are_joined_whole_under_the_one_name(self):
+        """A build nobody joins, or one that keeps less than the lanes read, would show as skipped tests only."""
+        builds, joined = self.jobs["builds"], self.jobs["rust-build"]
+        listed = re.search(r"(?m)^        build: \[([a-z, -]+)\]\s*$", builds).group(1).split(", ")
+        cases = re.findall(r'(?ms)^          ([a-z-]+)\)\n(.*?)            made="([^"]+)" ;;$',
+                           _step(builds, "Build both workspaces (release, the checked flags) and the advanced proxy's server"))
+        self.assertEqual([name for name, _lines, _made in cases], listed)
+        made = []
+        for name, lines, kept in cases:
+            with self.subTest(build=name):
+                folder = "src/rust" if name == "standard" else "src/advanced/rust"
+                self.assertEqual(set(re.findall(r"\(cd (\S+) &&", lines)), {folder})
+                # Whatever a build keeps, it built: an example by its name, the programs by the build of the whole workspace.
+                whole = "cargo build --release --locked)" in lines
+                for path in kept.split():
+                    self.assertTrue(path.startswith(folder[len("src/"):] + "/target/release/"), path)
+                    self.assertTrue("--example %s)" % Path(path).stem in lines if "/examples/" in path else whole, path)
+                    made.append("src/" + path)
+        upload = _step(joined, "Keep the binaries for the lanes")
+        self.assertEqual(sorted(made), sorted(re.findall(r"(?m)^            (\S+)$", upload.split("path: |", 1)[1])))
+        self.assertIn("          name: rust-part-${{ matrix.build }}\n          path: part\n",
+                      _step(builds, "Keep this build's programs"))
+        taken = _step(joined, "Take the three builds")
+        self.assertIn("          pattern: rust-part-*\n          merge-multiple: true\n          path: src", taken)
+        self.assertRegex(joined, r"(?m)^    needs: builds\s*$")
+        self.assertIn("fail-fast: false", builds)
+        for block in (builds, joined, self.jobs["package"], self.jobs["rebuild"]):
+            self.assertNotIn("actions/cache", block, "what a run tests and packs is what it compiled")
 
     def test_what_the_build_keeps_is_what_the_lanes_read(self):
         upload = _step(self.jobs["rust-build"], "Keep the binaries for the lanes")
@@ -198,7 +228,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                 self.assertNotIn("secrets.", job)
 
     def test_the_lanes_are_bounded(self):
-        for name, minutes in (("rust-build", 90), ("rust-core", 90), ("rust-proxy", 90)):
+        for name, minutes in (("builds", 90), ("rust-build", 15), ("rust-core", 90), ("rust-proxy", 90)):
             with self.subTest(job=name):
                 self.assertRegex(self.jobs[name], r"(?m)^    timeout-minutes: %d\s*$" % minutes)
 
@@ -349,11 +379,11 @@ class MainViewTests(unittest.TestCase):
             with self.subTest(job=name):
                 job = self.jobs[name]
                 self.assertRegex(job, r"(?m)^    needs: rust-build\s*$")
-                self.assertEqual(_if(job), GUARD + " && inputs.main_view")
+                self.assertEqual(_if(job), GUARD + " && !inputs.documents && inputs.main_view")
                 for values, runs in (({"inputs.main_view": True}, True), ({"inputs.main_view": False}, False),
                                      ({"inputs.main_view": None}, False),
                                      ({"inputs.main_view": True, "github.repository": "someone/fork"}, False)):
-                    self.assertEqual(bool(conditions.evaluate(_if(job), dict({"github.repository": PUBLIC}, **values))),
+                    self.assertEqual(bool(conditions.evaluate(_if(job), dict({"github.repository": PUBLIC, "inputs.documents": None}, **values))),
                                      runs, values)
                 taken = _step(job, "Take the Rust build")
                 self.assertIn("name: rust-release-build", taken)
@@ -364,7 +394,7 @@ class MainViewTests(unittest.TestCase):
                 self.assertNotIn("secrets.", job)
         on = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", _text()).group(1)
         call = on[on.index("  workflow_call:\n"):]
-        for name in ("gate", "main_view"):
+        for name in ("gate", "documents", "main_view"):
             self.assertRegex(call, r"(?m)^      %s:\n(?:        .*\n)*?        type: boolean\n" % name)
             self.assertRegex(call, r"(?m)^      %s:\n(?:        .*\n)*?        default: false\n" % name)
 
@@ -548,11 +578,11 @@ class ReleaseCallTests(unittest.TestCase):
         # Every job but main's view (test.yml's alone, MainViewTests) is one the release's word waits for.
         self.assertEqual(sorted(_needs(gate)), sorted(name for name in jobs if name != "release-gate"
                                                      and name not in MAIN_VIEW))
-        for name in ("rust", "rebuild", "package", "rust-build", "rust-core", "rust-proxy"):
+        for name in ("rust", "rust-tests", "rebuild", "package", "builds", "rust-build", "rust-core", "rust-proxy"):
             self.assertIn(name, _needs(gate))
         # Every lane runs on a fresh release. test_release_reuse varies every dependency on both paths.
         values = {"github.repository": PUBLIC, "inputs.release": True, "inputs.reuse": False,
-                  "inputs.main_view": None, "cancelled()": False}
+                  "inputs.main_view": None, "inputs.documents": None, "cancelled()": False}
         values.update({f"needs.{name}.result": "success" for name in _needs(gate)})
         for name, block in jobs.items():
             self.assertEqual(bool(conditions.evaluate(_if(block), values)), name not in MAIN_VIEW, name)
@@ -571,8 +601,9 @@ class ReleaseCallTests(unittest.TestCase):
         build = jobs["build"]
         self.assertIn("rust", _needs(build))
         self.assertIn("test", _needs(build))
-        # publish waits for the build and the rustdiff call (tests/test_rust_diff_ci.py ReleaseTests).
-        self.assertEqual(_needs(jobs["publish"]), ["build", "rustdiff"])
+        # publish waits for the build, the rustdiff call (tests/test_rust_diff_ci.py ReleaseTests) and the long days
+        # (tests/test_long_days.py), which `previous` may have found on main.
+        self.assertEqual(_needs(jobs["publish"]), ["previous", "build", "rustdiff", "long-days"])
 
         def builds(rust, tested, test="success", private=False, cancelled=False):
             return bool(conditions.evaluate(_if(build), {

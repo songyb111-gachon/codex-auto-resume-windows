@@ -25,26 +25,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Which kind of run this is: a push to dev or main that changed nothing but documents since the newest commit whose whole
+  # run was green gets the short one (tests/rustdiff/documents.py says what a document is, and compares). Everything else,
+  # and everything that cannot be read - no such run, a shallow history, an answer of GitHub's, that run's build gone - is
+  # the whole run, as is this job's own failure. The short run tests with the build of the run it is compared with, kept
+  # here under its usual name so that every reader of a run's build finds it. A read-only token, for the runs' list.
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      kind: ${{ steps.compare.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compare with the newest commit a whole run passed
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -X utf8 tests/rustdiff/documents.py --decide --build "$RUNNER_TEMP/build"
+
+      - name: Keep that run's Rust build as this one's
+        if: steps.compare.outputs.kind == 'documents'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-release-build
+          path: ${{ runner.temp }}/build
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
+
   # rust.yml's jobs, called as release.yml calls them: cargo fmt, clippy, test and deny in both workspaces, the rebuild
   # without the advanced folder, the package proofs, the Rust CLI smoke, and the suite on the Rust core in each edition's
   # lane and through the advanced proxy - and, where the tree is not main's already, the standard lane and the proxy on
   # main's tree with every Korean source taken off (what test.yml's main-tree job checked until beta.3). The workflow's
   # read-only token, no secret passed and none inherited: a pull request from a fork runs it as one from this repository
   # does, with nothing to steal and no cache written (tests/test_workflow_privilege.py ForkPullRequestTests).
+  # In a documents-only run the call is its package job alone: the archives hold the documents, and that job checks the
+  # published ones against scripts/release.json.
   rust:
+    needs: decide
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/rust.yml
     with:
       gate: true
+      documents: ${{ needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents' }}
       main_view: ${{ github.ref != 'refs/heads/main' && github.base_ref != 'main' }}
 
   # The release lane's files no Rust job runs (tests/rustdiff/rust_lanes.py --inventory: the advanced window modules and the files the proxy
   # has not made GREEN), on the Python core as release.yml's `test` job runs them, in its two parts - on dev's tree and,
   # where the tree is not main's already, on main's with the Korean taken off (as the main-tree job ran them until beta.3).
   rest:
+    needs: decide
+    if: ${{ !cancelled() && !(needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents') }}
     runs-on: windows-latest
     timeout-minutes: 150
     strategy:
       fail-fast: false
+      # Three of the four at once: they are short and end long before the last lane, so the fourth's runner goes to a build.
+      max-parallel: 3
       matrix:
         tree: [dev, main]
         # PARTS below is the length of this list, release.yml's `test` job's count; tests/test_split_runs.py holds them.
@@ -106,7 +150,11 @@ jobs:
   # release bundles, to the patch; this one compiles every source of the repository and runs the tools' own tests
   # (scripts/test_parts.py TOOLING) on the newest release of the newest line, so a Python that breaks the runner or the
   # tools is seen when it comes out. scripts/python_support.json names the line (tests/test_python_support.py).
+  # After `rest`, whatever it answered: both are short, and a job that is still waiting for another takes no runner from the
+  # long ones. That is the one thing a workflow decides about its order: GitHub promises none among jobs that are ready.
   tooling:
+    needs: [decide, rest]
+    if: ${{ !cancelled() && !(needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents') }}
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
@@ -152,3 +200,121 @@ jobs:
           retention-days: 30
           overwrite: true
           if-no-files-found: warn
+
+  # The short run of a push that changed only documents: every test module that reads one, found by
+  # tests/rustdiff/documents.py from the modules' own text, in the lanes the whole run runs it in and on both trees. A
+  # module that opens a document and is not found there fails the part of the whole run it opened it in.
+  documents:
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [dev, main]
+        # tests/rustdiff/rust_lanes.py DOCUMENT_RUNS; tests/test_documents.py holds the two together.
+        run: [standard-1, standard-2, standard-3, advanced-1, advanced-2, advanced-3, proxy, rest]
+        # main's view has no advanced lane (rust.yml), and is run only where the tree is not main's already.
+        exclude: ${{ fromJSON(github.ref == 'refs/heads/main' && '[{"tree":"main"}]' || '[{"tree":"main","run":"advanced-1"},{"tree":"main","run":"advanced-2"},{"tree":"main","run":"advanced-3"}]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.10"
+
+      - name: Install PyYAML for the workflow-shape test
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Take every Korean source off, as a promotion to main does
+        if: matrix.tree == 'main'
+        shell: bash
+        run: |
+          git rm -q --ignore-unmatch -- '*.ko.md'
+          test -z "$(git ls-files -- '*.ko.md')"
+
+      - name: Take the Rust build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-release-build
+          path: src
+
+      - name: Run the modules that read a document, this part
+        shell: pwsh
+        env:
+          # As the whole run's jobs set them: the live WMI test only on the Python core.
+          CODEX_AR_LIVE_WMI: ${{ matrix.run == 'rest' && '1' || '' }}
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/src/advanced/tests/data/app-server-schema
+          CODEX_AR_TREE: ${{ matrix.tree == 'main' && 'main' || '' }}
+          RUN: ${{ matrix.run }}
+        run: python tests/rustdiff/rust_lanes.py --documents "$env:RUN" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json"
+
+      - name: Keep this part's outcomes
+        # Named for this run alone: no reader of a whole run's outcomes or seconds takes these for a lane's.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documents-outcomes-${{ matrix.tree }}-${{ matrix.run }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+  # And the Rust tests that read one, found the same way: with the Korean documents and, as main has none, without.
+  documents-rust:
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install the pinned toolchain
+        working-directory: src/rust
+        shell: bash
+        run: rustup toolchain install
+
+      - name: The Rust tests that read a document
+        shell: bash
+        run: python -X utf8 tests/rustdiff/documents.py --crates
+
+      - name: Take every Korean source off, as a promotion to main does
+        shell: bash
+        run: |
+          git rm -q --ignore-unmatch -- '*.ko.md'
+          test -z "$(git ls-files -- '*.ko.md')"
+
+      - name: The same tests on main's tree
+        shell: bash
+        run: python -X utf8 tests/rustdiff/documents.py --crates
+
+  # What kind of run this was, in its list of jobs, for the workflows that follow it: exactly one of these two passes, and
+  # only where every job of its kind did. release.yml takes nothing but a whole run for a tested commit, durations.yml and
+  # rust-durations.yml take seconds from nothing else, and `decide` compares with nothing else.
+  whole:
+    name: whole run
+    needs: [decide, rust, rest, tooling]
+    if: ${{ !cancelled() && !(needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents') && needs.rust.result == 'success' && needs.rest.result == 'success' && needs.tooling.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say so
+        run: echo "Every job of the whole run passed." >> "$GITHUB_STEP_SUMMARY"
+
+  short:
+    name: documents only
+    needs: [decide, rust, documents, documents-rust]
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.kind == 'documents' && needs.rust.result == 'success' && needs.documents.result == 'success' && needs.documents-rust.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Say so
+        run: echo "Only documents changed since a commit whose whole run was green. The tests that read documents passed; the rest was not run." >> "$GITHUB_STEP_SUMMARY"

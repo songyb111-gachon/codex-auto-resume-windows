@@ -69,8 +69,25 @@ program run through install, status and uninstall in a scratch home; and the sui
 seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
 already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
 core only the release lane's files no Rust job runs ([Which job runs which tests](#which-job-runs-which-tests)), on both trees, and one
-tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
-secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
+tooling job on the newest Python. A pull request from a fork runs what this paragraph names, with a read-only
+token, no secret and no cache written. It does not run the advanced edition's twenty-four simulated days, which
+only a push to `dev` or `main` and a release run, nor `rustdiff.yml`, which compares the Rust core with the
+Python one every week and in a release: a green pull request says nothing about either. `rust.yml` also runs by
+itself on a push to the Rust work branches.
+
+What waits for what: three build jobs run beside each other and are joined into the one Rust build every
+suite part takes. The advanced edition's twenty-four simulated days, over an hour by themselves, are
+`.github/workflows/long-days.yml`, beside every push to `dev` and `main`; a release asks for a green run
+of it on the tagged commit and runs the days itself when there is none.
+
+A push that changes only documents gets a short run. Documents are `*.md`, the two `ko_branch.json`, the digests
+in `scripts/release.json` and the two durations tables; pictures and evidence are not. test.yml's first
+job compares the push with the newest commit whose whole run was green, not with the commit before. Then
+only the packaging job and the tests that read a document run, on both trees, with that commit's build.
+`tests/rustdiff/documents.py` finds those tests in their own text, and a whole run fails when a test opens a
+document and was not found; such a test says `READS_DOCUMENTS = True`. Anything else, a pull request, a
+run by hand, or an answer that cannot be read gets the whole run. The list of jobs ends with `whole run`
+or `documents only`, and a release takes only a whole run for tested.
 
 The diff families (`tests/rustdiff/run.py`, which runs each input through the last Python release,
 v0.6.26, and through the Rust build and holds the answers equal) run in `.github/workflows/rustdiff.yml`:
@@ -97,12 +114,16 @@ no suite can make - a real install, a real interruption, a real send - are the p
 
 | Job | What it runs |
 | --- | --- |
-| `rust` | formatting, clippy, the crates' own tests and cargo-deny in both workspaces, and the crate graph check |
+| `rust`, `rust-tests` | formatting, clippy, the crates' own tests and cargo-deny in both workspaces, and the crate graph check; the standard workspace's tests in two parts (`tests/rustdiff/cargo_parts.py`) |
 | `rebuild`, `package` | the byte-for-byte rebuild; both archives and setup programs, and the installer's proofs |
+| `builds`, `rust-build` | the Rust build in three parts, and the parts joined for every job that takes it |
+| `fast-check` | the long endurance steps, no two of the long ones in one job |
+| `long-days.yml` | the advanced edition's twenty-four simulated days |
 | `rust-core` | every file of `tests/` on the Rust core, once as the standard edition and once as the advanced one |
 | `rust-proxy` | the files of `src/advanced/tests/` that pass through the advanced proxy, each beside the Python reference |
 | `rest` in `test.yml`, `test` in `release.yml` | the files of `src/advanced/tests/` that no job above runs, on the Python core |
 | `tooling` in `test.yml` | the tools' own tests on the newest Python |
+| `documents`, `documents-rust` in `test.yml` | in a short run: the tests that read a document |
 | `rustdiff.yml` | the diff families, against v0.6.26 |
 
 The rest is computed, not listed: `tests/rustdiff/rust_lanes.py` takes every file of the old release lane and leaves out

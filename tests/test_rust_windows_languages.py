@@ -78,7 +78,7 @@ class WindowsLanguagesTests(unittest.TestCase):
         self.assertRegex(seam, r"pub fn windows_languages\(\) -> Vec<String> \{")
 
     def test_the_host_and_the_engine_ask_windows(self):
-        host = product(CRATES / "car-control" / "src" / "host.rs")
+        host = product(CRATES / "car-control" / "src" / "host" / "system.rs")
         body = re.search(r"fn windows_languages\(&self\) -> Vec<String> \{(.*?)\n    \}", host, re.S)
         self.assertIsNotNone(body)
         self.assertIn(READER + "()", body.group(1))

@@ -15,7 +15,8 @@ class OpenFlyoutTickOnHostTests(unittest.TestCase):
     def test_every_moving_state_moves_in_the_open_flyout(self):
         source = (TRAY / "icon.rs").read_text(encoding="utf-8")
         self.assertIn('icon_frame_ms(Some(self.motion.state), ms, !self.motion.moving, f.fine)', source)
-        self.assertIn('words::light(&shown, now(), attention)', source)
+        self.assertRegex(source, r'let wall = now\(\);\s*if self\.motion\.frames\.is_some\(\) \{\s*'
+                                 r'self\.motion\.state = ICON_FOR_LIGHT\.at\(words::light\(&shown, wall, attention\)\)\.s\(\);')
 
     def test_the_closed_flyout_still_holds_it_still(self):
         source = (TRAY / "icon.rs").read_text(encoding="utf-8")

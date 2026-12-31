@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Every workflow, named: a new one is looked at here before anything else.
 KNOWN = ["codex-early.yml", "community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml",
-         "python-lanes.yml", "release.yml", "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml",
+         "long-days.yml", "python-lanes.yml", "release.yml", "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml",
          "sync-ko.yml", "test.yml"]
 
 
@@ -80,7 +80,7 @@ class WorkflowPrivilegeTests(unittest.TestCase):
         # And the suite's parts, which run the same repository code before it: the Rust jobs rust.yml runs for the
         # release (`rust`, a call: its token is the caller job's, never more) and the rest of the release lane (`test`);
         # and the diff families' call (`rustdiff`, seat diffci), which runs the Rust builds against the v0.6.26 tag.
-        for name in ("rust", "test", "rustdiff", "build"):
+        for name in ("rust", "test", "rustdiff", "long-days", "build"):
             with self.subTest(name):
                 runs_code = job(text("release.yml"), name)
                 self.assertIn("contents: read", runs_code)
@@ -88,7 +88,7 @@ class WorkflowPrivilegeTests(unittest.TestCase):
                     self.assertNotIn(grant, runs_code)
                 self.assertNotIn("secrets.", runs_code, "the %s job needs no secret at all" % name)
                 self.assertNotIn("secrets: inherit", runs_code)
-        for workflow in ("rust.yml", "rustdiff.yml"):
+        for workflow in ("rust.yml", "rustdiff.yml", "long-days.yml"):
             with self.subTest(workflow):
                 called = text(workflow)
                 self.assertRegex(called, r"(?m)^permissions:\n  contents: read\n")
@@ -368,7 +368,9 @@ class ForkPullRequestTests(unittest.TestCase):
         on = source[source.index("\non:"):source.index("\npermissions:")]
         self.assertRegex(on, r"(?m)^  pull_request:\s*$")
         self.assertRegex(source, r"(?m)^permissions:\n  contents: read\n")
-        self.assertEqual(re.findall(r"(?m)^ *permissions:", source), ["permissions:"])
+        # One job reads the list of runs besides, on a fork's pull request too, where the token still writes nothing.
+        self.assertEqual(re.findall(r"(?m)^ *permissions:", source), ["permissions:", "    permissions:"])
+        self.assertIn("    permissions:\n      contents: read\n      actions: read\n    outputs:\n", job(source, "decide"))
         self.assertNotIn("secrets", source)
         self.assertNotRegex(source, r"(?m)^\s+[a-z-]+: write\s*$")
         call = job(source, "rust")
@@ -386,8 +388,10 @@ class ForkPullRequestTests(unittest.TestCase):
                     block = source[found.start():found.end()]
                     self.assertIn("        if: github.event_name != 'pull_request'", block, found.group(1))
         rust = text("rust.yml")
-        self.assertEqual(len(re.findall(r"uses: actions/cache/save@", rust)),
+        # One restore more than saves: rust-tests reads what the `rust` job keeps (tests/test_cargo_parts.py).
+        self.assertEqual(len(re.findall(r"uses: actions/cache/save@", rust)) + 1,
                          len(re.findall(r"uses: actions/cache/restore@", rust)))
+        self.assertNotIn("actions/cache/save@", job(rust, "rust-tests"))
         self.assertGreater(len(re.findall(r"uses: actions/cache/restore@", rust)), 0)
 
 

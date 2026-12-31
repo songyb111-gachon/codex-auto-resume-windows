@@ -39,14 +39,13 @@ class SourceTests(unittest.TestCase):
                     if not line.lstrip().startswith("//"):
                         for literal in re.findall(r'"([^"]*\.pyw?\b[^"]*)"', line):
                             found.setdefault(path.relative_to(CRATES).as_posix(), []).append(literal)
-        # Edition sentinels, their negative case and the catalog test's Python reference.
+        # Edition sentinels and their negative case.
         self.assertEqual(found, {
             "car-window/src/app/pill_tests.rs": ["__init__.py"],
             "car-installer/src/archive.rs": ["payload/app/src/{ADVANCED_PACKAGE}/__init__.py",
                                              "__init__.py", "other.py", "__init__.py"],
             "car-installer/src/look.rs": ["__init__.py"] * 3,
             "car-installer/src/contracts/choices.rs": ["__init__.py"],
-            "car-installer/src/contracts/language.rs": ["../../../../../codex_auto_resume/l10n.py"],
         })
 
     def test_the_build_scripts_keep_the_obsolete_launchers_out(self):
@@ -159,6 +158,15 @@ class SourceTests(unittest.TestCase):
             b'          "compat.read.queue": "queue",\n'
         )
         expected = expected.replace(route, route + added)
+        # From c717f7282 (v0.6.31, tests/tag_amendments.json, decision schedule-ask): the question before a message's typed
+        # text is closed, and why a due message waits and when it is tried again.
+        for before, line in (
+            (b'"confirm.clear"', b'"confirm.close_message": "Close without saving your changes to the message?",'),
+            (b'"pending.unavailable"',
+             b'"pending.retry_message": "Could not finish the last check before sending. Next try at {time}.",'),
+        ):
+            self.assertEqual(expected.count(b"          " + before), 1)
+            expected = expected.replace(b"          " + before, b"          " + line + b"\n          " + before, 1)
         self.assertEqual((ROOT / strings).read_bytes().replace(b"\r\n", b"\n"), expected)
 
         done = subprocess.run(["git", "diff", "--quiet", "65c2b0e5f", "--", "tests/golden/bridge",

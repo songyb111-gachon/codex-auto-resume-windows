@@ -69,7 +69,7 @@ class PublishedTests(unittest.TestCase):
                                   cwd=BUILD, env=dict(os.environ, CAR_REF26_REPOSITORY=temp, PYTHONPATH="",
                                                      GIT_CEILING_DIRECTORIES=str(Path(temp).parent)),
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                  text=True, capture_output=True, timeout=90)
+                                  text=True, encoding="utf-8", capture_output=True, timeout=90)
             self.assertNotEqual(done.returncode, 0)
             self.assertEqual(done.stdout, "")
             self.assertEqual(len(done.stderr.splitlines()), 1)
@@ -91,7 +91,7 @@ class PublishedTests(unittest.TestCase):
     def test_live_evidence_help_is_offline_in_a_shallow_checkout(self):
         with tempfile.TemporaryDirectory() as temp:
             result = subprocess.run([sys.executable, "-B", "scripts/live_evidence.py", "--help"],
-                                    cwd=ROOT, capture_output=True, text=True, timeout=90,
+                                    cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=90,
                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                     env=dict(os.environ, CAR_REF26_REPOSITORY=temp,
                                              GIT_CEILING_DIRECTORIES=str(Path(temp).parent)))
@@ -149,7 +149,7 @@ class PublishedTests(unittest.TestCase):
         import rust_edition_audit as audit
         ref26.published()
         with tempfile.TemporaryDirectory() as temp:
-            work = Path(temp)
+            work = Path(temp).resolve()  # A runner's TEMP is a short name, and the reference is handed on by its long one.
             (work / "tree/src/advanced").mkdir(parents=True)
             with mock.patch.object(audit.audit, "_git", return_value=b""), mock.patch.object(audit.tarfile, "open"), mock.patch.object(
                     audit.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
@@ -223,7 +223,7 @@ class LaneTests(unittest.TestCase):
                 ref26.reference_path()
                 result = subprocess.run([sys.executable, "-c", code], capture_output=True,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                        text=True, check=True, cwd=ROOT, timeout=60)
+                                        text=True, encoding="utf-8", check=True, cwd=ROOT, timeout=60)
                 for name, path in zip(("codex_auto_resume", "codex_auto_resume_advanced"),
                                       result.stdout.splitlines(), strict=True):
                     self.assertTrue(Path(path).is_relative_to(ref26.published()))
@@ -319,7 +319,7 @@ assert after is original
         import ref26
         child = subprocess.run([sys.executable, "-B", "-c", body], cwd=ROOT / "scripts", capture_output=True,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                               env=dict(os.environ, PYTHONPATH=str(ROOT / "src")), timeout=90, text=True)
+                               env=dict(os.environ, PYTHONPATH=str(ROOT / "src")), timeout=90, text=True, encoding="utf-8")
         self.assertEqual(child.returncode, 0, child.stderr)
         version, source = child.stdout.splitlines()
         self.assertEqual(version, json.loads((ROOT / ".codex-plugin/plugin.json").read_text("utf-8"))["version"])

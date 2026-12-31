@@ -38,6 +38,9 @@ import soak_advanced  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CORE = ROOT / "src" / "rust" / "target" / "release"
+# tests/rustdiff/documents.py: the advanced edition is laid out by the release's own steps, which cut the newest entry out of
+# the changelog, rewrite the README's links and refuse what is wrong with either.
+READS_DOCUMENTS = True
 
 
 def samples(minutes: int, private=lambda m: 20 << 20, handles=lambda m: 200, threads=lambda m: 8) -> list:
