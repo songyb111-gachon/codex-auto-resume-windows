@@ -380,6 +380,7 @@ EXPRESSIONS = {
     "car-installer/src/install.rs": r'install_cmd\(|Install.cmd"|/d|/v:off|raw_arg|args\.join|args\.iter',
     "car-installer/src/remove.rs": r'--uninstall-from|no_logo:|non_interactive:|flow.switches|Run::File|'
                                    r'let words|home.to_string_lossy|pid.to_string|process::id',
+    "car-platform/src/spawn/removal.rs": r'"--uninstall-from"|home\.to_str|process::id|image\.to_str|Spawn::new\(',
     "car-platform/src/addremove.rs": r'WINDOW_SWITCH|kept_script\(home\)|no_logo:|non_interactive:|'
                                      r'&\["-Uninstall"|Run::File|uninstall_command\(home,|"-No|"-ExecutionPolicy"|'
                                      r'"-File"|"-Silent"|^"Bypass"',

@@ -3024,7 +3024,7 @@ class PointerShutOutTests(unittest.TestCase):
         header = (WINDOW / "header.rs").read_text(encoding="utf-8")
         self.assertIn("Some(skin.colour(Token::Card))", header)
         elevation = (CRATES / "car-brand/src/elevation.rs").read_text(encoding="utf-8")
-        self.assertIn('mix(tokens.at("surface").s(), tokens.at("raised").s(), lift)', elevation)
+        self.assertIn('mix_checked(tokens.at("surface").s(), tokens.at("raised").s(), lift)', elevation)
         scroll = (UI / "scroll.rs").read_text(encoding="utf-8")
         self.assertIn("mix(line, theme.colour(Token::Muted), amount)", scroll)
         self.assertIn("Hold::Rest => line", scroll)

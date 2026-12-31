@@ -250,15 +250,20 @@ class GuardPipeTests(unittest.TestCase):
         self.assertIs(self.answered(sent), False)
         self.request("coreproxy.store.guard_exit", guard=8, raised=False)
 
-    def ledger(self, sent: int, statements, answer):
+    def ledger(self, sent: int, statements, answer, phase="claim"):
         """Answer the claim's ledger ask: run `statements` on its connection first, then answer `answer`."""
+        rows = self.asked(statements, answer, phase)
+        return rows, self.answered(sent)
+
+    def asked(self, statements, answer, phase):
         asked = self.read()
         self.assertEqual(asked.get("ask"), "coreproxy.claim_ledger", asked)
         self.assertEqual(asked["args"][3], ["records"])
+        self.assertEqual(asked["args"][1].get("phase"), phase)
         rows = [self.request("coreproxy.store.ledger_execute", statement=statement, parameters=[])
                 for statement in statements]
         self.send(value=answer)
-        return rows, self.answered(sent)
+        return rows
 
     def test_a_plug_s_own_ledger_is_asked_and_its_hold_refuses_the_claim(self):
         record = {"thread_id": THREAD, "record_id": "r1"}
@@ -272,21 +277,30 @@ class GuardPipeTests(unittest.TestCase):
         self.assertEqual(self.ledger(sent, [], "DEFER")[1], [True, None, None])
 
     def test_a_body_that_raised_takes_back_what_the_ledger_wrote_in_the_guard(self):
+        """The guard asks twice: "launch" in a transaction that ends before the body, so that what it stamps outlives a body
+        that fails, and "confirm" in the body's own, whose writes go with it."""
         spent = self.root / "spent.sqlite"
-        statements = ["ATTACH DATABASE '%s' AS ledger" % str(spent).replace("'", "''"),
-                      "CREATE TABLE IF NOT EXISTS ledger.spent (id TEXT)", "INSERT INTO ledger.spent VALUES ('x')"]
+
+        def writes(table):
+            return ["ATTACH DATABASE '%s' AS ledger" % str(spent).replace("'", "''"),
+                    "CREATE TABLE IF NOT EXISTS ledger.%s (id TEXT)" % table, "INSERT INTO ledger.%s VALUES ('x')" % table]
+
+        def count(connection, table):
+            found = connection.execute("SELECT count(*) FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
+            return connection.execute("SELECT count(*) FROM " + table).fetchone()[0] if found else 0
+
         record = {"thread_id": THREAD, "record_id": "r1"}
-        for raised, kept in ((True, 0), (False, 1)):
+        for raised, launched, kept in ((True, 1, 0), (False, 2, 1)):
             with self.subTest(raised=raised):
                 sent = self.send("coreproxy.store.guard_enter", session=1, kind="record", guard=9,
                                  args=[record, None, 300.0], plugged=True, ledger=4)
-                self.assertIs(self.ledger(sent, statements, "DEFER")[1], True)
+                self.asked(writes("launched"), "DEFER", "launch")
+                self.assertIs(self.ledger(sent, writes("spent"), "DEFER", "confirm")[1], True)
                 self.assertIsNone(self.request("coreproxy.store.guard_exit", guard=9, raised=raised))
                 with sqlite3.connect(spent) as connection:
-                    found = connection.execute("SELECT count(*) FROM sqlite_master WHERE name='spent'").fetchone()[0]
-                    count = connection.execute("SELECT count(*) FROM spent").fetchone()[0] if found else 0
+                    self.assertEqual((count(connection, "launched"), count(connection, "spent")), (launched, kept))
                 connection.close()
-                self.assertEqual(count, kept)
+
 
 
 # A proxied test process as the lanes run one: the package loaded by path, its pipe started (a harness ended and started

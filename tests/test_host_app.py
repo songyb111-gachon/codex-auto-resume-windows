@@ -723,9 +723,13 @@ class FrontTests(unittest.TestCase):
         self.assertRegex(show, r"else if request\.front\(false\) \{\s*window\.come_forward\(\)")
         self.assertIn("live.native.handle.come_forward()", native("car-installer", "live.rs"))
         peer = native("car-platform", "ui/peer.rs").split("fn come_forward(", 1)[1].split("fn forward(", 1)[0]
-        self.assertIn("ShowWindow(window, SW_RESTORE)", peer)
-        self.assertIn("SetForegroundWindow(window).as_bool()", peer)
-        self.assertIn("|| raise(window)", peer)
+        self.assertRegex(peer, r"native::minimised\(window\),\s*\|\| native::show\(window, SW_RESTORE\),\s*"
+                               r"\|\| native::activate\(window\),\s*\|\| raise\(window\),")
+        calls = native("car-platform", "win.rs").split("mod window {", 1)[1].split("\n}", 1)[0]
+        for name, asked in {"minimised": "IsIconic(window)", "show": "ShowWindow(window, command)",
+                            "activate": "SetForegroundWindow(window) }.as_bool()"}.items():
+            with self.subTest(name=name):
+                self.assertIn(asked, calls.split("fn %s(" % name, 1)[1].split("\n    }", 1)[0])
 
     def test_the_relaunch_lets_the_new_window_take_the_foreground(self):
         desktop = native("car-platform", "ui/desktop.rs")

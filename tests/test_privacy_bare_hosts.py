@@ -102,7 +102,7 @@ NO_HOST_ADDRESSES = frozenset(("127.0.0.1", "0.0.0.0"))
 RUST_NAMES = frozenset("""
 a.help a.name api.host b.show back.page cards.name clear.global confirm.chat d.page data.page dayart.at display.work
 doc.parts e.name end.code end.page f.facts.home full.email k.code looks.live m.work monitor.work n.id n.said.name
-new.parts node.id node.said.name old.parts p.io p.name placed.page q.style r.name s.name s.routing.live
+new.parts node.id node.said.name old.parts p.io p.name pending.work placed.page q.style r.name s.name s.routing.live
 s.window.page s.work said.name screen.work seen.id self.courier.code self.io self.remote.code setting.fit setting.style
 small.page softdays.fit spec.name tab.name table.id v.data version.page window.flow.facts.home x.at
 """.split())

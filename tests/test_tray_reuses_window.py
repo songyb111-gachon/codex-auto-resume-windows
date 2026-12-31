@@ -342,8 +342,14 @@ class WindowSideTests(unittest.TestCase):
         self.assertRegex(opening, r"pub fn receive\((?s:.)*?\n        self\.queue\(ask\);\n    \}")
         self.assertIn("d.show(&page, ms);", opening)
         self.assertRegex(app, r"if opens.activate\([^\n]+\) \{\s*window.come_forward\(\);")
-        self.assertIn("ShowWindow(window, SW_RESTORE)", peer)
-        self.assertIn("SetForegroundWindow(window)", peer)
+        front = peer.split("fn come_forward(", 1)[1].split("fn forward(", 1)[0]
+        self.assertIn("native::show(window, SW_RESTORE)", front)
+        self.assertIn("native::activate(window)", front)
+        self.assertIn("use crate::win::window as native;", peer)
+        calls = (crates / "car-platform/src/win.rs").read_text(encoding="utf-8").split("mod window {", 1)[1]
+        for name, asked in {"show": "ShowWindow(window, command)", "activate": "SetForegroundWindow(window)"}.items():
+            with self.subTest(name=name):
+                self.assertIn(asked, calls.split("fn %s(" % name, 1)[1].split("\n    }", 1)[0])
         self.assertIn("ChangeWindowMessageFilterEx(window, WM_COPYDATA, MSGFLT_ALLOW, None)", peer)
         self.assertIn("peer::hear(self.handle());", window)
         self.assertRegex(app, r"Shown::Yes => \{\s*window.drawn\(\);\s*if first \{\s*"

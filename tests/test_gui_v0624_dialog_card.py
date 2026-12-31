@@ -18,7 +18,14 @@ class SourceTests(unittest.TestCase):
         source = (ROOT / "src/rust/crates/car-ui/src/dialog.rs").read_text(encoding="utf-8")
         self.assertIn('Answer::Notice | Answer::Page { .. } => {}', source)
         source = (ROOT / "src/rust/crates/car-ui/src/dialog/orders.rs").read_text(encoding="utf-8")
-        self.assertIn('Close if !prior.child => Some(Outcome::Cancel),', source)
+        self.assertIn('Close if !prior.child && !prior.dirty => Some(Outcome::Cancel),', source)
+        self.assertIn('Close if prior.dirty && !prior.child => assert!(state.close_requested),', source)
+        # Close ends it, but under a dialog of its own, and over words not kept yet it asks first.
+        session = (ROOT / "src/rust/crates/car-ui/src/dialog/session.rs").read_text(encoding="utf-8")
+        self.assertRegex(session, r"Close \| Accept if self\.child => return None,\s*"
+                                  r"Close if self\.dirty => self\.close_requested = true,\s*"
+                                  r"_ => \{\s*self\.ended = true;\s*self\.visible = false;\s*return Some\(match e \{\s*"
+                                  r"Accept => Outcome::Accept,\s*_ => Outcome::Cancel,")
 
     def test_the_veil_matches_the_owner_and_contrast_setting(self):
         source = (ROOT / "src/rust/crates/car-ui/src/dialog.rs").read_text(encoding="utf-8")

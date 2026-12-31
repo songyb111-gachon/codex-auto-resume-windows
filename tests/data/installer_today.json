@@ -2410,6 +2410,15 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-deploy/src/forward.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "for dir in [\"\", \"config\", \"uninstall\", \"logs\"] {"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-deploy/src/home.rs",
       "versions": [
         "tree"
@@ -2453,6 +2462,33 @@
       ],
       "source": [
         "uninstall_folder: directory(self.home, \"uninstall\")?,"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/entry.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "[rest @ .., last] if last.eq_ignore_ascii_case(\"-Uninstall\") => (rest, true),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/programs.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"config\" | \"logs\" | \"accounts\" | \"uninstall\" | \"usage-checks\" | \"advanced\""
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-deploy/src/removal/proof.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "\"uninstall\","
       ]
     },
     {
@@ -2543,23 +2579,16 @@
         "tree"
       ],
       "source": [
-        "const PREFIX: &str = \"CodexAutoResume-Uninstall-\";",
         "const SCRIPT: &str = r\"uninstall\\install.ps1\";",
-        "\"if ((Split-Path -Leaf $f) -like 'CodexAutoResume-Uninstall-*' -and (Split-Path -Parent $f) -eq $t) \",",
         "&& look::ordinary(&home.join(\"uninstall\"), false)",
-        "\"--uninstall-from\",",
-        "home.to_string_lossy().as_ref(),",
-        "&std::process::id().to_string(),",
         "no_logo: true,",
         "non_interactive: true,",
-        "std::process::id().to_string().into(),",
         "let args = flow.switches(&[]);",
         "let words = args.iter().map(String::as_str).collect::<Vec<_>>();",
         "pwsh::Run::File(script, &words),",
         "let other = temp.path.join(\"install.ps1\");",
         "let own = std::process::id().to_string();",
-        "\"-Uninstall\".into(),",
-        "std::process::id().to_string().into()"
+        "\"-Uninstall\".into(),"
       ]
     },
     {
@@ -2637,6 +2666,21 @@
         "line.push('\"');",
         "[exe, \"/d\", \"/s\", \"/v:off\", \"/c\", file]",
         ".chain(args.iter().map(String::as_str)),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-platform/src/spawn/removal.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "pub const PREFIX: &str = \"CodexAutoResume-Uninstall-\";",
+        "Ok(Spawn::new([",
+        "let plan = Spawn::new([",
+        "image.to_str().ok_or(ErrorKind::InvalidData)?,",
+        "\"--uninstall-from\",",
+        "home.to_str().ok_or(ErrorKind::InvalidData)?,",
+        "&std::process::id().to_string(),"
       ]
     },
     {
