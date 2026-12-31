@@ -1361,7 +1361,8 @@ fn only_the_status_says_whether_a_post_was_taken() {
 }
 
 /// ADVS-15 one step later: a courier that ended during the last try leaves no row that waits for a fourth, or for seven
-/// days; a try whose outcome alone cannot be written is still one of the three.
+/// days; a try whose outcome alone cannot be written is still one of the three. (One a service took is not tried
+/// again at all: `late`.)
 #[test]
 fn a_try_is_counted_before_it_is_made() {
     let home = Home::new("counted");
@@ -1371,7 +1372,10 @@ fn a_try_is_counted_before_it_is_made() {
     let posts = AtomicU64::new(0);
     let service = Service(|_: &http::Request| {
         posts.fetch_add(1, Ordering::Relaxed);
-        accepted("")
+        http::Answer {
+            status: Some(500),
+            ..accepted("")
+        }
     });
     let sql = |text: &str| {
         let connection = rusqlite::Connection::open(&home.0.path).unwrap();

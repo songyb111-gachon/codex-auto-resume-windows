@@ -344,6 +344,61 @@ fn an_action_turned_off_while_its_body_comes_is_refused() {
 const UNWRITTEN: &str = "CREATE TRIGGER no_success BEFORE UPDATE OF state ON outbox WHEN NEW.state = 'sent' \
                          BEGIN SELECT RAISE(ABORT, 'not written'); END;";
 
+#[test]
+fn what_a_service_took_is_not_sent_again_and_counts_where_it_could_not_be_written() {
+    let home = Home::new("taken");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        posts.fetch_add(1, Ordering::Relaxed);
+        accepted("")
+    });
+    for (count, ago) in [(14, 11_000.0), (15, 7_200.0)] {
+        for _ in 0..count {
+            assert_eq!(enqueue(&home, home.clock() - ago), 1);
+        }
+    }
+    assert_eq!(drain(&home, &secrets, &service), 29);
+    let db = rusqlite::Connection::open(&home.0.path).unwrap();
+    db.execute_batch(UNWRITTEN).unwrap();
+    assert_eq!(enqueue(&home, home.clock() - 3_700.0), 1);
+    assert!(pass(&home, &secrets, &service).is_err());
+    assert_eq!(posts.load(Ordering::Relaxed), 30);
+    // the thirtieth of this hour, though no row says so
+    assert_eq!(enqueue(&home, home.clock() - 3_700.0), 1);
+    let _ = pass(&home, &secrets, &service);
+    assert_eq!(posts.load(Ordering::Relaxed), 30);
+    db.execute_batch("DROP TRIGGER no_success").unwrap();
+    assert_eq!(drain(&home, &secrets, &service), 0);
+    assert_eq!(posts.load(Ordering::Relaxed), 30);
+    let found = rows(&home);
+    assert_eq!(found[29], ("sent".to_owned(), 1));
+    assert_eq!(found[30], ("waiting".to_owned(), 0));
+}
+
+#[test]
+fn a_success_not_written_at_first_is_written_before_the_pass_ends() {
+    let home = Home::new("rewritten");
+    let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+    hooked(&home, &secrets);
+    for _ in 0..2 {
+        assert_eq!(enqueue(&home, home.clock()), 1);
+    }
+    let db = rusqlite::Connection::open(&home.0.path).unwrap();
+    db.execute_batch(UNWRITTEN).unwrap();
+    let posts = AtomicU64::new(0);
+    let service = Service(|_: &http::Request| {
+        if posts.fetch_add(1, Ordering::Relaxed) == 1 {
+            let db = rusqlite::Connection::open(&home.0.path).unwrap();
+            db.execute_batch("DROP TRIGGER no_success").unwrap();
+        }
+        accepted("")
+    });
+    assert_eq!(drain(&home, &secrets, &service), 2);
+    assert_eq!(rows(&home), vec![("sent".to_owned(), 1); 2]);
+}
+
 /// The code stands behind more messages than one reply holds: many short ones, long ones, ones too long to read alone.
 #[test]
 fn a_pairing_gets_through_a_full_mailbox() {

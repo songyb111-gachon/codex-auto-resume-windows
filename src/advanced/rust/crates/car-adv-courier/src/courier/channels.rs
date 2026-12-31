@@ -377,6 +377,9 @@ pub enum Raised {
     Send(Failure),
 }
 
+/// How many notices one pass sent.
+pub type Drained = Result<i64, Raised>;
+
 impl From<crate::state::Error> for Raised {
     fn from(error: crate::state::Error) -> Raised {
         Raised::State(error)
@@ -405,7 +408,7 @@ pub fn drain(
     secrets: &Secrets<'_>,
     seams: &Seams<'_>,
     now: Option<f64>,
-) -> Result<i64, Raised> {
+) -> Drained {
     drain_while(runtime, secrets, seams, now, &|| true)
 }
 
@@ -417,7 +420,25 @@ pub fn drain_while(
     seams: &Seams<'_>,
     now: Option<f64>,
     go_on: &dyn Fn() -> bool,
-) -> Result<i64, Raised> {
+) -> Drained {
+    let state = runtime.state();
+    // what a service took and an earlier pass could not write down, before anything here counts or drops a row
+    let _ = outbox::write_taken(state);
+    let done = pass(runtime, secrets, seams, now, go_on);
+    // the last chance before this process ends: the next one knows only what is written
+    let written = outbox::write_taken(state);
+    let sent = done?;
+    written?;
+    Ok(sent)
+}
+
+fn pass(
+    runtime: &dyn Runtime,
+    secrets: &Secrets<'_>,
+    seams: &Seams<'_>,
+    now: Option<f64>,
+    go_on: &dyn Fn() -> bool,
+) -> Drained {
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
     // the pass's own time goes on as the state's clock does: each send is dated when it went, not when the pass began
@@ -522,9 +543,9 @@ pub fn drain_while(
                 return Err(other.into());
             }
         }
-        outbox::tried(state, &item, tries, true, at)?;
-        counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
+        outbox::took(state, &row, at);
         sent += 1;
+        counted(runtime, CAPABILITY, &format!("sent_{channel}"))?;
     }
     Ok(sent)
 }
