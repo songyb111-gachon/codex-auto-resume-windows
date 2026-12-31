@@ -42,10 +42,10 @@ impl Errand for Errands {
             guards(body)
         };
         for (capability, errand) in &self.errands {
-            // A claim whose message core has no guard left for would be used up: it is made at the next tick.
-            if capability == CLOUD && asked.get() + CLOUD_GUARDS > ERRAND_GUARDS {
-                continue;
-            }
+            // A claim whose message core has no guard left for would be used up: until the next tick it is held back.
+            let short = capability == CLOUD && asked.get() + CLOUD_GUARDS > ERRAND_GUARDS;
+            let refused: &mut Guards<'_> = &mut |body| Ok(body(false));
+            let guards = if short { refused } else { &mut *guards };
             // Run outside the runtime's lock: an errand waits on Codex, and the runtime's other callers need not wait.
             let _ = crate::capabilities::errand_raised();
             let ran =

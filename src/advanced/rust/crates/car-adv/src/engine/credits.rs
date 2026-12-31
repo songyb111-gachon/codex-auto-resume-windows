@@ -637,14 +637,14 @@ impl Inner {
             self.ready(handle, rule, "bound")?;
             return Ok(None);
         }
+        if let Some(bound) = &self.bound {
+            super::cloud::keep_closing(bound, &self.paths, &self.open);
+        }
         // Where MR did not pass, a rule the person did not set to Ask me first spends on its own on a Codex that is UNTRIED
         // (the spend is the try) or PROVEN, its attempt begun in the local evidence before the spend; a person's Use now
         // there is evidence too. Without a narrowing (every world but the product's) everything is the tag's.
         let mut attempt: Option<String> = None;
-        if let Some(bound) = &self.bound {
-            super::cloud::keep_closing(bound, &self.paths, &self.open);
-        }
-        // The readings above can take long. The rule may have been cancelled during it, and the last recovery it was for.
+        // The readings above can take long. The rule may have been cancelled meanwhile, and the last recovery it was for.
         if !handle.stands(rule_id).map_err(Failed::raised)? {
             return Ok(None);
         }
