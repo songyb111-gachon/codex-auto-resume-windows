@@ -5,7 +5,7 @@ use car_install::{Said, answer, bytes};
 /// # Safety
 /// As `car_install`.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn car_install_apart(
+pub unsafe extern "C" fn car_install_apart(
     request: *const u8,
     length: usize,
     said: Option<Said>,

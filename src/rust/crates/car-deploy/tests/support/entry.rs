@@ -137,10 +137,8 @@ fn a_damaged_expectation_refuses() {
         assert!(said.contains(&M::Changed.line().text), "{text} {said:?}");
         assert!(!s.home().exists());
     }
-    let read = Expected::read(
-        b"\xef\xbb\xbf{\"edition\":\"advanced\",\"version\":\"0.6.30\",\"pending\":\"first off\"}",
-    )
-    .unwrap();
+    let text = r#"{"edition":"advanced","version":"0.6.30","pending":"first off"}"#;
+    let read = Expected::read(["\u{feff}", text].concat().as_bytes()).unwrap();
     let home = read.home().unwrap();
     assert_eq!(home.edition, Some(Edition::Advanced));
     assert_eq!((home.version, home.manifest), ("0.6.30", None));

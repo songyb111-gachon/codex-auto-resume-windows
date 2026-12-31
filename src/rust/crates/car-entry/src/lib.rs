@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use car_bin::deploy::{Installer, Line, Stream, contained, print};
 
-pub type Said = extern "system" fn(stream: i32, text: *const u16);
+pub type Said = extern "C" fn(stream: i32, text: *const u16);
 
 fn words(request: &[u8]) -> Option<(PathBuf, Vec<String>)> {
     let text = std::str::from_utf8(request).ok()?;
@@ -49,11 +49,7 @@ pub unsafe fn bytes<'a>(pointer: *const u8, length: usize) -> &'a [u8] {
 /// # Safety
 /// As [`bytes`]; `said`, where it is given, can be called on this thread until this returns.
 #[unsafe(no_mangle)]
-pub unsafe extern "system" fn car_install(
-    request: *const u8,
-    length: usize,
-    said: Option<Said>,
-) -> i32 {
+pub unsafe extern "C" fn car_install(request: *const u8, length: usize, said: Option<Said>) -> i32 {
     // SAFETY: the caller's promise above.
     answer(
         &Installer::default(),

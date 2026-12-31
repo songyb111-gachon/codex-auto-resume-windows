@@ -330,8 +330,9 @@ WINDOWS_CALLERS = {"car-platform"}
 # P6 step 0: car-host defines the six `extern "C" fn` exports of car_core.dll (abi.rs `export_core!`) and its tests name
 # their types (`unsafe extern "C" fn(...)`). A definition is the DLL's own export, called by the C# host, and a fn type
 # calls nothing; neither is a call into Windows. An `extern "C" { ... }` block (an import) stays car-platform's there as
-# everywhere. The export table itself is held by car-host's tests/abi_exports.rs.
-EXPORTERS = {"car-host"}
+# everywhere. The export table itself is held by car-host's tests/abi_exports.rs. car-entry is the installation as a library
+# for a caller that is no Rust program: its one export, the line callback that caller gives, and the same for a proof.
+EXPORTERS = {"car-host", "car-entry"}
 EXTERN_DEFINITION = re.compile(r'extern\s+"C"\s+fn\b')
 # S7.2a2: car-store defines the one callback SQLite calls back into while the plug's ledger is asked (P11,
 # store/ledger.py `_ledger_authorizer`, set with `sqlite3_set_authorizer` on the claim's own connection): a definition
