@@ -5,7 +5,7 @@
 //! snapshot are the rules every surface keeps (tests/data/light_states.json). Rows and statuses are the control
 //! layer's dicts, read as the reference reads them: a value of the wrong kind raises what Python raises.
 
-use crate::wire::Activity;
+use crate::wire::{Activity, popup::flag};
 use car_machine::domain::public::note::{Field, StoredNote};
 use car_machine::json::{Map, NULL, Str, Value};
 use car_machine::lax::FaultKind;
@@ -324,10 +324,13 @@ pub fn task_item(
     };
     let overlays = py::text_set(overlays_of(row)?)?;
     let has = |name: &str| overlays.iter().any(|each| pyval::is(each, name));
-    let enabled = match row {
-        Value::Object(map) => {
-            pyval::truthy(map.get("thread_enabled").unwrap_or(&Value::Bool(true)))
-        }
+    let (enabled, words) = match row {
+        Value::Object(map) => (
+            pyval::truthy(map.get("thread_enabled").unwrap_or(&Value::Bool(true))),
+            // A row that does not speak of them has none.
+            map.get("once_words")
+                .map_or(OnceWords::None, OnceWords::read),
+        ),
         _ => return Err("AttributeError"),
     };
     if has("held") && waiting {
@@ -409,9 +412,7 @@ pub fn task_item(
     put(
         &mut item,
         "once_words",
-        OnceWords::read(pyval::get(row, "once_words")?)
-            .told()
-            .map_or(Value::Null, Value::Bool),
+        words.told().map_or(Value::Null, Value::Bool),
     );
     Ok(item)
 }
@@ -678,9 +679,7 @@ pub fn view_model(
             Value::from(next),
         ]),
     ]);
-    let zero = tasks
-        .iter()
-        .any(|task| matches!(task.get("at_zero"), Some(Value::Bool(true))));
+    let zero = tasks.iter().any(|task| flag(task, "at_zero") == Some(true));
     let observe = !matches!(status, Value::Null)
         && matches!(pyval::get(status, "observe_only")?, Value::Bool(true))
         && !pyval::truthy(&paused);
@@ -1037,7 +1036,7 @@ impl PopupModel {
             notice,
             error,
         )?;
-        let paused = vm.get("paused").cloned().unwrap_or(Value::Null);
+        let paused = flag(&vm, "paused");
         let Some(Value::Array(tasks)) = vm.get_mut("tasks") else {
             unreachable!()
         };
@@ -1050,18 +1049,15 @@ impl PopupModel {
                 let busy = self.is_busy(&["recovery".into(), id.clone()]);
                 map.insert(Str::from("busy"), busy.into());
                 let thread = map.get("thread_id").cloned().unwrap_or(Value::Null);
-                let checked = matches!(map.get("checked"), Some(Value::Bool(true)));
+                let checked = flag(map, "checked") == Some(true);
                 drawn.insert(id.clone(), (thread, checked));
                 drawn_tasks.insert(id, map.clone());
             }
         }
-        let toggle_busy = self.is_busy(&[Value::from("enabled")]) || matches!(paused, Value::Null);
+        let toggle_busy = self.is_busy(&[Value::from("enabled")]) || paused.is_none();
         (self.drawn, self.drawn_tasks) = (drawn, drawn_tasks);
         vm.insert(Str::from("toggle_busy"), Value::Bool(toggle_busy));
-        self.drawn_paused = match paused {
-            Value::Bool(on) => Some(on),
-            _ => None,
-        };
+        self.drawn_paused = paused;
         Ok(vm)
     }
 

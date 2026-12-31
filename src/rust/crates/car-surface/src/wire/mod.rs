@@ -60,7 +60,7 @@ macro_rules! owned_view {
 mod dashboard;
 mod envelope;
 mod pending;
-mod popup;
+pub(crate) mod popup;
 mod status;
 mod strings;
 mod tray;
