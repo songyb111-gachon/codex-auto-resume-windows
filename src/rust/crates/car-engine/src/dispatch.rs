@@ -612,13 +612,13 @@ impl Engine {
         };
         self.log(Some(thread), "queue_submission_started", Value::Null);
         let claimed_thread = columns(&claim).thread_id().or_empty().to_owned();
+        let words = Str::from(words.as_str());
         if self.pooling && !self.documented_reads() {
             let slot = self.held_slot.take();
             self.pooling = false;
             let call: crate::launches::TryCall = match sender {
                 Sender::Backend => {
                     let send = self.backend.worker_send().ok_or("AttributeError")?;
-                    let words = Str::from(words.as_str());
                     Box::new(move |guard| Ok(send(&claimed_thread, &words, guard)?))
                 }
                 Sender::Channel { channel, .. } => {
@@ -627,7 +627,7 @@ impl Engine {
                         crate::plugrecords::guarded_send(
                             channel.as_ref(),
                             &claimed_thread,
-                            &Str::from(words.as_str()),
+                            &words,
                             client.as_deref(),
                             guard,
                         )
@@ -643,7 +643,6 @@ impl Engine {
         let response = {
             let app = route.is_none().then_some(app);
             let guard = SubmissionGuard::new(self, key, &claim, app);
-            let words = Str::from(words.as_str());
             let sent = crate::caught::guarded(|| match &sender {
                 Sender::Backend => Ok(self.backend.send(&claimed_thread, &words, &guard)?),
                 // `plughands.Channel.send`: the launch guard entered first, the channel called only where it held.
