@@ -1386,6 +1386,7 @@
   "why.postponed": "延期されたか、会話に中止できる猶予時間が設けられています。",
   "why.projection_stale": "Codex の履歴がまだ会話に追いついていません。",
   "why.projection_table_missing": "Codex の履歴が、この製品が読み取れる形式になっていません。",
+  "why.history_page_budget": "この会話の履歴は長すぎるため、一度に読み込めません。",
   "why.quiet_hours": "休止時間帯のため、終わるまで待機します。",
   "why.recovery_budget": "試行回数をすべて使い切りました。",
   "why.thread_disabled": "この会話では自動復旧がオフです。",

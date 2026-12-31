@@ -1386,6 +1386,7 @@
   "why.postponed": "它已被推迟，或它的对话先给你留出提出异议的时间。",
   "why.projection_stale": "Codex 的历史记录尚未与此对话同步。",
   "why.projection_table_missing": "Codex 的历史记录不是本产品能够读取的格式。",
+  "why.history_page_budget": "此对话的历史记录过长，无法一次读完。",
   "why.quiet_hours": "当前处于静默时段；它会等到时段结束。",
   "why.recovery_budget": "它已用完所有尝试次数。",
   "why.thread_disabled": "此对话的自动恢复已关闭。",

@@ -37,6 +37,9 @@ enum Case {
     Triple,
     Both,
     Ordinary,
+    FailedDefault,
+    Withdrawn,
+    LockAppears,
     Retry,
     Backwards,
     Shutdown,
@@ -100,6 +103,9 @@ impl Activity for Engine {
     }
 }
 impl TickEngine for Engine {
+    fn agent_permission_withdrawn(&mut self) {
+        self.trace.add("withdrawn");
+    }
     fn tick(&mut self) -> Res<()> {
         self.tick += 1;
         self.trace
@@ -224,8 +230,14 @@ impl Drop for Script {
 impl HomesApp for Script {
     fn values(&self) -> Value {
         let mut m = car_policy::settings::defaults();
+        if self.trace.case == Withdrawn {
+            m.insert(
+                "allow_agent_created_threads".into(),
+                Value::Bool(self.index != 1),
+            );
+        }
         m.insert("notify_needs_you".into(), Value::Bool(true));
-        if matches!(self.trace.case, Other | Both) {
+        if matches!(self.trace.case, Other | Both | FailedDefault) {
             m.insert(
                 "codex_homes".into(),
                 json::from_str(r#"[{"path":"D:\\other","alias":"Other"}]"#).unwrap(),
@@ -249,6 +261,9 @@ impl HomesApp for Script {
         Arc::new(Local)
     }
     fn default_codex_exe(&mut self) -> Option<String> {
+        if self.trace.case == FailedDefault {
+            self.trace.add("discover");
+        }
         None
     }
     fn default_app_identity(&mut self) -> Res<Value> {
@@ -258,6 +273,9 @@ impl HomesApp for Script {
         None
     }
     fn codex_home(&self) -> String {
+        if self.trace.case == LockAppears {
+            return self.dir.to_string_lossy().into_owned();
+        }
         r"D:\main".into()
     }
     fn extra_home_lock(&mut self, _: &str) -> Result<Box<dyn HeldLock>, Adapter> {
@@ -362,6 +380,11 @@ impl World for Script {
     }
     fn engine(&mut self, _: &Rc<Store>) -> Res<Box<dyn TickEngine>> {
         self.trace.add("build");
+        if matches!(self.trace.case, FailedDefault | LockAppears)
+            || (self.trace.case == Withdrawn && self.index < 3)
+        {
+            return Err(refused());
+        }
         Ok(Box::new(Engine {
             trace: self.trace.clone(),
             other: false,
@@ -369,7 +392,13 @@ impl World for Script {
         }))
     }
     fn compatibility_tick(&mut self) {
-        self.trace.add("compat")
+        if self.trace.case == FailedDefault
+            && !self.trace.calls.borrow().iter().any(|s| s == "discover")
+        {
+            self.trace.add("compat-unknown");
+        } else {
+            self.trace.add("compat");
+        }
     }
     fn refresh_settings(&mut self, _: Option<Reload<'_>>) {
         self.trace.add("refresh")
@@ -469,6 +498,15 @@ impl World for Script {
         None
     }
     fn app_runs(&mut self) -> Option<bool> {
+        if self.trace.case == LockAppears {
+            if self.index == 2 {
+                std::fs::create_dir_all(self.dir.join("thread-writer-locks")).unwrap();
+            }
+            return Some(false);
+        }
+        if matches!(self.trace.case, FailedDefault | Withdrawn) {
+            return Some(false);
+        }
         assert_eq!(self.trace.case, Blocked);
         Some(true)
     }
@@ -540,6 +578,8 @@ fn observe(case: Case, steps: &'static [f64]) -> String {
     assert_eq!(state.blocked(), case == Blocked);
     trace.calls.borrow().join(" ")
 }
+#[path = "selfcheck_trace/withdrawal.rs"]
+mod withdrawal;
 const START: &str = "+mutex +stop +wake +lock log(watcher started (pid 42, state scratch)) open baseline sweep \
  error(the power action, OSError: busy) build compat built log(auto-resume is disabled (kill switch active; no submissions)) tick";
 const END: &str = "log(watcher stopped) -lock -wake -stop -mutex";

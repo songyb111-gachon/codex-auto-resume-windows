@@ -1386,6 +1386,7 @@
   "why.postponed": "Se pospuso, o su conversación te da primero tiempo para objetar.",
   "why.projection_stale": "El historial de Codex aún se está poniendo al día con la conversación.",
   "why.projection_table_missing": "El historial de Codex no tiene la forma que este producto puede leer.",
+  "why.history_page_budget": "El historial de esta conversación es demasiado largo para leerlo de una sola vez.",
   "why.quiet_hours": "Son horas de silencio; espera a que terminen.",
   "why.recovery_budget": "Ha agotado todos sus intentos.",
   "why.thread_disabled": "La recuperación automática está desactivada en esta conversación.",

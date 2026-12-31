@@ -1386,6 +1386,7 @@
   "why.postponed": "Nó đã bị hoãn, hoặc cuộc trò chuyện của nó cho bạn thời gian phản đối trước.",
   "why.projection_stale": "Lịch sử của Codex vẫn đang cập nhật theo cuộc trò chuyện.",
   "why.projection_table_missing": "Lịch sử của Codex không ở dạng mà sản phẩm này đọc được.",
+  "why.history_page_budget": "Lịch sử cuộc trò chuyện này quá dài để đọc hết trong một lần.",
   "why.quiet_hours": "Đang là giờ yên lặng; nó chờ đến khi giờ yên lặng kết thúc.",
   "why.recovery_budget": "Nó đã dùng hết lần thử.",
   "why.thread_disabled": "Khôi phục tự động đang tắt cho cuộc trò chuyện này.",

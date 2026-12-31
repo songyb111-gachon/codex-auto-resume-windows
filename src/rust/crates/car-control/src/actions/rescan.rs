@@ -45,7 +45,7 @@ impl Control {
         let mut judge = self
             .host
             .rescan_judge(&home)
-            .map_err(Raised::into_failure)?;
+            .map_err(Raised::into_command_failure)?;
         self.rescan_pending(&mut *judge, actor, read_usage)
     }
 

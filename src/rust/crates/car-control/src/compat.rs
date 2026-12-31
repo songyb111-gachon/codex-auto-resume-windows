@@ -12,13 +12,6 @@ use crate::error::{Failure, Res, refuse};
 use crate::host::{Event, Raised};
 use crate::layer::Control;
 
-fn raised(error: Raised) -> Failure {
-    match error.as_control() {
-        Some(refused) => Failure::Control(refused),
-        None => error.into_failure(),
-    }
-}
-
 impl Control {
     /// `_compatibility(control, payload)`: the watcher's report, validated - or, with `live`, a fresh check made
     /// here and returned, never written. Either view carries `local` after `reported` ([`crate::worked`]).
@@ -33,7 +26,7 @@ impl Control {
                 .host
                 .compat_live_view(&self.state_dir(), &self.host.codex_home(), &explicit)
                 .map(|view| self.with_local(view))
-                .map_err(raised);
+                .map_err(Raised::into_command_failure);
         }
         Ok(self.with_local(
             self.host
@@ -61,7 +54,7 @@ impl Control {
         let result = self
             .host
             .compat_import(&self.state_dir(), &target, &origin)
-            .map_err(raised)?;
+            .map_err(Raised::into_command_failure)?;
         let imported = match &result {
             Value::Object(map) => map.get("imported").is_some_and(car_machine::pyval::truthy),
             _ => return Err(Failure::of(FaultKind::MissingAttribute)),
@@ -82,7 +75,7 @@ impl Control {
         let outcome = self
             .host
             .compat_refresh(&PathBuf::from(&self.paths.home))
-            .map_err(raised)?;
+            .map_err(Raised::into_command_failure)?;
         let mut live = Map::new();
         live.insert(Str::from("live"), Value::Bool(true));
         let view = match self.compatibility(&live) {
@@ -100,6 +93,6 @@ impl Control {
     pub fn detection_check(&self) -> Res<Value> {
         self.host
             .checkup(&PathBuf::from(&self.paths.home))
-            .map_err(raised)
+            .map_err(Raised::into_command_failure)
     }
 }

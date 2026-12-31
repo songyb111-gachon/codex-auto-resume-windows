@@ -148,6 +148,14 @@ fn read_checked(
             "the settings file is from a newer version".to_owned(),
         ));
     }
+    if !matches!(&raw, Value::Object(map) if !matches!(
+        map.get("config_version"), Some(Value::Int(v)) if v.as_i64().is_none()
+    )) {
+        return Err(SettingsError::Unreadable {
+            reason: "ValueError".into(),
+            transient: false,
+        });
+    }
     let values = Settings::read(os, &Value::Object(migrate(&raw)));
     Ok((values, stamp))
 }

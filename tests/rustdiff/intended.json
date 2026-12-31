@@ -917701,5 +917701,451 @@
    }
   },
   "summary": "A scheduled message keeps a note of the Codex home it was written for, so that it never goes out in another home; v0.6.26 keeps none. Every other row is equal, and older versions pass the note over."
+ },
+ {
+  "id": "B-51-settings-shape",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_settings_files",
+  "test": "SettingsFileDiff.test_settings_files",
+  "cases": {
+   "files: [\"settings.file\", {\"hex\": \"6e756c6c\", \"kind\": \"bytes\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "30e75e367ae0ba692178767e774ab5acb15204f9ceb5e3f0ac52b57b0dd03e96"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "6e756c6c",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"6e756c6c\", \"kind\": \"bytes\"}, \"update\", {\"codex_homes\": [{\"alias\": \"A\", \"path\": \"C:\\\\a\"}]}]": {
+    "reference": {
+     "$sha256": "41be8b91642ff30c90b03ed6eb12d20334e2990d155014923eb048cc55355df5"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "6e756c6c",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"5b5d\", \"kind\": \"bytes\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "ec2c2820389f1a0399039fc0dbc46b571f3a8948bf9f19a252fce22eed7b1919"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "5b5d",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"35\", \"kind\": \"bytes\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "23a8ad77b27ea15d370f9b4a63c6c9bd4961e44514be8e13702158c1598bccee"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "35",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"35\", \"kind\": \"bytes\"}, \"update\", {\"retry_wait_2\": \"m60\"}]": {
+    "reference": {
+     "$sha256": "e7119bff3eb4a87afe524e434ea97abe8873ed9d8a551fe166353326af51268f"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "35",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"227822\", \"kind\": \"bytes\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "2ccb8f170a0e25b527a8a1c9c9b30c2119cc5109ecb8688dabb40e477190f696"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "227822",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5...#f0015f34e386": {
+    "reference": {
+     "$sha256": "2ef7f0c068e7e0b3a48dba4c75b5a2c680384619b28d138df691c155ffc10c50"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5...#24f06dd56ec7": {
+    "reference": {
+     "$sha256": "2f2b69bbd983310143cbe588e9dc4b9ae2efd35ab2a8724efbc7f37312016f63"
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "file": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d",
+       "others": []
+      },
+      "result": {
+       "error": "Unreadable",
+       "reason": "ValueError",
+       "transient": false,
+       "message": "the settings file cannot be read (ValueError): it is kept as it is and nothing was saved; fix it, or Restore defaults sets it aside and starts again"
+      }
+     }
+    }
+   }
+  },
+  "summary": "B-51. A settings file must contain an object. Reads and edits report permanent damage and preserve the file where v0.6.26 used defaults."
+ },
+ {
+  "id": "F-7-settings-values",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_settings_values",
+  "test": "SettingsCoerceDiff.test_coerce_validate_migrate",
+  "cases": {
+   "coerce: [\"settings.validate\", {\"detection_lookback_hours\": NaN}]": {
+    "reference": {
+     "$sha256": "0d2ad2859e5839f32cf351a4e4dfb6ff8ed7aae349165c9cb2516d7707d819f9"
+    },
+    "rust": {
+     "$sha256": "cc3c6bffca813c39d788fb9b8237f86bf9a36da96c5ad58fc446e94178b8f174"
+    }
+   },
+   "coerce: [\"settings.validate\", {\"detection_lookback_hours\": Infinity}]": {
+    "reference": {
+     "$sha256": "0d2ad2859e5839f32cf351a4e4dfb6ff8ed7aae349165c9cb2516d7707d819f9"
+    },
+    "rust": {
+     "$sha256": "cc3c6bffca813c39d788fb9b8237f86bf9a36da96c5ad58fc446e94178b8f174"
+    }
+   },
+   "coerce: [\"settings.validate\", {\"detection_lookback_hours\": -Infinity}]": {
+    "reference": {
+     "$sha256": "0d2ad2859e5839f32cf351a4e4dfb6ff8ed7aae349165c9cb2516d7707d819f9"
+    },
+    "rust": {
+     "$sha256": "cc3c6bffca813c39d788fb9b8237f86bf9a36da96c5ad58fc446e94178b8f174"
+    }
+   },
+   "coerce: [\"settings.coerce\", {\"custom_message_by_thread\": {\"0a1b2c3d-0001-7000-8000-000000000001\": \"\\ud800\"}}]": {
+    "reference": {
+     "$sha256": "7d37738e4ade7d47fc55fa528bba6e781d15b3b54050820a30801eaa0a9c6755"
+    },
+    "rust": {
+     "$sha256": "b589db46b34991133e5a39dd35fccfc2e3515af0da73be7666ff9aa1d15b4dfc"
+    }
+   },
+   "coerce: [\"settings.coerce\", {\"ask_after_sleep_minutes\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...#7c2c582fc11b": {
+    "reference": {
+     "$sha256": "a9c89836300416f8e58540b235d23cffede3b3032bc463ccb96742023bfee9d0"
+    },
+    "rust": {
+     "$sha256": "0085a226ee6f3a81906ed06f8f3071a1056c242a6fd5924b048c061de1761cfe"
+    }
+   }
+  },
+  "summary": "F-7. Non-finite decimals are invalid values. A group with no writable entries reads as the same null that the next edit saves."
+ },
+ {
+  "id": "F-7-settings-files",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_settings_files",
+  "test": "SettingsFileDiff.test_settings_files",
+  "cases": {
+   "files: [\"settings.file\", {\"hex\": \"7b22636f6e6669675f76657273696f6e223a20322c2022637573746f6d5f6d6573736167655f62795f746872656164223a207b2230613162326333642d303030312d373030302d383030302d303030303030303030303031223a2022615c7564633030227d7d\", \"kind\": \"bytes\"}, \"read\", null]": {
+    "reference": {
+     "$sha256": "4b6af49b2b408a45e6b4887d1fc7ae6124a16d42c3009809726016893babb1be"
+    },
+    "rust": {
+     "$sha256": "772a1b2e2ecbead330692802649b738d9dbc5457ec877dc5f8e01598cbd59804"
+    }
+   },
+   "files: [\"settings.file\", {\"hex\": \"7b22636f6e6669675f76657273696f6e223a20322c2022637573746f6d5f6d6573736167655f62795f746872656164223a207b2230613162326333642d303030312d373030302d383030302d303030303030303030303031223a2022615c7564633030227d7d\", \"kind\": \"bytes\"}, \"load\", null]": {
+    "reference": {
+     "$sha256": "4b6af49b2b408a45e6b4887d1fc7ae6124a16d42c3009809726016893babb1be"
+    },
+    "rust": {
+     "$sha256": "772a1b2e2ecbead330692802649b738d9dbc5457ec877dc5f8e01598cbd59804"
+    }
+   }
+  },
+  "summary": "F-7. Non-finite decimals are invalid values. A group with no writable entries reads as the same null that the next edit saves."
+ },
+ {
+  "id": "B-31-long-history",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "long history ar": {
+    "reference": null,
+    "rust": "\u0633\u062c\u0644 \u0647\u0630\u0647 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0629 \u0623\u0637\u0648\u0644 \u0645\u0646 \u0623\u0646 \u064a\u064f\u0642\u0631\u0623 \u062f\u0641\u0639\u0629 \u0648\u0627\u062d\u062f\u0629."
+   },
+   "long history cs": {
+    "reference": null,
+    "rust": "Historie t\u00e9to konverzace je p\u0159\u00edli\u0161 dlouh\u00e1 na to, aby ji bylo mo\u017en\u00e9 na\u010d\u00edst najednou."
+   },
+   "long history de": {
+    "reference": null,
+    "rust": "Der Verlauf dieser Unterhaltung ist zu lang, um ihn auf einmal zu lesen."
+   },
+   "long history en": {
+    "reference": null,
+    "rust": "This conversation\u2019s history is too long to read in one pass."
+   },
+   "long history es": {
+    "reference": null,
+    "rust": "El historial de esta conversaci\u00f3n es demasiado largo para leerlo de una sola vez."
+   },
+   "long history fa": {
+    "reference": null,
+    "rust": "\u062a\u0627\u0631\u06cc\u062e\u0686\u0647\u0654 \u0627\u06cc\u0646 \u06af\u0641\u062a\u06af\u0648 \u0637\u0648\u0644\u0627\u0646\u06cc\u200c\u062a\u0631 \u0627\u0632 \u0622\u0646 \u0627\u0633\u062a \u06a9\u0647 \u0628\u062a\u0648\u0627\u0646 \u0622\u0646 \u0631\u0627 \u06cc\u06a9\u200c\u0628\u0627\u0631\u0647 \u062e\u0648\u0627\u0646\u062f."
+   },
+   "long history fr": {
+    "reference": null,
+    "rust": "L\u2019historique de cette conversation est trop long pour \u00eatre lu en une seule fois."
+   },
+   "long history he": {
+    "reference": null,
+    "rust": "\u05d4\u05d9\u05e1\u05d8\u05d5\u05e8\u05d9\u05d9\u05ea \u05d4\u05e9\u05d9\u05d7\u05d4 \u05d4\u05d6\u05d5 \u05d0\u05e8\u05d5\u05db\u05d4 \u05de\u05db\u05d3\u05d9 \u05dc\u05e7\u05e8\u05d5\u05d0 \u05d0\u05d5\u05ea\u05d4 \u05d1\u05d1\u05ea \u05d0\u05d7\u05ea."
+   },
+   "long history hu": {
+    "reference": null,
+    "rust": "A besz\u00e9lget\u00e9s el\u0151zm\u00e9nyei t\u00fal hossz\u00faak ahhoz, hogy egyszerre be lehessen olvasni \u0151ket."
+   },
+   "long history id": {
+    "reference": null,
+    "rust": "Riwayat percakapan ini terlalu panjang untuk dibaca sekaligus."
+   },
+   "long history it": {
+    "reference": null,
+    "rust": "La cronologia di questa conversazione \u00e8 troppo lunga per essere letta in una sola volta."
+   },
+   "long history ja": {
+    "reference": null,
+    "rust": "\u3053\u306e\u4f1a\u8a71\u306e\u5c65\u6b74\u306f\u9577\u3059\u304e\u308b\u305f\u3081\u3001\u4e00\u5ea6\u306b\u8aad\u307f\u8fbc\u3081\u307e\u305b\u3093\u3002"
+   },
+   "long history ko": {
+    "reference": null,
+    "rust": "\uc774 \ub300\ud654\uc758 \uae30\ub85d\uc774 \ub108\ubb34 \uae38\uc5b4 \ud55c \ubc88\uc5d0 \uc77d\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."
+   },
+   "long history pl": {
+    "reference": null,
+    "rust": "Historia tej rozmowy jest zbyt d\u0142uga, aby odczyta\u0107 j\u0105 w ca\u0142o\u015bci za jednym razem."
+   },
+   "long history pt-BR": {
+    "reference": null,
+    "rust": "O hist\u00f3rico desta conversa \u00e9 longo demais para ser lido de uma s\u00f3 vez."
+   },
+   "long history ru": {
+    "reference": null,
+    "rust": "\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u044d\u0442\u043e\u0433\u043e \u0440\u0430\u0437\u0433\u043e\u0432\u043e\u0440\u0430 \u0441\u043b\u0438\u0448\u043a\u043e\u043c \u0434\u043b\u0438\u043d\u043d\u0430\u044f, \u0447\u0442\u043e\u0431\u044b \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u044c \u0435\u0451 \u0437\u0430 \u043e\u0434\u0438\u043d \u0440\u0430\u0437."
+   },
+   "long history th": {
+    "reference": null,
+    "rust": "\u0e1b\u0e23\u0e30\u0e27\u0e31\u0e15\u0e34\u0e01\u0e32\u0e23\u0e2a\u0e19\u0e17\u0e19\u0e32\u0e19\u0e35\u0e49\u0e22\u0e32\u0e27\u0e40\u0e01\u0e34\u0e19\u0e01\u0e27\u0e48\u0e32\u0e08\u0e30\u0e2d\u0e48\u0e32\u0e19\u0e44\u0e14\u0e49\u0e43\u0e19\u0e04\u0e23\u0e31\u0e49\u0e07\u0e40\u0e14\u0e35\u0e22\u0e27"
+   },
+   "long history tr": {
+    "reference": null,
+    "rust": "Bu konu\u015fman\u0131n ge\u00e7mi\u015fi tek seferde okunamayacak kadar uzun."
+   },
+   "long history uk": {
+    "reference": null,
+    "rust": "\u0406\u0441\u0442\u043e\u0440\u0456\u044f \u0446\u0456\u0454\u0457 \u0440\u043e\u0437\u043c\u043e\u0432\u0438 \u0437\u0430\u0434\u043e\u0432\u0433\u0430, \u0449\u043e\u0431 \u043f\u0440\u043e\u0447\u0438\u0442\u0430\u0442\u0438 \u0457\u0457 \u0437\u0430 \u043e\u0434\u0438\u043d \u0440\u0430\u0437."
+   },
+   "long history vi": {
+    "reference": null,
+    "rust": "L\u1ecbch s\u1eed cu\u1ed9c tr\u00f2 chuy\u1ec7n n\u00e0y qu\u00e1 d\u00e0i \u0111\u1ec3 \u0111\u1ecdc h\u1ebft trong m\u1ed9t l\u1ea7n."
+   },
+   "long history zh-CN": {
+    "reference": null,
+    "rust": "\u6b64\u5bf9\u8bdd\u7684\u5386\u53f2\u8bb0\u5f55\u8fc7\u957f\uff0c\u65e0\u6cd5\u4e00\u6b21\u8bfb\u5b8c\u3002"
+   },
+   "long history zh-TW": {
+    "reference": null,
+    "rust": "\u9019\u6bb5\u5c0d\u8a71\u7684\u6b77\u53f2\u8a18\u9304\u904e\u9577\uff0c\u7121\u6cd5\u4e00\u6b21\u8b80\u5b8c\u3002"
+   }
+  },
+  "summary": "B-31. Explain when a single conversation has too much history to read in one pass. The stored gate stays unchanged."
+ },
+ {
+  "id": "B-51-settings-bridge",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "a list / line 5": {
+    "reference": {
+     "$sha256": "1f490ec8fdaddcfdb599afe6547ddcfae4cc73c438cae0c780a5ecc38406741e"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20352c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c652063616e6e6f742062652072656164202856616c75654572726f72293a206974206973206b65707420617320697420697320616e64206e6f7468696e67207761732073617665643b206669782069742c206f7220526573746f72652064656661756c7473207365747320697420617369646520616e642073746172747320616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   },
+   "a list / line 6": {
+    "reference": {
+     "$sha256": "05e3b20662b4e4ea6f728d12a925cc6099eb00d4df849b54df9abdab13d0baa4"
+    },
+    "rust": {
+     "$sha256": "b004256f538c0224f772e98a761f1cd1332c907570b585956779f0cc18f27ada"
+    }
+   },
+   "a list: homes lost": {
+    "reference": null,
+    "rust": {
+     "$bytes": ""
+    }
+   },
+   "a list: settings backup": {
+    "reference": {},
+    "rust": {
+     "config/settings.unreadable-20270115T080000Z.json": {
+      "$bytes": "5b312c20325d"
+     }
+    }
+   },
+   "null / line 5": {
+    "reference": {
+     "$sha256": "1f490ec8fdaddcfdb599afe6547ddcfae4cc73c438cae0c780a5ecc38406741e"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20352c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c652063616e6e6f742062652072656164202856616c75654572726f72293a206974206973206b65707420617320697420697320616e64206e6f7468696e67207761732073617665643b206669782069742c206f7220526573746f72652064656661756c7473207365747320697420617369646520616e642073746172747320616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   },
+   "null / line 6": {
+    "reference": {
+     "$sha256": "05e3b20662b4e4ea6f728d12a925cc6099eb00d4df849b54df9abdab13d0baa4"
+    },
+    "rust": {
+     "$sha256": "b004256f538c0224f772e98a761f1cd1332c907570b585956779f0cc18f27ada"
+    }
+   },
+   "null: homes lost": {
+    "reference": null,
+    "rust": {
+     "$bytes": ""
+    }
+   },
+   "null: settings backup": {
+    "reference": {},
+    "rust": {
+     "config/settings.unreadable-20270115T080000Z.json": {
+      "$bytes": "6e756c6c"
+     }
+    }
+   },
+   "nested 100 / line 5": {
+    "reference": {
+     "$sha256": "1f490ec8fdaddcfdb599afe6547ddcfae4cc73c438cae0c780a5ecc38406741e"
+    },
+    "rust": {
+     "$bytes": "7b226964223a20352c20227265706c79223a207b226f6b223a2066616c73652c20226572726f72223a20227468652073657474696e67732066696c652063616e6e6f742062652072656164202856616c75654572726f72293a206974206973206b65707420617320697420697320616e64206e6f7468696e67207761732073617665643b206669782069742c206f7220526573746f72652064656661756c7473207365747320697420617369646520616e642073746172747320616761696e222c20226572726f725f636f6465223a2022726571756573745f6661696c6564227d7d0a"
+    }
+   },
+   "nested 100 / line 6": {
+    "reference": {
+     "$sha256": "05e3b20662b4e4ea6f728d12a925cc6099eb00d4df849b54df9abdab13d0baa4"
+    },
+    "rust": {
+     "$sha256": "b004256f538c0224f772e98a761f1cd1332c907570b585956779f0cc18f27ada"
+    }
+   },
+   "nested 100: homes lost": {
+    "reference": null,
+    "rust": {
+     "$bytes": ""
+    }
+   },
+   "nested 100: settings backup": {
+    "reference": {},
+    "rust": {
+     "config/settings.unreadable-20270115T080000Z.json": {
+      "$bytes": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+     }
+    }
+   }
+  },
+  "summary": "B-51. Refuse the edit, keep the display defaults and preserve the original non-object file and home-loss marker on explicit restore."
  }
 ]

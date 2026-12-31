@@ -1386,6 +1386,7 @@
   "why.postponed": "미뤄졌거나, 대화가 먼저 이의를 제기할 시간을 주고 있습니다.",
   "why.projection_stale": "Codex 기록이 아직 대화를 따라잡는 중입니다.",
   "why.projection_table_missing": "Codex 기록이 이 제품이 읽을 수 있는 형태가 아닙니다.",
+  "why.history_page_budget": "이 대화의 기록이 너무 길어 한 번에 읽을 수 없습니다.",
   "why.quiet_hours": "조용한 시간이라 끝날 때까지 기다립니다.",
   "why.recovery_budget": "시도 횟수를 모두 썼습니다.",
   "why.thread_disabled": "이 대화는 자동 복구가 꺼져 있습니다.",

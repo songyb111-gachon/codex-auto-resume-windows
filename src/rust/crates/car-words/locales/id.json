@@ -1386,6 +1386,7 @@
   "why.postponed": "Tugas ini ditunda, atau percakapannya memberi Anda waktu untuk keberatan terlebih dahulu.",
   "why.projection_stale": "Riwayat Codex masih diperbarui agar sesuai dengan percakapan ini.",
   "why.projection_table_missing": "Riwayat Codex tidak dalam bentuk yang dapat dibaca produk ini.",
+  "why.history_page_budget": "Riwayat percakapan ini terlalu panjang untuk dibaca sekaligus.",
   "why.quiet_hours": "Sedang jam tenang; tugas ini menunggu sampai jam tenang berakhir.",
   "why.recovery_budget": "Semua percobaannya sudah terpakai.",
   "why.thread_disabled": "Pemulihan otomatis nonaktif untuk percakapan ini.",

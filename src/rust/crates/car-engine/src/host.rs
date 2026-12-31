@@ -46,42 +46,62 @@ impl Host for Engine {
         Some(&mut self.watch_failures)
     }
     fn ordinary_only(&self, row: &Row) -> bool {
-        !self.outages.is_empty()
-            && self.outages.get(&Self::key_of(row)).is_some_and(|start| {
-                if start.get() == f64::NEG_INFINITY {
-                    return true;
-                }
-                if self.awake_now() - start.get() < 900. {
-                    return false;
-                }
-                // Stop sampling time as well, even when another home needs fast checks.
-                start.set(f64::NEG_INFINITY);
-                true
-            })
+        if self.outages.is_empty() && self.overflow_outages.is_empty() {
+            return false;
+        }
+        let key = Self::key_of(row);
+        let Some(start) = self.outages.get(&key) else {
+            // Failed reads without a timer wait for the next ordinary poll. At saturation
+            // even untracked rows use that poll until a slot opens.
+            return self.overflow_outages.len() >= crate::resend::REMEMBERED
+                || self.overflow_outages.contains(&key);
+        };
+        if start.get() == f64::NEG_INFINITY {
+            return true;
+        }
+        if self.awake_now() - start.get() < 900. {
+            return false;
+        }
+        // Stop sampling time as well, even when another home needs fast checks.
+        start.set(f64::NEG_INFINITY);
+        true
     }
     fn evidence(&mut self, row: &Row, failed: bool) {
         let visible = std::mem::take(&mut self.saw_item);
         if failed && !visible {
-            if self.outages.len() < crate::resend::REMEMBERED {
-                let key = Self::key_of(row);
-                if !self.outages.contains_key(&key) {
-                    let now = self.awake_now();
-                    self.outages.insert(key, std::cell::Cell::new(now));
-                }
+            let key = Self::key_of(row);
+            if self.outages.contains_key(&key) || self.overflow_outages.contains(&key) {
+                return;
             }
-        } else if !self.outages.is_empty() {
-            self.outages.remove(&Self::key_of(row));
+            if self.outages.len() < crate::resend::REMEMBERED {
+                let now = self.awake_now();
+                self.outages.insert(key, std::cell::Cell::new(now));
+            } else if self.overflow_outages.len() < crate::resend::REMEMBERED {
+                self.overflow_outages.insert(key);
+            }
+        } else if !self.outages.is_empty() || !self.overflow_outages.is_empty() {
+            let key = Self::key_of(row);
+            self.outages.remove(&key);
+            self.overflow_outages.remove(&key);
         }
     }
     fn retain_outages(&mut self, rows: &[Record]) {
         self.saw_item = false;
-        if !self.outages.is_empty() || !self.own_sends.is_empty() {
-            // Bound this scratch set by the two capped maps, even on a large backlog.
+        if !self.outages.is_empty()
+            || !self.overflow_outages.is_empty()
+            || !self.own_sends.is_empty()
+        {
+            // Bound this scratch set by the capped collections, even on a large backlog.
             let keys: std::collections::HashSet<_> = rows
                 .iter()
                 .map(|r| Self::key_of(r.to_row()))
-                .filter(|key| self.outages.contains_key(key) || self.own_sends.contains_key(key))
+                .filter(|key| {
+                    self.outages.contains_key(key)
+                        || self.overflow_outages.contains(key)
+                        || self.own_sends.contains_key(key)
+                })
                 .collect();
+            self.overflow_outages.retain(|key| keys.contains(key));
             self.outages.retain(|key, _| keys.contains(key));
             // Parked non-launches are deliberately absent from the watch.
             self.own_sends.retain(|key, sent| {

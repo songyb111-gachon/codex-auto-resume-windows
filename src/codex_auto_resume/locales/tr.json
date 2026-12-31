@@ -1386,6 +1386,7 @@
   "why.postponed": "Ertelendi ya da sohbeti size önce itiraz etmeniz için zaman tanıyor.",
   "why.projection_stale": "Codex'in geçmişi sohbete henüz yetişemedi.",
   "why.projection_table_missing": "Codex'in geçmişi bu ürünün okuyabildiği biçimde değil.",
+  "why.history_page_budget": "Bu konuşmanın geçmişi tek seferde okunamayacak kadar uzun.",
   "why.quiet_hours": "Şu an sessiz saatler; bitene kadar bekler.",
   "why.recovery_budget": "Tüm denemelerini kullandı.",
   "why.thread_disabled": "Bu sohbet için otomatik kurtarma kapalı.",

@@ -217,7 +217,16 @@ fn discovery_never_uses_an_incomplete_lock_batch() {
         world.choose(None, None, &|_| Ok(())).0,
         Ok(world.writer.to_lowercase())
     );
-    world.lock(256, vec![(20, 90)]);
+    world.lock(256, vec![(21, 120)]);
+    assert!(world.choose(None, None, &|_| Ok(())).0.is_err());
+    for n in 256..1024 {
+        world.lock(n, vec![(20, 90)]);
+    }
+    assert_eq!(
+        world.choose(None, None, &|_| Ok(())).0,
+        Ok(world.writer.to_lowercase())
+    );
+    world.lock(1024, vec![(20, 90)]);
     assert!(world.choose(None, None, &|_| Ok(())).0.is_err());
 }
 

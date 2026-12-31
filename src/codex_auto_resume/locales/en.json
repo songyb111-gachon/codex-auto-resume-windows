@@ -771,6 +771,7 @@
   "why.engine_incompatible": "This Codex version is not supported, so nothing is sent.",
   "why.engine_unknown": "Whether this Codex version is supported is not known yet.",
   "why.projection_table_missing": "Codex's history is not in the form this product can read.",
+  "why.history_page_budget": "This conversation’s history is too long to read in one pass.",
   "why.home_lock_unavailable": "Another watcher is in charge of this Codex folder.",
   "why.possibly_sent": "It may already have been sent, so it is never sent again.",
   "why.other_recovery_in_flight": "Another continuation of this conversation is on its way first.",

@@ -145,13 +145,19 @@ fn storable(value: Value, default: Value) -> Value {
         return value;
     }
     match value.into_object() {
-        Ok(map) => Value::Object(
-            map.into_iter()
+        Ok(map) => {
+            let kept: Map = map
+                .into_iter()
                 .filter(|(key, item)| {
                     whole_text(&Value::Array(vec![Value::Str(key.clone()), item.clone()]))
                 })
-                .collect(),
-        ),
+                .collect();
+            if kept.is_empty() {
+                default
+            } else {
+                Value::Object(kept)
+            }
+        }
         Err(other) => match other.into_array() {
             Ok(items) => Value::Array(items.into_iter().filter(whole_text).collect()),
             Err(_) => default,
