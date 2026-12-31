@@ -1,30 +1,19 @@
-//! car-engine: the part that decides - what to recover, when, and what became of it (`engine/`, PLAN 1.2 row 10,
-//! seat S4.1).
+//! car-engine: the part that decides what to recover, when, and what became of it.
 //!
-//! The reference is one class, `Engine`, composed of nineteen mixins (`engine/__init__.py`). Here it is one struct,
-//! [`Engine`], and one `impl Engine` block per mixin, in a module named as the mixin's file:
+//! [`Engine`] is one struct with one `impl` block for each concern, in a module of its own:
 //!
-//! | Python | here |
-//! |---|---|
-//! | `options.py` | [`options`]: what it was given, and the policy it was last told |
-//! | `detect.py` | [`detect`]: turning what Codex recorded into records this product owns |
-//! | `freshness.py` | [`freshness`]: whether Codex is in a state worth reading |
-//! | `dispatch.py`, `delivery.py` | [`dispatch`], [`delivery`]: sending one continuation, how it is carried |
-//! | `routes.py`, `tosession.py`, `foropen.py` | [`routes`], [`tosession`], [`foropen`]: P16's answers |
-//! | `kinds.py`, `compaction.py` | [`kinds`], [`compaction`]: P18/P19, and a full context window's compaction |
-//! | `reconcile.py` | car-scheduler ([`host`] gives it the engine) |
-//! | `outcome.py`, `announce.py` | [`outcome`], [`announce`] |
-//! | `guard.py`, `relaxed.py`, `resend.py` | [`guard`], [`relaxed`], [`resend`] |
-//! | `plugrecords.py`, `notices.py`, `storeview.py` | [`plugrecords`], [`notices`], [`storeview`] |
-//! | `impossible.py` | [`impossible`] (pure: the watcher's judge) |
-//! | `launches.py`, `recordchannel.py` | [`launches`] (P12's pool), [`recordchannel`] (P2's marker-free channel) |
+//! - [`options`]: what it was given, and the policy it was last told;
+//! - [`detect`], [`freshness`]: what Codex recorded, turned into records of ours, and whether it is worth reading now;
+//! - [`dispatch`], [`delivery`], [`routes`], [`tosession`], [`foropen`]: one continuation sent, and how it is carried;
+//! - [`kinds`], [`compaction`]: which conversations are watched, and what a full context window leaves;
+//! - [`outcome`], [`announce`], [`notices`]: what became of a recovery, and who is told;
+//! - [`guard`], [`relaxed`], [`resend`]: the last look before a send, what the plug may relax, and a send made again;
+//! - [`launches`], [`recordchannel`], [`plugrecords`], [`storeview`]: what the edition's plug starts, writes and sees;
+//! - [`impossible`]: whether recovery can work here at all.
 //!
-//! What the engine is handed is [`seam`]'s: its store, its reader, its backend (S3.3's seam) and the watcher's
-//! questions. The plug is car-policy's [`Guarded`]; the standard edition's is `Guarded::null()`.
-//!
-//! The port rule: the implementation is replaced, not the behaviour. A record is the store's `dict` (car-machine's
-//! [`Map`]), read and written with Python's operators ([`py`]); a step that fails answers with its whole fault ([`Res`]),
-//! caught exactly where the reference catches the exception.
+//! A tick is car-scheduler's ([`host`] gives it the engine). The store, the reader, the backend and the watcher's
+//! questions are handed in through [`seam`]; the plug is car-policy's [`Guarded`], `Guarded::null()` in the standard
+//! edition. A record is the store's row ([`Map`]), and a step that fails answers with its whole fault ([`Res`]).
 
 #![forbid(unsafe_code)]
 

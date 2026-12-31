@@ -20,7 +20,7 @@ use car_machine::json::{NULL, Value};
 use car_policy::plug::Point;
 
 use crate::assessment::{self, Results, Settled};
-use crate::jsonx::{int, maybe_int, maybe_text, object, text, texts};
+use crate::jsonx::{int, keyed, maybe_int, maybe_text, object, text, texts};
 use crate::kept::Kept;
 use crate::measured::Table;
 use crate::policy::{self, Policy};
@@ -738,11 +738,7 @@ impl States {
     }
 
     pub fn to_json(&self) -> Value {
-        object(
-            self.0
-                .iter()
-                .map(|(id, state)| (keys::of(id), text(state.as_str()))),
-        )
+        keyed(self.0.iter().map(keys::state))
     }
 }
 
@@ -1799,7 +1795,7 @@ impl<'a> Arming<'a> {
     pub fn try_disarm(&self, capability: &Value, actor: &Value) -> RuntimeResult<Value> {
         let answer = |done: bool, refusal: Option<Refusal>, changed: bool, also_off: &[String]| {
             record([
-                ("done", Value::Bool(done)),
+                completion(done),
                 ("refusal", refusal.map_or(Value::Null, refusal_value)),
                 ("changed", Value::Bool(changed)),
                 ("also_off", texts(also_off)),
@@ -1860,7 +1856,7 @@ impl<'a> Arming<'a> {
     pub fn try_all_off(&self, actor: &Value) -> RuntimeResult<Value> {
         let answer = |refusal: Option<Refusal>, count: i64| {
             record([
-                ("done", Value::Bool(refusal.is_none())),
+                completion(refusal.is_none()),
                 ("refusal", refusal.map_or(Value::Null, refusal_value)),
                 ("count", int(count)),
             ])
