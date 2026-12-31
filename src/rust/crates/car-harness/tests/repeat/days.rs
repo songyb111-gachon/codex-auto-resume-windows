@@ -1103,7 +1103,7 @@ impl World for Turned {
         ))
     }
     fn new_afterwork(&mut self) -> Res<AfterWork> {
-        let clock = self.side.clock.clone();
+        let (clock, elapsed) = (self.side.clock.clone(), self.side.clock.clone());
         let host = car_control::host::SystemHost::new(&self.side.base.to_string_lossy());
         Ok(AfterWork::new(
             Box::new(car_control::Control::new(
@@ -1113,7 +1113,8 @@ impl World for Turned {
             )),
             Box::new(ThisPowerdown),
             Box::new(move || clock.now()),
-        ))
+        )
+        .elapsed_by(Box::new(move || Some(elapsed.now()))))
     }
     fn watcher_notice(&self, event: &str, detail: Map, last: bool) -> Res<()> {
         self.app.watcher_notice(event, detail, last)

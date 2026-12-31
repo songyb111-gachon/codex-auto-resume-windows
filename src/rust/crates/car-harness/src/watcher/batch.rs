@@ -277,12 +277,13 @@ fn afterwork(args: &[Value]) -> Result<Value, String> {
     let current: Step = Rc::default();
     let calls: Calls = Rc::default();
     let now = Rc::new(RefCell::new(0.0_f64));
-    let at = Rc::clone(&now);
+    let (at, elapsed) = (Rc::clone(&now), Rc::clone(&now));
     let mut work = AfterWork::new(
         Box::new(StepControl(Rc::clone(&current), Rc::clone(&calls))),
         Box::new(StepPort(Rc::clone(&current), Rc::clone(&calls))),
         Box::new(move || *at.borrow()),
-    );
+    )
+    .elapsed_by(Box::new(move || Some(*elapsed.borrow())));
     let clock = car_watcher::clock::LogClock::here();
     let mut answers = Vec::new();
     for each in steps {

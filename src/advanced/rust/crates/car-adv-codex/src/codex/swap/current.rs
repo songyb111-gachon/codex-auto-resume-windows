@@ -53,22 +53,33 @@ pub fn observed(store: &Profiles, found: &Value, now: f64) {
     });
 }
 
+/// When the account was last switched, as the saved accounts keep it: it only tells whether it was again since.
+#[derive(Clone)]
+pub struct Switched(Value);
+
+impl Switched {
+    /// The caller holds the saved accounts.
+    pub fn last(store: &Profiles) -> profiles::Result<Switched> {
+        store.last_switch_at().map(Switched)
+    }
+}
+
 /// Who is signed in, and when the account was last switched before that was asked.
 pub struct Current {
     pub found: Value,
-    pub switched: Value,
+    pub switched: Switched,
 }
 
 /// Whether no switch was made since `switched` and none waits to be settled. The caller holds the saved accounts.
-pub fn unmoved(store: &Profiles, switched: &Value) -> profiles::Result<bool> {
-    Ok(is_null(&store.intent()?) && pyval::eq(&store.last_switch_at()?, switched))
+pub fn unmoved(store: &Profiles, switched: &Switched) -> profiles::Result<bool> {
+    Ok(is_null(&store.intent()?) && pyval::eq(&Switched::last(store)?.0, &switched.0))
 }
 
 /// Who is signed in, read while the saved accounts are held, so no switch is made meanwhile; None where one was, or waits
 /// to be settled. The account of the answer is the one in use for as long as [`unmoved`] says so.
 pub fn who(store: &Profiles, read_real: &dyn Fn() -> Value) -> Result<Option<Current>, Fault> {
     locked(store, profiles::KEEP_SECONDS, || {
-        let switched = store.last_switch_at()?;
+        let switched = Switched::last(store)?;
         let found = read_real();
         Ok(unmoved(store, &switched)?.then_some(Current { found, switched }))
     })

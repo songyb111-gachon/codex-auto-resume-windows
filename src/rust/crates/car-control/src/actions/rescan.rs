@@ -114,7 +114,7 @@ impl Control {
             reply.push(("usage_check", usage_check.to_value()));
             reply.push(("usage_asked", Value::from(many)));
             if unwritten > 0 {
-                reply.push(("usage_not_written", Value::from(unwritten)));
+                reply.push(("usage_not_written", unwritten.into()));
             }
         }
         Ok(object(reply))

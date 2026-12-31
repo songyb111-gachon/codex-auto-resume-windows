@@ -128,12 +128,13 @@ impl Activity for Still {
 /// Whether the PC slept after five minutes of looks. `last`: what the edition says from the last notice on.
 fn slept(kept: &Kept, store: &Store, last: Option<&'static str>) -> bool {
     let (acted, clock) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(NOW + 60.0)));
-    let time = Rc::clone(&clock);
+    let (time, elapsed) = (Rc::clone(&clock), Rc::clone(&clock));
     let mut work = AfterWork::new(
         Box::new(Control(Rc::clone(kept))),
         Box::new(Pc(Rc::clone(&acted))),
         Box::new(move || time.get()),
-    );
+    )
+    .elapsed_by(Box::new(move || Some(elapsed.get())));
     for _ in 0..20 {
         let _ = work.look(Look {
             store,
