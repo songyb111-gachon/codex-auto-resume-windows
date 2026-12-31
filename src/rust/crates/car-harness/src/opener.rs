@@ -1,4 +1,4 @@
-//! S6.4e: the Dashboard opener (`ui/tray/dashboard.py`, `win/handover.py`) as the port has it - car-watcher's
+//! The Dashboard opener (`ui/tray/dashboard.py`, `win/handover.py`) as the port has it - car-watcher's
 //! `dashboard.rs` and car-platform's `handover.rs`, their own code compiled again by `build.rs` with only the Windows
 //! calls and the process start re-pointed at [`world`] - for `surface.batch`'s `opener.*` cases
 //! (tests/rustdiff/diffs_ui_opener.py) and the `CODEX_AR_CORE=rust` proxy of the two openers (surfaceproxy.py).

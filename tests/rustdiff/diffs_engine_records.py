@@ -1,4 +1,4 @@
-"""P2's records of the plug's own and P11's ledger in car-engine's traces (seat S7.2a2): a scripted plug on both sides.
+"""P2's records of the plug's own and P11's ledger in car-engine's traces: a scripted plug on both sides.
 
 `diffs_engine_plug`'s scripted plug answered every hook but P2 and P11, which only the advanced plug reached. Here the
 script hands records over (`records`: waiting with a person's words, or in flight) and answers the claim's ledger

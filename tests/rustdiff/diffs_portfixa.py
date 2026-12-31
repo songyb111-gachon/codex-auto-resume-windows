@@ -1,6 +1,5 @@
-"""Seat portfixa: the port differences REVIEW-adv and the audit left open in car-adv and car-engine, each held to the
-v0.6.26 tag by the same scenario on both sides (outputs/plans/v0627-rust/REVIEW-adv.md F1-F3, N1, N3, N4; AUDIT-v0628
-:178, :224).
+"""Port differences in car-adv and car-engine, each held to the
+v0.6.26 tag by the same scenario on both sides.
 
 The reference runs under the tag's own advanced edition (`advref.run`, on the bundled 3.14.10), the Rust side is car-adv's
 example `advportfix` (src/advanced/rust/crates/car-adv/examples/advportfix); every home is a scratch folder, no window is
@@ -94,7 +93,7 @@ print(json.dumps({"made": made, "attached": bool(attached), "claim": claimed,
 
 
 class PortFixAGilDiff(unittest.TestCase):
-    """a1 (REVIEW-adv F1): a claim through the plug while another thread's plug call waits on SQLite for that claim."""
+    """A claim through the plug while another thread's plug call waits on SQLite for that claim."""
 
     def test_the_claim_goes_on_while_the_other_write_waits(self):
         with tempfile.TemporaryDirectory(prefix="portfixa-gil-") as scratch:
@@ -183,7 +182,7 @@ def finish_cases() -> list:
 
 
 class PortFixAGhDiff(unittest.TestCase):
-    """a2 (REVIEW-adv F3): the gh runner's one time limit covers gh's output as well as its exit."""
+    """The gh runner's one time limit covers gh's output as well as its exit."""
 
     def test_the_runner_answers_as_communicate(self):
         cases = gh_cases()
@@ -209,7 +208,7 @@ class PortFixAFinishDiff(unittest.TestCase):
         self.assertEqual(expected[-1]["end"], "timed_out")
 
 
-# --------------------------------------------------------------- seat advgil (AUDIT-LEFT W2): two hooks' waits beside
+# --------------------------------------------------------------- two hooks' waits beside
 # The tag's runtime has no lock but the GIL, which `communicate` lets go: two capabilities' hooks, each waiting on its
 # request on a thread of its own, wait beside each other. car-adv's runtime holds its Gil around every hook; its child,
 # pipe and network waits let it go (`outside_the_gil`), so the two waits overlap there too.
@@ -233,7 +232,7 @@ print(json.dumps({"ends": answers, "came": sum(time.monotonic() - started >= par
 
 
 class PortFixABesideDiff(unittest.TestCase):
-    """Seat advgil (row 394): two requests of 2 s each, waited for by two hooks of one runtime at once, end together
+    """Two requests of 2 s each, waited for by two hooks of one runtime at once, end together
     (came 0: under 3.5 s in all); one after the other would be 4 s (came 1)."""
 
     def test_two_hooks_wait_beside_each_other(self):
@@ -269,7 +268,7 @@ print(json.dumps(found))
 
 
 class PortFixAEnsureDiff(unittest.TestCase):
-    """a3 (REVIEW-adv N1, AUDIT :178): `Paths.ensure()`'s OSError on a creating open is the state's own refusal,
+    """`Paths.ensure()`'s OSError on a creating open is the state's own refusal,
     StateError("cannot open the advanced state"), as `_opened`'s `except (OSError, sqlite3.Error)` makes it."""
 
     def test_an_oserror_of_ensure_is_a_state_error(self):
@@ -292,7 +291,7 @@ print(json.dumps(api.lan_addresses()))
 
 
 class PortFixALanDiff(unittest.TestCase):
-    """a4 (REVIEW-adv N3): `lan_addresses` resolves `socket.gethostname()` - the DNS host name - with or without
+    """`lan_addresses` resolves `socket.gethostname()` - the DNS host name - with or without
     %COMPUTERNAME% in the environment (the courier starts with its parent's). No request leaves the PC."""
 
     def test_the_addresses_are_the_host_names(self):
@@ -309,7 +308,7 @@ class PortFixALanDiff(unittest.TestCase):
                              "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
 
 
-# --------------------------------------------------- seat advhost (AUDIT-LEFT W3): a computer name that is not ASCII
+# --------------------------------------------------- a computer name that is not ASCII
 # `socket.getaddrinfo` hands Windows a str host encoded with the `idna` codec (socketmodule.c's
 # PyUnicode_AsEncodedString(host, "idna")). The codec itself is held to car-adv's `courier::idna::encode` over every
 # code point alone and a seeded corpus of mixed labels; `lan_addresses` with `socket.gethostname` patched and
@@ -362,7 +361,7 @@ def idna_corpus() -> list:
 
 
 class PortFixAIdnaDiff(unittest.TestCase):
-    """Seat advhost (row 396): `courier::idna::encode` answers what the tag's Python's `name.encode("idna")` does - the
+    """`courier::idna::encode` answers what the tag's Python's `name.encode("idna")` does - the
     encoded name, or None where the codec raises - for every code point and 30,000 seeded mixed names."""
 
     def test_every_name_encodes_as_the_codec_does(self):
@@ -385,7 +384,7 @@ class PortFixAIdnaDiff(unittest.TestCase):
 
 
 class PortFixALanNamedDiff(unittest.TestCase):
-    """Seat advhost (row 396): `lan_addresses` with the host name given and the lookup standing in: the name Windows is
+    """`lan_addresses` with the host name given and the lookup standing in: the name Windows is
     asked for and the addresses kept are the tag's, and a name the codec refuses is never looked up."""
 
     def test_the_lookup_is_asked_for_the_encoded_name(self):
@@ -408,7 +407,7 @@ POOL_HELP = "Usage: codex queue [OPTIONS]\n\n  --thread <ID>     the conversatio
 
 
 class PortFixAPoolDiff(AppBase):
-    """a5 (AUDIT :224): the reference's P12 pool sends through core's own backend from its workers (`_pooled`: `sender is
+    """The reference's P12 pool sends through core's own backend from its workers (`_pooled`: `sender is
     self.backend`), each receipt waited for beside the others'; car-engine's real Transport hands that send
     (`worker_send`) and waits for receipts the same way. Two and three sends at once, each `codex queue` 2 s long."""
 

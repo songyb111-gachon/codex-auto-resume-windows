@@ -22,8 +22,10 @@
 //! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait of S7.2a and is not here; what it calls is
 //! [`blocked_at`] and `hookplugin::follow`.
 
+#[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "proxy-test")]
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,6 +72,7 @@ pub struct World<'a> {
 /// calls by name in the reference - `quiet.quiet_until(now, source)` (`mock.patch.object(quiet, "quiet_until", ...)`)
 /// and `ledger.held_by_records(connection, thread_id, now, own)` (a recording function) - asked in car-adv's own
 /// place while `body` of [`with_replaced`] runs.
+#[cfg(feature = "proxy-test")]
 #[derive(Default)]
 pub struct Replaced {
     /// `quiet_until(now, source)`: its answer (None: not quiet), or Err where it raised.
@@ -80,11 +83,13 @@ pub struct Replaced {
     pub held_by_records: Option<Box<dyn Fn(&Connection, &Value, f64, &[&str]) -> Result<bool>>>,
 }
 
+#[cfg(feature = "proxy-test")]
 thread_local! {
     static REPLACED: RefCell<Option<Rc<Replaced>>> = const { RefCell::new(None) };
 }
 
 /// `body` with what `replaced` names asked in car-adv's own place (the test seam above).
+#[cfg(feature = "proxy-test")]
 pub fn with_replaced<R>(replaced: Replaced, body: impl FnOnce() -> R) -> R {
     struct Restore(Option<Rc<Replaced>>);
     impl Drop for Restore {
@@ -98,6 +103,7 @@ pub fn with_replaced<R>(replaced: Replaced, body: impl FnOnce() -> R) -> R {
     body()
 }
 
+#[cfg(feature = "proxy-test")]
 fn replaced() -> Option<Rc<Replaced>> {
     REPLACED.with(|held| held.borrow().clone())
 }
@@ -185,6 +191,7 @@ fn core_holds(
         return Ok(true);
     }
     let own = own_paced(registry);
+    #[cfg(feature = "proxy-test")]
     if let Some(asked) = replaced()
         && let Some(asked_held) = &asked.held_by_records
     {
@@ -225,8 +232,10 @@ pub fn policy(paths: &Paths, now: f64, world: &World<'_>) -> Option<Limits> {
         managed::quiet_sources(&own_value, &held)
     };
     let now_value = Value::Float(now);
+    #[cfg(feature = "proxy-test")]
     let asked = replaced();
     for source in &sources {
+        #[cfg(feature = "proxy-test")]
         if let Some(quiet_until) = asked.as_ref().and_then(|held| held.quiet_until.as_ref()) {
             match quiet_until(&now_value, source) {
                 Ok(Value::Null) => continue,

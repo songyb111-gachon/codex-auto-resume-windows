@@ -1,4 +1,4 @@
-"""Seat nt-c (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.3 "PQ", DECISIONS.md "The seven narrowed capabilities" Q-A/Q-B):
+"""v0.6.27 beta.2:
 prompt_queue's After this turn mark as a person sees it (`advanced-prompts`), the reference tag's on its own and car-adv's
 through the advanced proxy in a world that KEEPS local evidence - the only place they differ from v0.6.26.
 

@@ -1,5 +1,5 @@
-"""Seat proxy5f3: surfaces' two private readers a test replaces (test_advanced_rows' KindTests), asked while car-adv's
-`surfaces::rows` answers (car-adv `asked`, through seat page's `patched` seam - proxy5f3_steer.py).
+"""surfaces' two private readers a test replaces (test_advanced_rows' KindTests), asked while car-adv's
+`surfaces::rows` answers (car-adv `asked`, through the page's `patched` seam - proxy5f3_steer.py).
 
     surfaces._listed           the test's patch called as the reference's `rows` calls it, `_listed(runtime, None)`
                                (no store: car-adv's status hands none): its rows, or its raise's class

@@ -282,7 +282,7 @@ pub fn skipped(thread_id: &Value, turn_id: &Value, reason: &Value, kind: &Value)
 }
 
 /// `tail(path, count)`: the last `count` lines of a file, line ends dropped; none where it cannot be read. A line ends
-/// at `\r\n`, at `\n` or at a `\r` alone, as Python's universal newlines read one (PLAT-6: a log cut off after a `\r`
+/// at `\r\n`, at `\n` or at a `\r` alone, as Python's universal newlines read one (a log cut off after a `\r`
 /// and written on).
 pub fn tail(path: &Path, count: i64) -> Vec<String> {
     let Ok(raw) = files::read(path) else {
@@ -430,7 +430,7 @@ impl Logbook {
     }
 
     /// The log and its backups each moved one place down, up to the first place that is free: only a full set drops its
-    /// oldest, and a rollover stopped half way has left a free place, so trying it again drops nothing more (PLAT-3).
+    /// oldest, and a rollover stopped half way has left a free place, so trying it again drops nothing more.
     fn move_down(&self) -> std::io::Result<()> {
         let place = |i: u32| match i {
             0 => self.file.clone(),

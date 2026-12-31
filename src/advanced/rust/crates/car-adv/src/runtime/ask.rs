@@ -1,10 +1,12 @@
 //! `Runtime.ask` and what it calls (`runtime.py`): the answer at one point - an armed capability's, or NULL's.
 
 mod admission;
+mod questions;
 
 use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
+use car_machine::domain::record::{RecordKind, RecordRef};
 use car_machine::json::{NULL, Value};
 use car_policy::classify::gates::{PASS, gate_schedule};
 use car_policy::plug::{Alternative, Point, alternatives};
@@ -82,8 +84,7 @@ pub(crate) use super::values::null_answer;
 
 /// `_own_record(record)`: a record of this edition's own (P2) rather than one of core's.
 pub(crate) fn own_record(record: &Value) -> bool {
-    object(record)
-        .is_some_and(|map| map.contains_key("record_id") && !map.contains_key("interruption_id"))
+    RecordRef::from_value(record).is_some_and(|row| row.kind() == RecordKind::Outgoing)
 }
 
 /// `_route_ask(record)`: P15 asked for a route that takes words - the record says `route`, True itself.
@@ -167,8 +168,11 @@ impl Runtime {
     /// `ask(point, *arguments)`: the answer at `point`. `args` are the hook's arguments, the backend left out at P5.
     pub fn ask(&self, point: Point, args: &[&Value]) -> Py<Said> {
         let definitions = self.registry.at(point);
-        if super::own_record_point(point) && args.first().is_some_and(|record| own_record(record)) {
-            return self.own_record_answer(point, args);
+        if super::own_record_point(point)
+            && let Some(row) = args.first().and_then(|value| RecordRef::from_value(value))
+            && row.kind() == RecordKind::Outgoing
+        {
+            return self.own_record_answer(point, row);
         }
         if definitions.is_empty() {
             return Ok(null_answer(point));

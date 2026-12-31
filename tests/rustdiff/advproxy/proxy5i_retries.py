@@ -1,4 +1,4 @@
-"""Seat proxy5i: Codex's own retry settings (engine.retries) and the settings our own servers start with
+"""Codex's own retry settings (engine.retries) and the settings our own servers start with
 (codex.headless' hold), car-adv's (advserve call `p5i`, ops_proxy5i.rs).
 
 * `overrides(attempts)`, `fits(config_read, account_read)`, `in_force(now=None)`: car-adv's `engine::retries`; `in_force`
@@ -24,7 +24,7 @@ _LIVE = []
 
 
 class _Pure:
-    """The owner of this seat's module-function requests: car-adv's raise re-raised as the reference's class."""
+    """The owner of the module-function requests: car-adv's raise re-raised as the reference's class."""
 
     def raised(self, reply):
         from .runtime import _Session

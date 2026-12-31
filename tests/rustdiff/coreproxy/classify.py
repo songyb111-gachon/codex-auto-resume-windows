@@ -1,4 +1,4 @@
-"""Seat cpcodex (TESTS-RUST-DESIGN 8 row 3b): a failed turn's classification is car-policy's under CODEX_AR_CORE=rust.
+"""A failed turn's classification is car-policy's under CODEX_AR_CORE=rust.
 
 Every function of `codex_auto_resume.failures` table.py names is car-policy's own (`coreproxy.codex.fn`, car-harness
 classify.rs `case`, the function the `diffs_classify_*` families diff against the tag): its arguments bound to the

@@ -1,10 +1,10 @@
-"""Seat fixb (stage 2, the audit's FIX groups in car-adv): the runtime and surface scenarios of F16 and F20, run as
+"""Runtime and surface error cases, run as
 advsurface.py runs its own - once as the v0.6.26 tag ships, once with tests/rustdiff/shim.py installed under
 CODEX_AR_CORE=rust so the runtime, its state and every surface are car-adv's (advserve) - one line per answer.
 
-F16: two tended capabilities standing off, the first one's `make` raising: the tag lets it out of the whole tick (and
+two tended capabilities standing off, the first one's `make` raising: the tag lets it out of the whole tick (and
 the other is never tended); car-adv fails that capability's tend alone and tends the other, every tick.
-F20: the four surfaces the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
+the four surfaces the tag let raise out of the bridge - advanced-reset-go-on over a state that cannot be read,
 advanced-chat-read / advanced-conversations / advanced-steer / advanced-prompt-follow with a Codex home that cannot be
 named, advanced-prompt-add naming a kept picture by a list - each refused by car-adv with its closed code.
 

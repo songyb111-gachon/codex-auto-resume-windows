@@ -3,7 +3,9 @@
 //! folder chosen, each checked, looking at the folder on a thread of its own waited on a few seconds at most
 //! ([`bounded`], `engine/fleet.py`'s, which S7.2e2 left for this card).
 
+#[cfg(feature = "proxy-test")]
 use std::cell::RefCell;
+#[cfg(feature = "proxy-test")]
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock, PoisonError};
@@ -38,17 +40,20 @@ pub trait Files: Send + Sync {
 pub const BOUND: f64 = 5.0;
 
 /// How an access is started: the product's is a thread of its own named `car-fleet-access`.
+#[cfg(feature = "proxy-test")]
 pub type AccessSpawn = Rc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>>>;
 
 // Seat proxy5k (test seams; the product sets neither): the bound a test patched (`fleet.BOUND`, read where `bounded`
 // is called, as the reference reads its module's global) and how an access is started (the advanced proxy's starts
 // the access with the test's file calls asked on a thread of the test's own), for the calls `body` makes on this thread.
+#[cfg(feature = "proxy-test")]
 thread_local! {
     static BOUND_SET: RefCell<Option<f64>> = const { RefCell::new(None) };
     static SPAWN_SET: RefCell<Option<AccessSpawn>> = const { RefCell::new(None) };
 }
 
 /// `body` with `bound` as `fleet.BOUND` and `spawn` as the access's start, for this thread (a harness's).
+#[cfg(feature = "proxy-test")]
 pub fn with_access<R>(
     bound: Option<f64>,
     spawn: Option<AccessSpawn>,
@@ -70,11 +75,11 @@ pub fn with_access<R>(
 }
 
 fn spawn_access(run: Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>> {
-    match SPAWN_SET.with(|held| held.borrow().clone()) {
-        Some(spawn) => spawn(run),
-        // on the deep stack, as every product thread that can hold a parsed document (Integration 14's portfixb)
-        None => car_machine::stack::try_spawn_deep("car-fleet-access", run),
+    #[cfg(feature = "proxy-test")]
+    if let Some(spawn) = SPAWN_SET.with(|held| held.borrow().clone()) {
+        return spawn(run);
     }
+    car_machine::stack::try_spawn_deep("car-fleet-access", run)
 }
 
 /// The access before this one, while it may still run.
@@ -91,9 +96,9 @@ pub fn bounded<T: Send + 'static>(
     call: impl FnOnce() -> T + Send + 'static,
     bound: Option<f64>,
 ) -> std::result::Result<T, ()> {
-    let bound = bound
-        .or_else(|| BOUND_SET.with(|held| *held.borrow()))
-        .unwrap_or(BOUND);
+    #[cfg(feature = "proxy-test")]
+    let bound = bound.or_else(|| BOUND_SET.with(|held| *held.borrow()));
+    let bound = bound.unwrap_or(BOUND);
     let deadline = Instant::now() + Duration::from_secs_f64(bound.max(0.0));
     let (send, receive) = mpsc::channel();
     let mut call = Some(call);

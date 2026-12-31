@@ -1,4 +1,4 @@
-//! The counting allocator (seat R0, `src/bench/alloc.rs`): it counts while it is told to and never otherwise, and it
+//! The counting allocator (`src/bench/alloc.rs`): it counts while it is told to and never otherwise, and it
 //! forwards every call. This test binary registers it as its own global allocator, as `car-harness` (the binary) does.
 //! Other test threads allocate too, so the counts are held from below; what is exact is that a stopped counter is frozen.
 

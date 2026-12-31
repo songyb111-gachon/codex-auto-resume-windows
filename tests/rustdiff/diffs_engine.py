@@ -1,4 +1,4 @@
-"""Engine traces equal (S4.1, car-engine and car-scheduler): the reference's Engine and car-engine driven through the same
+"""Engine traces equal (car-engine and car-scheduler): the reference's Engine and car-engine driven through the same
 scenarios, step by step, and everything compared.
 
 Each scenario is run twice, by `enginerun.run`: once in the reference tag's own Python (its Engine, Store and
@@ -423,7 +423,7 @@ def tag_codexsim(tag: str, folder: Path) -> Path:
 
 
 def queue_proofs(trace: list) -> list:
-    """H9-1 (A17). Check the private gate member against the actual send before comparing every other
+    """A17. Check the private gate member against the actual send before comparing every other
     byte to the tag. A record in a plug call or notification must carry the same binding as the store."""
     columns = [col["name"] for col in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]]
     verified, submitted, proofs = {}, {}, []
@@ -542,10 +542,10 @@ CHAIN_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interru
 RETRY_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index("next_retry_at")
 GATE_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index("gate_eval")
 
-# FLOW-6 (v0.6.29): a later reset read while a usage limit waits is written into its record, so the rest of a trace may
+# v0.6.29: a later reset read while a usage limit waits is written into its record, so the rest of a trace may
 # differ in `reset_at` alone: held to intended.json the same way (case "<scenario>: reset_at", entry FLOW-6).
 RESET_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index("reset_at")
-# CORE-4 (v0.6.29): a withdrawn continuation whose conversation's history is seen behind its rollout keeps that on its row
+# v0.6.29: a withdrawn continuation whose conversation's history is seen behind its rollout keeps that on its row
 # (`withdraw_reason` says "projection_stale"), so a watcher started since ends it as uncertain too: held the same way.
 WITHDRAW_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index(
     "withdraw_reason")
@@ -707,7 +707,7 @@ class EngineTraceDiff(unittest.TestCase):
 
     def test_continuation_text_fallback(self):
         """tests/test_continuation.py WatcherSendsTheConfiguredMessageTests
-        `test_a_failure_building_the_text_falls_back_and_is_logged` (seat heldfix). The tag test makes
+        `test_a_failure_building_the_text_falls_back_and_is_logged`. The tag test makes
         `continuation.for_settings` raise by a patch; the input here that makes it fail on both cores is a budget of NaN
         (`max_recovery_attempts`, an engine option: its words' attempt count is `int(nan)`, which raises, while the
         budget's own comparison with NaN lets the record through). The fallback is held step by step against the

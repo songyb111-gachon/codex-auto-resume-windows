@@ -1,5 +1,5 @@
-//! car-engine's sessions (S4.1): one engine kept across requests, driven step by step by `tests/rustdiff`'s engine
-//! traces, and the calls of the outside world it makes asked back over the same pipe (PLAN 4.2).
+//! car-engine's sessions: one engine kept across requests, driven step by step by `tests/rustdiff`'s engine
+//! traces, and the calls of the outside world it makes asked back over the same pipe.
 //!
 //! * `engine.open` {session, state, codex, clock, options, home_key, environ, notify_raises, engine_state, home_lock,
 //!   connectivity}: car-store's `Store` on `state` (its clock the session's), car-codex's `LocalSource` on `codex`, and
@@ -33,22 +33,9 @@ use car_store::Store;
 use car_watcher::join::codex::CodexSource;
 
 use crate::classify::Zone;
+use crate::facade::proxy::number;
 use crate::object;
 use crate::policy::PlatformOs;
-
-/// A Python exception class as a `'static` word.
-fn class(name: &str) -> &'static str {
-    match name {
-        "OSError" => "OSError",
-        "RuntimeError" => "RuntimeError",
-        "ValueError" => "ValueError",
-        "TypeError" => "TypeError",
-        "KeyError" => "KeyError",
-        "AttributeError" => "AttributeError",
-        "StoreError" => "StoreError",
-        other => Box::leak(other.to_owned().into_boxed_str()),
-    }
-}
 
 /// One question to the Python side: written as a line, answered by the next line on stdin.
 pub fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
@@ -61,12 +48,12 @@ pub fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
         writeln!(out, "{text}").map_err(|_| "OSError")?;
         out.flush().map_err(|_| "OSError")?;
     }
-    // every line but a P12 worker's answer (seat proxy5h2: one reader of stdin, `workers.rs`)
+    // Every line but a P12 worker's answer (one reader of stdin, `workers.rs`)
     let line = crate::workers::next_line().ok_or("OSError")?;
     match &from_str(line.trim()) {
         Ok(Value::Object(answer)) => {
-            if let Some(Value::Str(raised)) = answer.get("raise") {
-                return Err(class(raised.as_str().unwrap_or("Exception")));
+            if let Some(class) = crate::facade::proxy::exception(answer) {
+                return Err(class);
             }
             Ok(answer.get("value").cloned().unwrap_or(Value::Null))
         }
@@ -127,7 +114,7 @@ impl Backend for AskBackend {
         // write lock is held, told what the guard found, and refuses as SimBackend refuses. A product backend does the
         // same: its launch inside `enter`'s body, never after it.
         // The stand-in writes the send down where it is called, before its guard is entered, as the reference's
-        // recording backend does: a guard that asks the plug's ledger (a record's `record_guard`, seat S7.2a2) puts
+        // recording backend does: a guard that asks the plug's ledger (a record's `record_guard`) puts
         // that question after the send in both traces.
         ask(
             "backend.send_noted",
@@ -156,7 +143,7 @@ impl Backend for AskBackend {
             vec![Value::from(thread_id), Value::from(queue_id)],
         )
     }
-    // The attributes read with getattr(backend, name, None), asked of the stand-in (review 6, S4).
+    // The attributes read with getattr(backend, name, None), asked of the stand-in.
     fn app_look(&self) -> Value {
         attribute("app_look")
     }
@@ -217,13 +204,6 @@ fn unit(found: Py<()>) -> Value {
     }
 }
 
-fn number(request: &Map, name: &str) -> f64 {
-    request
-        .get(name)
-        .and_then(car_policy::classify::value::arithmetic)
-        .unwrap_or(0.0)
-}
-
 fn text<'a>(request: &'a Map, name: &str) -> &'a str {
     request
         .get(name)
@@ -232,7 +212,7 @@ fn text<'a>(request: &'a Map, name: &str) -> &'a str {
 }
 
 fn open(request: &Map) -> Result<Session, String> {
-    let clock = Arc::new(AtomicU64::new(number(request, "clock").to_bits()));
+    let clock = Arc::new(AtomicU64::new(number(request.get("clock")).to_bits()));
     let state = Path::new(text(request, "state"));
     let at = clock.clone();
     let options = car_store::Options {
@@ -357,14 +337,16 @@ fn step(session: &mut Session, request: &Map) -> Value {
         "clock" => {
             session
                 .clock
-                .store(number(request, "value").to_bits(), Ordering::SeqCst);
+                .store(number(request.get("value")).to_bits(), Ordering::SeqCst);
             Value::Null
         }
         "tick" => unit(engine.tick()),
         "watch" => unit(engine.watch()),
         "policy" => {
             let values = request.get("values").cloned().unwrap_or(Value::Null);
-            let managed = request.get("managed").and_then(crate::proxy::managed);
+            let managed = request
+                .get("managed")
+                .and_then(crate::facade::proxy::managed);
             engine.apply_policy(&values, managed);
             Value::Null
         }
@@ -372,7 +354,11 @@ fn step(session: &mut Session, request: &Map) -> Value {
         "after_sleep" => {
             // The tag's call says no wake: up to now, as its engine looks.
             let now = engine.now();
-            match engine.after_sleep(number(request, "since"), number(request, "slept"), now) {
+            match engine.after_sleep(
+                number(request.get("since")),
+                number(request.get("slept")),
+                now,
+            ) {
                 Ok(held) => Value::from(held),
                 Err(class) => raised(class),
             }
@@ -462,7 +448,7 @@ pub fn answer(call: &str, request: &Map) -> Value {
             let Some(session) = sessions.get_mut(&id) else {
                 return raised("no_session");
             };
-            // D15: a panic is caught at the boundary, and said.
+            // A panic is caught at the boundary, and said.
             let result = catch_unwind(AssertUnwindSafe(|| step(session, request)))
                 .unwrap_or_else(|_| raised("panic"));
             let log = std::mem::take(&mut *session.logs.borrow_mut());

@@ -1,4 +1,4 @@
-"""Seat proxy5a: `codex.tokens` forwarded - usage_analytics' rollout reader, car-adv's `codex::tokens` (advserve call
+"""`codex.tokens` forwarded - usage_analytics' rollout reader, car-adv's `codex::tokens` (advserve call
 `p5a`, ops_proxy5a.rs `tokens.*`): `rollouts(homes, now)`, `read(rollout, known, budget, local=)`, `unchanged`,
 `file_key` over the test's own Codex home.
 

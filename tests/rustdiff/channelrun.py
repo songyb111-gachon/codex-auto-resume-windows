@@ -1,4 +1,4 @@
-"""Seat GF1 (v0.6.27 beta): an engine scenario run in parts, so a world one side left can be taken up by the other.
+"""v0.6.27 beta: an engine scenario run in parts, so a world one side left can be taken up by the other.
 
 `enginerun.run` builds a fresh world for each scenario. A downgrade is one world two versions take in turn: the beta's
 car-engine writes a take-back (P23, `channel_not_taken`, stored as `not_delivered_on_open`), and then v0.6.26's own

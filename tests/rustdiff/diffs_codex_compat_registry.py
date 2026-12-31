@@ -1,4 +1,4 @@
-"""S3.3: the Compatibility Registry's verdicts held to the reference (`compat/standing.py`, `compat/report.py`,
+"""The Compatibility Registry's verdicts held to the reference (`compat/standing.py`, `compat/report.py`,
 `compat/reported.py`).
 
 Every data sequence in the checkout's history, the frozen fixture, the advanced data and the community fixtures, and

@@ -1,4 +1,4 @@
-//! v0.6.28 (seat line): the watcher's `numbers.log` and its one rotation are this installation's log files, so an uninstall
+//! v0.6.28: the watcher's `numbers.log` and its one rotation are this installation's log files, so an uninstall
 //! that deletes the logs deletes them too - and no file of another name with them.
 
 use std::path::Path;

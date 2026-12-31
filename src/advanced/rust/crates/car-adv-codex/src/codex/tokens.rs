@@ -31,6 +31,7 @@ use car_policy::settings::os::Os;
 /// Read of one file in one pass, at most.
 pub const FILE_BYTES: i64 = 2 * 1024 * 1024;
 
+#[cfg(feature = "proxy-test")]
 thread_local! {
     /// The module's FILE_BYTES as a test has it patched (test seam, seat proxy5a); None in the product.
     static FILE_BYTES_SET: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
@@ -38,15 +39,23 @@ thread_local! {
 
 /// Test seam (seat proxy5a): the advanced proxy hands the reference module's FILE_BYTES as a test patched it
 /// (`mock.patch.object(tokens, "FILE_BYTES", ...)`) for the one `read` it forwards; the product never sets one.
+#[cfg(feature = "proxy-test")]
 pub fn set_file_bytes(value: Option<i64>) {
     FILE_BYTES_SET.with(|set| set.set(value));
 }
 
+#[cfg(feature = "proxy-test")]
 fn file_bytes() -> i64 {
     FILE_BYTES_SET
         .with(std::cell::Cell::get)
         .unwrap_or(FILE_BYTES)
 }
+
+#[cfg(not(feature = "proxy-test"))]
+fn file_bytes() -> i64 {
+    FILE_BYTES
+}
+
 /// Read of every file together in one pass, at most.
 pub const PASS_BYTES: i64 = 8 * 1024 * 1024;
 /// A longer line is passed over unparsed.

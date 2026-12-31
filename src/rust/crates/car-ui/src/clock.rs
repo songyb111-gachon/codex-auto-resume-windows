@@ -1,4 +1,4 @@
-//! The one animation clock of a process (SoftTheme.cs `Motion` and `Transition`, Marks.cs; WINDOW-DESIGN.md 3.10).
+//! The one animation clock of a process (SoftTheme.cs `Motion` and `Transition`, Marks.cs).
 //!
 //! The caller says what time it is ([`Clock::tick`]); everything that moves asks this clock where it stands, and by
 //! asking says that it wants to be drawn again ([`Clock::take_pace`]). Nothing asks, nothing wakes: a window at rest

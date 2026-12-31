@@ -1,4 +1,4 @@
-"""S7.2c remainder: `codex/ipc.py` as the v0.6.26 final has it, held equal to car-adv's `codex::ipc` over car-platform's
+"""`codex/ipc.py` as the v0.6.26 final has it, held equal to car-adv's `codex::ipc` over car-platform's
 `ipc_pipe`.
 
 Never the Codex Desktop's own pipe: every case connects to a scratch pipe of the test's own name, served in this test

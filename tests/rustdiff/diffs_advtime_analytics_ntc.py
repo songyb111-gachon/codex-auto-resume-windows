@@ -1,4 +1,4 @@
-"""Seat nt-c (v0.6.27 beta.2; NARROW-TRY-DESIGN 2.6 "UA", DECISIONS.md "The seven narrowed capabilities" Q-A and Q-B):
+"""v0.6.27 beta.2:
 usage_analytics' pass where the world keeps local evidence, the beta's Rust beside the v0.6.26 tag's own code.
 
 The reference narrows on a FAIL of MTOK made on any Codex (no rollout read) and keeps no evidence. The beta's Rust,
@@ -32,7 +32,7 @@ PROOF_FILE = "config/advanced/localproof.json"
 
 def rollout(thread: str, totals: list, keyed: bool = True, ended: bool = False) -> bytes:
     """A rollout of `thread` with one token count per running total (`total_tokens` among its keys where `keyed`), and
-    where `ended` its turn's task_complete after them (seat ntc: an idle conversation)."""
+    where `ended` its turn's task_complete after them (an idle conversation)."""
     lines = [json.dumps({"timestamp": "2026-11-20T00:00:00Z", "type": "session_meta",
                          "payload": {"id": thread, "cwd": "C:\\Work\\Example"}})]
     for index, total in enumerate(totals):
@@ -65,7 +65,7 @@ def case(name, proof, steps, verdicts=None, clock=None, rollouts=(), age: int = 
     if verdicts is not None:
         made["verdicts"] = verdicts
     if used is not None:
-        # Seat ntc: Codex's own threads.tokens_used of each conversation, as the Rust side's source answers it (the tag's
+        # Codex's own threads.tokens_used of each conversation, as the Rust side's source answers it (the tag's
         # code never asks).
         made["used"] = used
     return made
@@ -80,13 +80,13 @@ def corpus() -> list:
     unkeyed = (THREAD, rollout(THREAD, [10, 25], keyed=False))
     down = (SECOND, rollout(SECOND, [40, 30]))
     unkeyed_second = (SECOND, rollout(SECOND, [5, 9], keyed=False))
-    # Seat ntc (beta.6): an idle conversation's last total (total_tokens = 4 x the last running total) against its
+    # beta.6: an idle conversation's last total (total_tokens = 4 x the last running total) against its
     # tokens_used. A file a pass reads to its end, whose turn ended there and that was last written over a minute ago.
     idle = (THREAD, rollout(THREAD, [10, 25, 40], ended=True))
     idle_second = (SECOND, rollout(SECOND, [5, 9], ended=True))
     unmeasured = {"engine": ENGINE, "measured": {}}
     return [
-        # Q-B: MTOK failed on another Codex. v0.6.26 reads no rollout; the beta reads them and keeps a clean check.
+        # MTOK failed on another Codex. v0.6.26 reads no rollout; the beta reads them and keeps a clean check.
         case("fail_on_another_codex_reads_the_rollouts", {"engine": ENGINE, "measured": {"mtok": ["fail", OTHER]}},
              PASS, verdicts={"mtok": "fail"}, rollouts=[clean]),
         # A FAIL made on the Codex in force: the narrower route on both sides, nothing kept (EQUAL).
@@ -112,7 +112,7 @@ def corpus() -> list:
         # Two files, one clean: verified.
         case("one_clean_file_is_enough", {"engine": ENGINE, "measured": {}}, PASS,
              rollouts=[clean, unkeyed_second]),
-        # Seat ntc: an idle conversation whose tokens_used is its last total holds up (VERIFIED).
+        # An idle conversation whose tokens_used is its last total holds up (VERIFIED).
         case("an_idle_conversation_matching_tokens_used_holds_up", unmeasured, PASS, rollouts=[idle], age=120,
              used={THREAD: 160}),
         # ... and one whose tokens_used differs does not: two such passes in a row, UNKNOWN then CONTRADICTED.

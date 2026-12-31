@@ -1,4 +1,4 @@
-"""Seat S7.2d: the pure parts - the wrap-up's words (wrapwords), what a continuation is keyed and handed as (continued),
+"""The pure parts - the wrap-up's words (wrapwords), what a continuation is keyed and handed as (continued),
 the window counting (resetwatch), the usage stages' readings (usage), reset_message's two guards and the stop's
 counts_here - each over generated inputs and their edges, held equal to the v0.6.26 final's."""
 from __future__ import annotations

@@ -9,6 +9,7 @@
 //! name is a parameter: None is the Desktop's own, which a test never names (car-platform refuses it under test and
 //! where `CAR_NO_REAL_IPC` is set).
 
+#[cfg(feature = "proxy-test")]
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -23,9 +24,6 @@ pub const FRAMES_LIMIT: usize = 200;
 pub const FRAME_LIMIT: usize = 8 * 1024 * 1024;
 pub const CLIENT_TYPE: &str = "codex-auto-resume";
 
-/// The module's limits as a test has them patched (`patch.object(ipc, "READ_SECONDS", 1.0)`): a test seam of the
-/// advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
-/// product sets it ([`tune`]), so every use is the constant above there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tuned {
     pub read_seconds: f64,
@@ -44,22 +42,23 @@ impl Tuned {
     };
 }
 
+#[cfg(feature = "proxy-test")]
 static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
 
 /// From now on these limits (None: the shipped ones); the ones before, for the caller to put back.
+#[cfg(feature = "proxy-test")]
 pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
-    std::mem::replace(
-        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
-        found,
-    )
+    let mut held = TUNED.lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *held, found)
 }
 
 /// The limits in force.
 pub fn tuned() -> Tuned {
-    TUNED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .unwrap_or(Tuned::SHIPPED)
+    #[cfg(feature = "proxy-test")]
+    if let Some(value) = *TUNED.lock().unwrap_or_else(PoisonError::into_inner) {
+        return value;
+    }
+    Tuned::SHIPPED
 }
 
 /// `time.monotonic() + seconds` as a deadline: a wait of none or less is one already past.

@@ -1,4 +1,4 @@
-"""The forwarders of seat proxy5d for `codex.ipc`: the Codex Desktop app's pipe channel, car-adv's (`codex::ipc`) through
+"""The forwarders for `codex.ipc`: the Codex Desktop app's pipe channel, car-adv's (`codex::ipc`) through
 advserve's `p5d` call (examples/advserve/ops_proxy5d.rs), each with the reference's signature.
 
     Channel          a test's `ipc.Channel(name)`: car-adv's connection, kept in advserve by this object's session

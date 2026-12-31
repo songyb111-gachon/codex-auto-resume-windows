@@ -1,5 +1,5 @@
-r"""A reinstall after an uninstall that kept the data keeps the "Run at Windows sign-in" choice (v0.6.27-beta.4, the
-maintainer's decision 7 of 2026-12-10; the beta's live acceptance, finding 6: the switch defaulted on although the
+r"""A reinstall after an uninstall that kept the data keeps the "Run at Windows sign-in" choice (v0.6.27-beta.4:
+the switch defaulted on although the
 installation had not started at sign-in, for the choice lived only in the Run value the uninstall removes).
 
 * src/setup/rust/install.ps1 Save-SignInLeft writes config\sign-in-left.txt (`on`/`off`) from the engine's

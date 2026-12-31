@@ -68,43 +68,16 @@ impl Context<'_> {
         Turns::new(home, self.os())
     }
 
-    /// `turns.Turns(home).latest(thread)` - or, where a test replaced `Turns.latest` (seat proxy5f: the advanced proxy
-    /// asks it, `measure::World::patched` with the helper `Turns.latest`; the product's world answers None), what the
-    /// replacement answers: None, or a turn of the fields it has (the rest their defaults), its raise by class.
     pub(super) fn latest_of(
         &self,
         home: &str,
         thread: &Value,
     ) -> crate::codex::turns::Read<Option<Turn>> {
-        use crate::codex::turns::Failure;
-        let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) else {
-            return self.turns_of(home).latest(thread);
-        };
-        const NONE: Value = Value::Null;
-        let field_of = |value: &'_ Value, name: &str| get(value, name).cloned().unwrap_or(NONE);
-        match found {
-            Ok(Value::Null) => Ok(None),
-            Ok(value) => Ok(Some(Turn {
-                turn_id: car_machine::pytext::py_str(&field_of(&value, "turn_id")),
-                status: car_machine::pytext::py_str(&field_of(&value, "status")),
-                errored: pyval::truthy(&field_of(&value, "errored")),
-                completed_at: match &field_of(&value, "completed_at") {
-                    Value::Int(at) => at.as_i64(),
-                    _ => None,
-                },
-                final_agent: pyval::truthy(&field_of(&value, "final_agent")),
-                ordinal: match &field_of(&value, "ordinal") {
-                    Value::Int(at) => at.as_i64().map_or(0, i128::from),
-                    _ => 0,
-                },
-                kinds: Vec::new(),
-                started_at: None,
-            })),
-            Err(raised) if raised.is_unread_history() => {
-                Err(Failure::Unavailable("replaced".into()))
-            }
-            Err(raised) => Err(Failure::Raised(Box::leak(raised.class().into_boxed_str()))),
+        #[cfg(feature = "proxy-test")]
+        if let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) {
+            return super::proxy::latest(found);
         }
+        self.turns_of(home).latest(thread)
     }
 
     /// `windows.resource_users(path)`.
@@ -157,6 +130,7 @@ impl Context<'_> {
 
 /// `_lock_users(ctx, thread)`: how many processes hold the conversation's writer lock, None where it could not be read.
 pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_lock_users", vec![Value::Null, text(thread)]) {
         return found.ok().as_ref().and_then(count_of);
     }
@@ -168,6 +142,7 @@ pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
 
 /// `_look(ctx, thread)`: (core's loaded check finds the app holding it, the lock's holder count or None).
 pub(super) fn look(ctx: &mut Context<'_>, thread: &str) -> (bool, Option<usize>) {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_look", vec![Value::Null, text(thread)]) {
         return match &found {
             Ok(Value::Array(pair)) if pair.len() == 2 => {
@@ -249,6 +224,7 @@ fn holds_id(found: &[Value], wanted: &str) -> bool {
 
 /// `_recorded_in(ctx, thread, client_id)`: core's own read of the history.
 pub(super) fn recorded_in(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(
         ctx,
         "_recorded_in",
@@ -272,6 +248,7 @@ fn history_keeps(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
 
 /// `_client_recorded(ctx, client_id)`.
 pub(super) fn client_recorded(ctx: &Context<'_>, client_id: &str) -> bool {
+    #[cfg(feature = "proxy-test")]
     if let Some(found) = replaced(ctx, "_client_recorded", vec![Value::Null, text(client_id)]) {
         return found.is_ok_and(|found| pyval::truthy(&found));
     }
@@ -283,6 +260,7 @@ pub(super) fn client_recorded(ctx: &Context<'_>, client_id: &str) -> bool {
 // ------------------------------------------------------------------------------------------------ a replaced helper
 /// What the test's replacement of the reference's private `helper` answered ([`super::World::patched`]), None where
 /// car-adv's own runs (always, in the product). A raise of the replacement reads as the helper's "could not read".
+#[cfg(feature = "proxy-test")]
 pub(super) fn replaced(
     ctx: &Context<'_>,
     helper: &str,
@@ -292,6 +270,7 @@ pub(super) fn replaced(
 }
 
 /// A count a replaced helper answered (`len(...)`, or None): a non-negative int, else None.
+#[cfg(feature = "proxy-test")]
 pub(super) fn count_of(value: &Value) -> Option<usize> {
     match value {
         Value::Int(count) => count.as_i64().and_then(|count| usize::try_from(count).ok()),
@@ -561,6 +540,7 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
             observed(vec![("conversations", Value::from(threads.len() as i64))]),
         );
     }
+    #[cfg(feature = "proxy-test")]
     let ids: Vec<String> = match replaced(
         ctx,
         "_fresh_client_ids",
@@ -572,6 +552,8 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
         },
         None => threads.iter().map(|_| ctx.world.uuid4()).collect(),
     };
+    #[cfg(not(feature = "proxy-test"))]
+    let ids: Vec<String> = threads.iter().map(|_| ctx.world.uuid4()).collect();
     let (held_now, read) = held(ctx, &threads);
     if !read {
         return blocked(

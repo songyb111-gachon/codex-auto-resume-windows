@@ -109,13 +109,11 @@ pub struct Config {
     pub tokens: Arc<dyn Tokens>,
     /// The folders gh is never taken from besides the installation's home (`Path(codex_auto_resume.__file__)`'s root).
     pub unsafe_extra: Vec<String>,
-    /// **Test seam** (seat proxy5e2): a test's replacement of a function of the reference module the flow calls, asked
-    /// with its name (`"publish"`) where the flow calls it - `Some(class)` is the exception the replacement raised
-    /// there (`mock.patch.object(github, "publish", side_effect=KeyError(...))`). The product hands `None`.
+    #[cfg(feature = "proxy-test")]
     pub patched: Option<Patched>,
 }
 
-/// [`Config::patched`]'s hand: the function's name in, the class its replacement raises out.
+#[cfg(feature = "proxy-test")]
 pub type Patched = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 #[derive(Default)]
@@ -607,6 +605,7 @@ impl Flow {
             }
         };
         let sleep = |seconds: f64| (self.config.sleep)(seconds);
+        #[cfg(feature = "proxy-test")]
         if let Some(class) = self
             .config
             .patched

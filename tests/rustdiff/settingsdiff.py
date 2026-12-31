@@ -1,4 +1,4 @@
-"""What the S2.2 diffs (diffs_settings_*.py) share: a family of cases run through the reference and through Rust.
+"""What the diffs (diffs_settings_*.py) share: a family of cases run through the reference and through Rust.
 
 Like leaves.py, but for car-policy's settings and plug: a family is a script that runs under the reference tag's own
 Python and prints `{"cases": [[op, arg, ...], ...], "results": [...]}`, each result `{"ok": value}` or
@@ -116,7 +116,7 @@ def same(want, got) -> bool:
 
 
 class Family(diffs.Base):
-    """A diff of car-policy (S2.2): `family(script)` runs the script in the reference and the same cases in Rust."""
+    """A diff of car-policy: `family(script)` runs the script in the reference and the same cases in Rust."""
 
     def family(self, script: str, *arguments, label: str, expect: int = 1, chunk: int = 2000,
                stdin: bytes | None = None, judge=None) -> dict:

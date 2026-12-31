@@ -1,4 +1,4 @@
-"""S7.2c remainder: `codex/protocol.py`'s `Session` and `submitted` as the v0.6.26 final has them, held equal to
+"""`codex/protocol.py`'s `Session` and `submitted` as the v0.6.26 final has them, held equal to
 car-adv's `codex::session`.
 
 Each case opens one session (for a measurement or a capability, with and without `-c` settings) on its own fake engine:
@@ -67,7 +67,7 @@ SUBHOME = '{"id": {id}, "result": {"codexHome": "{home}' + r'\\sub\\..' + '"}}' 
 
 CASES = [
     # (measurement, capability, config, script, steps)
-    # seat fixb, the audit's F6: the helper exits instead of answering - the reference's receive waits its 3 s out
+    # The helper exits instead of answering - the reference's receive waits its 3 s out
     ("m1", None, [], server(thread__loaded__list=[[{"exit": 0}]]),
      [["timed", "thread/loaded/list", None, 3], ["timed", "thread/loaded/list", None, 3]]),
     ("m1", None, [], server(thread__loaded__list=[[{"result": {"data": [THREAD]}}]]),

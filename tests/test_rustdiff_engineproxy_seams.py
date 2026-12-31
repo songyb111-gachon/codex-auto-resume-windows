@@ -1,4 +1,4 @@
-"""The scenario proxy's test seams (tests/rustdiff/engineproxy.py, seat proxy5f2): a test's own `_record_problem` set on
+"""The scenario proxy's test seams (tests/rustdiff/engineproxy.py): a test's own `_record_problem` set on
 the engine is said to car-harness with every call (`_sync`'s "record_problem"), so car-engine asks that one in its own
 look's place (car-engine `Engine::record_problem_replaced`) - and the engine's own bound method put back is its own again.
 Nothing here starts car-harness: the engine is made without its constructor.
@@ -14,7 +14,7 @@ def _engine():
     from rustdiff import shim
     proxy = shim.engine_proxy()
     engine = object.__new__(proxy.Engine)
-    # What `_sync` reads, as the engine's `_open` sets it (proxy5a3's `managed`, proxy5h2's `open_store`, coreharness's
+    # What `_sync` reads, as the engine's `_open` sets it (`managed`, `open_store`,
     # `policy_values` and `_loaded_cache` were added to the sync after this helper was written).
     from codex_auto_resume import managed as admin, settings as policy
     for name, value in (("options", {}), ("retiring", False), ("once_words", None), ("home_key", ""),

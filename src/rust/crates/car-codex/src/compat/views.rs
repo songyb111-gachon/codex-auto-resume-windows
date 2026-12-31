@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use car_machine::compat::model::{Document, MAX_REPORT_BYTES, REPORT_MAX_AGE, decode};
-use car_machine::json::{Map, NULL, Str, Value};
+use car_machine::json::{Map, Str, Value};
 use car_machine::lax::Lax;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::compat_model as words;
@@ -247,22 +247,13 @@ fn binds(registry: &Registry, engine: &Engine, explicit: Option<&str>) -> bool {
     .unwrap_or(false)
 }
 
-/// `reported_for(view)`: what other people's filed reports add up to for the version a view names.
-pub fn reported_for(registry: &Registry, view: &Value) -> Py<Value> {
-    let engine = get(view, "engine");
-    let named = pyval::is(get(view, "status"), "ok") && pyval::truthy(get(engine, "found"));
-    let version = if named { get(engine, "version") } else { &NULL };
-    Ok(reported::lookup(version, &registry.reported)?.to_value())
-}
-
 /// The view with what its reader is told beside it.
 fn shown(registry: &Registry, view: &View, live: bool) -> Py<Value> {
     let version = view
         .version
         .as_deref()
-        .filter(|_| view.status == "ok" && view.found)
-        .map_or(Value::Null, Value::from);
-    let reported = reported::lookup(&version, &registry.reported)?.to_value();
+        .filter(|_| view.status == "ok" && view.found);
+    let reported = reported::lookup(version, &registry.reported)?.to_value();
     let mut map = view.to_map();
     map.insert(Str::lit("live"), Value::Bool(live));
     map.insert(Str::lit("reported"), reported);

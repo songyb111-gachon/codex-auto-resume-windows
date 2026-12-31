@@ -1,4 +1,4 @@
-"""The MCP server and the settings panel (seat S5.2, car-control `mcp/`): the same JSON-RPC streams through the
+"""The MCP server and the settings panel (car-control `mcp/`): the same JSON-RPC streams through the
 reference tag's `mcpserver.Server` and through car-control's `mcp::Server` (car-harness `bridge.run`, mode "mcp"), over
 the same scratch installation and the same world (bridgeworld's, with actworld's acting stand-ins and the panel's own
 answers: Windows' text size, its UI font and which letters a face lacks). Compared byte for byte: the response lines
@@ -7,7 +7,7 @@ Host seam, in order.
 
 * GoldenMcpDiff  - every case of `wiregolden.MCP_CASES`, `tools/list` and `PROTOCOL_CASES`, each stand-in given as the
                    world (or as files made before the stream); and the Rust responses, canonicalised as wiregolden
-                   canonicalises them, are the committed `tests/golden/mcp/*.json` (D12: never regenerated).
+                   canonicalises them, are the committed `tests/golden/mcp/*.json` (never regenerated).
 * FramingDiff    - the transport: byte order marks, CRLF, a lone CR (also at the 8192-byte chunk boundary), padding,
                    bytes that are not UTF-8 in the first and a later chunk, deep nesting (json's own limit and the
                    batch's), ids of every kind, notifications, batches, envelopes, params and methods of every type.
@@ -48,7 +48,7 @@ import wiregolden as wg  # noqa: E402
 COUNTS = {"streams": 0, "lines": 0, "calls": 0, "goldens": 0, "pages": 0}
 
 # The reference's MCP loop, after actworld.HOOK: the panel's questions of Windows from the world, then
-# `mcpserver.main`'s streams and `Server(control).serve()` (the start with Codex is ControlCallDiff's, S5.1b).
+# `mcpserver.main`'s streams and `Server(control).serve()` (the start with Codex is ControlCallDiff's).
 MCP_HOOK = r'''
 if mode == "mcp":
     from codex_auto_resume import mcpserver as _mcpserver

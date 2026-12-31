@@ -1,4 +1,4 @@
-//! `car-fake-codex`: a stand-in for `codex.exe` that the S3.3 diffs copy into a scratch Codex bin folder and that both
+//! `car-fake-codex`: a stand-in for `codex.exe` that the diffs copy into a scratch Codex bin folder and that both
 //! the reference and car-codex start (always with `CREATE_NO_WINDOW`). Dev only, never shipped; it starts nothing.
 //!
 //! It reads `fake.json` beside itself and appends what it was asked to `fake.log.jsonl` there: its arguments, its
@@ -17,7 +17,7 @@
 //! `resume --cloud --all` is the offline picker (`cloud_list`), `exec resume --cloud ...` one scripted Cloud turn
 //! (`cloud_exec`, a scenario's name).
 //!
-//! NU11: `app-server generate-json-schema [--experimental] --out <dir>` answers from the script's `schema`: `{"sleep":
+//! `app-server generate-json-schema [--experimental] --out <dir>` answers from the script's `schema`: `{"sleep":
 //! s, "code": n, "document": V | "text": "...", "plain": {...}}` - `plain` (where given) stands for the whole entry when
 //! `--experimental` is absent; `document` (JSON) or `text` (as it is) is written to
 //! `<dir>/codex_app_server_protocol.schemas.json` when the code is 0. No `schema` entry: exit 2, as an engine that has

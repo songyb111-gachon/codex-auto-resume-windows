@@ -1,4 +1,4 @@
-//! Whole simulated days (v0.6.28, outputs/plans/v0628-fastcheck/DESIGN-REPLACE-24H.md part B, C and D): the product's
+//! Whole simulated days (v0.6.28): the product's
 //! own loop (car-watcher `watchloop::run`) over the product's own App - its log, its settings, its state, its number
 //! line, its notices, its icon's snapshots - and the product's engine over the repeat check's scratch Codex. Only the
 //! clocks, this PC's presence and power, and the engine's backend are the test's: a wait turns the clock, so a day is

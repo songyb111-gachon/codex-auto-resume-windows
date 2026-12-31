@@ -1,4 +1,4 @@
-"""No test is judged by the date it runs on (the no-upkeep plan, Q3): a fixture document stays in force, whatever day it is.
+"""No test is judged by the date it runs on: a fixture document stays in force, whatever day it is.
 
 Three compatibility fixtures carried a literal expiry (2027-06-01) and were asked at the real clock; the bundled data
 on main expires on 2027-02-12 and test_compat's every-release probe asked about it at the real clock. From those days

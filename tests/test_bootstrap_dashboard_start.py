@@ -1,5 +1,5 @@
-r"""The bootstrap asks the Dashboard that started it to start a release's setup program (v0.6.28-beta.2, seat nostart;
-plans/v0628-nops, stage 1b; issue #80: PowerShell starting an unsigned program out of TEMP is what security programs stop).
+r"""The bootstrap asks the Dashboard that started it to start a release's setup program (v0.6.28-beta.2,
+issue #80: PowerShell starting an unsigned program out of TEMP is what security programs stop).
 
 The whole script runs as tests/test_setup_handover.py runs it - a scratch plugin, home and TEMP, a stubbed network, a
 windowless stand-in setup program - with this test in the Dashboard's place: it reads the lines as they come, and answers

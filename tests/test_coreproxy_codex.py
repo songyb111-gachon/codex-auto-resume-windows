@@ -1,4 +1,4 @@
-"""The core proxy's codex area (seat cpcodex, TESTS-RUST-DESIGN 8 row 3b) against both sides it joins: every forwarded
+"""The core proxy's codex area against both sides it joins: every forwarded
 name is the reference's, every call it makes has an arm in car-harness, and every fault switch it lists is one
 car-harness coreproxy_codex.rs answers to.
 

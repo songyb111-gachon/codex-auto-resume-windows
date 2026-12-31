@@ -1,4 +1,4 @@
-"""Seat coreproxy-store: `codex_auto_resume.store.Store` under CODEX_AR_CORE=rust is a session of car-store's own `Store`
+"""`codex_auto_resume.store.Store` under CODEX_AR_CORE=rust is a session of car-store's own `Store`
 (car-harness coreproxy_store.rs), every method of FORWARDED answered by car-store - the open (migration, refusals, the
 integrity check), the records, claims, journal, policy, actions, schedule, watcher, notices and counts.
 
@@ -8,7 +8,7 @@ runs; a forwarded method binds its arguments to the reference's signature (a wro
 TypeError) and then asks car-store alone: what car-store raises is raised as the reference's class, and nothing falls
 back to the reference (a hollow forward is the worst outcome, the brief's rule).
 
-The guards (`submission_guard`, `errand_guard`, `record_guard`, seat 3a2) are car-store's, held across their body: the
+The guards (`submission_guard`, `errand_guard`, `record_guard`) are car-store's, held across their body: the
 enter is one request, answered from inside car-store's guard with `permitted`; the body's own requests are served there;
 the exit is a second request, which commits - or rolls back, where the body raised (`_Guard`). A plug's own claim ledger
 (P11) is asked back by its number (`coreproxy.claim_ledger`), handed a connection whose statements run on car-store's

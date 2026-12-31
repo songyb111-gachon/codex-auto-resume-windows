@@ -1,4 +1,4 @@
-"""S7.2e2: `engine/fleet.py` (fleet_view, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::fleet`.
+"""`engine/fleet.py` (fleet_view, P8) as the v0.6.26 final has it, held equal to car-adv's `engine::fleet`.
 
 The pure parts over generated values: `alias_valid` (letters of every script, digits, reserved device names, spaces at
 the ends), `clean` and `document` over the closed shape and its mutants, `shown` over every age, `_within`, the waiting
@@ -139,8 +139,8 @@ class FleetPureDiff(unittest.TestCase):
         comes before LINK, on both sides."""
         rng = random.Random(7263)
         # The home in its long spelling: `Paths` resolves the home, and a folder written under its 8.3 spelling (a
-        # runner's TEMP, under %USERPROFILE% spelled RUNNER~1) is not inside it by `abspath` - the tag says LINK there, on both sides
-        # (seat ci83). The second case is that one, when TEMP has a short spelling: held equal by the Scene, not named.
+        # runner's TEMP, under %USERPROFILE% spelled RUNNER~1) is not inside it by `abspath` - the tag says LINK there, on both sides.
+        # The second case is that one, when TEMP has a short spelling: held equal by the Scene, not named.
         own = Path(tempfile.mkdtemp(prefix="advtime-junction-"))
         self.addCleanup(shutil.rmtree, own, True)
         long_home = Path(os.path.realpath(own)) / "case-long"

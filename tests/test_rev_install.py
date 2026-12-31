@@ -1,4 +1,4 @@
-"""What a second reading of the installer found (REV-INST-1 to REV-INST-12): folders that are somebody's, an edition entered
+"""What a second reading of the installer found: folders that are somebody's, an edition entered
 with features still armed, an uninstall that stops half way, and the start at sign-in a person switched off.
 
 Every test runs install.ps1 whole on a scratch home, as tests/test_bughunt_install.py does, with its stand-ins. Nothing here
@@ -53,7 +53,7 @@ class Installs(bughunt.Installs):
 
 
 class SomebodysFolder(Installs):
-    """REV-INST-1: a home that holds a folder named as Windows would open ours is refused, and nothing in it goes."""
+    """A home that holds a folder named as Windows would open ours is refused, and nothing in it goes."""
 
     def test_a_folder_the_installer_would_replace_or_delete_is_refused(self):
         stage = self.stage("standard")
@@ -98,7 +98,7 @@ class SomebodysFolder(Installs):
 
 
 class AdvancedEntered(Installs):
-    """REV-INST-2 and REV-INST-4: what an earlier advanced installation left armed is off before a file of the advanced
+    """What an earlier advanced installation left armed is off before a file of the advanced
     edition is in place, so nothing that starts it - the next sign-in, an uninstall and a reinstall - finds it on."""
 
     def setUp(self):
@@ -158,7 +158,7 @@ class AdvancedEntered(Installs):
 
 
 class UninstallCutShort(Installs):
-    """REV-INST-8 and REV-INST-9: an uninstall that stops half way can always be run again to its end."""
+    """An uninstall that stops half way can always be run again to its end."""
 
     def kept(self, *switches: str):
         """The installation's own uninstaller, as Settings > Apps runs it: with no archive beside it."""
@@ -228,8 +228,8 @@ class UninstallCutShort(Installs):
 
 
 class SignInChoice(Installs):
-    """The maintainer's decision of 2026-12-23: an installation over kept data does not turn "Run at Windows sign-in" back
-    on where a person had it off, unless they are asked again. A first installation still turns it on. And REV-INST-12: a
+    """An installation over kept data does not turn "Run at Windows sign-in" back
+    on where a person had it off, unless they are asked again. A first installation still turns it on. A
     progress window is no answer."""
 
     ASKED = {"CODEX_AUTO_RESUME_SETUP_SIGN_IN_ANSWERED": "1"}
@@ -327,7 +327,7 @@ class Records(unittest.TestCase):
         (self.home / "config").mkdir()
 
     def test_no_off_is_written_where_nothing_is_known(self):
-        # REV-INST-10's other half: an `off` keeps a later installation from starting at sign-in.
+        # An `off` keeps a later installation from starting at sign-in.
         note = self.home / "config" / "sign-in-left.txt"
         for said in ("warning: Cannot read the current user's Run key",
                      "kept the login autostart value: it starts a different installation, not this one"):
@@ -337,7 +337,7 @@ class Records(unittest.TestCase):
             self.assertFalse(note.exists(), said)
 
     def test_the_state_an_interrupted_pick_converted_goes_back_before_the_new_version_opens_it(self):
-        # REV-INST-5, where the bootstrap hands over to the setup program and holds no lock of its own.
+        # Where the bootstrap hands over to the setup program and holds no lock of its own.
         config = self.home / "config"
         state, copy = config / "state.sqlite", config / "state.v5-backup-20261208T120000Z.sqlite"
         record = self.home / ".codex-auto-resume-pick.json"
@@ -377,7 +377,7 @@ class Records(unittest.TestCase):
         self.assertLess(script.index("Step 'Setting up the watcher'"), script.index("foreach ($name in @($PickRecord,"))
 
     def test_a_stale_record_never_comes_true_again(self):
-        # REV-INST-11: a first installation's record, a complete tree an older installer put there since, and a new run that
+        # A first installation's record, a complete tree an older installer put there since, and a new run that
         # ends between its two writes. What is installed is a finished installation, not that first one.
         code, output = signin.run_ps(r"""
 Set-StrictMode -Version 2.0

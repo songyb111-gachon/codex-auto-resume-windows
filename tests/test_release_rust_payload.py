@@ -6,11 +6,11 @@ release, --locked), packs both editions with scripts/build/rust_release.py and t
 weigh, and proves them with scripts/build/rust_edition_audit.py ((e)'s rebuild and (h) included) and
 scripts/build/rust_legacy_bootstraps.py. The archives keep the names, folder and sidecars the publish job reads.
 
-The commands stay v0.6.26's (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): make_release.py,
+The commands stay v0.6.26's: make_release.py,
 edition_audit.py and legacy_bootstraps.py, each with --rust, which hands the rest of its line to the rust_*.py module beside
 it; without --rust each is what it was (EntryPointTests).
 
-The maintainer's decision of 2026-11-28 (plans/v0627-rust/DECISIONS.md, "Audit draft answers and the private release run"): in
+In
 the private repository that builds the v0.6.27 pre-releases, the release run does not repeat the suite - the public
 repository's CI runs it on the same commit - and builds and checks only; in the public repository (the final) the suite's
 suite must pass here or on main at this commit. Both are held here, the conditions evaluated as the runner reads them.
@@ -76,7 +76,7 @@ def _evaluate(condition: str, private=False, test="success", build="success", ca
               "cancelled()": cancelled, "github.event_name": event,
               "github.ref": "refs/tags/v1.2.3" if tagged else "refs/heads/main",
               "needs.rust.result": rust, "needs.rust.outputs.tested": tested,
-              # The rustdiff call (seat diffci), which publish waits for: unless a test says otherwise it ran and passed
+              # The rustdiff call, which publish waits for: unless a test says otherwise it ran and passed
               # where the repository is public, and was skipped in a private one, where it does not run.
               "needs.rustdiff.result": rustdiff if rustdiff is not None else ("skipped" if private else "success"),
               "needs.rustdiff.outputs.tested": (rustdiff_tested if rustdiff_tested is not None
@@ -161,7 +161,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
 
     def test_the_archive_check_lists_the_rust_payload(self):
-        """Review install2 note 5 (Integration 15): the step that opens each archive asks for every program of the Rust
+        """The step that opens each archive asks for every program of the Rust
         payload and the handover marker by name, besides what the published Test-Archives require; the advanced one
         for MW's helper too."""
         step = _step(self.build, "Check each archive is what it claims to be")
@@ -323,7 +323,7 @@ class ThePublishedFilesAreProvenTests(unittest.TestCase):
 
 
 class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
-    """Maintainer, 2026-11-28: no suite in the private repository's release run; the suite first in the public one's."""
+    """No suite in the private repository's release run; the suite first in the public one's."""
 
     def setUp(self):
         self.jobs = _jobs()
@@ -376,7 +376,7 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
                                            tested=tested), builds)
 
     def test_publishing_still_needs_a_tag_push_and_a_build_that_passed(self):
-        # And the rustdiff call (seat diffci; tests/test_rust_diff_ci.py ReleaseTests holds its own cases).
+        # And the rustdiff call (tests/test_rust_diff_ci.py ReleaseTests holds its own cases).
         self.assertIn("    needs: [build, rustdiff]\n", self.jobs["publish"])
         condition = _condition(self.jobs["publish"])
         for private, build, event, tagged, cancelled, publishes in (
@@ -506,7 +506,7 @@ class WeighCommandTests(unittest.TestCase):
                 self.assertRegex(said, r"(?m)^  %s: -?\d+\.\d{3} MiB \(-?\d+ bytes\)$" % label)
 
     def test_the_app_is_weighed_as_the_archives_carry_it_not_as_the_tree_stages_it(self):
-        """Review install2 note 6 (Integration 15): the binaries cargo built (app/bin, the MCP launcher) are not the
+        """The binaries cargo built (app/bin, the MCP launcher) are not the
         app's."""
         with tempfile.TemporaryDirectory(prefix="car-rust-weigh-") as work:
             standard, _advanced = self.archives(Path(work), 1, app=1024, mcp=4096)

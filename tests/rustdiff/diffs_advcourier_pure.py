@@ -1,4 +1,4 @@
-"""The courier's pure rules against the v0.6.26 tag (seat S7.3b): every address check, the chat's name, the status page's
+"""The courier's pure rules against the v0.6.26 tag: every address check, the chat's name, the status page's
 reading, the e-mail message as smtplib flattens it, Telegram's commands and update ids, the remote listing and metrics,
 the loopback server's routes, Host gate, clients, header block and lock, and the push events.
 

@@ -1,5 +1,5 @@
-"""Seat nu-a (v0.6.27 beta; NO-UPKEEP-PLAN NU6, DECISIONS.md "The no-upkeep plan's questions (maintainer, 2026-12-02 ~06:00,
-question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)" Q6): an error tag Codex gives that this version does not know counts as a
+"""v0.6.27 beta:
+an error tag Codex gives that this version does not know counts as a
 usage limit when the usage at the failure's time shows a window spent; the recovery waits for the reset as any other.
 
 Both sides run the same scenarios (v0.6.26 on the bundled 3.14.10 behind refguard, car-engine through car-harness), each a
@@ -127,7 +127,7 @@ class UnknownTagCorroborationDiff(unittest.TestCase):
             self.assertNotIsInstance(theirs, dict, theirs)
             self.assertNotIsInstance(ours, dict, ours)
             # Equal, or different only in a column intended.json names for this scenario (the first reset a live reading
-            # gives a limit that came with none is kept: H9-23), as the corpus is judged.
+            # gives a limit that came with none is kept), as the corpus is judged.
             found = diffs_engine.first_difference(theirs, ours)
             if found and not diffs_engine.links_only(self, name, theirs, ours):
                 self.fail("%s: %s" % (name, (found,)))

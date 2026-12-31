@@ -1,4 +1,4 @@
-"""S3.3: car-codex's reading of the App Server's lines held to the reference (`codex/appserver.py`).
+"""car-codex's reading of the App Server's lines held to the reference (`codex/appserver.py`).
 
 `next_message` over byte streams a text-mode pipe hands it - lines whole and split, CRLF and a lone CR, bytes that
 are no UTF-8, a BOM, lines that are no JSON object, NaN, nesting past the reader's depth, and lines at and past

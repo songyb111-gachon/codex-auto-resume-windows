@@ -1,6 +1,6 @@
-"""tests/rustdiff/run.py refuses intended.py's authoring aid unless it is asked for (seat guardfix, REVIEW-gate2 NOTE 4).
+"""tests/rustdiff/run.py refuses intended.py's authoring aid unless it is asked for.
 
-With CAR_INTENDED_COLLECT set, intended.py (seat fixa) writes a difference that no intended entry names to the file the
+With CAR_INTENDED_COLLECT set, intended.py writes a difference that no intended entry names to the file the
 variable names and lets its case pass - an authoring aid for new entries, said only in a comment to be "never set on
 CI". So run.py, the diffs' one entry point (CI's rustdiff job and a person's run), refuses to run with it set
 (exit 2, before anything is imported or built) unless --authoring is given, refuses it on CI whatever is given, and ends

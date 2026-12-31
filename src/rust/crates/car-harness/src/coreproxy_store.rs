@@ -1,4 +1,4 @@
-//! The core proxy's store (seat coreproxy-store, TESTS-RUST-DESIGN 8 row 3a): the Python `Store` a test builds under
+//! The core proxy's store: the Python `Store` a test builds under
 //! CODEX_AR_CORE=rust is a session of car-store's own `Store`, held here across requests, every forwarded method
 //! answered by car-store (tests/rustdiff/coreproxy/store.py is the Python side).
 //!
@@ -10,20 +10,20 @@
 //!   `store::call` answers it (the value, or `{"raised", "message"}`).
 //! * `coreproxy.store.close` {session}: `close()`; the session stays, closed, so a later call meets "Store is closed".
 //! * `coreproxy.store.drop` {sessions}: the Python objects let go.
-//! * `coreproxy.store.guard_enter` {session, kind, guard, ...} and `coreproxy.store.guard_exit` {guard, raised} (seat
-//!   3a2): `submission_guard`, `errand_guard` and `record_guard`, car-store's own, held across requests as the
+//! * `coreproxy.store.guard_enter` {session, kind, guard, ...} and `coreproxy.store.guard_exit` {guard, raised}:
+//!   `submission_guard`, `errand_guard` and `record_guard`, car-store's own, held across requests as the
 //!   reference's SQLite transaction is held across its `with` body. The enter's reply (`permitted`) is written from
 //!   inside car-store's guard; the requests the body makes are served there ([`serve_until`]) until its exit arrives;
 //!   a body that raised is rolled back (car-store's own unwind guard, `session.rs begin`), any other commits.
 //! * `coreproxy.store.legacy_open` {session, home}, `legacy_call` {session, method, args, kwargs}, `legacy_close`
-//!   {session} (seat 3a2): `LegacyStore`, an older watcher's state, as car-store's `LegacyStore` answers it (store.rs
+//!   {session}: `LegacyStore`, an older watcher's state, as car-store's `LegacyStore` answers it (store.rs
 //!   `operate_legacy`); `coreproxy.store.downgrade` {home, target, now}: `downgrade_state` (car-store `downgrade.rs`).
 //! * A plug's own claim ledger (P11: `reserve`, `reserve_detailed`, `reserve_record`, `record_guard`) is asked back:
 //!   `{"ask": "coreproxy.claim_ledger", "args": [ledger, record, now, carried]}`, and the statements it runs on the
 //!   connection it is handed come back as `coreproxy.store.ledger_execute` {statement, parameters}, run on car-store's
 //!   connection under car-store's authorizer while the ask waits.
 //!
-//! The mutation switch (TESTS-RUST-DESIGN 6, "a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
+//! The mutation switch ("a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
 //! forwarded method (or `open`); that method's answer is changed (`fault`) before it is written, and a method the
 //! reference answers None for (WRITES_ONLY) is not run at all. Read here only: this
 //! crate is the dev-only harness, never shipped.
@@ -40,6 +40,7 @@ use car_machine::json::{Map, Str, Value};
 use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
 use car_store::{LegacyStore, Options, Store};
 
+use crate::facade::store::Call;
 use crate::store::raised;
 
 /// The mutation switch's variable.
@@ -126,7 +127,7 @@ fn open(request: &Map) -> Value {
 /// `claim_ledger` is asked back ([`LedgerAsk`]); a plug with the base hook's (DEFER) sends none, and its claim's ledger
 /// defers as car-store's does with no ledger.
 fn claim(store: &Store, method: &str, request: &Map) -> Value {
-    let call = crate::store::Call::of(request);
+    let call = Call::of(request);
     let found = (|| -> Result<Value, car_store::Error> {
         let key = call.text(0, "interruption_id")?;
         let now = call.number(1, "now")?;
@@ -166,52 +167,13 @@ fn call(request: &Map) -> Value {
     }
 }
 
-/// An argument by position, else by keyword.
-fn argument(request: &Map, index: usize, name: &str) -> Value {
-    let positional = match request.get("args") {
-        Some(Value::Array(args)) => args.get(index).cloned(),
-        _ => None,
-    };
-    positional
-        .or_else(|| match request.get("kwargs") {
-            Some(Value::Object(kwargs)) => kwargs.get(name).cloned(),
-            _ => None,
-        })
-        .unwrap_or(Value::Null)
-}
-
-fn number(value: &Value, name: &str) -> Result<f64, car_store::Error> {
-    match value {
-        Value::Int(_) | Value::Float(_) => {
-            car_store::value::number(value).ok_or_else(|| type_error(name))
-        }
-        _ => Err(type_error(name)),
-    }
-}
-
-fn type_error(name: &str) -> car_store::Error {
-    car_store::Error::typed(FaultKind::WrongKind, format!("{name} must be a number"))
-}
-
-fn record_of(value: Value) -> Result<Map, car_store::Error> {
-    match value.into_object() {
-        Ok(record) => Ok(record),
-        _ => Err(car_store::Error::typed(
-            FaultKind::WrongKind,
-            "record must be a dict",
-        )),
-    }
-}
-
 /// `reserve_record(record, now, *, ledger=None, quiet_until=None)` (P2's own records, plugclaims.rs).
 fn reserve_record(store: &Store, request: &Map) -> Value {
     let found = (|| -> Result<Value, car_store::Error> {
-        let record = record_of(argument(request, 0, "record"))?;
-        let now = number(&argument(request, 1, "now"), "now")?;
-        let quiet_until = match argument(request, usize::MAX, "quiet_until") {
-            Value::Null => None,
-            other => Some(number(&other, "quiet_until")?),
-        };
+        let call = Call::of(request);
+        let record = call.row(0, "record")?;
+        let now = call.guard_number(1, "now")?;
+        let quiet_until = call.optional_number(usize::MAX, "quiet_until")?;
         let ledger = ledger_of(request);
         Ok(crate::store::claimed(store.reserve_record(
             &record,
@@ -282,7 +244,7 @@ fn legacy_call(request: &Map) -> Value {
         .unwrap_or_default();
     let found = LEGACY.with(|legacy| {
         legacy.borrow().get(&session_of(request)).map(|store| {
-            crate::store::operate_legacy(store, method, &crate::store::Call::of(request))
+            crate::store::operate_legacy(store, method, &Call::of(request))
                 .unwrap_or_else(|error| raised(&error))
         })
     });
@@ -544,12 +506,14 @@ pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
             resume_unwind(Box::new(Rollback));
         }
     };
+    let call = Call::of(request);
     let outcome = catch_unwind(AssertUnwindSafe(|| match kind {
         "submission" => {
-            let key = car_store::value::text(&argument(request, 0, "interruption_id"))
-                .unwrap_or_default()
-                .to_owned();
-            store.submission_guard(&key, body)
+            let key = call
+                .get(0, "interruption_id")
+                .and_then(car_store::value::text)
+                .unwrap_or_default();
+            store.submission_guard(key, body)
         }
         "errand" => {
             if flag(request, "held", false) {
@@ -564,8 +528,8 @@ pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
             }
         }
         "record" => {
-            let record = record_of(argument(request, 0, "record"));
-            let now = number(&argument(request, 2, "now"), "now");
+            let record = call.row(0, "record");
+            let now = call.guard_number(2, "now");
             match (record, now) {
                 (Ok(record), Ok(now)) => {
                     store.record_guard(&record, &ledger_of(request), now, body)

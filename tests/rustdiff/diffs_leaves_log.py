@@ -1,4 +1,4 @@
-"""S1.1, car-config's logbook (`logbook.py`): the lines, `skipped`, `format_local`, `tail` and the log file, held to the tag.
+"""car-config's logbook (`logbook.py`): the lines, `skipped`, `format_local`, `tail` and the log file, held to the tag.
 
 * LineDiff - `render` for every (state or code, reason) pair the tag has words for, each with a conversation id or none and
   a detail of each kind (an interruption hash, a count of seconds, text, a number); `skipped` for every reason; and

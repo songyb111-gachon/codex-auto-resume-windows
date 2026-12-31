@@ -1,4 +1,4 @@
-"""The forwarder of seat proxy5d for `codex.sessions`: `Origins(home)`, car-adv's (`codex::sessions::Origins`) through
+"""The forwarder for `codex.sessions`: `Origins(home)`, car-adv's (`codex::sessions::Origins`) through
 advserve's `p5d` call (examples/advserve/ops_proxy5d/sessions.rs), over the test's own Codex home - one call per read,
 nothing kept between them (the reference keeps nothing but the home).
 

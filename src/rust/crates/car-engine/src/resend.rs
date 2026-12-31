@@ -14,10 +14,9 @@ use car_policy::classify::gates::{
     PASS, RESEND, Vector, gate, gate_budgets, gate_consent, gate_schedule, resend_candidate,
     was_resent,
 };
-use car_policy::plug::{Alternative, Answer};
+use car_policy::plug::{Answer, GateDecision, GateQuestion, ScheduleDecision, ScheduleQuestion};
 
 use crate::delivery::Outcome;
-use crate::dispatch::vector_value;
 use crate::options::limits_of;
 use crate::py::{self, field, get, s, text_of, truthy, with};
 use crate::{Engine, Row};
@@ -103,7 +102,9 @@ impl Engine {
 
     /// `_holds(name, row, vector)`: P3 at gate `name`, for a resend - nothing is written for it.
     fn holds(&self, name: &str, rec: &crate::Rec, vector: &Vector) -> bool {
-        self.plug.gate(name, rec.whole(), &vector_value(vector)) == Answer::Is(Alternative::Hold)
+        self.plug
+            .gate_question(GateQuestion::new(name, rec.as_ref(), vector))
+            == Answer::Is(GateDecision::Hold)
     }
 
     /// `resend_uncertain()`: once a tick, after the due records, only for a plug that may ask.
@@ -164,7 +165,11 @@ impl Engine {
             return Ok(());
         }
         // P7, before anything of Codex's is read.
-        if self.plug.schedule(rec.whole(), sent) != Answer::Is(Alternative::Resend) {
+        if self
+            .plug
+            .schedule_question(ScheduleQuestion::from_due(rec.as_ref(), sent))
+            != Answer::Is(ScheduleDecision::Resend)
+        {
             return Ok(());
         }
         let unscheduled = with(row, vec![("next_retry_at", Value::Null)]);

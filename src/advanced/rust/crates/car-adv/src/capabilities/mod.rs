@@ -16,12 +16,16 @@
 pub mod codexstart;
 mod live;
 pub mod opencodex;
+#[path = "../../tests/proxy/replaced.rs"]
+#[cfg(feature = "proxy-test")]
 pub mod replaced;
 pub mod report;
 pub mod sendnow;
 pub mod stophook;
 
-use std::sync::{Arc, Weak};
+#[cfg(feature = "proxy-test")]
+use std::sync::Arc;
+use std::sync::Weak;
 
 use car_config::Paths;
 use car_machine::json::Value;
@@ -137,12 +141,17 @@ pub struct Binding {
     pub(crate) capability: String,
     /// A scope a harness hands in place of the runtime's (test seam, seat proxy4a: the advanced proxy binds a code a
     /// test made itself, `Code(None).bind(scoped)`, to the test's `Scoped`). None in the product.
+    #[cfg(feature = "proxy-test")]
     pub(crate) scope: Option<Arc<crate::engine::usage::ScopeFn>>,
+    // Runtime bindings always supply None. Keep that initializer without storing a callback.
+    #[cfg(not(feature = "proxy-test"))]
+    pub(crate) scope: Option<std::convert::Infallible>,
 }
 
 impl Binding {
     /// A binding to a scope of a harness's own (test seam, seat proxy4a): every `with` is `scope`'s, no runtime's.
     /// The product never makes one.
+    #[cfg(feature = "proxy-test")]
     pub fn scope(capability: &str, scope: Arc<crate::engine::usage::ScopeFn>) -> Binding {
         Binding {
             runtime: Weak::new(),
@@ -156,6 +165,9 @@ impl Binding {
         Binding {
             runtime: self.runtime.clone(),
             capability: self.capability.clone(),
+            #[cfg(not(feature = "proxy-test"))]
+            scope: self.scope,
+            #[cfg(feature = "proxy-test")]
             scope: self.scope.clone(),
         }
     }
@@ -168,6 +180,7 @@ impl Binding {
     /// `f(scoped)` with this capability's `Scoped` (`state.scoped(capability, on=..., verdict=..., armed=...)`), or
     /// `None` once its runtime is gone.
     pub fn with<R>(&self, f: impl FnOnce(&Scoped<'_>) -> R) -> Option<R> {
+        #[cfg(feature = "proxy-test")]
         if let Some(scope) = &self.scope {
             let mut f = Some(f);
             let mut out = None;

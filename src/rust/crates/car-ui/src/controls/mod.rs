@@ -1,4 +1,4 @@
-//! The controls of every window (v0.6.29, WINDOW-DESIGN.md 3.5 and step W1b): one file each.
+//! The controls of every window (v0.6.29): one file each.
 //!
 //! | here | what | the C# it follows |
 //! |---|---|---|
@@ -19,7 +19,7 @@
 //! A control is a [`Widget`] that also takes [`Input`]s and says what came of them ([`Control::handle`]) as an event of
 //! its own type. It gets its words and its values from the caller, and a value moves only when the caller says so: a
 //! switch that was pressed asks to be turned, and turns when it has been. What it is to a screen reader is
-//! [`Control::access`]; [`access`] answers it for any widget of a tree, which is what the access tree (W0e) reads.
+//! [`Control::access`]; [`access`] answers it for any widget of a tree, which is what the access tree reads.
 //!
 //! What a person sees is what the C# window shows: every size, colour and motion is that one's, and
 //! `tests/controls.rs` holds each against what that window draws. The caller holds the pointer (`SetCapture`) for a control while [`Touch::press`] says [`touch::Hold::Pointer`].

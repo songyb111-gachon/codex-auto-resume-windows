@@ -1,5 +1,5 @@
-//! What the Python tests of the C# window's shared controls held, held here on the controls themselves (steps W1a to W1d of
-//! the test ledger). One program, so that the crate links once for all of it.
+//! What the Python tests of the C# window's shared controls held, held here on the controls themselves.
+//! One program, so that the crate links once for all of it.
 
 mod gaps;
 mod w1a;

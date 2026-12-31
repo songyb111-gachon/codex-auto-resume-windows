@@ -1,4 +1,4 @@
-//! car-bin's `SystemOutside`, in process, on the seams seat coreport2 handed in (the reference's answer for each is
+//! car-bin's `SystemOutside`, in process, on the seams provided (the reference's answer for each is
 //! tests/rustdiff/diffs_coreport2.py's). One test in a file of its own: it sets this process's environment first -
 //! the real-engine guard (CAR_NO_REAL_ENGINE: this PC's Codex app and engine are left out of every process list), a
 //! private registry (CAR_NO_REAL_REGISTRY, put in place before anything reads it), the toast, launch and power guards,

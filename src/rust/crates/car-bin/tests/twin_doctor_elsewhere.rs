@@ -1,4 +1,4 @@
-//! Rust twin of tests/test_doctor_engine_elsewhere.py's command lines (seat heldfix; tests/tag_amendments.json class
+//! Rust twin of tests/test_doctor_engine_elsewhere.py's command lines (tests/tag_amendments.json class
 //! W-d, the first holder src/rust/crates/car-codex/tests/twin_doctor_signer.rs). The tag's AnotherOfficialEngineTests and
 //! StillAProblemTests run `doctor` and `status` over stand-ins for the process list, the identities the pairing
 //! confirms, Windows' signature answer and the engines' own answers, which no program of the Rust core can reach. The

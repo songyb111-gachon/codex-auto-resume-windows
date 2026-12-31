@@ -1,4 +1,4 @@
-//! Where everything goes (SoftLayout.cs, SoftMirror.cs; WINDOW-DESIGN.md 3.5): rows, columns, wraps, grids, rows of
+//! Where everything goes (SoftLayout.cs, SoftMirror.cs): rows, columns, wraps, grids, rows of
 //! cards that share a page's height, and pages that scroll.
 //!
 //! No width is written down anywhere: a thing says how narrow it can be, how wide it would like to be and how tall it

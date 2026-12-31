@@ -271,7 +271,7 @@ class CardFrames:
         self.scale = scale
         where = {"dpi": int(round(96 * scale)), "work": (0, 0, 0, 0), "monitor": (0, 0, 0, 0), "anchor": None}
         drawn = {"theme": theme, "design": design or brand.DEFAULT_DESIGN, "contrast": False, "reduced": False}
-        self._pinned = make_screenshots.pinned_face      # the stills' face (F1)
+        self._pinned = make_screenshots.pinned_face      # the stills' face
 
         try:
             with self._pinned():

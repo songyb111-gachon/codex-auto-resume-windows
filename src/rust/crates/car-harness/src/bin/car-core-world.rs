@@ -1,4 +1,4 @@
-//! A test core for the legacy shapes' end-to-end diff (S5.2, `tests/rustdiff/diffs_legacy.py`): car-bin's dispatcher,
+//! A test core for the legacy shapes' end-to-end diff (`tests/rustdiff/diffs_legacy.py`): car-bin's dispatcher,
 //! exactly as `codex-auto-resume.exe` runs it, but over car-harness's world - the Host and the Outside answered from the
 //! JSON file `CAR_CORE_WORLD` names, every call appended to `<that file>.calls` - so car-legacy can hand it every
 //! published line in a scratch installation and nothing writes the registry, makes a shortcut or starts a process.

@@ -1,4 +1,4 @@
-"""S7.2c: the advanced edition's read-only readers of Codex's own files, held equal to the v0.6.26 final.
+"""The advanced edition's read-only readers of Codex's own files, held equal to the v0.6.26 final.
 
 codex/turns.py (`latest`, `turn_code`, `status`, `recent`, `running`, `between`, `plan_statuses`, split conversations
 read through core's chain), lineage.py, threads.py, conversation.py, sessions.py (`rollout`, `find`, `names`, `origin`,

@@ -1,5 +1,5 @@
-//! car-surface: the pure halves of the tray, the popup, the notice card and the notifications (PLAN 1.2 row 13, seat
-//! S6.0) - what the watcher itself reads of the surfaces the C# watcher host draws (D1, PLAN 1.5).
+//! car-surface: the pure halves of the tray, the popup, the notice card and the notifications.
+//! The layer covers what the watcher itself reads of the surfaces the C# watcher host draws.
 //!
 //! Replaces the implementation, not the behaviour, of the v0.6.26 final's:
 //!

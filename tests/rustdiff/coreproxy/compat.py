@@ -1,4 +1,4 @@
-"""Seat cpcodex (TESTS-RUST-DESIGN 8 row 3b): the Codex Compatibility Registry's model is car-codex's and car-machine's under
+"""The Codex Compatibility Registry's model is car-codex's and car-machine's under
 CODEX_AR_CORE=rust.
 
 The pure functions of `codex_auto_resume.compat.model`, `.standing`, `.report` and `.permits` table.py names are answered

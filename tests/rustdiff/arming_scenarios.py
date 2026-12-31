@@ -1,11 +1,11 @@
-"""The reference side of S7.1b's arming diff: a scenario is run through the tag's own `Arming` over an in-memory stand-in for
+"""The reference side of the arming diff: a scenario is run through the tag's own `Arming` over an in-memory stand-in for
 `AdvancedState` and stubs for what arming imports lazily, and what it answered - every step's result, every call it made of the
 state and the edges, in order, and the state it left - is the answer the Rust `Arming` must give over the same stand-ins.
 
 This file is a Python source that `diffs_advpolicy_arming.py` hands to the reference process (`advref.run`) after
 `advdiff.PRELUDE`; it is not imported by the harness. The stand-ins' semantics are written twice, here and in
 car-adv's example `advprobe` (ops_arming.rs), and kept deliberately small: what is under test is `Arming`, not the state
-(S7.1a's) or the engine (S7.2's).
+or the engine.
 
 A scenario (JSON):
 

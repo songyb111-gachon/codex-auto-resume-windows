@@ -1,5 +1,5 @@
-//! The machine seat amend2's car-bin twins run the command line on, in process (tests/tag_amendments.json, class W-d;
-//! DECISIONS.md "Two maintainer answers", 2026-12-01): the tag tests patch what the command line asks (`App.watcher_running`,
+//! The machine the car-bin twins run the command line on, in process (tests/tag_amendments.json, class
+//! W-d): the tag tests patch what the command line asks (`App.watcher_running`,
 //! `windows.install_in_progress`, `edition.plug`, `startup._winreg`, `shortcut.uninstall`, `notifier.deliver`, ...),
 //! which car-core-stub cannot see. Here the same questions are asked of a host and an outside of the twin's own:
 //! [`Knobs`] answers as SystemHost does (files, the registry, the store, the clock), except where a twin sets a knob,
@@ -405,11 +405,11 @@ pub struct Recording {
     pub calls: Mutex<Vec<String>>,
     /// The Desktop removal's shell answers this code instead of reading (`patch.object(pwsh, "run", ...)`).
     pub desktop_shell: Mutex<Option<i32>>,
-    /// `patch.object(App, "backend", lambda _self: Stand())` (seat core5): the engine found, and the look its
+    /// `patch.object(App, "backend", lambda _self: Stand())`: the engine found, and the look its
     /// `app_identity()` took ("unmatched", "closed", or "" for none) - no identity; the doctor's live view of it refused
     /// (the stand-in's own checks are none). None: SystemOutside's.
     pub backend: Mutex<Option<(Backend, String)>>,
-    /// `_app_paired(app, backend)` as the pairing answered it (seat heldfix: the app's main and server pids, and the
+    /// `_app_paired(app, backend)` as the pairing answered it (the app's main and server pids, and the
     /// engine whose look that was - another official one where the app serves from it), over `backend`'s. None: as
     /// `backend` says (no identity), or SystemOutside's.
     pub paired: Mutex<Option<car_bin::seam::Paired>>,

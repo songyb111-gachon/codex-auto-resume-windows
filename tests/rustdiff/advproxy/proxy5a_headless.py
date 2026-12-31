@@ -1,4 +1,4 @@
-"""Seat proxy5a: `codex.headless` forwarded - the one run a process may have, car-adv's (advserve call `p5a`,
+"""`codex.headless` forwarded - the one run a process may have, car-adv's (advserve call `p5a`,
 ops_proxy5a.rs `follower.*` / `route.*`).
 
 * `Follower(poll=...)` is car-adv's `Follower` (its clock this process's monotonic one, as `time.monotonic`); `live`,
@@ -63,8 +63,8 @@ class _Asked:
 class Follower(_Asked):
     """car-adv's Follower, one per instance."""
 
-    # Integration 15: `Follower._restore(session, thread_id, model)` is car-adv's codex::headless::restore (seat proxy5d2,
-    # test_advanced_stage4_routes' RestoreTests)
+    # `Follower._restore(session, thread_id, model)` is car-adv's codex::headless::restore
+    # in test_advanced_stage4_routes' RestoreTests.
     _restore = staticmethod(_proxy5d2_headless.restore)
 
     def __init__(self, clock=time.monotonic, poll=POLL_SECONDS):

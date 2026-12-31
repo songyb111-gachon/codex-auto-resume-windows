@@ -1,5 +1,5 @@
-"""S2.1, car-policy's policy half: the gates, guards, ladder, quiet hours, projects, needs-you, power, the permits,
-and the seam of `ownvalues.py` S2.2 will replace - every function held to the reference tag's own answers over
+"""car-policy's policy half: the gates, guards, ladder, quiet hours, projects, needs-you, power, the permits,
+and the seam of `ownvalues.py` - every function held to the reference tag's own answers over
 generated settings, records and times.
 
 Quiet hours and a postponement read the local clock; both sides are handed the same test zone (`ZONE`, below, and

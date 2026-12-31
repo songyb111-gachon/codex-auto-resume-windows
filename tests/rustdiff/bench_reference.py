@@ -255,7 +255,7 @@ else:
 
 def environment(profile: Path, source: Path) -> dict:
     """The reference's environment: every home in `profile`, no real engine, UTC (quiet hours and a reset's time)."""
-    # And seat corefix's guards (the registry a private hive, no toast, no Desktop pipe): the reference writes none of them.
+    # And the shim's guards (the registry a private hive, no toast, no Desktop pipe): the reference writes none of them.
     guards = {"CAR_NO_REAL_REGISTRY": str(profile / "registry"), "CAR_NO_REAL_TOAST": str(profile / "toasts.txt"),
               "CAR_NO_REAL_IPC": "1", "CAR_NO_REAL_ENGINE": "1", "CODEX_AUTO_RESUME_DESKTOP": str(profile / "Desktop")}
     for kind in ("POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK"):

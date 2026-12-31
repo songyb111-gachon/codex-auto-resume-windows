@@ -1,4 +1,4 @@
-"""What the S3.3 diffs (diffs_codex_appserver*.py, diffs_codex_compat*.py) share: a stand-in world and a list of
+"""What the diffs (diffs_codex_appserver*.py, diffs_codex_compat*.py) share: a stand-in world and a list of
 operations, run by the reference and by car-harness (`codexapp.script`), held equal.
 
 A case is `{"world": {...}, "ops": [{"op": name, "args": [...]}, ...]}`. The world is everything the pairing, the
@@ -691,7 +691,7 @@ class AppBase(diffs.Base):
                     if compare is not None:
                         a, b = compare(case["ops"][index], a), compare(case["ops"][index], b)
                     if same(a) != same(b):
-                        # A difference fails unless an entry of intended.json names this operation and both answers (fixa F6).
+                        # A difference fails unless an entry of intended.json names this operation and both answers.
                         intended.held(self, "%s case %d, op %d (%s)" % (label, start + number, index, case["ops"][index]["op"]),
                                       a, b, message=json.dumps(case["ops"][index].get("args"), ensure_ascii=False)[:400])
                 self.assertEqual(len(want["results"]), len(got["results"]), "%s case %d" % (label, start + number))

@@ -287,6 +287,7 @@ impl WakeForReset {
     /// `_anchor_due(now)` of the scope it is bound to, the value as it was read (an int stays an int; test seam, seat
     /// proxy5g: the advanced proxy asks it of a test's own object, `WakeForReset._anchor_due(wake, now)`, whose
     /// `_scoped` stands in); None where it is not bound or nothing is ahead.
+    #[cfg(feature = "proxy-test")]
     pub fn anchor_due_now(&self, now: f64) -> Option<Value> {
         let bound = lock(&self.inner.bound).clone()?;
         self.anchor_found(&bound, now).map(|(_, value)| value)

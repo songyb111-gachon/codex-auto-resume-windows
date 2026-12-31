@@ -1,4 +1,4 @@
-"""The advanced proxy's language variables (tests/rustdiff/advproxy/proxy5j2_locale.py, seat proxy5j2): each request to
+"""The advanced proxy's language variables (tests/rustdiff/advproxy/proxy5j2_locale.py): each request to
 advserve says the language variables the test process has now - set after advserve started included - so car-adv's
 surfaces resolve a page's `system` language as the reference's `_locale` does in the test's own process. Nothing here
 starts advserve.

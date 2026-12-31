@@ -1,4 +1,4 @@
-"""An advanced uninstall that keeps the data, then an advanced reinstall, keeps the armed capabilities (seat edfix).
+"""An advanced uninstall that keeps the data, then an advanced reinstall, keeps the armed capabilities.
 
 v0.6.26's uninstall notes the edition it took away, beside the state it keeps (`config\\edition-left.txt`,
 commands/install.py `_note_edition_left`: the RUNNING edition's name, text mode, so `advanced\\r\\n`), and the installer
@@ -191,7 +191,7 @@ class EditionLeftProofs(unittest.TestCase):
         return done
 
     def test_the_note_the_core_used_to_write_makes_the_reinstall_start_every_capability_off(self):
-        r"""What an advanced uninstall left before this seat (`standard\r\n`): the installer enters the edition from the
+        r"""What an advanced uninstall left previously (`standard\r\n`): the installer enters the edition from the
         standard one, as it does where no note was written (an uninstall by an older version)."""
         self.reinstalled_over(b"standard\r\n")
         self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())

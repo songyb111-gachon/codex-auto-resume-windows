@@ -22,7 +22,7 @@ llvm-cov, found beside the pinned rustc) does the counting.
   (per crate and file: lines and regions, test modules and test files apart) and `<report>/unreached.json` (every
   product function no run entered, file and line range), plus llvm-cov's HTML in `<report>/html`.
 
-A seat measuring its own files (seat covinst) builds only the crates it touched (`--package std:car-bin --package
+For local coverage, build only the affected crates (`--package std:car-bin --package
 adv:car-adv-bin ...`, test binaries of those alone), runs a "before" and an "after" set into profile folders of their
 own (`--prof before` / `--prof after`) and reports each set apart (`report --stages before` and `--stages before,after`).
 
@@ -52,16 +52,16 @@ FLAGS = "-C instrument-coverage -C llvm-args=-runtime-counter-relocation"
 GUARDS = ("ENGINE", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "IPC")
 # The folder under <work> the builds go to (--target): a second build beside a run that still uses the first.
 TARGET = ["target"]
-# The workspaces `build` and `test` work in (--only: one of them, seat covcases), and what `test` hands cargo test in place of
+# The workspaces `build` and `test` work in (--only: one of them), and what `test` hands cargo test in place of
 # `--workspace` (--cargo-test: one crate's test file, say).
 WORKSPACES = [("std", "adv")]
 CARGO_TEST: list = []
-# Profiles merged earlier, merged again with this run's (--with-profdata: a later seat counts its own runs on top of the
+# Profiles merged earlier, merged again with this run's (--with-profdata: count later runs on top of the
 # whole measurement - functions whose source did not change keep their hash, so their counts still apply).
 EARLIER: list = []
-# Seat covinst: the packages a build and a test stage are limited to (--package std:NAME / adv:NAME; none: every member),
+# The packages a build and a test stage are limited to (--package std:NAME / adv:NAME; none: every member),
 # and the profile folder a test or rustdiff stage writes to (--prof; default: the stage's own name), so one instrumented
-# build of the crates a seat touched can measure a "before" and an "after" set of runs apart (--stages for the report).
+# build of the affected crates can measure a "before" and an "after" set of runs apart (--stages for the report).
 PACKAGES: dict = {"std": [], "adv": []}
 PROF: list = []
 # std::process::exit is ExitProcess on Windows, which skips the C runtime's atexit list - where the profile runtime writes
