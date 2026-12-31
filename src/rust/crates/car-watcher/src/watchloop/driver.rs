@@ -279,3 +279,24 @@ pub(super) fn enabled(
     }
     Ok(())
 }
+
+impl super::Loop {
+    /// `_new_reading(engine)`: the engine's last usage reading, until a heartbeat with it was written.
+    pub(super) fn new_reading(
+        &self,
+        engine: Option<&mut Box<dyn TickEngine>>,
+    ) -> Option<(Value, Value)> {
+        let engine = engine?;
+        let reading = super::guarded(|| engine.last_usage()).ok().flatten()?;
+        (self.reading_kept.as_ref() != Some(&reading.0)).then_some(reading)
+    }
+
+    /// The reading of a heartbeat that was written is handed over. One the state never takes would cost every heartbeat.
+    pub(super) fn handed_over(&mut self, beat: &car_store::watcher::Beat, written: bool) {
+        if let Some((at, _)) = &beat.usage
+            && (written || !beat.usage_fits())
+        {
+            self.reading_kept = Some(at.clone());
+        }
+    }
+}

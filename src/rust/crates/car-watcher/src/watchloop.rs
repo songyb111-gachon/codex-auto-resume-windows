@@ -347,7 +347,7 @@ fn heartbeat(
     awake: Option<f64>,
     health: Option<&Health>,
 ) {
-    let usage = new_reading(state, engine);
+    let usage = state.new_reading(engine);
     let now = world.now();
     let beat = car_store::watcher::Beat {
         pid: i64::from(world.pid()),
@@ -369,7 +369,8 @@ fn heartbeat(
             .map_or(Value::Null, Value::Float),
         homes: state.homes.heartbeat(world),
     };
-    let _ = guarded(|| Ok(store.heartbeat(now, &beat)?));
+    let written = guarded(|| Ok(store.heartbeat(now, &beat)?)).is_ok();
+    state.handed_over(&beat, written);
 }
 
 /// `_predecessor(store, health)`: one line for the watcher before this one where it ended without stopping, in this
@@ -530,22 +531,6 @@ impl car_config::logbook::Clock for LinesClock<'_> {
     fn utc_offset(&self, seconds: i64) -> Option<i32> {
         self.0.utc_offset(seconds)
     }
-}
-
-/// `_new_reading(engine)`: the engine's last usage reading, the first time the heartbeat is handed it.
-fn new_reading(
-    state: &mut Loop,
-    engine: Option<&mut Box<dyn TickEngine>>,
-) -> Option<(Value, Value)> {
-    let reading = match engine {
-        Some(engine) => guarded(|| engine.last_usage()).ok().flatten(),
-        None => None,
-    }?;
-    if state.reading_kept.as_ref() == Some(&reading.0) {
-        return None;
-    }
-    state.reading_kept = Some(reading.0.clone());
-    Some(reading)
 }
 
 mod wait;
