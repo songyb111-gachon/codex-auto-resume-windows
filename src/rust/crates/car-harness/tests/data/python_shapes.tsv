@@ -28,7 +28,7 @@ standard	car-bin	113	10	58	17	0	37	3	9	0	4	33	0	0	0
 standard	car-brand	0	0	10	0	15	0	0	18	27	0	0	0	15	0
 standard	car-codex	1080	230	257	25	47	10	15	57	18	1	146	3	0	0
 standard	car-config	25	0	3	1	0	0	0	3	0	0	2	0	0	0
-standard	car-control	1281	205	203	37	10	61	2	35	2	5	108	0	24	0
+standard	car-control	1281	205	203	36	10	61	2	35	2	5	108	0	24	0
 standard	car-deploy	0	0	0	0	0	0	0	0	0	0	0	0	0	0
 standard	car-engine	585	153	79	25	124	0	0	12	4	110	11	1	36	0
 standard	car-host	44	6	6	0	0	0	0	0	0	0	0	0	0	0
@@ -47,7 +47,7 @@ standard	car-window	159	165	139	0	0	0	0	0	0	0	42	12	7	0
 standard	car-words	26	1	10	3	0	0	0	0	0	0	0	0	0	0
 advanced	car-adv	2857	172	239	73	14	528	29	108	64	124	104	80	3	0
 advanced	car-adv-bin	0	0	0	0	0	0	0	0	0	0	0	0	0	0
-advanced	car-adv-codex	747	94	123	30	14	76	7	41	3	8	65	8	5	0
+advanced	car-adv-codex	746	94	123	30	14	76	7	41	3	8	65	8	5	0
 advanced	car-adv-control	1154	165	155	42	0	22	8	38	15	25	75	61	0	0
 advanced	car-adv-courier	242	14	51	3	0	44	6	15	4	40	21	0	0	0
 advanced	car-adv-hook	41	15	13	0	0	0	0	2	0	0	5	0	0	0
