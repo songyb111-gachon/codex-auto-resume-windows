@@ -4,7 +4,7 @@
 //!
 //! It initialises and checks the home as the reference does (not the platform: that is core's helper's), answers every
 //! request Codex makes with that request's own refusal ([`protocol::reply_to`]) and counts it by method, queues the
-//! answers (128, the reader ends when full) and the notifications (1,024, dropped when full),
+//! answers (128, the reader ends when full) and the notifications (1,024, dropped when full, the end of a turn never),
 //! and on exit unsubscribes from every thread it resumed, closes its input, waits four seconds, ends only its own
 //! process, and lets the reader go. The process is started through car-platform's one starter (`CREATE_NO_WINDOW`),
 //! counted as our own app server by car-codex's `pairing::own_server` for its life. The line reading is car-codex's
@@ -14,7 +14,7 @@
 
 use car_platform::spawn::Child;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, TrySendError, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -120,6 +120,23 @@ struct Counts {
 /// What a session's notifications are kept in.
 type Events = Arc<Mutex<VecDeque<Map>>>;
 
+/// A notification kept. Where there is no more room it is dropped, but for the end of a turn: that takes the place of the
+/// oldest of the others.
+fn keep(events: &mut VecDeque<Map>, value: Map) {
+    let ends = |value: &Map| {
+        let method = value.get("method");
+        method.is_some_and(|method| pyval::is(method, "turn/completed"))
+    };
+    if events.len() >= EVENTS {
+        if !ends(&value) {
+            return;
+        }
+        let oldest = events.iter().position(|kept| !ends(kept));
+        events.remove(oldest.unwrap_or(0));
+    }
+    events.push_back(value);
+}
+
 /// The reader's thread: [`read`], a panic in it caught (D15) - it ends the reader as the reference's `_read` ends on any
 /// exception it does not catch: the answers' sender dropped, so a call waiting sees the stream closed.
 fn reading(
@@ -172,10 +189,10 @@ fn read(
                 Err(TrySendError::Full(_) | TrySendError::Disconnected(_)) => return,
             }
         } else if value.contains_key("method") {
-            let mut held = events.lock().unwrap_or_else(PoisonError::into_inner);
-            if held.len() < EVENTS {
-                held.push_back(value);
-            }
+            keep(
+                &mut events.lock().unwrap_or_else(PoisonError::into_inner),
+                value,
+            );
         }
     }
 }
@@ -267,6 +284,10 @@ pub trait Channel: Send {
         self.receive(method, sequence, params.as_ref())
     }
     fn drain_events(&mut self) -> Vec<Value>;
+    /// Whether nothing more can come from Codex: its output has closed. What came before is still to be drained.
+    fn ended(&self) -> bool {
+        false
+    }
     /// `__exit__`: never raises.
     fn exit(&mut self);
 }
@@ -578,6 +599,11 @@ impl Channel for Session {
             .drain(..)
             .map(Value::Object)
             .collect()
+    }
+
+    fn ended(&self) -> bool {
+        let reader = self.reader.as_ref();
+        reader.is_some_and(|reader| reader.try_recv() != Err(TryRecvError::Empty))
     }
 
     fn exit(&mut self) {

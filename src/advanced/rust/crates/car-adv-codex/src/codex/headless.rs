@@ -318,6 +318,7 @@ impl Follower {
         let deadline = self.now() + run.seconds;
         let mut next_app = self.now();
         loop {
+            let ended = session.ended(); // asked first: what came before the end is still looked at
             let events = session.drain_events();
             if let Some(status) = completed(&events, &run.thread_id, run.turn_id.as_ref()) {
                 return match status {
@@ -325,6 +326,9 @@ impl Follower {
                     "failed" => RunEnd::Failed,
                     _ => RunEnd::Interrupted,
                 };
+            }
+            if ended {
+                return RunEnd::Lost;
             }
             let mut stop = self.stopping();
             if stop.is_none()
@@ -373,7 +377,9 @@ impl Follower {
         let timeout = INTERRUPT_SECONDS;
         let deadline = now + timeout;
         while self.now() < deadline {
-            if completed(&session.drain_events(), &run.thread_id, Some(turn)).is_some() {
+            let ended = session.ended();
+            let events = session.drain_events();
+            if ended || completed(&events, &run.thread_id, Some(turn)).is_some() {
                 return why;
             }
             std::thread::sleep(std::time::Duration::from_secs_f64(self.poll.max(0.0)));
@@ -769,3 +775,6 @@ pub fn live_session(
             .map_err(|_| ())
     })
 }
+
+#[cfg(test)]
+mod tests;

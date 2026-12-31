@@ -282,3 +282,27 @@ fn an_answer_that_does_not_come_keeps_its_word() {
     drop(send);
     assert_eq!(session.receive_within("m", 1, None, 5.0), gone);
 }
+
+/// The end of a run comes after more than is kept: it is kept, and what it takes the place of is the oldest news.
+#[test]
+fn the_end_of_a_turn_is_kept_when_the_news_is_too_much() {
+    let mut said = String::new();
+    for number in 0..EVENTS + 5 {
+        said += &format!("{{\"method\":\"item/delta\",\"params\":{number}}}\n");
+    }
+    said += "{\"method\":\"turn/completed\",\"params\":{}}\n";
+    let (send, _answers) = sync_channel(RESPONSES);
+    let events = Events::default();
+    let counts = Arc::default();
+    read(
+        said.as_bytes(),
+        Arc::default(),
+        send,
+        Arc::clone(&events),
+        counts,
+    );
+    let kept = events.lock().unwrap();
+    assert_eq!(kept.len(), EVENTS);
+    assert_eq!(kept[0]["params"], Value::from(1));
+    assert_eq!(kept[EVENTS - 1]["method"], Value::from("turn/completed"));
+}
