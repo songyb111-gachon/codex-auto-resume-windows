@@ -406,6 +406,7 @@ LOG Some("thread") transient_failure_detected "odd"
 @0 1
 <done> raised SourceError
 @9 13
+records(27,None)
 
 #20
 @14 1
@@ -473,6 +474,7 @@ thread") reset_expected <"1790000100"> "1790000500"
 @14 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "NaN", "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000030.0
 @17 5
+records(27,None)
 
 #31
 @0 1
@@ -480,6 +482,7 @@ id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain":
 @14 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> "inf", "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @17 5
+records(27,None)
 
 #32
 @0 1
@@ -487,6 +490,7 @@ id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain":
 @14 1
 id": "KEY", "reset_at": <1790000100, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: 1790000160.0> 10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "limit_type": "codex:primary", "uncertain": true, "category": "usage_limit"},Register { state: WaitingReset, next_retry_at: inf
 @17 5
+records(27,None)
 
 #33
 @14 1
@@ -695,6 +699,7 @@ Backoff, next_retry_at: <1790000006.0> 1790000008.0
 @0 1
 <done> raised OverflowError
 @13 8
+records(27,None)
 
 == after a record in flight
 done
@@ -869,6 +874,7 @@ l(false), legacy_carry: <Int(1)> Null
 @0 1
 <done> raised TypeError
 @16 7
+records(27,None)
 
 #8
 @17 1
@@ -910,6 +916,7 @@ lse), legacy_carry: Int(<1> 9223372036854775807
 @0 1
 <done> raised TypeError
 @15 8
+records(27,None)
 
 #18
 @15 1

@@ -99,13 +99,10 @@ impl Host for Engine {
             changed = HomeKey::new(self.home_key.as_str().into());
             &changed
         };
-        let mut rows = if states.contains(&RecordState::SubmissionUnknown) {
-            self.store.followed_records(states, Some(home), &|| {
-                (self.now(), self.option("unknown_reconcile_window_seconds"))
-            })
-        } else {
-            self.store.records_with(states, Some(home))
-        }?;
+        let time = || (self.now(), self.option("unknown_reconcile_window_seconds"));
+        let followed = states.contains(&RecordState::SubmissionUnknown);
+        let time = followed.then_some(&time as &dyn Fn() -> (f64, f64));
+        let mut rows = self.swept(states, Some(home), time, &mut |_| true)?;
         // Never let a failed write turn a known non-launch into an unknown one.
         if !self.refunds.is_empty() {
             rows.retain(|row| {

@@ -422,6 +422,7 @@ id": "KEY", "category": <"unknown"> <it>
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": null, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #9
 @22 1
@@ -441,42 +442,49 @@ Backoff, next_retry_at: <1790000900.0> 1790000600.0
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised OverflowError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "NaN", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #13
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #14
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "odd", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #15
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": "\ud800", "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #16
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": [], "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #17
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": [1], "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #18
 @0 1
 <done Ok("1789999970.0") Ok(Some(["timeout", "unknown"]))> raised TypeError
 @22 8
 plug.admission({"interruption_id": "child", "thread_id": "thread", "turn_id": "turn", "category": "unknown", "started_at": null, "completed_at": 1789999960.0, "ordinal": 4, "code": "someNewCode", "status": null, "form": "tagged", "has_message": false, "takes": ["admit", "as_network_transient", "as_rate_limit_transient", "as_server_5xx", "as_stream_interrupted", "as_timeout"], "chain": {"interruption_id": "KEY", "category": "unknown", "recovery_attempts": {}, "chain_continuations": 0, "detected_at": 1789999970.0, "chain_started_at": null, "categories": null}})
+records(27,None)
 
 #19
 @22 1

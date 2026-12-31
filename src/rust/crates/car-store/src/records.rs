@@ -17,9 +17,10 @@ use crate::machine::policy::USAGE_LIMIT;
 use crate::machine::policy::gates::{Limits, birth_stop, inherited};
 use crate::machine::vocab::STATES;
 use crate::session::Store;
+use crate::swept::{OLDEST_FIRST, home_text, selection, state_words};
 use crate::validate::{self, is_usage, validated_record};
 use crate::value::{
-    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of, words,
+    Row, execute, first, get, int, marks, py_eq, set, set_lit, string, text, text_of,
 };
 
 mod changes;
@@ -399,7 +400,7 @@ impl Store {
             self.sorted_as(
                 connection,
                 "",
-                " ORDER BY detected_at, interruption_id",
+                OLDEST_FIRST,
                 &[],
                 |row| Some(keep(row)),
             )
@@ -472,21 +473,11 @@ impl Store {
         follow: Option<(f64, f64)>,
         mut keep: impl FnMut(RecordRef<'_>) -> bool,
     ) -> Result<Vec<Record>> {
-        let wanted: Vec<&str> = STATES
-            .iter()
-            .copied()
-            .filter(|word| states.iter().any(|state| state.as_str() == *word))
-            .collect();
+        let wanted = state_words(states);
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let home = home_key
-            .map(|key| {
-                key.as_text()
-                    .as_str()
-                    .ok_or_else(|| Error::store("Invalid home_key"))
-            })
-            .transpose()?;
+        let home = home_text(home_key)?;
         self.selected_as(&wanted, home, follow, |row| {
             let record = Record::from_row(row);
             keep(record.as_ref()).then_some(record)
@@ -503,30 +494,9 @@ impl Store {
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let mut parameters = words(wanted);
-        let home = match home_key {
-            Some(home) => {
-                parameters.push(string(home));
-                " AND home_key=?"
-            }
-            None => "",
-        };
-        // still_followed: never age out a queue receipt or a missing timestamp.
-        let live = if let Some((now, window)) = follow {
-            parameters.extend([now, now, window].map(Float));
-            " AND (state<>'submission_unknown' OR queue_id IS NOT NULL OR
-             ?-coalesce(nullif(submitted_at,0),nullif(detected_at,0),?)<=?)"
-        } else {
-            ""
-        };
+        let (filter, parameters) = selection(wanted, home_key, follow);
         self.read(|connection| {
-            self.sorted_as(
-                connection,
-                &format!(" AND state IN ({}){home}{live}", marks(wanted.len())),
-                " ORDER BY detected_at, interruption_id",
-                &parameters,
-                keep,
-            )
+            self.sorted_as(connection, &filter, OLDEST_FIRST, &parameters, keep)
         })
     }
 

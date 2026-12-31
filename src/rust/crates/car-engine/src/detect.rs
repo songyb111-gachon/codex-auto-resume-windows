@@ -243,7 +243,12 @@ impl Engine {
                 }
                 continue;
             }
-            self.collect_one(&record, &shape, admissible, asking, None)?;
+            if let Err(error) = self.collect_one(&record, &shape, admissible, asking, None) {
+                if !self.damaged(record.as_ref().thread_id().or_empty()) {
+                    return Err(error);
+                }
+                self.unjudged_turn(record.as_ref());
+            }
         }
         // v0.6.16-beta.3: and why every other failed turn of the read was passed over (issue #27).
         self.say_passed_over(since, asking);
@@ -286,9 +291,17 @@ impl Engine {
         if self.uncorroborated.contains(&key)
             || self.known_otherwise.contains(&key)
             || !self.store.thread_enabled(thread)?
-            || self.store.get(&key)?.is_some()
         {
             return Ok(None);
+        }
+        match self.store.get(&key) {
+            Ok(None) => {}
+            Ok(Some(_)) => return Ok(None),
+            Err(error) if !self.damaged(thread) => return Err(error),
+            Err(_) => {
+                self.unjudged_turn(failure);
+                return Ok(None);
+            }
         }
         let Some(completed) = known.timestamp(Timestamp::Completed).arithmetic() else {
             self.unjudged_turn(failure);

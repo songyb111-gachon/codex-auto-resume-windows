@@ -636,7 +636,7 @@ impl Engine {
         }
         let now = self.now();
         let mut due = Vec::new();
-        let records = self.store.records_with(UNSENT, None);
+        let records = self.swept(UNSENT, None, None, &mut |_| true);
         for record in records.map_err(|err| err.class())? {
             // Let fell_due see the same missing times as the retry check, on this copy only.
             let mut row = record.into_row();

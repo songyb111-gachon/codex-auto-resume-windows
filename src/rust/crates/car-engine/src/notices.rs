@@ -53,9 +53,17 @@ impl Engine {
             {
                 let found = Detection::from_row(turn.to_row().clone());
                 let keyed = self.known_here(Some(found))?.ok_or(WRONG_KIND)?;
-                if self.store.get(keyed.as_ref().id().or_empty())?.is_none() {
-                    let key = turn.id().or_empty();
-                    self.notice(key, thread, category, now, Map::new())?;
+                match self.store.get(keyed.as_ref().id().or_empty()) {
+                    Ok(None) => {
+                        let key = turn.id().or_empty();
+                        self.notice(key, thread, category, now, Map::new())?;
+                    }
+                    Ok(Some(_)) => {}
+                    Err(error) if !self.damaged(thread) => return Err(error),
+                    Err(_) => {
+                        let id = get(turn.to_row(), "turn_id");
+                        self.unjudged(thread, id, "needs_you_unavailable");
+                    }
                 }
             }
         }

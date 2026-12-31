@@ -21,7 +21,7 @@ use car_machine::lax::{Fault, Lax, Number};
 use car_machine::pyval::Py;
 use car_policy::classify::gates::Vector;
 use car_policy::plug::Guarded;
-use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, TurnRow};
+use car_scheduler::{MarkerRow, QueueRow, RecordChanges, SessionSettings, Sweep, TurnRow};
 
 use crate::lags::{
     Activity, FailureHistory, FailureSnapshot, MarkerPresence, PassedOver, Progress, Projection,
@@ -77,6 +77,7 @@ impl car_scheduler::Store for Caught<dyn Store> {
         fn select_records(
             states: &[RecordState], home: Option<&HomeKey>, wanted: &mut dyn FnMut(RecordRef<'_>) -> bool,
         ) -> Vec<Record>;
+        fn swept_records(sweep: &mut Sweep<'_>) -> Vec<Record>;
         fn update_record(
             id: &InterruptionId, changes: &RecordChanges, at: Option<f64>, event: Option<&str>, flags: i64,
         ) -> ();
