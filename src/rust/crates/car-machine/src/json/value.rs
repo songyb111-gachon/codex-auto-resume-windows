@@ -147,6 +147,10 @@ impl Value {
         Value::Str(Str::lit(text))
     }
 
+    pub fn is_null(&self) -> bool {
+        matches!(self, Self::Null)
+    }
+
     /// The list it holds, taken out of it; or the value itself when it is not a list.
     pub fn into_array(mut self) -> Result<Vec<Value>, Value> {
         if let Value::Array(items) = &mut self {

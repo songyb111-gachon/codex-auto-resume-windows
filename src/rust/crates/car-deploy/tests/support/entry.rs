@@ -164,7 +164,7 @@ fn what_was_said_to_this_run_goes_no_further() {
         .map(|(name, _)| name)
         .collect();
     assert_eq!(left, ["userprofile", STARTER]);
-    assert_eq!(given.get(PROGRESS), Some(OsStr::new("1")));
+    assert_eq!(given.given(PROGRESS), Some(OsStr::new("1")));
 }
 
 /// This PC's own clock, with its distance from UTC, as the journals of every version hold it.

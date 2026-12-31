@@ -4,13 +4,13 @@
 //! The lock is taken on the thread that calls and nowhere else. A script of an earlier version that holds it already
 //! calls from the same thread, is let in as today's script is, and holds it still when this returns.
 use crate::cores::{Cores, Here, PROGRESS, Places, Refusals};
-use crate::event::{Answer, Event, Output};
+use crate::event::{Answer, Event, Output, Unreadable};
 use crate::forward::{Input, Recovery, Resolution, Services, Stop};
 use crate::home;
 use crate::outcome::{Failure, Outcome};
-use crate::output::{Line, Message as M};
+use crate::output::{Line, Message as M, Stream};
 use crate::plugin::{MARKET, transport::Transport};
-use crate::records::{Records, journal::Stamp, phase::Coordinator, phase::PHASE};
+use crate::records::{Fault, Records, journal::Stamp, phase::Coordinator, phase::PHASE};
 use crate::request::{Answers, Edition, ExpectedHome, Origin};
 use crate::transaction::{EnterError, Installer};
 use crate::windows::Search;
@@ -51,17 +51,19 @@ pub struct Outside<T> {
 
 struct Variables(Vec<(OsString, OsString)>);
 impl Variables {
-    fn get(&self, name: &str) -> Option<&OsStr> {
+    fn given(&self, name: &str) -> Option<&OsStr> {
         self.0
             .iter()
             .find(|(each, _)| each.eq_ignore_ascii_case(name))
             .map(|(_, value)| value.as_os_str())
     }
     fn text(&self, name: &str) -> Option<&str> {
-        self.get(name)?.to_str().filter(|s| !s.trim().is_empty())
+        self.given(name)?.to_str().filter(|s| !s.trim().is_empty())
     }
     fn path(&self, name: &str) -> Option<PathBuf> {
-        self.get(name).filter(|s| !s.is_empty()).map(PathBuf::from)
+        self.given(name)
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
     }
     /// Read once: what this run starts, and what lives on after it, never inherits an answer meant for it.
     fn for_others(&self) -> Vec<(OsString, OsString)> {
@@ -96,7 +98,7 @@ impl Expected {
         // A name without a word stands for nothing found, a missing name for nothing said.
         let mut text = |name: &str| match fields.shift_remove(name) {
             None => Some(None),
-            Some(word) if !pyval::truthy(&word) => Some(Some(String::new())),
+            Some(word) if word.is_null() => Some(Some(String::new())),
             Some(word) => pyval::text(&word).map(|word| Some(word.to_owned())),
         };
         Some(Self {
@@ -156,6 +158,15 @@ impl Output for Relay<'_> {
             self.line(&line);
         }
         Ok(())
+    }
+}
+
+fn reason(fault: Fault) -> String {
+    match fault {
+        Fault::Unreadable(Unreadable::System(code)) => {
+            car_platform::win::reason(&std::io::Error::from_raw_os_error(code))
+        }
+        other => format!("{other:?}"),
     }
 }
 
@@ -359,9 +370,9 @@ impl Run<'_> {
         refusals: &Refusals,
         out: &mut Relay<'_>,
     ) -> i32 {
-        let is_one = |name: &str| self.given.get(name).is_some_and(|value| value == "1");
+        let is_one = |name: &str| self.given.given(name).is_some_and(|value| value == "1");
         let updating = matches!(
-            self.given.get(HANDED).and_then(OsStr::to_str),
+            self.given.given(HANDED).and_then(OsStr::to_str),
             Some("update" | "another")
         );
         let transaction = car_platform::random::token_hex(16)
@@ -431,6 +442,11 @@ impl Run<'_> {
                     return done.code();
                 }
                 Err(mut stopped) => {
+                    // The next run needs no reason. Whoever reads the log does.
+                    out.say(stopped.fault.map(|fault| Line {
+                        stream: Stream::Error,
+                        text: reason(fault),
+                    }));
                     if settling || !settles(self.home, &stopped, transaction) {
                         self.reopen(&mut stopped, &environment, out);
                         return stopped.code;
