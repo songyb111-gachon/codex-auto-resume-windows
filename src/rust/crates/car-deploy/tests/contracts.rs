@@ -467,7 +467,7 @@ fn handed_log_protocol() {
         .next()
         .unwrap();
     let end = source
-        .split("keep(sink, &format!(\"")
+        .split("told.keep(&format!(\"")
         .nth(1)
         .unwrap()
         .split('"')
