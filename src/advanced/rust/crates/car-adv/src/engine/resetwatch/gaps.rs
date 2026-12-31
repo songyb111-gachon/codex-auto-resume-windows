@@ -9,6 +9,15 @@ pub(super) fn gap(row: &Row, now: &Value) -> Result<bool, Raised> {
     Ok(!matches!(seen, Null) && num(now)? - num(seen)? > num(get(row, "minutes"))? * 60.0)
 }
 
+/// Whether the last reset counted of the family is still to come: a clock that ran ahead closed its window too soon. The
+/// count stands, and what it made due waits for that reset.
+pub(in crate::engine) fn early(row: Option<&Row>, now: &Value) -> Result<bool, Raised> {
+    match row.map(|row| get(row, "last_closed_at")) {
+        None | Some(Null) => Ok(false),
+        Some(closed) => Ok(num(now)? < num(closed)?),
+    }
+}
+
 /// Whether `rule` is one a look at `now` would hold: `row` is its family's, as it was last seen.
 pub(in crate::engine) fn unseen(
     rule: &Row,

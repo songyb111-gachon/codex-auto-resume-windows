@@ -414,6 +414,9 @@ impl PromptQueue {
                 && scoped.failed(&word(Measurement::Mimg.as_str()))
         };
         if state_in(row, &[PromptState::Ready]) {
+            if late::early(row, now)? {
+                return Ok(None);
+            }
             if !matches!(sql::get(row, "due_at"), Value::Null)
                 && now - could_go(row, queue)? >= DUE_FOR
             {

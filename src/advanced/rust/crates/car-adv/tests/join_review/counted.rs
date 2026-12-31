@@ -2,6 +2,7 @@
 use super::saved_home::{On, drive};
 use super::*;
 use car_adv_codex::codex::inuse;
+use car_adv_store::ledger::Answer;
 
 const SEEN: f64 = 1_800_000_000.0;
 const HOUR: f64 = 3600.0;
@@ -95,3 +96,28 @@ fn a_reset_nobody_saw_for_longer_than_its_window_waits_for_the_person() {
 }
 
 /// A clock that ran ahead closed the window too soon: what it made ready waits for the reset itself, counted once.
+#[test]
+fn a_clock_that_ran_ahead_does_not_send_one_before_the_reset() {
+    for ordinal in [1, 2] {
+        scratch(
+            &format!("counted-ahead-{ordinal}"),
+            &["reset_message"],
+            |runtime| {
+                let id = counting(runtime, ordinal);
+                AT.set(Some(RESET + 120.0));
+                let ready = core_takes(runtime, &On).unwrap();
+                assert_eq!(ready.len(), usize::from(ordinal == 1));
+                AT.set(Some(RESET - HOUR));
+                assert_eq!(offered(runtime), 0);
+                for taken in &ready {
+                    let taken = taken.clone().into_object().unwrap();
+                    assert_eq!(core_answers(runtime, &taken, "claim"), Answer::Hold);
+                }
+                AT.set(Some(RESET + 120.0));
+                assert_eq!(core_takes(runtime, &On).unwrap(), ready);
+                assert_eq!(rule(runtime, &id)["words"], text("after the reset"));
+                inuse::forget(&runtime.paths.home);
+            },
+        );
+    }
+}

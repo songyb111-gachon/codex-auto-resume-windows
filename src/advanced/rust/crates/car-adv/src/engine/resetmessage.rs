@@ -454,6 +454,9 @@ impl Inner {
                 field(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, &Value::from(now))? {
+                continue;
+            }
             if resetwatch::due(&rule, row)? {
                 handle
                     .change_rule(
@@ -521,6 +524,9 @@ impl Inner {
                 field(&rule, "minutes").clone(),
             );
             let row = resetwatch::find(&rows, &family);
+            if resetwatch::early(row, &now)? {
+                continue;
+            }
             if is_word(field(&rule, "state"), "ready")
                 || (resetwatch::due(&rule, row)? && !resetwatch::unseen(&rule, row, &now)?)
             {

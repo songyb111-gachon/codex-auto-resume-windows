@@ -2,6 +2,7 @@
 use super::saved_home::{On, drive};
 use super::*;
 use car_adv_codex::codex::inuse;
+use car_adv_store::ledger::Answer;
 use car_adv_store::state::prompts::When;
 
 const DUE: f64 = 1_800_000_000.0;
@@ -112,3 +113,21 @@ fn a_daily_one_goes_for_the_last_day_that_fell() {
 }
 
 /// A clock an hour ahead made it ready while nothing could take it; put right, it waits for its own time again.
+#[test]
+fn a_clock_that_ran_ahead_does_not_send_one_before_its_time() {
+    scratch("overdue-ahead", &["prompt_queue"], |runtime| {
+        let id = saved(runtime, "at its time", "");
+        AT.set(Some(DUE + 60.0));
+        let offered = core_takes(runtime, &On).unwrap();
+        assert_eq!(words(&offered), [text("at its time")]);
+        AT.set(Some(DUE - HOUR));
+        assert!(core_takes(runtime, &On).unwrap().is_empty());
+        let taken = offered[0].clone().into_object().unwrap();
+        assert_eq!(core_answers(runtime, &taken, "claim"), Answer::Hold);
+        assert_eq!(row(runtime, &id)["state"], text("ready"));
+        AT.set(Some(DUE));
+        assert_eq!(core_takes(runtime, &On).unwrap(), offered);
+        assert_eq!(core_answers(runtime, &taken, "claim"), Answer::Defer);
+        inuse::forget(&runtime.paths.home);
+    });
+}

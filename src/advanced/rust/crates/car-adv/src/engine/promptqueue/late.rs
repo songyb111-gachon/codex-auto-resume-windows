@@ -40,6 +40,16 @@ pub(super) fn every(row: &Row) -> Option<i64> {
     }
 }
 
+/// Whether `row` was made ready by a clock that ran ahead: its own time is still to come.
+pub(super) fn early(row: &Row, now: f64) -> Result<bool, ()> {
+    let after_turn = word(PromptTrigger::AfterTurn.as_str());
+    match sql::get(row, "due_at") {
+        Value::Null => Ok(false),
+        _ if sql::py_eq(sql::get(row, "trigger"), &after_turn) => Ok(false),
+        due => Ok(now < number(due)?),
+    }
+}
+
 /// The last occurrence of `row` that fell by `now`: its own time for a message that goes once.
 pub(super) fn last(row: &Row, now: f64) -> Value {
     let due = sql::get(row, "due_at");

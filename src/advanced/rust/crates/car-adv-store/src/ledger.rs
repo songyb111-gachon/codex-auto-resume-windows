@@ -329,6 +329,9 @@ impl ClaimLedger<'_> {
                 return Ok(Answer::Hold);
             }
         }
+        if found.early(connection, now)? {
+            return Ok(Answer::Hold);
+        }
         let definition = self.state.registry.get_value(&found.capability).cloned();
         let armed = sql::first(
             connection,
@@ -544,6 +547,24 @@ struct Owned {
 }
 
 impl Owned {
+    /// A message whose own time is still to come: a clock that ran ahead made it ready, and was put right since. A
+    /// minute is let by, for the clocks of one look read moments apart.
+    fn early(&self, db: &Connection, now: f64) -> Result<bool> {
+        let query = if py::is_word(&self.capability, &["prompt_queue"]) {
+            format!(
+                "SELECT 1 FROM {ATTACHED}.prompts WHERE prompt_id=? AND trigger<>'after_turn' AND due_at>?"
+            )
+        } else if py::is_word(&self.capability, &["reset_message"]) {
+            format!(
+                "SELECT 1 FROM {ATTACHED}.reset_rules r JOIN {ATTACHED}.windows w
+                 ON w.bucket=r.bucket AND w.minutes=r.minutes WHERE r.rule_id=? AND w.last_closed_at>?"
+            )
+        } else {
+            return Ok(false);
+        };
+        sql::exists(db, &query, &[self.row.clone(), float(now + 60.0)])
+    }
+
     /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
     /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
     fn assigned(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {

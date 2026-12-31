@@ -254,7 +254,7 @@ mod choices;
 mod gaps;
 use choices::Cached;
 pub(super) use choices::{Counter, State};
-pub(super) use gaps::unseen;
+pub(super) use gaps::{early, unseen};
 
 pub fn count(rule: &Row, row: &Row) -> Value {
     Counter::read(rule).count(row).clone()
