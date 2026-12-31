@@ -18,6 +18,7 @@ fn row(tmp: &Scratch, path: &str, pid: u32, parent: u32) -> Program {
         pid,
         parent,
         created: Some(u64::from(pid) * 10),
+        withheld: false,
         // The process catalog reports the expanded image path even under a short TEMP.
         image: Some(car_platform::paths::try_realpath(path.to_str().unwrap()).unwrap()),
     }
@@ -126,6 +127,20 @@ fn missing_facts_cannot_clear_a_blocker() {
         scan.running_from(&tmp.path(r"app\bin\CodexAutoResume.exe"))
             .is_err()
     );
+    // The same program under another account of this PC: it is no part of this installation.
+    let mut foreign = hidden.clone();
+    foreign.withheld = true;
+    let list = List(vec![foreign]);
+    let scan = observe(&proof, &list, search()).unwrap();
+    for role in [Role::Holder, Role::Watcher] {
+        assert!(scan.occupants(role).unwrap().is_empty());
+    }
+    let host = tmp.path(r"app\bin\CodexAutoResume.exe");
+    assert!(scan.running_from(&host).unwrap().is_empty());
+    assert_eq!(
+        scan.still_running(Identity { pid: 2, created: 1 }),
+        Ok(false)
+    );
     assert!(observe(&proof, &List(vec![hidden.clone(), hidden]), search()).is_err());
     let mut changed = row(&tmp, "other.exe", 2, 0);
     changed.name = "old.exe".into();
@@ -218,4 +233,42 @@ fn a_resource_holder_must_still_have_the_observed_birth_time() {
         Err(Unreadable::Denied)
     );
     assert!(scan.file_holders(Path::new(r"..\outside"), &empty).is_err());
+}
+
+/// A program that was started by a short name keeps it in what Windows says of it.
+#[test]
+fn a_program_started_by_a_short_name_is_the_homes_own() {
+    let s = Scratch::new();
+    s.put(CONFIG, "");
+    const WINDOW: &str = "CodexAutoResumeSettings.exe";
+    s.put(WINDOW, "never run");
+    let Some(short) = car_platform::setup::short_path(&s.0) else {
+        return; // this volume keeps no short names
+    };
+    let folder = car_platform::deployment::Folder::open(&short).unwrap();
+    let lock = s.lock();
+    let locked = lock.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(short.to_str().unwrap()))
+        .unwrap();
+    let list = List(vec![Program {
+        pid: 9,
+        parent: 0,
+        created: Some(90),
+        withheld: false,
+        name: WINDOW.into(),
+        image: Some(short.join(WINDOW).display().to_string()),
+    }]);
+    let search = Search {
+        installer: 1,
+        starter: None,
+        cache: None,
+    };
+    let scan = observe(&proof, &list, search).unwrap();
+    let there = [Identity {
+        pid: 9,
+        created: 90,
+    }];
+    assert_eq!(scan.running_from(&short.join(WINDOW)).unwrap(), there);
+    assert_eq!(scan.occupants(Role::Dashboard).unwrap(), there);
 }

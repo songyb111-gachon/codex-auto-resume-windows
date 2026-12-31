@@ -49,6 +49,7 @@ struct Row {
     name: String,
     displayed: String,
     image: Option<String>,
+    withheld: bool,
     owned: bool,
     host: bool,
     launcher: bool,
@@ -120,6 +121,7 @@ pub fn observe<'a>(
             name,
             displayed: String::new(),
             image: None,
+            withheld: program.withheld,
             owned: false,
             host: false,
             launcher: false,
@@ -141,9 +143,19 @@ pub fn observe<'a>(
             }
             // Avoid opening unrelated paths (including network images).
             let spelling = car_platform::paths::normcase(path.to_str().ok_or(Unreadable::Invalid)?);
-            let near = inside(&spelling, &home.root)
-                || cache.as_ref().is_some_and(|root| inside(&spelling, root));
-            let image = if near { canonical(path)? } else { spelling };
+            let near = |spelling: &str| {
+                inside(spelling, &home.root)
+                    || cache.as_ref().is_some_and(|root| inside(spelling, root))
+            };
+            // A program started by a short name (RUNNER~1) keeps it: only the disk knows whose it is then.
+            let short = spelling.contains('~') && spelling.get(..3) == home.root.get(..3);
+            let image = if near(&spelling) {
+                canonical(path)?
+            } else if short {
+                canonical(path).unwrap_or(spelling)
+            } else {
+                spelling
+            };
             row.owned = inside(&image, &home.root);
             row.host = row.name.eq_ignore_ascii_case(HOST) && inside(&image, &bin);
             row.launcher = row.name.eq_ignore_ascii_case(LAUNCHER)
@@ -189,6 +201,8 @@ impl Observation<'_> {
     pub fn still_running(&self, who: Identity) -> Answer<bool> {
         match self.rows.iter().find(|r| r.pid == who.pid) {
             None => Ok(false),
+            // Its number is another account's now: whatever this one started, it can look at.
+            Some(row) if row.withheld => Ok(false),
             Some(row) => Ok(row.identity()? == who),
         }
     }
@@ -214,7 +228,9 @@ impl Observation<'_> {
             {
                 continue;
             }
-            if row.image.is_none() && row.relevant(role) {
+            // Another account's copy of the product is neither in this home nor under this account's lock. What
+            // else might hold a tree is met by the rename itself.
+            if row.image.is_none() && !row.withheld && row.relevant(role) {
                 return Err(Unreadable::Denied);
             }
             let selected = match role {
@@ -232,13 +248,6 @@ impl Observation<'_> {
 
     /// Unlike the removal wait, a specific image query has no exemptions.
     pub fn running_from(&self, file: &Path) -> Answer<Vec<Identity>> {
-        let name_on_disk = file.to_str().ok_or(Unreadable::Invalid)?;
-        if !inside(
-            &car_platform::paths::normcase(name_on_disk),
-            &self.home.root,
-        ) {
-            return Err(Unreadable::Invalid);
-        }
         let path = canonical(file)?;
         if !inside(&path, &self.home.root) {
             return Err(Unreadable::Invalid);
@@ -249,7 +258,7 @@ impl Observation<'_> {
             .ok_or(Unreadable::Invalid)?;
         let mut result = Vec::new();
         for row in &self.rows {
-            if row.image.is_none() && row.name.eq_ignore_ascii_case(name) {
+            if row.image.is_none() && !row.withheld && row.name.eq_ignore_ascii_case(name) {
                 if bundled_runtime_name(name) {
                     continue;
                 }
