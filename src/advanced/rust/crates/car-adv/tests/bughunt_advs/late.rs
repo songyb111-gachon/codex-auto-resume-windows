@@ -281,3 +281,54 @@ fn nothing_is_done_where_the_place_in_the_messages_cannot_be_kept() {
 
 const UNWRITTEN: &str = "CREATE TRIGGER no_success BEFORE UPDATE OF state ON outbox WHEN NEW.state = 'sent' \
                          BEGIN SELECT RAISE(ABORT, 'not written'); END;";
+
+/// The code stands behind more messages than one reply holds: many short ones, long ones, ones too long to read alone.
+#[test]
+fn a_pairing_gets_through_a_full_mailbox() {
+    for (units, before, most) in [(50, 300, 30), (4096, 40, 60), (6000, 40, 60)] {
+        let home = Home::new(&format!("mailbox-{units}"));
+        let secrets = Secrets::new(home.registry(), Arc::new(Vault::default()));
+        assert!(save(&home, &secrets, bot(BOT)));
+        let long = r"\u00e9".repeat(units);
+        let of = |id: u64| {
+            let (chat, text) = if id > before {
+                (42, "123456")
+            } else {
+                (7, &*long)
+            };
+            format!(
+                r#"{{"update_id":{id},"message":{{"chat":{{"id":{chat}}},"text":"{text}","reply_to_message":{{"text":"{text}"}}}}}}"#
+            )
+        };
+        let reads = AtomicU64::new(0);
+        let service = Service(|r: &http::Request| {
+            assert!(
+                reads.fetch_add(1, Ordering::Relaxed) < most,
+                "{units}: not through it yet"
+            );
+            let asked = |name: &str| -> Option<u64> {
+                let rest = r.url.split_once(&format!("{name}="))?.1;
+                rest.split('&').next().unwrap().parse().ok()
+            };
+            let first = asked("offset").unwrap().max(1);
+            let last = (first + asked("limit").unwrap_or(100)).min(before + 2);
+            let found: Vec<String> = (first..last).map(of).collect();
+            let whole = format!(r#"{{"ok":true,"result":[{}]}}"#, found.join(","));
+            accepted(&whole[..whole.len().min(http::MAX_REPLY)])
+        });
+        keep::begin_pairing(&home.0, &"123456".into(), home.clock()).unwrap();
+        let waited = AtomicU64::new(0);
+        let exit = channels::pair(
+            &home,
+            &secrets,
+            &service,
+            &|| (NOW + waited.load(Ordering::Relaxed)) as f64,
+            &|seconds| {
+                waited.fetch_add(seconds as u64, Ordering::Relaxed);
+            },
+        );
+        assert_eq!(exit.unwrap(), 0, "{units}");
+        assert_eq!(chat(&secrets).as_deref(), Some("42"));
+        assert!(waited.load(Ordering::Relaxed) <= 20, "{units}");
+    }
+}
