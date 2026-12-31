@@ -560,7 +560,8 @@ impl Watch<'_> {
     }
 
     /// `by_time()`: step 1 for every family a pending rule names, with no reading - what P2 asks first. A family last
-    /// seen longer ago than its window lasts holds what counted its resets before anything of it is counted as due.
+    /// seen longer ago than its window lasts holds what counted its resets, except what its known reset made due less
+    /// than a day ago.
     pub fn by_time(&self) -> Result<Vec<(Family, Row)>, Raised> {
         let rules = self
             .resets
@@ -570,10 +571,8 @@ impl Watch<'_> {
         let mut rows = Vec::new();
         for (family, row) in self.rows(&rules)? {
             let after = by_time(&row, &now.into())?.0;
-            if gaps::gap(&row, now) {
-                self.unseen(&rules, &family, &after)
-                    .map_err(Failed::raised)?;
-            }
+            self.unseen(&rules, &family, &after, now)
+                .map_err(Failed::raised)?;
             rows.push((family, after));
         }
         self.resets
