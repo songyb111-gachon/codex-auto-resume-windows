@@ -267,7 +267,7 @@ class Nu13Parts(unittest.TestCase):
                                  "setup_words": len(nu13.SETUP), "history_words": len(nu13.HISTORY),
                                  "logs76_words": len(nu13.LOGS76), "memnow_words": len(nu13.MEMNOW),
                                  "agent_words": len(nu13.AGENT_WORDS), "read_words": len(nu13.READ_WORDS),
-                                 "long_history": 1, "sort_words": len(nu13.SORT)})
+                                 "long_history": 1, "message_words": len(nu13.MESSAGE_WORDS), "sort_words": len(nu13.SORT)})
         per = sum(kinds.values())
         judged = []
 

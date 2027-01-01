@@ -80,7 +80,7 @@ from pathlib import Path
 import re
 import sys
 
-from rustdiff.gen_catalogs import AGENT_WORDS, LONG_HISTORY, READ_WORDS, SORT_WORDS as SORT
+from rustdiff.gen_catalogs import AGENT_WORDS, LONG_HISTORY, MESSAGE_WORDS, READ_WORDS, SORT_WORDS as SORT
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
@@ -238,11 +238,11 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
     pages = got.count("window.__CODEX_AUTO_RESUME_CATALOGS__=")
-    sorting = dict.fromkeys(SORT + AGENT_WORDS + LONG_HISTORY, 0)
+    sorting = dict.fromkeys(SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS, 0)
     reads = dict.fromkeys(READ_WORDS, 0)
     entries = compatible = moved = setup = maker = history = logs76 = memnow = weekly = 0
     for ours, old in pairs():
-        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + LONG_HISTORY + READ_WORDS:
+        for key in ADDED + MOVED + SETUP + HISTORY + LOGS76 + MEMNOW + SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS + READ_WORDS:
             value = ours.get(key)
             if value is None:
                 continue
@@ -271,7 +271,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                         logs76 += count
                                     elif key in READ_WORDS:
                                         reads[key] += count
-                                    elif key in SORT + AGENT_WORDS + LONG_HISTORY:
+                                    elif key in SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS:
                                         sorting[key] += count
                                     elif key in MEMNOW:
                                         memnow += count
@@ -295,7 +295,7 @@ def take_out(got: str, want=None) -> tuple[str, dict]:
                                             logs76 += count
                                         elif key in READ_WORDS:
                                             reads[key] += count
-                                        elif key in SORT + AGENT_WORDS + LONG_HISTORY:
+                                        elif key in SORT + AGENT_WORDS + LONG_HISTORY + MESSAGE_WORDS:
                                             sorting[key] += count
                                         elif key in MEMNOW:
                                             memnow += count
@@ -435,6 +435,7 @@ def added_per_catalog() -> dict | None:
                  "agent_words": sum(key in AGENT_WORDS for key in added),
                  "read_words": sum(key in READ_WORDS for key in added),
                  "long_history": sum(key in LONG_HISTORY for key in added),
+                 "message_words": sum(key in MESSAGE_WORDS for key in added),
                  "sort_words": sum(key in SORT for key in added)}
         if sum(kinds.values()) != len(added) or any(key not in ours for key in old) or found not in (None, kinds):
             return None

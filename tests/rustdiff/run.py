@@ -332,6 +332,8 @@ def main(argv=None) -> int:
     for entry in (ROOT / "src", ROOT / "tests"):
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
+    if str(ROOT) not in sys.path:
+        sys.path.append(str(ROOT))  # the tests some families take their worlds from import scripts.build
     import importlib
 
     from rustdiff import core, refpython, reference

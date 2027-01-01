@@ -82,6 +82,10 @@ READ_WORDS = ("compat.read.documented", "compat.read.history", "compat.read.queu
 AMENDED += READ_WORDS
 LONG_HISTORY = ("why.history_page_budget",)
 AMENDED += LONG_HISTORY
+# v0.6.31: the question before a message that is still being written is closed, and Pending's line for a message of the
+# person's own whose last look could not be made. The Dashboard says the first and the core the second.
+MESSAGE_WORDS = ("confirm.close_message", "pending.retry_message")
+AMENDED += MESSAGE_WORDS
 
 
 def apart_from_amended(name: str, wanted: bytes, tagged: bytes) -> list[str]:
