@@ -2305,6 +2305,7 @@
         "if ($NoStartup) { $handed += '-SkipStartup' }",
         "if ($plan.Verdict -eq 'change') { $handed += '-AllowEditionChange' }",
         "$handed += '-DeleteSavedAccounts'",
+        "$placed = Request-DashboardPlace -Unpacked $unpacked -Handed $handed",
         "$byDashboard = Request-DashboardStart -Program $setupProgram -Handed $handed -Work $work",
         "try { $setupRun = Start-Process -FilePath $setupProgram -ArgumentList $handed -WorkingDirectory (Split-Path -Parent $setupProgram) -PassThru }",
         "$installer = Join-Path $unpacked 'install\\install.ps1'",
@@ -2584,6 +2585,15 @@
       ]
     },
     {
+      "path": "src/rust/crates/car-installer/src/start/place.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "ordinary(&folder.join(\"install\").join(\"install.ps1\"), true).then_some(Placed {"
+      ]
+    },
+    {
       "path": "src/rust/crates/car-legacy/src/lib.rs",
       "versions": [
         "tree"
@@ -2591,6 +2601,15 @@
       "source": [
         "console!(Command, 1, [SETUP, \"uninstall\"]),",
         "console!(Command, 1, [SETUP, \"uninstall\", \"--purge\"]),"
+      ]
+    },
+    {
+      "path": "src/rust/crates/car-place/src/lib.rs",
+      "versions": [
+        "tree"
+      ],
+      "source": [
+        "script: archive.root.join(\"install\").join(\"install.ps1\"),"
       ]
     },
     {
