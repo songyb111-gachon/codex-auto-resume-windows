@@ -4188,10 +4188,11 @@
       "class": "H",
       "decision": "published-python",
       "commits": [
-        "4c4d8baf9"
+        "4c4d8baf9",
+        "a6c0f74fd"
       ],
-      "sha256": "ebcafc776ff8792faf1d4fdb7d96dd3864f09ceb690ab7ecee13b8bc6bc98bd5",
-      "keeps": "Reads the same shipped Python, scripts and window sources for each surface assertion. Keeps the test cases and their assertions on the same source inputs in the new layout. csharp1228: Native runtime dependencies are enumerated and window sources scanned. Match actual TOML keys. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
+      "sha256": "405f6e3776097e61498c749368d84750b6c8067d31b9397425255880bf820fd9",
+      "keeps": "Reads the same shipped Python, scripts and window sources for each surface assertion. Keeps the test cases and their assertions on the same source inputs in the new layout. csharp1228: Native runtime dependencies are enumerated and window sources scanned. Match actual TOML keys. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout. The list of the window's crates names car-place too, which puts an update in its place."
     },
     "tests/test_version_picker_advanced_readable.py": {
       "class": "H",
