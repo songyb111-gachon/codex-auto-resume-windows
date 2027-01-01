@@ -161,10 +161,22 @@ fn foreign_or_uncertain_sources_follow_the_script_commands_and_words() {
         "locked",
         "retry",
         "change",
+        "addlate",
+        "listlate",
+        "installlate",
     ] {
         let installing = matches!(
             case,
-            "add" | "repoint" | "sub" | "conflict" | "locked" | "retry" | "change"
+            "add"
+                | "repoint"
+                | "sub"
+                | "conflict"
+                | "locked"
+                | "retry"
+                | "change"
+                | "addlate"
+                | "listlate"
+                | "installlate"
         );
         let mut io = Scripted::default();
         let mut rows = Vec::new();
@@ -184,9 +196,12 @@ fn foreign_or_uncertain_sources_follow_the_script_commands_and_words() {
                 row(1, "Already added from a different source");
                 row(1, "");
             }
-            row(0, "");
-            row(0, &market);
+            row(if case == "addlate" { -1 } else { 0 }, "");
+            if case != "addlate" {
+                row(if case == "listlate" { -1 } else { 0 }, &market);
+            }
             match case {
+                "installlate" => row(-1, ""),
                 "add" | "repoint" => row(0, ""),
                 "locked" => row(1, "OS ERROR 5"),
                 "retry" => {

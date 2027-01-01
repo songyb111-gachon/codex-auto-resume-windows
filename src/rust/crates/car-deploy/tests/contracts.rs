@@ -284,6 +284,54 @@ fn an_update_of_a_home_without_a_version_needs_to_say_what_was_there() {
     }
 }
 
+/// An updater tells what it saw as it began. An older one tells nothing, and then there must be an installation; one that
+/// found no engine tells the version of the folder's manifest beside an empty one.
+#[test]
+fn an_update_goes_on_only_over_the_installation_it_began_for() {
+    let home = |version: &'static str, manifest: &'static str| ObservedHome {
+        edition: (!manifest.is_empty()).then_some(Edition::Standard),
+        version,
+        manifest,
+        ..Default::default()
+    };
+    let saw = || {
+        Some(ExpectedHome {
+            edition: Some(Edition::Standard),
+            version: "",
+            manifest: Some("0.6.29"),
+            pending: None,
+        })
+    };
+    for (updating, expected, now, ok) in [
+        (true, None, home("", ""), false),
+        (false, None, home("", ""), true),
+        (true, None, home("0.6.29", "0.6.29"), true),
+        (true, saw(), home("", "0.6.29"), true),
+        (false, saw(), home("", "0.6.29"), true),
+        (true, saw(), home("", "0.6.28"), false),
+        (false, saw(), home("", "0.6.28"), false),
+        (true, saw(), home("0.6.29", "0.6.29"), false),
+        (false, saw(), home("0.6.29", "0.6.29"), false),
+    ] {
+        let told = format!("{updating} {expected:?} {now:?}");
+        let asked = Request::parse(
+            Origin::Script {
+                updating,
+                expected,
+                confirmation: None,
+            },
+            &["-Silent"],
+            Archive {
+                version: "0.6.31",
+                edition: Edition::Standard,
+            },
+            &now,
+            Answers::default(),
+        );
+        assert_eq!(asked.is_ok(), ok, "{told}");
+    }
+}
+
 #[test]
 fn answers_are_consumed_once() {
     let t = "0123456789abcdef0123456789abcdef";
