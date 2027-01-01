@@ -9,7 +9,10 @@ fn pause_requires_matching_words_on_the_second_read() {
     let kept = "a".repeat(64);
     for (case, second) in [
         ("marker gone", Ok(Value::Array(vec![]))),
-        ("words never kept", Ok(Value::Array(vec![item(&odd, &kept)]))),
+        (
+            "words never kept",
+            Ok(Value::Array(vec![item(&odd, &kept)])),
+        ),
         (
             "multiple texts",
             Ok(Value::Array(vec![object(vec![

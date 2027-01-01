@@ -55,6 +55,25 @@ def seed(path, version):
     return records
 
 
+@contextmanager
+def scratch(seconds=30.0):
+    """A folder of its own. Windows can hold a program for a moment after it ended (`put_back` in
+    test_rust_updown met the same WinError 5); a hold longer than `seconds` is raised as before."""
+    made = tempfile.TemporaryDirectory(prefix="car-pub-")
+    try:
+        yield made.name
+    finally:
+        deadline = time.monotonic() + seconds
+        while True:
+            try:
+                made.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
+
+
 class Round(unittest.TestCase):
     """One edition and release, its own scratch PC, object names, archive extractions and processes."""
     def run_pair(self, edition, version, archive, dist):
@@ -64,7 +83,7 @@ class Round(unittest.TestCase):
         self.edition = edition
         self.label = f"{edition} {version}"
         started = time.monotonic()
-        with tempfile.TemporaryDirectory(prefix="car-pub-") as folder:
+        with scratch() as folder:
             self.pc = up.proofs.Scratch(Path(folder))
             self.home = self.pc.home
             self.old = pub.Stage(self.pc, archive, edition, version)

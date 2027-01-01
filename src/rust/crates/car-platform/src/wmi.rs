@@ -311,7 +311,10 @@ mod tests {
         let answer = bounded(&SLOT, Duration::from_secs(60), move |start| {
             create(&whoami, start).unwrap_or_else(|answer| answer)
         });
-        assert!(matches!(answer, Answer::Started(id) if id > 0), "{answer:?}");
+        assert!(
+            matches!(answer, Answer::Started(id) if id > 0),
+            "{answer:?}"
+        );
     }
 
     #[cfg(feature = "ui")]
