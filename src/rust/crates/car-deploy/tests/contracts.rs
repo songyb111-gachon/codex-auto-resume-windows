@@ -241,79 +241,43 @@ fn confirmation_and_expected_home() {
     }
 }
 
-/// An updater that names no version found nothing it could read. Only one that says what it saw instead is believed.
+/// An updater tells what it saw as it began, and only that installation is replaced. Where it names no version, its word
+/// about the manifest or the line of an unfinished run is believed; an older one tells nothing, and then there must be one.
 #[test]
-fn an_update_of_a_home_without_a_version_needs_to_say_what_was_there() {
-    let line = "standard stopped on 0.6.28";
-    let now = ObservedHome {
+fn an_update_goes_on_only_over_the_installation_it_began_for() {
+    const LINE: &str = "standard stopped on 0.6.28";
+    let home = |version, manifest, pending| ObservedHome {
         edition: Some(Edition::Standard),
-        pending: Some(line),
+        version,
+        manifest,
+        pending,
         ..Default::default()
     };
-    let saw = |manifest, pending| {
-        Some(ExpectedHome {
+    let (unfinished, gone) = (home("", "", Some(LINE)), home("", "", None));
+    let (whole, no_engine) = (home("0.6.29", "0.6.29", None), home("", "0.6.29", None));
+    let other = home("", "0.6.28", None);
+    for (updating, now, saw, ok) in [
+        (true, &unfinished, None, false),
+        (true, &unfinished, Some((None, None)), false),
+        (true, &unfinished, Some((Some(""), None)), false),
+        (true, &unfinished, Some((None, Some(LINE))), true),
+        (true, &unfinished, Some((Some(""), Some(LINE))), true),
+        (true, &gone, None, false),
+        (false, &gone, None, true),
+        (true, &whole, None, true),
+        (true, &no_engine, Some((Some("0.6.29"), None)), true),
+        (false, &no_engine, Some((Some("0.6.29"), None)), true),
+        (true, &other, Some((Some("0.6.29"), None)), false),
+        (false, &other, Some((Some("0.6.29"), None)), false),
+        (true, &whole, Some((Some("0.6.29"), None)), false),
+        (false, &whole, Some((Some("0.6.29"), None)), false),
+    ] {
+        let expected = saw.map(|(manifest, pending)| ExpectedHome {
             edition: Some(Edition::Standard),
             version: "",
             manifest,
             pending,
-        })
-    };
-    for (expected, ok) in [
-        (None, false),
-        (saw(None, None), false),
-        (saw(Some(""), None), false),
-        (saw(None, Some(line)), true),
-        (saw(Some(""), Some(line)), true),
-    ] {
-        let said = format!("{expected:?}");
-        let result = Request::parse(
-            Origin::Script {
-                updating: true,
-                expected,
-                confirmation: None,
-            },
-            &["-Silent"],
-            Archive {
-                version: "2",
-                edition: Edition::Standard,
-            },
-            &now,
-            Answers::default(),
-        );
-        assert_eq!(result.is_ok(), ok, "{said}");
-    }
-}
-
-/// An updater tells what it saw as it began. An older one tells nothing, and then there must be an installation; one that
-/// found no engine tells the version of the folder's manifest beside an empty one.
-#[test]
-fn an_update_goes_on_only_over_the_installation_it_began_for() {
-    let home = |version: &'static str, manifest: &'static str| ObservedHome {
-        edition: (!manifest.is_empty()).then_some(Edition::Standard),
-        version,
-        manifest,
-        ..Default::default()
-    };
-    let saw = || {
-        Some(ExpectedHome {
-            edition: Some(Edition::Standard),
-            version: "",
-            manifest: Some("0.6.29"),
-            pending: None,
-        })
-    };
-    for (updating, expected, now, ok) in [
-        (true, None, home("", ""), false),
-        (false, None, home("", ""), true),
-        (true, None, home("0.6.29", "0.6.29"), true),
-        (true, saw(), home("", "0.6.29"), true),
-        (false, saw(), home("", "0.6.29"), true),
-        (true, saw(), home("", "0.6.28"), false),
-        (false, saw(), home("", "0.6.28"), false),
-        (true, saw(), home("0.6.29", "0.6.29"), false),
-        (false, saw(), home("0.6.29", "0.6.29"), false),
-    ] {
-        let told = format!("{updating} {expected:?} {now:?}");
+        });
         let asked = Request::parse(
             Origin::Script {
                 updating,
@@ -322,13 +286,13 @@ fn an_update_goes_on_only_over_the_installation_it_began_for() {
             },
             &["-Silent"],
             Archive {
-                version: "0.6.31",
+                version: "2",
                 edition: Edition::Standard,
             },
-            &now,
+            now,
             Answers::default(),
         );
-        assert_eq!(asked.is_ok(), ok, "{told}");
+        assert_eq!(asked.is_ok(), ok, "{updating} {now:?} {saw:?}");
     }
 }
 
