@@ -4,7 +4,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::System::{
-    Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
+    Com::{
+        CLSCTX_INPROC_SERVER, CoCreateInstance, CoSetProxyBlanket, EOAC_NONE,
+        RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
+    },
     Variant::VARIANT,
     Wmi::{
         IWbemCallResult, IWbemClassObject, IWbemLocator, WBEM_E_TIMED_OUT,
@@ -217,6 +220,10 @@ fn properties(mut get: impl FnMut(windows::core::PCWSTR) -> Option<VARIANT>) -> 
     })
 }
 
+// As rpcdce.h names them.
+const RPC_C_AUTHN_WINNT: u32 = 10;
+const RPC_C_AUTHZ_NONE: u32 = 0;
+
 fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
     start.remaining()?;
     let _apartment = crate::win::Apartment::sta()?;
@@ -233,6 +240,18 @@ fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
             0,
             &empty,
             None,
+        )?;
+        // The service starts a program only as its caller. A connection's default lets it see who that is, and every
+        // start is then refused.
+        CoSetProxyBlanket(
+            &services,
+            RPC_C_AUTHN_WINNT,
+            RPC_C_AUTHZ_NONE,
+            None,
+            RPC_C_AUTHN_LEVEL_CALL,
+            RPC_C_IMP_LEVEL_IMPERSONATE,
+            None,
+            EOAC_NONE,
         )?;
         let class = |name: &BSTR| {
             start.request(|flags, out, call| {
@@ -279,6 +298,21 @@ fn create(line: &str, start: Start<'_>) -> Result<Answer, Answer> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only on GitHub's runners: a real start, of a program of Windows' own that ends by itself.
+    #[test]
+    fn windows_lets_the_caller_start_a_program() {
+        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+            eprintln!("not a runner: no program is started");
+            return;
+        }
+        static SLOT: AtomicBool = AtomicBool::new(false);
+        let whoami = crate::cmdline::quote_argument(r"C:\Windows\System32\whoami.exe");
+        let answer = bounded(&SLOT, Duration::from_secs(60), move |start| {
+            create(&whoami, start).unwrap_or_else(|answer| answer)
+        });
+        assert!(matches!(answer, Answer::Started(id) if id > 0), "{answer:?}");
+    }
 
     #[cfg(feature = "ui")]
     #[test]
