@@ -409,5 +409,73 @@
     ]
    }
   }
+ },
+ "an update cut before setup, then a later version": {
+  "why": "The native installation keeps its own record of a run that is not finished. It settles that run first, out of the later archive, and then begins with the lines of every installation. It asks a watcher whose stop was under way to end before it puts the earlier version back.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "+     watcher: stopped",
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ stop",
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "a change of edition cut after setup, then this edition's archive": {
+  "why": "The native installation keeps its own record of a run that is not finished. It puts the earlier version back first and then begins with the lines of every installation. It asks whether a watcher still runs before it moves the program files.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   },
+   "step 2": {
+    "lines": [
+     "- edition: standard",
+     "-   [ok] Found Codex",
+     "-   Updating program files",
+     "-   Keeping app.old-<stamp> until this installation is complete",
+     "-   Keeping runtime.old-<stamp> until this installation is complete",
+     "-   Stopping the running watcher so the new version takes over",
+     "-   [ok] The previous watcher stopped",
+     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
+     "+ edition: standard",
+     "+   [ok] Found Codex",
+     "+   Updating program files"
+    ],
+    "core": [
+     "+ watcher-running",
+     "+ watcher-running"
+    ]
+   }
+  }
+ },
+ "an update cut after stop, then a removal": {
+  "why": "The native installation keeps its own record of a run that is not finished; the removal takes it away with the rest.",
+  "differences": {
+   "step 1": {
+    "files": [
+     "+ .codex-auto-resume-deploy"
+    ]
+   }
+  }
  }
 }
