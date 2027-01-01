@@ -474,9 +474,7 @@ impl Run<'_> {
                     }));
                     if let Some(start) = unstarted {
                         // It could not all be put back, so only the reason is said, and nothing of what was left.
-                        out.say(
-                            [start.why().diagnostic(), M::Unsigned, M::SigningLink].map(M::line),
-                        );
+                        out.say(start.reason().into_iter().map(M::line));
                     }
                     if settling || !settles(self.home, &stopped, transaction) {
                         self.reopen(&mut stopped, &environment, out);

@@ -298,12 +298,19 @@ impl Locked<'_> {
         })
     }
 }
-fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Result<()> {
+fn idle(
+    site: &Installation<'_>,
+    home: &Folder,
+    child: Option<Identity>,
+    moved: Stamp,
+) -> Result<()> {
     let scan = site.settled()?;
     if let Some(who) = child {
         require(!scan.still_running(who)?)?;
     }
-    for path in [CORE, home::REQUIRED[1], home::REQUIRED[2]] {
+    // The version that was being left is asked from where it was moved to.
+    let aside = CORE.replacen(Tree::App.name(), &Tree::App.aside(moved), 1);
+    for path in [CORE, home::REQUIRED[1], home::REQUIRED[2], &aside] {
         require(scan.running_from(&home.path().join(path))?.is_empty())?;
     }
     Ok(())
@@ -364,7 +371,12 @@ impl Run<'_> {
         &mut self,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Option<Resolution>> {
-        idle(self.site, self.home, self.record.progress.child)?;
+        idle(
+            self.site,
+            self.home,
+            self.record.progress.child,
+            self.intent().stamp,
+        )?;
         if self.saved()?.rollback == Undo::Kept {
             return self.keep_new(io.out);
         }
@@ -531,7 +543,7 @@ impl Run<'_> {
         end(
             io.out,
             Outcome::Failed(match self.unstarted {
-                Some(unstarted) => F::EngineStart(unstarted.why(), stage),
+                Some(unstarted) => unstarted.failure(stage),
                 None if moved && !changed => F::CopyRestored,
                 None => F::Rollback(Rollback::Restored),
             }),

@@ -350,7 +350,7 @@ fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
             fs::read(mapped(&s, "home", MANIFEST)).unwrap(),
             if refused { OLD } else { NEW }
         );
-        if refused {
+        if refused && !itself {
             assert_eq!(case.calls, [Role::PrepareChange]);
             assert!(!case.lines.contains(&M::CopyFiles.line().text));
             assert!(!s.path(r"home\app.old-20260101121314").exists());

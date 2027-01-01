@@ -21,6 +21,10 @@ impl Tree {
             Self::Runtime => "runtime",
         }
     }
+    /// Its name while the version in it is being replaced.
+    pub(crate) fn aside(self, stamp: Stamp) -> String {
+        format!("{}.old-{}", self.name(), stamp.digits())
+    }
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Stamp([u8; 14]);
@@ -121,7 +125,7 @@ impl Journal {
         self.stamp
     }
     pub fn aside(&self, tree: Tree) -> String {
-        format!("{}.old-{}", tree.name(), self.stamp.digits())
+        tree.aside(self.stamp)
     }
 
     /// The same journal for this home, where the name of another folder stands in it.

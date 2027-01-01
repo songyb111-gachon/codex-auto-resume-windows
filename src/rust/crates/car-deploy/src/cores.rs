@@ -8,6 +8,7 @@ use crate::forward::{ClaimReply, Launch, Unstarted, Worker};
 use crate::home::{self, unreadable};
 use crate::output::{Detail, Line, Message as M, Name, Stream as Said, refusal};
 use crate::plugin;
+use crate::records::journal::{Stamp, Tree};
 use crate::request::Removal;
 use crate::windows::{self, Catalog, Desktop, Release, System, Timer, Wait};
 use car_platform::addremove::KEEP_ENTRY_ENV;
@@ -207,6 +208,17 @@ impl Places {
         line.extend(NO_REMOTE_DEBUG.map(str::to_owned));
         line.push(text(setup)?);
         Ok(Some(line))
+    }
+
+    /// The core in the program folder that was moved away at `stamp`, and no other one where it is gone.
+    fn aside(&self, proof: &VerifiedHome<'_>, stamp: Stamp) -> Answer<String> {
+        if home::canonical(&self.home)? != proof.root {
+            return Err(Unreadable::Changed);
+        }
+        let core = self
+            .home
+            .join(CORE.replacen(Tree::App.name(), &Tree::App.aside(stamp), 1));
+        core.to_str().map(str::to_owned).ok_or(Unreadable::Invalid)
     }
 
     fn environment(
@@ -409,6 +421,7 @@ impl Engine for Cores<'_> {
                 }
                 (line, _) => line,
             },
+            Source::Aside(proof, stamp) => Some(vec![self.places.aside(proof, stamp)?]),
         };
         let Some(line) = line else {
             return Ok(1);

@@ -97,8 +97,8 @@ impl Run<'_> {
                 }
             }
             self.done(Quiescing, io.out)?;
-            self.prepare(watcher.finishing(), io.worker, io.out)?;
-            self.replace(&mut watcher, io.worker, io.out)?;
+            let itself = self.prepare(watcher.finishing(), io.worker, io.out)?;
+            self.replace(itself, &mut watcher, io.worker, io.out)?;
             self.configure(support, &mut watcher, &mut closed, io)
         })();
         let mut stop = match result {
@@ -134,12 +134,44 @@ impl Run<'_> {
         Err(stop)
     }
 
+    /// Whether the version that is being left settles what it has under way itself: that is asked of it once the new one
+    /// has been seen to run ([`Self::take_back`]), because what it takes back is gone.
+    fn settles_itself(&self) -> Result<bool> {
+        Ok(file(self.home, CORE)?
+            && edition(self.home)? == Edition::Advanced
+            && self
+                .home
+                .read(r"app\scripts\bootstrap.ps1", 4 * 1024 * 1024)?
+                .is_some_and(|(bytes, _)| {
+                    String::from_utf8_lossy(&bytes)
+                        .to_ascii_lowercase()
+                        .contains("'prepare-change'")
+                }))
+    }
+
+    /// Up to here a run that stops gives the version that was installed back with everything it was waiting for.
+    fn take_back(&mut self, worker: &mut dyn Worker, out: &mut dyn Output) -> Result<()> {
+        self.record.progress.conversion_possible = true;
+        self.store.checkpoint(&self.record)?;
+        let source = Source::Aside(self.site.proof, self.intent().stamp);
+        if worker.run(source, Role::PrepareChange, out) == Ok(0) {
+            return Ok(());
+        }
+        Err(self.not_taken_over(Unstarted::Unsettled))
+    }
+
+    fn not_taken_over(&self, why: Unstarted) -> Stop {
+        let mut stop = Stop::new(Some(self.recovery()), None);
+        stop.unstarted = Some(why);
+        stop
+    }
+
     fn prepare(
         &mut self,
         finishing: bool,
         worker: &mut dyn Worker,
         out: &mut dyn Output,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         self.begin(Prepared, out)?;
         for path in ["app", "runtime"] {
             if Home::inspect(self.archive, Path::new(path))? != Some(Kind::Directory) {
@@ -151,30 +183,21 @@ impl Run<'_> {
                 return Err(failed(out, F::InvalidPayload(Location(path))));
             }
         }
+        let mut itself = false;
         if self.from() == Some(Edition::Advanced)
             && (finishing || file(self.home, Path::new(SETTINGS).join("advanced.sqlite"))?)
         {
             if finishing {
                 return Err(failed(out, F::Conversion));
             }
-            let outgoing = file(self.home, CORE)?
-                && self
-                    .home
-                    .read(r"app\scripts\bootstrap.ps1", 4 * 1024 * 1024)?
-                    .is_some_and(|(bytes, _)| {
-                        String::from_utf8_lossy(&bytes)
-                            .to_ascii_lowercase()
-                            .contains("'prepare-change'")
-                    });
-            let source = if outgoing {
-                Source::Installed(self.site.proof)
-            } else {
-                Source::Archive
-            };
-            self.record.progress.conversion_possible = true;
-            self.store.checkpoint(&self.record)?;
-            if worker.run(source, Role::PrepareChange, out) != Ok(0) {
-                return Err(failed(out, F::Conversion));
+            itself = self.settles_itself()?;
+            if !itself {
+                // The archive's core of another edition takes nothing back. It only looks whether anything is under way.
+                self.record.progress.conversion_possible = true;
+                self.store.checkpoint(&self.record)?;
+                if worker.run(Source::Archive, Role::PrepareChange, out) != Ok(0) {
+                    return Err(failed(out, F::Conversion));
+                }
             }
         }
         if self.entering() {
@@ -189,7 +212,8 @@ impl Run<'_> {
                 ));
             }
         }
-        self.done(Prepared, out)
+        self.done(Prepared, out)?;
+        Ok(itself)
     }
 
     pub(super) fn save_settings(&mut self) -> Result<()> {
@@ -211,6 +235,7 @@ impl Run<'_> {
 
     fn replace(
         &mut self,
+        itself: bool,
         watcher: &mut Handover<'_>,
         worker: &mut dyn Worker,
         out: &mut dyn Output,
@@ -243,27 +268,30 @@ impl Run<'_> {
         self.record.progress.tagged = true;
         self.done(Copying, out)?;
         self.begin(TreesCopied, out)?;
+        // Whether this PC lets the new core run is asked where it stays, while everything it replaces is still there.
+        // One that has gone from the copy is told below.
+        let there = file(self.home, CORE)?;
+        if there {
+            if let Some(why) = worker.first_start(self.home)? {
+                return Err(self.not_taken_over(why));
+            }
+            if itself {
+                self.take_back(worker, out)?;
+            }
+        }
+        // Whoever finds this word goes on with the new version: it is written once nothing is left to be settled.
         if let Some(plan) = &journal {
             let copied = Journal::new(plan.stamp(), plan.trees(), self.written, true)?;
             self.store.publish_journal(&copied)?;
         }
         self.done(TreesCopied, out)?;
-        // Whether this PC lets the new core run is asked where it stays, while everything it replaces is still there.
-        // One that has gone from the copy is told below.
-        if file(self.home, CORE)?
-            && let Some(unstarted) = worker.first_start(self.home)?
-        {
-            let mut stop = crate::forward::Stop::new(Some(self.recovery()), None);
-            stop.unstarted = Some(unstarted);
-            return Err(stop);
-        }
         self.begin(RootsReplacing, out)?;
         for file in [RootFile::Dashboard, RootFile::Icon] {
             self.backup(file)?;
             self.replace_root(file, out)?;
         }
         self.sweep(false)?;
-        if !file(self.home, CORE)? {
+        if !(there && file(self.home, CORE)?) {
             return Err(failed(
                 out,
                 F::LostCore {

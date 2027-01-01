@@ -47,7 +47,7 @@ fn stopped(s: &Scratch, fresh: bool, why: Unstarted) -> Case {
 }
 
 fn last(why: Unstarted, stage: crate::outcome::Stage) -> Vec<String> {
-    Outcome::Failed(F::EngineStart(why.why(), stage))
+    Outcome::Failed(why.failure(stage))
         .last()
         .into_iter()
         .map(|m| m.line().text)

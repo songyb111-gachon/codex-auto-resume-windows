@@ -251,6 +251,8 @@ mod committed;
 mod endings;
 #[path = "first_start.rs"]
 mod first_start;
+#[path = "leaving.rs"]
+mod leaving;
 #[path = "older.rs"]
 mod older;
 #[path = "recover.rs"]
