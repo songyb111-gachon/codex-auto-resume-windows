@@ -457,29 +457,34 @@ impl Run<'_> {
                 );
             }
         }
+        // Its watcher was seen to run by the setup that started it.
+        let mut seen = false;
         if self.saved()?.rollback == Undo::Registering {
             // The version that follows sets itself up in its place, and starts the watcher that is still owed.
             // A watcher that ran before may have been stopped by an installation that was cut before this one began.
             // Only the archive's core tells one that is off from one nobody can tell of.
-            again |= back
-                && !self.goes_on
-                && self.intent().running
-                && io
-                    .worker
-                    .run(Source::Archive, Role::WatcherRunning, &mut Unheard)
-                    == Ok(1);
+            again = again
+                || back
+                    && !self.goes_on
+                    && self.intent().running
+                    && io
+                        .worker
+                        .run(Source::Archive, Role::WatcherRunning, &mut Unheard)
+                        == Ok(1);
             let code = if back && !self.goes_on && again {
                 require(home::can_restart(self.home))?;
                 let old = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
                 require(version(self.home).unwrap_or_default() == *old)?;
-                reader::register(
+                let code = reader::register(
                     self.site,
                     old,
                     self.intent().running,
                     self.intent().skip_startup,
                     io.worker,
                     io.out,
-                )?
+                )?;
+                seen = self.intent().running && code == 0;
+                code
             } else {
                 0
             };
@@ -491,6 +496,7 @@ impl Run<'_> {
         }
         let unconfirmed = back
             && self.intent().running
+            && !seen
             && (self.goes_on
                 || io.worker.run(
                     Source::Installed(self.site.proof),
