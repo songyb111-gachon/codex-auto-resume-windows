@@ -212,7 +212,6 @@
      "-   Keeping app.old-<stamp> until this installation is complete",
      "-   Keeping runtime.old-<stamp> until this installation is complete",
      "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
-     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\uninstall\\install.ps1, which an interrupted update had replaced",
      "+ edition: standard",
      "+   [ok] Found Codex",
      "+   Updating program files"
@@ -243,7 +242,6 @@
      "-   Stopping the running watcher so the new version takes over",
      "-   [ok] The previous watcher stopped",
      "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\codex-auto-resume.ico, which an interrupted update had replaced",
-     "-   [ok] Put back <pc>\\profile\\.codex-auto-resume\\uninstall\\install.ps1, which an interrupted update had replaced",
      "+ edition: standard",
      "+   [ok] Found Codex",
      "+   Updating program files"
