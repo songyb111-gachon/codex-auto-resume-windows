@@ -186,9 +186,7 @@ pub(crate) fn reason(fault: Fault) -> String {
             "codex-auto-resume.exe did not answer within {} minutes.",
             CORE_ANSWER_LIMIT.as_secs() / 60
         ),
-        Fault::Unreadable(Unreadable::Changed) => {
-            M::Changed.line().text.replacen("  [x]  ", "", 1)
-        }
+        Fault::Unreadable(Unreadable::Changed) => M::Changed.line().text.replacen("  [x]  ", "", 1),
         Fault::Unreadable(Unreadable::Invalid | Unreadable::System(_))
         | Fault::Damaged
         | Fault::Newer(_) => M::StateChanged.line().text,
