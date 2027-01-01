@@ -484,7 +484,8 @@ def look(version, get=download):
         targets = versions(json.loads(fetch(REGISTRY + "@openai%2fcodex", 32 * MIB)))
     rows = []
     for target in targets:
-        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP")) as scratch:
+        # A file of the package may still be held when the look is over; the runner takes the folder with it.
+        with tempfile.TemporaryDirectory(dir=os.environ.get("RUNNER_TEMP"), ignore_cleanup_errors=True) as scratch:
             root = Path(scratch)
             argv = get(target, root)
             runs = []

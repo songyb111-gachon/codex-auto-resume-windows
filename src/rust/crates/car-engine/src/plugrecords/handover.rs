@@ -86,6 +86,11 @@ impl LaunchGuard for RecordGuard<'_> {
     }
     fn try_enter(&self, body: GuardBody<'_, bool>) -> GuardReply {
         let mut record = self.record.clone();
+        if !Handed::of(&record).has_purpose(RecordPurpose::Message)?
+            && let Some(turn) = columns(self.latest).turn_id().as_str()
+        {
+            record.insert("turn_id".into(), turn.into());
+        }
         if self.opening.replace(false) {
             record.insert("opening".into(), Bool(true));
         }

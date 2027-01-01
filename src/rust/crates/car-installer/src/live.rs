@@ -80,7 +80,7 @@ pub fn setup(archive: Carried<'static>, args: Vec<String>, outside: bool) -> i32
     }
     let result = present(Window::new(flow, words), move |answered, updates| {
         let args = answered.switches(&refs(&args));
-        archive.logged(answered.confirmation(), &args, &mut |d| updates.tell(d))
+        archive.logged(&answered, &args, &mut |d| updates.tell(d))
     });
     match result {
         Ok(done) => {

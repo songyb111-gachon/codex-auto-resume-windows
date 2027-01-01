@@ -291,13 +291,13 @@ known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge e
 known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #12 missing | #13 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+item.words_hash: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #12 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #13 missing | #14 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
 digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-history: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #15 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @1 10
@@ -364,6 +364,12 @@ clock
 clock
 
 #11
+@6 5
+plug.moved(handed_over)
+@17 5
+plug.moved(handed_over)
+
+#12
 @4 4
 @9 2
 clock
@@ -372,7 +378,7 @@ clock
 @20 2
 clock
 
-#12
+#13
 @8 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @12 1
@@ -380,7 +386,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @20 2
 clock
 
-#13
+#14
 @8 3
 plug.moved(withdraw_refused)
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
@@ -389,7 +395,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused nu
 @20 2
 clock
 
-#14
+#15
 @9 2
 digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
 plug.moved(withdraw_refused)
@@ -445,15 +451,15 @@ known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
-item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
-digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #11 missing | #12 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #13 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @1 11
@@ -511,13 +517,28 @@ plug.moved(handed_over)
 plug.moved(handed_over)
 
 #8
+@7 2
+@10 2
+clock
+@13 1
+@19 2
+@22 2
+clock
+
+#9
+@7 5
+plug.moved(handed_over)
+@19 5
+plug.moved(handed_over)
+
+#10
 @7 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @13 1
 @19 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 
-#9
+#11
 @9 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @13 1
@@ -525,7 +546,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @22 2
 clock
 
-#10
+#12
 @9 3
 plug.moved(withdraw_refused)
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
@@ -534,11 +555,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused nu
 @22 2
 clock
 
-#11
-@6 1
-@18 1
-
-#12
+#13
 @10 2
 digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
 plug.moved(withdraw_refused)
@@ -594,13 +611,13 @@ known.has_marker: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge e
 known.read_only: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.id: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #11 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #12 missing | #13 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+item.words_hash: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #12 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #13 missing | #14 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
 digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-history: #14 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #15 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @1 10
@@ -667,6 +684,12 @@ clock
 clock
 
 #11
+@6 5
+plug.moved(handed_over)
+@17 5
+plug.moved(handed_over)
+
+#12
 @4 4
 @9 2
 clock
@@ -675,7 +698,7 @@ clock
 @20 2
 clock
 
-#12
+#13
 @8 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @12 1
@@ -683,7 +706,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @20 2
 clock
 
-#13
+#14
 @8 3
 plug.moved(withdraw_refused)
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
@@ -692,7 +715,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused nu
 @20 2
 clock
 
-#14
+#15
 @9 2
 digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/at/41daac4edb000000,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
 plug.moved(withdraw_refused)
@@ -748,15 +771,15 @@ known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
-item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
-digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #11 missing | #12 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #13 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @1 11
@@ -814,13 +837,28 @@ plug.moved(handed_over)
 plug.moved(handed_over)
 
 #8
+@7 2
+@10 2
+clock
+@13 1
+@19 2
+@22 2
+clock
+
+#9
+@7 5
+plug.moved(handed_over)
+@19 5
+plug.moved(handed_over)
+
+#10
 @7 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @13 1
 @19 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 
-#9
+#11
 @9 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @13 1
@@ -828,7 +866,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @22 2
 clock
 
-#10
+#12
 @9 3
 plug.moved(withdraw_refused)
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
@@ -837,11 +875,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused nu
 @22 2
 clock
 
-#11
-@6 1
-@18 1
-
-#12
+#13
 @10 2
 digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/user_cancelled"))
 plug.moved(withdraw_refused)
@@ -899,12 +933,12 @@ known: #5 missing | #6 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 known.exists: #5 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.has_marker: #5 missing | #7 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.read_only: = missing null false 0 -0.0 empty list map | #6 true 7 -2 1.5 later nan inf huge word surrogate listed
-item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #8 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #9 missing | #10 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
-digest: #11 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #9 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #10 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #11 missing | #12 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 history: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
@@ -968,13 +1002,31 @@ digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/
 plug.moved(handed_over)
 
 #8
+@7 2
+@10 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+@16 1
+@20 2
+@23 3
+LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
+
+#9
+@7 6
+plug.moved(handed_over)
+@14 0
+digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,None)
+@16 1
+@20 6
+plug.moved(handed_over)
+
+#10
 @7 6
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @16 1
 @20 6
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 
-#9
+#11
 @9 4
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @16 1
@@ -982,16 +1034,12 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @23 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 
-#10
+#12
 @9 2
 @16 1
 @21 1
 @23 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
-
-#11
-@6 1
-@19 1
 
 == taken back in a pause
 done
@@ -1034,15 +1082,15 @@ known: #4 missing | #5 null false true 0 -0.0 7 -2 1.5 later nan inf huge empty 
 known.exists: #4 missing | #5 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.has_marker: #4 missing | #6 null false 0 -0.0 empty list map | = true 7 -2 1.5 later nan inf huge word surrogate listed
 known.read_only: = missing null false 0 -0.0 empty list map | #5 true 7 -2 1.5 later nan inf huge word surrogate listed
-item.id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.id: #7 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 item.client_id: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.words_hash: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-item.read_only: = missing null false 0 -0.0 empty list map | #7 true 7 -2 1.5 later nan inf huge word surrogate listed
-deleted: #8 missing | #9 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
-digest: #10 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.words_hash: #8 missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+item.read_only: = missing null false 0 -0.0 empty list map | #9 true 7 -2 1.5 later nan inf huge word surrogate listed
+deleted: #10 missing | #11 null false 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map | = true
+digest: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 taken: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 switch: = missing null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
-history: #11 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
+history: #12 missing | = null false true 0 -0.0 7 -2 1.5 later nan inf huge empty word surrogate list listed map
 
 #1
 @1 10
@@ -1092,13 +1140,28 @@ plug.moved(handed_over)
 plug.moved(handed_over)
 
 #7
+@6 2
+@9 2
+clock
+@12 1
+@17 2
+@20 2
+clock
+
+#8
+@6 5
+plug.moved(handed_over)
+@17 5
+plug.moved(handed_over)
+
+#9
 @6 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @12 1
 @17 5
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 
-#8
+#10
 @8 3
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @12 1
@@ -1106,7 +1169,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_check_failed null
 @20 2
 clock
 
-#9
+#11
 @8 3
 plug.moved(withdraw_refused)
 LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused null
@@ -1115,11 +1178,7 @@ LOG Some("0a1b2c3d-0001-7000-8000-000000000001") plug_record_withdraw_refused nu
 @20 2
 clock
 
-#10
-@5 1
-@16 1
-
-#11
+#12
 @9 2
 digest(deleted/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/22222222-2222-4222-8222-222222222222,Some("22222222-2222-4222-8222-222222222222/paused"))
 plug.moved(withdraw_refused)

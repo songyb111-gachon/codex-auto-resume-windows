@@ -1323,7 +1323,26 @@ function Remove-OwnUninstallEntry {
 }
 
 function Remove-PurgeRemainder {
-    param($Item)
+    param($Item, [switch]$Staged)
+    if ($Staged) {
+        # A staged account tree need not have a marker. Inspect each child before
+        # descending and remove directories only once empty, never recursively.
+        $path = $Item.FullName
+        try {
+            $attributes = [IO.File]::GetAttributes($path)
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                -not (Test-PathInside $path $OwnedHome)) { return $false }
+            if ($attributes -band [IO.FileAttributes]::Directory) {
+                foreach ($child in @(Get-ChildItem -LiteralPath $path -Force -ErrorAction Stop)) {
+                    if (-not (Remove-PurgeRemainder $child -Staged)) { return $false }
+                }
+                [IO.Directory]::Delete($path)
+            } else {
+                [IO.File]::Delete($path)
+            }
+        } catch { return $false }
+        return $true
+    }
     $dir = $Item.FullName; $marker = Join-Path $dir $OwnerMarker
     if (-not $Item.PSIsContainer -or -not (Test-PathInside $dir $OwnedHome) -or -not (Test-OrdinaryFile $marker)) { return $true }
     $temporary = { param($file)
@@ -1843,6 +1862,21 @@ if ($Uninstall) {
             # silence under "Removed, including settings" (v0.6.23 audit, N3 - b13c22d99 had made the skip silent).
             if ($item.LinkType) { $kept += $dir; $linkedKept = $true; continue }
             if (-not (Remove-PurgeRemainder $item)) { $kept += $dir }
+        }
+        # An interrupted account change can leave the sealed sign-ins under
+        # their transaction name, with an approval file beside them.
+        foreach ($item in @(Get-ChildItem -LiteralPath $OwnedHome -Force -ErrorAction Stop)) {
+            if ($item.Name -cmatch '\A\.accounts-[0-9a-f]{32}\z') {
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                    $kept += $item.FullName
+                    $linkedKept = $true
+                } elseif ($item.PSIsContainer -and -not (Remove-PurgeRemainder $item -Staged)) {
+                    $kept += $item.FullName
+                }
+            } elseif ($item.Name -cmatch '\A\.accounts-[0-9a-f]{32}\.approved\z' -and
+                      -not $item.PSIsContainer -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                if (-not (Remove-PurgeRemainder $item -Staged)) { $kept += $item.FullName }
+            }
         }
         if ($kept.Count -gt 0) {
             Fail 'Some settings or recovery history could not be removed:'

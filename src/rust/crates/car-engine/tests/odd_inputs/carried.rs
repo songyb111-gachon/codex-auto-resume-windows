@@ -80,6 +80,9 @@ fn looked(script: Script) -> (Script, Py<String>) {
     (script, Ok("done".into()))
 }
 
+#[path = "withdrawal.rs"]
+mod withdrawal;
+
 fn item(odd: &Odd, hash: &str) -> Value {
     let client = continuation_client_id(&id());
     let item = row(vec![

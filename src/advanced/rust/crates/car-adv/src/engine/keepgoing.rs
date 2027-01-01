@@ -23,8 +23,8 @@ use car_machine::json::Value;
 use car_policy::plug::{Answer, Errand, Guards, HookFailed, RecordCandidates, View};
 
 use super::emptyreply::{
-    Continuations, LookWorld, count, due, enabled, int, key_of, kinds_of, part, rebind,
-    waiting_records, word,
+    Continuations, LookWorld, count, due, enabled, key_of, kinds_of, part, rebind, waiting_records,
+    word,
 };
 use super::narrowlook::{Narrowing, Unsettled};
 use crate::capabilities::{Binding, Code, Raised, Reply};
@@ -161,6 +161,14 @@ impl Look {
         seen: &mut Vec<Outcome>,
     ) -> Result<(), ()> {
         let thread = sql::get(row, "thread_id").clone();
+        let home = crate::codex::home::codex_home(&scoped.state.paths).map_err(|_| ())?;
+        if scoped
+            .state
+            .kept_elsewhere(&part(&thread), &home)
+            .map_err(|_| ())?
+        {
+            return Ok(());
+        }
         match enabled(view, &thread) {
             None => return Err(()),
             Some(false) => return stop(scoped, handle, &thread, KeepReason::ConversationOff),
@@ -227,7 +235,7 @@ impl Look {
                     ContinuationKind::KeepGoing,
                     &thread,
                     &words,
-                    &int(turn.ordinal),
+                    &turn,
                     &Value::from(1),
                 )
                 .map_err(|_| ())?
@@ -303,7 +311,7 @@ impl Code for KeepGoing {
 
     /// P2: every continuation of this capability waiting, with its words.
     fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
-        waiting_records(self.binding.as_ref())
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 

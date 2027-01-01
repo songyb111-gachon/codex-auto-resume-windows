@@ -1,6 +1,8 @@
 //! What a message waiting for a reset counts, over times nothing looked and a clock that was wrong.
 use super::saved_home::{On, drive};
 use super::*;
+#[path = "readings.rs"]
+mod readings;
 use car_adv_codex::codex::inuse;
 use car_adv_store::ledger::Answer;
 

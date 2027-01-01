@@ -142,9 +142,7 @@ impl Continuations<'_, '_> {
 
     /// `mine(thread_id=None, pending=True)`.
     pub fn mine(&self) -> StateResult<Vec<Row>> {
-        self.scoped
-            .state
-            .continuations(&self.scoped.capability, &Value::Null, &Value::Bool(true))
+        super::continued::local(self.scoped, &Value::Bool(true))
     }
 
     /// `last(thread_id)`.
@@ -161,7 +159,7 @@ impl Continuations<'_, '_> {
         kind: ContinuationKind,
         thread_id: &Value,
         words: &Value,
-        ordinal: &Value,
+        turn: &Turn,
         chain: &Value,
     ) -> StateResult<bool> {
         self.scoped.handle().writing()?;
@@ -171,7 +169,7 @@ impl Continuations<'_, '_> {
             &word(kind.as_str()),
             thread_id,
             words,
-            ordinal,
+            super::continued::origin(self.scoped, &int(turn.ordinal), turn.turn_id.clone())?,
             chain,
             &Value::Null,
         )
@@ -284,7 +282,10 @@ pub(crate) fn widened(scoped: &Scoped<'_>) -> bool {
 }
 
 /// P2 of every continuation capability: each of its continuations waiting, with its words, or DEFER.
-pub(crate) fn waiting_records(binding: Option<&Binding>) -> Reply<RecordCandidates> {
+pub(crate) fn waiting_records(
+    binding: Option<&Binding>,
+    looks: &dyn Looks,
+) -> Reply<RecordCandidates> {
     let Some(binding) = binding else {
         return Ok(Answer::Defer);
     };
@@ -293,6 +294,24 @@ pub(crate) fn waiting_records(binding: Option<&Binding>) -> Reply<RecordCandidat
         let records: Vec<Value> = rows
             .into_iter()
             .filter(is_waiting)
+            .filter(|row| {
+                let thread = sql::get(row, "thread_id");
+                // Core ends one a newer turn overtook, and the last check asks for the turn again. Only the same
+                // number under another id, a copied conversation's, is kept from it here.
+                let Ok(Some(turn)) = looks.latest(thread) else {
+                    return true;
+                };
+                if sql::get(row, "ordinal") != &int(turn.ordinal) {
+                    return true;
+                }
+                let capability = part(&scoped.capability);
+                let mut parts = vec![capability.clone()];
+                if capability == "subagent_parent" {
+                    parts.push("followed_up".into());
+                }
+                parts.extend([part(thread), turn.turn_id]);
+                sql::get(row, "answer_id") == &key_of(&parts)
+            })
             .filter_map(|row| continued_handed(&Value::Object(row)))
             .collect();
         Some(records)
@@ -513,7 +532,7 @@ impl Look {
             ContinuationKind::EmptyResponse,
             thread,
             &words,
-            &ordinal,
+            turn,
             &Value::from(chain),
         )? {
             count(scoped, "found");
@@ -610,7 +629,7 @@ impl Code for EmptyResponse {
 
     /// P2: every continuation of this capability waiting, with its words.
     fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
-        waiting_records(self.binding.as_ref())
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 

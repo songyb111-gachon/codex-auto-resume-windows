@@ -189,6 +189,8 @@ impl Plug for Keeps {
     }
 }
 
+#[path = "edition_recoveries/allowance.rs"]
+mod allowance;
 struct Deaf;
 
 impl Listener for Deaf {

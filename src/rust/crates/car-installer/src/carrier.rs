@@ -42,11 +42,16 @@ fn console_write(err: bool, data: &[u8]) {
     };
 }
 
+pub(crate) enum Confirmation {
+    SignIn,
+    Removal(String),
+}
+
 pub(crate) struct Output<'a> {
     send: &'a dyn Fn(bool, &[u8]),
     hear: Option<&'a mut dyn FnMut(Delivery)>,
     log: Option<File>,
-    pub confirmation: Option<String>,
+    pub confirmation: Option<Confirmation>,
 }
 impl<'a> Output<'a> {
     pub fn silent(send: &'a dyn Fn(bool, &[u8])) -> Self {
@@ -65,6 +70,17 @@ impl<'a> Output<'a> {
     }
     pub fn window(&self) -> bool {
         self.hear.is_some()
+    }
+    pub fn answered(flow: &crate::Flow, hear: &'a mut dyn FnMut(Delivery)) -> Self {
+        let confirmation = if flow.mode == crate::Mode::Install && !flow.upgrade() {
+            Some(Confirmation::SignIn)
+        } else {
+            flow.confirmation().map(Confirmation::Removal)
+        };
+        Self {
+            confirmation,
+            ..Self::hearing(hear)
+        }
     }
     pub fn raw(&self, err: bool, data: &[u8]) {
         (self.send)(err, data);
@@ -197,16 +213,15 @@ impl Carried<'static> {
     }
     pub fn logged(
         &self,
-        confirmation: Option<String>,
+        flow: &crate::Flow,
         args: &[String],
         hear: &mut dyn FnMut(Delivery),
     ) -> i32 {
         let temp = setup::temp();
         let log = fresh_log(&temp);
         let mut out = Output {
-            confirmation,
             log,
-            ..Output::hearing(hear)
+            ..Output::answered(flow, hear)
         };
         let code = self.start(&temp, &Route::Window, args, &mut out);
         out.ended(code);

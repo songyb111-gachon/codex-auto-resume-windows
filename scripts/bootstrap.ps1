@@ -3143,6 +3143,14 @@ if ($Edition -and ($CheckOnly -or $Update)) {
 }
 $installedEdition = Get-InstalledEdition -Home_ $installHome
 if ($pending) {
+    # A completed edition change publishes its new edition before the watcher starts.
+    # An older installer may have stopped on either side of that step. Do not guess
+    # which archive to fetch from an unfinished copy or silently undo a change.
+    if (($CheckOnly -or $Update -or $Version) -and $pending.From -cne 'first' -and
+        $installedEdition -cne $pending.From) {
+        Write-Host 'update: unavailable'
+        exit $ExitUnavailable
+    }
     $installedEdition = $pending.From
     if ($installedEdition -ceq 'first') { $installedEdition = $null }
 }

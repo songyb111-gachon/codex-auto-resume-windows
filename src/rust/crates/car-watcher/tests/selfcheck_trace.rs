@@ -1,6 +1,5 @@
-//! r7_tick_sort covers loop exits, r7_fault_words the error vocabulary and
-//! r7_plug_questions the surfaces. diffs_watcher_loop.py compares successful
-//! files. Here we also see refused writes and the calls between attempts.
+//! Beyond the successful writes in diffs_watcher_loop.py, exercise refused writes
+//! and the calls between attempts.
 use car_machine::json::{self, Map, Value};
 use car_policy::settings::{managed::Managed, os::Os};
 use car_store::Store;
@@ -19,14 +18,12 @@ use std::{
     rc::Rc,
     sync::Arc,
 };
-
 fn json(v: &Value) -> String {
     json::to_string(v, &json::Options::new().separators(",", ":")).unwrap()
 }
 fn refused() -> Fault {
     Fault::named("OSError", "busy")
 }
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Case {
     Blocked,
@@ -38,6 +35,7 @@ enum Case {
     Both,
     Ordinary,
     FailedDefault,
+    NoHome,
     Withdrawn,
     LockAppears,
     Retry,
@@ -52,7 +50,6 @@ enum Case {
     Given(Cells),
 }
 use Case::*;
-
 /// What the world and the engine answer in one row of the table of odd cells (`odd`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Cells {
@@ -62,18 +59,15 @@ struct Cells {
     previous: &'static str,
     ended: Option<(&'static str, &'static str)>,
 }
-
 fn cell(text: &str) -> Res<Value> {
     if text == "refused" {
         return Err(refused());
     }
     Ok(car_machine::compat::loads(text).unwrap())
 }
-
 fn rows(text: &str) -> Res<Vec<Value>> {
     Ok(cell(text)?.into_array().unwrap())
 }
-
 #[derive(Clone)]
 struct Trace {
     case: Case,
@@ -89,11 +83,8 @@ struct Engine {
     other: bool,
     tick: usize,
 }
-impl Sleeper for Engine {
-    fn after_sleep(&mut self, _: f64, _: f64, _: f64) -> Res<()> {
-        unreachable!()
-    }
-}
+#[path = "selfcheck_trace/startup.rs"]
+mod startup;
 impl Activity for Engine {
     fn activity(&mut self, _: &[String]) -> Res<Value> {
         unreachable!()
@@ -237,11 +228,14 @@ impl HomesApp for Script {
             );
         }
         m.insert("notify_needs_you".into(), Value::Bool(true));
-        if matches!(self.trace.case, Other | Both | FailedDefault) {
+        if matches!(self.trace.case, Other | Both | FailedDefault | NoHome) {
             m.insert(
                 "codex_homes".into(),
                 json::from_str(r#"[{"path":"D:\\other","alias":"Other"}]"#).unwrap(),
             );
+        }
+        if self.trace.case == NoHome {
+            startup::settings(&mut m, &self.dir);
         }
         Value::Object(m)
     }
@@ -261,6 +255,9 @@ impl HomesApp for Script {
         Arc::new(Local)
     }
     fn default_codex_exe(&mut self) -> Option<String> {
+        if self.trace.case == NoHome {
+            return Some("no-codex.exe".into());
+        }
         if self.trace.case == FailedDefault {
             self.trace.add("discover");
         }
@@ -279,7 +276,9 @@ impl HomesApp for Script {
         r"D:\main".into()
     }
     fn extra_home_lock(&mut self, _: &str) -> Result<Box<dyn HeldLock>, Adapter> {
-        unreachable!()
+        assert_eq!(self.trace.case, NoHome);
+        self.trace.add("lock_busy");
+        Err(Adapter("home_lock_busy".into()))
     }
     fn home_backend(&mut self, _: &str, _: &str) -> Res<Box<dyn HomeBackend>> {
         unreachable!()
@@ -385,6 +384,7 @@ impl World for Script {
         self.trace.add("build");
         if matches!(self.trace.case, FailedDefault | LockAppears)
             || (self.trace.case == Withdrawn && self.index < 3)
+            || (self.trace.case == NoHome && self.index == 0)
         {
             return Err(refused());
         }
@@ -452,7 +452,7 @@ impl World for Script {
         ))
     }
     fn new_waking(&mut self) -> Option<Waking> {
-        None
+        (self.trace.case == NoHome).then(startup::waking)
     }
     // Keep the power service disconnected, as in the loop comparison.
     fn new_afterwork(&mut self) -> Res<AfterWork> {
@@ -507,7 +507,7 @@ impl World for Script {
             }
             return Some(false);
         }
-        if matches!(self.trace.case, FailedDefault | Withdrawn) {
+        if matches!(self.trace.case, FailedDefault | Withdrawn | NoHome) {
             return Some(false);
         }
         assert_eq!(self.trace.case, Blocked);
@@ -601,7 +601,6 @@ const UNDELIVERED: &str = r#"write({"format":"codex-auto-resume/selfcheck/1","st
 const ACCEPTED: &str = r#"write({"format":"codex-auto-resume/selfcheck/1","started_at":100000.0,"blocked":null,"unknown_error":null,"layout_untested":null,"updated_from":null,"unknown_label":{"kind":"thread_source","word":"sunrise","count":1,"engine":null,"pointer":false},"warning_receipts":["5be85a88fc409070"]})"#;
 const READING: &str = r#"baseline surface({"read_at":99990.0,"windows":[{"bucket":"codex","window":"primary","used_percent":12.5,"window_minutes":300,"reset_at":103600}]}) watch? wait(true,60.0)"#;
 const TIMES: &[f64] = &[100000., 100060., 100120.];
-
 #[test]
 fn writes_and_retries() {
     for (case, times, expected) in [
@@ -693,7 +692,6 @@ fn a_failed_second_home_read_preserves_the_main_sample() {
     );
     assert_eq!(observe(Other, &[100000.]), expected);
 }
-
 #[path = "selfcheck_trace/compatibility.rs"]
 mod compatibility;
 #[path = "selfcheck_trace/odd.rs"]

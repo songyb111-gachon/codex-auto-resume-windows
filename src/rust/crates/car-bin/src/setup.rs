@@ -314,9 +314,8 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let retained = state.try_exists().map_err(|e| CliError(e.to_string()))?;
     let mut prepare = vec!["--quiet", "install"];
     let edition_from = args.get("edition_from").text().map(str::to_owned);
-    if let Some(edition) = &edition_from {
-        prepare.push("--edition-from");
-        prepare.push(edition);
+    if let Some(edition) = edition_from.as_deref() {
+        prepare.extend(["--edition-from", edition]);
     }
     let mut incomplete = run_cli(machine, &home, &prepare, io, true) != cli::EXIT_OK;
     if incomplete && edition_from.as_deref() == Some(FROM_STANDARD) {
@@ -374,8 +373,9 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     let started_again = was_stopped && !pick_stopped && ended_by_itself(machine, &home);
     let left_stopped =
         was_stopped && !started_again && (pick_stopped || !repair::startup_enabled(machine, &home));
-    // Only the archive can settle a reinstall with retained choices. Repair leaves the first record intact.
-    if first.is_some() && (!keep_state || machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1"))
+    let archive = machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1");
+    if first.is_some() && (!keep_state || archive)
+        || archive && !incomplete && first::changing(&home, edition_from.as_deref(), &edition)
     {
         first::commit(&home, &edition, &version, register_startup, !left_stopped)?;
     }
@@ -395,7 +395,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
     io.say("");
     let started = looked_again(machine, &home, started);
     let confirmed = started == "running" || started == "already-running";
-    let unconfirmed_word = if machine.env(ENV_WILL_LOOK_AGAIN).as_deref() == Some("1") {
+    let unconfirmed_word = if archive {
         "setup_unconfirmed_yet"
     } else {
         "setup_unconfirmed"

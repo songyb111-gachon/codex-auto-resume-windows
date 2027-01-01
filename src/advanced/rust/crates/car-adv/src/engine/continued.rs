@@ -4,6 +4,36 @@
 //! The bodies are here, where the tag has them, and every caller (the runtime's P2, emptyreply, keepgoing,
 //! subagent) calls this module. The keys of one waiting or in flight are shared with `engine/resetmessage.handed`.
 
+use crate::state::{origin::Origin, scoped::Scoped, sql::Row};
+pub(super) fn origin<'a>(
+    scoped: &Scoped<'_>,
+    ordinal: &'a Value,
+    turn: String,
+) -> crate::state::Result<Origin<'a>> {
+    let home = crate::codex::home::codex_home(&scoped.state.paths)
+        .map_err(|_| crate::state::Error::stale())?;
+    Ok(Origin {
+        ordinal,
+        home,
+        turn,
+    })
+}
+pub(super) fn local(scoped: &Scoped<'_>, pending: &Value) -> crate::state::Result<Vec<Row>> {
+    let home = crate::codex::home::codex_home(&scoped.state.paths)
+        .map_err(|_| crate::state::Error::stale())?;
+    in_home(scoped, pending, &home)
+}
+
+pub(super) fn in_home(
+    scoped: &Scoped<'_>,
+    pending: &Value,
+    home: &str,
+) -> crate::state::Result<Vec<Row>> {
+    let rows = scoped
+        .state
+        .continuations(&scoped.capability, &Value::Null, pending)?;
+    scoped.state.local_answers(home, rows)
+}
 use car_machine::json::{Map, Value};
 
 pub(crate) fn is(value: Option<&Value>, word: &str) -> bool {
@@ -160,4 +190,14 @@ pub fn handed(row: &Value) -> Option<Value> {
         return Some(waiting(&own, or_null(get(row, "words"))));
     }
     None
+}
+
+impl super::usage::TurnSeen {
+    pub(super) fn origin(&self, home: &str) -> Origin<'_> {
+        Origin {
+            ordinal: &self.ordinal,
+            home: home.to_owned(),
+            turn: car_machine::scalar::scalar_text(&self.turn_id),
+        }
+    }
 }

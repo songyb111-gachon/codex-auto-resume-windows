@@ -20,6 +20,8 @@ use crate::codex::credits;
 use crate::state::Error;
 
 mod last;
+mod storage;
+use crate::state::resets::Adoption;
 
 /// The reset credit's rules count fills; the message's, resets.
 pub const CREDIT: &str = "reset_credit";
@@ -359,12 +361,16 @@ impl Resets {
         let word = capability.map_or(Null, Value::from);
         self.call(|scoped| {
             let rules = scoped.state.reset_rules(&word, pending)?;
-            match capability {
-                Some(crate::state::resets::MESSAGE) => {
-                    super::chat::of_home(scoped, crate::state::resets::MESSAGE, rules)
-                }
-                _ => Ok(rules),
+            let home =
+                crate::codex::home::codex_home(&scoped.state.paths).map_err(|_| Error::stale())?;
+            if scoped
+                .state
+                .mark("account_switch", "holds_pending")?
+                .is_some()
+            {
+                return Ok(Vec::new());
             }
+            scoped.state.local_rules(&home, rules)
         })
     }
 
@@ -374,21 +380,6 @@ impl Resets {
 
     pub fn credit_spends(&self, since: &Value) -> Result<Vec<Row>, Failed> {
         self.call(|scoped| scoped.state.credit_spends(since))
-    }
-
-    pub fn save_windows(&self, rows: Vec<Row>) -> Result<(), Failed> {
-        let rows = Value::Array(rows.into_iter().map(Value::Object).collect());
-        self.call(|scoped| {
-            scoped.handle().writing()?;
-            scoped.state.save_windows(&rows)
-        })
-    }
-
-    pub fn set_reading(&self, values: &[(String, Value)]) -> Result<(), Failed> {
-        self.call(|scoped| {
-            scoped.handle().writing()?;
-            scoped.state.set_reading(values)
-        })
     }
 
     pub fn change_rule(
@@ -687,14 +678,13 @@ impl Watch<'_> {
             }
         }
         let reading = self.resets.reading().map_err(Failed::raised)?;
+        let mut written = Vec::new();
         if let Some(cached) = view.and_then(|view| view.usage_reading()) {
             let (at, windows) = (cached.at, Value::Array(cached.windows));
             let applied = get(&reading, "applied_at");
             if (matches!(applied, Null) || at > num(applied)?) && at <= now_f {
                 self.apply(&mut rows, &mut events, &windows, &Value::Float(at))?;
-                self.resets
-                    .set_reading(&[("applied_at".to_owned(), Value::Float(at))])
-                    .map_err(Failed::raised)?;
+                written.push(("applied_at".to_owned(), Value::Float(at)));
             }
         }
         let mut own = None;
@@ -708,13 +698,14 @@ impl Watch<'_> {
                 credits::detailed()
             };
             own = self.read(&params);
-            let mut written: Vec<(String, Value)> = vec![("asked_at".to_owned(), now.clone())];
+            written.push(("asked_at".to_owned(), now.clone()));
             if let Some(found) = found_signal {
                 written.push(("signal_at".to_owned(), found));
             }
             if let Some(reading) = &own {
                 self.apply(&mut rows, &mut events, field(reading, "windows"), &now)?;
                 written.push(("read_at".to_owned(), now.clone()));
+                written.retain(|(key, _)| key != "applied_at");
                 written.push(("applied_at".to_owned(), now.clone()));
                 if self.keep_credits && !matches!(field(reading, "credits"), Null) {
                     written.push(("credits".to_owned(), field(reading, "credits").clone()));
@@ -726,13 +717,19 @@ impl Watch<'_> {
                     ));
                 }
             }
+        }
+        // Gap holds must succeed before a window can hide a gap. First
+        // adoptions commit with the window they start counting from.
+        let adoptions = self.rules(&rules, &rows, &events, own.is_some(), &now)?;
+        self.resets
+            .save_and_adopt(
+                rows.iter().map(|(_, row)| row.clone()).collect(),
+                &adoptions,
+            )
+            .map_err(Failed::raised)?;
+        if !written.is_empty() {
             self.resets.set_reading(&written).map_err(Failed::raised)?;
         }
-        // The rules first: a look cut off between the two finds the same gap again in the windows it did not save.
-        self.rules(&rules, &rows, &events, own.is_some(), &now)?;
-        self.resets
-            .save_windows(rows.iter().map(|(_, row)| row.clone()).collect())
-            .map_err(Failed::raised)?;
         Ok(Looked {
             rows,
             events,
@@ -748,7 +745,8 @@ impl Watch<'_> {
         events: &[(Family, Vec<&'static str>)],
         adopt: bool,
         now: &Value,
-    ) -> Result<(), Raised> {
+    ) -> Result<Vec<Adoption>, Raised> {
+        let mut adoptions = Vec::new();
         for rule in rules {
             let family = family_of(rule);
             let row = find(rows, &family);
@@ -779,24 +777,24 @@ impl Watch<'_> {
                 && counter.state == State::Counting
                 && matches!(get(rule, "adopted_at"), Null)
             {
-                self.resets.change_rule(
-                    rule_id,
-                    &Value::from("counting"),
-                    &[
-                        ("base", counter.count(row).clone()),
-                        ("adopted_at", now.clone()),
-                    ],
-                )
+                let integer = |value: &Value| match value {
+                    Value::Int(n) => n.as_i64().ok_or_else(|| raised(&Error::stale())),
+                    _ => Err(raised(&Error::stale())),
+                };
+                adoptions.push(Adoption {
+                    rule: integer(rule_id)?,
+                    base: integer(counter.count(row))?,
+                    at: num(now)?,
+                });
+                continue;
             } else {
                 continue;
             };
-            match outcome {
-                Err(Failed::State(raised)) if held.is_some() => return Err(raised),
-                Ok(_) | Err(Failed::State(_)) => {}
-                Err(Failed::Other(raised)) => return Err(raised),
+            if !outcome.map_err(Failed::raised)? {
+                return Err(raised(&Error::stale()));
             }
         }
-        Ok(())
+        Ok(adoptions)
     }
 
     /// `own_reset(family, now)`: step 5, written - this edition's credit reset the family's open window.

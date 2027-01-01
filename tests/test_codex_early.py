@@ -288,6 +288,22 @@ assert not sys.stdin.read()
             with self.assertRaises(subprocess.TimeoutExpired):
                 early.run(argv + ["import time; time.sleep(10)"], ["--version"], home, .2)
 
+    @unittest.skipUnless(os.name == "nt", "a file in use cannot be removed on Windows")
+    def test_a_program_still_held_after_the_look_ends_nothing(self):
+        # A scanner or the program's own end keeps the file open for a moment: the runner's folder goes with the runner.
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, RUNNER_TEMP=folder), \
+                patch.object(early, "measure", return_value={"version": "ok"}):
+            held = []
+
+            def get(_version, root):
+                held.append(open(root / "codex.exe", "wb"))
+                return ["fake"]
+            try:
+                self.assertEqual(early.look(VERSION, get), [{"version": VERSION, "runs": [{"version": "ok"}] * 2}])
+            finally:
+                for each in held:
+                    each.close()
+
     def test_package_alias(self):
         native = VERSION + "-win32-x64"
         package = {"name": early.PACKAGE, "version": VERSION, "optionalDependencies": {

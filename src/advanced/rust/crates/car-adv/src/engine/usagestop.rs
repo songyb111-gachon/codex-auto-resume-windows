@@ -384,6 +384,7 @@ impl StopInner {
         let Some(bound) = self.bound() else {
             return Err(Raised::new("AttributeError"));
         };
+        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref())?;
         let going = self.continue_on();
         let thread_value = Value::from(thread);
         let key = Value::from(answer_key(&[
@@ -407,7 +408,7 @@ impl StopInner {
                     &scoped.capability,
                     &Value::from("after_reset"),
                     &thread_value,
-                    &turn.ordinal,
+                    turn.origin(&home),
                     cell(window, "minutes"),
                     &Value::Null,
                 )
@@ -429,7 +430,7 @@ impl StopInner {
                 &Value::from("after_reset"),
                 &thread_value,
                 &words,
-                &turn.ordinal,
+                turn.origin(&home),
                 cell(window, "minutes"),
                 &Value::Null,
             )
@@ -444,12 +445,9 @@ impl StopInner {
 
     /// Every turn of its own not finished yet, whatever its state; None where they cannot be read.
     fn unfinished(&self) -> Option<Vec<Row>> {
+        let home = codex_home(self.world(), &self.core.paths, self.home.as_deref()).ok()?;
         self.bound()?
-            .call(|scoped| {
-                scoped
-                    .state
-                    .continuations(&scoped.capability, &Value::Null, &Value::Bool(true))
-            })
+            .call(|scoped| super::continued::in_home(scoped, &Value::Bool(true), &home))
             .ok()
     }
 
@@ -691,7 +689,9 @@ impl StopInner {
     fn still_ended(&self, home: &str, row: &Row) -> bool {
         let thread = cell(row, "thread_id").as_text().unwrap_or_default();
         matches!(self.world().codex.latest(home, thread), Ok(Some(latest))
-            if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str()))
+            if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str())
+                && self.bound().is_some_and(|bound| bound.call(|scoped|
+                    scoped.state.answers_turn(row, home, latest.turn_id.as_text().unwrap_or_default())).unwrap_or(false)))
     }
 
     /// `_newer_ends(row, view, source, turns)`: ended superseded where its conversation has newer work than the turn it

@@ -201,6 +201,8 @@ fn archive(host: &Arc<Knobs>, home: &Path) -> Machine {
 mod choices;
 #[path = "first.rs"]
 mod first;
+#[path = "published.rs"]
+mod published;
 
 #[test]
 fn verified_appdata_installs_can_still_be_maintained() {

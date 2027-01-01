@@ -19,6 +19,11 @@ fn table(capability: &str) -> Option<(&'static str, &'static str, &'static str)>
             "chat_id",
             "state IN ('waiting','in_flight')",
         )),
+        super::resets::CREDIT => Some((
+            "reset_rules",
+            "rule_id",
+            "capability='reset_credit' AND state IN ('counting','ready','held')",
+        )),
         super::resets::MESSAGE => Some((
             "reset_rules",
             "rule_id",

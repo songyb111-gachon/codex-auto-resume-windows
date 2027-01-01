@@ -1,5 +1,7 @@
 //! The Cloud steps with another capability on beside them: both do their work.
 use super::stand::*;
+#[path = "restart.rs"]
+mod restart;
 
 use car_adv::capabilities::Reply;
 use car_adv::engine::markerfree;

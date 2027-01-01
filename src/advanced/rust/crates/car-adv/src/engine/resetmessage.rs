@@ -487,15 +487,15 @@ impl Inner {
             return Ok(Vec::new());
         };
         let now = handle.now();
+        let rules = handle
+            .reset_rules(Some(CAPABILITY), &Value::Bool(true))
+            .map_err(failed)?;
         let mut rows: Vec<(Family, Row)> = Vec::new();
         for (family, row) in handle.windows().map_err(failed)? {
             rows.push((family, resetwatch::by_time(&row, &now.into())?.0));
         }
         let mut found = Vec::new();
-        for rule in handle
-            .reset_rules(Some(CAPABILITY), &Value::Bool(true))
-            .map_err(failed)?
-        {
+        for rule in rules {
             if is_word(cell(&rule, "record_state"), "in_flight")
                 || matches!(cell(&rule, "words"), Value::Null)
             {

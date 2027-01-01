@@ -191,12 +191,25 @@ pub(super) fn history(db: &Connection) -> Result<History> {
             until,
         });
     }
-    History::stored(spans).ok_or_else(malformed)
+    let held = db.query_row(
+        "SELECT coalesce(max(value),0) FROM options WHERE capability=? AND choice='held_until'",
+        [car_adv_policy::cloud::ID],
+        |row| row.get(0),
+    )?;
+    Ok(History::stored(spans)
+        .ok_or_else(malformed)?
+        .held_until(held))
 }
 
 pub(super) fn keep(db: &Connection, history: &History) -> Result<()> {
     if !there(db, "sqliteCloud_usage", CREATE_USAGE)? {
         db.execute(CREATE_USAGE, [])?;
+    }
+    if history.held_through() > 0 {
+        db.execute(
+            "INSERT OR REPLACE INTO options(capability,choice,value) VALUES(?,'held_until',?)",
+            params![car_adv_policy::cloud::ID, history.held_through()],
+        )?;
     }
     db.execute("DELETE FROM sqliteCloud_usage", [])?;
     let mut insert = db.prepare("INSERT INTO sqliteCloud_usage VALUES (?,?,?,?,?,?)")?;
@@ -219,6 +232,10 @@ pub(super) fn keep(db: &Connection, history: &History) -> Result<()> {
 }
 
 pub(super) fn forget(db: &Connection) -> Result<()> {
+    db.execute(
+        "DELETE FROM options WHERE capability=? AND choice='held_until'",
+        [car_adv_policy::cloud::ID],
+    )?;
     if there(db, "sqliteCloud_usage", CREATE_USAGE)? {
         db.execute("DELETE FROM sqliteCloud_usage", [])?;
     }

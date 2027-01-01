@@ -189,24 +189,39 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
             .save_account_seen(&text(digest), &plan, &at)
             .map_err(state_fault)
     };
-    let Some(salt) = salt else {
-        // The first reading since it was turned on (or a salt that is gone): a new salt, and nothing held.
-        let salt = account::new_salt(inner.seams.tokens.as_ref());
-        inner.seams.secrets.write(CAPABILITY, SALT, &salt)?;
-        save(&account::digest(&identity, &text(&salt))?)?;
-        return Ok(());
+    let pending = scoped
+        .state
+        .mark(CAPABILITY, "holds_pending")
+        .map_err(state_fault)?
+        .is_some();
+    let first = salt.is_none();
+    let salt = match salt {
+        Some(salt) => salt,
+        None => {
+            let salt = account::new_salt(inner.seams.tokens.as_ref());
+            inner.seams.secrets.write(CAPABILITY, SALT, &salt)?;
+            salt
+        }
     };
     let seen = account::digest(&identity, &text(&salt))?;
     let row = row.unwrap_or_default();
-    if row
-        .get("identity_digest")
-        .is_some_and(|kept| pyval::eq(kept, &text(&seen)))
+    if !pending
+        && (first
+            || row
+                .get("identity_digest")
+                .is_some_and(|kept| pyval::eq(kept, &text(&seen))))
     {
         save(&seen)?;
         return Ok(());
     }
     let read_at = row.get("read_at").cloned().unwrap_or(Value::Null);
     let ours = (inner.seams.ours)(&identity, &read_at);
+    // A failed hold must block the next offer, even after a restart before the next account reading.
+    scoped.handle().writing().map_err(state_fault)?;
+    scoped
+        .state
+        .set_mark(CAPABILITY, "holds_pending", Some(1))
+        .map_err(state_fault)?;
     let waiting = if ours {
         0
     } else {
@@ -286,37 +301,37 @@ fn at_least(low: i64, value: &Value) -> Value {
 
 /// `_hold_rules()`: every reset rule still counting, held as over a gap in its count, for what it had left to count.
 fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
-    let windows = scoped.state.windows().map_err(state_fault)?;
+    let home = crate::codex::home::codex_home(&scoped.state.paths)
+        .map_err(|_| state_fault(crate::state::Error::stale()))?;
     let rules = scoped
         .state
         .reset_rules(&Value::Null, &Value::Bool(true))
         .map_err(state_fault)?;
+    let rules = scoped
+        .state
+        .local_rules(&home, rules)
+        .map_err(state_fault)?;
+    let windows = scoped.state.windows().map_err(state_fault)?;
     let mut held = 0;
     for rule in rules {
-        let rule = Value::Object(rule);
-        if !rule_get(&rule, "state")
-            .is_some_and(|state| pyval::is(state, RuleState::Counting.as_str()))
-        {
+        let field = |key| crate::state::sql::get(&rule, key);
+        if !pyval::is(field("state"), RuleState::Counting.as_str()) {
             continue;
         }
-        let key = (
-            rule_get(&rule, "bucket").cloned().unwrap_or(Value::Null),
-            rule_get(&rule, "minutes").cloned().unwrap_or(Value::Null),
-        );
         let row = windows
             .iter()
-            .find(|((bucket, minutes), _)| pyval::eq(bucket, &key.0) && pyval::eq(minutes, &key.1))
-            .map(|(_, row)| Value::Object(row.clone()));
-        let base = rule_get(&rule, "base").cloned().unwrap_or(Value::Null);
-        // `count(rule, row) - rule["base"]`: engine/resetwatch's own count, as the tag imports it
-        let counted = match (&row, &rule) {
-            (Some(Value::Object(row)), Value::Object(counting)) if !matches!(base, Value::Null) => {
-                minus(&crate::engine::resetwatch::count(counting, row), &base)
+            .find(|((bucket, minutes), _)| {
+                pyval::eq(bucket, field("bucket")) && pyval::eq(minutes, field("minutes"))
+            })
+            .map(|(_, row)| row);
+        let base = field("base");
+        let counted = match row {
+            Some(row) if !matches!(base, Value::Null) => {
+                minus(&crate::engine::resetwatch::count(&rule, row), base)
             }
             _ => Value::from(0),
         };
-        let ordinal = rule_get(&rule, "ordinal").cloned().unwrap_or(Value::Null);
-        let left = minus(&ordinal, &at_least(0, &counted));
+        let left = minus(field("ordinal"), &at_least(0, &counted));
         let changes = vec![
             ("state".to_owned(), text(RuleState::Held.as_str())),
             ("reason".to_owned(), text(RuleReason::CountGap.as_str())),
@@ -324,15 +339,19 @@ fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
             ("base".to_owned(), Value::Null),
             ("adopted_at".to_owned(), Value::Null),
         ];
-        if scoped.handle().writing().is_err() {
-            continue;
-        }
-        if let Ok(true) = scoped.state.change_rule(
-            rule_get(&rule, "rule_id").unwrap_or(&Value::Null),
-            &text(RuleState::Counting.as_str()),
-            &changes,
-        ) {
+        scoped.handle().writing().map_err(state_fault)?;
+        if scoped
+            .state
+            .change_rule(
+                field("rule_id"),
+                &text(RuleState::Counting.as_str()),
+                &changes,
+            )
+            .map_err(state_fault)?
+        {
             held += 1;
+        } else {
+            return Err(state_fault(crate::state::Error::stale()));
         }
     }
     Ok(held)

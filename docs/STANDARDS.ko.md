@@ -16,7 +16,7 @@
 기준의 id는 바뀌지 않는다. 기능의 설명, 레지스트리, 다른 문서가 이 id를 인용하기 때문이다. 새 기준은 그 군의
 다음 번호를 받고, 관리자가 바꾼 기준은 바뀐 날짜와 함께 그렇게 적는다. 목록은 2026-09-23에 정리했고,
 K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서 전체를 다시 썼으며 각 규칙의 뜻은 그대로다. 옛 문장이 코드와 달랐던 규칙에는 그렇게 적었다. 실행 중에 이 파일을 읽는 것은 없다.
-`src/advanced/src/codex_auto_resume_advanced/standards.py`는 id를 군마다의 개수로 지니고,
+`src/advanced/rust/crates/car-adv-policy/src/standards_gen.rs`는 id를 군마다의 개수로 지니고,
 `src/advanced/tests/test_advanced_registry.py`가 이 파일을 읽어, 둘이 다르거나 여기 적은 테스트가 저장소에 없으면
 실패한다(기준을 더하거나 바꾸는 방법은
 [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md)에 있다).
@@ -51,7 +51,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **A1** 보내는 것은 워처뿐이다. Engine.dispatch는 표준판의 모든 복구 메시지를 코어의 백엔드에 넘긴다. 고급판에서는 다른 채널이 있는지 플러그에 한 번 물을 수 있다. EDITIONS.ko.md에 설명한 별도 전송은 고급판에서만 한다. 제어 계층, 브리지, MCP 서버, 팝업, 카드에는 보내는 경로가 없다. (2026-12-28 관리자가 고침)  
 *테스트*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`, `test_rust_structure.py`
 
-**A2** 보내는 채널은 하나다: 공식 `codex queue --thread <uuid> --message <text>`(Codex의 관리 데몬이 돌 때는 `--remote unix://`를 덧붙인다). codex/transport.py의 Backend.send와 src/rust/crates/car-codex/src/transport/mod.rs의 Rust 백엔드 send와 send_shared는 각각 한 곳에서 셸 없이 인수 목록으로 큐 명령을 시작한다. Rust에서는 send_start가 car-platform을 거친다. `queue`를 쓰는 다른 프로세스는 --help 확인 하나이고, 큐를 건드리는 다른 호출은 앱 서버의 삭제 하나다(2026-11-10, 2026-12-05 관리자가 고침). (2026-12-28 관리자가 고침)  
+**A2** 보내는 채널은 하나다: 공식 `codex queue --thread <uuid> --message <text>`(Codex의 관리 데몬이 돌 때는 `--remote unix://`를 덧붙인다). src/rust/crates/car-codex/src/transport/mod.rs의 백엔드 send와 send_shared는 한 곳(send_start)에서 car-platform을 거쳐 셸 없이 인수 목록으로 큐 명령을 시작한다. `queue`를 쓰는 다른 프로세스는 --help 확인 하나이고, 큐를 건드리는 다른 호출은 앱 서버의 삭제 하나다(2026-11-10, 2026-12-05 관리자가 고침). (2026-12-28 관리자가 고침) (2027-01-01 코드에 맞게 바로잡음)  
 *테스트*: `test_structural_invariants.py`, `test_windows.py`, `test_rust_structure.py`
 
 **A3** 대화는 정규 형식의 정확한 UUID로 식별한다. 제품은 대화를 식별하는 데 --last, 제목, 프로젝트, 폴더, 최근 순을 쓰지 않는다.  
@@ -197,10 +197,10 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 
 ## C. 네트워크
 
-**C1** 표준판에는 네트워크 코드가 전혀 없다: src/와 scripts/*.py의 어떤 파일도 네트워크 모듈을 불러오지 않고, rust/로 빌드한 표준 바이너리도 네트워크 라이브러리를 불러오거나 링크하지 않는다. 표준 코어와 car_core.dll은 winhttp도 ws2_32도 가져오지 않으며, car-platform의 winhttp.rs와 tls.rs(그리고 network.rs의 주소 조회)는 고급판의 쿠리어만 쓴다. 고급판은 켜진 기능에만 네트워크 서비스를 시작한다. 고급판이 설치되어 있으면 호환성을 직접 새로 고칠 때 그 판에 맞는 호환성 데이터도 요청한다(2026-11-10, 2026-12-05 관리자가 고침). (2026-12-28 관리자가 고침)  
+**C1** 표준판에는 네트워크 코드가 전혀 없다: src/에 있는 표준판의 파일은 어떤 것도, scripts/*.py는 scripts/codex_early.py 말고는 어떤 것도 네트워크 모듈을 불러오지 않고, src/rust/로 빌드한 표준 바이너리도 네트워크 라이브러리를 불러오거나 링크하지 않는다. 표준 코어와 car_core.dll은 winhttp도 ws2_32도 가져오지 않으며, car-platform의 winhttp.rs와 tls.rs(그리고 network.rs의 주소 조회)는 고급판의 쿠리어만 쓴다. scripts/codex_early.py는 어느 릴리스에도 들어가지 않으며, GitHub의 매일 점검이 npm에 어떤 Codex 버전이 있는지 물을 때만 돈다. 고급판은 켜진 기능에만 네트워크 서비스를 시작한다. 고급판이 설치되어 있으면 호환성을 직접 새로 고칠 때 그 판에 맞는 호환성 데이터도 요청한다(2026-11-10, 2026-12-05 관리자가 고침). (2026-12-28 관리자가 고침) (2027-01-01 코드에 맞게 바로잡음)  
 *테스트*: `test_privacy_claims.py`, `test_advanced_network_off.py`, `test_rust_release.py`
 
-**C2** 표준판이 배포하는 파일 가운데 네트워크에 닿는 것은 scripts/bootstrap.ps1이다. v0.6.26까지는 build/가 릴리스를 빌드하는 동안 고정된 Python을 내려받았다. v0.6.27부터는 릴리스 실행이 Python 아카이브를 만들지 않으므로(release.yml이 build/make_release.py를 --rust로 실행한다) 내려받지 않는다. build/에서 배포되는 것, 곧 설치 스크립트와 설치 마법사는 어디에도 닿지 않는다. (2026-11-11 코드에 맞게 바로잡음, 2026-12-05 관리자가 고침)  
+**C2** 표준판이 배포하는 파일 가운데 네트워크에 닿는 것은 scripts/bootstrap.ps1이다. v0.6.26까지는 빌드 스크립트가 릴리스를 빌드하는 동안 고정된 Python을 내려받았다. v0.6.27부터는 릴리스 실행이 Python 아카이브를 만들지 않으므로(release.yml이 scripts/build/make_release.py를 --rust로 실행한다) 내려받지 않는다. 설치 스크립트와 설치 마법사는 어디에도 닿지 않는다. (2026-11-11 코드에 맞게 바로잡음, 2026-12-05 관리자가 고침) (2027-01-01 코드에 맞게 바로잡음)  
 *테스트*: `test_privacy_claims.py`, `test_setup.py`, `test_release_rust_payload.py`
 
 **C3** 제품에는 텔레메트리, 분석, 충돌 보고가 없으며, 배포 파일은 예상하지 않은 호스트를 적지 않는다. 배포되는 README의 배지는 img.shields.io의 그림이며, README를 그려 보이는 뷰어가 받아 올 뿐 제품은 받지 않는다. 배포되는 문서(README와 docs)는 일부러 호스트를 찾아보지 않는다. api.github.com은 주소 두 개에 적으며, 둘 다 이 저장소의 릴리스 목록이다. 업데이트 확인이 읽는 최신 열 개와, 버전 고르기가 읽는 30개씩의 쪽이다(2026-10-03, 2026-11-23 관리자가 고침).  
@@ -338,7 +338,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **F5** 소유가 증명되지 않은 것은 지우지 않는다. 사용자 단위의 단일 항목은 이름으로 바꾸고 마켓플레이스는 다시 가리키게 하는데, 이 둘은 그 증명 없이 하며 밝혀 둔다.  
 *테스트*: `test_installer_ownership.py`
 
-**F6** 제품이 시작하는 프로세스는 자기 것(워처 호스트 app\bin\CodexAutoResume.exe와 그것이 불러오는 car_core.dll, 설정 창, car-legacy의 대역 runtime\python.exe와 runtime\pythonw.exe), codex app-server --stdio, codex queue, --version과 queue --help 확인, 설치하고 제거할 때의 codex plugin 명령, 고정된 스크립트를 전체 경로로 실행하는 PowerShell과 설치 배치 파일을 실행하는 시스템 cmd.exe /d /s /v:off /c다. Rust 코어, 창, 워처 호스트, 설치 마법사는 모든 프로세스를 하나의 시작 지점(car-platform의 spawn.rs, CreateProcessW를 부르는 유일한 파일)으로 설치 배치 명령줄을 제외하고는 인수 목록으로 시작하며, v0.6.26 이하의 Python 코드도 그랬다. 사람이 클릭하면 제품은 로그 폴더를 보여 주거나 대화 링크를 열려고 explorer.exe를, 안내서 링크를 열려고 기본 브라우저를, 설치를 제거하려고 임시 폴더에 둔 자기 설치 마법사 사본을 시작하기도 한다. 다른 앱(Codex 앱, Claude 데스크톱)의 비공개 보기 안에서는 대시보드가 탐색기의 ShellExecute로 다시 열리고(탐색기가 답하지 않으면 WMI의 Win32_Process.Create로), 설치 마법사가 실행하는 설치 프로그램과 부트스트랩의 복구 갈래는 WMI의 Win32_Process.Create로 다시 실행된다(v0.6.17부터). 다시 실행되는 것은 이 제품 자신의 프로그램이다(2026-10-22 코드에 맞게 바로잡음, 2026-11-11 코드에 맞게 바로잡음, 2026-11-13, 2026-12-05, 2026-12-22 관리자가 고침) (2026-12-28 관리자가 고침)  
+**F6** 제품이 시작하는 프로세스는 자기 것(워처 호스트 app\bin\CodexAutoResume.exe와 그것이 불러오는 car_core.dll, 설정 창, car-legacy의 대역 runtime\python.exe와 runtime\pythonw.exe), codex app-server --stdio, codex queue, --version과 queue --help 확인, 설치하고 제거할 때의 codex plugin 명령, 고정된 스크립트를 전체 경로로 실행하는 PowerShell과 설치 배치 파일을 실행하는 시스템 cmd.exe /d /s /v:off /c다. 그 배치 파일은 한 파일짜리 설치 프로그램이 제거할 때와 패키지로 설치된 앱 안에서만 실행한다. Rust 코어, 창, 워처 호스트, 설치 마법사는 모든 프로세스를 하나의 시작 지점(car-platform의 spawn.rs, CreateProcessW를 부르는 유일한 파일)으로 설치 배치 명령줄을 제외하고는 인수 목록으로 시작하며, v0.6.26 이하의 Python 코드도 그랬다. 사람이 클릭하면 제품은 로그 폴더를 보여 주거나 대화 링크를 열려고 explorer.exe를, 안내서 링크를 열려고 기본 브라우저를, 설치를 제거하려고 임시 폴더에 둔 자기 대시보드 사본을 시작하기도 한다. 설치 마법사는 자기 프로세스 안에서 설치한다. v0.6.31부터 평범한 업데이트는 대시보드가 자기 프로세스 안에서 제자리에 놓으며, 이때 임시 폴더에서는 아무것도 시작하지 않는다. 대시보드가 하지 않는 경우에만 압축을 푼 임시 폴더에서 그 압축 파일의 설치 마법사가 시작하고, 파일을 옮기기 전에 그 코어를 한 번, 진행 상황을 보이려고 그 창 프로그램을 시작한다. 다른 앱(Codex 앱, Claude 데스크톱)의 비공개 보기 안에서는 대시보드가 탐색기의 ShellExecute로 다시 열리고(탐색기가 답하지 않으면 WMI의 Win32_Process.Create로), 압축 파일의 install.ps1과 부트스트랩의 복구 갈래는 WMI의 Win32_Process.Create로 다시 실행된다(v0.6.17부터). 다시 실행되는 것은 이 제품 자신의 프로그램이다(2026-10-22 코드에 맞게 바로잡음, 2026-11-11 코드에 맞게 바로잡음, 2026-11-13, 2026-12-05, 2026-12-22 관리자가 고침) (2026-12-28 관리자가 고침) (2027-01-01 코드에 맞게 바로잡음)  
 *테스트*: `test_structural_invariants.py`, `test_pwsh.py`, `test_rust_structure.py`, `src/rust/crates/car-platform/tests/golden.rs`
 
 **F7** 인스턴스는 하나만 돈다. 사용자와 상태 디렉터리마다의 뮤텍스, 멈춤 이벤트, Codex 홈마다의 잠금이 이를 지킨다. 두 번째 워처는 끝나고, 전송 관문은 그 잠금을 요구하며, 두 번째 설치는 거부한다.  
@@ -458,7 +458,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 관리자의 말에 따라 문서
 **I1** Actions가 태그가 달린 커밋에서 빌드한다. 공개 저장소에서는 비교 테스트를 빌드와 함께 돌릴 수 있으며, 공개하기 전에 필수 테스트를 모두 통과해야 한다. 비공개 빌드에서는 이 테스트를 건너뛸 수 있다. 태그는 매니페스트의 버전과 같다. 사전 릴리스 태그(-alpha나 -beta, 그 뒤로 번호: -alpha.2, -beta.2 등)는 최신 릴리스가 되지 않는 GitHub 사전 릴리스로 공개한다. (2026-12-28 관리자가 고침)  
 *테스트*: `test_workflow_privilege.py`, `test_plugin.py`, `test_version_rule.py`
 
-**I2** 작업 둘을 권한에 따라 나눈다. build는 contents: read이고 토큰을 남겨 두지 않으며 저장소 코드를 실행한다. publish는 저장소 코드를 실행하지 않고 태그 push 때만 돈다. 수동 실행은 시험 실행이다. 실행 스크립트에 식을 끼워 넣지 않는다.  
+**I2** 작업을 권한에 따라 나눈다. 저장소 코드를 실행하는 작업은 모두 contents: read이고 토큰을 남겨 두지 않는다. 쓸 수 있는 것은 publish뿐이며, 저장소 코드를 실행하지 않고 태그 push 때만 돈다. 수동 실행은 시험 실행이다. 실행 스크립트에 식을 끼워 넣지 않는다. (2027-01-01 코드에 맞게 바로잡음)  
 *테스트*: `test_workflow_privilege.py`, `test_convergence.py`
 
 **I3** 모든 Action은 전체 SHA로 고정하며, Dependabot은 제안만 하고 자동 병합하지 않는다.  

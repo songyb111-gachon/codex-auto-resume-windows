@@ -403,7 +403,14 @@ impl Run<'_> {
             self.record.progress.child,
             self.intent().stamp,
         )?;
-        if self.saved()?.rollback == Undo::Kept {
+        self.accept_publication(io.out)?;
+        // Earlier setup windows sent "answered" even when offering only a repair.
+        if self.record.progress.result.is_some() && self.other_startup == Some(false) {
+            self.other_startup = None;
+        }
+        if self.saved()?.rollback == Undo::Kept
+            || (self.record.progress.phase == SetupStarting && self.published()?.is_some())
+        {
             return self.keep_new(io.out);
         }
         if let Some(result) = self.record.progress.result {
@@ -635,7 +642,9 @@ impl Run<'_> {
                 Some(self.choice),
             )
         };
-        self.store.save(&pending, self.choice)?;
+        if self.published()?.is_none() {
+            self.store.save(&pending, self.choice)?;
+        }
         Records::retire(self.home, JOURNAL)?;
         let whole = self.whole()?;
         self.discard_originals(whole);

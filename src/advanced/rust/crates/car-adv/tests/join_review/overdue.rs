@@ -1,6 +1,8 @@
 //! A scheduled message goes within a day of its time or not at all, whether or not this program ran in between.
 use super::saved_home::{On, drive};
 use super::*;
+#[path = "series.rs"]
+mod series;
 use car_adv_codex::codex::inuse;
 use car_adv_store::ledger::Answer;
 use car_adv_store::state::prompts::When;

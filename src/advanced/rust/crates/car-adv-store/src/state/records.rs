@@ -186,6 +186,8 @@ impl AdvancedState {
         }
         let own = own_paced(self.registry.as_ref());
         let ours = super::returns::totals(connection, &own, now, &thread_id)?;
+        let (hook_count, hook_last) =
+            super::seam::hooks::spent_on(connection, ATTACHED, &thread_id, now)?;
         let cores = sql::first(
             connection,
             "SELECT coalesce(sum(CASE WHEN coalesce(submitted_at, last_claim_at) > ? THEN max(attempt_count, 1) \
@@ -193,16 +195,21 @@ impl AdvancedState {
             &[float(now - DAY), thread_id],
         )?
         .unwrap_or_default();
-        let last = [ours.get(2), cores.get(1)]
+        let ([out, own_count, own_last], [core_count, core_last]) =
+            (ours.as_slice(), cores.as_slice())
+        else {
+            return Err(Error::stale());
+        };
+        let last = [own_last, core_last, &hook_last]
             .into_iter()
-            .flatten()
             .filter_map(py::as_f64)
-            .fold(None, |most: Option<f64>, at| {
-                Some(most.map_or(at, |most| most.max(at)))
-            });
-        let in_flight = sql::truthy(ours.first().unwrap_or(&Value::Null));
-        let recent = py::as_f64(ours.get(1).unwrap_or(&Value::Null)).unwrap_or(0.0)
-            + py::as_f64(cores.first().unwrap_or(&Value::Null)).unwrap_or(0.0);
+            .reduce(f64::max);
+        let in_flight = sql::truthy(out);
+        let recent = hook_count as f64
+            + [own_count, core_count]
+                .into_iter()
+                .filter_map(py::as_f64)
+                .sum::<f64>();
         if in_flight
             || (!own_pace
                 && (recent >= CORE_DAILY_CAP as f64
