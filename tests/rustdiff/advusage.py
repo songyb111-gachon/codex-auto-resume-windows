@@ -621,6 +621,14 @@ def tables_of(state) -> dict:
     found = dict(state or {})
     tables = found.pop("tables", None) or {}
     found.update({"table " + name: table["rows"] for name, table in tables.items()})
+    # Each scratch path is different. Check the messages' home notes as in the turns comparison,
+    # preserving the SQLite types and every field except the path digest.
+    if options := found.get("table options"):
+        from rustdiff import advturns
+        rows = [[cell[1] for cell in row] for row in options]
+        advturns.named_homes({"options": rows})
+        for original, row in zip(options, rows):
+            original[1][1] = row[1]
     return found
 
 

@@ -35,6 +35,7 @@ other difference there - and a sentence that drifted from its entry - still fail
 from __future__ import annotations
 
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -54,6 +55,17 @@ INTENDED_SEEN: list[tuple[str, str, str]] = []  # (test id, entry id, case)
 
 def load(path: Path = FILE) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _snapshot(path: Path, modified: int, size: int) -> list[dict]:
+    """One read-only copy for lookups while the file is unchanged. load() still returns a fresh list."""
+    return load(path)
+
+
+def _entries():
+    info = FILE.stat()
+    return _snapshot(FILE, info.st_mtime_ns, info.st_size)
 
 
 def _json(value):
@@ -88,7 +100,7 @@ WORD = "word "
 def added_words(entries=None) -> list[tuple[str, str, str]]:
     """(locale, key, sentence) of every `word <locale> <key>` case whose reference is null."""
     found = []
-    for entry in entries if entries is not None else load():
+    for entry in entries if entries is not None else _entries():
         for case, sides in (entry.get("cases") or {}).items():
             if case.startswith(WORD) and isinstance(sides, dict) and sides.get("reference") is None:
                 locale, _, key = case[len(WORD):].partition(" ")
@@ -116,7 +128,7 @@ def test_name(test) -> tuple[str, str]:
 
 
 def entry_for(family: str, test: str, case: str, entries=None):
-    for entry in entries if entries is not None else load():
+    for entry in entries if entries is not None else _entries():
         if entry.get("family") == family and entry.get("test") == test and case in (entry.get("cases") or {}):
             return entry
     return None
@@ -189,9 +201,6 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
     return found
 
 
-_LOADED: list | None = None
-
-
 def case_digest(label: str, case) -> str:
     """A stable name for a case of a family whose cases are lists or objects (advdiff's, advreport's): its
     label and the first 12 hex digits of the sha256 of its JSON, every absolute path in it as `<path>` (a scratch home
@@ -212,12 +221,9 @@ def held_where_named(test, label: str, case, reference, rust, equal: bool, messa
     """For a family that compares in its own way (`equal`): an equal case no entry names passes as it always
     did; any other goes through `held` under `case_digest(label, case)` - a difference no entry names is a DIFFER, as
     the family's plain failure was, and a named case is judged as every entry is."""
-    global _LOADED
-    if _LOADED is None:
-        _LOADED = load()
     name = case_digest(label, case)
     family, method = test_name(test)
-    if equal and entry_for(family, method, name, _LOADED) is None:
+    if equal and entry_for(family, method, name) is None:
         TALLY["EQUAL"] += 1
         return "EQUAL"
     return held(test, name, reference, rust, message)

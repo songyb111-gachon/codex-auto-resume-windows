@@ -266,6 +266,14 @@ CALLS = {"script": "store.script", "legacy": "store.legacy", "downgrade": "store
          "open_state": "store.open_state"}
 
 
+def running(home: Path) -> set:
+    """The tag protects every event of these recoveries, even when it prunes only every 256th write."""
+    from codex_auto_resume.machine import STATES, TERMINAL
+    with closing(sqlite3.connect(home / "state.sqlite")) as db:
+        return {key for key, state in db.execute("SELECT interruption_id, state FROM interruptions")
+                if state in STATES - TERMINAL}
+
+
 class StoreBase(Base):
     def setUp(self):
         super().setUp()
@@ -297,7 +305,9 @@ class StoreBase(Base):
             events = comparable["results"][index]
             kept = reply["reply"]["value"]["results"][index]
             intended.held(self, label + " events read", events, kept)
-            comparable["results"][index] = [row for row in events if row["at"] >= CLOCK - 90 * 86400]
+            active = running(theirs)
+            comparable["results"][index] = [row for row in events
+                                             if row["at"] >= CLOCK - 90 * 86400 or row["interruption_id"] in active]
         wanted = encode({"id": number, "reply": {"ok": True, "value": comparable}})
         if line != wanted:
             self.report_difference(label or kind, value, reply["reply"]["value"])
@@ -336,7 +346,10 @@ class StoreBase(Base):
             events = a["tables"]["events"]
             intended.held(self, label + " events stored", events["rows"], b["tables"]["events"]["rows"])
             at = events["columns"].index("at")
-            events["rows"] = [row for row in events["rows"] if float(row[at][1]) >= CLOCK - 90 * 86400]
+            key = events["columns"].index("interruption_id")
+            active = running(theirs)
+            events["rows"] = [row for row in events["rows"]
+                              if float(row[at][1]) >= CLOCK - 90 * 86400 or (row[key] is not None and row[key][1] in active)]
         self.assertEqual(a, b, label)
         self.assertEqual(backups(theirs), backups(mine), "%s: the forensic copies differ" % label)
         return a

@@ -88,7 +88,7 @@ class FloatTextDiff(BridgeBase):
                 connection.close()
 
         self.same("golden", lines(request("status", ident=1)), tune=tune, world={"watcher_running": True},
-                  label="status with a heartbeat of powers of two")
+                  label="status with a heartbeat of powers of two", judge_ticking=True)
 
 
 if __name__ == "__main__":

@@ -41,7 +41,8 @@ TARGET = "docs/evidence/community/%s/codex-cli-0.158.0.json" % LOGIN
 BRANCH = "compat-report/codex-cli-0.158.0"
 FORK = "%s/codex-auto-resume-windows" % LOGIN
 EXE = r"C:\Tools\gh\gh.exe"
-CWD = SCRATCH
+# Only passed to the recorded runner. Keep the full working directory in the pinned calls.
+CWD = r"C:\scratch\report"
 
 def digest(env):
     return hashlib.sha256(json.dumps(sorted(env.items())).encode("utf-8")).hexdigest()

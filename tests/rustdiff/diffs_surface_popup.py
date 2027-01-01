@@ -25,6 +25,7 @@ fails as before.
 from __future__ import annotations
 
 import copy
+import json
 
 from rustdiff import intended, nu13
 from rustdiff.surface import Surface, counted
@@ -590,10 +591,22 @@ class HeaderDiff(Surface):
                       "equal the tag's" % len(done["cases"]))
 
 
+def once_words(test, label):
+    """A numeric 1 instead of a Boolean leaves the presence of one-time words unknown."""
+    def judge(_index, case, want, got):
+        if '"once_words": 1' not in json.dumps(case):
+            return False
+        # Hold the complete serialized replies, including key order and the menu text.
+        name = intended.case_digest(label, case)
+        intended.held(test, name, json.dumps(want, ensure_ascii=False), json.dumps(got, ensure_ascii=False))
+        return True
+    return judge
+
+
 class ViewDiff(Surface):
     def test_view(self):
-        done = self.family(VIEW, label="popup-view", chunk=500)
-        RECORD.append("popup view: %d view_model, %d task_item, %d row_menu and %d newest cases in 22 languages equal "
+        done = self.family(VIEW, label="popup-view", chunk=500, judge=once_words(self, "popup-view"))
+        RECORD.append("popup view: %d view_model, %d task_item, %d row_menu and %d newest cases in 22 languages compared with "
                       "the tag's (the picture inputs' rows among them)" % (
                           counted(done, "popup.view_model"), counted(done, "popup.task"),
                           counted(done, "popup.row_menu"), counted(done, "popup.newest")))
@@ -601,9 +614,9 @@ class ViewDiff(Surface):
 
 class ModelDiff(Surface):
     def test_model(self):
-        done = self.family(MODEL, label="popup-model", chunk=500)
+        done = self.family(MODEL, label="popup-model", chunk=500, judge=once_words(self, "popup-model"))
         steps = sum(len(case[3]) for case in done["cases"] if case[0] == "popup.model")
-        RECORD.append("popup model: %d PopupModel scripts (%d steps), %d perform, %d select and %d busy_key cases equal "
+        RECORD.append("popup model: %d PopupModel scripts (%d steps), %d perform, %d select and %d busy_key cases compared with "
                       "the tag's" % (counted(done, "popup.model"), steps, counted(done, "popup.perform"),
                                      counted(done, "popup.select"), counted(done, "popup.busy_key")))
 

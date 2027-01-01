@@ -636,8 +636,8 @@ class MwLiveTests(advcodex.AdvCodexDiff):
         reference_facts = json.loads(done.stdout.decode("utf-8"))
         got = advcodex.ask_rust({"world": {}, "cases": [["wm.live_probe", str(program())]]}, profile)
         rust_facts = got[0]["ok"]["facts"]
-        for facts in (reference_facts, rust_facts):
-            self.assertTrue(facts["started"], facts)
+        for side, facts in (("reference", reference_facts), ("rust", rust_facts)):
+            self.assertTrue(facts["started"], (side, reference_facts, rust_facts))
             self.assertFalse(facts["job_kills_on_close"], facts)
             self.assertTrue(facts["kill_on_close"], facts)
             self.assertTrue(facts["survived"], facts)

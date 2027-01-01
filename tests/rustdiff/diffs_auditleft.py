@@ -89,7 +89,8 @@ class O4WordsDiff(BridgeBase):
                     intended.held(self, "long history " + locale, theirs["strings"].get(key), mine["strings"][key])
                 # The added setting's label and help and the two words about messages, each before the word this tree's catalog has next.
                 ours = this_trees_catalog(locale)
-                spoken = list(ours)
+                # Every translation overlays English without moving its keys.
+                spoken = list(this_trees_catalog("en"))
                 for key in nu13.AGENT_WORDS + nu13.MESSAGE_WORDS:
                     self.assertEqual(mine["strings"][key], ours[key])
                     self.assertEqual(keys[keys.index(key) + 1], spoken[spoken.index(key) + 1])

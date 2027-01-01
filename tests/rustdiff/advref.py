@@ -10,6 +10,7 @@ variables nor this checkout's tests/ reach the process.
 from __future__ import annotations
 
 import atexit
+from functools import lru_cache
 import io
 import json
 import os
@@ -59,10 +60,16 @@ def package(tag: str | None = None) -> Path:
     return folder
 
 
+@lru_cache(maxsize=None)
+def _advanced_root(tag: str) -> str:
+    # The archive is extracted once per revision. Resolve its layout just once too.
+    return "advanced/src" if tag == reference.STAND_IN else revision_path(ROOT, tag, "advanced/src")
+
+
 def trees(tag: str | None = None) -> tuple:
     """(core src, advanced src) of `tag`: the two folders the advanced lane puts on the path (`src;src/advanced/src`)."""
     root = package(tag)
-    advanced = "advanced/src" if (tag or reference.TAG) == reference.STAND_IN else revision_path(ROOT, tag or reference.TAG, "advanced/src")
+    advanced = _advanced_root(tag or reference.TAG)
     return root / "src", root / advanced
 
 

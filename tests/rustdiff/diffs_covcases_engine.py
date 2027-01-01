@@ -224,18 +224,23 @@ def run_side(rust: bool, names: list, scratch: Path) -> dict:
     profile = scratch / ("rust" if rust else "reference")
     profile.mkdir(parents=True, exist_ok=True)
     out = scratch / ("rust.json" if rust else "reference.json")
+    if "test_usage_read_rule" in names:
+        # This driver left the checkout with the Python product. Both interpreters still run the published test.
+        driver = subprocess.run(["git", "show", reference.TAG + ":tests/test_usage_read_rule.py"],
+                                cwd=ROOT, capture_output=True, check=True, creationflags=reference.NO_WINDOW)
+        (profile / "test_usage_read_rule.py").write_bytes(driver.stdout)
     if rust:
         environment = guarded(reference.scratch_environment(profile))
         environment.update({name: os.environ[name] for name in PASSED if os.environ.get(name)})
         environment.setdefault("CAR_NO_REAL_REGISTRY", str(profile / "hives"))
         environment.setdefault("CAR_NO_REAL_TOAST", str(profile / "toasts.txt"))
-        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(reference.ref26.published() / "src"), str(TESTS), str(ROOT)]))
+        environment.update(CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join([str(reference.ref26.published() / "src"), str(TESTS), str(ROOT), str(profile)]))
         argv = [sys.executable, "-X", "utf8", str(TWIN), str(out), *names]
     else:
         source = reference.package()
         environment = guarded(reference.scratch_environment(profile, PYTHONPATH=os.pathsep.join([str(source),
                                                                                                     str(TESTS)])))
-        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS, ROOT])
+        argv = reference.script_command(TWIN, out, *names, paths=[source, TESTS, ROOT, profile])
     ran = subprocess.run(argv, env=environment, cwd=str(profile), capture_output=True,
                          creationflags=reference.NO_WINDOW, timeout=3600)
     if ran.returncode != 0 or not out.exists():

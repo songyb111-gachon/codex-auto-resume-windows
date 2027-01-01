@@ -224,12 +224,14 @@ HOME_NOTE = re.compile(r"home:(\d+):([0-9a-f]{64})")
 
 
 def named_homes(found: dict) -> dict:
-    """The note a scheduled message keeps of the Codex home it was written for (v0.6.30) ends in the digest of that home's
+    """The note a scheduled, chat or reset message keeps of its Codex home ends in the digest of that home's
     path, another one on every PC. A scenario drives one home, so one digest stands for it everywhere: it is read as
     `<home>`, and each note has to be its own message's."""
     homes = set()
     for row in found.get("options", []):
-        note = HOME_NOTE.fullmatch(row[1]) if row[0] == "prompt_queue" and isinstance(row[1], str) else None
+        if row[0] not in ("prompt_queue", "codex_chat", "reset_message"):
+            continue
+        note = HOME_NOTE.fullmatch(row[1]) if isinstance(row[1], str) else None
         if note:
             if note[1] != str(row[2]):
                 raise AssertionError("a home note of another message: %r" % (row,))

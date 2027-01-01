@@ -130,6 +130,21 @@ class EngineRecordsDiff(unittest.TestCase):
         def compare_files(name, expected, actual):
             intended.held(self, name + ": usage-answers.sqlite", receipts(expected), receipts(actual))
 
+            def confirmations(trace):
+                # Pin the extra ledger questions, including their positions. Compare all other calls as before.
+                found = []
+                for index, step in enumerate(trace):
+                    other = []
+                    for position, call in enumerate(step["calls"]):
+                        if call[:2] == ["plug", "claim_ledger"] and call[2].get("phase") == "confirm":
+                            found.append([index, position, call])
+                        else:
+                            other.append(call)
+                    step["calls"] = other
+                return found
+
+            intended.held(self, name + ": launch confirmations", confirmations(expected), confirmations(actual))
+
         self.check(scenarios(), "P2 records and P11's ledger", compare_files=compare_files)
 
 

@@ -97,7 +97,7 @@ class BridgeBase(Base):
         return target
 
     def same(self, kind: str, stdin=b"", *, mode="serve", argv=(), world=None, tune=None, files=True, label="",
-             judge_lines=(), judge_startup=False):
+             judge_lines=(), judge_startup=False, judge_ticking=False):
         """Run one stream on both sides, each in a fresh copy at the same path; assert the output, the exit code and
         the files written equal. `stdin` is bytes, or a function of the workspace giving them. Returns the
         reference's output."""
@@ -120,12 +120,13 @@ class BridgeBase(Base):
         # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
         # are taken out here.
         actual = intended.without_added_words(actual)
-        if judge_startup:
-            key = b'"startup_enabled": '
+        if judge_startup or judge_ticking:
+            field = "startup_enabled" if judge_startup else "ticking"
+            key = ('"%s": ' % field).encode("ascii")
             self.assertEqual(expected.count(key), 1)
             self.assertEqual(actual.count(key), 1)
             before, after = (data.split(key)[1].split(b",", 1)[0] for data in (expected, actual))
-            intended.held(self, label + ": startup_enabled", before, after)
+            intended.held(self, label + ": " + field, before, after)
             actual = actual.replace(key + after, key + before, 1)
         if judge_lines:
             left, right = expected.splitlines(keepends=True), actual.splitlines(keepends=True)

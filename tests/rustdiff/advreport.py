@@ -197,7 +197,31 @@ class ReportDiff(unittest.TestCase):
         folder, cases, expected = self.reference(script, label=label)
         self.assertGreaterEqual(len(cases), expect_cases, label)
         before = snapshot(folder) if readonly else None
+        # The tag records answers by position. Rust checks the signed-in user again just before a fork.
+        # Repeat that read's answer, leaving the fork and every subsequent answer at its own request.
+        # Both complete call logs (including the extra question) still go to the comparison.
+        if label in ("gh-publish", "flow"):
+            for case, result in zip(cases, expected):
+                script = case[2] if label == "gh-publish" else case[1]["script"]
+                login = None
+                extra = 0
+                for index, call in enumerate(result["ok"]["calls"]):
+                    argv = call["argv"]
+                    if argv[-4:] == ["GET", "user", "--jq", ".login"]:
+                        login = script[index + extra]
+                    if len(argv) >= 4 and argv[-4] == "POST" and argv[-3].endswith("/forks"):
+                        self.assertIsNotNone(login)
+                        script.insert(index + extra, login)
+                        extra += 1
         actual = self.rust(folder, cases, chunk=chunk)
+        if label in ("gh-publish", "flow"):
+            # This is a digest of the entire process environment, including the random scratch path.
+            # Check every call against the tag before giving that digest a stable name in the record.
+            environment = next(call["env"] for result in expected for call in result["ok"]["calls"])
+            for result in expected + actual:
+                for call in result["ok"]["calls"]:
+                    self.assertEqual(call["env"], environment, label)
+                    call["env"] = "<reference environment>"
         if readonly:
             self.assertEqual(snapshot(folder), before, "%s: the Rust side wrote, made or left something in a home" % label)
         self.same(label, cases, expected, actual)

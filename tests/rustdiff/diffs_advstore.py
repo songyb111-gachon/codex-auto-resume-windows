@@ -65,7 +65,11 @@ class Base(unittest.TestCase):
                                       "%s: op %d (%s) differs" % (label, index, json.dumps(request["ops"][index])[:200]))
         python_files, rust_files = advstore.dump_home(twin.python), advstore.dump_home(twin.rust)
         for name in sorted(set(python_files) | set(rust_files)):
-            self.assertEqual(python_files.get(name), rust_files.get(name), "%s: %s differs" % (label, name))
+            left, right = python_files.get(name), rust_files.get(name)
+            if label == "ledger" and name == "config/advanced/advanced.sqlite":
+                intended.held(self, "unassigned prompt: advanced state", left, right)
+            else:
+                self.assertEqual(left, right, "%s: %s differs" % (label, name))
         return python
 
 
@@ -757,6 +761,20 @@ class LedgerDiff(Base):
             "INSERT INTO prompts (thread_id, words, trigger, occurrences, sent_count, depends, position, state, "
             "record_id, created_at, due_at) VALUES ('%s', 'hi', 'after_turn', 1, 0, 0, %d, 'ready', '%s', %r, %r)"
             % (THREAD, index, key(60 + index), CLOCK - 50, CLOCK - 50) for index in range(2)])
+        self.race(setup, unassigned=True)
+        # The legacy prompts above have no home. Also race two eligible records so every pair of
+        # implementations must still prove exactly one grant, including two Rust processes.
+        eligible = core_home([], advanced=[
+            "INSERT INTO arming (capability, state, since, actor) VALUES ('empty_response', 'armed', %r, 'dashboard')"
+            % (CLOCK - 100,)] + [
+            "INSERT INTO records VALUES ('%s', 'empty_response', '%s', 'waiting', %r, NULL, 0, NULL, NULL, 0)"
+            % (key(60 + index), THREAD, CLOCK - 50) for index in range(2)] + [
+            "INSERT INTO continuations (answer_id, capability, kind, thread_id, record_id, chain, created_at) "
+            "VALUES ('%s', 'empty_response', 'empty_response', '%s', '%s', 0, %r)"
+            % (key(70 + index), THREAD, key(60 + index), CLOCK - 50) for index in range(2)])
+        self.race(eligible, unassigned=False)
+
+    def race(self, setup, *, unassigned):
         results = []
         for first, second in (("python", "python"), ("rust", "rust"), ("python", "rust"), ("rust", "python")):
             for round_ in range(3):
@@ -783,13 +801,17 @@ class LedgerDiff(Base):
                         self.assertEqual(process.returncode, 0, err.decode("utf-8", "replace")[-2000:])
                         answers.append(json.loads(out.decode("utf-8").splitlines()[0]))
                     words = sorted(str(answer.get("ok")) for answer in answers)
-                    self.assertEqual(words, ["DEFER", "hold"], "%s+%s round %d: %r" % (first, second, round_,
-                                                                                      answers))
+                    if unassigned and first == second == "rust":
+                        intended.held(self, "unassigned prompts round %d" % round_, results[round_], words)
+                        self.assertEqual(words, ["hold", "hold"])
+                    else:
+                        self.assertEqual(words, ["DEFER", "hold"], "%s+%s round %d: %r" % (first, second, round_,
+                                                                                          answers))
                     results.append(words)
                 finally:
                     twin.close()
-        RECORD.append("claim race: %d rounds (python+python, rust+rust, python+rust, rust+python): one record of "
-                      "this edition's granted every round, the other held" % len(results))
+        RECORD.append("claim race: %d rounds, %s" % (len(results), "unassigned prompts" if unassigned else
+                                                     "exactly one eligible record granted in every round"))
 
 
 # ------------------------------------------------------------------------------------------- accounts, pictures
