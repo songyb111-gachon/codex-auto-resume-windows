@@ -16,7 +16,7 @@ use crate::registry::{CORE_COOLDOWN_SECONDS, CORE_DAILY_CAP, CapabilityDef};
 use crate::state::ask::{DefinitionAsked, RegistryAsked};
 use crate::state::errors::{Error, Result};
 use crate::state::py;
-use crate::state::records::own_paced;
+use crate::state::records::{ClaimTime, RecordPace, own_paced};
 use crate::state::schema::ATTACHED;
 use crate::state::seam::hooks;
 use crate::state::session::AdvancedState;
@@ -95,17 +95,17 @@ fn plus(a: &Value, b: &Value) -> Result<Value> {
     }
 }
 
-/// `held_by_records(connection, thread_id, now, own=(), cap=CORE_DAILY_CAP)`: whether this edition's records on
-/// `thread_id`, and the Stop hook's continuations there, hold a claim core's own rows allow.
+/// Whether local records and the Stop hook hold a claim core's own rows allow.
 pub fn held_by_records(
     connection: &Connection,
     thread_id: &Value,
-    now: f64,
+    at: impl Into<ClaimTime>,
     own: &[&str],
     cap: i64,
 ) -> Result<bool> {
+    let ClaimTime { now, home } = at.into();
     let (hooks, hooked) = hooks::spent_on(connection, ATTACHED, thread_id, now)?;
-    let row = crate::state::returns::totals(connection, own, now, thread_id)?;
+    let row = crate::state::returns::totals(connection, own, now, thread_id, home.as_deref())?;
     let in_flight = row.first().cloned().unwrap_or(Value::Null);
     if sql::truthy(&in_flight) {
         return Ok(true);
@@ -162,17 +162,18 @@ fn answered(words: &[Value], word: &str) -> bool {
 }
 
 impl ClaimLedger<'_> {
-    /// `claim(connection, record, now, acted=(), verified=frozenset(), unvouched=False)`: HOLD or DEFER for one claim
-    /// of core's.
+    /// HOLD or DEFER for one claim of core's in the watching home.
     pub fn claim(
         &self,
         connection: &Connection,
         record: &Value,
-        now: f64,
+        at: impl Into<ClaimTime>,
         acted: &Value,
         verified: &Value,
         unvouched: bool,
     ) -> Result<Answer> {
+        let at = at.into();
+        let now = at.now;
         let mut acted = acted_of(acted)?;
         let verified: Vec<Value> = match verified {
             Value::Null => Vec::new(),
@@ -203,7 +204,7 @@ impl ClaimLedger<'_> {
         } else {
             RESET_PER_DAY
         };
-        if held_by_records(connection, &thread_id, now, &own, cap)? {
+        if held_by_records(connection, &thread_id, at, &own, cap)? {
             return Ok(Answer::Hold);
         }
         if unvouched
@@ -290,7 +291,7 @@ impl ClaimLedger<'_> {
         connection: &Connection,
         fields: &Row,
         now: f64,
-        mut home: impl FnMut() -> Option<String>,
+        home: impl FnOnce() -> Option<String>,
     ) -> Result<Answer> {
         if !self.state.attach(connection)? {
             return Ok(Answer::Hold);
@@ -309,8 +310,9 @@ impl ClaimLedger<'_> {
         {
             return Ok(Answer::Hold);
         }
+        let home = home();
         if found.table == "prompts" {
-            if !found.assigned(connection, &mut home)? {
+            if !found.assigned(connection, home.as_deref())? {
                 return Ok(Answer::Hold);
             }
             let prompt = scalar_text(&found.row);
@@ -340,7 +342,7 @@ impl ClaimLedger<'_> {
                 ATTACHED,
                 &scalar_text(&found.capability),
                 &scalar_text(&key),
-                home().as_deref(),
+                home.as_deref(),
                 (confirming || phase == string("launch"))
                     .then(|| scalar_text(&field("turn_id")))
                     .as_deref(),
@@ -348,10 +350,7 @@ impl ClaimLedger<'_> {
         {
             return Ok(Answer::Hold);
         }
-        if !found.here(connection, home)? {
-            return Ok(Answer::Hold);
-        }
-        if found.early(connection, now)? {
+        if !found.here(connection, home.clone())? || found.early(connection, now)? {
             return Ok(Answer::Hold);
         }
         let definition = self.state.registry.get_value(&found.capability).cloned();
@@ -388,9 +387,13 @@ impl ClaimLedger<'_> {
             }
             let delay =
                 crate::state::returns::next_delay(connection, py::thread(&found.thread)?, now)?;
+            let pace = RecordPace {
+                own: definition.departs("A20"),
+                home,
+            };
             if !self
                 .state
-                .claim_record(connection, &key, &float(now), definition.departs("A20"))?
+                .claim_record(connection, &key, &float(now), pace)?
             {
                 return Ok(Answer::Hold);
             }
@@ -588,25 +591,25 @@ impl Owned {
     }
 
     /// Whether a chat message or a message at a reset is not known to be another home's than `current`'s.
-    fn here(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
+    fn here(&self, db: &Connection, current: Option<String>) -> Result<bool> {
         let capability = match self.table {
             "chat_messages" => crate::state::chat::CAPABILITY,
             "reset_rules" => crate::state::resets::MESSAGE,
             _ => return Ok(true),
         };
         match py::small(&self.row) {
-            Some(id) => crate::state::homes::here(db, ATTACHED, capability, id, current()),
+            Some(id) => crate::state::homes::here(db, ATTACHED, capability, id, current),
             None => Ok(false),
         }
     }
 
     /// The one persisted assignment and the active home must agree, both read under this lock. The offer names no
     /// home: P2 offers a row only in its own, and core drops one with a key it does not know.
-    fn assigned(&self, db: &Connection, current: impl FnOnce() -> Option<String>) -> Result<bool> {
-        let Some(path) = current().filter(|path| !path.is_empty()) else {
+    fn assigned(&self, db: &Connection, current: Option<&str>) -> Result<bool> {
+        let Some(path) = current.filter(|path| !path.is_empty()) else {
             return Ok(false);
         };
-        let expected = crate::state::prompt_save::note(&self.row, &path);
+        let expected = crate::state::prompt_save::note(&self.row, path);
         let query = format!(
             "SELECT count(*)=1 AND min(choice)=?2 AND min(value)=?1
              FROM {ATTACHED}.options WHERE capability='prompt_queue'

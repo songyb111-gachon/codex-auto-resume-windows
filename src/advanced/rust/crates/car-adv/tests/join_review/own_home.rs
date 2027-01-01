@@ -4,6 +4,8 @@ use super::saved_home::{On, drive};
 use super::*;
 use car_adv_codex::codex::inuse;
 use car_adv_store::ledger::Answer;
+#[path = "stop_origin.rs"]
+mod stop_origin;
 
 pub(super) fn chat(runtime: &Runtime, words: &str) {
     let sent = ask(

@@ -652,6 +652,9 @@ impl crate::Store {
         let mut db = if save.is_some() {
             connect(&path)?
         } else {
+            if matches!(path.try_exists(), Ok(false)) {
+                return Ok(None);
+            }
             Connection::open_with_flags(
                 car_machine::files::extended(&path),
                 OpenFlags::SQLITE_OPEN_READ_ONLY,
@@ -668,6 +671,13 @@ impl crate::Store {
             )?;
             tx.execute_batch("DELETE FROM queued_words WHERE rowid <= (SELECT max(rowid)-1024 FROM queued_words)")?;
             tx.commit()?;
+            return Ok(None);
+        }
+        // Usage answers may have created the file before any queue receipt was kept.
+        if !db
+            .prepare("SELECT 1 FROM sqlite_master WHERE name='queued_words'")?
+            .exists([])?
+        {
             return Ok(None);
         }
         Ok(db

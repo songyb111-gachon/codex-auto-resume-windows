@@ -167,6 +167,9 @@ impl Features {
                 .replace("{used}", &c.embed(int(r, "used")))
                 .replace("{allowed}", &c.embed(int(r, "allowed")));
             line(v, panel, s.clone(), Token::Ink);
+            if get(r, "reason_key") == "homes.state.other_home" {
+                line(v, panel, v.word("homes.state.other_home"), Token::Secondary);
+            }
             {
                 let k = c.bind(slot("keep.stop.", i), get(r, "thread_id"));
                 crate::keep_on::row_button(v, panel, k, &c.w("keep.stop"), true, &s)

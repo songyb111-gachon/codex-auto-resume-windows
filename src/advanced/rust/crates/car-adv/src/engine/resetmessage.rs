@@ -25,6 +25,7 @@ use super::usage::{Bound, cell, is_time, is_word};
 use crate::capabilities::{Binding, Code, Raised, Reply};
 use crate::codex::credits;
 use crate::codex::session::Channel;
+use crate::runtime::AsText;
 
 pub const CAPABILITY: &str = crate::control::resets::MESSAGE;
 pub const LONG: &str = crate::control::resets::LONG;
@@ -129,6 +130,7 @@ fn failed(error: Failed) -> Raised {
 /// What the code keeps.
 pub struct Inner {
     pub paths: Paths,
+    turns: Arc<dyn super::usage::CodexReads>,
     bound: Option<Bound>,
     open: Opener,
 }
@@ -153,6 +155,7 @@ impl ResetMessage {
     pub fn new(paths: Paths, open: Opener) -> ResetMessage {
         ResetMessage {
             inner: Arc::new(Mutex::new(Inner {
+                turns: super::usage::World::installed().for_watcher(&paths).codex,
                 paths,
                 bound: None,
                 open,
@@ -298,6 +301,37 @@ impl Inner {
         Ok(None)
     }
 
+    /// Only the stop of this home's last turn can take the message's place.
+    fn local_stops(&self, rule: &Row, pending: &Value) -> Option<Vec<Row>> {
+        let bound = self.bound.as_ref()?;
+        let thread = cell(rule, "thread_id");
+        let home = crate::codex::home::codex_home(&self.paths).ok()?;
+        let stops = bound
+            .call(|scoped| {
+                let rows = scoped.continuations_of(&PAUSE.into(), thread, pending)?;
+                scoped.state.local_answers(&home, rows)
+            })
+            .ok()?;
+        if stops.is_empty() {
+            return Some(stops);
+        }
+        let Some(latest) = self.turns.latest(&home, thread.as_text()?).ok()? else {
+            return Some(Vec::new());
+        };
+        let id = latest.turn_id.as_text()?;
+        let mut matched = Vec::new();
+        for stop in stops {
+            if pyval::eq(cell(&stop, "ordinal"), &latest.ordinal)
+                && bound
+                    .call(|scoped| scoped.state.answers_turn(&stop, &home, id))
+                    .ok()?
+            {
+                matched.push(stop);
+            }
+        }
+        Some(matched)
+    }
+
     /// `_stop_carries(rule)`: whether a message due waits for the forced stop's turn after the reset to carry it,
     /// usage_pause on; held that look where usage_pause's continuations cannot be read.
     fn stop_carries(&self, rule: &Row) -> bool {
@@ -310,19 +344,8 @@ impl Inner {
         if !self.armed(PAUSE) {
             return false;
         }
-        let Some(bound) = &self.bound else {
-            return true;
-        };
-        match bound.call(|scoped| {
-            scoped.continuations_of(
-                &Value::from(PAUSE),
-                cell(rule, "thread_id"),
-                &Value::Bool(true),
-            )
-        }) {
-            Ok(stops) => carried_by_stop(rule, &stops).unwrap_or(true),
-            Err(_) => true,
-        }
+        self.local_stops(rule, &Value::Bool(true))
+            .is_none_or(|stops| carried_by_stop(rule, &stops).unwrap_or(true))
     }
 
     /// `_held_by_stop(rule, now)`: whether a message that would expire is held by the forced stop instead.
@@ -334,9 +357,6 @@ impl Inner {
         {
             return Ok(false);
         }
-        if self.stop_carries(rule) {
-            return Ok(true);
-        }
         let due = cell(rule, "due_at");
         let due = if is_time(due) {
             Some(due.clone())
@@ -347,11 +367,8 @@ impl Inner {
             return Ok(false);
         };
         let armed = bound.armed(PAUSE);
-        let stops = match bound.call(|scoped| {
-            scoped.continuations_of(&Value::from(PAUSE), cell(rule, "thread_id"), &Value::Null)
-        }) {
-            Ok(stops) => stops,
-            Err(_) => return Ok(false),
+        let Some(stops) = self.local_stops(rule, &Value::Null) else {
+            return Ok(false);
         };
         let stops: Vec<Row> = stops
             .into_iter()

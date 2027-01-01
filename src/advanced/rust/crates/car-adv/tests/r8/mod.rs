@@ -9,6 +9,7 @@ mod r8_claim;
 mod r8_codes;
 mod r8_latency;
 mod r8_turn;
+mod usage_holds;
 
 use super::Options;
 use crate::capabilities::{Binding, Code, Maker, Raised, Reply};

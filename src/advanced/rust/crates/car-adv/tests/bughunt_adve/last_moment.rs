@@ -4,6 +4,8 @@ use super::*;
 use car_adv::engine::usagestop::Ipc;
 use car_adv_codex::codex::ipc::Gate;
 use std::sync::Mutex;
+#[path = "carry_choice.rs"]
+mod carry_choice;
 
 type Meanwhile = Box<dyn FnMut() + Send>;
 

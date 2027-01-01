@@ -80,6 +80,8 @@ fn looked(script: Script) -> (Script, Py<String>) {
     (script, Ok("done".into()))
 }
 
+#[path = "receipt_retry.rs"]
+mod receipt_retry;
 #[path = "withdrawal.rs"]
 mod withdrawal;
 

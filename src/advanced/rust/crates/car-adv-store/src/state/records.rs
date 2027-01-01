@@ -19,6 +19,31 @@ use crate::vocabulary::{OverrideKind, RecordState};
 
 pub const DAY: f64 = 86400.0;
 
+/// A claim made by a watcher knows the home whose conversation it is pacing.
+/// Callers without that information still count all outstanding work.
+pub struct ClaimTime {
+    pub now: f64,
+    pub home: Option<String>,
+}
+
+impl From<f64> for ClaimTime {
+    fn from(now: f64) -> Self {
+        Self { now, home: None }
+    }
+}
+
+/// A record can have its own spacing, but still waits behind a local launch.
+pub struct RecordPace {
+    pub own: bool,
+    pub home: Option<String>,
+}
+
+impl From<bool> for RecordPace {
+    fn from(own: bool) -> Self {
+        Self { own, home: None }
+    }
+}
+
 /// `_MOVES`: where `move_record` may take a record from where it is.
 fn allowed(from: &Value, to: &str) -> bool {
     match py::text(from).and_then(RecordState::parse) {
@@ -138,7 +163,7 @@ impl AdvancedState {
         connection: &Connection,
         record_id: &Value,
         now: &Value,
-        own_pace: bool,
+        pace: impl Into<RecordPace>,
     ) -> Result<bool> {
         py::key(record_id, "record id")?;
         let now = py::timestamp(now, "time")?;
@@ -148,7 +173,7 @@ impl AdvancedState {
         if !self.attach(connection)? {
             return Ok(false);
         }
-        self.claim_waiting(connection, record_id, now, own_pace, false)
+        self.claim_waiting(connection, record_id, now, pace, false)
     }
 
     pub(super) fn claim_waiting(
@@ -156,7 +181,7 @@ impl AdvancedState {
         connection: &Connection,
         record_id: &Value,
         now: f64,
-        own_pace: bool,
+        pace: impl Into<RecordPace>,
         cloud: bool,
     ) -> Result<bool> {
         let row = sql::first(
@@ -185,7 +210,11 @@ impl AdvancedState {
             }
         }
         let own = own_paced(self.registry.as_ref());
-        let ours = super::returns::totals(connection, &own, now, &thread_id)?;
+        let RecordPace {
+            own: own_pace,
+            home,
+        } = pace.into();
+        let ours = super::returns::totals(connection, &own, now, &thread_id, home.as_deref())?;
         let (hook_count, hook_last) =
             super::seam::hooks::spent_on(connection, ATTACHED, &thread_id, now)?;
         let cores = sql::first(

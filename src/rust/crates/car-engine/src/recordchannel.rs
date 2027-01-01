@@ -290,13 +290,14 @@ impl Engine {
     ) -> Result<Option<bool>, Fault> {
         let id = Handed::of(record).known_id()?;
         let memory = self.words_sent.get(id).filter(|_| !replacing).cloned();
-        let sent = memory.or_else(|| {
-            self.store
-                .queue_digest(&Self::receipt_key(record, id), None)
-                .ok()
-                .flatten()
-                .filter(|hash| ids::is_digest_text(hash))
-        });
+        // A failed read leaves the stop outstanding. Only a successful lookup can establish absence.
+        let sent = match memory {
+            Some(hash) => Some(hash),
+            None => self
+                .store
+                .queue_digest(&Self::receipt_key(record, id), None)?
+                .filter(|hash| ids::is_digest_text(hash)),
+        };
         if sent.is_none() && replacing {
             return Err(inconclusive());
         }
