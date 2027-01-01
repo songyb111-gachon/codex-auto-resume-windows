@@ -1,7 +1,7 @@
 //! Resume only a transaction belonging to this pinned home. The forward
 //! entry point alone remains deliberately incapable of discarding a journal.
 use super::*;
-use crate::outcome::Rollback;
+use crate::outcome::{Rollback, Start};
 use crate::records::{
     backup::{Aside, Item, Purpose, SETTINGS_BACKUP, settings_aside},
     journal::{JOURNAL, Tree},
@@ -41,6 +41,17 @@ impl Resolution {
         i32::from(!matches!(self, Self::Installed(_)))
     }
 }
+/// Windows keeps a file from being moved or written while a program has it open.
+fn held(fault: Fault) -> bool {
+    matches!(
+        fault,
+        Fault::Unreadable(Unreadable::Denied | Unreadable::System(5 | 32 | 33 | 1224))
+    )
+}
+/// Nobody could say whose the home is, so what was cut short stays as it is.
+fn not_asked(why: Start<'_>, out: &mut dyn Output) -> crate::forward::Stop {
+    failed(out, F::EngineStart(why, Stage::Unfinished))
+}
 fn require(ok: bool) -> Result<()> {
     if ok {
         Ok(())
@@ -77,9 +88,19 @@ impl Locked<'_> {
             }
             Ok(Some(done)) => Ok(done),
             Err(mut stop) => {
-                if stop.fault.is_some() && stop.recovery != Some(Recovery::Partial) {
-                    // The journal may already have protected a completed move.
-                    say(io.out, M::RetryInstaller);
+                if let Some(fault) = stop.fault
+                    && stop.recovery != Some(Recovery::Partial)
+                {
+                    // The journal may already have protected a completed move. Only what something holds is free again
+                    // once the app that may hold it has closed.
+                    say(
+                        io.out,
+                        if held(fault) {
+                            M::RetryInstaller
+                        } else {
+                            M::RetrySetup
+                        },
+                    );
                 }
                 stop.recovery.get_or_insert(Recovery::Reconcile);
                 Err(stop)
@@ -187,7 +208,12 @@ impl Locked<'_> {
                 }
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
                 ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
-                _ => return Err(unclaimed(home, &[], io.out)),
+                ClaimReply::Refused(code) => {
+                    return Err(not_asked(Start::Refused(leaf(CORE), code), io.out));
+                }
+                ClaimReply::NoAnswer(code) => {
+                    return Err(not_asked(Start::NoAnswer(leaf(CORE), code), io.out));
+                }
             }
         };
         proof.protect_moved(home, input.profile)?;
@@ -298,12 +324,19 @@ impl Locked<'_> {
         })
     }
 }
-fn idle(site: &Installation<'_>, home: &Folder, child: Option<Identity>) -> Result<()> {
+fn idle(
+    site: &Installation<'_>,
+    home: &Folder,
+    child: Option<Identity>,
+    moved: Stamp,
+) -> Result<()> {
     let scan = site.settled()?;
     if let Some(who) = child {
         require(!scan.still_running(who)?)?;
     }
-    for path in [CORE, home::REQUIRED[1], home::REQUIRED[2]] {
+    // The version that was being left is asked from where it was moved to.
+    let aside = CORE.replacen(Tree::App.name(), &Tree::App.aside(moved), 1);
+    for path in [CORE, home::REQUIRED[1], home::REQUIRED[2], &aside] {
         require(scan.running_from(&home.path().join(path))?.is_empty())?;
     }
     Ok(())
@@ -364,7 +397,12 @@ impl Run<'_> {
         &mut self,
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Option<Resolution>> {
-        idle(self.site, self.home, self.record.progress.child)?;
+        idle(
+            self.site,
+            self.home,
+            self.record.progress.child,
+            self.intent().stamp,
+        )?;
         if self.saved()?.rollback == Undo::Kept {
             return self.keep_new(io.out);
         }
@@ -445,29 +483,34 @@ impl Run<'_> {
                 );
             }
         }
+        // Its watcher was seen to run by the setup that started it.
+        let mut seen = false;
         if self.saved()?.rollback == Undo::Registering {
             // The version that follows sets itself up in its place, and starts the watcher that is still owed.
             // A watcher that ran before may have been stopped by an installation that was cut before this one began.
             // Only the archive's core tells one that is off from one nobody can tell of.
-            again |= back
-                && !self.goes_on
-                && self.intent().running
-                && io
-                    .worker
-                    .run(Source::Archive, Role::WatcherRunning, &mut Unheard)
-                    == Ok(1);
+            again = again
+                || back
+                    && !self.goes_on
+                    && self.intent().running
+                    && io
+                        .worker
+                        .run(Source::Archive, Role::WatcherRunning, &mut Unheard)
+                        == Ok(1);
             let code = if back && !self.goes_on && again {
                 require(home::can_restart(self.home))?;
                 let old = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
                 require(version(self.home).unwrap_or_default() == *old)?;
-                reader::register(
+                let code = reader::register(
                     self.site,
                     old,
                     self.intent().running,
                     self.intent().skip_startup,
                     io.worker,
                     io.out,
-                )?
+                )?;
+                seen = self.intent().running && code == 0;
+                code
             } else {
                 0
             };
@@ -479,6 +522,7 @@ impl Run<'_> {
         }
         let unconfirmed = back
             && self.intent().running
+            && !seen
             && (self.goes_on
                 || io.worker.run(
                     Source::Installed(self.site.proof),
@@ -531,7 +575,7 @@ impl Run<'_> {
         end(
             io.out,
             Outcome::Failed(match self.unstarted {
-                Some(unstarted) => F::EngineStart(unstarted.why(), stage),
+                Some(unstarted) => unstarted.failure(stage),
                 None if moved && !changed => F::CopyRestored,
                 None => F::Rollback(Rollback::Restored),
             }),

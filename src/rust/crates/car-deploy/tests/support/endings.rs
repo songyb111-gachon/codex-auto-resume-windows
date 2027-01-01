@@ -101,6 +101,54 @@ fn an_update_that_stops_after_the_copy_says_that_the_old_one_comes_back() {
     assert_eq!(case.lines.last(), Some(&M::RetryInstaller.line().text));
 }
 
+/// Nobody can say whose the home is, so the cut update stays as it is, and is told as that. The next run settles it.
+#[test]
+fn a_core_that_cannot_be_asked_after_a_cut_leaves_what_is_there_and_says_so() {
+    for claim in [ClaimReply::Refused(216), ClaimReply::NoAnswer(1)] {
+        let s = interrupt(false, "copied");
+        let mut case = Case {
+            claim: Some(claim),
+            ..again()
+        };
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(!case.restored, "{:?}", case.lines);
+        assert_eq!(said(&case, M::RetrySetup), 1, "{:?}", case.lines);
+        for not in [M::Unchanged, M::Unclaimed, M::RetryInstaller] {
+            assert_eq!(said(&case, not), 0, "{:?}", case.lines);
+        }
+        let mut case = again();
+        case.run_install(&s, ARGS, false).unwrap_err();
+        assert!(case.restored, "{:?}", case.lines);
+    }
+}
+
+/// The Codex app is in the way only of what it holds.
+#[test]
+fn only_a_held_file_asks_for_the_codex_app_to_be_closed() {
+    for (fault, closes) in [
+        (Unreadable::Denied, true),
+        (Unreadable::System(32), true),
+        (Unreadable::Invalid, false),
+        (Unreadable::System(112), false),
+    ] {
+        let s = interrupt(false, "copied");
+        let guard = crate::points::observe(move |action, _| match action {
+            "undo checkpoint" => Err(fault),
+            _ => Ok(()),
+        });
+        let mut case = again();
+        case.run_install(&s, ARGS, false).unwrap_err();
+        drop(guard);
+        let told = |m| said(&case, m);
+        assert_eq!(
+            (told(M::RetryInstaller), told(M::RetrySetup)),
+            (usize::from(closes), usize::from(!closes)),
+            "{fault:?} {:?}",
+            case.lines
+        );
+    }
+}
+
 #[test]
 fn an_unregistered_old_version_is_the_last_word() {
     let s = interrupt(false, "exit");

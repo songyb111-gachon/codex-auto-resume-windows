@@ -59,13 +59,14 @@ fn a_core_that_does_not_answer_for_the_home_changes_nothing() {
                 claim: Some(match why {
                     Unstarted::Refused(code) => ClaimReply::Refused(code),
                     Unstarted::NoAnswer(code) => ClaimReply::NoAnswer(code),
+                    Unstarted::Unsettled => unreachable!("asked of no archive"),
                 }),
                 ..Default::default()
             };
             let stop = case.run_install(&s, flags(fresh), false).unwrap_err();
             assert_eq!(stop.code, 1);
             let stage = if fresh { Stage::First } else { Stage::Existing };
-            let last = texts(F::EngineStart(why.why(), stage));
+            let last = texts(why.failure(stage));
             assert!(case.lines.ends_with(&last), "{:?}", case.lines);
             assert!(!case.lines.contains(&M::Unclaimed.line().text));
             assert!(case.calls.is_empty(), "{:?}", case.calls);

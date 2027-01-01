@@ -175,17 +175,21 @@ impl Output for Relay<'_> {
     }
 }
 
-fn reason(fault: Fault) -> String {
+/// What the log says of a fault, for whoever reads it: in the words of Windows where it has any, in ours otherwise.
+pub(crate) fn reason(fault: Fault) -> String {
+    let windows = |code| car_platform::win::reason(&std::io::Error::from_raw_os_error(code));
     match fault {
-        Fault::Unreadable(Unreadable::System(code)) => {
-            car_platform::win::reason(&std::io::Error::from_raw_os_error(code))
-        }
+        Fault::Unreadable(Unreadable::System(code)) if code != 0 => windows(code),
+        Fault::Unreadable(Unreadable::Denied) => windows(5), // ERROR_ACCESS_DENIED
         // Codex has words of its own for this; what is left is a core that was ended for its silence.
         Fault::Unreadable(Unreadable::TimedOut) => format!(
             "codex-auto-resume.exe did not answer within {} minutes.",
             CORE_ANSWER_LIMIT.as_secs() / 60
         ),
-        other => format!("{other:?}"),
+        Fault::Unreadable(Unreadable::Changed) => M::Changed.line().text.replacen("  [x]  ", "", 1),
+        Fault::Unreadable(Unreadable::Invalid | Unreadable::System(_))
+        | Fault::Damaged
+        | Fault::Newer(_) => M::StateChanged.line().text,
     }
 }
 
@@ -479,9 +483,7 @@ impl Run<'_> {
                     }));
                     if let Some(start) = unstarted {
                         // It could not all be put back, so only the reason is said, and nothing of what was left.
-                        out.say(
-                            [start.why().diagnostic(), M::Unsigned, M::SigningLink].map(M::line),
-                        );
+                        out.say(start.reason().into_iter().map(M::line));
                     }
                     if settling || !settles(self.home, &stopped, transaction) {
                         self.reopen(&mut stopped, &environment, out);

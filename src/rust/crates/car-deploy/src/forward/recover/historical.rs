@@ -334,7 +334,12 @@ pub(super) fn recover(
 ) -> Result<Option<Resolution>> {
     let journal = store.journal()?;
     let picked = store.pick()?;
-    idle(site, home, None)?;
+    idle(
+        site,
+        home,
+        None,
+        journal.as_ref().map_or(stamp, Journal::stamp),
+    )?;
     stopped(site, io.worker, io.out)?;
     let original = journal
         .as_ref()

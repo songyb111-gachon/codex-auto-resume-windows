@@ -6,10 +6,17 @@ impl Engine for Case {
     fn run(&mut self, source: EngineSource<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
         self.calls.push(role);
         if role == Role::PrepareChange {
-            assert_eq!(
-                matches!(source, EngineSource::Installed(_)),
-                self.problem == "asks itself" || self.problem == "refuses itself"
-            );
+            let itself = self.itself();
+            match source {
+                EngineSource::Aside(_, at) => {
+                    assert!(itself, "{:?}", self.problem);
+                    let aside = format!(r"home\app.old-{}\bin", at.digits());
+                    assert!(self.root.join(aside).is_dir());
+                }
+                EngineSource::Archive => assert!(!itself, "{:?}", self.problem),
+                _ => panic!("{:?}", self.problem),
+            }
+            crate::points::at("settle", "waiting")?;
         }
         match role {
             Role::Doctor if self.problem == "program gone" => Err(Unreadable::System(2)),
@@ -61,10 +68,17 @@ impl Engine for Case {
                 self.register(skip_startup, stopped);
                 Ok(self.setup)
             }
-            Role::PrepareChange => Ok(i32::from(matches!(
-                self.problem,
-                "unprepared" | "refuses itself"
-            ))),
+            Role::PrepareChange => {
+                if matches!(self.problem, "unprepared" | "refuses itself") {
+                    return Ok(1);
+                }
+                if self.itself() {
+                    // The real one takes back what waits, and its words are gone.
+                    let _ = fs::remove_file(self.root.join(WAITING));
+                    crate::points::at("taken back", "waiting")?;
+                }
+                Ok(0)
+            }
             Role::Stop if self.recover || self.interactive => {
                 let _ = fs::remove_file(self.root.join(WATCHING));
                 if self.problem != "held" {
@@ -125,6 +139,8 @@ impl Worker for Case {
         if let Some(code) = self.refused {
             return Ok(Launch::Refused(code));
         }
+        // The new version's setup never runs over what the edition before it has not taken back.
+        assert!(!self.itself() || !self.root.join(WAITING).exists());
         self.calls.push(role);
         crate::points::at("launch", "setup")?;
         Ok(Launch::Started(Identity {
@@ -170,6 +186,9 @@ impl Worker for Case {
     }
 }
 
+/// What the advanced edition still has to send.
+pub(super) const WAITING: &str = r"home\config\waiting";
+
 pub(super) struct Plain;
 impl car_store::session::Links for Plain {
     fn is_symlink(&self, path: &Path) -> bool {
@@ -177,6 +196,9 @@ impl car_store::session::Links for Plain {
     }
 }
 impl Case {
+    fn itself(&self) -> bool {
+        matches!(self.problem, "asks itself" | "refuses itself")
+    }
     fn register(&mut self, skip: bool, stopped: bool) {
         if matches!(self.setup, 0 | 2 | 4 | 5) {
             let dir = self.root.join("home");

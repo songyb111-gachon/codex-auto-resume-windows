@@ -50,8 +50,14 @@ mod tests {
     /// so the factory's look is held on a scratch `app` of its own, and the exported factory on the program's own root.
     #[test]
     fn the_factory_is_edition_load() {
+        factory_in("app");
+        // An update that is under way asks this edition from where it has moved it.
+        factory_in("app.old-20261222101500");
+    }
+
+    fn factory_in(place: &str) {
         let (base, paths) = scratch("load");
-        let app = base.join("app");
+        let app = base.join(place);
         std::fs::create_dir_all(app.join("src")).expect("src");
         assert!(advanced_plug_in(&paths, &app).is_null());
         let package = app.join("src").join(car_adv::product::PACKAGE);

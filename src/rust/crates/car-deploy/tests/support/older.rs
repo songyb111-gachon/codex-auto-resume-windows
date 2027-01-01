@@ -260,6 +260,47 @@ fn a_released_installers_journal_never_blocks_an_installation() {
     }
 }
 
+/// v0.6.30 named the trees of a cut that it put back `-new`, and a run after that left them. One run over its finished copy
+/// takes them, the version that was replaced and its own half-made trees.
+#[test]
+fn a_run_over_a_released_installers_finished_copy_leaves_no_tree_behind() {
+    let s = seed(false);
+    let plan = Journal::new(
+        Stamp::parse("20251231121314").unwrap(),
+        &[Tree::App, Tree::Runtime],
+        WHEN,
+        true,
+    )
+    .unwrap();
+    for tree in [Tree::App, Tree::Runtime] {
+        let path = mapped(&s, "home", tree.name());
+        for earlier in ["20251231121314", "20251230121314"] {
+            let name = format!(r"home\{}.old-{earlier}-new\half", tree.name());
+            s.put(&name, b"made");
+        }
+        fs::rename(&path, mapped(&s, "home", &plan.aside(tree))).unwrap();
+        copy_tree(&s.path("payload").join(tree.name()), &path);
+    }
+    let here = s.path("home");
+    s.put(
+        &format!(r"home\{JOURNAL}"),
+        plan.bytes(here.to_str().unwrap()).unwrap(),
+    );
+    s.put(
+        &format!(r"home\{}", records::PENDING),
+        "advanced running off 1.1.0",
+    );
+    let mut case = Case {
+        recover: true,
+        goes_on: true,
+        running: 1,
+        ..Default::default()
+    };
+    let answer = case.run_install(&s, ARGS, false);
+    assert!(answer.is_ok(), "{answer:?} {:?}", case.lines);
+    assert_eq!(super::recover::leftovers(&s), [""; 0]);
+}
+
 fn copy_tree(from: &Path, to: &Path) {
     fs::create_dir(to).unwrap();
     for entry in fs::read_dir(from).unwrap().flatten() {

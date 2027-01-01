@@ -107,11 +107,12 @@ impl Question<'_> {
             return Answers::Unasked;
         }
         let installed = self.home.is_some_and(|home| home.join("app").exists());
+        let there = standing(self.home);
         // Before the claim: a home is not made for an archive that cannot watch.
         if let Some(why) = watcher_file_refusal(&bin) {
-            return Answers::Blocked(refusal(&why, installed));
+            return Answers::Blocked(refusal(&why, &there));
         }
-        claim(self, &core.to_string_lossy(), installed, stopped)
+        claim(self, &core.to_string_lossy(), installed, &there, stopped)
     }
 }
 
@@ -120,6 +121,7 @@ fn claim(
     question: Question<'_>,
     core: &str,
     installed: bool,
+    there: &[&str],
     stopped: &dyn Fn() -> bool,
 ) -> Answers {
     let query = if question.update {
@@ -128,7 +130,15 @@ fn claim(
         "setup-answers"
     };
     if let Some((code, said)) = question.here.and_then(|here| here(query)) {
-        return heard(question.update, core, installed, code, &said, stopped);
+        return heard(
+            question.update,
+            core,
+            installed,
+            there,
+            code,
+            &said,
+            stopped,
+        );
     }
     let mut spawn = Spawn::new([core, query])
         .with_cwd(question.root)
@@ -144,13 +154,21 @@ fn claim(
                 None if error.kind() == std::io::ErrorKind::NotFound => Some(2),
                 code => code,
             };
-            return Answers::Blocked(refusal(&start_refusal(core, code), installed));
+            return Answers::Blocked(refusal(&start_refusal(core, code), there));
         }
         Err(SpawnError::Timeout) => return Answers::Unasked,
     };
     let code = output.status.code().unwrap_or(1);
     let said = String::from_utf8_lossy(&output.stdout);
-    heard(question.update, core, installed, code, &said, stopped)
+    heard(
+        question.update,
+        core,
+        installed,
+        there,
+        code,
+        &said,
+        stopped,
+    )
 }
 
 /// What the core said, made into what is handed on.
@@ -158,13 +176,14 @@ fn heard(
     update: bool,
     core: &str,
     installed: bool,
+    there: &[&str],
     code: i32,
     said: &str,
     stopped: &dyn Fn() -> bool,
 ) -> Answers {
     let lines: Vec<&str> = said.lines().collect();
     if code != EXIT_OK && lines.len() < 2 {
-        return Answers::Blocked(refusal(&no_answer(core, code), installed));
+        return Answers::Blocked(refusal(&no_answer(core, code), there));
     }
     if stopped() || update && !installed {
         return Answers::Unasked;
@@ -248,25 +267,80 @@ fn may_have(name: &str, why: &str) -> String {
     format!("A security program on this PC may have stopped or removed {name}: {why}")
 }
 
-/// Write-StartRefusal's lines: the sentence, what it means here - nothing has moved yet - and where to read more.
-fn refusal(why: &str, installed: bool) -> Vec<String> {
-    let then = if installed {
-        "Nothing was changed: the version installed here is as it was and goes on."
-    } else {
-        "Nothing was installed or changed."
+/// What is true of `home` for a run that ends before it did anything. An installation that was cut short has left its
+/// record there: its watcher is off, and where the version before stands aside another one is in its place.
+pub fn standing(home: Option<&Path>) -> Vec<&'static str> {
+    let Some(home) = home.filter(|home| UNFINISHED.iter().any(|name| home.join(name).is_file()))
+    else {
+        return vec![match home.is_some_and(|home| home.join("app").exists()) {
+            true => "Nothing was changed: the version installed here is as it was and goes on.",
+            false => "Nothing was installed or changed.",
+        }];
     };
-    vec![
-        format!("  [x]  {why}"),
-        format!("       {then}"),
+    let moved = std::fs::read_dir(home).is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            let name = entry.file_name();
+            let stamp = name.to_str().and_then(|name| name.strip_prefix("app.old-"));
+            stamp.is_some_and(|s| s.len() == 14 && s.bytes().all(|b| b.is_ascii_digit()))
+        })
+    });
+    let replaced =
+        "The installed version had already been replaced, so nothing is being recovered now.";
+    let again =
+        "Your settings and pending recoveries were kept. Run this installer again to finish it.";
+    moved
+        .then_some(replaced)
+        .into_iter()
+        .chain([again])
+        .collect()
+}
+
+/// What an installation writes before it changes anything, and takes away at its end (car-deploy's PHASE and JOURNAL).
+const UNFINISHED: [&str; 2] = [
+    ".codex-auto-resume-deploy",
+    ".codex-auto-resume-install-journal.json",
+];
+
+/// Write-StartRefusal's lines: the sentence, what it means here - nothing has moved yet - and where to read more.
+fn refusal(why: &str, there: &[&str]) -> Vec<String> {
+    let mut lines = vec![format!("  [x]  {why}")];
+    lines.extend(there.iter().map(|line| format!("       {line}")));
+    lines.extend([
         "       Nothing we build is signed, which some security programs take as a reason to stop it. Read more under"
             .to_owned(),
         "       \"Code signing\" in docs/VERIFY.md: https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md#code-signing"
             .to_owned(),
-    ]
+    ]);
+    lines
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_run_that_did_nothing_says_what_a_cut_before_it_has_left() {
+        let home = std::env::temp_dir().join(format!("car-answers-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let said = |last: &str| {
+            let there = super::standing(Some(&home));
+            assert!(there.last().unwrap().ends_with(last), "{there:?}");
+            there.len()
+        };
+        assert_eq!(said("Nothing was installed or changed."), 1);
+        std::fs::create_dir_all(home.join("app")).expect("a scratch folder");
+        // What an update has left to be swept is no cut.
+        std::fs::create_dir(home.join("app.old-20261222101500")).expect("an aside");
+        assert_eq!(said("is as it was and goes on."), 1);
+        for name in super::UNFINISHED {
+            std::fs::write(home.join(name), "").expect("a record");
+            assert_eq!(said("Run this installer again to finish it."), 2, "{name}");
+            std::fs::remove_file(home.join(name)).expect("the record");
+        }
+        std::fs::remove_dir(home.join("app.old-20261222101500")).expect("the aside");
+        std::fs::write(home.join(super::UNFINISHED[0]), "").expect("a record");
+        assert_eq!(said("Run this installer again to finish it."), 1);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
     /// A core given up on at the time limit ends with everything it started. The
     /// stand-in is a hidden cmd.exe that starts a child holding a file open and then waits far past the limit: once the
     /// limit has passed, nothing holds the file. Killing the one process left that child running (the file stayed held).
@@ -399,7 +473,6 @@ mod tests {
             std::fs::write(&file, b"MZ").expect("the file");
         }
         assert_eq!(watcher_file_refusal(&bin), None);
-        let _ = std::fs::remove_dir_all(&bin);
         let Some(Value::Array(more)) = table.get("more") else {
             panic!("more")
         };
@@ -407,8 +480,12 @@ mod tests {
         for (installed, key) in [(false, "nothing_installed"), (true, "nothing_changed")] {
             let mut want = vec!["  [x]  why".to_owned(), text(table.get(key))];
             want.extend(more.iter().cloned());
-            assert_eq!(refusal("why", installed), want);
+            if installed {
+                std::fs::create_dir(bin.join("app")).expect("an installed version");
+            }
+            assert_eq!(refusal("why", &super::standing(Some(&bin))), want);
         }
+        let _ = std::fs::remove_dir_all(&bin);
     }
 
     /// A run's token as setup-answers makes it: 32 lower-case hexadecimal digits.

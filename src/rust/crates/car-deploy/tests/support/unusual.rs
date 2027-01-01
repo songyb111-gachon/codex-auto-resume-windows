@@ -315,11 +315,12 @@ fn another_session_that_works_on_the_same_folder_is_waited_for() {
     consistent(&s, false, false);
 }
 
-/// What a conversation still has under way is settled before the edition changes, so a refusal finds every file where it
-/// was. The installed core is asked where its version knows the question, the archive's otherwise.
+/// What a conversation still has under way is settled before the edition changes. Where the version that was installed does
+/// not know the question the archive's core is asked, and its refusal finds every file where it was. What the refusal of
+/// one that knows it leaves is told with the message that waits for it.
 #[test]
 fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
-    for (refused, itself) in [(true, false), (false, false), (true, true), (false, true)] {
+    for (refused, itself) in [(true, false), (false, false), (false, true)] {
         let s = Scratch::new();
         prepare(&s, "update");
         s.put(&format!(r"home\app\src\{ADVANCED_PACKAGE}\__init__.py"), []);
@@ -336,10 +337,9 @@ fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
         }
         let mut case = Case {
             problem: match (refused, itself) {
-                (true, true) => "refuses itself",
-                (false, true) => "asks itself",
-                (true, false) => "unprepared",
-                (false, false) => "",
+                (_, true) => "asks itself",
+                (true, _) => "unprepared",
+                _ => "",
             },
             ..Default::default()
         };

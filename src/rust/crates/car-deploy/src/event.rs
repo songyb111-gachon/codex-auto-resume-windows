@@ -1,6 +1,7 @@
 //! Questions for later adapters. Absence is Ok(None). An unreadable answer is never absence.
 use crate::output::Line;
 use crate::plan::{Checkpoint, Phase};
+use crate::records::journal::Stamp;
 use crate::request::{Edition, ObservedHome, Removal};
 use std::time::Duration;
 
@@ -106,6 +107,8 @@ pub enum EngineSource<'a> {
     Verifier(&'a car_platform::deployment::Folder),
     Archive,
     Installed(&'a VerifiedHome<'a>),
+    /// The version that is being left, where this moment's move has put its program folder.
+    Aside(&'a VerifiedHome<'a>, Stamp),
 }
 pub trait Engine {
     fn run(

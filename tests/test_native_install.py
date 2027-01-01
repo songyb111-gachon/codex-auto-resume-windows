@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import ctypes
 import difflib
 import hashlib
 import json
@@ -306,7 +307,10 @@ def make_stage(world: World, which: str) -> Path:
 def plain(world: World, lines: list) -> list:
     """What no two runs have in common is named instead: the scratch, a moment, a process, a random name."""
     out = []
+    denied = ctypes.FormatError(5).rstrip(". \r\n")  # in the language of this Windows
     for line in lines:
+        if line.strip() == denied:
+            line = "<Windows' reason>"
         for spelled in {str(world.folder), str(world.folder.resolve())}:
             for text in (spelled, spelled.replace("\\", "\\\\"), spelled.replace("\\", "/")):
                 line = re.sub(re.escape(text), "<pc>", line, flags=re.I)

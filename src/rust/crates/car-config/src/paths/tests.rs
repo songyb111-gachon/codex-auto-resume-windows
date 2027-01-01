@@ -28,6 +28,12 @@ fn names_are_the_pythons() {
     assert!(paths.entry_script.ends_with("root\\src\\auto_resume.py"));
     assert_eq!(installed_home("C:\\x\\app").as_deref(), Some("C:\\x"));
     assert_eq!(installed_home("C:\\x\\y"), None);
+    let moved = "C:\\x\\app.old-20261222101500";
+    assert_eq!(installed_home(moved).as_deref(), Some("C:\\x"));
+    for other in ["", "-new", ".sweep"] {
+        let root = format!("C:\\x\\app.old-2026122210150{other}");
+        assert_eq!(installed_home(&root), None, "{root}");
+    }
     assert!(
         log_name("auto-resume.log.3")
             && log_name("errors.log")
