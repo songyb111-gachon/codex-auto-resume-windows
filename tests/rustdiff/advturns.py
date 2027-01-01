@@ -11,6 +11,7 @@ counter on both sides and the clock is the scenario's. No Codex is started or lo
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -215,31 +216,69 @@ def dump(home: Path) -> dict:
         for table in tables:
             rows = connection.execute("SELECT * FROM %s ORDER BY rowid" % table).fetchall()
             found[table] = [list(row) for row in rows]
-        return named_homes(found)
+        return named_homes(found, home.parent)
     finally:
         connection.close()
 
 
-HOME_NOTE = re.compile(r"home:(\d+):([0-9a-f]{64})")
-
-
-def named_homes(found: dict) -> dict:
-    """The note a scheduled, chat or reset message keeps of its Codex home ends in the digest of that home's
-    path, another one on every PC. A scenario drives one home, so one digest stands for it everywhere: it is read as
-    `<home>`, and each note has to be its own message's."""
-    homes = set()
+def named_homes(found: dict, home: Path) -> dict:
+    """Check each note against this scenario's Codex home and its own row before naming the digests."""
+    expected = hashlib.sha256(os.path.normcase(str(home)).encode("utf-8")).hexdigest()
+    messages = {"prompt_queue": "prompts", "codex_chat": "chat_messages",
+                "reset_credit": "reset_rules", "reset_message": "reset_rules"}
+    seen = set()
     for row in found.get("options", []):
-        if row[0] not in ("prompt_queue", "codex_chat", "reset_message"):
+        capability, choice, value = row
+        kind, _, rest = choice.partition(":")
+        if kind not in ("home", "after", "owner", "window", "reading"):
             continue
-        note = HOME_NOTE.fullmatch(row[1]) if isinstance(row[1], str) else None
-        if note:
-            if note[1] != str(row[2]):
-                raise AssertionError("a home note of another message: %r" % (row,))
-            homes.add(note[2])
-            row[1] = "home:%s:<home>" % note[1]
-    if len(homes) > 1:
-        raise AssertionError("the notes of one scenario name %d homes" % len(homes))
+        fields = rest.split(":")
+        if kind == "after":
+            if capability != "prompt_queue" or not any(str(r[0]) == rest for r in found["prompts"]):
+                raise AssertionError("missing successor: %r" % row)
+            continue
+        if kind == "home":
+            key, digest, *turn = fields
+            if capability in messages:
+                table = messages[capability]
+                exists = any(str(r[0]) == key and (table != "reset_rules" or r[1] == capability)
+                             for r in found[table])
+                if not exists or str(value) != key or turn:
+                    raise AssertionError("wrong message for home note: %r" % row)
+            else:
+                if value != 1 or not any(r[:2] == [key, capability] for r in found["continuations"]):
+                    raise AssertionError("wrong continuation for home note: %r" % row)
+                if turn and (len(turn) != 1 or not re.fullmatch("[0-9a-f]{64}", turn[0])):
+                    raise AssertionError("invalid turn fingerprint: %r" % row)
+            row[1] = "home:%s:<home>" % key + (":<turn>" if turn else "")
+        else:
+            if capability != "reset_message" or value != 1 or len(found["readings"]) != 1:
+                raise AssertionError("wrong reset owner: %r" % row)
+            digest = fields[0]
+            if kind == "owner":
+                if len(fields) != 1:
+                    raise AssertionError("invalid owner: %r" % row)
+            else:
+                payload = json.loads(rest.partition(":")[2])
+                if not isinstance(payload, list) or len(payload) != (9 if kind == "window" else 7):
+                    raise AssertionError("invalid parked reset data: %r" % row)
+            row[1] = choice.replace(digest, "<home>", 1)
+        if digest != expected or (capability, row[1]) in seen:
+            raise AssertionError("wrong or duplicate home note: %r, expected %s" % ((capability, choice, value), expected))
+        seen.add((capability, row[1]))
     return found
+
+
+def named_state(state, home):
+    """Apply the same checks to advstore's typed SQLite rows, retaining every type and column."""
+    tables = (state or {}).get("tables", {})
+    if "options" in tables:
+        rows = {name: [[cell[1] if cell is not None else None for cell in row] for row in table["rows"]]
+                for name, table in tables.items()}
+        named_homes(rows, home)
+        for original, row in zip(tables["options"]["rows"], rows["options"]):
+            original[1][1] = row[1]
+    return state
 
 
 def run_reference(scenario: dict, home: Path, catalog_dir: Path, scratch: Path) -> dict:
@@ -255,7 +294,7 @@ def run_reference(scenario: dict, home: Path, catalog_dir: Path, scratch: Path) 
 
 def run_rust(scenario: dict, home: Path, catalog_dir: Path) -> dict:
     request = json.dumps({"scenario": scenario, "home": str(home), "catalogs": str(catalog_dir)}, ensure_ascii=False)
-    environment = dict(os.environ, CODEX_AUTO_RESUME_CODEX_EXE=advturnsworld.NO_CODEX)
+    environment = advref.reference.scratch_environment(home.parent, CODEX_AUTO_RESUME_CODEX_EXE=advturnsworld.NO_CODEX)
     done = subprocess.run([str(ensure())], input=request.encode("utf-8"), capture_output=True, env=environment,
                           creationflags=NO_WINDOW, timeout=600)
     if done.returncode != 0:

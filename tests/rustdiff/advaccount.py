@@ -892,7 +892,21 @@ def snapshot(root: Path) -> dict:
         elif path.suffix == ".sqlite":
             connection = sqlite3.connect("file:%s?mode=ro" % path.as_posix(), uri=True)
             try:
-                found[key] = {"dump": list(connection.iterdump())}
+                lines = list(connection.iterdump())
+                if path.name == "advanced.sqlite" and any('INSERT INTO "options"' in line for line in lines):
+                    from rustdiff import advturns
+                    rows = {table: [list(row) for row in connection.execute("SELECT * FROM " + table)]
+                            for table in ("options", "reset_rules", "readings", "prompts", "chat_messages", "continuations")}
+                    before = [row[1] for row in rows["options"]]
+                    advturns.named_homes(rows, root)
+                    names = dict(zip(before, (row[1] for row in rows["options"])))
+                    for index, line in enumerate(lines):
+                        if line.startswith('INSERT INTO "options"'):
+                            for old, new in names.items():
+                                if old != new:
+                                    line = line.replace("'%s'" % old, "'%s'" % new)
+                            lines[index] = line
+                found[key] = {"dump": lines}
             finally:
                 connection.close()
         elif path.is_file():

@@ -184,7 +184,8 @@ class NarrowCreditDiff(unittest.TestCase):
                                   creationflags=advusage.NO_WINDOW, timeout=1800)
         answers = [advusage.normal(line) for line in advusage.lines_of(done, side)]
         state = home / "config" / "advanced" / "advanced.sqlite"
-        return answers, (advusage.advstore.dump(state) if state.is_file() else None)
+        from rustdiff import advturns
+        return answers, (advturns.named_state(advusage.advstore.dump(state), profile) if state.is_file() else None)
 
     def test_reset_credit(self):
         for label, ops, replies, planted, kept in CREDIT:

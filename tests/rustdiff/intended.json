@@ -19102,6 +19102,34 @@
           "int",
           1
          ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
         ]
        ]
       },
@@ -21623,6 +21651,34 @@
          [
           "str",
           "window_weekly"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
          ],
          [
           "int",
@@ -24154,6 +24210,34 @@
           "int",
           1
          ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
         ]
        ]
       },
@@ -26675,6 +26759,34 @@
          [
           "str",
           "window_weekly"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
          ],
          [
           "int",
@@ -29206,6 +29318,34 @@
           "int",
           1
          ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
         ]
        ]
       },
@@ -31732,6 +31872,34 @@
           "int",
           1
          ]
+        ],
+        [
+         [
+          "str",
+          "reset_credit"
+         ],
+         [
+          "str",
+          "home:1:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
+        ],
+        [
+         [
+          "str",
+          "reset_message"
+         ],
+         [
+          "str",
+          "owner:<home>"
+         ],
+         [
+          "int",
+          1
+         ]
         ]
        ]
       },
@@ -32578,7 +32746,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "keep_going",
+       "home:c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -32821,7 +32995,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "keep_going",
+       "home:c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -33050,7 +33230,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "keep_going",
+       "home:c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -33308,7 +33494,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "keep_going",
+       "home:c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -33543,7 +33735,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "keep_going",
+       "home:c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -33718,7 +33916,8 @@
      "[\"turns\",\"recent\",1799996461.0]",
      "[\"source\",\"latest\",\"T01\",[]]",
      "[\"turns\",\"latest\",\"T01\"]",
-     "[\"lineage\",\"children\",\"T01\"]"
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
     ]
    },
    "sp_ms_fail_elsewhere_self_checks journal": {
@@ -33896,7 +34095,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "subagent_parent",
+       "home:d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -34070,11 +34275,13 @@
      "[\"source\",\"latest\",\"T01\",[]]",
      "[\"turns\",\"latest\",\"T01\"]",
      "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]",
      "[\"turns\",\"recent\",1799996522.0]",
      "[\"source\",\"latest\",\"T01\",[]]",
      "[\"source\",\"latest\",\"T01\",[]]",
      "[\"turns\",\"latest\",\"T01\"]",
-     "[\"lineage\",\"children\",\"T01\"]"
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
     ]
    },
    "sf1_seen_twice_one_follow_up journal": {
@@ -34252,7 +34459,13 @@
      ],
      "meter": [],
      "opens": [],
-     "options": [],
+     "options": [
+      [
+       "subagent_parent",
+       "home:d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a:<home>:<turn>",
+       1
+      ]
+     ],
      "outbox": [],
      "overrides": [],
      "prompts": [],
@@ -895029,6 +895242,64 @@
        ],
        null
       ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
      ]
     },
     "rust": {
@@ -895078,6 +895349,78 @@
        [
         "float",
         "1764010861.0"
+       ]
+      ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "home:bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28:<home>:<turn>"
+       ],
+       [
+        "int",
+        1
        ]
       ]
      ]
@@ -895142,6 +895485,64 @@
        ],
        null
       ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
      ]
     },
     "rust": {
@@ -895191,6 +895592,78 @@
        [
         "float",
         "1764011200.0"
+       ]
+      ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "home:bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28:<home>:<turn>"
+       ],
+       [
+        "int",
+        1
        ]
       ]
      ]
@@ -895243,6 +895716,64 @@
        ],
        null
       ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
      ]
     },
     "rust": {
@@ -895292,6 +895823,78 @@
        [
         "float",
         "1764011200.0"
+       ]
+      ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "home:bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28:<home>:<turn>"
+       ],
+       [
+        "int",
+        1
        ]
       ]
      ]
@@ -895344,6 +895947,64 @@
        ],
        null
       ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
      ]
     },
     "rust": {
@@ -895393,6 +896054,78 @@
        [
         "float",
         "1764011200.0"
+       ]
+      ]
+     ],
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "home:bb7f311dbf496941a4fdd79797830047ce1f7622a69541086a1a188e84666a28:<home>:<turn>"
+       ],
+       [
+        "int",
+        1
        ]
       ]
      ]
@@ -925653,7 +926386,7 @@
      "$sha256": "53eb33e75e3f2f745819ec9c36c2fda53588e7e122971fd31566b26dbdd4db06"
     },
     "rust": {
-     "$sha256": "809eced0f0fab1feb75168aa6ca463076f14858582d781a4e282fe46e39ecf5b"
+     "$sha256": "6b4d63434dbce42ff2f4247dfe259fb97826c204e6c6614c87f06ef543e00171"
     }
    },
    "keep_sent_counts_through_the_runtime advanced.sqlite": {
@@ -925661,7 +926394,7 @@
      "$sha256": "98a85e0356b751a0f29a56d1d3ba7d48474d00ea3c07969cf61392b43bb1a041"
     },
     "rust": {
-     "$sha256": "a30249ef35edb417356f9ca62072a68ba81762ffdb8c6445e5d9fffc5354efc0"
+     "$sha256": "7052dac4bdda441488ef82435d5ee5b163fbbfee841f2b7af55436053036c356"
     }
    }
   },
@@ -926146,7 +926879,7 @@
      ]
     },
     "rust": {
-     "$sha256": "754c30be702882275f16110bc5713cd2f7132672487534975c81508f54f0e214"
+     "$sha256": "78f102cec9da86fcd605c57596d3c33f2a1b6e47172ccdfd2af23b56644cc4f3"
     }
    },
    "message held by the stop, the state left#2db4b78145b2": {
@@ -926211,7 +926944,7 @@
      ]
     },
     "rust": {
-     "$sha256": "754c30be702882275f16110bc5713cd2f7132672487534975c81508f54f0e214"
+     "$sha256": "78f102cec9da86fcd605c57596d3c33f2a1b6e47172ccdfd2af23b56644cc4f3"
     }
    }
   },
@@ -926628,7 +927361,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['unconfirmed'], the state left#1af4d798e004": {
@@ -926693,7 +927426,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['!no_client'], the state left#1af4d798e004": {
@@ -926758,7 +927491,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['raise'], the state left#1af4d798e004": {
@@ -926823,7 +927556,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['no_client'], the state left#1af4d798e004": {
@@ -926888,7 +927621,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['refused'], the state left#1af4d798e004": {
@@ -926953,7 +927686,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    },
    "carry start ['broken'], the state left#1af4d798e004": {
@@ -927018,7 +927751,7 @@
      ]
     },
     "rust": {
-     "$sha256": "4a55cce777e7d962a79f40a720f79f6987698bb86bfba7e5236f8eb53e365145"
+     "$sha256": "e9f39a98ca7af54e4373a3fd0ee2781b7b88c4276d763548116ca78e5192c767"
     }
    }
   },
@@ -931635,5 +932368,4395 @@
    }
   },
   "summary": "The tray shows that one-time words cannot be read when the flag is a number instead of a Boolean and disables editing those words."
+ },
+ {
+  "id": "account-hold-retry",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advaccount_engines",
+  "test": "AccountWatchDiff.test_the_watch",
+  "cases": {
+   "account-watch, st/config/advanced/advanced.sqlite left#daeb2fe9c8f1": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#0626351cb8db": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#c4e0500e6386": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#b487f579b569": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('account_switch','holds_pending',1);"
+    ]
+   }
+  },
+  "summary": "An account change keeps a pending hold when a check fails so the watcher can try again."
+ },
+ {
+  "id": "account-reset-owner",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advaccount_engines",
+  "test": "AccountWatchDiff.test_the_watch",
+  "cases": {
+   "account-watch, st/config/advanced/advanced.sqlite left#5b47d2750621": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('reset_credit','home:1:<home>',1);",
+     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);"
+    ]
+   },
+   "account-watch, st/config/advanced/advanced.sqlite left#16650853ee5d": {
+    "reference": [],
+    "rust": [
+     "INSERT INTO \"options\" VALUES('reset_credit','home:1:<home>',1);",
+     "INSERT INTO \"options\" VALUES('reset_message','owner:<home>',1);"
+    ]
+   }
+  },
+  "summary": "An account check keeps the reset rule and its usage reading tied to the Codex home that owns them."
+ },
+ {
+  "id": "credit-rule-owner",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advnarrow_b",
+  "test": "NarrowCreditDiff.test_reset_credit",
+  "cases": {
+   "use now, unsettled state": {
+    "reference": {
+     "$sha256": "1b156e917e81d1d84d0e3cc709363c24beb7c721be788c1ec544c86eba4d18c4"
+    },
+    "rust": {
+     "$sha256": "b6cf6dfe76a541816efa1a05e36cb60dfc2728ce5f7fad802a0873a4c654de6f"
+    }
+   },
+   "due rule, narrowed state": {
+    "reference": {
+     "$sha256": "f42275b65e6c197aaa873eadb6862527a73c5318e3af1c0174f8e1b82861d2f3"
+    },
+    "rust": {
+     "$sha256": "9598976919f53db161698efed8c7f22273f21b03664dbed6a5133ea76b95ca48"
+    }
+   },
+   "due rule, untried, ask me first state": {
+    "reference": {
+     "$sha256": "c1702218ef97a18b11dec7a514271a90f87ab9140403fac19cb4d4ce30eb90db"
+    },
+    "rust": {
+     "$sha256": "f0b53354d5b1e01ab434ef13c67b39c2b456260147854578142969a26bd012dd"
+    }
+   },
+   "due rule, ask me first state": {
+    "reference": {
+     "$sha256": "c1702218ef97a18b11dec7a514271a90f87ab9140403fac19cb4d4ce30eb90db"
+    },
+    "rust": {
+     "$sha256": "f0b53354d5b1e01ab434ef13c67b39c2b456260147854578142969a26bd012dd"
+    }
+   },
+   "due rule, failed here state": {
+    "reference": {
+     "$sha256": "f42275b65e6c197aaa873eadb6862527a73c5318e3af1c0174f8e1b82861d2f3"
+    },
+    "rust": {
+     "$sha256": "9598976919f53db161698efed8c7f22273f21b03664dbed6a5133ea76b95ca48"
+    }
+   },
+   "due rule, passed here state": {
+    "reference": {
+     "$sha256": "6afe7e450f4de5bcbd01280f884d88a5851aac3c08fdc5ce7b48e9a3a52aceb3"
+    },
+    "rust": {
+     "$sha256": "dc9e17070555297a9fc50b8d4ae729f20f1cff21b21aafa8118d0c56838480d3"
+    }
+   },
+   "use now, no engine state": {
+    "reference": {
+     "$sha256": "1b156e917e81d1d84d0e3cc709363c24beb7c721be788c1ec544c86eba4d18c4"
+    },
+    "rust": {
+     "$sha256": "b6cf6dfe76a541816efa1a05e36cb60dfc2728ce5f7fad802a0873a4c654de6f"
+    }
+   },
+   "use now, failed here state": {
+    "reference": {
+     "$sha256": "1b156e917e81d1d84d0e3cc709363c24beb7c721be788c1ec544c86eba4d18c4"
+    },
+    "rust": {
+     "$sha256": "b6cf6dfe76a541816efa1a05e36cb60dfc2728ce5f7fad802a0873a4c654de6f"
+    }
+   }
+  },
+  "summary": "A reset credit rule and the reading that decides when it is due stay with their original Codex home."
+ },
+ {
+  "id": "wake-reset-owner",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advtime_wake",
+  "test": "WakeDiff.test_walks",
+  "cases": {
+   "wake 1 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "057c8e57ae776e5f0dac60ac66215f8ac4901a2635368bd2336a4299a01f5474"
+    }
+   },
+   "wake 2 state": {
+    "reference": {
+     "$sha256": "c2d160c11cd7bfe5448c2349a0c36462400ec71d184b994e1235fabbda12ee21"
+    },
+    "rust": {
+     "$sha256": "b0370a19397ef12ad88631ce67408f5786e7ba7ec853e976c588059871e16ec2"
+    }
+   },
+   "wake 3 state": {
+    "reference": {
+     "$sha256": "6440cac7225ac5d17deffe4ad70478b8087f6420b3688883f73c981789eb347c"
+    },
+    "rust": {
+     "$sha256": "da87c6e4f8ddaf0d0e100fd68a500764c95dd4759a7900620499f1154620ae9d"
+    }
+   },
+   "wake 5 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 6 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 7 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "057c8e57ae776e5f0dac60ac66215f8ac4901a2635368bd2336a4299a01f5474"
+    }
+   },
+   "wake 10 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 11 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 12 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 16 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 17 state": {
+    "reference": {
+     "$sha256": "043a692571cc5ed6ed55bb2144c4c96b935e38ba5f03d410b62828484dc35ef2"
+    },
+    "rust": {
+     "$sha256": "8836afc33a9a8f0ae91fb4953a6d5da23fe69566293e94b4224973ea1dbaf1db"
+    }
+   },
+   "wake 20 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 22 state": {
+    "reference": {
+     "$sha256": "b08bca4acdc80d6f33eb7693638e5a4915d2de093494b34b4b1bc3c47ad91424"
+    },
+    "rust": {
+     "$sha256": "fe1979db7cf27108ba956db5660c2330ef30bf5cc58b52211a86937d01517d7c"
+    }
+   },
+   "wake 25 state": {
+    "reference": {
+     "$sha256": "d6cd860dce89f46f7d28f184d0d4ad58c63ccc2c039099b0277e9e870fe1cae9"
+    },
+    "rust": {
+     "$sha256": "94aa4c7c295b0c044edc1d7cf0930423f5c6915325020ab88404796cf6efd165"
+    }
+   },
+   "wake 26 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 28 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 30 state": {
+    "reference": {
+     "$sha256": "31750507605bf1ed95cd98a7dba5571b5661391d84041b65a1e7ecb7b2a43e03"
+    },
+    "rust": {
+     "$sha256": "342b96b2739c464e29edb0853854f5a9e9508fc86746a93d5d5f60d10bceabb3"
+    }
+   },
+   "wake 33 state": {
+    "reference": {
+     "$sha256": "f5c433d2e4de01d09eb2dbcea2a9cb2b6febfe1a973742b6ab76f0fbca72ed31"
+    },
+    "rust": {
+     "$sha256": "7e4c786d58e4a2413f800296373a6e19abd226ea7496ef4b0d6fa3f6bdc314ff"
+    }
+   },
+   "wake 36 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 37 state": {
+    "reference": {
+     "$sha256": "4ee34b5ceff0d109514949ab8a5cfa34ee76f6243c8d56085cf06464657bdb82"
+    },
+    "rust": {
+     "$sha256": "e8e6eea4b18ab92d57e5ba1ab513011eb8c1c3732f92d2fc2bac24dafe36cbd2"
+    }
+   },
+   "wake 38 state": {
+    "reference": {
+     "$sha256": "c81dd1171cf11471e2f746b7f96e72a704ac60e002976de5ffedba006ff78995"
+    },
+    "rust": {
+     "$sha256": "2b8c136926778cdc07338856787f3e07638d6e3646465a0921f800bd66370696"
+    }
+   },
+   "wake 40 state": {
+    "reference": {
+     "$sha256": "c81dd1171cf11471e2f746b7f96e72a704ac60e002976de5ffedba006ff78995"
+    },
+    "rust": {
+     "$sha256": "0ace0709599bbdeb4884217ca049754dedc904ec7ad888ec35b091d77c450382"
+    }
+   },
+   "wake 43 state": {
+    "reference": {
+     "$sha256": "5ac835618784a4f9c9bdabf026fd665477db3eeba5de804b6022d04a0680d612"
+    },
+    "rust": {
+     "$sha256": "50a327b93894494db0ba45e0843bc841b3a7fee7e0f00fe1b8ec6dbae6658c36"
+    }
+   },
+   "wake 48 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 49 state": {
+    "reference": {
+     "$sha256": "3bcbe58beb832421f4f24d4021aa00443ff53bead25f4d651088ab30aec29b9f"
+    },
+    "rust": {
+     "$sha256": "c2fbcb42eef74741c23d0044d3ca72d6b16dc267aab4f16a362f228e695ab318"
+    }
+   },
+   "wake 53 state": {
+    "reference": {
+     "$sha256": "0ca5a335b81fa7ad04672e7023bd053395d36c335bb2eb82ecb2a4c1219eec8d"
+    },
+    "rust": {
+     "$sha256": "e7f455a5fff7e6a3f4e5c4d941904318d7d466e0ebae476eb4072f37b43fbcc9"
+    }
+   },
+   "wake 56 state": {
+    "reference": {
+     "$sha256": "a44dd24c004d9c4e02215ffa942e2de7026afcf4ea5bae673bbd4a90c21fdcee"
+    },
+    "rust": {
+     "$sha256": "831a7e90bff8783a2c60d00766600c238f93768ee6229c138e9925b5d309733d"
+    }
+   },
+   "wake 57 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 62 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "11b9f480db4250cfdf595e5f5eb005993cda5e1c3cc625bc6df801aff0730b53"
+    }
+   },
+   "wake 63 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 66 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "057c8e57ae776e5f0dac60ac66215f8ac4901a2635368bd2336a4299a01f5474"
+    }
+   },
+   "wake 69 state": {
+    "reference": {
+     "$sha256": "33bae0578b5abc13ef1774b12564753d2169c93f77873a8219c1ec4caa0de022"
+    },
+    "rust": {
+     "$sha256": "420e24722c97c95befdc0445f14a0b8a2ec48773648a8a82015c612452e2507c"
+    }
+   },
+   "wake 70 state": {
+    "reference": {
+     "$sha256": "053686b964a1cea5d1a2cac185dbb0b6e27713fbb42492728c02be06bf7c9317"
+    },
+    "rust": {
+     "$sha256": "e1ce57079622472483ad5600e52fd9d4c844601510996b4902206e188c980db5"
+    }
+   },
+   "wake 72 state": {
+    "reference": {
+     "$sha256": "31750507605bf1ed95cd98a7dba5571b5661391d84041b65a1e7ecb7b2a43e03"
+    },
+    "rust": {
+     "$sha256": "a2923aee73ec0e2726f56d110655be6c9297b3300b0b2ba4d53583aef7e716bf"
+    }
+   },
+   "wake 74 state": {
+    "reference": {
+     "$sha256": "5c2e4b79a934c5679e402dcc715e11ce49b043b7a997e0d8273bd1b7cc56e033"
+    },
+    "rust": {
+     "$sha256": "283ff935f46680ca3f01570bf8f68006bc97f3dc7d56aa90f341cf220674ead8"
+    }
+   },
+   "wake 75 state": {
+    "reference": {
+     "$sha256": "f1bb0133d5d5422c718d7fe0fac7218945d19b2e64e2c1336dc78aa04300dc2a"
+    },
+    "rust": {
+     "$sha256": "cb250098120a6e4b428309130286438b128acf3fd6715b83b3a8db4c10b880db"
+    }
+   },
+   "wake 81 state": {
+    "reference": {
+     "$sha256": "0d94be10d96b4fa6f2c41b236c506e3881e2fdb5c5409808fa6277ef95cdebfc"
+    },
+    "rust": {
+     "$sha256": "9b010b424dea23c62db9dbb3096fb313db373749d632d3b3ce661f38b40dd0d0"
+    }
+   },
+   "wake 85 state": {
+    "reference": {
+     "$sha256": "30f320f7c264e7073681bba180b2f8d54e03e83474c6dd780ce9acee08a9b199"
+    },
+    "rust": {
+     "$sha256": "b339657b2f401286773219644339e85733c6e737004b40ca91435f3e1edee98f"
+    }
+   },
+   "wake 88 state": {
+    "reference": {
+     "$sha256": "da9844eeb616d47fa9dfbc3629f7421c92c306809f8df5dada2be7097c706192"
+    },
+    "rust": {
+     "$sha256": "2d4fef7dac8a9d1329107c8392f576231754d73d1dd4b277518872be7fcd6481"
+    }
+   },
+   "wake 94 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 98 state": {
+    "reference": {
+     "$sha256": "e82e6ec4197342fe73f2dc275cecf508a7000782efbc1860f1557c97e5042d45"
+    },
+    "rust": {
+     "$sha256": "7e01e936a35b890b9036779c9a1ee1b4131c787f0086866bdc290b8ebade4807"
+    }
+   },
+   "wake 100 state": {
+    "reference": {
+     "$sha256": "c7774ef89ceda83d9943ad2b7137a66397d50c510c01fb99c560c582d47c1da3"
+    },
+    "rust": {
+     "$sha256": "9a3b24f412e001bf04131a850d188c766926bc57b9a6884b1510cb8c382946e9"
+    }
+   },
+   "wake 103 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "5aa938d9199f7d9a6a6c4ad30dead288416201412e17ebece962a1a6a264efe6"
+    }
+   },
+   "wake 105 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 106 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 108 state": {
+    "reference": {
+     "$sha256": "f00a911e27852bed3f8d979c3103bc3073f59a1ec2b7f7bbac12d72891082581"
+    },
+    "rust": {
+     "$sha256": "8da3fcdf5c9ec9b3a29168460f1eedd053058cfd6ccaed96a9a9af24b470a0dc"
+    }
+   },
+   "wake 109 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 110 state": {
+    "reference": {
+     "$sha256": "e8ff01de3f12ce56f4a58c206cf8f1159b57c97c975bf53f3dc2eb3da2356248"
+    },
+    "rust": {
+     "$sha256": "b41ef889aaed84ff847daf17d03acf9d7ad8e7110c9598e36dbae102e682ed38"
+    }
+   },
+   "wake 112 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 115 state": {
+    "reference": {
+     "$sha256": "f9b0f99905bb282120143aed924caa0be25544bfca760e67935ce06dcbf9e221"
+    },
+    "rust": {
+     "$sha256": "2d5687f13aebaf27f621d610368e57e27320cc0c7fccc0b11a2efc2122e17ca7"
+    }
+   },
+   "wake 116 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 117 state": {
+    "reference": {
+     "$sha256": "64c1aaeb00d02f3d4ab00d3a38e0308f0c810c9306a0ee64afa37f5dbfef07c3"
+    },
+    "rust": {
+     "$sha256": "c32e4264270648805e0e033787e7735cfeb546a8ba3c5a1007c90441bd51288e"
+    }
+   },
+   "wake 118 state": {
+    "reference": {
+     "$sha256": "3bcbe58beb832421f4f24d4021aa00443ff53bead25f4d651088ab30aec29b9f"
+    },
+    "rust": {
+     "$sha256": "c2fbcb42eef74741c23d0044d3ca72d6b16dc267aab4f16a362f228e695ab318"
+    }
+   },
+   "wake 122 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 124 state": {
+    "reference": {
+     "$sha256": "3e5eb46d765f416f4bdcd2fbe8aa39e6564b97f7a0d7cac116adcdcce0881c57"
+    },
+    "rust": {
+     "$sha256": "4bc60d078b10b5a1cd7f061cff3f8727cdc911dffa544c8d83086460fd28dede"
+    }
+   },
+   "wake 125 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 126 state": {
+    "reference": {
+     "$sha256": "19a4b49107a8ee7bbbbb6fa5e012700120c353b6266596cdbe48d066c94bf521"
+    },
+    "rust": {
+     "$sha256": "b684a7e3d867783a6feb9edf68fee9229a9047887c36bd900a44bab4cc770b5f"
+    }
+   },
+   "wake 129 state": {
+    "reference": {
+     "$sha256": "88d2da8e3a171751b10841e942a6f96d081aa7ae5e81a0615531c7f4d5b76b0d"
+    },
+    "rust": {
+     "$sha256": "2c81b317debee79826fa35bdacb543cc1feb5390bb6bb4a736bc17a2fcd8ff11"
+    }
+   },
+   "wake 131 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 132 state": {
+    "reference": {
+     "$sha256": "79ad19bf439cb81bfaca721033f0e9539a247ea17e4e516a78777912e313661c"
+    },
+    "rust": {
+     "$sha256": "bbafdb5ae654c19bb9ae9c2632a76d4e45d55333cc0902888603c8841022e7fa"
+    }
+   },
+   "wake 133 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 139 state": {
+    "reference": {
+     "$sha256": "c7774ef89ceda83d9943ad2b7137a66397d50c510c01fb99c560c582d47c1da3"
+    },
+    "rust": {
+     "$sha256": "9a3b24f412e001bf04131a850d188c766926bc57b9a6884b1510cb8c382946e9"
+    }
+   },
+   "wake 140 state": {
+    "reference": {
+     "$sha256": "bb88b8e42026ccf1eb275d85b5cbf0580413e68b1e1f011aa98ed913b31b89b5"
+    },
+    "rust": {
+     "$sha256": "4512f770475b6bf27f57b1c0e9c735ded6aee2425a1b548d626f9acdf97ca2ea"
+    }
+   },
+   "wake 141 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "11b9f480db4250cfdf595e5f5eb005993cda5e1c3cc625bc6df801aff0730b53"
+    }
+   },
+   "wake 142 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   },
+   "wake 143 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   },
+   "wake 144 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "057c8e57ae776e5f0dac60ac66215f8ac4901a2635368bd2336a4299a01f5474"
+    }
+   },
+   "wake 150 state": {
+    "reference": {
+     "$sha256": "b2a80666345318fd3fb3227413aba9625c7053453910639189efa1d13f7e6072"
+    },
+    "rust": {
+     "$sha256": "b4b14b73d51cdc76ab562f0449a0c7873cd756cb9c22bfd5a161808cd06730a0"
+    }
+   },
+   "wake 152 state": {
+    "reference": {
+     "$sha256": "c81dd1171cf11471e2f746b7f96e72a704ac60e002976de5ffedba006ff78995"
+    },
+    "rust": {
+     "$sha256": "0ace0709599bbdeb4884217ca049754dedc904ec7ad888ec35b091d77c450382"
+    }
+   },
+   "wake 160 state": {
+    "reference": {
+     "$sha256": "7e22d061922ad111b96a464f94e592121b94aa1548171e59fa178d40174ad40f"
+    },
+    "rust": {
+     "$sha256": "00af30fc61f463a6a81aa3272f92be91a7115feb5de81a37bc16414ebe243106"
+    }
+   },
+   "wake 161 state": {
+    "reference": {
+     "$sha256": "5c2e4b79a934c5679e402dcc715e11ce49b043b7a997e0d8273bd1b7cc56e033"
+    },
+    "rust": {
+     "$sha256": "283ff935f46680ca3f01570bf8f68006bc97f3dc7d56aa90f341cf220674ead8"
+    }
+   },
+   "wake 163 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 164 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   },
+   "wake 167 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 168 state": {
+    "reference": {
+     "$sha256": "60dd42d1363ae66935c76fbfbf69f963fdca6722e972ea32fa0cf9a0f3dbbdb0"
+    },
+    "rust": {
+     "$sha256": "2b1333cdf8ec8946fae6ce11768e0e96e00dbdd180eed2c7e5bc9bd1ef457d8c"
+    }
+   },
+   "wake 169 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "b395fae695dc8bbdb2df6976da938e4660119c57524df08a64fdcdcb5ade3ec2"
+    }
+   },
+   "wake 177 state": {
+    "reference": {
+     "$sha256": "1fedaec4be5ab69bf8e053df79a79dc449c6bd5ea0c8addd2130af1bfbfbdc71"
+    },
+    "rust": {
+     "$sha256": "114148e07cbb184a551c884eb0389dae5b0b9c58ebee9ceea9f92fe951464184"
+    }
+   },
+   "wake 179 state": {
+    "reference": {
+     "$sha256": "5c2e4b79a934c5679e402dcc715e11ce49b043b7a997e0d8273bd1b7cc56e033"
+    },
+    "rust": {
+     "$sha256": "14f6c8c7f2b00560c0dee25c5c2b13ca9718dea9078b7f0bb9f1f2645cff5947"
+    }
+   },
+   "wake 183 state": {
+    "reference": {
+     "$sha256": "e8ff01de3f12ce56f4a58c206cf8f1159b57c97c975bf53f3dc2eb3da2356248"
+    },
+    "rust": {
+     "$sha256": "5268c2899a8e8365ba11691c76a44e865709ba4cbd41fd1923ea4e4e119d22b7"
+    }
+   },
+   "wake 184 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 191 state": {
+    "reference": {
+     "$sha256": "0b86dad3af5100de7d423120eb55e77be26a1ecffab15e92b1eda8bda0cb6bfc"
+    },
+    "rust": {
+     "$sha256": "77fd5bc2a92be4844ac190481ed19e0bcf8907a6714523128bf37eaa48f2bc89"
+    }
+   },
+   "wake 193 state": {
+    "reference": {
+     "$sha256": "4a63317ca7f1c96bd25f1c53597ef4b20338d1504fa498b3c8bde44c7c37af0d"
+    },
+    "rust": {
+     "$sha256": "331ff04a1977c3e1a59e03eae3806e6505d4ba5922b07e1bdbaab70255455eb6"
+    }
+   },
+   "wake 198 state": {
+    "reference": {
+     "$sha256": "9eef86ecd23acfce988c7339905fc6367bff1c7d23e25f0861298f6d5b2e9b72"
+    },
+    "rust": {
+     "$sha256": "afb24cafe1359293d7df5f2092c61f4c04c6291b677d20625903d92bf3bf9310"
+    }
+   },
+   "wake 202 state": {
+    "reference": {
+     "$sha256": "dd5bd9b406991caa0ae6172979a40db78a90c91c96eae1ba417baf7ccbda9ace"
+    },
+    "rust": {
+     "$sha256": "707bbb63f3e121ca0235adc3d57e5f73217ca3b0f0ed91cc540434ead9a88a59"
+    }
+   },
+   "wake 205 state": {
+    "reference": {
+     "$sha256": "c1a4c18b48d7c45419d7de686e99b466d0e82a28df9525a2a803d15b95cbc7b2"
+    },
+    "rust": {
+     "$sha256": "812697ebbf459a63a71d7f834637dff848d93398ea2d51f79d64cdb364a66878"
+    }
+   },
+   "wake 206 state": {
+    "reference": {
+     "$sha256": "88d2da8e3a171751b10841e942a6f96d081aa7ae5e81a0615531c7f4d5b76b0d"
+    },
+    "rust": {
+     "$sha256": "2c81b317debee79826fa35bdacb543cc1feb5390bb6bb4a736bc17a2fcd8ff11"
+    }
+   },
+   "wake 209 state": {
+    "reference": {
+     "$sha256": "3bcbe58beb832421f4f24d4021aa00443ff53bead25f4d651088ab30aec29b9f"
+    },
+    "rust": {
+     "$sha256": "fa079865224ae1a4ad36379b12c375fb9fa2e2ce4223bdd0f4b14501ff4410e8"
+    }
+   },
+   "wake 210 state": {
+    "reference": {
+     "$sha256": "bb88b8e42026ccf1eb275d85b5cbf0580413e68b1e1f011aa98ed913b31b89b5"
+    },
+    "rust": {
+     "$sha256": "4512f770475b6bf27f57b1c0e9c735ded6aee2425a1b548d626f9acdf97ca2ea"
+    }
+   },
+   "wake 212 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 216 state": {
+    "reference": {
+     "$sha256": "407a13499d8862f5291b2b25dcf820fd4ab4ab762a33bb60ba9bde94fb04f6af"
+    },
+    "rust": {
+     "$sha256": "125efeb2ea2950c070c5c628954bb67cc9876e0565327c7bf31ca625df9c0739"
+    }
+   },
+   "wake 225 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 226 state": {
+    "reference": {
+     "$sha256": "ef8d76330d8e319596921981a72078be210c5c00c4e8f6ed0d95e4fb72923a20"
+    },
+    "rust": {
+     "$sha256": "51610bea092a73598e09281ce6fb9772e826ad6306368bdb094f841583a1200d"
+    }
+   },
+   "wake 229 state": {
+    "reference": {
+     "$sha256": "8bedfa027ee5bb3f908dda459faac32778f274d103238aa3bbe2f1c8ba4641c5"
+    },
+    "rust": {
+     "$sha256": "9aa7498e076969746119907d7b85cbe9267fbd5e480e2b0601380dafa64449db"
+    }
+   },
+   "wake 230 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 231 state": {
+    "reference": {
+     "$sha256": "4ee34b5ceff0d109514949ab8a5cfa34ee76f6243c8d56085cf06464657bdb82"
+    },
+    "rust": {
+     "$sha256": "e8e6eea4b18ab92d57e5ba1ab513011eb8c1c3732f92d2fc2bac24dafe36cbd2"
+    }
+   },
+   "wake 233 state": {
+    "reference": {
+     "$sha256": "64c1aaeb00d02f3d4ab00d3a38e0308f0c810c9306a0ee64afa37f5dbfef07c3"
+    },
+    "rust": {
+     "$sha256": "6ff6d563c5183fdfa84d919e34e8368b9d1d8abca75c8c5629a50749f0c6ab72"
+    }
+   },
+   "wake 234 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "5a17f6a9aa1741261844595573c4471d628a06bb8260b60086b7e93daae70ebb"
+    }
+   },
+   "wake 235 state": {
+    "reference": {
+     "$sha256": "54175428fc0dd84c1445142a96d6e46f3d410bbec8a845bebcd302d0c8599a1a"
+    },
+    "rust": {
+     "$sha256": "fa5c5fe613d3aacc5cf21e28f5122b32d6ea6db8ce85c29a5d1bfd48f3cb3a0c"
+    }
+   },
+   "wake 242 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "11b9f480db4250cfdf595e5f5eb005993cda5e1c3cc625bc6df801aff0730b53"
+    }
+   },
+   "wake 245 state": {
+    "reference": {
+     "$sha256": "64fce9e481145e201f848da15a85d38e3fb545f3135188c4ae1fb670f84c95f6"
+    },
+    "rust": {
+     "$sha256": "d621a41474c53427559a749b1150f2dd6912a8cdcf0c07aa69014dd17d1a25a6"
+    }
+   },
+   "wake 246 state": {
+    "reference": {
+     "$sha256": "c8e5372d36fdce9ce6227a21927420776b35a4c41c7ef22220a32fb696245b2c"
+    },
+    "rust": {
+     "$sha256": "5334972dea3efe94ed189c3d8be18e707788a42470ec3283aae74e6456190ac6"
+    }
+   },
+   "wake 248 state": {
+    "reference": {
+     "$sha256": "a30602c955d2569a3adb431c1f9a41eaaf9fcf6fafdaeee54bee45c1e2aa4ff6"
+    },
+    "rust": {
+     "$sha256": "aa1d6a00ad8fa2d8b0d29cfa2c567ae46d54582b36f74f062eb89a1827587e5e"
+    }
+   },
+   "wake 249 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "5a17f6a9aa1741261844595573c4471d628a06bb8260b60086b7e93daae70ebb"
+    }
+   },
+   "wake 250 state": {
+    "reference": {
+     "$sha256": "3d578bfd4a4f7ea38e9c09a2a03ae4de7875ae26174dc3e56fcd1ac1d8d7349c"
+    },
+    "rust": {
+     "$sha256": "b22f8b28f1b82b9ee372e4d9af8b6a6a5d359f391c64894b8e79302a8cc1df5c"
+    }
+   },
+   "wake 251 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 252 state": {
+    "reference": {
+     "$sha256": "30f320f7c264e7073681bba180b2f8d54e03e83474c6dd780ce9acee08a9b199"
+    },
+    "rust": {
+     "$sha256": "b339657b2f401286773219644339e85733c6e737004b40ca91435f3e1edee98f"
+    }
+   },
+   "wake 254 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "2285f0a8000fe0f50c47c926a5969e8c9ca49f4c913565f7b4952570fed4cc00"
+    }
+   },
+   "wake 255 state": {
+    "reference": {
+     "$sha256": "8a1e0e216cbe3fbad5146f282052240dee10054bb1ebbfd617da9d43dcfd8d41"
+    },
+    "rust": {
+     "$sha256": "02e3f496611e0c1d64211d186251b69bc8c7158164f0c37ee727a91f4e366570"
+    }
+   },
+   "wake 256 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "1435e65712ed0f80ef1dc203614baffbf842106ed5ecd76bae908c340abd9965"
+    }
+   },
+   "wake 258 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 259 state": {
+    "reference": {
+     "$sha256": "d8d17ca11d8b5306d13935b6ed072dcf4c10a93fa269eb94f27209d6d069258e"
+    },
+    "rust": {
+     "$sha256": "a8813a3a0c4b082b03902650aee41047de3339fab0264aed2fcb57f62374de8b"
+    }
+   },
+   "wake 264 state": {
+    "reference": {
+     "$sha256": "cc05aef25c46533d71d56eed6769b7a7a08fa27921305537a92ac5c4d0e31dbf"
+    },
+    "rust": {
+     "$sha256": "8ceecaf47567b91aa44ebb797cacdcaa5f2122cc27d1412e9425d9a81d24026b"
+    }
+   },
+   "wake 266 state": {
+    "reference": {
+     "$sha256": "47426b8091e1698171126d2c84fb167687311bd5039ffaf8c29cdbf376ad49c9"
+    },
+    "rust": {
+     "$sha256": "908db12b68cd043378e956d078a0000716a0722f059d5b823ef3586edfee9ede"
+    }
+   },
+   "wake 269 state": {
+    "reference": {
+     "$sha256": "31750507605bf1ed95cd98a7dba5571b5661391d84041b65a1e7ecb7b2a43e03"
+    },
+    "rust": {
+     "$sha256": "a2923aee73ec0e2726f56d110655be6c9297b3300b0b2ba4d53583aef7e716bf"
+    }
+   },
+   "wake 270 state": {
+    "reference": {
+     "$sha256": "3b96b5da8553afd8093edd18bab034e0db0298c04caa2fe38aa52057fd337b29"
+    },
+    "rust": {
+     "$sha256": "7b0883ba3a197c65891307b47647296c3c1c2a8fbea961f065c3a611367db9e6"
+    }
+   },
+   "wake 271 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "11b9f480db4250cfdf595e5f5eb005993cda5e1c3cc625bc6df801aff0730b53"
+    }
+   },
+   "wake 275 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "9c3afd8e6f41061567c6fbb00aca01d378b3be6477cd5e3d5de301ecf757c131"
+    }
+   },
+   "wake 276 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "2285f0a8000fe0f50c47c926a5969e8c9ca49f4c913565f7b4952570fed4cc00"
+    }
+   },
+   "wake 277 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 278 state": {
+    "reference": {
+     "$sha256": "9ed7f00b96ac9982f88858d74c6f1a8862bffb54307fc92c9f2b44c4628ffee4"
+    },
+    "rust": {
+     "$sha256": "3d37ecf6c0badcc8428e11e8071a2b2364eb8284665f681f595f3213d4d8cbc3"
+    }
+   },
+   "wake 280 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 288 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 290 state": {
+    "reference": {
+     "$sha256": "f1bb0133d5d5422c718d7fe0fac7218945d19b2e64e2c1336dc78aa04300dc2a"
+    },
+    "rust": {
+     "$sha256": "9b36001d45d382b440c066263f0cb4083b49ff7a69a6611d8bcbbd42fcf91f89"
+    }
+   },
+   "wake 293 state": {
+    "reference": {
+     "$sha256": "613fcdcd4ea6072591499c4f5b615330fa00b2ccfbd160ce50295fff0afc799f"
+    },
+    "rust": {
+     "$sha256": "e1943393d5e71bcac0e2b5e9cc29debfe94e3b86c798007998bce2d5280d45dc"
+    }
+   },
+   "wake 298 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "1435e65712ed0f80ef1dc203614baffbf842106ed5ecd76bae908c340abd9965"
+    }
+   },
+   "wake 299 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "9c3afd8e6f41061567c6fbb00aca01d378b3be6477cd5e3d5de301ecf757c131"
+    }
+   },
+   "wake 300 state": {
+    "reference": {
+     "$sha256": "acb614fb7c83e260a8510cb7437c5767fcdedce41a60e93152cecf13ee41562b"
+    },
+    "rust": {
+     "$sha256": "a606fd88e43f6b11416b217a1c27ca35d9e0c8fecc7e0cf256f357e81e3bba30"
+    }
+   },
+   "wake 301 state": {
+    "reference": {
+     "$sha256": "5cdaaeae15ef500b5f2738e5184fa2b9dfd039aac68996427a7e81ec34304222"
+    },
+    "rust": {
+     "$sha256": "7e6ed1fe4345f2ab3bbd03c5c58acbfa2a6d926bc53cb2bd245fb797ef89fbb5"
+    }
+   },
+   "wake 305 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 306 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "3418c0ebcd0deea309b736ddc5d02b3c9aa2c3ed95544865a9818a5f2398f501"
+    }
+   },
+   "wake 308 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "5aa938d9199f7d9a6a6c4ad30dead288416201412e17ebece962a1a6a264efe6"
+    }
+   },
+   "wake 309 state": {
+    "reference": {
+     "$sha256": "5c2e4b79a934c5679e402dcc715e11ce49b043b7a997e0d8273bd1b7cc56e033"
+    },
+    "rust": {
+     "$sha256": "14f6c8c7f2b00560c0dee25c5c2b13ca9718dea9078b7f0bb9f1f2645cff5947"
+    }
+   },
+   "wake 310 state": {
+    "reference": {
+     "$sha256": "c81dd1171cf11471e2f746b7f96e72a704ac60e002976de5ffedba006ff78995"
+    },
+    "rust": {
+     "$sha256": "0ace0709599bbdeb4884217ca049754dedc904ec7ad888ec35b091d77c450382"
+    }
+   },
+   "wake 313 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   },
+   "wake 315 state": {
+    "reference": {
+     "$sha256": "64c1aaeb00d02f3d4ab00d3a38e0308f0c810c9306a0ee64afa37f5dbfef07c3"
+    },
+    "rust": {
+     "$sha256": "6ff6d563c5183fdfa84d919e34e8368b9d1d8abca75c8c5629a50749f0c6ab72"
+    }
+   },
+   "wake 316 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 320 state": {
+    "reference": {
+     "$sha256": "ebebe1124a9386e62789c651db1059a1880e10427889058b1376287b69d575a9"
+    },
+    "rust": {
+     "$sha256": "4467b8b947044c4abb2bea7a3298aaedf9083d4bcf29dcde3fadc80e41c75a07"
+    }
+   },
+   "wake 321 state": {
+    "reference": {
+     "$sha256": "30f320f7c264e7073681bba180b2f8d54e03e83474c6dd780ce9acee08a9b199"
+    },
+    "rust": {
+     "$sha256": "b339657b2f401286773219644339e85733c6e737004b40ca91435f3e1edee98f"
+    }
+   },
+   "wake 322 state": {
+    "reference": {
+     "$sha256": "ef621a3d94044c33bf2f429d46870f532189e65abc848830e6fdc43ad203d245"
+    },
+    "rust": {
+     "$sha256": "b96e7403ec9fe79de28d06691915efdd44aed60d371b88db8bcb6e439fb8a21c"
+    }
+   },
+   "wake 323 state": {
+    "reference": {
+     "$sha256": "a5f9dd81b5acc19dd3d9beef300b256de5477bc40078e3e6f9ace0de426702ce"
+    },
+    "rust": {
+     "$sha256": "6c07636a3240bfe6a14307dc4cda51304bd206543942e24e0399c92c3672c99e"
+    }
+   },
+   "wake 324 state": {
+    "reference": {
+     "$sha256": "acb614fb7c83e260a8510cb7437c5767fcdedce41a60e93152cecf13ee41562b"
+    },
+    "rust": {
+     "$sha256": "a606fd88e43f6b11416b217a1c27ca35d9e0c8fecc7e0cf256f357e81e3bba30"
+    }
+   },
+   "wake 328 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "5a17f6a9aa1741261844595573c4471d628a06bb8260b60086b7e93daae70ebb"
+    }
+   },
+   "wake 329 state": {
+    "reference": {
+     "$sha256": "4ee34b5ceff0d109514949ab8a5cfa34ee76f6243c8d56085cf06464657bdb82"
+    },
+    "rust": {
+     "$sha256": "4369b0e05c28db860adf12b30cdeec351182c86f16c7fcf1c99fac2f69ee14d8"
+    }
+   },
+   "wake 331 state": {
+    "reference": {
+     "$sha256": "f1bb0133d5d5422c718d7fe0fac7218945d19b2e64e2c1336dc78aa04300dc2a"
+    },
+    "rust": {
+     "$sha256": "9b36001d45d382b440c066263f0cb4083b49ff7a69a6611d8bcbbd42fcf91f89"
+    }
+   },
+   "wake 335 state": {
+    "reference": {
+     "$sha256": "c1ee4ed4d4f7fa5f504dd2ff4040d33f473229957363ea8a0e84865d5f55a7c3"
+    },
+    "rust": {
+     "$sha256": "1bf876bcf44dd124314cf17bbb4152de11d5658f2b78447da09aad0fdf21d8f8"
+    }
+   },
+   "wake 336 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 337 state": {
+    "reference": {
+     "$sha256": "05dc30f0b1e5d4ef743aef450e4c2fcd8949cd8b0ef7540df6e3610ff6ca0b68"
+    },
+    "rust": {
+     "$sha256": "8a40bb1ba3541741ffe2ce661c4f667626b7ecf649faa333b2f759d10b309ce4"
+    }
+   },
+   "wake 338 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 340 state": {
+    "reference": {
+     "$sha256": "0891a233a0ef98be868a75562f696f03f3fcb0c8264fa0cf2917d1b71ca69c53"
+    },
+    "rust": {
+     "$sha256": "90b8a6b8f1e49e14429e0f6a50ed9c62c11b2e392d593e87c719c10f02f87664"
+    }
+   },
+   "wake 341 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 342 state": {
+    "reference": {
+     "$sha256": "9187e154c1b65013e03c40dcf1d33714e9f7da9054e6ce83b2f38601c90ba900"
+    },
+    "rust": {
+     "$sha256": "4e24a138c91816a48dad629bfaf0698d848740ee2c329ffaa72f8f894ee96675"
+    }
+   },
+   "wake 345 state": {
+    "reference": {
+     "$sha256": "5c2e4b79a934c5679e402dcc715e11ce49b043b7a997e0d8273bd1b7cc56e033"
+    },
+    "rust": {
+     "$sha256": "283ff935f46680ca3f01570bf8f68006bc97f3dc7d56aa90f341cf220674ead8"
+    }
+   },
+   "wake 346 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "3418c0ebcd0deea309b736ddc5d02b3c9aa2c3ed95544865a9818a5f2398f501"
+    }
+   },
+   "wake 350 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 351 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "3418c0ebcd0deea309b736ddc5d02b3c9aa2c3ed95544865a9818a5f2398f501"
+    }
+   },
+   "wake 352 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 354 state": {
+    "reference": {
+     "$sha256": "e8ff01de3f12ce56f4a58c206cf8f1159b57c97c975bf53f3dc2eb3da2356248"
+    },
+    "rust": {
+     "$sha256": "b41ef889aaed84ff847daf17d03acf9d7ad8e7110c9598e36dbae102e682ed38"
+    }
+   },
+   "wake 357 state": {
+    "reference": {
+     "$sha256": "03a00e83172b744e553822a22c0150d7ce0096f47ca52a1e97bb7a06e9ba7791"
+    },
+    "rust": {
+     "$sha256": "bd7d9e8df90982de49c3e1a7da89b0b9c43a459cb1bdacdf5c14d608ddfa7dec"
+    }
+   },
+   "wake 363 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 365 state": {
+    "reference": {
+     "$sha256": "9c2d87d5f4fffbed853fdc384201f5e0ff44ea920bf3e26be7421828dbece43e"
+    },
+    "rust": {
+     "$sha256": "40086da8f8bd81dad52b96b02e81615390ae54ba3fc5fbf0d081305cb113324f"
+    }
+   },
+   "wake 369 state": {
+    "reference": {
+     "$sha256": "da9844eeb616d47fa9dfbc3629f7421c92c306809f8df5dada2be7097c706192"
+    },
+    "rust": {
+     "$sha256": "2d4fef7dac8a9d1329107c8392f576231754d73d1dd4b277518872be7fcd6481"
+    }
+   },
+   "wake 370 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "1435e65712ed0f80ef1dc203614baffbf842106ed5ecd76bae908c340abd9965"
+    }
+   },
+   "wake 371 state": {
+    "reference": {
+     "$sha256": "da9844eeb616d47fa9dfbc3629f7421c92c306809f8df5dada2be7097c706192"
+    },
+    "rust": {
+     "$sha256": "2d4fef7dac8a9d1329107c8392f576231754d73d1dd4b277518872be7fcd6481"
+    }
+   },
+   "wake 374 state": {
+    "reference": {
+     "$sha256": "a37e63fd25619ab49140aa46b648709d0d44f8d7ecfd6e14cbb0bafb800ed223"
+    },
+    "rust": {
+     "$sha256": "55a08488d0d8600f5783f1421b0e390f00ff40c6f47c6041a53de098cf6904f9"
+    }
+   },
+   "wake 379 state": {
+    "reference": {
+     "$sha256": "2f106bdc0ddbc39b6d9dd3e02415be30b0bb94a7cf0621dbb147948e55b63a2f"
+    },
+    "rust": {
+     "$sha256": "ead3646c71b2ed6012086a0dfd718839ba12474f62a9092b36f6bda866600f65"
+    }
+   },
+   "wake 380 state": {
+    "reference": {
+     "$sha256": "9c2d87d5f4fffbed853fdc384201f5e0ff44ea920bf3e26be7421828dbece43e"
+    },
+    "rust": {
+     "$sha256": "2e15c3c6bc64fdbfc27afdb08c056662bdef548cf943a79efb0e1769c64e0f85"
+    }
+   },
+   "wake 382 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 384 state": {
+    "reference": {
+     "$sha256": "f34d2a7d1530a8f8e8fe80cdd94a29a24a5bc4b6c58eeb6ef59b82473935c9bb"
+    },
+    "rust": {
+     "$sha256": "88b51d260010f306ec8e53bb939a2d568f722ad580009a1e0ecfc4b0c76c4f58"
+    }
+   },
+   "wake 386 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 389 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "3418c0ebcd0deea309b736ddc5d02b3c9aa2c3ed95544865a9818a5f2398f501"
+    }
+   },
+   "wake 390 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 392 state": {
+    "reference": {
+     "$sha256": "5ac835618784a4f9c9bdabf026fd665477db3eeba5de804b6022d04a0680d612"
+    },
+    "rust": {
+     "$sha256": "50a327b93894494db0ba45e0843bc841b3a7fee7e0f00fe1b8ec6dbae6658c36"
+    }
+   },
+   "wake 393 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 395 state": {
+    "reference": {
+     "$sha256": "7f5446910188f7c6f2b288e91ed5a3f3109a2c32f761f88cbdb712a8b25f2aa0"
+    },
+    "rust": {
+     "$sha256": "187de950d7d5bc5a3502c7bf16bd4b5b39302d99ff1c2e3e6c45dbfe4b5f3d62"
+    }
+   },
+   "wake 396 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "5aa938d9199f7d9a6a6c4ad30dead288416201412e17ebece962a1a6a264efe6"
+    }
+   },
+   "wake 401 state": {
+    "reference": {
+     "$sha256": "bfea39ef1510dd537e5a0653c9f0984d502f78e9c7c2e6a5d3f92533ba65a3bc"
+    },
+    "rust": {
+     "$sha256": "35905640844486bc1783749ebdbf458b5800801f5713ee87d1492d6b0d87c16e"
+    }
+   },
+   "wake 403 state": {
+    "reference": {
+     "$sha256": "f1bb0133d5d5422c718d7fe0fac7218945d19b2e64e2c1336dc78aa04300dc2a"
+    },
+    "rust": {
+     "$sha256": "9b36001d45d382b440c066263f0cb4083b49ff7a69a6611d8bcbbd42fcf91f89"
+    }
+   },
+   "wake 404 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 405 state": {
+    "reference": {
+     "$sha256": "5bd07e43442ee5b5b92d47ff61d7b9e328de08aa4989ea5ba814d8a3d8ed586d"
+    },
+    "rust": {
+     "$sha256": "9c2183068c5aed4bcc7bd9ddd4bf3eda6a914ca972070787aa4f12c080dcd35a"
+    }
+   },
+   "wake 408 state": {
+    "reference": {
+     "$sha256": "40dc7dc6c8cc4d6525e91a925c9d60e59c88ae60fa7a898b0a8fa16f02f4746b"
+    },
+    "rust": {
+     "$sha256": "3418c0ebcd0deea309b736ddc5d02b3c9aa2c3ed95544865a9818a5f2398f501"
+    }
+   },
+   "wake 410 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "9c3afd8e6f41061567c6fbb00aca01d378b3be6477cd5e3d5de301ecf757c131"
+    }
+   },
+   "wake 413 state": {
+    "reference": {
+     "$sha256": "2a88aeb65f27f84d70a587a9d5a7c02c0e2470b3dad31f58805b8826fe9188b0"
+    },
+    "rust": {
+     "$sha256": "32b1d15e8e00a08539fe28904c1f6e6c5280f66e5dfda71aaae636b53965c4e0"
+    }
+   },
+   "wake 415 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 416 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "16b7e6b053699325f10c39a5bfd6effcb5781f7a3b5f254288d7efee96361f9d"
+    }
+   },
+   "wake 417 state": {
+    "reference": {
+     "$sha256": "b50ab7ccde2515a8f77467b32370412514fdd59e6b83726256eb6543fc3010b9"
+    },
+    "rust": {
+     "$sha256": "c88564d3d3e60f4985e1d2535966ddba60f983c379b22a8024c75e360d5c6e2a"
+    }
+   },
+   "wake 419 state": {
+    "reference": {
+     "$sha256": "316f2fcb64fe4cf3bec9d14adb12f0b6dff6b8ddf40fe6624401286ad1bdc5a4"
+    },
+    "rust": {
+     "$sha256": "3e913652d90e9fd6d69c767bd69c439830a84448db66e21958cd12d6c61acb42"
+    }
+   },
+   "wake 421 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   },
+   "wake 426 state": {
+    "reference": {
+     "$sha256": "053ccdf05b636ea0e0e5f0b766b3d17f7b5a0c62245026477d30c88d0ebe0e8d"
+    },
+    "rust": {
+     "$sha256": "8ec35c6affcfa08e7fd2b7c21c91af3a7ef2dbb210beca47023bebf69adc1a14"
+    }
+   },
+   "wake 428 state": {
+    "reference": {
+     "$sha256": "c4283d1a21d063b200f2fdabaa1f7373513ba39dac26e48b5f6cca78e1f88782"
+    },
+    "rust": {
+     "$sha256": "4e9644beef421f0b7ceef1d03bff12a3a3a1552524870ef9c280dd9e38b6ce2d"
+    }
+   },
+   "wake 430 state": {
+    "reference": {
+     "$sha256": "792a925e748bafef9927276838fc6f4326aeeb80f7314b1a0e45c9d4e2e3c812"
+    },
+    "rust": {
+     "$sha256": "ed014b06e01aa24df5df873749163e1201b1015964b171407e3375719d07466e"
+    }
+   },
+   "wake 436 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "11b9f480db4250cfdf595e5f5eb005993cda5e1c3cc625bc6df801aff0730b53"
+    }
+   },
+   "wake 437 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "057c8e57ae776e5f0dac60ac66215f8ac4901a2635368bd2336a4299a01f5474"
+    }
+   },
+   "wake 438 state": {
+    "reference": {
+     "$sha256": "ef621a3d94044c33bf2f429d46870f532189e65abc848830e6fdc43ad203d245"
+    },
+    "rust": {
+     "$sha256": "16ef4aabae14395d5d21b276166db7d9d99979b9bda3af23c26b2428b3fd2ba4"
+    }
+   },
+   "wake 439 state": {
+    "reference": {
+     "$sha256": "f01766f1d1698814922e07a0859e04cc28eb83d4fff45e341dc55e2e5b9d85f7"
+    },
+    "rust": {
+     "$sha256": "3840f8da67b5d3673fb9c20df20ba3289baba27a564e5c0a518da4201582acaf"
+    }
+   },
+   "wake 441 state": {
+    "reference": {
+     "$sha256": "b2a80666345318fd3fb3227413aba9625c7053453910639189efa1d13f7e6072"
+    },
+    "rust": {
+     "$sha256": "37cf9fcbbdcccaaea4bf2176bb7073ae43464c85b0e0c11a0f3d1c5700bc40b2"
+    }
+   },
+   "wake 442 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 449 state": {
+    "reference": {
+     "$sha256": "7af8c16cb3c126841ad973eafcf446a271dd39fb10c3fb649712a1698085cb42"
+    },
+    "rust": {
+     "$sha256": "439a6a3cc37f6aa5cd1d976f6d365f8221009bd206148698ae095b1edde3cbc4"
+    }
+   },
+   "wake 451 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 453 state": {
+    "reference": {
+     "$sha256": "8b35dec0ef10eb2fd7c7a8ec6c410ad24a5bc2e72e04a13fe03a0657ca7a0c95"
+    },
+    "rust": {
+     "$sha256": "1bc2f7657979ed71f752f017d2535bd6d81062bbd403feebe1619da0241cc856"
+    }
+   },
+   "wake 454 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 456 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 457 state": {
+    "reference": {
+     "$sha256": "9de3723bfeaf985f185e8b806b0aedeeb906ce3a12c8de3ac5cb03d571fc85e0"
+    },
+    "rust": {
+     "$sha256": "8b955b7ce6483da92bfc12bf59bbd5b1f0ca1dd7a5f140c13e49c94e393aeb46"
+    }
+   },
+   "wake 458 state": {
+    "reference": {
+     "$sha256": "9c2d87d5f4fffbed853fdc384201f5e0ff44ea920bf3e26be7421828dbece43e"
+    },
+    "rust": {
+     "$sha256": "40086da8f8bd81dad52b96b02e81615390ae54ba3fc5fbf0d081305cb113324f"
+    }
+   },
+   "wake 459 state": {
+    "reference": {
+     "$sha256": "582977c5d84921646c1dff16a2492c076de848dd27354fa97b126145682e6ac5"
+    },
+    "rust": {
+     "$sha256": "82bdd2954c45ee0034cf3de6c3c9f5c5aba5ff8b1326e12c330a25a4eacbdd29"
+    }
+   },
+   "wake 460 state": {
+    "reference": {
+     "$sha256": "7af8c16cb3c126841ad973eafcf446a271dd39fb10c3fb649712a1698085cb42"
+    },
+    "rust": {
+     "$sha256": "e6ff2df7521f60d42001d62fb4f3684c519000ffe2a77f57ae5143b5984294ad"
+    }
+   },
+   "wake 461 state": {
+    "reference": {
+     "$sha256": "b2a80666345318fd3fb3227413aba9625c7053453910639189efa1d13f7e6072"
+    },
+    "rust": {
+     "$sha256": "b4b14b73d51cdc76ab562f0449a0c7873cd756cb9c22bfd5a161808cd06730a0"
+    }
+   },
+   "wake 463 state": {
+    "reference": {
+     "$sha256": "603bf061020a7ff1d0b8c8cfee940e8bfa1842828bc638830afc962ac9a17212"
+    },
+    "rust": {
+     "$sha256": "5aa938d9199f7d9a6a6c4ad30dead288416201412e17ebece962a1a6a264efe6"
+    }
+   },
+   "wake 464 state": {
+    "reference": {
+     "$sha256": "efe7daf1eca03ba4a829147c8ff28c8a74d839fc11c9ce8c269b0b667bf677cf"
+    },
+    "rust": {
+     "$sha256": "2f77281175080bcc105d85bbc9391142d68b1246b68534700686f6280c5fc72a"
+    }
+   },
+   "wake 465 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 469 state": {
+    "reference": {
+     "$sha256": "64fce9e481145e201f848da15a85d38e3fb545f3135188c4ae1fb670f84c95f6"
+    },
+    "rust": {
+     "$sha256": "d621a41474c53427559a749b1150f2dd6912a8cdcf0c07aa69014dd17d1a25a6"
+    }
+   },
+   "wake 470 state": {
+    "reference": {
+     "$sha256": "fa9703e3409b031e2177352bbad21abd482ac4464a0fa4d9689c98e0532efe85"
+    },
+    "rust": {
+     "$sha256": "16b7e6b053699325f10c39a5bfd6effcb5781f7a3b5f254288d7efee96361f9d"
+    }
+   },
+   "wake 471 state": {
+    "reference": {
+     "$sha256": "eca0376fb9524ec5976e48bf549aa27f2d63448ae1717d23b3468e326276b69e"
+    },
+    "rust": {
+     "$sha256": "1435e65712ed0f80ef1dc203614baffbf842106ed5ecd76bae908c340abd9965"
+    }
+   },
+   "wake 473 state": {
+    "reference": {
+     "$sha256": "c2d160c11cd7bfe5448c2349a0c36462400ec71d184b994e1235fabbda12ee21"
+    },
+    "rust": {
+     "$sha256": "b0370a19397ef12ad88631ce67408f5786e7ba7ec853e976c588059871e16ec2"
+    }
+   },
+   "wake 477 state": {
+    "reference": {
+     "$sha256": "b2a80666345318fd3fb3227413aba9625c7053453910639189efa1d13f7e6072"
+    },
+    "rust": {
+     "$sha256": "37cf9fcbbdcccaaea4bf2176bb7073ae43464c85b0e0c11a0f3d1c5700bc40b2"
+    }
+   },
+   "wake 482 state": {
+    "reference": {
+     "$sha256": "cc05aef25c46533d71d56eed6769b7a7a08fa27921305537a92ac5c4d0e31dbf"
+    },
+    "rust": {
+     "$sha256": "fdc3b46307987a4f44c275e5c2382b213971a11486e7b9d906fdec1ff1126de8"
+    }
+   },
+   "wake 484 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "e1f4c9fb4d24868dccd5082799885216cf3d0089244c08e10cafc9f1b0f424e0"
+    }
+   },
+   "wake 486 state": {
+    "reference": {
+     "$sha256": "9b2c990956b27ace8f9f9b19e32273dafbdada68ec60ef09091abe863bd24a8b"
+    },
+    "rust": {
+     "$sha256": "0df6d4110edc5abdd301514bfd90bc66b4d139ac6ff66647723cb1e0fbbcd5eb"
+    }
+   },
+   "wake 489 state": {
+    "reference": {
+     "$sha256": "b7200dfec1bf5fa2dc972cdf02069dee0252e8a97f433208eca24084d96ec8b1"
+    },
+    "rust": {
+     "$sha256": "80baaee0027af5076c1fd08d7be48478b03e624921182b27d8244b46a53564e1"
+    }
+   },
+   "wake 494 state": {
+    "reference": {
+     "$sha256": "7746dcb69573d602061d20e1b50463798824815a6b48c05f89841517532b5bc9"
+    },
+    "rust": {
+     "$sha256": "837edf07008060cfc7e2ec441e6016a8a5585ab9d05db0e44fc429ce486803e2"
+    }
+   },
+   "wake 496 state": {
+    "reference": {
+     "$sha256": "d9350cc4392a3b7e70d487606cbb2699fbed0396b7e1cc27a89d962fd29a67c3"
+    },
+    "rust": {
+     "$sha256": "d88b0ba40831026461df868d8933251d0838c5dde86b323577b6065492de55e4"
+    }
+   }
+  },
+  "summary": "The wake check records which Codex home owns each reset rule and the windows used to decide when to wake."
+ },
+ {
+  "id": "continuation-origin",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_cont",
+  "test": "AdvTurnsContDiff.test_scenarios",
+  "cases": {
+   "empty_found_after_two_looks advanced.sqlite": {
+    "reference": {
+     "$sha256": "8c892e24ad2b7b02b587b76d95d91427206daa7406c569a8e24142cbc41df7a8"
+    },
+    "rust": {
+     "$sha256": "1c67c85d4a3aaa132ca9939b8d05698ca199f2420ade8682eef9eb7256c2cc70"
+    }
+   },
+   "empty_goals_left_or_not advanced.sqlite": {
+    "reference": {
+     "$sha256": "4088c9e8f27b69960d40a461b64a6ff353357dc783fb572bcd806c37baf7b1df"
+    },
+    "rust": {
+     "$sha256": "030de96f14bb4c4a148a865e023e8d74808f153f2027c40d00db6b7c7258070a"
+    }
+   },
+   "empty_settles_and_shape_changes advanced.sqlite": {
+    "reference": {
+     "$sha256": "9f240de3b4dcc2d76ef43288587be01b3b4863604fd458a48b2d25c6fbe41aa5"
+    },
+    "rust": {
+     "$sha256": "04343d8ae2538ca70454ad46ba8e14e9101a2504ca55f257b862e6074e7b1eec"
+    }
+   },
+   "empty_chain_of_three advanced.sqlite": {
+    "reference": {
+     "$sha256": "80aff5b1596d30270cea0a9f89c2afa2dc4a4021dc2f0203f80db2c999719704"
+    },
+    "rust": {
+     "$sha256": "35235136b3dd24bfddbd70d80023008942e48644c237d670b60e8187dab69526"
+    }
+   },
+   "empty_chain_unreadable_between advanced.sqlite": {
+    "reference": {
+     "$sha256": "f3a212f634a5d6e3cf968ddba3351db8a89dc16ba451f87566f735d346627551"
+    },
+    "rust": {
+     "$sha256": "425ece13b92210ee1419bdb9361f8418d2feef69e731a49b9d3d89e91f40038f"
+    }
+   },
+   "empty_not_own_withdrawn_widened advanced.sqlite": {
+    "reference": {
+     "$sha256": "cdeabb5ab96a6671243f6c1bcbfa8e79e795c00d40738e4da9b9f632dcbe2211"
+    },
+    "rust": {
+     "$sha256": "20e576c10c248e22c611a4a30cf83b7ff780d0e812badb092fae0f1d3432a3ad"
+    }
+   },
+   "keep_measured_past_three advanced.sqlite": {
+    "reference": {
+     "$sha256": "3e289bf04c41e7ddbd9c45190efcf13aaf46d08258087800e5f6fde10ec16185"
+    },
+    "rust": {
+     "$sha256": "2d0b1895846cc93dda10bb5398c3f89b4af61004542075f365f725edb2053e8e"
+    }
+   },
+   "keep_every_stop advanced.sqlite": {
+    "reference": {
+     "$sha256": "e462bb63c0fd6a50ea7c56d988f519022f5834b108463872077802da445b720b"
+    },
+    "rust": {
+     "$sha256": "41df1ac176d442d91067305bcadb0c4f244fd1e84974d7bb6ec16621569ab143"
+    }
+   },
+   "subagent_followed_up_once_ms_passed advanced.sqlite": {
+    "reference": {
+     "$sha256": "de9278508e60e4d3952af7157b919361b6eea29fd8f22c055ef997eb38ef84cb"
+    },
+    "rust": {
+     "$sha256": "27dccd2724cbbaabaf9ca2379d90272db8fec1cfd94a269c67c3d3759c3381ab"
+    }
+   },
+   "subagent_withdrawn_when_not_taken advanced.sqlite": {
+    "reference": {
+     "$sha256": "e70f690ddea11fe551d3a0d1e9f604398fad3a7c8b3094624a5a22ea17e3376c"
+    },
+    "rust": {
+     "$sha256": "ef55767f7b1285bc8c812099357d2f6d03190ac90706b5bade1a5bbeb417012e"
+    }
+   }
+  },
+  "summary": "A continuation remembers the Codex home and the turn it answers so it cannot follow a copied conversation."
+ },
+ {
+  "id": "continuation-turn-check",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_cont",
+  "test": "AdvTurnsContDiff.test_scenarios",
+  "cases": {
+   "empty_found_after_two_looks asked": {
+    "reference": {
+     "$sha256": "66a80af8a92acfa06a0432ef7400b8e6eba38e5b433fd75c6079927768f81b35"
+    },
+    "rust": {
+     "$sha256": "fad0a9cffb7c42f4445b0bac8c0d5786616116125b6049debd9279d95a341b7e"
+    }
+   },
+   "empty_goals_left_or_not asked": {
+    "reference": {
+     "$sha256": "96760aa361d38077ddf044406a19b07bf8792953d04d6fbb0f6a2f28af881083"
+    },
+    "rust": {
+     "$sha256": "209ea12d6712ac24b49c8475fef95ad71f722238221cd2d63edcb1558f0ebc14"
+    }
+   },
+   "empty_settles_and_shape_changes asked": {
+    "reference": {
+     "$sha256": "1d3a7ee79180e9e99252263bf41ac94ba150a7f084ebb0af48e1cae2a539d2df"
+    },
+    "rust": {
+     "$sha256": "47f5823abac5e3ad8e694dacec73d1781378c03b7234e95020408ce87396af2c"
+    }
+   },
+   "empty_chain_of_three asked": {
+    "reference": {
+     "$sha256": "228a84e6085f9511eea056473f119275d0a616521f75dea60794553da4194dca"
+    },
+    "rust": {
+     "$sha256": "5a84cccab971845555bd1c135ad67f3657073d3cb231cb192d454a812382bf02"
+    }
+   },
+   "empty_not_own_withdrawn_widened asked": {
+    "reference": {
+     "$sha256": "ef2859fb945b33ef1d9c3d26f9dcd796297013fbf21eb1dbde4d4fbd03e452d7"
+    },
+    "rust": {
+     "$sha256": "042dba3e59de32a815a59152157f656d2b28bcf76ce673638502af8936f62d8d"
+    }
+   },
+   "keep_found_used_and_spent asked": {
+    "reference": {
+     "$sha256": "b01b034b0d88941b024b432e8d15fb7105484805797aec74eaec7518da88d486"
+    },
+    "rust": {
+     "$sha256": "1aabf842c20c8b4387f75798e4387e11e45faef81ecd612d3c915f64d4aa11ca"
+    }
+   },
+   "keep_measured_past_three asked": {
+    "reference": [
+     [
+      "turns",
+      "latest",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ],
+     [
+      "goals",
+      "read",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ],
+     [
+      "turns",
+      "plan_statuses",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ]
+    ],
+    "rust": [
+     [
+      "turns",
+      "latest",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ],
+     [
+      "goals",
+      "read",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ],
+     [
+      "turns",
+      "plan_statuses",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ],
+     [
+      "turns",
+      "latest",
+      "0a1b2c3d-0001-7000-8000-000000000001"
+     ]
+    ]
+   },
+   "keep_every_stop asked": {
+    "reference": {
+     "$sha256": "8176663294933ea2f13419270fe286044f6b107c79d952a366005fe249168d60"
+    },
+    "rust": {
+     "$sha256": "c88c6299646e8b7d55ccf6319eea08992ffbc99e68ffdbf1ccaa94c9d5ff6788"
+    }
+   },
+   "subagent_followed_up_once_ms_passed asked": {
+    "reference": {
+     "$sha256": "c3a2c27a9cc85fd62a2c2254befccdbe67655e39fc0e974a6a188d52678f9b3c"
+    },
+    "rust": {
+     "$sha256": "303757b8c396c4b531ac6fe35aa16353e7059433e367aa2a2ee573dbeb03789f"
+    }
+   },
+   "subagent_withdrawn_when_not_taken asked": {
+    "reference": {
+     "$sha256": "0a98d1c9998d71cf6274ec440dffa75bea4fb534c0d0ded8e2dd1422e1dc1f08"
+    },
+    "rust": {
+     "$sha256": "bb99e63c486003d5241c504daac09da48533203946210d0f625653e6d2453439"
+    }
+   }
+  },
+  "summary": "Before offering a continuation, the watcher checks the latest turn so it can distinguish the original turn from a replacement."
+ },
+ {
+  "id": "keep-going-origin",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kg_mk_pass_here_is_the_tags tables": {
+    "reference": {
+     "$sha256": "12e64fbde51b5a6b284e7ef3a6972c38b603519b25726a83245a8417dbbb8a83"
+    },
+    "rust": {
+     "$sha256": "67c787a925e55297c920f7a9d2848e5cd953e47eddca331f64cb27f53e3cf690"
+    }
+   }
+  },
+  "summary": "A continuation remembers the Codex home and the turn it answers so it cannot follow a copied conversation."
+ },
+ {
+  "id": "keep-going-turn-check",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kf1_clean_plan_the_persons_count calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   },
+   "kf3_no_plan_after_three_clean_readings calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   },
+   "kf6_damaged_file_per_conversation_check_only calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T02\"]",
+     "[\"goals\",\"read\",\"T02\"]",
+     "[\"turns\",\"plan_statuses\",\"T02\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T02\"]",
+     "[\"goals\",\"read\",\"T02\"]",
+     "[\"turns\",\"plan_statuses\",\"T02\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   },
+   "kg_engine_not_told_checks_the_plan_alone calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   },
+   "kg_mk_pass_here_is_the_tags calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   },
+   "kg_mk_fail_elsewhere_checks_the_plan calls": {
+    "reference": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]"
+    ],
+    "rust": [
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"goals\",\"read\",\"T01\"]",
+     "[\"turns\",\"plan_statuses\",\"T01\"]",
+     "[\"turns\",\"latest\",\"T01\"]"
+    ]
+   }
+  },
+  "summary": "Before offering a continuation, the watcher checks the latest turn so it can distinguish the original turn from a replacement."
+ },
+ {
+  "id": "subagent-origin",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_subagent",
+  "cases": {
+   "sp_ms_pass_here_is_the_tags tables": {
+    "reference": {
+     "$sha256": "17e28a23e73ba96ddeeac928e5e53dad156b4b20c00e6eb3b7621bfe17764add"
+    },
+    "rust": {
+     "$sha256": "56e83590a6121f8cd84395f9593bcec53edfd902c83489d6ca66fc1159f87df6"
+    }
+   }
+  },
+  "summary": "A continuation remembers the Codex home and the turn it answers so it cannot follow a copied conversation."
+ },
+ {
+  "id": "subagent-turn-check",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_subagent",
+  "cases": {
+   "sp_ms_pass_here_is_the_tags calls": {
+    "reference": {
+     "$sha256": "410724b725fb21bca7e5fe3b8e303be3da56f0792d1585b4208c9be27b20c547"
+    },
+    "rust": {
+     "$sha256": "731b275199aac3b5f543a887387aba7f8b90ea12faad49cd471396f5aac56d28"
+    }
+   }
+  },
+  "summary": "Before offering a continuation, the watcher checks the latest turn so it can distinguish the original turn from a replacement."
+ },
+ {
+  "id": "usage-the-wrap-up-after-a-switch",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "AccountSwitchDiff.test_the_wrap_up_after_a_switch",
+  "cases": {
+   "wrap-up, switch before, the state left#b3ffa658edf3": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   }
+  },
+  "summary": "The watcher remembers the home and original turn for a usage continuation even when it does not start a new turn."
+ },
+ {
+  "id": "usage-the-stop-after-a-switch",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "AccountSwitchDiff.test_the_stop_after_a_switch",
+  "cases": {
+   "stop, last before the reading, the state left#b4577b82934b": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, last a float, the state left#7ee5e5c55d96": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, last a bool, the state left#17986ae4da59": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, last a string, the state left#3f9e5c705fa6": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, intent damaged, the state left#c784308a00e2": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, intent at a float, the state left#02ac67828ab7": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, intent at a bool, the state left#68cfc3fe9d6d": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, intent says damaged, the state left#00def8e7ac94": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, intent a list, the state left#8ab25530caf3": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, last not an object, the state left#415930e9168b": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, nothing kept, the state left#dc71530472ad": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   },
+   "stop, last without at, the state left#e354129b82a5": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "01e3229d6dc9869b7aea72660f8e19e3540020a7b8cd43f05f888e176c205565"
+    }
+   }
+  },
+  "summary": "The watcher remembers the home and original turn for a usage continuation even when it does not start a new turn."
+ },
+ {
+  "id": "usage-wrap-up-and-after-reset",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "WrapUpDiff.test_wrap_up_and_after_reset",
+  "cases": {
+   "wrap-up, the state left#494db6f94efd": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "bca893ef998e9c69f2813de15e7a1e73b86b39c1f6f6e231ab88f1e44db64a01"
+    }
+   },
+   "wrap-up after reset 1 completed, the state left#b7da05a55ee4": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   },
+   "wrap-up after reset 0 failed, the state left#adf810f2a2df": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   },
+   "wrap-up after reset 0 inProgress, the state left#0448f86242d7": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   }
+  },
+  "summary": "The watcher remembers the home and original turn for a usage continuation even when it does not start a new turn."
+ },
+ {
+  "id": "usage-wrap-up-words-and-edges",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "WrapUpDiff.test_wrap_up_words_and_edges",
+  "cases": {
+   "wrap-up style 1, the state left#0854466be9e0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   },
+   "wrap-up style 4, the state left#0854466be9e0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "780a6ef400232c05d1ea5ff1c763efb14e9befd2c03960ca318cc27af2af2426"
+    }
+   }
+  },
+  "summary": "The watcher remembers the home and original turn for a usage continuation even when it does not start a new turn."
+ },
+ {
+  "id": "usage-credit-answers",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "CreditDiff.test_credit_answers",
+  "cases": {
+   "credit answer {'raise': 'adapter', 'code': 'protocol_timeout'}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit answer {'raise': 'bycodex', 'code': -32601}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit answer {'raise': 'bycodex', 'code': -32000}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit answer {'reply': {'outcome': 'noCredit'}}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit answer {'reply': {}}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit answer {'raise': 'runtime'}, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit broken ['session'], the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit broken ['guard'], the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit broken ['view'], the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   }
+  },
+  "summary": "Reset credit rules and their window readings remember which Codex home owns them."
+ },
+ {
+  "id": "usage-stop-with-continue-off-and-guard",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "StopDiff.test_stop_with_continue_off_and_guard",
+  "cases": {
+   "continue off, the state left#7b5baa5fb66b": {
+    "reference": {
+     "$sha256": "4ee24dd6342f7d077224bb070cad85217afae4868fca3dad95e4972386b3f612"
+    },
+    "rust": {
+     "$sha256": "3929ba89258d58b44a214c6ccb8248478c0d83722d75e3f61729845931c63578"
+    }
+   }
+  },
+  "summary": "The watcher remembers the home and original turn for a usage continuation even when it does not start a new turn."
+ },
+ {
+  "id": "usage-credit-spends",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "v0.6.30 takes everything that was put off, the defects found on the way included (the maintainer, 2026-12-28)"
+  },
+  "family": "diffs_advusage_codes",
+  "test": "CreditDiff.test_credit_spends",
+  "cases": {
+   "credit, the state left#2106ea6bdee0": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit now, the state left#784cadcb4b66": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   },
+   "credit ask first, the state left#d810a35fd074": {
+    "reference": {
+     "table options": [
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_wrap_up"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_five_hour"
+       ],
+       [
+        "int",
+        1
+       ]
+      ],
+      [
+       [
+        "str",
+        "usage_pause"
+       ],
+       [
+        "str",
+        "window_weekly"
+       ],
+       [
+        "int",
+        1
+       ]
+      ]
+     ]
+    },
+    "rust": {
+     "$sha256": "b4caf88797786ac1575c3e566da3fe0d333fcb7f975be94475f7075d4bf56138"
+    }
+   }
+  },
+  "summary": "Reset credit rules and their window readings remember which Codex home owns them."
  }
 ]
