@@ -80,7 +80,7 @@ class Installs(unittest.TestCase):
     def setups(self) -> list:
         return [words for words in self.scratch.calls("core") if words.split(" ")[0] == "setup"]
 
-    def install_with_a_held_file(self, stage: Path) -> subprocess.CompletedProcess:
+    def install_with_a_held_file(self, stage: Path, **env) -> subprocess.CompletedProcess:
         """The copy fails part way: one file of the archive is held open by another program."""
         held = stage / "payload" / "app" / "LICENSE"
         self.assertTrue(held.is_file(), sorted(path.name for path in held.parent.iterdir()))
@@ -93,7 +93,7 @@ class Installs(unittest.TestCase):
             creationflags=proofs.NO_WINDOW)
         try:
             self.assertEqual(holder.stdout.readline().strip(), "held")
-            first = self.scratch.install(stage, "-Silent")
+            first = self.scratch.install(stage, "-Silent", **env)
         finally:
             holder.communicate("\n", timeout=60)
         self.assertEqual(first.returncode, 1, self.said(first))
@@ -290,13 +290,25 @@ class UpdatePutBack(Installs):
         self.assertEqual(self.scratch.running_as(), "rust", self.said(failed))
         self.assertEqual(self.records(), [], self.said(failed))
 
-    def test_an_unfinished_one_put_back_stays_unfinished(self):
+    def owed_its_watcher(self) -> Path:
+        """An installation that a failed update put back and whose own setup failed then, so its watcher is off."""
         stage = self.stage("standard")
         self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
         self.assertEqual(self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup").returncode, 1)
-        failed = self.install_with_a_held_file(stage)
-        # The version that was put back is owed its watcher, and nothing else keeps another one from being picked, which
-        # is what the last lines ask for.
+        self.assertEqual(self.records(), [str(self.scratch.home / ".codex-auto-resume-installing")])
+        return stage
+
+    def test_an_owed_start_that_the_version_put_back_makes_leaves_it_finished(self):
+        failed = self.install_with_a_held_file(self.owed_its_watcher())
+        self.assertIn("Its watcher was started again", failed.stdout, self.said(failed))
+        self.assertEqual((self.scratch.running_as(), self.records()), ("rust", []), self.said(failed))
+
+    def test_an_unfinished_one_put_back_stays_unfinished(self):
+        stage = self.owed_its_watcher()
+        failed = self.install_with_a_held_file(stage, CAR_DOUBLE_FAIL="core:setup")
+        # The version that was put back is still owed its watcher, and nothing else keeps another one from being picked:
+        # the last lines ask for this one.
+        self.assertIn("Install that version again", failed.stdout, self.said(failed))
         self.assertEqual(self.records(), [str(self.scratch.home / ".codex-auto-resume-installing")], self.said(failed))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
