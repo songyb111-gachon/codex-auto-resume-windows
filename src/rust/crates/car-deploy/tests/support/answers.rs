@@ -139,9 +139,15 @@ fn a_watcher_nobody_asked_to_stop_does_not_refuse_the_next_run() {
     }
 }
 
+/// A start that was owed before this run is paid by the version put back, or stays owed where that cannot be told.
 #[test]
 fn early_rollback_preserves_inherited_start() {
-    for phase in [Phase::IntentRecorded, Phase::Quiescing] {
+    for (phase, setup) in [
+        (Phase::IntentRecorded, 0),
+        (Phase::IntentRecorded, 2),
+        (Phase::Quiescing, 0),
+        (Phase::Quiescing, 2),
+    ] {
         let s = seed(false);
         s.put(
             &format!(r"home\{}", records::PENDING),
@@ -155,13 +161,26 @@ fn early_rollback_preserves_inherited_start() {
         let mut case = Case {
             recover: true,
             running: 1,
+            setup,
             ..Default::default()
         };
         case.run_install(&s, ARGS, false).unwrap_err();
         assert!(case.restored);
+        assert_eq!(case.running, i32::from(setup == 2));
+        assert!(case.calls.iter().any(|role| matches!(
+            role,
+            Role::Setup {
+                skip_startup: true,
+                ..
+            }
+        )));
         assert_eq!(
             records::pending(&Folder::open(&s.path("home")).unwrap(), "1.1.0").unwrap(),
-            records::State::OwedStart
+            if setup == 2 {
+                records::State::OwedStart
+            } else {
+                records::State::Clear
+            }
         );
     }
 }
