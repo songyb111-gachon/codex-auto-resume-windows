@@ -48,11 +48,13 @@ of a next try that this one notes, so a message that was handed back may be trie
 
 ### Advanced edition
 
-- **Messages leave only when, where and as often as you meant.** Each is tied to the Codex home it was written for. A scheduled message more
-  than a day late is dropped, and a refused "Send now..." or "Use a banked reset now..." leaves no order behind. Turning a feature off also
-  ends what it had under way.
+- **Messages leave only when, where and as often as you meant.** Each is tied to the Codex home it was written for, and a reset seen in
+  another home no longer lets it go. *Keep a conversation going* follows only the reply it read. A scheduled message more than a day late is dropped, and a
+  refused "Send now..." or "Use a banked reset now..." leaves no order behind. Turning a feature off also ends what it had under way, and a
+  repeating message you cancel does not come back once the one on its way has arrived.
 - **Nothing is lost when a change is interrupted.** A saved sign-in survives an account switch that is cut off halfway. If a change to the
-  standard edition fails, the advanced edition comes back with the messages that were waiting.
+  standard edition fails, the advanced edition comes back with the messages that were waiting. Removing the app together with its data also
+  removes a saved sign-in that such a switch left behind.
 - **New: schedule a message to the quarter hour**, and put three more lists in order: the conversations in *Find a conversation*, your other
   PCs, and *Usage analytics*. Until you choose, every list stands as before.
 - **Notices to your phone or inbox come once**, and one broken destination does not stop the others. Telegram commands act only on the list
