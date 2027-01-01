@@ -27,7 +27,7 @@ class DesignSourceRuleTests(unittest.TestCase):
         theme = source("car-ui/src/theme.rs").split("#[cfg(test)]")[0]
         for asked in ("windows::", "Registry", "SystemParametersInfo", "std::env::"):
             self.assertNotIn(asked, theme)
-        self.assertIn('string(map, "design")', source("car-window/src/app/preferences.rs"))
+        self.assertIn('text(map, "design")', source("car-window/src/app/preferences.rs"))
 
     def test_list_rows_use_hairlines_in_every_design(self):
         view = source("car-ui/src/list/view.rs")

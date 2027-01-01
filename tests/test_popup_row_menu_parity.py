@@ -68,11 +68,10 @@ def dashboard_order(worded):
     names = dict(re.findall(r'let mut (\w+) = Item::new\(&w.s\("([^"]+)"\)', entries))
     body = entries.split("let mut result = vec![", 1)[1]
     order = []
-    for match in re.finditer(r'Item::rule\(\)|\b(postpone|tiers)\b|"((?:menu|action)\.[a-z_]+)"', body):
-        key = names[match[1]] if match[1] else match[2]
-        if key in ("menu.once_words_change", "menu.once_words_add"):
-            if key != ("menu.once_words_change" if worded else "menu.once_words_add"):
-                continue
+    for match in re.finditer(r'Item::rule\(\)|\b(postpone|tiers)\b|\b(words)\.entry\(|"((?:menu|action)\.[a-z_]+)"', body):
+        key = names[match[1]] if match[1] else match[3]
+        if match[2]:  # OnceWords::entry, one of its two sentences
+            key = "menu.once_words_change" if worded else "menu.once_words_add"
         if key == "menu.once_words_remove" and not worded:
             continue
         order.append(key)
@@ -180,23 +179,27 @@ class EnablementTests(unittest.TestCase):
         self.assertIn('&& !yes(m, "cancel_requested")', waiting)
         offer = re.sub(r"\s+", " ", actions.split("pub fn offered(", 1)[1].split("fn question(", 1)[0])
         for rule in ('row.filter(|m| real(m))', 'Thread | Switch | Message => thread,',
-                     'Postpone(_) | Once => thread && waiting(r),',
+                     'Postpone(_) => thread && waiting(r),',
+                     'Once => thread && waiting(r) && once_words(r) != OnceWords::Unread,',
                      'Unpostpone => thread && waiting(r) && number(r, "postponed_until") > now,',
                      'Release => { thread && text(r, "hold").is_some_and(|h| !h.is_empty()) '
                      '&& !yes(r, "terminal") && !yes(r, "cancel_requested") }',
                      'Tier(_) | Project(_) => thread && !yes(r, "terminal"),',
-                     'Remove => thread && yes(r, "once_words"),'):
+                     'Remove => thread && once_words(r) == OnceWords::There,'):
             self.assertIn(rule, offer)
         menu = (WINDOW / "pending/menu.rs").read_text(encoding="utf-8")
         for rule in ('let idle = !w.data.busy.waiting()', 'idle && action.offered(Some(r), true, w.data.now)',
                      'postpone.enabled = idle && actions::waiting(r)', 'tiers.enabled = idle && !yes(r, "terminal")',
-                     'let worded = yes(r, "once_words")', 'item(w.s("menu.unpostpone"), Action::Unpostpone)',
+                     'let words = actions::once_words(r)', 'item(w.s("menu.unpostpone"), Action::Unpostpone)',
                      'item(w.s("menu.project_always"), Action::Project(true))',
                      'item(w.s("menu.project_never"), Action::Project(false))',
                      'item(w.s("menu.conversation_message"), Action::Message)'):
             self.assertIn(rule, menu)
-        self.assertRegex(menu, r'if worded \{\s+"menu.once_words_change"\s+} else \{\s+"menu.once_words_add"\s+}\),\s+Action::Once')
-        self.assertRegex(menu, r'if worded \{\s+result.push\(item\(w.s\("menu.once_words_remove"\), Action::Remove')
+        self.assertIn('item(words.entry(|key| w.s(key)), Action::Once)', menu)
+        once = (WINDOW.parents[1] / "car-surface/src/popup/once.rs").read_text(encoding="utf-8")
+        for rule in ('Self::None => say("menu.once_words_add")', 'Self::There => say("menu.once_words_change")'):
+            self.assertIn(rule, once)
+        self.assertRegex(menu, r'if words == OnceWords::There \{\s+result.push\(item\(w.s\("menu.once_words_remove"\), Action::Remove')
 
 class RemoveTests(unittest.TestCase):
     def test_remove_is_the_dashboards_command_with_no_words_bound_to_the_row(self):

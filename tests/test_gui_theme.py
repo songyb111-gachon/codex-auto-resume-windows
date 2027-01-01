@@ -152,7 +152,7 @@ class WindowThemeTests(unittest.TestCase):
             with self.subTest(motion=name):
                 self.assertIs(self.answer["storedMotion"][name], motion)
         prefs = (WINDOW / "app/preferences.rs").read_text(encoding="utf-8")
-        self.assertIn(f'string(map, "design") == Some("{settings.FOLDED_DESIGN}")', prefs)
+        self.assertIn(f'text(map, "design") == Some("{settings.FOLDED_DESIGN}")', prefs)
         self.assertEqual(prefs.count('stored(root.join("config/settings.json"))'), 1)
         self.assertEqual(prefs.count("std::fs::read(file)"), 1)
         self.assertEqual(prefs.count("json::from_slice(&bytes)"), 1)
