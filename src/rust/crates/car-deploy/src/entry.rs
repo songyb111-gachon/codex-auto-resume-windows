@@ -4,7 +4,7 @@
 //! The lock is taken on the thread that calls and nowhere else. A script of an earlier version that holds it already
 //! calls from the same thread, is let in as today's script is, and holds it still when this returns.
 use crate::cores::{Asks, Cores, Here, PROGRESS, Places, Refusals};
-use crate::event::{Answer, Event, Output, Unreadable};
+use crate::event::{Answer, CORE_ANSWER_LIMIT, Event, Output, Unreadable};
 use crate::forward::{Input, Recovery, Services, Stop};
 use crate::home;
 use crate::outcome::{Failure, Outcome};
@@ -180,6 +180,11 @@ fn reason(fault: Fault) -> String {
         Fault::Unreadable(Unreadable::System(code)) => {
             car_platform::win::reason(&std::io::Error::from_raw_os_error(code))
         }
+        // Codex has words of its own for this; what is left is a core that was ended for its silence.
+        Fault::Unreadable(Unreadable::TimedOut) => format!(
+            "codex-auto-resume.exe did not answer within {} minutes.",
+            CORE_ANSWER_LIMIT.as_secs() / 60
+        ),
         other => format!("{other:?}"),
     }
 }

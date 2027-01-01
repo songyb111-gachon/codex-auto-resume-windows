@@ -238,3 +238,15 @@ fn the_expectations_a_bootstrap_writes_hold_the_home_to_what_it_saw() {
         assert!(!home.matches(&seen(None)), "{written}");
     }
 }
+
+/// A person reads the log.
+#[test]
+fn a_program_that_was_silent_is_said_to_have_been_silent() {
+    assert_eq!(
+        reason(Fault::Unreadable(Unreadable::TimedOut)),
+        "codex-auto-resume.exe did not answer within 3 minutes."
+    );
+    // The words the log already has for Codex.
+    let codex = M::TimedOut(3).line().text;
+    assert!(codex.starts_with("  [!]  Codex did not answer within 3 minutes"));
+}
