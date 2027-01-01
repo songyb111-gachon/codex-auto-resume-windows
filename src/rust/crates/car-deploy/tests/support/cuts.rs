@@ -239,6 +239,8 @@ fn intact(s: &Scratch, fresh: bool) {
     }
 }
 
+#[path = "another.rs"]
+mod another;
 #[path = "answers.rs"]
 mod answers;
 #[path = "choices.rs"]

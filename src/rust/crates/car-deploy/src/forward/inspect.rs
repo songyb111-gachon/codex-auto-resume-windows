@@ -141,6 +141,40 @@ pub(super) fn legacy(home: &Folder) -> Answer<bool> {
     Ok(!file(home, CORE)? && file(home, r"app\src\codex_auto_resume\__init__.py")?)
 }
 
+/// What stands in this home before anything of it is settled or replaced, as the bootstrap sees it too.
+pub(super) struct Seen {
+    pub(super) app: bool,
+    edition: Option<Edition>,
+    pub(super) manifest: String,
+    runs: bool,
+    pending: Option<String>,
+}
+impl Seen {
+    pub(super) fn of(home: &Folder, retry: bool) -> Result<Self> {
+        let app = Home::inspect(home, Path::new("app"))?.is_some();
+        Ok(Self {
+            app,
+            edition: if app { Some(edition(home)?) } else { None },
+            manifest: version(home).unwrap_or_default(),
+            runs: file(home, home::REQUIRED[1])? || file(home, CORE)?,
+            pending: if retry { pending_line(home)? } else { None },
+        })
+    }
+    pub(super) fn observed(&self) -> ObservedHome<'_> {
+        ObservedHome {
+            edition: self.edition,
+            manifest: &self.manifest,
+            version: if self.runs { &self.manifest } else { "" },
+            pending: self.pending.as_deref(),
+            resume: None,
+            sign_in_left: None,
+            created: 0,
+            app_created: 0,
+            saved_accounts: false,
+        }
+    }
+}
+
 impl Locked<'_> {
     pub fn forward(
         &self,
@@ -199,41 +233,44 @@ impl Locked<'_> {
             version: version(payload).unwrap_or_default(),
         };
         let request = flags.binding(&origin);
-        let (prior, moved) = recover::check_request(home, payload, &origin, &flags, io.out)?;
-        if moved && !recover::whole(home, prior.as_ref()) {
+        let Followed {
+            core,
+            compared,
+            before,
+            owed: _,
+        } = followed.unwrap_or_default();
+        let found = recover::another::look(home, payload, &origin, &flags, io.out)?;
+        let origin = match origin {
+            request::Origin::Script { confirmation, .. } if compared => request::Origin::Script {
+                expected: None,
+                updating: false,
+                confirmation,
+            },
+            request::Origin::Setup { .. } if compared => request::Origin::Setup { expected: None },
+            told => told,
+        };
+        let moved = found.is == recover::another::Is::Moved;
+        if moved && !found.whole(home) {
             return Err(defer(io.out, Recovery::Reconcile));
         }
-        if let Some(saved) = prior
+        let prior = found.record;
+        let saved = prior
             .as_ref()
             .filter(|c| !moved && c.progress.phase == Phase::Verified)
-        {
-            answers.sign_in_answered |= flags.carry_startup(&saved.intent);
+            .map(|c| &c.intent);
+        if let Some(saved) = saved.or(before.as_ref()) {
+            answers.sign_in_answered |= flags.carry_startup(saved);
         }
         say(io.out, M::Target(target.edition));
         linked(home, io.out)?;
-        let app = Home::inspect(home, Path::new("app"))?.is_some();
-        let manifest = version(home).unwrap_or_default();
         let retry = match &origin {
             request::Origin::Script { expected, .. } | request::Origin::Setup { expected } => {
                 expected.as_ref().is_some_and(|e| e.pending.is_some())
             }
         };
-        let pending = if retry { pending_line(home)? } else { None };
-        let now = ObservedHome {
-            edition: if app { Some(edition(home)?) } else { None },
-            manifest: &manifest,
-            version: if file(home, home::REQUIRED[1])? || file(home, CORE)? {
-                &manifest
-            } else {
-                ""
-            },
-            pending: pending.as_deref(),
-            resume: None,
-            sign_in_left: None,
-            created: 0,
-            app_created: 0,
-            saved_accounts: false,
-        };
+        let seen = Seen::of(home, retry)?;
+        let (app, manifest) = (seen.app, seen.manifest.as_str());
+        let now = seen.observed();
         let answered = answers.sign_in_answered;
         let bound = Request::gate(
             origin,
@@ -278,8 +315,10 @@ impl Locked<'_> {
         let proof = if let Some(token) = consumed {
             self.verify(home, Authority::Answer(token))
         } else {
-            let core = followed.and_then(|f| f.core).map(ClaimReply::Owned);
-            match core.map_or_else(|| io.worker.claim(home), Ok)? {
+            match core
+                .map(ClaimReply::Owned)
+                .map_or_else(|| io.worker.claim(home), Ok)?
+            {
                 ClaimReply::Owned(path) => self.verify(home, Authority::Core(&path)),
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
                 ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
@@ -320,7 +359,7 @@ impl Locked<'_> {
         let store = Store::new(&proof, home)?;
         replace::due_accounts(home, io.out);
         retained(home, io.out);
-        let state = records::pending(home, &manifest).map_err(|_| {
+        let state = records::pending(home, manifest).map_err(|_| {
             failed(
                 io.out,
                 F::InvalidRecord(crate::outcome::RecordFault::Pending),
@@ -328,7 +367,7 @@ impl Locked<'_> {
         })?;
         let sign_in = store.previous_sign_in();
         let now = ObservedHome {
-            resume: previous(home, &state, &manifest, sign_in)?,
+            resume: previous(home, &state, manifest, sign_in)?,
             sign_in_left: sign_in,
             ..now
         };
@@ -344,7 +383,7 @@ impl Locked<'_> {
         let upgrade = !matches!(req.operation(), Operation::Install(_));
         let (old, running, saved) = match &state {
             State::Interrupted(p, c) => (p.version(), Some(p.running), *c),
-            _ => (manifest.as_str(), None, None),
+            _ => (manifest, None, None),
         };
         let from = match now.resume {
             Some(Previous::Existing { edition, .. }) => edition,
@@ -439,6 +478,7 @@ impl Locked<'_> {
             unstarted: None,
             said: false,
             other_startup: None,
+            other: false,
         };
         let committed =
             matches!(&state, State::Interrupted(p, _) if p.choice(None) == Some(Choice::New));

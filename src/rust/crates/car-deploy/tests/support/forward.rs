@@ -281,7 +281,7 @@ impl Case {
         let input = Input {
             origin: Origin::Script {
                 expected: None,
-                updating: false,
+                updating: self.problem == "handed",
                 confirmation: None,
             },
             switches,

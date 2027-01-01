@@ -128,6 +128,12 @@ impl Aside {
     pub(crate) fn stamp(self) -> Stamp {
         self.stamp
     }
+    pub(crate) fn original(self) -> Option<(Tree, Stamp)> {
+        match (self.purpose, self.item) {
+            (Purpose::Original, Item::Tree(tree)) => Some((tree, self.stamp)),
+            _ => None,
+        }
+    }
     pub(crate) fn stale(self, current: Stamp) -> Option<Item> {
         (self.stamp != current).then_some(self.item)
     }

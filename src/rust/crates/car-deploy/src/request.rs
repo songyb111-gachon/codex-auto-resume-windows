@@ -252,6 +252,10 @@ impl Flags<'_> {
         self.uninstall || self.delete || self.purge
     }
 
+    pub(crate) fn installs(&self) -> bool {
+        !self.uninstall && !self.answers
+    }
+
     /// What was answered or worked out before the cut, on as well as off.
     pub(crate) fn carry_startup(&mut self, saved: &crate::records::phase::Intent) -> bool {
         self.skip |= saved.skip_startup;
@@ -550,7 +554,7 @@ impl<'a, 'h> Bound<'a, 'h> {
         self.flags.skip
     }
     pub(crate) fn forward_only(&self) -> bool {
-        !self.flags.uninstall && !self.flags.answers
+        self.flags.installs()
     }
 
     /// Only after ownership is proven can interrupted state supersede the gate snapshot.

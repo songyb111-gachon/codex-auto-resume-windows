@@ -12,11 +12,13 @@ use Phase::*;
 use car_machine::hash::{hex, sha256};
 use car_platform::deployment::Evidence;
 
+pub(super) mod another;
 pub(super) mod files;
 mod historical;
 pub(crate) use historical::pick as restore_pick;
 pub(super) mod moved;
 mod reader;
+use another::Is;
 use files::*;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -44,50 +46,6 @@ fn require(ok: bool) -> Result<()> {
     } else {
         Err(Unreadable::Changed.into())
     }
-}
-
-pub(super) fn check_request(
-    home: &Folder,
-    archive: &Folder,
-    origin: &request::Origin<'_>,
-    flags: &request::Flags<'_>,
-    out: &mut dyn Output,
-) -> Result<(Option<Coordinator>, bool)> {
-    let Some((bytes, _)) = home.read(PHASE, 2 * 1024 * 1024)? else {
-        return Ok((None, false));
-    };
-    let saved = Coordinator::read(&bytes)?;
-    let intent = &saved.intent;
-    let target = intent.target.as_ref().ok_or(Fault::Damaged)?;
-    if moved::changed(home, &saved)? {
-        // Another owner or another folder. What was approved there is not asked here.
-        if flags.destructive() {
-            say(
-                out,
-                M::MovedHome(crate::output::Version(&target.version), target.edition),
-            );
-            return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
-        }
-        return Ok((Some(saved), true));
-    }
-    if moved::superseded(home, &saved)? {
-        return Ok((None, false));
-    }
-    if version(archive).as_ref() != Some(&target.version)
-        || edition(archive).ok() != Some(target.edition)
-        || flags.binding(origin) != intent.request
-    {
-        say(
-            out,
-            M::ContinueInstall(crate::output::Version(&target.version), target.edition),
-        );
-        return Err(crate::forward::Stop::new(Some(Recovery::Reconcile), None));
-    }
-    Ok((Some(saved), false))
-}
-
-pub(super) fn whole(home: &Folder, record: Option<&Coordinator>) -> bool {
-    record.is_some_and(|c| moved::complete(home, c).unwrap_or(false))
 }
 
 impl Locked<'_> {
@@ -148,7 +106,7 @@ impl Locked<'_> {
             Role::WatcherRunning,
             &mut Unheard,
         );
-        if running == Ok(0) {
+        if owed.running && running == Ok(0) {
             return Ok(());
         }
         let site = Installation {
@@ -158,8 +116,12 @@ impl Locked<'_> {
             clock: io.environment,
         };
         let version = version(home).unwrap_or_default();
-        let code = reader::register(&site, &version, true, owed.skip_startup, io.worker, io.out)?;
-        Store::new(&proof, home)?.complete(code == 2)?;
+        let skip = owed.skip_startup;
+        let code = reader::register(&site, &version, owed.running, skip, io.worker, io.out)?;
+        let store = Store::new(&proof, home)?;
+        if !owed.unfinished {
+            store.complete(owed.running && code == 2)?;
+        }
         Ok(())
     }
 
@@ -170,24 +132,16 @@ impl Locked<'_> {
     ) -> Result<Option<Resolution>> {
         let home = input.home;
         let archive = input.payload;
-        let mut prior = false;
-        for name in [PHASE, JOURNAL, PICK] {
-            prior |= home.inspect(Path::new(name))?.is_some();
-        }
-        // Beside a whole installation of this layout the copies are what a finished
-        // update could not remove. Anything else may still need them.
-        if !prior && links(home)?.is_empty() && !home::payload(home)? {
-            prior = home.inspect(Path::new(SETTINGS_BACKUP))?.is_some();
-            for root in ROOTS {
-                prior |= home.inspect(Path::new(&root.backup()))?.is_some();
-            }
-        }
-        if !prior {
+        if !another::remains(home)? {
             return Ok(None);
         }
         linked(home, io.out)?;
         let flags = Request::switches(&input.origin, input.switches)
             .map_err(|e| end(io.out, Outcome::Refused(e)))?;
+        if !flags.installs() {
+            // What was left is for an installation to settle, and this asks for none.
+            return Err(end(io.out, Outcome::Refused(request::Refusal::Usage)));
+        }
         if input.goes_on {
             title(io.out);
             input.followed = Some(Followed::default());
@@ -200,15 +154,18 @@ impl Locked<'_> {
                 && home::location(home.path(), Some(home), input.excluded)?
                 && home::payload(archive)?,
         )?;
-        let (checked, moved) = check_request(home, archive, &input.origin, &flags, io.out)?;
+        let left = another::look(home, archive, &input.origin, &flags, io.out)?;
         // Install another version was used after that cut, and cut short in turn.
-        let picked = checked
-            .as_ref()
-            .is_some_and(|c| c.progress.phase == Verified)
+        let picked = matches!(left.is, Is::Same | Is::Other | Is::Moved)
+            && left.phase() == Some(Verified)
             && home.inspect(Path::new(PICK))?.is_some();
-        if moved && !picked && whole(home, checked.as_ref()) {
+        if left.is == Is::Moved && !picked && left.whole(home) {
             // Re-enter the ordinary preflight. No old answers or side effects.
             return Ok(None);
+        }
+        if let Some(followed) = &mut input.followed {
+            another::as_it_was_told(home, &input.origin, io.out)?;
+            followed.compared = true;
         }
         let answer = input
             .reply
@@ -233,16 +190,16 @@ impl Locked<'_> {
             }
         };
         proof.protect_moved(home, input.profile)?;
-        require(
-            check_request(home, archive, &input.origin, &flags, io.out)?
-                == (checked.clone(), moved),
-        )?;
-        if picked {
+        require(another::look(home, archive, &input.origin, &flags, io.out)? == left)?;
+        match (left.is, &left.record) {
             // Nothing had been changed yet. Only the pick is left to settle.
-            Records::retire(home, PHASE)?;
-        } else if moved {
-            moved::take_over(home, checked.as_ref().ok_or(Fault::Damaged)?, &proof)?;
-            return Ok(None);
+            _ if picked => Records::retire(home, PHASE)?,
+            (Is::Moved, Some(record)) => {
+                moved::take_over(home, record, &proof)?;
+                return Ok(None);
+            }
+            (Is::Unread | Is::Removal, _) => another::forget(home, left.is, io.out)?,
+            _ => {}
         }
         let site = Installation {
             proof: &proof,
@@ -252,41 +209,33 @@ impl Locked<'_> {
         };
         let store = Store::inspect_only(&proof, home)?;
         let mut record = store.coordinator()?;
-        if let Some(over) = record.take_if(|_| checked.is_none()) {
+        let over = match &record {
+            Some(c) => left.is == Is::Nothing || another::over(home, &store, c)?,
+            None => false,
+        };
+        if let Some(over) = record.take_if(|_| over) {
             moved::let_go(home, &over, io.out)?;
-            if store.pick()?.is_none() {
+        }
+        another::unreadable(home, &store, record.as_ref(), input.written)?;
+        let Some(record) = record else {
+            if !another::remains(home)? {
                 return Ok(None);
             }
-        }
-        let Some(record) = record else {
-            // It names only the two trees and one stamp, whatever folder they were in.
-            if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)?
-                && let Some(ours) =
-                    Journal::rebased(&bytes, home.path().to_str().ok_or(Fault::Damaged)?)?
-            {
-                // A cut in this very write has left its part, and no other publication has been cleared yet.
-                home.discard(JOURNAL)?;
-                home.write(JOURNAL, &ours, true)?;
-            }
-            store.journal()?;
-            store.pick()?;
             let store = Store::new(&proof, home)?;
             retained(home, io.out);
             return historical::recover(&site, home, &store, input.stamp, input.goes_on, io);
         };
         let target = record.intent.target.clone().ok_or(Fault::Damaged)?;
-        require(
-            version(archive).as_ref() == Some(&target.version)
-                && edition(archive)? == target.edition,
-        )?;
-        store.journal()?;
-        store.pick()?;
         let store = Store::new(&proof, home)?;
         retained(home, io.out);
         let other_startup = flags.other_startup(&record.intent, input.answers.sign_in_answered);
         if record.progress.phase == Verified {
             require(store.journal()?.is_none())?;
-            if other_startup.is_some() {
+            let other = left.is == Is::Other;
+            if let Some(followed) = &mut input.followed {
+                followed.before = other.then(|| record.intent.clone());
+            }
+            if other || other_startup.is_some() {
                 // Nothing has been changed yet, and what this run was told is the answer now.
                 Records::retire(home, PHASE)?;
             }
@@ -327,18 +276,14 @@ impl Locked<'_> {
             unstarted: input.unstarted,
             said: input.said,
             other_startup,
+            other: left.is == Is::Other,
         };
         io.worker.counted_steps(input.answers.progress);
         let result = run.resolve(io);
         if matches!(result, Ok(None))
-            && run.upgrade()
-            && run.intent().running
             && let Some(followed) = &mut input.followed
         {
-            followed.owed = Some(Owed {
-                root: proof.root.clone(),
-                skip_startup: run.intent().skip_startup,
-            });
+            followed.owed = run.owes(&proof.root);
         }
         input.reopen = run.reopen.take();
         result.map_err(|mut stop| {
@@ -414,27 +359,14 @@ impl Run<'_> {
         io: &mut Services<'_, impl Environment, impl Transport>,
     ) -> Result<Option<Resolution>> {
         idle(self.site, self.home, self.record.progress.child)?;
-        self.check_journal()?;
         if self.saved()?.rollback == Undo::Kept {
             return self.keep_new(io.out);
         }
         if let Some(result) = self.record.progress.result {
-            if !self.whole()? {
-                // Accepted, and a file of it has gone since. Waiting cannot bring it
-                // back: settle this record and install over what is left. Where another
-                // version stands there, what was approved for this one is not done to it.
-                let other = version(self.home).is_some_and(|there| {
-                    there != self.target.version
-                        || edition(self.home).ok() != Some(self.target.edition)
-                });
-                if !other {
-                    self.owed_accounts(io.out)?;
-                }
-                return self.keep_new(io.out);
-            }
-            if self.other_startup.is_some() {
-                // Set up with the earlier answer. This run sets it up again with its own.
-                self.owed_accounts(io.out)?;
+            if !self.finishes()? {
+                // Accepted, and a file of it has gone since, or this run has its own answer about the start at sign-in
+                // or asks for something else. Settle this record, and install over what is left.
+                self.settle_accounts(io.out)?;
                 return self.keep_new(io.out);
             }
             return self
@@ -452,6 +384,12 @@ impl Run<'_> {
         // A watcher nobody has asked to stop runs on over files nobody has touched.
         // The installation that follows asks it itself.
         let must_end = moved || (self.record.progress.stop_requested && !self.goes_on);
+        if self.goes_on
+            && matches!(self.saved()?.rollback, Undo::Forward | Undo::Reversing)
+            && self.lost()?
+        {
+            return self.without_it();
+        }
         if self.saved()?.rollback == Undo::Forward {
             self.preflight(io.out)?;
             if launched {
@@ -622,7 +560,9 @@ impl Run<'_> {
         }
         let accepted = self.record.progress.result.is_some();
         // A first installation told otherwise about the start at sign-in is asked for as the first one it is.
-        let anew = !self.upgrade() && self.other_startup.is_some();
+        let anew = !self.upgrade()
+            && self.other_startup.is_some()
+            && edition(self.archive)? == self.target.edition;
         let pending = if self.upgrade() || (accepted && !anew) {
             Pending::new(
                 Origin::Existing(self.target.edition),

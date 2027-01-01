@@ -105,33 +105,6 @@ impl Run<'_> {
         let now = self.snapshot()?;
         require(self.saved()?.trees == now.trees && self.saved()?.roots == now.roots)
     }
-    pub(super) fn check_journal(&self) -> Result<()> {
-        let inv = &self.intent().inventory;
-        let p = &self.record.progress;
-        if let Some(j) = self.store.journal()? {
-            require(
-                j.stamp() == self.intent().stamp
-                    && j.trees().contains(&Tree::App) == inv.app
-                    && j.trees().contains(&Tree::Runtime) == inv.runtime,
-            )?;
-        } else if (inv.app || inv.runtime)
-            && matches!(
-                p.phase,
-                TreesMoving
-                    | Copying
-                    | TreesCopied
-                    | RootsReplacing
-                    | SetupStarting
-                    | SetupAccepted
-            )
-        {
-            require(matches!(
-                self.saved()?.rollback,
-                Undo::Registered | Undo::Unconfirmed | Undo::Kept
-            ))?;
-        }
-        Ok(())
-    }
     fn aside(&self, item: Item, purpose: Purpose) -> Result<String> {
         let entry = Aside::new(item, self.intent().stamp, purpose)?;
         require(!self.intent().inventory.asides.contains(&entry))?;
@@ -139,6 +112,11 @@ impl Run<'_> {
     }
     fn check_partial(&self, tree: Tree, path: &Path) -> Result<Evidence> {
         let proof = self.home.evidence(path)?;
+        if self.goes_on || self.other {
+            // Of a cut from before the archive may be another one, and a power loss leaves files that are none of any.
+            // The original is known by itself at its other name, so what stands here was put there after it.
+            return Ok(proof);
+        }
         let target = self.home.child_folder(path)?;
         let src = self.archive.child_folder(Path::new(tree.name()))?;
         for (name, item) in target.members()? {
@@ -221,7 +199,7 @@ impl Run<'_> {
                 self.record.progress.phase,
                 RootsReplacing | SetupStarting | SetupAccepted
             ))?;
-            if let Some(bytes) = &current {
+            if let Some(bytes) = current.as_ref().filter(|_| !self.goes_on && !self.other) {
                 if root == RootFile::Uninstaller {
                     require(self.uninstaller == Some(bytes.as_slice()))?;
                 } else {
