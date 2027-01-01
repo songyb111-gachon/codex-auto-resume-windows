@@ -16,6 +16,9 @@ pub const OWNER: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
 pub const PAGE: &str = "CODEX_AUTO_RESUME_UPDATING_PAGE";
 const COMPAT: &str = "__COMPAT_LAYER";
 
+mod place;
+pub use place::{PLACE, PLACES, Placed};
+
 pub struct Start {
     root: PathBuf,
     flags: Vec<String>,
@@ -79,6 +82,7 @@ impl Start {
                     OWNER,
                     PAGE,
                     COMPAT,
+                    PLACES,
                 ]
                 .iter()
                 .any(|s| k.eq_ignore_ascii_case(s))
@@ -99,6 +103,41 @@ impl Start {
         inspect: impl Fn(&Path, bool) -> bool,
     ) -> Option<Spawn> {
         let (path, words) = line.split_once(" -Handover ")?;
+        let args = self.words(words)?;
+        let folder = self.folder(temp);
+        let mut walked = folder.join("unpacked");
+        let inside = format!("{}\\", walked.to_str()?);
+        if !Path::new(path).is_absolute()
+            || !path.get(..inside.len())?.eq_ignore_ascii_case(&inside)
+            || !path.to_ascii_lowercase().ends_with(".exe")
+            || !inspect(&folder, false)
+            || !inspect(&walked, false)
+        {
+            return None;
+        }
+        let mut parts = path[inside.len()..].split('\\').peekable();
+        while let Some(part) = parts.next() {
+            if !segment(part) {
+                return None;
+            }
+            walked.push(part);
+            if !inspect(&walked, parts.peek().is_none()) {
+                return None;
+            }
+        }
+        Some(
+            Spawn::new(std::iter::once(walked.to_str()?).chain(args))
+                .with_program_quoted()
+                .with_cwd(walked.parent()?)
+                .with_env(self.env(std::env::vars_os())),
+        )
+    }
+    /// The one folder this run downloads into.
+    fn folder(&self, temp: &Path) -> PathBuf {
+        temp.join(format!("codex-auto-resume-{}", self.token))
+    }
+    /// What follows ` -Handover `, where the person agreed to just that.
+    fn words<'a>(&self, words: &'a str) -> Option<Vec<&'a str>> {
         let mut parts = words.split(' ').peekable();
         let kind = parts.next()?;
         let pick = self.flags.first().is_some_and(|s| s == "-Pick");
@@ -130,36 +169,7 @@ impl Start {
                 args.push(switch);
             }
         }
-        if parts.next().is_some() {
-            return None;
-        }
-        let folder = temp.join(format!("codex-auto-resume-{}", self.token));
-        let mut walked = folder.join("unpacked");
-        let inside = format!("{}\\", walked.to_str()?);
-        if !Path::new(path).is_absolute()
-            || !path.get(..inside.len())?.eq_ignore_ascii_case(&inside)
-            || !path.to_ascii_lowercase().ends_with(".exe")
-            || !inspect(&folder, false)
-            || !inspect(&walked, false)
-        {
-            return None;
-        }
-        let mut parts = path[inside.len()..].split('\\').peekable();
-        while let Some(part) = parts.next() {
-            if !segment(part) {
-                return None;
-            }
-            walked.push(part);
-            if !inspect(&walked, parts.peek().is_none()) {
-                return None;
-            }
-        }
-        Some(
-            Spawn::new(std::iter::once(walked.to_str()?).chain(args))
-                .with_program_quoted()
-                .with_cwd(walked.parent()?)
-                .with_env(self.env(std::env::vars_os())),
-        )
+        parts.next().is_none().then_some(args)
     }
     pub fn stop(&self, answer: impl FnOnce(&str)) {
         if !self.asked.swap(true, Ordering::AcqRel) {
