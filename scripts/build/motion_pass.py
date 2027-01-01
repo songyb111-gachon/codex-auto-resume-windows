@@ -302,6 +302,12 @@ def stills_problem(plans) -> str | None:
 
 
 def main(argv) -> int:
+    import make_screenshots as shots
+    with shots.shipped():
+        return make_pass(argv)
+
+
+def make_pass(argv) -> int:
     argv = list(argv)
     if argv[:1] == [WORKER]:
         return worker_main(argv[1:])

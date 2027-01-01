@@ -42,7 +42,8 @@ class TipFrames:
         from codex_auto_resume.ui import popup as tray_popup
         from codex_auto_resume.ui.tray import tipcard, words
         self.shots, self.tray, self.tipcard, self.words = shots, tray_popup, tipcard, words
-        self.strings = interface.STRINGS[locale]
+        with shots.shipped():
+            self.strings = interface.STRINGS[locale]
         self.locale = tray_popup.locale_of(self.strings)
         self.scale = scale
         self.design = design or brand.DEFAULT_DESIGN

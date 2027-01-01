@@ -153,6 +153,28 @@ EDGE_CANDIDATES = (
     / "Microsoft/Edge/Application/msedge.exe",
 )
 
+# What `shipped` has read of this checkout's catalogs, one language once per process.
+WORDS = ROOT / "src" / "codex_auto_resume" / "locales"
+_WORDS_READ: dict = {}
+
+
+@contextmanager
+def shipped():
+    """This checkout's version and words, for as long as it is open.
+
+    The code that gathers a picture's answers is the published v0.6.26's (ref26), and by itself it reads the manifest and
+    the catalogs that lie beside it: pictures of today's windows then name v0.6.26 and speak in its words. Everything
+    that words a picture, or takes the digest of one, does it in here. Not at import: the other tests of a process
+    compare that code with the words it was published with. Opening it inside itself changes nothing.
+    """
+    from unittest.mock import patch
+    from codex_auto_resume.control import state
+    with patch.object(config, "PROJECT_ROOT", ROOT), patch.object(l10n, "DIRECTORY", WORDS), \
+            patch.object(l10n, "_CACHE", _WORDS_READ), \
+            patch.object(state, "STARTED_AS", config.read_version(ROOT / config.PLUGIN_MANIFEST)):
+        yield
+
+
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -222,6 +244,7 @@ def fixture() -> dict:
     return json.loads(_FIXTURE[key])
 
 
+@shipped()
 def _read_fixture() -> dict:
     from unittest.mock import patch
 
@@ -253,11 +276,11 @@ def _read_fixture() -> dict:
                 _registry_stand_in():
             os.environ.pop(config.ENV_CODEX_EXE, None)
             pending = surface.list_pending(source=LocalSource(codex))
-            with patch.object(config, "version", return_value=config.read_version(ROOT / config.PLUGIN_MANIFEST)):
-                status = mcpserver.Server(surface, io.StringIO(), io.StringIO())._status()
+            status = mcpserver.Server(surface, io.StringIO(), io.StringIO())._status()
     return {"pending": pending, "status": status}
 
 
+@shipped()
 def sample_panel_data(design: str | None = None) -> dict:
     """What the panel is showing in the picture, produced by the product itself, its settings in `design`.
 
@@ -782,6 +805,7 @@ def held_lights() -> str:
             "animation-delay:0s!important}</style>")
 
 
+@shipped()
 def panel_html(theme=None, design=None) -> str:
     """The exact markup the panel screenshot is a picture of, pinned to `theme` and `design` (Soft when
     none is given: the page is stamped as the script stamps a stored Soft, and told to keep it)."""
@@ -845,6 +869,7 @@ def popup_rows() -> list:
     return fixture()["pending"]
 
 
+@shipped()
 def popup_view(locale: str):
     from codex_auto_resume import interface
     from codex_auto_resume.ui import popup as tray_popup
@@ -1611,6 +1636,7 @@ def _utc_time(when: float) -> str:
     return time.strftime("%H:%M", time.gmtime(when))
 
 
+@shipped()
 def card_notice(locale: str):
     """The Notice the watcher builds for the sample's usage limit, in `locale`."""
     from codex_auto_resume import notifier, notify
@@ -1627,6 +1653,7 @@ def card_notice(locale: str):
         l10n.set_preference(previous)
 
 
+@shipped()
 def card_view(locale: str) -> dict:
     """What the card says, as `notice_card.view` gives it to the layout."""
     from codex_auto_resume import notice_card
@@ -3326,6 +3353,7 @@ def edition_notice_kinds(edition: str = "standard"):
             notice_kinds._registered.update(held)
 
 
+@shipped()
 def window_envelopes(locales, design: str | None = None) -> dict:
     """Locale -> the canonical text of what the bridge tells the window, one line per read, with the
     installation's Design stored as `design` (Soft when none is given).
@@ -4130,6 +4158,7 @@ def picture_set() -> tuple:
     return copies, extras
 
 
+@shipped()
 def main(argv=None) -> int:
     global WINDOWS_AT_ONCE
     argv = list(sys.argv[1:] if argv is None else argv)

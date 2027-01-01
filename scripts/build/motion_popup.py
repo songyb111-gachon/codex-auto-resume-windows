@@ -52,7 +52,8 @@ class PopupFrames:
         from codex_auto_resume.ui import popup as tray_popup
         from codex_auto_resume.ui.popup.motion import glide_amount
         self.shots, self.tray, self.glide_amount = shots, tray_popup, glide_amount
-        self.strings = interface.STRINGS[locale]
+        with shots.shipped():
+            self.strings = interface.STRINGS[locale]
         self.locale = tray_popup.locale_of(self.strings)
         self.scale = scale
         self.design = design or brand.DEFAULT_DESIGN

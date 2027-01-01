@@ -65,6 +65,8 @@ import ref26
 ref26.activate()
 
 ADVANCED_SRC = ref26.roots(True)[1]
+# The edition's own words as this checkout ships them (make_screenshots.shipped is core's).
+WORDS = ROOT / "src" / "advanced" / "src" / "codex_auto_resume_advanced" / "locales"
 MANIFEST = ROOT / "assets" / "advanced-shots.json"
 OUT = ROOT / "docs" / "images"
 LOCALES = ("en", "ko")
@@ -314,10 +316,13 @@ def advanced_installation(workspace: Path, variant: str = "base"):
     from unittest import mock
     advanced_path()
     from codex_auto_resume import control
-    from codex_auto_resume_advanced import arming, plug, policy
+    from codex_auto_resume_advanced import arming, plug, policy, statement
     from codex_auto_resume_advanced.control import sendnow
     from codex_auto_resume_advanced.report import document, github
     with ExitStack() as stack:
+        stack.enter_context(shots.shipped())
+        stack.enter_context(mock.patch.object(statement.CATALOGS, "directory", WORDS))
+        stack.enter_context(mock.patch.object(statement.CATALOGS, "_cache", {}))
         stack.enter_context(mock.patch.object(shots, "sample_usage", usage_reading(VARIANTS[variant]["five_hour"])))
         core = stack.enter_context(shots.pinned_installation(Path(workspace)))
         # The watcher's wake for a scratch home names its own event, and is not needed: the render asks nobody.
@@ -412,6 +417,7 @@ def read_answers(edition: str, variant: str, locale: str, report: bool = False) 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
         workspace = Path(name)
         with ExitStack() as stack:
+            stack.enter_context(shots.shipped())
             # The edition's own kinds of notice, whatever an earlier picture or test registered in this process.
             stack.enter_context(shots.edition_notice_kinds(edition))
             # The machine's power actions pinned: the Dashboard reads Windows' own sleep states and hibernation

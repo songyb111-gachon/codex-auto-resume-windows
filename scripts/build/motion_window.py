@@ -74,7 +74,7 @@ def answers(locale: str, stored: dict | None = None, paused: bool = False) -> li
     from codex_auto_resume import l10n
     out = []
     previous = os.environ.get(l10n.ENV_LANG)
-    with tempfile.TemporaryDirectory() as name:
+    with shots.shipped(), tempfile.TemporaryDirectory() as name:
         workspace = Path(name)
         from unittest.mock import patch
         from codex_auto_resume import control

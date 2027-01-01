@@ -1912,9 +1912,11 @@ class CardPictureTests(unittest.TestCase):
         g = self.generator
         drawing = g.card_drawing()
         before = g.card_render_input("en", drawing)
-        l10n.catalog("en")
+        with g.shipped():
+            l10n.catalog("en")
+            words = l10n._CACHE["en"]           # the card's own: this checkout's
         changes = {
-            "a catalog word": lambda: patch.dict(l10n._CACHE["en"], {"msg.toast_button_open": "Open the Dashboard"}),
+            "a catalog word": lambda: patch.dict(words, {"msg.toast_button_open": "Open the Dashboard"}),
             "the reset time": lambda: patch.object(g, "CARD_RESET_AT", g.CARD_RESET_AT + 60),
             "the conversation's name": lambda: patch.object(g, "WINDOW_NAMES", ("example-other",) + g.WINDOW_NAMES[1:]),
             "a theme pictured": lambda: patch.object(g, "CARD_THEMES", ("light", "dark")),
