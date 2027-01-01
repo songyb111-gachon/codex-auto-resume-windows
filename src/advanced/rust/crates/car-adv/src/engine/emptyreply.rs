@@ -296,16 +296,18 @@ pub(crate) fn waiting_records(
             .filter(is_waiting)
             .filter(|row| {
                 let thread = sql::get(row, "thread_id");
+                // Core ends one a newer turn overtook, and the last check asks for the turn again. Only the same
+                // number under another id, a copied conversation's, is kept from it here.
                 let Ok(Some(turn)) = looks.latest(thread) else {
-                    return false;
+                    return true;
                 };
+                if sql::get(row, "ordinal") != &int(turn.ordinal) {
+                    return true;
+                }
                 let capability = part(&scoped.capability);
                 let mut parts = vec![capability.clone()];
                 if capability == "subagent_parent" {
                     parts.push("followed_up".into());
-                }
-                if capability == "keep_going" && (turn.status != "completed" || turn.errored) {
-                    return false;
                 }
                 parts.extend([part(thread), turn.turn_id]);
                 sql::get(row, "answer_id") == &key_of(&parts)

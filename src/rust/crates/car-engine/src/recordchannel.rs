@@ -278,8 +278,8 @@ impl Engine {
         }
     }
 
-    /// Only an unambiguous match to our saved words permits deletion.
-    /// A failed read leaves the item for another look.
+    /// Whether a person wrote other words over ours; None where the item left the queue since the first read: the
+    /// next look says whether it runs. Words never kept cannot tell, and an order that says stop then wins.
     fn edited(
         &self,
         record: &Map,
@@ -287,22 +287,19 @@ impl Engine {
         queue_id: &str,
         replacing: bool,
         unreceipted: Option<&[Map]>,
-    ) -> Result<bool, Fault> {
+    ) -> Result<Option<bool>, Fault> {
         let id = Handed::of(record).known_id()?;
         let memory = self.words_sent.get(id).filter(|_| !replacing).cloned();
-        let Some(sent) = memory.or_else(|| {
+        let sent = memory.or_else(|| {
             self.store
                 .queue_digest(&Self::receipt_key(record, id), None)
                 .ok()
                 .flatten()
                 .filter(|hash| ids::is_digest_text(hash))
-        }) else {
-            return if replacing {
-                Err(inconclusive())
-            } else {
-                Ok(true)
-            };
-        };
+        });
+        if sent.is_none() && replacing {
+            return Err(inconclusive());
+        }
         let proof = Engine::record_proof(record)?;
         let asked;
         let items = match unreceipted {
@@ -319,14 +316,15 @@ impl Engine {
             .iter()
             .map(columns)
             .filter(|item| item.item_id().as_str() == Some(queue_id));
-        let hash = matches
-            .next()
+        let item = matches.next();
+        let hash = item
+            .as_ref()
             .and_then(|item| item.words_hash().as_str())
             .filter(|hash| ids::is_digest_text(hash));
         if matches.next().is_some() || (replacing && (items.len() != 1 || hash.is_none())) {
             return Err(inconclusive());
         }
-        Ok(items.len() != 1 || hash.is_none_or(|now| now != sent))
+        Ok(item.map(|_| sent.is_some_and(|sent| items.len() != 1 || hash != Some(sent.as_str()))))
     }
 
     /// `_take_back(record)`: a record still in Codex's queue a person cancelled - or any while recovery is paused (but
@@ -366,10 +364,14 @@ impl Engine {
                 }
             }
         };
-        if self.edited(record, &thread, &queue_id, replacing, unreceipted)? {
+        match self.edited(record, &thread, &queue_id, replacing, unreceipted)? {
             // Somebody wrote other words over ours in Codex's queue: it is theirs now, and never deleted.
-            self.record_told(record, RecordMove::HandedOver, None)?;
-            return Ok(true);
+            Some(true) => {
+                self.record_told(record, RecordMove::HandedOver, None)?;
+                return Ok(true);
+            }
+            Some(false) => {}
+            None => return Ok(false),
         }
         if self.source.queue_read_only() {
             return Ok(false);

@@ -35,6 +35,10 @@ fn the_answer_waits_for_its_home_and_its_turn() {
         .turns
         .insert(THREAD.into(), turn("copy", 5, true));
     assert_eq!(sent(&case), 0, "same ordinal, different turn");
+    lock(&case.home.0)
+        .turns
+        .insert(THREAD.into(), turn("t2", 6, true));
+    assert_eq!(sent(&case), 1, "core ends the one a newer turn overtook");
     case.shared
         .enter(|runtime| inuse::forget(&runtime.paths.home));
 }

@@ -9,6 +9,7 @@ fn pause_requires_matching_words_on_the_second_read() {
     let kept = "a".repeat(64);
     for (case, second) in [
         ("marker gone", Ok(Value::Array(vec![]))),
+        ("words never kept", Ok(Value::Array(vec![item(&odd, &kept)]))),
         (
             "multiple texts",
             Ok(Value::Array(vec![object(vec![
@@ -28,7 +29,12 @@ fn pause_requires_matching_words_on_the_second_read() {
             ),
         );
         script.fingerprints = true;
-        script.set("digest", Ok(kept.as_str().into()));
+        let known = if case == "words never kept" {
+            Null
+        } else {
+            kept.as_str().into()
+        };
+        script.set("digest", Ok(known));
         script.set(
             "queue_row",
             Ok(object(vec![
@@ -43,7 +49,13 @@ fn pause_requires_matching_words_on_the_second_read() {
         assert!(calls.contains("queued_rows"), "{calls}");
         assert_eq!(
             calls.contains("DELETE_QUEUE"),
-            case == "unchanged",
+            ["unchanged", "words never kept"].contains(&case),
+            "{case}: {calls}"
+        );
+        // One that left the queue between the two reads may be running: the next look says which.
+        assert_eq!(
+            calls.contains("handed_over"),
+            case == "multiple texts",
             "{case}: {calls}"
         );
     }
