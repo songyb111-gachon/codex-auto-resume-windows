@@ -3,7 +3,7 @@
 pub(crate) mod shortcut;
 use crate::{
     SCRIPT_MS, STILL_RUNNING,
-    carrier::{NOT_STARTED, Output, home},
+    carrier::{Confirmation, NOT_STARTED, Output, home},
     own::{self, Given, Own, Work},
     progress::VARIABLE,
 };
@@ -29,6 +29,7 @@ type Environment = Vec<(OsString, OsString)>;
 fn environment(
     inherited: impl IntoIterator<Item = (OsString, OsString)>,
     window: bool,
+    answer: Option<&Confirmation>,
 ) -> Environment {
     let mut env: Environment = inherited
         .into_iter()
@@ -40,8 +41,11 @@ fn environment(
         })
         .collect();
     if window {
-        for key in [VARIABLE, ANSWERED] {
-            env.push((key.into(), "1".into()))
+        env.push((VARIABLE.into(), "1".into()));
+        match answer {
+            Some(Confirmation::SignIn) => env.push((ANSWERED.into(), "1".into())),
+            Some(Confirmation::Removal(value)) => env.push((CONFIRM.into(), value.into())),
+            None => {}
         }
     }
     env
@@ -368,10 +372,7 @@ fn install_with(
             );
         }
     };
-    let mut env = environment(std::env::vars_os(), out.window());
-    if let Some(value) = &out.confirmation {
-        env.push((CONFIRM.into(), value.into()));
-    }
+    let mut env = environment(std::env::vars_os(), out.window(), out.confirmation.as_ref());
     if let Err(refusal) = asked(folder, args, &mut env, installed, ask) {
         for line in refusal {
             out.line(&line)
@@ -422,9 +423,12 @@ mod tests {
             .chain([ANSWERED, VARIABLE])
             .map(|k| (k.to_lowercase().into(), "old".into()))
             .collect::<Vec<_>>();
-        assert!(environment(inherited.clone(), false).is_empty());
+        assert!(environment(inherited.clone(), false, None).is_empty());
         let window = [VARIABLE, ANSWERED].map(|k| (k.into(), "1".into()));
-        assert_eq!(environment(inherited, true), window);
+        assert_eq!(
+            environment(inherited, true, Some(&Confirmation::SignIn)),
+            window
+        );
     }
     #[test]
     fn only_a_full_script_name_and_plain_words_reach_cmd() {
