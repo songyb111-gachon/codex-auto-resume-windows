@@ -347,7 +347,7 @@ impl PromptQueue {
                 && !queue[..i]
                     .iter()
                     .any(|p| state_in(p, &STILL_TO_GO) && same_queue(row, p))
-                && could_go(row, queue).is_ok_and(|at| now - at >= DUE_FOR)
+                && late::overdue(row, queue, now).unwrap_or(false)
             {
                 let _ = self.expired(scoped, row, now, None);
             }
@@ -398,8 +398,7 @@ impl PromptQueue {
                 .filter(|p| state_in(p, &STILL_TO_GO) && same_queue(row, p))
                 .nth(1)
                 .is_some();
-            if (blocked || state_in(row, &[PromptState::Ready]))
-                && now - could_go(row, queue)? >= DUE_FOR
+            if (blocked || state_in(row, &[PromptState::Ready])) && late::overdue(row, queue, now)?
             {
                 self.change(
                     scoped,
@@ -423,9 +422,7 @@ impl PromptQueue {
             if late::early(row, now) {
                 return Ok(None);
             }
-            if !matches!(sql::get(row, "due_at"), Value::Null)
-                && now - could_go(row, queue)? >= DUE_FOR
-            {
+            if !matches!(sql::get(row, "due_at"), Value::Null) && late::overdue(row, queue, now)? {
                 return self.expired(scoped, row, now, None);
             }
             if self.held_for_turn(scoped, row).map_err(|_| ())? || images_held() {
@@ -464,7 +461,7 @@ impl PromptQueue {
                 sql::get(row, "trigger"),
                 &word(PromptTrigger::Recurring.as_str()),
             );
-            if (!turn || !recurring) && now - due_at >= DUE_FOR {
+            if (!turn || !recurring) && late::a_day_late(row, queue, due_at, now)? {
                 return self.expired(scoped, row, now, None);
             }
             return Ok(None);
@@ -737,10 +734,9 @@ pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<
 }
 
 mod late;
-mod pictures;
-pub(crate) use late::could_go;
 #[cfg(test)]
 mod ntc_tests;
+mod pictures;
 
 pub(crate) fn here(paths: &Paths, row: &Row) -> bool {
     row.contains_key("home_note")

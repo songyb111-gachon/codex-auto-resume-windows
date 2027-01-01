@@ -1,7 +1,7 @@
 //! The edition's own continuations, and the conversations kept going (`state/continuations.py`).
 
 mod pending;
-use car_machine::json::Value;
+use car_machine::{json::Value, scalar::scalar_text};
 use pending::cancel_pending;
 pub(super) use pending::option_changed;
 use pending::{allowed, finish};
@@ -88,14 +88,14 @@ impl AdvancedState {
     /// `add_continuation(key, capability, kind, thread_id, words, ordinal=..., chain=1, at=None)`: false where
     /// that turn was answered already.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_continuation(
+    pub fn add_continuation<'a>(
         &self,
         key: &Value,
         capability: &Value,
         kind: &Value,
         thread_id: &Value,
         words: &Value,
-        ordinal: &Value,
+        origin: impl Into<super::origin::Origin<'a>>,
         chain: &Value,
         at: &Value,
     ) -> Result<bool> {
@@ -104,6 +104,8 @@ impl AdvancedState {
         let kind = py::closed(kind, ContinuationKind::ALL, "kind")?;
         py::thread(thread_id)?;
         words_of(words)?;
+        let origin = origin.into();
+        let ordinal = origin.ordinal;
         ordinal_chain(ordinal, chain)?;
         let now = self.now(at)?;
         self.writing(|connection| {
@@ -131,6 +133,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
+            origin.save(connection, &scalar_text(capability), &scalar_text(key))?;
             Ok(true)
         })
     }
@@ -138,13 +141,13 @@ impl AdvancedState {
     /// `add_held_continuation(key, capability, kind, thread_id, ordinal=..., chain=1, at=None)`: one kept waiting
     /// with no words of its own.
     #[allow(clippy::too_many_arguments)]
-    pub fn add_held_continuation(
+    pub fn add_held_continuation<'a>(
         &self,
         key: &Value,
         capability: &Value,
         kind: &Value,
         thread_id: &Value,
-        ordinal: &Value,
+        origin: impl Into<super::origin::Origin<'a>>,
         chain: &Value,
         at: &Value,
     ) -> Result<bool> {
@@ -152,6 +155,8 @@ impl AdvancedState {
         capability_of(capability)?;
         let kind = py::closed(kind, ContinuationKind::ALL, "kind")?;
         py::thread(thread_id)?;
+        let origin = origin.into();
+        let ordinal = origin.ordinal;
         ordinal_chain(ordinal, chain)?;
         let now = self.now(at)?;
         self.writing(|connection| {
@@ -178,6 +183,7 @@ impl AdvancedState {
                     float(now),
                 ],
             )?;
+            origin.save(connection, &scalar_text(capability), &scalar_text(key))?;
             Ok(true)
         })
     }
@@ -625,6 +631,11 @@ pub fn prune(connection: &Connection, now: f64, max_age: f64, limit: i64) -> Res
             &[int(excess)],
         )?;
     }
+    sql::exec(
+        connection,
+        "DELETE FROM options WHERE choice GLOB 'home:*' AND capability IN ('empty_response','keep_going','subagent_parent','usage_wrap_up','usage_pause') AND NOT EXISTS (SELECT 1 FROM continuations WHERE answer_id=substr(choice,6,64))",
+        &[],
+    )?;
     sql::exec(
         connection,
         "DELETE FROM keep_going WHERE state=? AND finished_at < ?",

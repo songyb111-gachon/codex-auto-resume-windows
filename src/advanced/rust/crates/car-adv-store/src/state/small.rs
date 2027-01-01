@@ -207,6 +207,7 @@ impl AdvancedState {
                  plan=excluded.plan, read_at=excluded.read_at",
                 &[identity_digest.clone(), plan.clone(), float(now)],
             )?;
+            finish_holds(connection)?;
             Ok(())
         })
     }
@@ -215,7 +216,10 @@ impl AdvancedState {
     pub fn end_account_seen(&self) -> Result<bool> {
         self.transaction(false, |connection| match connection {
             None => Ok(false),
-            Some(connection) => Ok(sql::exec(connection, "DELETE FROM account_seen", &[])? > 0),
+            Some(connection) => {
+                finish_holds(connection)?;
+                Ok(sql::exec(connection, "DELETE FROM account_seen", &[])? > 0)
+            }
         })
     }
 
@@ -454,4 +458,20 @@ pub(super) fn finish_requested(connection: &Connection, reason: &str, now: f64) 
             string(SteerState::Requested.as_str()),
         ],
     )? as i64)
+}
+
+const PENDING: &str = "capability='account_switch' AND choice='holds_pending'";
+
+pub(crate) fn holds_pending(db: &rusqlite::Connection, schema: &str) -> Result<bool> {
+    sql::exists(
+        db,
+        &format!("SELECT 1 FROM {schema}.options WHERE {PENDING}"),
+        &[],
+    )
+}
+
+// Clear the fence in the same transaction as the identity it protects.
+fn finish_holds(db: &rusqlite::Connection) -> Result<()> {
+    db.execute(&format!("DELETE FROM options WHERE {PENDING}"), [])?;
+    Ok(())
 }

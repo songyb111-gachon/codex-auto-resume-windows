@@ -89,6 +89,12 @@ impl AdvancedState {
             let Some(connection) = connection else {
                 return Ok(0);
             };
+            // A delivery acknowledged after cancellation must not open another slot.
+            if thread.is_some() {
+                sql::exec(connection,&format!("UPDATE prompts AS p SET occurrences=sent_count+1
+                    WHERE state='ready' AND sent_count<occurrences AND record_id IN
+                    (SELECT record_id FROM records WHERE state='in_flight') AND {}",clauses[2..].join(" AND ")),&values[4..])?;
+            }
             super::unlaunched::withdraw(
                 connection,
                 super::unlaunched::Kind::Prompt,

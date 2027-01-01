@@ -305,6 +305,10 @@ impl ClaimLedger<'_> {
         if !py_eq(&found.thread, &field("thread_id")) {
             return Ok(Answer::Hold);
         }
+        if found.table == "reset_rules" && crate::state::small::holds_pending(connection, ATTACHED)?
+        {
+            return Ok(Answer::Hold);
+        }
         if found.table == "prompts" {
             if !found.assigned(connection, &mut home)? {
                 return Ok(Answer::Hold);
@@ -329,6 +333,20 @@ impl ClaimLedger<'_> {
             )? {
                 return Ok(Answer::Hold);
             }
+        }
+        if found.table == "continuations"
+            && !crate::state::origin::matches(
+                connection,
+                ATTACHED,
+                &scalar_text(&found.capability),
+                &scalar_text(&key),
+                home().as_deref(),
+                (confirming || phase == string("launch"))
+                    .then(|| scalar_text(&field("turn_id")))
+                    .as_deref(),
+            )?
+        {
+            return Ok(Answer::Hold);
         }
         if !found.here(connection, home)? {
             return Ok(Answer::Hold);

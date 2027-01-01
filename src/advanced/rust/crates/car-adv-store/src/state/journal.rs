@@ -424,14 +424,14 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
         )?;
     }
     let settled = format!(
-        "state IN ('{}', '{}')",
+        "state IN ('{}', '{}') AND (claimed_at IS NULL OR claimed_at<=?1)",
         RecordState::Finished.as_str(),
         RecordState::Cancelled.as_str()
     );
     sql::exec(
         connection,
-        &format!("DELETE FROM records WHERE {settled} AND coalesce(finished_at, created_at) < ?"),
-        &[float(old)],
+        &format!("DELETE FROM records WHERE {settled} AND coalesce(finished_at, created_at) < ?2"),
+        &[float(now - DAY), float(old)],
     )?;
     let excess = sql::number(connection, "SELECT count(*) FROM records", &[])? - EVENT_LIMIT;
     if excess > 0 {
@@ -439,9 +439,9 @@ pub fn prune(connection: &Connection, now: f64) -> Result<()> {
             connection,
             &format!(
                 "DELETE FROM records WHERE record_id IN (SELECT record_id FROM records WHERE {settled} \
-                 ORDER BY created_at LIMIT ?)"
+                 ORDER BY coalesce(finished_at, created_at),record_id LIMIT ?2)"
             ),
-            &[int(excess)],
+            &[float(now - DAY), int(excess)],
         )?;
     }
     sql::exec(

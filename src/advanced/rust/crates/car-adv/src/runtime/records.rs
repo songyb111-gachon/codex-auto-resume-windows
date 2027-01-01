@@ -24,6 +24,7 @@ mod off;
 /// the chat's.
 pub(super) struct Handed {
     turn: Kept<usize>,
+    waiting: Kept<usize>,
     chats: Kept<BTreeSet<String>>,
 }
 
@@ -31,6 +32,7 @@ impl Default for Handed {
     fn default() -> Handed {
         Handed {
             turn: Kept::new(0),
+            waiting: Kept::new(0),
             chats: Kept::new(BTreeSet::new()),
         }
     }
@@ -99,10 +101,13 @@ impl Runtime {
             for rule in rules {
                 flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
-            for row in read("continuations_in_flight", &|| {
+            let answers = read("continuations_in_flight", &|| {
                 self.state.continuations_in_flight()
-            })? {
-                flying.push(crate::engine::continued::handed(&Value::Object(row)));
+            })?;
+            if let Some(home) = current() {
+                for row in self.state.local_answers(&home, answers)? {
+                    flying.push(crate::engine::continued::handed(&Value::Object(row)));
+                }
             }
             let prompts = read("prompts_in_flight", &|| self.state.watched_prompts(current))?;
             if let (false, Some(definition)) = (prompts.is_empty(), self.registry.get(PROMPT_QUEUE))
@@ -227,19 +232,14 @@ impl Runtime {
             }
             due.extend(found);
         }
-        // More than core takes: each answer from one place on every look, so none waits behind others that cannot go.
-        if flying.len() + due.iter().map(Vec::len).sum::<usize>() > RECORDS_LIMIT {
-            for answer in due.iter_mut().filter(|answer| !answer.is_empty()) {
-                let start = (turn + 1) % answer.len();
-                answer.rotate_left(start);
-            }
-        }
         let firsts = due.iter().filter_map(|answer| answer.first()).cloned();
         let rest = due.iter().flat_map(|answer| answer.iter().skip(1)).cloned();
         let held = self.holders(&states)?;
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut found = Vec::new();
-        for record in flying.into_iter().chain(firsts).chain(rest) {
+        let mut active = 0;
+        let flights = flying.len();
+        for (index, record) in flying.into_iter().chain(firsts).chain(rest).enumerate() {
             let key = match &record {
                 Value::Object(map) => map
                     .get("record_id")
@@ -254,8 +254,19 @@ impl Runtime {
                 continue; // held back this tick (usage_pause's `holds`)
             }
             if seen.insert(key) {
+                active += usize::from(index < flights);
                 found.push(record);
             }
+        }
+        // One rotation, after eligibility and deduplication. Only advance
+        // by the places left for waiting records on this look.
+        let places = RECORDS_LIMIT.saturating_sub(active);
+        let waiting = &mut found[active..];
+        if waiting.len() > places && places > 0 {
+            let mut next = self.records.waiting.borrow_mut();
+            let start = *next % waiting.len();
+            waiting.rotate_left(start);
+            *next = (start + places) % waiting.len();
         }
         Ok(RecordCandidates::new(found))
     }

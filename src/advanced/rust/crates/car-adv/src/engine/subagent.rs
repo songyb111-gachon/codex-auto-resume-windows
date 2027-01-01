@@ -284,7 +284,7 @@ impl Look {
                 ContinuationKind::Subagent,
                 &parent,
                 &words,
-                &ordinal,
+                &turn,
                 &Value::from(1),
             )? {
                 for (child, _) in &found {
@@ -501,7 +501,7 @@ impl Code for SubagentParent {
 
     /// P2 (5b): every continuation of this capability waiting, with its words.
     fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
-        waiting_records(self.binding.as_ref())
+        waiting_records(self.binding.as_ref(), self.world.looks.as_ref())
     }
 }
 

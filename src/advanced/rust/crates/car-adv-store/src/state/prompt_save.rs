@@ -172,9 +172,34 @@ pub(super) fn placed(db: &Connection, id: &Value, folder: &std::path::Path) -> R
 
 /// Preserve a predecessor's result before deletion. Only its immediate successor depended on it.
 pub(super) fn settle(db: &Connection, id: &Value, completed_only: bool) -> Result<()> {
-    let Some(row) = sql::one(db, "SELECT thread_id,position,reason FROM prompts
+    let Some(row) = sql::one(db, "SELECT thread_id,position,reason,finished_at FROM prompts
         WHERE prompt_id=? AND (NOT ? OR (state='done' AND reason IN ('delivered','handed_over') AND words IS NULL))",
         &[id.clone(),Value::Bool(completed_only)])? else {return Ok(())};
+    // History can disappear before the next look. Preserve the same lower
+    // bound for every later prompt in this home, including one not ready yet.
+    if let Some(finished) =
+        car_store::value::number(sql::get(&row, "finished_at")).filter(|at| *at > 0.0)
+    {
+        // Positive timestamps have the same order as their bits. Keep one
+        // exact maximum per successor in the integer-only options table.
+        let args = [
+            sql::get(&row, "thread_id").clone(),
+            sql::get(&row, "position").clone(),
+            saved_home(db, id)?,
+            sql::int(finished.to_bits() as i64),
+        ];
+        sql::exec(
+            db,
+            &format!(
+                "INSERT INTO options(capability,choice,value)
+                 SELECT 'prompt_queue','after:'||p.prompt_id,?4 FROM prompts p
+                 WHERE p.thread_id=?1 AND p.position>?2 AND {SAME_HOME}
+                 AND p.state IN ('waiting','ready','held')
+                 ON CONFLICT(capability,choice) DO UPDATE SET value=max(value,excluded.value)"
+            ),
+            &args,
+        )?;
+    }
     // One already due goes on to its next occurrence with nothing left to wait for.
     let (change, states) = if sql::get(&row, "reason") == &Value::from("delivered") {
         ("depends=0", "'waiting','ready','held'")
@@ -471,11 +496,21 @@ pub(super) fn stop_series(db: &Connection) -> Result<()> {
 
 pub(super) const SELECT: &str = "SELECT p.*, c.state AS record_state, c.queue_id AS queue_id, c.withdraw AS withdraw, \
     c.created_at AS waiting_since,
+    (SELECT value FROM options WHERE capability='prompt_queue' AND choice='after:'||p.prompt_id) AS predecessor,
     (SELECT group_concat(choice) FROM options WHERE capability='prompt_queue'
      AND choice >= 'home:'||p.prompt_id||':' AND choice < 'home:'||p.prompt_id||';'
      AND value=p.prompt_id) AS home_note FROM prompts p LEFT JOIN records c ON c.record_id = p.record_id";
 
 pub(super) fn prompt_row(mut row: sql::Row) -> sql::Row {
+    if let Some(Value::Int(ref value)) = row.shift_remove("predecessor")
+        && let Some(bits) = value.as_u64()
+    {
+        let finished = f64::from_bits(bits);
+        let since = car_store::value::number(sql::get(&row, "waiting_since")).unwrap_or_default();
+        if finished.is_finite() && finished > since {
+            row.insert(sql::key("waiting_since"), sql::float(finished));
+        }
+    }
     if row.get("home_note") == Some(&Value::Null) {
         row.shift_remove("home_note");
     }
@@ -621,8 +656,9 @@ pub fn matches_home(row: &sql::Row, current: impl FnOnce() -> Option<String>) ->
 pub(super) fn prune_homes(db: &Connection) -> Result<()> {
     sql::exec(
         db,
-        "DELETE FROM options WHERE capability='prompt_queue' AND choice GLOB 'home:*'
-        AND value NOT IN (SELECT prompt_id FROM prompts)",
+        "DELETE FROM options WHERE capability='prompt_queue' AND (
+          (choice GLOB 'home:*' AND value NOT IN (SELECT prompt_id FROM prompts)) OR
+          (choice GLOB 'after:*' AND CAST(substr(choice,7) AS INTEGER) NOT IN (SELECT prompt_id FROM prompts)))",
         &[],
     )?;
     Ok(())

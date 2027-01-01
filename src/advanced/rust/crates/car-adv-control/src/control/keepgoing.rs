@@ -63,6 +63,15 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
             ));
         };
         item.insert(Str::new("allowed"), int(allowed(count, measured)));
+        if let Ok(home) = super::resets::codex_home(runtime)
+            && runtime.state().kept_elsewhere(
+                &car_machine::scalar::scalar_text(input(row, "thread_id")),
+                &home,
+            )?
+        {
+            item.insert("gate_reason".into(), text("other_home"));
+            item.insert("reason_key".into(), text("homes.state.other_home"));
+        }
         shown_rows.push(Value::Object(item));
     }
     Ok(object(vec![

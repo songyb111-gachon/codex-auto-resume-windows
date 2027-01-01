@@ -1,6 +1,8 @@
 //! Core takes eight records a look: more than that take turns, whatever keeps the first of them from going.
 use super::saved_home::{On, drive};
 use super::*;
+#[path = "rotation.rs"]
+mod rotation;
 use car_adv_codex::codex::inuse;
 use car_policy::plug::hands::RECORDS_LIMIT;
 

@@ -154,7 +154,7 @@ fn closed_times<'a>(
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct History {
     spans: Vec<Span>,
-    /// Until when something else kept the messages back: the pause near a limit, or quiet hours. Not kept in the store.
+    /// Until when something else kept the messages back: the pause near a limit, or quiet hours. Kept with the readings.
     held: i64,
 }
 
@@ -168,7 +168,13 @@ impl History {
         &self.spans
     }
     pub fn held_until(self, held: i64) -> Self {
-        Self { held, ..self }
+        Self {
+            held: held.max(self.held),
+            ..self
+        }
+    }
+    pub fn held_through(&self) -> i64 {
+        self.held
     }
     /// Whether the day after the opening is over. It begins when the messages may go.
     pub fn late(&self, opened_at: i64, now: i64) -> bool {

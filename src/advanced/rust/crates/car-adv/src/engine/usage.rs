@@ -1070,6 +1070,7 @@ pub struct UsageWrapUp {
     pub home: Option<String>,
     bound: Option<Bound>,
     pub looked: Option<f64>,
+    /// Number of oversized batches observed by the diagnostic reader.
     pub turn: usize,
 }
 
@@ -1190,7 +1191,7 @@ impl UsageWrapUp {
                         &Value::from("wrap_up"),
                         &thread_value,
                         &Value::from(words.as_str()),
-                        &turn.ordinal,
+                        turn.origin(&home),
                         cell(row, "minutes"),
                         &Value::Null,
                     )
@@ -1216,11 +1217,8 @@ impl UsageWrapUp {
         if !continue_after(&options) {
             return Ok(());
         }
-        let mine = bound.call(|scoped| {
-            scoped
-                .state
-                .continuations(&scoped.capability, &Value::Null, &Value::Null)
-        })?;
+        let home = codex_home(&self.world, &self.paths, self.home.as_deref())?;
+        let mine = bound.call(|scoped| super::continued::in_home(scoped, &Value::Null, &home))?;
         let sent: Vec<Row> = mine
             .into_iter()
             .filter(|row| {
@@ -1234,7 +1232,6 @@ impl UsageWrapUp {
             return Ok(());
         }
         let rows = bound.call(meter_rows)?;
-        let home = codex_home(&self.world, &self.paths, self.home.as_deref())?;
         let source = self.source()?;
         let mut words: Option<Option<String>> = None;
         for wrap in sent {
@@ -1317,7 +1314,7 @@ impl UsageWrapUp {
                     &Value::from("after_reset"),
                     &thread_value,
                     &said,
-                    &latest.ordinal,
+                    latest.origin(&home),
                     cell(&wrap, "chain"),
                     &Value::Null,
                 )
@@ -1376,16 +1373,17 @@ impl Code for UsageWrapUp {
         Ok(Answer::Defer)
     }
 
-    /// P2: every wrap-up waiting, with its words; past RECORDS_LIMIT, handed from a place that moves on each tick.
+    /// P2: every wrap-up waiting, with its words. The runtime rotates the whole waiting list.
     fn records(&mut self, _view: &dyn View) -> Reply<RecordCandidates> {
         let Some(bound) = self.bound.clone() else {
             return Ok(Answer::Defer);
         };
-        let Ok(rows) = bound.call(|scoped| {
-            scoped
-                .state
-                .continuations(&scoped.capability, &Value::Null, &Value::Bool(true))
-        }) else {
+        let Ok(home) = codex_home(&self.world, &self.paths, self.home.as_deref()) else {
+            return Ok(Answer::Defer);
+        };
+        let Ok(rows) =
+            bound.call(|scoped| super::continued::in_home(scoped, &Value::Bool(true), &home))
+        else {
             return Ok(Answer::Defer);
         };
         let waiting: Vec<Row> = rows
@@ -1412,14 +1410,11 @@ impl Code for UsageWrapUp {
         {
             waiting.extend(later);
         }
-        let mut found: Vec<Value> = waiting
+        let found: Vec<Value> = waiting
             .into_iter()
             .filter_map(|row| handed(&Value::Object(row)))
             .collect();
-        let limit = car_policy::plug::hands::RECORDS_LIMIT;
-        if found.len() > limit {
-            let start = (self.turn * limit) % found.len();
-            found.rotate_left(start);
+        if found.len() > car_policy::plug::hands::RECORDS_LIMIT {
             self.turn += 1;
         }
         if found.is_empty() {

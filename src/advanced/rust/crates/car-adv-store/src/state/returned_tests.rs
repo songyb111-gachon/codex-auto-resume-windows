@@ -1,6 +1,8 @@
 #![cfg(test)]
 
 use super::*;
+#[path = "pacing_tests.rs"]
+mod pacing_tests;
 use crate::ledger::{Answer, ClaimLedger, held_by_records};
 use car_machine::json::Map;
 use rusqlite::Connection;

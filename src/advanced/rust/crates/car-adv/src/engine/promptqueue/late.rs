@@ -64,3 +64,7 @@ pub(super) fn a_day_late(row: &Row, queue: &[Row], due: f64, now: f64) -> Result
     }
     Ok(now - could_go(row, queue)?.max(due) >= DUE_FOR)
 }
+
+pub(super) fn overdue(row: &Row, queue: &[Row], now: f64) -> Result<bool, ()> {
+    a_day_late(row, queue, number(sql::get(row, "due_at"))?, now)
+}

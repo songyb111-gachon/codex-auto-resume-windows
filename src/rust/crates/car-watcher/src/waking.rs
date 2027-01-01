@@ -311,7 +311,10 @@ impl Waking {
             return Ok(self.let_go(log));
         }
         let waiting: Vec<String> = WAITING.iter().map(|each| (*each).to_owned()).collect();
-        let kept = self.plug.recoveries().unwrap_or_default();
+        let Some(kept) = self.plug.recoveries() else {
+            // A failed listing cannot prove that the continuous wait ended.
+            return Ok(self.let_go(log));
+        };
         let rows = Value::Array(
             store
                 .records_in(&waiting, None)?

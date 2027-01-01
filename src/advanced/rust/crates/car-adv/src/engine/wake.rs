@@ -273,8 +273,12 @@ impl WakeForReset {
                 found.push(positive(&at));
             }
         }
-        let rules =
-            bound.read(|scoped| scoped.state.reset_rules(&Value::Null, &Value::Bool(true)))?;
+        let rules = bound.read(|scoped| {
+            let rules = scoped.state.reset_rules(&Value::Null, &Value::Bool(true))?;
+            let home = crate::codex::home::codex_home(&scoped.state.paths)
+                .map_err(|_| crate::state::Error::stale())?;
+            scoped.state.local_rules(&home, rules)
+        })?;
         // Only what still acts is a reason to wake: a rule stays while its capability only watches, and a window stays
         // marked as held after Stop near a limit is turned off - since the tick, too.
         let acting = |capability: &Value| {

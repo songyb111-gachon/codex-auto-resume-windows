@@ -159,11 +159,12 @@ impl super::Loop {
         store: &std::rc::Rc<car_store::Store>,
         mut waking: Option<&mut super::Waking>,
     ) -> Res<()> {
+        // No configured home is guaranteed to start. Prime the listener
+        // before discovery, retaining the first baseline until a real engine runs.
+        if let Some(waking) = waking.as_deref_mut() {
+            waking.before(None, &world.values(), &|line| world.info(line))?;
+        }
         if self.homes.runs.is_empty() && super::Homes::configured(world).is_empty() {
-            // The wake listener must also work before the very first engine exists.
-            if let Some(waking) = waking {
-                waking.before(None, &world.values(), &|line| world.info(line))?;
-            }
             return Ok(());
         }
         if !self.build_retry.skipped {

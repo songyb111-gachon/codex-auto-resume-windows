@@ -278,8 +278,8 @@ impl Engine {
         }
     }
 
-    /// A replacement is not a request to cancel. Only withdraw an item
-    /// matching the durable receipt. A person's explicit stop still wins.
+    /// Only an unambiguous match to our saved words permits deletion.
+    /// A failed read leaves the item for another look.
     fn edited(
         &self,
         record: &Map,
@@ -300,7 +300,7 @@ impl Engine {
             return if replacing {
                 Err(inconclusive())
             } else {
-                Ok(false)
+                Ok(true)
             };
         };
         let proof = Engine::record_proof(record)?;
@@ -308,10 +308,7 @@ impl Engine {
         let items = match unreceipted {
             Some(items) => items,
             None => {
-                asked = match self.source.queued_rows(thread, &proof) {
-                    Err(_) if !replacing => return Ok(false),
-                    result => result?,
-                };
+                asked = self.source.queued_rows(thread, &proof)?;
                 &asked
             }
         };
@@ -329,7 +326,7 @@ impl Engine {
         if matches.next().is_some() || (replacing && (items.len() != 1 || hash.is_none())) {
             return Err(inconclusive());
         }
-        Ok(hash.is_some_and(|now| now != sent))
+        Ok(items.len() != 1 || hash.is_none_or(|now| now != sent))
     }
 
     /// `_take_back(record)`: a record still in Codex's queue a person cancelled - or any while recovery is paused (but

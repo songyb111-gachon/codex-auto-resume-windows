@@ -58,6 +58,12 @@ impl car_scheduler::Source for World {
     }
     fn queued_rows(&self, _: &str, _: &str) -> Py<Vec<Map>> {
         self.note("queued_rows");
+        if let Some(id) = &self.stored_queue {
+            return Ok(vec![row(vec![
+                ("id", id.as_str().into()),
+                ("words_hash", "a".repeat(64).into()),
+            ])]);
+        }
         if self.visible.get() {
             return Ok(vec![row(vec![("id", "q".into())])]);
         }
@@ -169,5 +175,39 @@ impl World {
             return Ok(true);
         }
         Ok(Default::default())
+    }
+}
+
+impl OnceWords for World {
+    fn words(&self, _: &str) -> Py<Value> {
+        self.note("words");
+        Ok(self.once.borrow().clone().unwrap_or(Value::Null))
+    }
+    fn unchanged(&self, _: &str, seen: &Value) -> Py<Value> {
+        self.note("unchanged");
+        // The menu takes the words away just after the comparison.
+        let current = self.once.borrow_mut().take().unwrap_or(Value::Null);
+        Ok(Value::Bool(current == *seen))
+    }
+    fn remove(&self, _: &str, words: &Value) -> Py<Value> {
+        self.note("remove");
+        let mut held = self.once.borrow_mut();
+        if held.as_ref() != Some(words) {
+            return Ok(Value::Bool(false));
+        }
+        held.take();
+        Ok(Value::Bool(true))
+    }
+    fn forget(&self, _: &str) -> Py<()> {
+        self.note("forget");
+        Ok(())
+    }
+    fn restore(&self, _: &str, _: &Value) -> Py<()> {
+        self.note("restore");
+        Ok(())
+    }
+    fn prune(&self, _: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()> {
+        self.note("prune");
+        Ok(())
     }
 }
