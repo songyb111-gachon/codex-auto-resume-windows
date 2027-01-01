@@ -105,9 +105,9 @@ fn a_cut_anywhere_in_the_change_is_settled_with_the_waiting_message_or_after_it_
     let (moved, settled, launched) = (at("moved:"), at("taken back:"), at("launch:"));
     assert!(at("first start:") < at("settle:") && at("copied:") < at("first start:"));
     assert!(moved < settled && settled < launched);
-    for index in moved..=launched {
+    for (index, event) in (moved..).zip(&events[moved..=launched]) {
         for goes_on in [false, true] {
-            let what = format!("{index} {} {goes_on}", events[index]);
+            let what = format!("{index} {event} {goes_on}");
             let s = advanced();
             let mut next = 0;
             let guard = crate::points::observe(move |_, _| {
