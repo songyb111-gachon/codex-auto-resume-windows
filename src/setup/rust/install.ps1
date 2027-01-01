@@ -249,6 +249,11 @@ function Write-NotStarted {
     if ($Missing) { Fail ('Payload is incomplete: app\bin\' + $Missing) }
     $then = 'Nothing was installed or changed.'
     if (Test-Path -LiteralPath $AppDir) { $then = 'Nothing was changed: the version installed here is as it was and goes on.' }
+    if ((Test-Path -LiteralPath (Join-Path $InstallHome '.codex-auto-resume-deploy')) -or
+        (Test-Path -LiteralPath (Join-Path $InstallHome '.codex-auto-resume-install-journal.json'))) {
+        # An installation that was cut off is still to be settled, so what is here is not as it was.
+        $then = 'Your settings and pending recoveries were kept. Run this installer again to finish it.'
+    }
     Write-StartRefusal -Why $Why -Then $then
 }
 
@@ -1590,6 +1595,15 @@ if ($Uninstall) {
     # Verify ownership using the payload core or, for a kept script, the installed core.
     $verifier = $PayloadCore
     if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) { $verifier = $Core }
+    if (-not (Test-Path -LiteralPath $verifier -PathType Leaf) -and
+        -not (Test-Path -LiteralPath (Join-Path $InstallHome $RemovalNote))) {
+        # An update that was cut off has moved the program folder away. The version that was installed is whole in there.
+        $moved = @(Get-ChildItem -LiteralPath $InstallHome -Filter 'app.old-*' -Directory -Force -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^app\.old-[0-9]{14}\z' -and -not $_.LinkType } |
+            ForEach-Object { Join-Path $_.FullName 'bin\codex-auto-resume.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Sort-Object)
+        if ($moved.Count -gt 0) { $verifier = $moved[-1] }
+    }
     # Unless an uninstall here already did what the core does, and a restart ended it among the program files, the core
     # with them (REV-INST-9): its note and the proof beside it are enough to take the rest away.
     $finishing = -not (Test-Path -LiteralPath $verifier -PathType Leaf) -and
@@ -1690,7 +1704,7 @@ if ($Uninstall) {
         $env:CODEX_AUTO_RESUME_KEEP_ENTRY = '1'
         try {
             # A cut-off move can leave both installed trees under aside names.
-            # Run the archive's verifier in that case, never an aside.
+            # Then the core that answered above is asked: the archive's, or the one that was moved.
             if (-not (Test-Path -LiteralPath $Core -PathType Leaf) -and
                 -not ((Test-Path -LiteralPath $Python -PathType Leaf) -and
                       (Test-Path -LiteralPath (Join-Path $AppDir 'src\codex_auto_resume\__init__.py') -PathType Leaf))) {

@@ -352,7 +352,7 @@ impl Locked<'_> {
             Err(e) => lines(
                 io.out,
                 [
-                    M::CannotProtect(Detail(&format!("{e:?}"))),
+                    M::CannotProtect(Detail(&crate::entry::reason(Fault::Unreadable(e)))),
                     M::SharedFolder,
                     M::RestrictAccess,
                 ]

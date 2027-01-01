@@ -208,6 +208,16 @@ class Updates(unittest.TestCase):
             os.kill(int(world.mark.read_text(encoding="ascii")), 9)
         self.assertTrue((world.home / "app" / "new-only.txt").is_file(), "the new version stood in its place")
 
+    def by_setup(self, world, archive: Path) -> tuple:
+        """The same archive put in its place by its own setup program: the code and the log."""
+        setup = world.stages["new"] / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe"
+        code = subprocess.run(
+            [str(setup), "-Handover", "update", "-Edition", "standard", "-Silent"], cwd=str(world.folder), timeout=900,
+            env=self.environment(world, archive, CODEX_AUTO_RESUME_PLUGIN_HOME=str(world.home)),
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=proofs.NO_WINDOW).returncode
+        return code, (world.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8-sig")
+
     def installed_after_all(self, world, log: str) -> None:
         for name in ("app", "runtime"):
             self.assertIn("[ok] Restored " + str(world.home / name), log)
@@ -221,13 +231,51 @@ class Updates(unittest.TestCase):
             self.installed(world)
             archive = self.published(world)
             self.cut(world, archive)
-            setup = world.stages["new"] / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe"
-            code = subprocess.run(
-                [str(setup), "-Handover", "update", "-Edition", "standard", "-Silent"], cwd=str(world.folder), timeout=900,
-                env=self.environment(world, archive, CODEX_AUTO_RESUME_PLUGIN_HOME=str(world.home)),
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                creationflags=proofs.NO_WINDOW).returncode
-            log = (world.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8-sig")
+            code, log = self.by_setup(world, archive)
+            self.assertEqual(code, 0, log)
+            self.installed_after_all(world, log)
+
+    def test_after_a_cut_an_archive_whose_core_is_no_program_gives_the_version_before_back(self):
+        """Whichever program puts it in its place, and it says what it does, never that Codex is in the way."""
+        for ran, dashboard_ in ((True, True), (True, False), (False, True)):
+            with self.subTest(ran=ran, dashboard=dashboard_), self.pc() as world:
+                before = self.installed(world)
+                if not ran:
+                    world.stop()
+                archive = self.published(world)
+                self.cut(world, archive)
+                (world.stages["new"] / "payload" / "app" / "bin" / CORE).write_bytes(b"not a program")
+                if dashboard_:
+                    run = self.again(world, archive)
+                    ended, log = run["end"] == ["Some(1)"], run["said"]
+                else:
+                    code, log = self.by_setup(world, archive)
+                    ended = code == 1
+                self.assertTrue(ended, log)
+                self.assertEqual(self.holds(world), before, log)
+                self.assertEqual(world.running(), ran, log)
+                self.assertIn("Nothing was changed: the version installed here is as it was and goes on.", log)
+                self.assertNotIn("Close the ChatGPT/Codex app", log)
+                self.assertNotIn("Unreadable", log)
+
+    def test_after_a_cut_nobody_is_told_that_the_version_before_goes_on(self):
+        """The Dashboard has nobody to ask: the core that was moved aside does not start either. It changes nothing, and says
+        what stands there. Once it starts again, the next run puts it right."""
+        with self.pc() as world:
+            self.installed(world)
+            archive = self.published(world)
+            self.cut(world, archive)
+            [aside] = world.home.glob("app.old-*")
+            core = aside / "bin" / CORE
+            whole, was = core.read_bytes(), self.holds(world)
+            core.write_bytes(b"not a program")
+            run = self.again(world, archive)
+            self.assertEqual((run["end"], self.holds(world)), (["Some(1)"], was), run["said"])
+            self.assertNotIn("goes on", run["said"])
+            self.assertIn("The installed version had already been replaced, so nothing is being recovered now.", run["said"])
+            self.assertIn("Run this installer again to finish it.", run["said"])
+            core.write_bytes(whole)
+            code, log = self.by_setup(world, archive)
             self.assertEqual(code, 0, log)
             self.installed_after_all(world, log)
 

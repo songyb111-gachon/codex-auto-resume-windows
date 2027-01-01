@@ -153,6 +153,36 @@ class UninstallCutShort(Installs):
         home = self.scratch.home
         return sorted(str(path.relative_to(home)) for path in home.rglob("*")) if home.exists() else []
 
+    def test_the_entry_in_settings_removes_what_a_cut_off_update_had_moved_aside(self):
+        """The core that was installed stands in the folder the update moved it to, and no other one is there."""
+        home = self.scratch.home
+        for aside, half in ((("app", "runtime"), False), (("app",), False), (("app", "runtime"), True)):
+            with self.subTest(aside=aside, half=half):
+                self.ok(self.stage("standard"))
+                self.scratch.stop()
+                # An earlier update's own, which something held: not the one that was installed.
+                (home / "app.old-20261221101500" / "bin").mkdir(parents=True)
+                for name in aside:
+                    (home / name).rename(home / (name + ".old-20261222101500"))
+                if half:
+                    (home / "app" / "assets").mkdir(parents=True)
+                gone = self.kept("-Purge")
+                self.assertEqual(gone.returncode, 0, self.said(gone))
+                self.assertEqual(self.left(), [], self.said(gone))
+                registry = self.scratch.registered()
+                self.assertEqual((registry["entries"], registry.get("run"), registry.get("protocol")), ({}, None, None))
+
+    def test_an_installation_with_no_core_anywhere_is_not_taken_away(self):
+        self.ok(self.stage("standard"))
+        self.scratch.stop()
+        shutil.rmtree(self.scratch.home / "app")
+        (self.scratch.home / "app.old-20261222101500").mkdir()
+        before = self.left()
+        refused = self.kept()
+        self.assertEqual(refused.returncode, 1, self.said(refused))
+        self.assertIn("nothing can be verified", refused.stdout)
+        self.assertEqual(self.left(), before)
+
     def test_the_entry_in_settings_finishes_one_a_restart_ended_after_the_core_was_gone(self):
         stage = self.stage("standard")
         self.ok(stage)

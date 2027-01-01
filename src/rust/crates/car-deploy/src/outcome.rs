@@ -57,10 +57,13 @@ pub enum Stage {
     First,
     Existing,
     Removal,
+    /// Over what an installation that was cut short has left.
+    Unfinished,
 }
 impl Stage {
     fn unchanged(self) -> Message<'static> {
         match self {
+            Self::Unfinished => Message::RetrySetup,
             Self::First => Message::NoInstall,
             Self::Existing => Message::Unchanged,
             Self::Removal => Message::NoRemoval,
@@ -247,7 +250,7 @@ impl<'a> Outcome<'a> {
 }
 
 impl<'a> Failure<'a> {
-    fn last(self) -> Vec<Message<'a>> {
+    pub(crate) fn last(self) -> Vec<Message<'a>> {
         use Message::*;
         match self {
             Self::Windows => vec![WindowsOnly],

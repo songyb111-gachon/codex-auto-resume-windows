@@ -53,7 +53,7 @@ pub struct Input<'a> {
     /// What an earlier run left is only put back, and the installation that was asked for follows. Without it the
     /// version put back is set up again and that is the end: this very run had failed.
     pub goes_on: bool,
-    /// Why this very run stopped, where the new core did not run at its place: said once everything is put back.
+    /// Why this very run stopped with the new version whole in its place: said once everything is put back.
     pub unstarted: Option<Unstarted>,
     /// The copy of this very run failed and that has been said. A first installation's files only go again.
     pub said: bool,
@@ -91,18 +91,29 @@ pub enum ClaimReply {
     NoAnswer(i32),
 }
 
-/// The new core did not run on this PC: Windows' own error, or an end without a word.
+/// Why the new version, whole in its place, does not take over: its core did not run on this PC (Windows' own error, or
+/// an end without a word), or the version it replaces could not settle what is still under way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unstarted {
     Refused(i32),
     NoAnswer(i32),
+    Unsettled,
 }
 impl Unstarted {
-    pub(crate) fn why(self) -> crate::outcome::Start<'static> {
+    pub(crate) fn failure(self, stage: Stage) -> F<'static> {
         use crate::outcome::Start;
-        match self {
+        let start = match self {
             Self::Refused(code) => Start::Refused(leaf(CORE), code),
             Self::NoAnswer(code) => Start::NoAnswer(leaf(CORE), code),
+            Self::Unsettled => return F::Conversion,
+        };
+        F::EngineStart(start, stage)
+    }
+    /// The reason without a word about what was left.
+    pub(crate) fn reason(self) -> Vec<M<'static>> {
+        match self.failure(Stage::Existing) {
+            F::EngineStart(start, _) => vec![start.diagnostic(), M::Unsigned, M::SigningLink],
+            other => other.last(),
         }
     }
 }
@@ -169,7 +180,7 @@ pub struct Stop {
     /// Dashboard windows this run closed and has not opened again. Hand them to
     /// the recovery, which opens each of them once.
     pub reopen: Option<windows::Reopen>,
-    /// The new core did not run at its place. Nothing has been said of it: hand it to the recovery.
+    /// The new version does not take over. Nothing has been said of it: hand it to the recovery.
     pub unstarted: Option<Unstarted>,
 }
 impl Stop {

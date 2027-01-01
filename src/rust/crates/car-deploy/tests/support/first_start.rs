@@ -1,6 +1,6 @@
 //! The new core's first start at its final place, on a PC that does not let it run.
 use super::*;
-use crate::outcome::{Failure as F, Outcome};
+use crate::outcome::Outcome;
 
 /// Every name in the folder with its size, and what a program folder holds.
 fn trees(s: &Scratch) -> Vec<String> {
@@ -47,7 +47,7 @@ fn stopped(s: &Scratch, fresh: bool, why: Unstarted) -> Case {
 }
 
 fn last(why: Unstarted, stage: crate::outcome::Stage) -> Vec<String> {
-    Outcome::Failed(F::EngineStart(why.why(), stage))
+    Outcome::Failed(why.failure(stage))
         .last()
         .into_iter()
         .map(|m| m.line().text)

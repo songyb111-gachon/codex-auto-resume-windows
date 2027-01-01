@@ -44,14 +44,13 @@
   "differences": {
    "step 1": {
     "lines": [
-     "+ Unreadable(Denied)",
+     "+ <Windows' reason>",
      "+   [ok] The previous program files were restored",
      "+     watcher: running",
      "+     state: <pc>\\profile\\.codex-auto-resume",
      "+     watcher: running",
      "+   [ok] Its own setup wrote its start at sign-in, its link handler and its entry onto its programs again",
      "+   [ok] Its watcher was started again",
-     "+     watcher: running",
      "-   Starting the watcher that was stopped for this update again",
      "-     watcher: running",
      "-     state: <pc>\\profile\\.codex-auto-resume",
@@ -65,7 +64,6 @@
     ],
     "core": [
      "+ claim-home",
-     "+ watcher-running",
      "+ watcher-running",
      "+ watcher-running",
      "+ watcher-running"
@@ -89,12 +87,10 @@
   "differences": {
    "step 1": {
     "lines": [
-     "+     watcher: running",
      "+     watcher: running"
     ],
     "core": [
      "+ claim-home",
-     "+ watcher-running",
      "+ watcher-running",
      "+ watcher-running"
     ]
