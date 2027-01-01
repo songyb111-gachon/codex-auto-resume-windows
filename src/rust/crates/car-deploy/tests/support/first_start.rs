@@ -159,6 +159,7 @@ fn a_watcher_stopped_before_the_cut_runs_again_wherever_the_next_run_stops() {
             let mut settling = Case {
                 recover: true,
                 running: 1,
+                problem: "older core",
                 unstarted: second.unstarted,
                 ..Default::default()
             };
