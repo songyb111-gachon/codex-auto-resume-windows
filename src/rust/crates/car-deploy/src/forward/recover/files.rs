@@ -52,7 +52,7 @@ pub(super) fn exchange(home: &Folder, steps: &[Move], out: &mut dyn Output) -> R
             );
             // Include the failed move in case only its final observation failed.
             for (src, dst, proof) in steps[..=i].iter().rev() {
-                if home.check_entry(dst, proof).is_ok() && matches!(home.inspect(src), Ok(None)) {
+                if home.check_moved(dst, proof).is_ok() && matches!(home.inspect(src), Ok(None)) {
                     let _ = home.move_sibling(dst, src, proof);
                 }
             }

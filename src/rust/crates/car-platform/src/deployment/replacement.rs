@@ -57,6 +57,19 @@ impl Folder {
         require(self.evidence(child)? == *expected)
     }
 
+    /// [`Self::check_entry`] of what was given its name just now. A name that was vacated a moment ago hands the next file
+    /// of that name its creation time, so a file is known by its index, last write and length. Where nothing was renamed
+    /// the creation time counts.
+    pub fn check_moved(&self, child: &Path, expected: &Evidence) -> io::Result<()> {
+        let mut moved = self.evidence(child)?;
+        if let (Evidence::File { born, .. }, Evidence::File { born: prior, .. }) =
+            (&mut moved, expected)
+        {
+            *born = *prior;
+        }
+        require(&moved == expected)
+    }
+
     pub fn move_sibling(&self, name: &Path, aside: &Path, expected: &Evidence) -> io::Result<()> {
         require(name.parent() == aside.parent())?;
         let _guard = self.parent(name)?;
@@ -67,16 +80,7 @@ impl Folder {
             self.check_entry(name, expected)?;
             rename(&self.path.join(name), &self.path.join(aside))
         })?;
-        // Reusing a recently vacated name can inherit its creation time.
-        // Compare file index, last write and length across this rename,
-        // keeping the full birth check for deletion at an unchanged name.
-        let mut moved = self.evidence(aside)?;
-        if let (Evidence::File { born, .. }, Evidence::File { born: prior, .. }) =
-            (&mut moved, expected)
-        {
-            *born = *prior;
-        }
-        require(&moved == expected)?;
+        self.check_moved(aside, expected)?;
         require(self.inspect(name)?.is_none())
     }
 
@@ -256,7 +260,7 @@ impl Folder {
         } else {
             rename(&self.path.join(copy), &self.path.join(dest))?;
         }
-        self.check_entry(dest, saved)?;
+        self.check_moved(dest, saved)?;
         require(self.inspect(copy)?.is_none())
     }
 }
@@ -452,6 +456,33 @@ mod tests {
                 fs::read(home.path.join("app.old").join("part")).unwrap(),
                 b"whole"
             );
+        });
+    }
+
+    /// Windows keeps the creation time of a name for some seconds after it is vacated, for the next file of that name.
+    #[test]
+    fn a_copy_goes_back_where_a_file_of_that_name_went_a_moment_ago() {
+        scratch(|home| {
+            let (copy, kept) = (Path::new("kept.ps1.previous"), Path::new("kept.ps1"));
+            for occupied in [false, true] {
+                fs::write(home.path.join(kept), "before").unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                fs::write(home.path.join(copy), "the copy").unwrap();
+                fs::remove_file(home.path.join(kept)).unwrap();
+                if occupied {
+                    fs::write(home.path.join(kept), "after").unwrap();
+                }
+                let saved = home.evidence(copy).unwrap();
+                let now = occupied.then(|| home.evidence(kept).unwrap());
+                home.restore_backup(copy, kept, &saved, now.as_ref())
+                    .unwrap();
+                assert_eq!(fs::read(home.path.join(kept)).unwrap(), b"the copy");
+                fs::write(home.path.join(copy), "aside").unwrap();
+                fs::remove_file(home.path.join(copy)).unwrap();
+                home.move_sibling(kept, copy, &home.evidence(kept).unwrap())
+                    .unwrap();
+                fs::remove_file(home.path.join(copy)).unwrap();
+            }
         });
     }
 
