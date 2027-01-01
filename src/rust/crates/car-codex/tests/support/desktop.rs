@@ -303,7 +303,10 @@ pub fn home() -> PathBuf {
     // By its long name: a runner's %TEMP% is `RUNNER~1`, and the product names an engine as Windows does.
     let temp = std::env::temp_dir();
     let temp = car_platform::setup::long_path(&temp).unwrap_or(temp);
-    let root = temp.join(format!("car-desktop-{}-{nonce}", std::process::id()));
+    // Two tests that begin in the same 100 ns read the same time.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = temp.join(format!("car-desktop-{}-{own}-{nonce}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
     for name in ["state_5.sqlite", "queue_1.sqlite", "state_4.sqlite"] {
         std::fs::write(root.join(name), b"").unwrap();
