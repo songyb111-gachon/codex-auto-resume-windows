@@ -315,8 +315,8 @@ fn another_session_that_works_on_the_same_folder_is_waited_for() {
     consistent(&s, false, false);
 }
 
-/// What a conversation still has under way is settled before the edition changes, so a refusal finds every file where it
-/// was. The installed core is asked where its version knows the question, the archive's otherwise.
+/// What a conversation still has under way is settled before the edition changes, so a refusal leaves the version that was
+/// installed. That version is asked where it knows the question, the archive's core before anything moves otherwise.
 #[test]
 fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
     for (refused, itself) in [(true, false), (false, false), (true, true), (false, true)] {
@@ -341,6 +341,9 @@ fn an_edition_change_that_cannot_be_prepared_moves_nothing() {
                 (true, false) => "unprepared",
                 (false, false) => "",
             },
+            // That refusal comes once the new version's files are in place, and they go again.
+            recover: refused && itself,
+            running: i32::from(refused && itself),
             ..Default::default()
         };
         let answer = case.run_install(&s, &["-AllowEditionChange"], false);

@@ -278,6 +278,9 @@ impl Run<'_> {
             if itself {
                 self.take_back(worker, out)?;
             }
+        } else if itself {
+            // Nothing was taken back, so no later run may find this copy finished.
+            return Err(self.lost_core(out));
         }
         // Whoever finds this word goes on with the new version: it is written once nothing is left to be settled.
         if let Some(plan) = &journal {
@@ -292,15 +295,19 @@ impl Run<'_> {
         }
         self.sweep(false)?;
         if !(there && file(self.home, CORE)?) {
-            return Err(failed(
-                out,
-                F::LostCore {
-                    restoring: self.restore(),
-                    upgrade: self.upgrade(),
-                },
-            ));
+            return Err(self.lost_core(out));
         }
         say(out, M::InPlace);
         Ok(())
+    }
+
+    fn lost_core(&self, out: &mut dyn Output) -> crate::forward::Stop {
+        failed(
+            out,
+            F::LostCore {
+                restoring: self.restore(),
+                upgrade: self.upgrade(),
+            },
+        )
     }
 }

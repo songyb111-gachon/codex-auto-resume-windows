@@ -174,6 +174,36 @@ fn a_health_check_asks_the_installed_program_alone() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// The version that is being left is asked in the folder it was moved to. Where its program is gone nobody answers for it.
+#[test]
+fn what_was_moved_aside_is_asked_there_alone() {
+    let root = folder("aside");
+    let here = places(&root);
+    for core in [here.payload.join(CORE), here.home.join(CORE)] {
+        std::fs::create_dir_all(core.parent().unwrap()).unwrap();
+        std::fs::write(&core, b"").unwrap();
+    }
+    let moved = here.home.join(r"app.old-20260101121314\bin");
+    std::fs::create_dir_all(&moved).unwrap();
+    let refusals = Refusals::default();
+    let registry = car_platform::registry::FakeRegistry::new();
+    let mut cores = Cores::new(&here, &refusals, |_, _| false, &registry);
+    let mut out = Lines::default();
+    let of = |root| VerifiedHome { root, home: None };
+    let (proof, other) = (
+        of(home::canonical(&here.home).unwrap()),
+        of(home::canonical(&here.payload).unwrap()),
+    );
+    let stamp = Stamp::parse("20260101121314").unwrap();
+    let place = here.aside(&proof, stamp).unwrap();
+    assert_eq!(Path::new(&place).parent(), Some(moved.as_path()));
+    assert!(here.aside(&other, stamp).is_err());
+    let answer = cores.run(Source::Aside(&proof, stamp), Role::PrepareChange, &mut out);
+    assert_ne!(answer, Ok(0));
+    assert!(out.0[0].1.ends_with("the file was there and is gone."));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 fn command(line: &str) -> Child {
     let shell = car_platform::setup::system_directory()
         .unwrap()
