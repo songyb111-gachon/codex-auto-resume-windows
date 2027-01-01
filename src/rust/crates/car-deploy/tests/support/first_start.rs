@@ -133,6 +133,7 @@ fn a_watcher_stopped_before_the_cut_runs_again_wherever_the_next_run_stops() {
             let before = trees(&s);
             s.put(WATCHING, "");
             let mut first = Case {
+                interactive: true,
                 running: 1,
                 ..Default::default()
             };
