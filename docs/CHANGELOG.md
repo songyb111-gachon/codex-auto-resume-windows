@@ -1,5 +1,70 @@
 # Changelog
 
+## v0.6.31-beta — Updates that start fewer programs, and recoveries that keep going
+
+> **What waits goes on, and what you chose stays.** An update no longer starts a new program out of the temporary folder, which some antivirus programs stopped. One damaged record no longer holds every recovery back. In the advanced edition, messages leave only when, where and as often as you meant.
+
+**Kind:** Bug fixes · New features · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.30...v0.6.31-beta)
+
+**A pre-release: the first of v0.6.31.** It is a GitHub pre-release, so `releases/latest` stays v0.6.30. *Check for updates* offers it where
+pre-releases are offered - the check asks first and says it is tested less - and *Install another version...* lists it, in the edition you
+pick. Like v0.6.30, it is not signed. Both editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.30, its pre-release, v0.6.29, v0.6.28, v0.6.27 and v0.6.26, an ordinary update**, keeping your settings, history, armed choices
+and waiting recoveries. The installer is new in this release and much of the code was rearranged, so if a long task depends on a recovery,
+v0.6.30 is the safer choice.
+
+**Going back.** *Install another version...* on Diagnostics takes you back with everything kept. An earlier version does not know the time
+of a next try that this one notes, so a message that was handed back may be tried again sooner there.
+
+### Both editions
+
+- **Installing, updating and notifications start far fewer programs, which some antivirus programs stopped.** The setup program installs by
+  itself, without a command prompt and without PowerShell. An ordinary update that begins in this pre-release goes further: the app you
+  already have puts the new version in its place, so no program starts out of the temporary folder. An update that begins in v0.6.30 or
+  earlier still starts the new Setup from there once, because the installed version does that. Notifications no longer start PowerShell,
+  except where Windows does not take them from the app. PowerShell still downloads and checks an update, and an antivirus program may still
+  ask about a program that is not signed. (reported by [@cervinho](https://github.com/cervinho),
+  [#80](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/80))
+- **An installation that was cut off can be finished with another setup file, too.** If the power goes or the PC crashes in the middle,
+  start any setup file of this version or a later one, or update again, also in the other edition. It first puts right what was left half
+  done, and then does what you asked for. Removing the app works then, too.
+- **Recoveries get through what used to hold them back.** One damaged record is set aside alone instead of stopping all the others. Another
+  program that looks at a conversation's file for a moment no longer makes a recovery wait for long. When something stops a send before it
+  has left, *Pending* says when the next try is.
+- **Where the app is not sure, it does not send.** It reads the conversation once more right before it sends. It deletes only words in
+  Codex's queue that it has just read as its own, never a message you have changed. A damaged time or count, or a clock that was set back,
+  never makes a message go earlier or more often.
+- **What you choose while something is being saved stays chosen.** That holds in the side panel and in the Dashboard. A damaged settings
+  file is reported instead of being read as the defaults, and *Restore defaults* restores everything its question names.
+- **The Dashboard acts on what you pressed.** A menu keeps the row you opened it on when the list moves, buttons in small windows answer to
+  the first press, and closing the window waits until your last order has been carried out.
+- **Correcting the PC's clock no longer confuses the app.** New failures stay visible, a stopped watcher is told as stopped, and the
+  countdown before *Shut down* is as long as you chose.
+- **Notification cards and the icon behave.** A cancel that was refused stays visible, cards fit a small screen, and no card appears once
+  the icon is switched off.
+
+### Advanced edition
+
+- **Messages leave only when, where and as often as you meant.** Each is tied to the Codex home it was written for. A scheduled message more
+  than a day late is dropped, and a refused "Send now..." or "Use a banked reset now..." leaves no order behind. Turning a feature off also
+  ends what it had under way.
+- **Nothing is lost when a change is interrupted.** A saved sign-in survives an account switch that is cut off halfway. If a change to the
+  standard edition fails, the advanced edition comes back with the messages that were waiting.
+- **New: schedule a message to the quarter hour**, and put three more lists in order: the conversations in *Find a conversation*, your other
+  PCs, and *Usage analytics*. Until you choose, every list stands as before.
+- **Notices to your phone or inbox come once**, and one broken destination does not stop the others. Telegram commands act only on the list
+  you had in front of you.
+- **Chat no longer blocks the Dashboard**, split conversations are shown whole, and *Usage analytics* counts everything once.
+
+### For developers
+
+- **The Python program of v0.6.26 is gone from the sources.** It stays in that version's tag. The tests and the build scripts are still
+  Python.
+- **Much more of the code uses exact types.** What is left of the shape the code had in Python is v0.6.32's.
+
 ## v0.6.30 — Recoveries go on through changes in Codex, and the app says what holds them back
 
 > **Know at once when something cannot go on.** If every recovery waits for the same reason, or an update cannot start, the app says why and what to do. Recoveries get through more changes in Codex. In the advanced edition, a click on a heading sorts the features.
