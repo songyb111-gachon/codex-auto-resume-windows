@@ -221,7 +221,10 @@ impl Start {
         };
         match launch(&spawn) {
             Err(code) => {
-                for line in lines::refusal(&spawn.argv()[0], code, self.root.join("app").is_dir()) {
+                let [why, _, more @ ..] = lines::refusal(&spawn.argv()[0], code, true);
+                let there = car_platform::setup::answers::standing(Some(&self.root));
+                let there = there.iter().map(|line| format!("       {line}"));
+                for line in [why].into_iter().chain(there).chain(more) {
                     hear(&line)
                 }
                 answer("refused")

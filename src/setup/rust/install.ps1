@@ -249,6 +249,11 @@ function Write-NotStarted {
     if ($Missing) { Fail ('Payload is incomplete: app\bin\' + $Missing) }
     $then = 'Nothing was installed or changed.'
     if (Test-Path -LiteralPath $AppDir) { $then = 'Nothing was changed: the version installed here is as it was and goes on.' }
+    if ((Test-Path -LiteralPath (Join-Path $InstallHome '.codex-auto-resume-deploy')) -or
+        (Test-Path -LiteralPath (Join-Path $InstallHome '.codex-auto-resume-install-journal.json'))) {
+        # An installation that was cut off is still to be settled, so what is here is not as it was.
+        $then = 'Your settings and pending recoveries were kept. Run this installer again to finish it.'
+    }
     Write-StartRefusal -Why $Why -Then $then
 }
 

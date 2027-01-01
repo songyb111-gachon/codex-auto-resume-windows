@@ -1,7 +1,7 @@
 //! Resume only a transaction belonging to this pinned home. The forward
 //! entry point alone remains deliberately incapable of discarding a journal.
 use super::*;
-use crate::outcome::Rollback;
+use crate::outcome::{Rollback, Start};
 use crate::records::{
     backup::{Aside, Item, Purpose, SETTINGS_BACKUP, settings_aside},
     journal::{JOURNAL, Tree},
@@ -41,6 +41,17 @@ impl Resolution {
         i32::from(!matches!(self, Self::Installed(_)))
     }
 }
+/// Windows keeps a file from being moved or written while a program has it open.
+fn held(fault: Fault) -> bool {
+    matches!(
+        fault,
+        Fault::Unreadable(Unreadable::Denied | Unreadable::System(5 | 32 | 33 | 1224))
+    )
+}
+/// Nobody could say whose the home is, so what was cut short stays as it is.
+fn not_asked(why: Start<'_>, out: &mut dyn Output) -> Stop {
+    failed(out, F::EngineStart(why, Stage::Unfinished))
+}
 fn require(ok: bool) -> Result<()> {
     if ok {
         Ok(())
@@ -77,9 +88,19 @@ impl Locked<'_> {
             }
             Ok(Some(done)) => Ok(done),
             Err(mut stop) => {
-                if stop.fault.is_some() && stop.recovery != Some(Recovery::Partial) {
-                    // The journal may already have protected a completed move.
-                    say(io.out, M::RetryInstaller);
+                if let Some(fault) = stop.fault
+                    && stop.recovery != Some(Recovery::Partial)
+                {
+                    // The journal may already have protected a completed move. Only what something holds is free again
+                    // once the app that may hold it has closed.
+                    say(
+                        io.out,
+                        if held(fault) {
+                            M::RetryInstaller
+                        } else {
+                            M::RetrySetup
+                        },
+                    );
                 }
                 stop.recovery.get_or_insert(Recovery::Reconcile);
                 Err(stop)
@@ -187,7 +208,12 @@ impl Locked<'_> {
                 }
                 ClaimReply::Second(path) => return Err(failed(io.out, F::Second(Location(&path)))),
                 ClaimReply::Foreign(names) => return Err(unclaimed(home, &names, io.out)),
-                _ => return Err(unclaimed(home, &[], io.out)),
+                ClaimReply::Refused(code) => {
+                    return Err(not_asked(Start::Refused(leaf(CORE), code), io.out));
+                }
+                ClaimReply::NoAnswer(code) => {
+                    return Err(not_asked(Start::NoAnswer(leaf(CORE), code), io.out));
+                }
             }
         };
         proof.protect_moved(home, input.profile)?;
