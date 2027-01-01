@@ -181,7 +181,7 @@ engine engine::foropen state::scoped state::sql vocabulary
 engine engine::goal assessment codex::session state::session try_result vocabulary
 engine engine::goaltry state::session try_result vocabulary
 engine engine::headless codex::headless codex::turns state::scoped state::sql vocabulary
-engine engine::hookclaims ledger registry state state::errors state::py state::records state::schema state::seam state::seam::hooks state::session state::spend state::sql vocabulary
+engine engine::hookclaims codex::home ledger registry state state::errors state::py state::records state::schema state::seam state::seam::hooks state::session state::spend state::sql vocabulary
 engine engine::keepgoing codex::home codex::turns control::keepgoing proof state::scoped state::sql vocabulary
 engine engine::localproof proof
 engine engine::localproof_diag_tests jsonx measured proof proof_view vocabulary
@@ -200,13 +200,13 @@ engine engine::promptqueue::ntc_tests proof state::sql
 engine engine::promptqueue::pictures images
 engine engine::push control::courier courier::launch courier::outbox courier::scoped report::reading state state::py state::scoped state::sql vocabulary
 engine engine::remote courier::launch courier::remote courier::resident state::py state::sql
-engine engine::resetmessage codex::credits codex::session control::resets
-engine engine::resetwatch codex::credits codex::home state state::py state::resets state::scoped state::session
+engine engine::resetmessage codex::credits codex::home codex::session control::resets
+engine engine::resetwatch codex::credits state state::py state::resets state::scoped state::session
 engine engine::resetwatch::choices
 engine engine::resetwatch::gaps
-engine engine::resetwatch::last vocabulary
+engine engine::resetwatch::last codex::home vocabulary
 engine engine::resetwatch::records
-engine engine::resetwatch::storage
+engine engine::resetwatch::storage codex::home
 engine engine::retries codex::account codex::headless vocabulary
 engine engine::sessions
 engine engine::silent codex::headless
@@ -307,7 +307,7 @@ engine runtime::ask arming ledger registry state::sql vocabulary
 engine runtime::ask::admission
 engine runtime::ask::question arming
 engine runtime::ask::questions
-engine runtime::claim codex::home ledger raised state vocabulary
+engine runtime::claim codex::home ledger raised state state::records vocabulary
 engine runtime::fault raised state
 engine runtime::faults seam state vocabulary
 engine runtime::lists vocabulary

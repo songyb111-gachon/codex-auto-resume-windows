@@ -100,10 +100,7 @@ impl Runtime {
         // answer here as in the ledger below: it never stops core's own recoveries for good.
         if record.category().present()
             == Some(car_policy::classify::failures::FailureCategory::UsageLimit)
-            && matches!(
-                self.state.mark("account_switch", "holds_pending"),
-                Ok(Some(_))
-            )
+            && connection.is_some_and(|db| matches!(self.state.claim_meets_hold(db), Ok(true)))
         {
             self.acted.borrow_mut().remove(&key_of(record.as_value()));
             return Ok(HookAnswer::Is(LedgerDecision::Hold));

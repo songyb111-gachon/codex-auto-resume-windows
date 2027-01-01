@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use super::errors::{Error, Result};
 use super::py;
-use super::schema::STEER_WORDS;
+use super::schema::{self, STEER_WORDS};
 use super::session::AdvancedState;
 use super::sql::{self, Row, float, int, string};
 use crate::vocabulary::{OpenOutcome, PlanWord, SteerReason, SteerState};
@@ -514,6 +514,12 @@ fn remember(db: &Connection, home: &str) -> Result<()> {
 }
 
 impl AdvancedState {
+    /// Whether a change of account still waits for its holds, asked on the claim's own connection: the claim never waits
+    /// for what another thread does with this state.
+    pub fn claim_meets_hold(&self, connection: &Connection) -> Result<bool> {
+        Ok(self.attach(connection)? && holds_pending(connection, schema::ATTACHED)?)
+    }
+
     pub fn previous_account(&self, home: &str) -> Result<Option<Row>> {
         let legacy = "SELECT 1 FROM account_seen WHERE NOT EXISTS
             (SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*')";

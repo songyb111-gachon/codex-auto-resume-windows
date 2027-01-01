@@ -50,6 +50,7 @@ pub mod pick;
 pub mod plugclaims;
 pub mod policy;
 pub mod read_batch;
+mod receipts;
 pub mod records;
 pub mod schedule;
 pub mod schema;
