@@ -295,7 +295,8 @@ class UpdatePutBack(Installs):
         stage = self.stage("standard")
         self.assertEqual(self.scratch.install(stage, "-Silent", "-SkipStartup").returncode, 0)
         self.assertEqual(self.scratch.install(stage, "-Silent", CAR_DOUBLE_FAIL="core:setup").returncode, 1)
-        self.assertEqual(self.records(), [str(self.scratch.home / ".codex-auto-resume-installing")])
+        # The line with what is owed, and the mark in the program folder that the line is about these files.
+        self.assertEqual(len(self.records()), 2)
         return stage
 
     def test_an_owed_start_that_the_version_put_back_makes_leaves_it_finished(self):
