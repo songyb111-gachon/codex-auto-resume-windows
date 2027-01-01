@@ -85,6 +85,34 @@ fn a_new_core_that_cannot_run_leaves_the_installed_version_as_it_was() {
     }
 }
 
+/// One that was ended after three minutes without a word is as little a version to go on with as one that was refused.
+#[test]
+fn a_new_core_that_never_answers_leaves_the_installed_version_as_it_was() {
+    let s = seed(false);
+    let before = trees(&s);
+    let mut case = scenario(false);
+    case.problem = "never answers";
+    let stop = case.run_install(&s, flags(false), false).unwrap_err();
+    assert_eq!(stop.recovery, Some(Recovery::UndoCopy));
+    assert_eq!(
+        stop.fault,
+        Some(crate::records::Fault::Unreadable(Unreadable::TimedOut))
+    );
+    assert_ne!(trees(&s), before);
+    let mut settling = Case {
+        recover: true,
+        running: 1,
+        reopen: stop.reopen,
+        ..Default::default()
+    };
+    let answer = settling.run_install(&s, flags(false), false);
+    assert!(answer.is_err() && settling.restored, "{answer:?}");
+    assert_eq!(trees(&s), before);
+    let lines = &settling.lines;
+    assert!(lines.contains(&M::StartedAgain.line().text), "{lines:?}");
+    assert!(!mapped(&s, "home", PHASE).exists());
+}
+
 /// A first installation leaves none of its programs behind, and ends there instead of beginning again.
 #[test]
 fn a_first_installation_whose_core_cannot_run_takes_its_files_away() {

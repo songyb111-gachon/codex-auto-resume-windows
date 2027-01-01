@@ -105,7 +105,7 @@ class NativeWindowTests(unittest.TestCase):
             "car-installer/src/install.rs": ["launch"],
             "car-window/src/app/replacement.rs": ["launch"],
             "car-window/src/bootstrap.rs": ["launch", "launch"],
-            "car-window/src/bootstrap/scratch.rs": ["start_listed", "start_listed"],
+            "car-window/src/bootstrap/scratch.rs": ["start_listed", "start_listed", "start_listed"],
             "car-window/src/bootstrap/tests.rs": ["start_listed"],
             "car-window/src/bridge/process.rs": ["launch", "launch", "start_listed", "start_listed"],
             "car-window/src/maintenance/worker.rs": ["launch"],

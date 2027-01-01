@@ -20,10 +20,11 @@ pub trait Transport {
     fn start(&mut self, request: Spawn) -> Answer<Self::Running>;
 }
 
-/// Supply car-codex's pairing::start_engine_here at the worker boundary.
-/// It holds a changeable image through the start and rechecks its signer.
-pub struct Native(pub fn(&Spawn, bool) -> Result<Child, SpawnError>);
-impl Transport for Native {
+/// A start of an engine that holds a changeable image until the process is there and rechecks its signer: car-codex's
+/// pairing::start_engine_here, or car-place's.
+pub type Starts<'a> = &'a dyn Fn(&Spawn, bool) -> Result<Child, SpawnError>;
+pub struct Native<'a>(pub Starts<'a>);
+impl Transport for Native<'_> {
     type Running = Captured;
     fn start(&mut self, request: Spawn) -> Answer<Captured> {
         if car_platform::realworld::launch_refused(request.argv()) {

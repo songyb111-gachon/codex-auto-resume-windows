@@ -380,12 +380,13 @@ jobs:
         env:
           PYTHONPATH: "src;tests"
         run: python -m unittest test_launcher_provenance
-      # Today's installer and the native one over the same scratch PCs. Nothing that ships calls the native one yet.
+      # The last script that installed by itself and the native installation over the same scratch PCs, and the Dashboard's own
+      # update of one.
       - name: The two installers side by side
         if: ${{ !cancelled() && steps.archives.outcome == 'success' }}
         env:
           PYTHONPATH: "src;tests"
-        run: python -X utf8 -m unittest test_native_install
+        run: python -X utf8 -m unittest test_native_install test_dashboard_place
       - name: List the pinned Rust finals for both editions
         id: pinned
         if: ${{ !cancelled() && steps.archives.outcome == 'success' }}

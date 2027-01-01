@@ -57,6 +57,7 @@ impl Scratch {
         let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
         let here = answer(&Asked {
             app: &self.0.join(r"archive\payload\app"),
+            home: None,
             words: &words,
             environment: &environment,
         })
@@ -119,6 +120,7 @@ fn what_needs_the_program_is_left_to_it() {
         let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
         let asked = Asked {
             app: Path::new(r"C:\no\such\app"),
+            home: None,
             words: &words,
             environment: &[],
         };

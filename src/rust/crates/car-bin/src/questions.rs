@@ -5,10 +5,10 @@
 //! What only the archive's own edition can do - to enter it, to settle it for another, to write its state for an older
 //! one - stays a start of its core: another edition's part is not in this program.
 
-use std::path::Path;
 use std::sync::Arc;
 
-use car_deploy::cores::{Asked, Asks, Reply};
+use car_deploy::cores::{Asked, Reply};
+pub use car_place::ask_word as ask;
 
 use crate::cli::Io;
 
@@ -65,15 +65,4 @@ fn answered(asked: &Asked<'_>) -> Reply {
         out: text(out),
         errors: text(errors),
     }
-}
-
-/// `word` asked of the archive at `root`, with this process's own variables, by its setup program: its code and lines.
-pub fn ask(asks: Asks, root: &Path, word: &str) -> Option<(i32, String)> {
-    let environment: Vec<_> = std::env::vars_os().collect();
-    let reply = asks(&Asked {
-        app: &root.join("payload").join("app"),
-        words: &[word.to_owned()],
-        environment: &environment,
-    })?;
-    Some((reply.code, reply.out))
 }

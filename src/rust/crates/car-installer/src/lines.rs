@@ -84,6 +84,8 @@ pub fn relay(
     }
     1
 }
+/// The line that proposes an archive to the Dashboard, to put in its place itself.
+pub const PLACE: &str = "setup: place ";
 #[derive(Default, Debug, Clone)]
 pub struct Notices {
     pub unconfirmed: bool,
@@ -96,6 +98,8 @@ pub struct Notices {
     pub desktop_taken: bool,
     pub blocked: Option<String>,
     pub handed_to: Option<String>,
+    /// The Dashboard puts the archive in its place itself, and the new version's Dashboard opens as this window closes.
+    pub placed: bool,
 }
 impl Notices {
     pub fn read(&mut self, s: &str) {
@@ -114,6 +118,11 @@ impl Notices {
         }
         if self.handed_to.is_none() {
             self.handed_to = handed_folder(s).map(str::to_owned)
+        }
+        if s.starts_with(PLACE) {
+            self.placed = true
+        } else if s.starts_with("setup: start ") {
+            self.placed = false // that was declined, and the setup program is asked for
         }
     }
 }

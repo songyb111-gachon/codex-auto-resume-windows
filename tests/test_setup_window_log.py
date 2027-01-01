@@ -21,7 +21,7 @@ class SourceTests(unittest.TestCase):
         self.assertLess(logged.index("fresh_log(&temp)"), logged.index("self.start(&temp, &Route::Window"))
         self.assertLess(logged.index("self.start("), logged.index("out.ended(code)"))
         self.assertIn('temp.join("CodexAutoResume-Setup.log")', carrier)
-        handover = (CRATES / "car-bin" / "src" / "lib.rs").read_text(encoding="utf-8")
+        handover = (CRATES / "car-place" / "src" / "lib.rs").read_text(encoding="utf-8")
         self.assertIn('pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";', handover)
 
 

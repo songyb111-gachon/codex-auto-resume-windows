@@ -126,7 +126,7 @@ impl Window {
     pub fn open_dashboard(&self) -> bool {
         self.code == Some(0)
             && self.flow.mode != Mode::Uninstall
-            && !self.notices.reopened
+            && (!self.notices.reopened || self.notices.placed)
             && (self.flow.mode == Mode::Update || self.flow.answers.open)
     }
     pub fn state(&self) -> State {
@@ -411,7 +411,7 @@ impl Window {
         self.bar.catch_up(clock);
         if self.filling && !self.closed && !self.bar.is_moving(clock) {
             self.filling = false;
-            if self.flow.relay {
+            if self.flow.relay || self.notices.placed {
                 return self.shut();
             }
             self.show(Page::Finish, clock)

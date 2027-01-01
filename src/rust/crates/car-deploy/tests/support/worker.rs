@@ -118,6 +118,9 @@ impl Worker for Case {
         // Its place, with the version it replaces still beside it.
         assert!(home.path().join(REQUIRED[0]).is_file());
         crate::points::at("first start", "core")?;
+        if self.problem == "never answers" {
+            return Err(Unreadable::TimedOut);
+        }
         Ok(self.unstarted)
     }
     fn claim(&mut self, home: &Folder) -> Answer<ClaimReply> {

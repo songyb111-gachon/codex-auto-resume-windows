@@ -205,7 +205,7 @@
     "post: failure_seen": "host-seen",
     "post: log": "host-menu",
     "post: numbers": "host-menu",
-    "rust-thread: src/rust/crates/car-bin/src/handed.rs | run_handed_after | thread::spawn": "excluded: the setup's hand-over to the installer, once in a process that ends",
+    "rust-thread: src/rust/crates/car-place/src/handed.rs | run_handed_after | thread::spawn": "excluded: the setup's hand-over to the installer, once in a process that ends",
     "rust-thread: src/rust/crates/car-bin/src/launcher.rs | relay | thread::spawn": "excluded: a launcher lives for one relay and ends",
     "rust-thread: src/rust/crates/car-bin/src/lib.rs | core_main | run_deep": "excluded: the program's own main, once in a process",
     "rust-thread: src/rust/crates/car-bin/src/lib.rs | setup_by | run_deep": "excluded: the program's own main, once in a process",

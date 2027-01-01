@@ -120,6 +120,39 @@ fn a_claim_is_read_as_the_script_reads_it() {
     ));
 }
 
+/// The core of an installation is gone and the archive's would stand in for it: whoever answers for that one is asked here
+/// too, and nothing of the archive starts.
+#[test]
+fn a_core_the_installation_lost_is_not_replaced_by_a_start_of_the_archives() {
+    fn answers(asked: &Asked<'_>) -> Option<Reply> {
+        assert!(asked.home.unwrap().ends_with("home"));
+        let code = (asked.words == ["watcher-running"]).then_some(5)?;
+        Some(Reply {
+            code,
+            ..Reply::failed()
+        })
+    }
+    let root = folder("lost");
+    let mut here = places(&root);
+    here.asks = Some(answers);
+    std::fs::create_dir_all(here.home.join(r"app\bin")).unwrap();
+    std::fs::create_dir_all(here.payload.join(CORE).parent().unwrap()).unwrap();
+    std::fs::write(here.payload.join(CORE), "not a program").unwrap();
+    let proof = VerifiedHome {
+        root: home::canonical(&here.home).unwrap(),
+        home: None,
+    };
+    let refusals = Refusals::default();
+    let registry = car_platform::registry::FakeRegistry::new();
+    let mut cores = Cores::new(&here, &refusals, |_, _| false, &registry);
+    let mut out = Lines::default();
+    for source in [Source::Installed(&proof), Source::Archive] {
+        assert_eq!(cores.run(source, Role::WatcherRunning, &mut out), Ok(5));
+    }
+    assert!(out.0.is_empty(), "{:?}", out.0);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 /// A core that is gone is said once, whoever asks and however often, and is a failure each time.
 #[test]
 fn a_core_that_is_gone_is_said_once() {

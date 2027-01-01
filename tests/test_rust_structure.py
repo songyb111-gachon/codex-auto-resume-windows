@@ -94,6 +94,9 @@ STANDARD_GRAPH = {
     "car-machine": set(),
     "car-brand": set(),
     "car-deploy": {"car-machine", "car-platform"},
+    # An archive put in its place by the process that has it unpacked, with the store's look at a database above car-deploy.
+    # Below the control layer, Codex's readers, the engine and the watcher: the Dashboard stands on it.
+    "car-place": {"car-deploy", "car-machine", "car-platform", "car-store"},
     "car-words": {"car-machine"},
     "car-config": {"car-machine"},
     "car-platform": {"car-machine"},
@@ -110,14 +113,16 @@ STANDARD_GRAPH = {
     # car-window uses car-ui and brand for drawing, machine JSON for the wire, platform peers and catalogs. The setup
     # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
     # car-installer's.
-    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # The Dashboard puts a downloaded version in this installation's place with car-place.
+    "car-window": {"car-brand", "car-installer", "car-machine", "car-place", "car-platform", "car-surface", "car-ui", "car-words"},
     # car-tray draws from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
                     "car-surface", "car-words"},
     "car-watcher": {"car-codex", "car-config", "car-control", "car-engine", "car-machine", "car-platform", "car-policy",
                     "car-scheduler", "car-store", "car-surface", "car-words"},
-    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-platform", "car-policy", "car-store", "car-surface",
+    "car-bin": {"car-config", "car-control", "car-deploy", "car-machine", "car-place", "car-platform", "car-policy", "car-store",
+                "car-surface",
                 "car-watcher", "car-words"},
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate
@@ -160,7 +165,7 @@ RANK = {
     "car-words": 1, "car-config": 1, "car-platform": 1,
     "car-policy": 2, "car-legacy": 2,
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
-    "car-engine": 4, "car-control": 4,
+    "car-engine": 4, "car-control": 4, "car-place": 4,
     "car-watcher": 5, "car-installer": 5,
     "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-setup": 7, "car-harness": 7,
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,

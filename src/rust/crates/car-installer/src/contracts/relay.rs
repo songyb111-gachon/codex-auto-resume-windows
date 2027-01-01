@@ -69,6 +69,35 @@ fn the_relay_opens_at_verification_and_only_success_closes_it() {
     }
 }
 
+/// The Dashboard under the setup window puts the archive in its place itself: it opens the new version and goes, as it does
+/// where the archive's setup program did it. What stopped is shown, and a handover after a `no` closes as it always did.
+#[test]
+fn an_archive_put_in_its_place_by_the_dashboard_closes_the_window_only_where_it_worked() {
+    let c = Clock::at_moment(Duration::ZERO);
+    let place = r"setup: place X:\Temp\unpacked -Handover update -Edition standard";
+    let start = r"setup: start X:\Temp\unpacked\setup.exe -Handover update -Edition standard";
+    for (lines, code, closes) in [
+        (vec![place], 0, true),
+        (vec![place], 1, false),
+        (vec![place, start], 0, false),
+        (vec![], 0, false),
+    ] {
+        let facts = Facts {
+            version: "2".into(),
+            from: "1".into(),
+            ..Default::default()
+        };
+        let mut w = work::running(Flow::update(facts, false), &c);
+        for line in &lines {
+            w.hear(&c, line);
+        }
+        w.ended(&c, code, false);
+        assert_eq!(w.closed, closes, "{lines:?} {code}");
+        assert_eq!(w.page == Page::Finish, !closes);
+        assert_eq!(w.open_dashboard(), code == 0);
+    }
+}
+
 #[test]
 fn only_well_formed_counts_disappear_from_the_log() {
     let c = Clock::at_moment(Duration::ZERO);

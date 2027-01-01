@@ -299,7 +299,8 @@ impl Folder {
         if info.len() > u64::from(limit) {
             return Err(ErrorKind::InvalidData.into());
         }
-        let mut bytes = Vec::new();
+        // Room for all of it at once: one that grows holds a large program twice over.
+        let mut bytes = Vec::with_capacity(info.len() as usize + 1);
         file.take(u64::from(limit) + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 != info.len() {
             return Err(ErrorKind::InvalidData.into());
@@ -461,7 +462,7 @@ impl Flushed<'_> {
         let name = dest.file_name().ok_or(ErrorKind::InvalidData)?;
         let written = parent.ordinary(Path::new(name))?;
         let stamp = written.metadata()?.last_write_time();
-        let mut check = Vec::new();
+        let mut check = Vec::with_capacity(self.bytes.len() + 1);
         written
             .take(self.bytes.len() as u64 + 1)
             .read_to_end(&mut check)?;

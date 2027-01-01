@@ -74,6 +74,10 @@ WORKSPACES = {"standard": ROOT / "src" / "rust", "advanced": ROOT / "src" / "adv
 MARKER = "setup-handover.json"
 MARKER_FORMAT = "codex-auto-resume/setup-handover/1"
 SETUP = "payload/app/bin/codex-auto-resume-setup.exe"
+# One more key of the marker, which every published bootstrap leaves unread: an installation that knows this layout may put
+# this archive in its place itself, and then the first program of it that starts is its core where it stays. None writes no
+# key, and every updater starts SETUP, as for the archives before it.
+PLACE = "1"
 
 # What each edition's Rust workspace builds into the archive's app/bin: built per edition.
 EDITION_BINARIES = {"codex-auto-resume.exe": "payload/app/bin/codex-auto-resume.exe",
@@ -792,8 +796,10 @@ def declare(stage: Path, edition: str, release: str) -> None:
 
 
 def marker(edition: str, release: str) -> bytes:
-    return (json.dumps({"format": MARKER_FORMAT, "version": release, "edition": edition, "setup": SETUP}) + "\n"
-            ).encode("utf-8")
+    said = {"format": MARKER_FORMAT, "version": release, "edition": edition, "setup": SETUP}
+    if PLACE is not None:
+        said["place"] = PLACE
+    return (json.dumps(said) + "\n").encode("utf-8")
 
 
 def stage_edition(stage: Path, edition: str, release: str, bins=None, legacy=None, window=None, launcher=None,
