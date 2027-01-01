@@ -18,13 +18,14 @@ from test_workflow_privilege import job, text
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 # The script brings the advanced package in from src/advanced/src. Where a run cannot import it, it cannot after this either.
-_alone, _paths = importlib.util.find_spec("codex_auto_resume_advanced") is None, list(sys.path)
+_alone = importlib.util.find_spec("codex_auto_resume_advanced") is None
 import codex_early as early
 
 
 def leave():
+    """Takes back the advanced package's folder alone: a module imported since has put folders of its own there."""
     if _alone:
-        sys.path[:] = _paths
+        sys.path[:] = [path for path in sys.path if path != str(ROOT / "src/advanced/src")]
         for name in [name for name in sys.modules if name.partition(".")[0] == "codex_auto_resume_advanced"]:
             del sys.modules[name]
 

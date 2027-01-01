@@ -2,7 +2,7 @@
 
 ## v0.6.31-beta — Updates that start fewer programs, and recoveries that keep going
 
-> **What waits goes on, and what you chose stays.** An update no longer starts a new program out of the temporary folder, which some antivirus programs stopped. One damaged record no longer holds every recovery back. In the advanced edition, messages leave only when, where and as often as you meant.
+> **What waits goes on, your choices stay.** An update no longer starts a new program out of the temporary folder, which some antivirus programs stopped. One damaged record no longer holds every recovery back, and advanced messages leave only as you meant.
 
 **Kind:** Bug fixes · New features · Under the hood
 
