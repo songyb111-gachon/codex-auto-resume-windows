@@ -30,10 +30,10 @@ RUST = {
         "", "the installed core makes or removes the Desktop shortcut, once, from the last page"),
     "car-installer dashboard.rs start": ("", "the installed Dashboard is opened at the end of an install, where the box says so"),
     "car-installer start.rs Start::program": (
-        "", "the setup program of a verified archive, under TEMP, where the Dashboard does not put it in its place itself (car_bin::place): the other edition, a version picked again or an older one, one whose layout it does not know, and inside an app installed as a package"),
+        "", "the setup program of a verified archive, under TEMP, where the Dashboard does not put it in its place itself (car_place::place): the other edition, a version picked again or an older one, one whose layout it does not know, and inside an app installed as a package"),
     "car-platform setup/answers.rs claim": (
         "", "the new core, under TEMP, once before a file moves: a security program that stops it is found out in time"),
-    "car-bin handed.rs run_handed_after": ("", "the archive's own window program, under TEMP, shows how far the installation is"),
+    "car-place handed.rs run_handed_after": ("", "the archive's own window program, under TEMP, shows how far the installation is"),
     "car-bin outside.rs by_script": (
         "powershell, start x2", "inside an app installed as a package alone: the archive's install.ps1, which starts the setup program again outside it"),
     "car-bin lib.rs open_dashboard_in": ("", "the installed Dashboard is opened after a handed-over installation that succeeded"),
@@ -53,6 +53,8 @@ RUST = {
     "car-window app/replacement.rs Follow::start": ("itself", "the Dashboard is replaced by a fresh one of itself after a theme or scale change"),
     "car-window maintenance/worker.rs setup": ("", "Repair runs the installed core's setup, at a click"),
     "car-window maintenance/worker.rs shown": ("", "a folder is shown in Windows' Explorer, at a click"),
+    "car-place installed.rs started": (
+        "", "while the Dashboard installs: the installed core answers what the archive's would be asked, or its predecessor where that is moved aside, a few times for each update"),
     "car-deploy cores.rs Cores::claim": ("", "the archive core checks ownership once before changing the home"),
     "car-deploy cores.rs Cores::first_start": (
         "", "the new core where it stays, once: a security program that stops it is found out before anything old is gone"),

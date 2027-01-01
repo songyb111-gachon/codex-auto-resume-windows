@@ -38,7 +38,6 @@ pub mod left;
 pub mod outside;
 #[rustfmt::skip]
 pub mod parsers_gen;
-pub mod place;
 pub mod questions;
 pub mod roles;
 pub mod script;
@@ -46,6 +45,7 @@ pub mod seam;
 pub mod setup;
 pub mod uris;
 
+pub use car_place::{FAILED, SETUP_LOG, UPDATING_DASHBOARD};
 pub use outside::inside_an_app;
 
 pub use handed::{
@@ -132,11 +132,6 @@ fn test_double(words: &[String]) -> Option<i32> {
 pub const EDITION_REFUSED: i32 = 14;
 /// Words the setup program does not take (argparse's code: "no such command" to whoever reads it).
 pub const USAGE: i32 = 2;
-/// Nothing could be done: no installer beside the program, a start Windows refused, an installation that failed.
-pub const FAILED: i32 = 1;
-/// The log the setup program keeps of what the installer printed, in the user's temporary folder: the folder it runs
-/// from is deleted by the bootstrap once it ends.
-pub const SETUP_LOG: &str = "CodexAutoResume-Setup.log";
 
 /// What the setup program was handed, in install.ps1's own words.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -400,10 +395,6 @@ fn open_dashboard() {
     };
     let _ = open_dashboard_in(&home, std::env::vars_os().collect());
 }
-
-/// The variable through which the bootstrap tells the installer which Dashboard waits for the update (its process
-/// id): the installer's close step spares that window, and it closes itself once this program has ended.
-pub const UPDATING_DASHBOARD: &str = "CODEX_AUTO_RESUME_UPDATING_DASHBOARD";
 
 /// What [`open_dashboard_in`] did with the installation's Dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

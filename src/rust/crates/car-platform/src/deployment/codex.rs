@@ -3,6 +3,24 @@ use crate::kernel::PackageRecord;
 use std::path::{Path, PathBuf};
 
 pub const CODEX_APP_NAME: &str = "OpenAI.Codex";
+/// Where Codex's own app puts its engine, `%LOCALAPPDATA%\OpenAI\Codex\bin\<hex>\codex.exe`, both resolved first.
+pub fn in_official_bin(program: &Path) -> bool {
+    let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|each| !each.is_empty()) else {
+        return false;
+    };
+    in_bin(&Path::new(&local).join(r"OpenAI\Codex\bin"), program)
+}
+fn in_bin(bin: &Path, program: &Path) -> bool {
+    let (Ok(bin), Ok(program)) = (bin.canonicalize(), program.canonicalize()) else {
+        return false;
+    };
+    let Ok(below) = program.strip_prefix(&bin) else {
+        return false;
+    };
+    let names: Vec<_> = below.iter().filter_map(|name| name.to_str()).collect();
+    let hex = |name: &str| !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_hexdigit());
+    matches!(names[..], [folder, leaf] if hex(folder) && leaf.eq_ignore_ascii_case("codex.exe"))
+}
 pub fn newest_in_bin() -> Option<String> {
     newest_in_bin_with(false)
 }
@@ -94,4 +112,33 @@ pub fn plugin_request(
         .collect();
     env.push(("OTEL_SDK_DISABLED".into(), "true".into()));
     crate::spawn::Spawn::new(argv).with_env(env)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_bin;
+
+    #[test]
+    fn only_codex_in_a_build_folder_of_its_own_bin_is_where_codex_puts_it() {
+        let root = std::env::temp_dir().join(format!("car-official-bin-{}", std::process::id()));
+        let bin = root.join("bin");
+        for (place, ours) in [
+            (r"bin\0af9\codex.exe", true),
+            (r"bin\0af9\CODEX.EXE", true),
+            (r"bin\builds\codex.exe", false),
+            (r"bin\0af9\sub\codex.exe", false),
+            (r"bin\0af9\other.exe", false),
+            (r"bin\codex.exe", false),
+            (r"elsewhere\0af9\codex.exe", false),
+        ] {
+            let program = root.join(place);
+            std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+            std::fs::write(&program, "codex").unwrap();
+            assert_eq!(in_bin(&bin, &program), ours, "{place}");
+        }
+        let round = bin.join(r"0af9\..\..\elsewhere\0af9\codex.exe");
+        assert!(!in_bin(&bin, &round));
+        assert!(!in_bin(&bin, &bin.join(r"0af9\gone.exe")));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

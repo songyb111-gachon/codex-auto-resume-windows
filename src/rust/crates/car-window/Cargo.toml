@@ -13,10 +13,10 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-car-bin = { path = "../car-bin" }
 car-brand = { path = "../car-brand" }
 car-installer = { path = "../car-installer" }
 car-machine = { path = "../car-machine" }
+car-place = { path = "../car-place" }
 car-platform = { path = "../car-platform", features = ["ui"] }
 car-surface = { path = "../car-surface" }
 car-ui = { path = "../car-ui" }

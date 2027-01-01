@@ -2,6 +2,7 @@
 //! starts, and for `-Answers`, whose four lines are what a program that starts this one with that switch is told.
 use std::path::Path;
 
+pub(crate) use car_place::ask;
 pub use car_platform::setup::answers::*;
 
 use crate::setup::EXIT_OK;
@@ -10,23 +11,6 @@ use crate::setup::EXIT_OK;
 /// ([`ANSWERED`], the home, the core, the token). The one-file Setup asked so up to v0.6.30.
 pub const ANSWERS_SWITCH: &str = "-Answers";
 pub const ANSWERED: &str = "answers: home, core, token";
-
-pub(crate) fn ask(
-    root: &Path,
-    home: Option<&Path>,
-    update: bool,
-    asks: Option<crate::deploy::Asks>,
-) -> Answers {
-    let here = asks.map(|asks| move |word: &str| crate::questions::ask(asks, root, word));
-    let question = Question {
-        root,
-        home,
-        update,
-        env: None,
-        here: here.as_ref().map(|here| here as _),
-    };
-    question.ask(&|| false)
-}
 
 /// `codex-auto-resume-setup.exe -Answers`: the answer, on standard output. Its code: 0, with
 /// four lines where there is an answer and none where there is not; [`crate::FAILED`] with the sentence where the new core

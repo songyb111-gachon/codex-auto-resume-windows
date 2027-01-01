@@ -119,11 +119,7 @@ fn scratch_handover() {
 fn apart(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
     let lock = env::var("CAR_PROOF_LOCK").unwrap();
     assert!(lock.starts_with(r"Local\car-double-"));
-    let with = place::With {
-        installer: car_bin::deploy::Installer::apart(&lock),
-        ..Default::default()
-    };
-    install_with(home, archive, with, said)
+    install_with(home, archive, &place::Installer::apart(&lock), said)
 }
 
 /// What the Dashboard has for itself, in KiB: now, and the most so far.

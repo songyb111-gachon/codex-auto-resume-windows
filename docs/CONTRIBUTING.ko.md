@@ -829,7 +829,7 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 | 바깥의 한 가지씩 | `car-words`(문구 목록), `car-config`(경로), `car-platform`(Windows를 부르는 모든 코드) |
 | 판단 | `car-policy`(설정, 실패 분류, 판이 채우는 플러그), `car-legacy`(예전 설치가 실행하는 이름) |
 | 저장소, 읽기, 표면 | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy`(설치본의 파일) |
-| 엔진과 제어 | 받은 것을 통해서만 Codex와 저장소에 닿는 `car-engine`, 창과 브리지와 패널이 부르는 `car-control` |
+| 엔진과 제어 | 받은 것을 통해서만 Codex와 저장소에 닿는 `car-engine`, 창과 브리지와 패널이 부르는 `car-control`, 풀어 놓은 버전을 설치본의 자리에 넣는 `car-place` |
 | 그 위 | `car-watcher`, `car-installer` |
 | 프로그램 | `car-bin`, `car-host`(`car_core.dll`), `car-window`, `car-tray` |
 

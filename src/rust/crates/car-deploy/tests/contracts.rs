@@ -501,7 +501,7 @@ fn reader_protocols() {
 
 #[test]
 fn handed_log_protocol() {
-    let source = include_str!("../../car-bin/src/handed.rs");
+    let source = include_str!("../../car-place/src/handed.rs");
     let marker = source
         .split("pub const PROGRESS_END: &str = \"")
         .nth(1)

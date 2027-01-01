@@ -2,12 +2,12 @@
 //! versions, whose whole answer is read at the end, and an update and a pick, whose lines the setup window hears as they
 //! come. Nothing here is on the UI thread, and a run that takes too long is left to end by itself, never ended.
 use crate::data::Data;
-use car_bin::place;
 use car_installer::{
     lines,
     progress::{self, counted},
     start::{self, HOME, LINE, OWNER, PAGE, Start},
 };
+use car_place as place;
 use car_platform::{
     pwsh,
     spawn::{Child, Spawn, SpawnError, Stream, SystemStarter},
@@ -348,12 +348,12 @@ impl Input {
 /// Puts an unpacked archive in the place of this installation: its code, or `None` before anything was done.
 type Place = fn(&Path, &start::Placed, &mut dyn FnMut(&str)) -> Option<i32>;
 fn install(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
-    install_with(home, archive, place::With::default(), said)
+    install_with(home, archive, &place::Installer::default(), said)
 }
 fn install_with(
     home: &Path,
     archive: &start::Placed,
-    with: place::With,
+    installer: &place::Installer,
     said: &mut dyn FnMut(&str),
 ) -> Option<i32> {
     let archive = place::Archive {
@@ -362,7 +362,7 @@ fn install_with(
         picked: archive.picked,
         skip_startup: archive.skip_startup,
     };
-    place::place(&archive, with, said)
+    place::place(&archive, installer, said)
 }
 
 /// One run the setup window hears.

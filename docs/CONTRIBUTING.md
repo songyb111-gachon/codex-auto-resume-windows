@@ -922,7 +922,7 @@ A crate depends only on crates in the rows above its own:
 | One outside thing each | `car-words` (catalogs), `car-config` (paths), `car-platform` (every Windows call) |
 | Decisions | `car-policy` (settings, failures, the plug an edition fills); `car-legacy` (the names an older install starts) |
 | Stores, readers, surfaces | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy` (an installation's own files) |
-| Engine and control | `car-engine`, which reaches Codex and the store only through what it is given; `car-control`, which the windows, the bridge and the panel call |
+| Engine and control | `car-engine`, which reaches Codex and the store only through what it is given; `car-control`, which the windows, the bridge and the panel call; `car-place`, which puts an unpacked version in an installation's place |
 | Above them | `car-watcher`, `car-installer` |
 | Programs | `car-bin`, `car-host` (`car_core.dll`), `car-window`, `car-tray` |
 

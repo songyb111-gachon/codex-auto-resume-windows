@@ -39,7 +39,7 @@ impl Scratch {
             asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
-            codex: Native(|_, _| panic!("no engine was found")),
+            codex: Native(&|_, _| panic!("no engine was found")),
         };
         let code = install(
             &Installer::scratch(&self.lock()),
@@ -84,7 +84,7 @@ fn the_thread_that_holds_the_lock_is_let_in_and_holds_it_still() {
             asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
-            codex: Native(|_, _| panic!()),
+            codex: Native(&|_, _| panic!()),
         };
         let code = install(&Installer::scratch(&name), &archive, outside, &mut |line| {
             said.push(line.text.clone())
