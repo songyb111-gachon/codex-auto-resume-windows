@@ -243,9 +243,8 @@ file signed by anyone else: up to v0.6.26 the bundled Python interpreter (`pytho
 and its DLLs) kept the Python Software Foundation's signature, and two Visual C++ runtime DLLs
 Microsoft's.
 
-The watcher itself contacts no GitHub host. In the standard edition the code that reaches the network is the
-PowerShell installer. The Rust core imports no networking library, and a test keeps
-networking modules out of the Python sources, with the exceptions given above. The update check and the compatibility refresh are that same installer,
+The watcher itself contacts no GitHub host. In the standard edition the code that reaches the network is one
+PowerShell script, `scripts\bootstrap.ps1`. The Rust core imports no networking library. The update check and the compatibility refresh are that same script,
 run by a button rather than on a schedule, and never by the watcher. A Codex
 process, including one this tool starts, may refresh Git marketplaces of its own accord;
 that is Codex's behaviour, and once installing has
@@ -454,8 +453,10 @@ a conversation, project or folder name containing a curly quote could run as a c
 through v0.5.6 the Start Menu shortcut's paths were written into its script the same way;
 those come from where the tool is installed rather than from a conversation. v0.5.7 fixed
 both. The Rust core starts processes with argument lists. Only the install batch file uses a command line
-through the system cmd.exe. Installing, uninstalling and the plugin's setup use PowerShell
-scripts as well (`install\install.ps1`, `scripts\bootstrap.ps1`), and the installer runs
+through the system cmd.exe. From v0.6.31 the setup program installs in its own process, and starts that batch file
+only for a removal or inside an app installed as a package. The archive's `install\install.ps1` passes an
+installation on to the setup program and removes an installation; the plugin's setup is a PowerShell script too
+(`scripts\bootstrap.ps1`). The installer runs
 the `codex plugin` commands listed above. The update check and, from v0.6.5, the compatibility
 refresh are `scripts\bootstrap.ps1` too, started from the window by Windows PowerShell's full
 path; the refresh then runs this installation's own validator once, to check what it

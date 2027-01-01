@@ -161,10 +161,9 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   standard edition's binaries carry no networking code: the only HTTPS and TLS code in the Rust tree
   (car-platform's `winhttp` and `tls` modules) is called by the advanced edition's courier alone, and
   the standard core imports no networking library (no `winhttp.dll`, no `ws2_32.dll`), so the watcher
-  opens no connection of its own. The Python sources in `src/` that the core replaces, still in the
-  tree as the reference its tests compare it with, import no networking module either - nor, in the
-  advanced edition, its package's `src/advanced/src/` but for its courier - and a test fails if one gains
-  such an import. That is a property of the code, not a sandbox. In the advanced edition, from v0.6.20, the courier (the package's `courier/`) is the
+  opens no connection of its own. The Python packages the core replaced, which its tests read at tag
+  `v0.6.26` as the reference, import no networking module either - nor does the advanced edition's package there, but for
+  its courier - and a test fails if one holds such an import. That is a property of the code, not a sandbox. In the advanced edition, from v0.6.20, the courier (the package's `courier/`) is the
   one exception, and only while push notices, the status feed, the status server or Telegram's commands are on: a
   short-lived process of its own that sends to the services a person typed in and reads status.openai.com - or, for the
   last two, a resident one that listens on 127.0.0.1 or reads the paired Telegram bot (*The courier*, under

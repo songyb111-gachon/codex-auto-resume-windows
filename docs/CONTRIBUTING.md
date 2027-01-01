@@ -8,7 +8,7 @@ properties intact.
 
 - Windows 10/11. The product is Windows-only, and so is most of the test suite.
 - Python 3.13 or newer, standard library only, for the test suite, the build scripts and the Python
-  sources in `src/`. From v0.6.27 the product itself is the Rust core and an archive bundles no
+  engine at tag `v0.6.26`, which the tests compare the core with. From v0.6.27 the product itself is the Rust core and an archive bundles no
   Python. Differential tests, short soaks, live evidence validation and release builds need the
   published tag `v0.6.26` locally. In a shallow checkout run `git fetch origin tag v0.6.26` first.
   Optional local installation comparisons skip when the tag is absent. CI requires it.
@@ -281,7 +281,7 @@ What an archive takes from `assets/` and `scripts/` is named file by file in `sc
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`), so a new picture or script stays out of the release until it
 is named there and `tests/test_release_size.py` is told what reads it. The archive's
 `docs/CHANGELOG.md` is the entry of its own version and a line that says where the whole changelog
-is. In the Python archive, the bundled runtime is trimmed to `scripts/build/runtime_keep.json`; the build then runs
+is. In the Python archive of up to v0.6.26, which builds only from that tag, the bundled runtime is trimmed to `scripts/build/runtime_keep.json`; the build then runs
 `scripts/build/runtime_check.py` under what is left, which imports every staged module and reads every import
 statement of the staged code and of the kept standard library. After moving to a new Python the build
 stops until `python` and `sha256` in that list are changed, and then that check names each import the

@@ -252,7 +252,7 @@ v0.6.29-beta.4부터의 릴리스 워크플로 순서입니다. 처음 둘은 �
 압축 파일이 `assets/`와 `scripts/`에서 가져가는 것은 `scripts/build/make_release.py`에 파일별로 적혀 있습니다
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`). 그래서 새 그림이나 스크립트는 거기에 적고 `tests/test_release_size.py`에
 무엇이 읽는지 알려 주기 전까지 릴리스에 들어가지 않습니다. 압축 파일의 `docs/CHANGELOG.md`는 그 버전의 항목과,
-전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
+전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. v0.6.26까지의 Python 압축 파일(이제 그 태그에서만 빌드할 수 있습니다)에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
 빌드는 남은 런타임으로 `scripts/build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
 라이브러리의 import 문을 모두 읽습니다. 새 Python으로 옮기면 그 목록의 `python`과 `sha256`을 고칠 때까지 빌드가
 멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 압축 파일에는

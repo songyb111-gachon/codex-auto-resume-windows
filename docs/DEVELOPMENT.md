@@ -3,8 +3,8 @@
 This project was built in five phases (0 to 4) by one human maintainer working with two AI coding tools.
 This page covers the work up to the v0.5 releases; [CHANGELOG.md](CHANGELOG.md) and
 [ROADMAP.md](ROADMAP.md) cover later work, including the Rust port in v0.6.27.
-The differential harness reads the published Python packages from the local Git tag `v0.6.26`.
-Some older tests still read the checkout's Python sources directly.
+The Python packages left the source tree in v0.6.31. The differential harness and the older tests read them from the
+local Git tag `v0.6.26` (`scripts/build/ref26.py`).
 For the windows, see `src/rust/crates/` today and the release tags for the earlier C# implementation.
 It is recorded here because the *investigation* is a large part of the value: most of the effort went
 into finding out what the Windows ChatGPT/Codex desktop app actually supports, and into proving what
@@ -134,9 +134,9 @@ artifacts, audits both editions, checks the older bootstraps, runs rustdiff and 
 
 ## The day the bundled Python moves
 
-From v0.6.27 no release archive bundles Python: the product is the Rust core. This checklist now serves the Python archive
-`scripts/build/make_release.py` still builds without `--rust` and the Python the release workflow runs its tests and build scripts on
-(`bundled_runtime`); steps 2 and 4 matter only to that archive.
+From v0.6.27 no release archive bundles Python: the product is the Rust core. This checklist now serves the Python the
+release workflow runs its tests and build scripts on (`bundled_runtime`). Steps 2 and 4 are about the Python archive, which can
+only be built from a checkout of tag `v0.6.26` now that its packages have left the tree.
 
 The rest of this page is history; this section is a checklist. The bundled runtime is pinned on purpose and moves only when
 someone decides it does. Everything below was tried against 3.15.2 while the runtime stayed on 3.14, so moving to 3.15 is this

@@ -63,8 +63,10 @@ unzip.
 The setup program is the release archive of [From the release archive](#from-the-release-archive)
 in one file. It carries that archive byte for byte, with the archive's SHA-256 beside it. When you
 start it, it checks the archive against that digest and stops if they differ, unpacks it into a new
-folder of its own in your temporary folder, runs the archive's own `Install.cmd` there - the same
-installer - and then removes that folder. From v0.6.16 it does this in a window of its own, in the
+folder of its own in your temporary folder, installs from there and then removes that folder. From v0.6.31 it
+does the whole installation itself, in its own process, as the archive's setup program does; until v0.6.30 it
+ran the archive's `Install.cmd` there, and it still does for a removal, or when it was started from inside an app
+installed as a package. From v0.6.16 it does this in a window of its own, in the
 Dashboard's look - the theme your installation is set to, where there is one - and in your Windows language (you
 can pick another): it says what it installs, which
 edition and version, and where; asks only what the installer has a choice about - whether to run at
@@ -83,8 +85,8 @@ it again, and the installer says so only of such a window. With `-Silent` it doe
 downloads nothing. Codex may refresh an earlier Git marketplace if its registration survives.
 Setup needs no administrator rights and no prerequisites. It loads DLLs from Windows' System32
 folder only, so a DLL lying beside it in Downloads is never loaded, and it stops if a `.config` file
-is beside it. Started from a command line, it passes switches such as `-SkipStartup` on to
-`Install.cmd`, and refuses anything but switches and plain words.
+is beside it. Started from a command line, it takes the switches `Install.cmd` takes, such as
+`-SkipStartup`, and refuses anything but switches and plain words.
 
 If setup stops before it finishes, close anything holding the files and run the same installer again.
 For an unfinished first installation, the window asks about Windows sign-in again. For an update, it keeps
@@ -244,7 +246,7 @@ Foundation's signature. The two files still named `runtime\python.exe` and `runt
 programs of this project's, unsigned too, that only an earlier version's updater or registration starts:
 each passes a command line an earlier version used on to the program that does that work now, and refuses
 any other. On the setup program's route SmartScreen asks about the setup program alone: what
-it unpacks carries no downloaded-file mark, so the `Install.cmd` inside is not asked about again.
+it unpacks carries no downloaded-file mark, so nothing inside is asked about again.
 On every route, Smart App Control, where it is turned on, may block its
 unsigned programs: the watcher `CodexAutoResume.exe`, the core `codex-auto-resume.exe` the settings window
 and the commands run, the settings window `CodexAutoResumeSettings.exe` and
@@ -1911,8 +1913,8 @@ Design rules enforced in code:
   within a Windows session.
 - **Exact thread only.** Thread ids are validated as canonical UUIDs and passed as separate argv
   elements. The Rust programs start every process from one place, with an argument list and no
-  shell, and a test reads their source for any other start. The one exception is the setup program's
-  start of the archive's `Install.cmd`: a batch file needs the system's `cmd.exe` (`/d /s /v:off /c`), and that
+  shell, and a test reads their source for any other start. The one exception is the one-file setup program's
+  start of the archive's `Install.cmd`, from v0.6.31 only for a removal or inside an app installed as a package: a batch file needs the system's `cmd.exe` (`/d /s /v:off /c`), and that
   command line is built only from a checked path and plain switches. In the Python engine no code uses
   `shell=True`, `os.system`, `eval` or `exec`, and every subprocess gets an argument list.
 - **Only what it can classify.** A failure it cannot classify is not retried, and neither is any
@@ -2065,7 +2067,7 @@ workspaces' own tests run with `cargo test --locked` in `src/rust/` and in `src/
 There is also an opt-in live check against your real environment. It verifies binary discovery,
 app pairing, loaded-state classification, and usage reading. It sends no message to any
 conversation; reading usage does ask OpenAI for your current usage through Codex, as the watcher
-does before a resume. It runs on the Python engine:
+does before a resume. It runs on the Python engine, from a checkout of tag `v0.6.26`:
 
 ```powershell
 $env:CODEX_AR_LIVE = '1'; $env:PYTHONPATH = 'src'; python -m unittest tests.test_integration_live
