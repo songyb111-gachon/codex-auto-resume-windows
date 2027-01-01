@@ -114,3 +114,47 @@ fn scratch_handover() {
     }
     fs::write(path("CAR_SAID"), said).unwrap();
 }
+
+/// The installation under the test's own lock; everything else of it is the product's.
+fn apart(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
+    let lock = env::var("CAR_PROOF_LOCK").unwrap();
+    assert!(lock.starts_with(r"Local\car-double-"));
+    let with = place::With {
+        installer: car_bin::deploy::Installer::apart(&lock),
+        ..Default::default()
+    };
+    install_with(home, archive, with, said)
+}
+
+/// What the Dashboard has for itself, in KiB: now, and the most so far.
+fn memory() -> String {
+    let (now, most) = car_platform::ownprocess::memory().unwrap();
+    format!("{} {}", now / 1024, most / 1024)
+}
+
+#[test]
+#[ignore = "called by test_dashboard_place, which puts this program where the Dashboard of a scratch installation is"]
+fn scratch_update() {
+    let said = car_machine::stack::run_deep(|| {
+        let home = home().unwrap();
+        let window = tests::Window::answering(true);
+        let request = Request::update(&env::var("CAR_TO").unwrap(), false, None);
+        let mut talk = Talk::new(&home, &request, &window, &|_| None).unwrap();
+        talk.place = apart;
+        let shell = pwsh::executable().unwrap();
+        let plan = plan(&shell, &home, &request, Some(talk.start.token())).unwrap();
+        let mut said = format!("memory\t{}\n", memory());
+        let child = SystemStarter.start_listed(&plan).unwrap();
+        let output = follow(child, request.limit(), Some(talk)).unwrap();
+        writeln!(said, "memory\t{}", memory()).unwrap();
+        writeln!(said, "end\t{:?}", output.end).unwrap();
+        for line in window.heard() {
+            writeln!(said, "heard\t{line}").unwrap();
+        }
+        for line in output.printed.lines() {
+            writeln!(said, "printed\t{line}").unwrap();
+        }
+        said
+    });
+    fs::write(path("CAR_SAID"), said).unwrap();
+}

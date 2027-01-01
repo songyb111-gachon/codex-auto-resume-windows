@@ -30,7 +30,7 @@ RUST = {
         "", "the installed core makes or removes the Desktop shortcut, once, from the last page"),
     "car-installer dashboard.rs start": ("", "the installed Dashboard is opened at the end of an install, where the box says so"),
     "car-installer start.rs Start::program": (
-        "", "the Dashboard starts the setup program just verified, under TEMP: PowerShell would be stopped for it more often"),
+        "", "the setup program of a verified archive, under TEMP, where the Dashboard does not put it in its place itself (car_bin::place): the other edition, a version picked again or an older one, one whose layout it does not know, and inside an app installed as a package"),
     "car-platform setup/answers.rs claim": (
         "", "the new core, under TEMP, once before a file moves: a security program that stops it is found out in time"),
     "car-bin handed.rs run_handed_after": ("", "the archive's own window program, under TEMP, shows how far the installation is"),

@@ -112,13 +112,14 @@ MUST_RUN = {
     "tests/test_rust_stub_machine.py": (_STANDARD + "car-core-stub.exe",),
 }
 BUILT = "built"         # --must-run's word for all of them
-# What a test says when it skips for want of a build, and the three that may: (its file, what it says, why it is no hole). All
+# What a test says when it skips for want of a build, and the four that may: (its file, what it says, why it is no hole). All
 # are run by rust.yml's package job, where cargo builds the programs and packs them (tests/test_rust_lanes.py holds it).
 NOT_BUILT = re.compile(r"\bnot built\b|\bbuilt no\b", re.I)
 IN_PACKAGE = (
     ("tests/test_rust_release.py", re.compile(r"not built here: CodexAutoResume(-Advanced)?-Setup-v[\w.-]+\.exe")),
     ("tests/test_launcher_provenance.py", re.compile(r".* was not built by cargo in this checkout \(no [\w-]+\.d\)")),
-    ("tests/test_native_install.py", re.compile(r"the native installation or a program of its scratch PC is not built")))
+    ("tests/test_native_install.py", re.compile(r"the native installation or a program of its scratch PC is not built")),
+    ("tests/test_dashboard_place.py", re.compile(r"the native installation or a program of its scratch PC is not built")))
 
 
 def _load(name: str, path: Path):

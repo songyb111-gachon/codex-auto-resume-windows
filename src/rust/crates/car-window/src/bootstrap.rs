@@ -348,13 +348,21 @@ impl Input {
 /// Puts an unpacked archive in the place of this installation: its code, or `None` before anything was done.
 type Place = fn(&Path, &start::Placed, &mut dyn FnMut(&str)) -> Option<i32>;
 fn install(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
+    install_with(home, archive, place::With::default(), said)
+}
+fn install_with(
+    home: &Path,
+    archive: &start::Placed,
+    with: place::With,
+    said: &mut dyn FnMut(&str),
+) -> Option<i32> {
     let archive = place::Archive {
         root: &archive.folder,
         home,
         picked: archive.picked,
         skip_startup: archive.skip_startup,
     };
-    place::place(&archive, place::With::default(), said)
+    place::place(&archive, with, said)
 }
 
 /// One run the setup window hears.
