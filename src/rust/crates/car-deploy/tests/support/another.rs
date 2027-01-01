@@ -325,7 +325,18 @@ fn a_record_that_cannot_be_read_ends_in_no_installation_that_cannot_go_on() {
                 fs::remove_file(mapped(&s, "home", &name)).unwrap();
             }
             whole(&s, route, NEW, &what);
-            nothing_waits(&s, &what);
+            // The same run goes on from what its setup had answered, which was that no watcher was seen yet.
+            let owed = case
+                .lines
+                .iter()
+                .any(|line| line.contains("could not be confirmed"));
+            assert!(
+                !owed || (record.is_none() && accepted(phase, point)),
+                "{what}"
+            );
+            if !owed {
+                nothing_waits(&s, &what);
+            }
             if route == "update" {
                 assert!(
                     before && s.path(r"home\accounts\scratch").exists(),
@@ -526,5 +537,17 @@ fn what_the_way_in_had_read_is_what_stood_before_the_cut_was_settled() {
         } else {
             assert_eq!(collect(&s.path("home")), before);
         }
+    }
+}
+
+#[test]
+fn a_removal_does_not_read_a_choice_of_another_version_that_is_damaged() {
+    for bytes in [&b"{"[..], b"{\"version\": 2}"] {
+        let s = cut_at("update", Phase::Copying, Checkpoint::Completed);
+        s.put(&format!(r"home\{}", records::pick::PICK), bytes);
+        let (code, lines, s) = uninstall::of_what_stands(s, &["-Uninstall"], None);
+        assert_eq!(code, 0, "{lines:?}");
+        assert!(!mapped(&s, "home", records::pick::PICK).exists());
+        assert!(s.path(r"home\accounts\scratch").exists());
     }
 }
