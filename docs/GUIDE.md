@@ -858,6 +858,8 @@ ownership information. It never acquires a lock on the app's file.
   Codex's files - and shows, for every version of Codex the log names, how many records it holds,
   how many were delivered and how the rule above counts them (worked, failed, neither, or worked
   and failed), what was left out and why, the report's SHA-256, and the whole report under them.
+  From v0.6.31 no report is written while a log file that is there cannot
+  be read, since it may name another version of Codex around any record: the window says so, and *Write again* tries again.
   *Copy report* copies exactly the text the SHA-256 is of, and *Write again* reads the records
   anew. Each version's part is the body codex-compat-reporter writes, except that its progress
   counts are left empty, because the Dashboard does not read Codex's history. Nothing is sent and

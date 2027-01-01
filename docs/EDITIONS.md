@@ -768,7 +768,8 @@ a schedule) and [C8](STANDARDS.md#c-network) (the status page sees this PC's add
 you choose and keep in sync with a tool of your own - OneDrive, Syncthing, whatever you already use - and
 the Overview gains an **Other PCs** list of the files your other PCs put there: each one's name, whether its
 watcher runs, how many recoveries wait, its next check and when it wrote. There is nothing to press on a
-row: it only reads. This program never contacts another PC, and there is no network code in it: whatever
+row: it only reads. From v0.6.31 a press on a heading puts the list in order by it: once for up, again for down, a
+third time for the usual order, which stands until you choose. This program never contacts another PC, and there is no network code in it: whatever
 moves the file is your tool. The folder may also be a network share (`\\server\share\...`, or a drive letter
 mapped to one): Windows reaches it, and this program only opens files there. The file holds the status the
 status file for other tools holds (counts by closed state, the usage last read, the version, the engine's word) and the name you give this PC, and no
@@ -1284,7 +1285,9 @@ automations are the official way to schedule work; these wait for usage and go t
 
 A message is scheduled with **Schedule...** - on this capability's card on the Advanced features page, or under
 Pending's list, where it stands in one place after Cancel all and Rescan whatever row is chosen - both opening the same
-editor. From then on it is managed on Pending, whose one list holds
+editor. From v0.6.31 its times are every quarter of an hour (before, whole hours); a message saved with another minute keeps it. To pick
+the conversation, **Find a conversation...** searches them by name, and from v0.6.31 a press on its heading sorts the list: up, down, then the
+usual order again. From then on it is managed on Pending, whose one list holds
 every message still to go and every reset rule still to act as rows after the recoveries (from v0.6.19; v0.6.19-beta.2 had a Scheduled tab for them).
 There is no tab strip and the list stays flat; its **Kind** column tells a recovery, a scheduled message (with what it
 does while a turn runs) and a reset rule apart, and a row says the conversation, where it stands and when it goes,
@@ -1560,7 +1563,8 @@ hour and - with three readings over fifteen minutes at least, and only when the 
 around when none would be left at that pace, beside the reset time. A flat list shows each project's input, cached input,
 output, reasoning and turns over the last 7, 30 or 90 days (**Days shown**; 7 by default), a total line, and each
 project's conversations on demand; a project is named as Codex names it, else by its folder's name, read when the
-page is shown and never kept. **Save as CSV...** writes the numbers - day, project, the five counts, and lifetime
+page is shown and never kept. From v0.6.31 **Order** puts the projects, and the conversations in each, by name instead of by the largest use
+first, which stays the usual order. **Save as CSV...** writes the numbers - day, project, the five counts, and lifetime
 totals where only those are known - to a file you choose in the save dialog. A conversation the rollout files gave
 nothing for shows its lifetime total, as Codex keeps it. Where these counts failed their measurement (MTOK) on your
 Codex, no rollout file is read at all and the list shows each conversation's lifetime total instead. Where they were not
