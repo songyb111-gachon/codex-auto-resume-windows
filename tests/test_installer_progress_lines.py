@@ -286,10 +286,14 @@ class RouteTests(unittest.TestCase):
 
     def test_a_setup_program_asks_only_for_its_window(self):
         setup = source("install")
-        self.assertIn("environment(std::env::vars_os(), out.window())", setup)
+        self.assertIn("environment(std::env::vars_os(), out.window(), out.confirmation.as_ref())", setup)
         self.assertRegex(setup, r"!\[VARIABLE, ANSWERED, CONFIRM\]\s*\.iter\(\)\s*"
                                 r"\.any\(\|name\| key\.eq_ignore_ascii_case\(name\)\)")
-        self.assertRegex(setup, r'if window \{\s+for key in \[VARIABLE, ANSWERED\] \{\s+env.push\(\(key.into\(\), "1".into\(\)\)\)')
+        self.assertRegex(setup, r'if window \{\s+env.push\(\(VARIABLE.into\(\), "1".into\(\)\)\);')
+        # An answer about the sign-in goes along only where the window showed the question: a first installation.
+        self.assertIn('Some(Confirmation::SignIn) => env.push((ANSWERED.into(), "1".into())),', setup)
+        self.assertEqual(setup.split("#[cfg(test)]")[0].count("ANSWERED.into()"), 1)
+        self.assertRegex(source("carrier"), r"if flow.mode == crate::Mode::Install && !flow.upgrade\(\) \{\s+Some\(Confirmation::SignIn\)")
 
     def test_the_dashboard_s_update_asks_only_for_its_window_and_keeps_no_progress_line(self):
         dashboard = source("bootstrap", "window")
