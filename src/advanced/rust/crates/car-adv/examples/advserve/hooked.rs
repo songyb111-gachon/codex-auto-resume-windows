@@ -387,7 +387,9 @@ impl AnyCode for Hooked {
         })
     }
     fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.spoke_with("text", &[record, text], |code| Asked(code).text(record, text))
+        self.spoke_with("text", &[record, text], |code| {
+            Asked(code).text(record, text)
+        })
     }
     fn sender(&mut self, record: &Value) -> Spoke {
         // The chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs): a replaced sender
@@ -412,10 +414,14 @@ impl AnyCode for Hooked {
         self.spoke("tick", |code| Asked(code).tick(view))
     }
     fn start_route(&mut self, request: &Value) -> Spoke {
-        self.spoke_with("start_route", &[request], |code| Asked(code).start_route(request))
+        self.spoke_with("start_route", &[request], |code| {
+            Asked(code).start_route(request)
+        })
     }
     fn partition(&mut self, records: &Value) -> Spoke {
-        self.spoke_with("partition", &[records], |code| Asked(code).partition(records))
+        self.spoke_with("partition", &[records], |code| {
+            Asked(code).partition(records)
+        })
     }
     fn supervise(&mut self, facts: &Value) -> Spoke {
         self.spoke_with("supervise", &[facts], |code| Asked(code).supervise(facts))
@@ -427,7 +433,9 @@ impl AnyCode for Hooked {
         self.spoke_with("unloaded", &[record], |code| Asked(code).unloaded(record))
     }
     fn admission(&mut self, failure: &Value) -> Spoke {
-        self.spoke_with("admission", &[failure], |code| Asked(code).admission(failure))
+        self.spoke_with("admission", &[failure], |code| {
+            Asked(code).admission(failure)
+        })
     }
     fn sessions(&mut self) -> Spoke {
         self.spoke("sessions", |code| Asked(code).sessions())
