@@ -390,6 +390,12 @@ impl Run<'_> {
         // A watcher nobody has asked to stop runs on over files nobody has touched.
         // The installation that follows asks it itself.
         let must_end = moved || (self.record.progress.stop_requested && !self.goes_on);
+        // What the version put back owes its own setup. Once a tree has moved no watcher runs any more, and this run need
+        // not be the one that stopped it: the installation before it may have been cut after it had.
+        let touched = changed
+            || self.record.progress.stop_requested
+            || self.record.progress.conversion_possible
+            || moved && self.intent().running;
         if self.goes_on
             && matches!(self.saved()?.rollback, Undo::Forward | Undo::Reversing)
             && self.lost()?
@@ -445,9 +451,7 @@ impl Run<'_> {
             // The version that follows sets itself up in its place, and starts the watcher that is still owed.
             let code = if back
                 && !self.goes_on
-                && (changed
-                    || self.record.progress.stop_requested
-                    || self.record.progress.conversion_possible)
+                && (touched || self.intent().running && self.watching(io) == Ok(1))
             {
                 require(home::can_restart(self.home))?;
                 let old = &self.intent().source.as_ref().ok_or(Fault::Damaged)?.version;
@@ -469,14 +473,8 @@ impl Run<'_> {
                 Undo::Registered
             })?;
         }
-        let unconfirmed = back
-            && self.intent().running
-            && (self.goes_on
-                || io.worker.run(
-                    Source::Installed(self.site.proof),
-                    Role::WatcherRunning,
-                    io.out,
-                ) != Ok(0));
+        let unconfirmed =
+            back && self.intent().running && (self.goes_on || self.watching(io) != Ok(0));
         if unconfirmed && !self.goes_on && self.saved()?.rollback != Undo::Unconfirmed {
             say(io.out, M::RestartUnconfirmed);
         }
@@ -530,16 +528,21 @@ impl Run<'_> {
         );
         Ok(Some(Resolution::Restored(if unconfirmed {
             Registration::Unconfirmed
-        } else if changed
-            || self.record.progress.stop_requested
-            || self.record.progress.conversion_possible
-        {
+        } else if touched {
             Registration::Confirmed
         } else {
             Registration::Unchanged
         })))
     }
 
+    /// What the version that stands says of its watcher: 0 it runs, 1 it does not, else nobody knows.
+    fn watching(
+        &self,
+        io: &mut Services<'_, impl Environment, impl Transport>,
+    ) -> crate::event::Answer<i32> {
+        let installed = Source::Installed(self.site.proof);
+        io.worker.run(installed, Role::WatcherRunning, io.out)
+    }
     fn skip_startup(&self) -> bool {
         self.other_startup.unwrap_or(self.intent().skip_startup)
     }
