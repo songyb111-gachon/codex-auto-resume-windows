@@ -272,7 +272,8 @@ describes.
 
 From v0.6.2 there are two routes, and both end in the same installer with `--keep-state`:
 extracting the archive and running `Install.cmd`, or the Dashboard's update button, whose
-verification step v0.6.2 repaired. An installation still on v0.6.0 or v0.6.1 carries the
+verification step v0.6.2 repaired. In v0.6.31 and later the button makes the same
+installation without that installer: the Dashboard puts the checked files in place itself. An installation still on v0.6.0 or v0.6.1 carries the
 update script that could not verify what it downloaded, so move it by installing the
 archive the ordinary way.
 
@@ -593,7 +594,7 @@ What you may see because of that:
   When that happens to a program the installer is about to start, the installer names the file, says whether
   anything was changed, and stops or puts the earlier version back where it can. It says "may have" where Windows
   does not say what happened to the file. An update that stopped before it changed anything leaves the installed version
-  running. From v0.6.31, an update to a newer version that the Dashboard installs starts no program out of the temporary folder: the
+  running. An update to a newer version begun in the Dashboard of v0.6.31 or later starts no program out of the temporary folder: the
   Dashboard puts the files in their place itself, asks what it has to know of the core that is installed, and the first new program that starts is the new core, from
   the installation's own folder. If the PC does not let it run, the earlier version is put back and goes on. A change of edition, an older version and the
   same version again still start the setup program of that version from the temporary folder. From v0.6.28, the release workflow scans both archives, unpacked too, and both setup programs with Windows

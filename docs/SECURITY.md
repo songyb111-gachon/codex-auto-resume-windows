@@ -239,8 +239,16 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   stopped gets nothing installed and the state left as it was, though the request stands and it may
   stop later, with nothing to start it again - converts the state in one transaction after a copy, and
   answers on one closed line that must agree with its exit code. A conversion that fails starts the
-  installed watcher again and installs nothing. Only then does the archive's installer run, with the
-  edition change passed to it only on a change and only to installers that know editions. While it
+  installed watcher again and installs nothing. Only then is the version installed. An older version, the
+  same one again or the other edition is installed by the archive's own installer, started from the
+  temporary folder, with the edition change passed to it only on a change and only to installers that
+  know editions. From v0.6.31 a newer version of the same edition - this one, or the update that
+  *Check for updates* offers - is put in place by the Dashboard itself. It agrees only to the folder
+  this run unpacked, with no link on the way to it, and holds that folder meanwhile; it asks the
+  installed core, never the archive's, and the first new program to start is the new core in the
+  installation's own folder, before the way back is closed. Where the Dashboard runs inside an app
+  installed as a package, where the installed core is missing, or where the archive names another
+  layout, the archive's installer does it. While either
   runs, the window greys every action button, Start watcher included, so the window
   cannot start the current watcher between the conversion and the installer. Nor does reading the
   state put it back meanwhile: while an installation holds its lock, the window, the panel, Codex's

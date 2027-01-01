@@ -88,10 +88,12 @@ folder only, so a DLL lying beside it in Downloads is never loaded, and it stops
 is beside it. Started from a command line, it takes the switches `Install.cmd` takes, such as
 `-SkipStartup`, and refuses anything but switches and plain words.
 
-If setup stops before it finishes, close anything holding the files and run the same installer again.
+If setup stops before it finishes, close anything holding the files and run a setup program again. From v0.6.31 it
+need not be the same one: whichever setup program or update of v0.6.31 or later comes next, of another version or
+edition too, first puts right what was left and then does what you asked, and uninstalling works as well.
 For an unfinished first installation, the window asks about Windows sign-in again. For an update, it keeps
 your settings and pending recoveries and restarts a watcher the update stopped. If you were switching
-editions, confirm the switch again. Repair remains available for a completed installation of the same version.
+editions, you may have to confirm the switch again. Repair remains available for a completed installation of the same version.
 
 From v0.6.16, `-Silent` installs without a question and without waiting for a key:
 `CodexAutoResume-Setup-vX.Y.Z.exe -Silent`, which is how `winget` runs it. Nothing else changes: it prints what
@@ -296,6 +298,14 @@ where GitHub refused because the requests it allows a network (60 an hour, which
 for everyone on it) have run out, it says so and when the limit resets, and **Install another version...** says the
 same. The command line prints `releases: rate-limited <reset>` or `releases: unread`.
 
+**Who puts an update in its place.** From v0.6.31 the Dashboard does it itself once the download has passed its checks: no
+program starts from the temporary folder the download was unpacked in. What has to be known is asked of the version that is installed, and the
+first new program to start is the new core, in the installation's own folder, while the version you had can still come back.
+If that core cannot start or does not answer, that version is put back and goes on. The version you have does the
+update, so this begins with the first update after v0.6.31. The new version's own setup program, started from the temporary
+folder, still does a first installation, a change of edition, an older version or the same one again, an update asked for
+on the command line or by the plugin, and one over an installation whose core is missing.
+
 **Which versions update in the app.** Every installation from v0.6.0 on updates with **Check for updates**, in the
 edition it has, keeping your settings, history and everything waiting. Three pre-releases cannot read their own version in
 that check, which then says it is unavailable: v0.6.6-alpha, v0.6.6-beta and v0.6.9-alpha. v0.5.x has no update check at
@@ -345,7 +355,7 @@ The switch also waits if the app cannot tell whether it can safely withdraw a qu
 you edited alone.
 
 If your first installation was interrupted and v0.6.29-beta, v0.6.29-beta.2 or v0.6.29-beta.3 cannot read the
-installation record, finish the installation with the installer you started with, then use **Install another version...**.
+installation record, finish the installation with the installer you started with, or with a setup program of v0.6.31 or later, then use **Install another version...**.
 
 **Pre-releases too.** Pre-releases are offered as releases are, older and newer, in either edition: one
 you pick by name and confirm is installed as a release would be, an older one with your state converted
@@ -372,7 +382,7 @@ final and is never sent again, a conversation that waited for you or whose conti
 deliver is switched off, and Observe only, if it is on, becomes a pause. A watcher that does not stop
 within the minute gets nothing installed and its state left as it was, but it was asked to stop and may
 still do so afterwards, and nothing starts it again then: if the header says it is not running, press
-**Start watcher**. A conversion that fails starts the watcher again and installs nothing. Then the version's own installer runs in the setup window, headed as an install of another version, with the download and the steps filling its bar, and ends with its exit code and its log; it keeps every record, your pause and the
+**Start watcher**. A conversion that fails starts the watcher again and installs nothing. Then the version is installed in the setup window - by its own installer, or, from v0.6.31, by the Dashboard itself where it is a newer version of the edition you have - headed as an install of another version, with the download and the steps filling its bar and its exit code and log at the end; it keeps every record, your pause and the
 sign-in choice. A version older than v0.6.16 knows neither the entry in Settings > Apps nor the uninstaller kept
 for it, so picking one over an installation that has them first removes both. While all this runs, every action button on the page is greyed, **Start watcher**
 included.
