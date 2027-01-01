@@ -276,7 +276,8 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(listed, ["setup-handover.json"])
             said = json.loads(read(archive, "setup-handover.json"))
             self.assertEqual(said, {"format": "codex-auto-resume/setup-handover/1", "version": VERSION,
-                                    "edition": edition, "setup": "payload/app/bin/codex-auto-resume-setup.exe"})
+                                    "edition": edition, "setup": "payload/app/bin/codex-auto-resume-setup.exe",
+                                    "place": "1"})
             self.assertIn(said["setup"], names(archive))
             self.assertLessEqual(len(read(archive, "setup-handover.json")), 65536)
 
