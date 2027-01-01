@@ -14,7 +14,7 @@ class SourceTests(unittest.TestCase):
     def test_the_window_runs_through_the_log_and_the_name_is_the_handovers(self):
         live = (INSTALLER / "live.rs").read_text(encoding="utf-8")
         self.assertIn("let args = answered.switches(&refs(&args));\n"
-                      "        archive.logged(answered.confirmation(), &args, &mut |d| updates.tell(d))", live)
+                      "        archive.logged(&answered, &args, &mut |d| updates.tell(d))", live)
         self.assertNotIn("archive.start(", live)
         carrier = (INSTALLER / "carrier.rs").read_text(encoding="utf-8")
         logged = carrier.split("pub fn logged(", 1)[1].split("\n    }", 1)[0]
