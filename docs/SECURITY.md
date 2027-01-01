@@ -125,9 +125,10 @@ which the installer reads once to open the new version where it was and deletes.
 Apps starts copies the Dashboard program into a new folder of its own in the temporary folder,
 `%TEMP%\CodexAutoResume-Uninstall-<random>`, so that the installation can be deleted while the window shows it;
 a small note, `%LOCALAPPDATA%\CodexAutoResume-Uninstall-<random>.pending`, names that folder and the copy by the numbers
-Windows gave them. Windows does not delete a program that runs, so from v0.6.31 the copy and its note stay when it has ended, and
+Windows gave them; if it cannot be written, the uninstall goes on without it. Windows does not delete a program that runs, so from v0.6.31 the copy and its note stay when it has ended, and
 no other program is started to delete them. The watcher of a later installation, as it starts, and the next uninstall
-read the note and remove only a folder and a program that still carry those numbers.
+read the note and remove only a folder and a program that still carry those numbers, or an empty folder or empty copy
+left by an uninstall that was cut off before the numbers were noted.
 
 **Never reads**: `auth.json`, tokens, cookies, authorization headers, or process memory. The Codex
 processes it starts use Codex's own stored sign-in. The exception is the advanced edition's two
@@ -270,12 +271,14 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
 - **Process arguments and scripts.** The Rust core starts processes through one
   starter (car-platform's `spawn`). It passes argument lists except for the install batch file,
   which uses the system cmd.exe /d /s /v:off /c. Windows PowerShell runs the
-  installer, the uninstaller and the plugin's setup script; the core uses it to raise
-  notifications (the list of running ChatGPT and Codex
-  processes is not its: since v0.6.24 it is one Toolhelp snapshot in the program's own process, of which
+  archive's `install\install.ps1`, which removes an installation or passes an installation on to the setup
+  program, and the plugin's setup script. The core raises a notification through Windows' own interface in its
+  own process from v0.6.31, and starts PowerShell for it, once, only when Windows answers that the interface is not
+  registered or that it rejected the call (the list of running ChatGPT and Codex
+  processes is not PowerShell's either: since v0.6.24 it is one Toolhelp snapshot in the program's own process, of which
   only the ChatGPT.exe and codex.exe rows are kept; nor, from v0.6.28, are the Start Menu and Desktop
   shortcuts, which the core makes and reads through Windows' shortcut interface in its own process, on a thread
-  of its own with a limit of 60 seconds). It receives its values - the toast text - as
+  of its own with a limit of 60 seconds). PowerShell receives its values - the toast text - as
   environment variables read by a constant script (car-platform's `pwsh`). Verified script files can also take arguments. PowerShell
   does not parse an environment variable's value as code, so no character in a conversation title
   or a folder name can change what runs. The core starts PowerShell by its full path under
@@ -676,8 +679,8 @@ edition - and the setup window says so first; it offers a box, off unless ticked
   view). When Codex starts the plugin's MCP server, and recovery is not paused, no watcher runs, no
   installation is in progress and this installation's launcher is there, the server starts the
   watcher. Where Codex's job would end what the server starts, it asks WMI to
-  (`Win32_Process.Create`): one constant PowerShell script, run by PowerShell's full System32 path
-  with the command line in an environment variable, windowless. The watcher's parent is then WMI's
+  (`Win32_Process.Create`), from v0.6.31 by calling it in the server's own process; until v0.6.30 one constant
+  PowerShell script asked. It is windowless. The watcher's parent is then WMI's
   own host, outside Codex's job, so closing Codex does not end it. The command line is core's, built
   from this installation's own launcher; the route never starts a second watcher, sends nothing and
   claims nothing.
@@ -765,9 +768,9 @@ Dashboard's service for a test notice, a Telegram pairing or a reading now), win
 starting process's job object made KILL_ON_JOB_CLOSE, one per installation under a named mutex. It
 sends, then exits; that run never listens. Every HTTP request is HTTPS with the certificate verified (Windows'
 store, TLS 1.2 or later, never downgraded), no redirect followed, no user name or password in an
-address, no IP literal or loopback host; a body of at most 4 KiB, a reply read to 64 KiB; e-mail goes over SMTP on 465 (TLS) or 587 (STARTTLS), the server verified. SMTP's greeting carries this computer's
-DNS or Windows name: inside TLS on 465, but on 587 also once in the clear, before STARTTLS; nothing else of a message or a
-sign-in goes before the encryption. Its hosts
+address, no IP literal or loopback host; a body of at most 4 KiB, a reply read to 64 KiB; e-mail goes over SMTP on 465 (TLS) or 587 (STARTTLS), the server verified. From v0.6.31 SMTP's
+greeting is the fixed `[127.0.0.1]`, never this computer's name; up to v0.6.30 it carried the DNS or Windows name, on
+587 also in the clear, before STARTTLS. Nothing of a message or a sign-in goes before the encryption. Its hosts
 are the ones a person types (an ntfy topic, a webhook, an SMTP server on 465 or 587), api.telegram.org
 for a Telegram bot, and status.openai.com for the status feed. A push carries a closed event, a
 failure category word, `task N` and the time - never a title, a path, an id, an error's text or a

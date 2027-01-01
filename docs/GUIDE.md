@@ -1918,11 +1918,12 @@ Design rules enforced in code:
 - **Only what it can classify.** A failure it cannot classify is not retried, and neither is any
   category listed as never recovered under
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
-- **Values are data, not script.** Windows PowerShell runs the installer, the uninstaller and the
-  plugin's setup script. The tool's own code also uses it, each time with a fixed script, to raise Windows notifications
-  (and, until v0.6.24, to list the ChatGPT/Codex processes and, until v0.6.27, to create the Start Menu shortcut). Values such
-  as a conversation title or a folder name reach those scripts as environment variables, which the
-  scripts read as plain text and do not run. Releases v0.4.0 through v0.5.6 wrote those names into
+- **Values are data, not script.** Windows PowerShell runs the archive's `install.ps1`, the uninstaller and the
+  plugin's setup script. From v0.6.31 the tool's own code uses it only, with one fixed script, for a notification Windows
+  does not take from the program directly (until v0.6.30 for every notification, until v0.6.24 to list the ChatGPT/Codex
+  processes and until v0.6.27 to create the Start Menu shortcut). Values such
+  as a conversation title or a folder name reach that script as environment variables, which it
+  reads as plain text and does not run. Releases v0.4.0 through v0.5.6 wrote those names into
   the script text, where a name containing a curly quote could run PowerShell; v0.5.7 and later
   pass them only as data.
 - **No duplicate resume.** The interruption is durably reserved before any external process can

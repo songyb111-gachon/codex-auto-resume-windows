@@ -61,11 +61,11 @@
   ],
   "reviewed": {
     "docs/CHANGELOG.md": "f6a815178000ba0b89be5e70036cbd8719cbeb243d3c38a804b53ca399cbea86",
-    "docs/CONTRIBUTING.md": "b5980637a36da0c6fd3b7a69a4974fc8106bd33e955ae7eaf7670a8980f924c7",
+    "docs/CONTRIBUTING.md": "2155bc63ff7789c8dba4f9c79d1df8e56e1c4cf34172e5c1dd80f959a45c3c2b",
     "docs/CONTRIBUTORS.md": "66da95b22e0518aa76b0ed7ce37863b0675143660b82efcd574e8a9b235e4548",
-    "docs/PRIVACY.md": "ffe36d1e364452de49c20dd8ded4973121a8c7a4193a41334d557032da2300fe",
+    "docs/PRIVACY.md": "f5ce224f8e8508105b726de21da4a8031eed97edbdb4e0db06f6e33eceaa7ee4",
     "README.md": "ac4c203410ed84cf94c36b80a92a32b3272aeedf32ae7fb3e98c705a07b4280a",
-    "docs/SECURITY.md": "6c3c3157887fad71ff67e369484d8ecbd2baa6f9ed6b093bd3fce7a4ee809b49",
+    "docs/SECURITY.md": "c57a6310c89cc4fe616d8e60add2c7c74892dd00d71fadb1de3eb2ffc1ad9248",
     "docs/SUPPORT.md": "6a25709d8a9445e20d8d7081d6b4ae285998eebfa2bad6c9d9f009d0b9bdfb40",
     "docs/BRAND.md": "fde6d2d037537ec42071c626ca81c6efed75fb4dc92f361f58b765fc8170349f",
     "docs/COMPARISON.md": "f370b932f2c7da52a13f67304df74e1f206b64c11bbc6fc374b2d2e8c32eaa23",
@@ -75,8 +75,8 @@
     "docs/FEATURE_MATRIX.md": "dab4e5e4bd47e87f78fe82941740ed896a652aae2d5b66c12c904d78f2f3a7b3",
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
     "docs/ROADMAP.md": "750e0dd4176a151385ba9ef2ff6dd61c6c78f593a6b113576aabb67ceb9c723f",
-    "docs/GUIDE.md": "22fc4b3dccb81ffede7a416f7340a037c2e3441d556e507743bd6647c1f4970a",
+    "docs/GUIDE.md": "4644c270aa296cd77dbe217aafd839fac9e4f7267046b15cbda6b0e997970af3",
     "docs/STANDARDS.md": "e629e7fc98e7999f4022a077400b8b9ccc242ed0a8b01f6e95b4ff55d5250ae3",
-    "docs/EDITIONS.md": "3c1b3dc36cbb3e4565cc59265154402c45849386979fd10a4413969e8703bf32"
+    "docs/EDITIONS.md": "10237d37066460fdbe4b0cba039094d04564473af5e29bad468cd293dfd8e7ed"
   }
 }

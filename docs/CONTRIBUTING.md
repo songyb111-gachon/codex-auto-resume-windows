@@ -605,7 +605,7 @@ documents. To change something there:
 - **Korean prose** — change the `.ko.md` file on `dev`, beside its English page.
   `scripts/ko_branch.json` maps each one to the English page it replaces. What stays English is listed there too, with the
   reason: the licence, because a translated licence is a second licence, the Codex
-  skill, because it instructs Codex rather than a person, the maintainer's winget note, and the file the generator writes for ko.
+  skill, because it instructs Codex rather than a person, two notes for developers under `tests/`, and the file the generator writes for ko.
 
 `python scripts/ko_sync.py --check` on dev shows what a sync would do without writing anything.
 Adding a Korean page means adding the file and its mapping entry in the same commit;
@@ -920,11 +920,12 @@ A crate depends only on crates in the rows above its own:
 | --- | --- |
 | Pure data and rules | `car-machine` (states, gates, JSON), `car-brand` (colours) |
 | One outside thing each | `car-words` (catalogs), `car-config` (paths), `car-platform` (every Windows call) |
-| Decisions | `car-policy` (settings, failures, the plug an edition fills); `car-legacy` (the names an older install starts) |
-| Stores, readers, surfaces | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy` (an installation's own files) |
+| Decisions | `car-policy` (settings, failures, the plug an edition fills); `car-legacy` (the names an older install starts); `car-deploy` (an installation's own files) |
+| Stores, readers, surfaces | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui` |
 | Engine and control | `car-engine`, which reaches Codex and the store only through what it is given; `car-control`, which the windows, the bridge and the panel call |
 | Above them | `car-watcher`, `car-installer` |
 | Programs | `car-bin`, `car-host` (`car_core.dll`), `car-window`, `car-tray` |
+| The one-file Setup | `car-setup` |
 
 `car-harness` is for the tests alone, and no crate depends on it. The `car-adv-*` crates have layers of their own over
 the standard ones, and nothing in `src/rust/` names them. Every edge is written down: `src/rust/tools/check_groundwork.py`
