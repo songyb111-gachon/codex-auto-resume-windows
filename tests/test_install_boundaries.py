@@ -28,7 +28,7 @@ if ((Stop-WatcherBeforeConversion -Home_ $OwnedHome -WaitSeconds 0) -ne $true) {
         # The bootstrap reads the manifest even without an engine. Exercise its actual
         # handover, including the empty version older installers still expect.
         hand = h.region(h.bootstrap, "        $mode = 'install'", "        Step ('Handing over")
-        self.run_body(h.BOOT, h.Install.prelude + """
+        self.run_body(h.BOOT, """
 $unpacked = $OwnedHome
 $foundVersion = [string](Get-InstalledVersion $OwnedHome)
 $targetEdition = $foundEdition = 'standard'
