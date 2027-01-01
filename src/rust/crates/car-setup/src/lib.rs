@@ -48,7 +48,7 @@ fn install(given: &Given<'_>) -> Option<Work> {
 
 fn answers(folder: &Path, word: &str) -> Option<(i32, String)> {
     let (_, asks) = lock()?;
-    car_bin::questions::ask(asks?, folder, word)
+    car_bin::questions::ask(asks?, folder, None, word)
 }
 
 /// The installer's own lock, and who answers for the archive's core.

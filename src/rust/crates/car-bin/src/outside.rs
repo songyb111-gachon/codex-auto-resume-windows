@@ -3,38 +3,19 @@
 //! reads it. The bootstrap of a published version starts the setup program right there, so the way out is taken here,
 //! with the archive's own script: it runs again outside the app and starts the setup program there ([`crate::script`]).
 
-use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read};
 use std::sync::mpsc;
 
-use car_platform::kernel::{HostState, host_app};
 use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
+
+pub use car_place::outside::inside_an_app;
 
 use crate::deploy::{self, Call};
 use crate::{FAILED, Own};
 
-/// What a run that left an app's package marks its follower with (install.ps1's Resolve-OutsideRun, the bootstrap's).
-const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
-
 /// Installs outside the app this run is in, and says every line; its code, or `None` where nothing was started.
 pub type Leaves = fn(&Call, &mut dyn FnMut(&str)) -> Option<i32>;
-
-/// The app Windows takes this run for a part of - a parent of it is one installed as a package. None for a run that has
-/// left one already; the mark goes no further than this run.
-pub fn inside_an_app(environment: &mut Vec<(OsString, OsString)>) -> Option<String> {
-    let mark = |name: &OsString| name.eq_ignore_ascii_case(OUTSIDE);
-    let marked = environment
-        .iter()
-        .any(|(name, value)| mark(name) && value == "1");
-    environment.retain(|(name, _)| !mark(name));
-    if marked {
-        return None;
-    }
-    let found = host_app(None, None);
-    (found.state == HostState::Inside)
-        .then(|| found.app.unwrap_or_else(|| "another app".to_owned()))
-}
 
 /// The installation: in this process, or outside `app`. Where that cannot be started it is done here all the same, and
 /// said once.

@@ -152,6 +152,11 @@ $dashboardFolder = [string]$env:CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP
 $env:CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP = $null
 if ($dashboardFolder -cnotmatch '^[0-9a-f]{32}\z' -or -not $env:CODEX_AUTO_RESUME_UPDATING_DASHBOARD -or
     -not [Console]::IsInputRedirected) { $dashboardFolder = '' }
+# The layout of an archive that Dashboard can put in its place itself, so that no program of it starts out of TEMP. Held against
+# the archive's own word (setup-handover.json, `place`), and believed only beside the folder above.
+$dashboardPlaces = [string]$env:CODEX_AUTO_RESUME_DASHBOARD_PLACES
+$env:CODEX_AUTO_RESUME_DASHBOARD_PLACES = $null
+if (-not $dashboardFolder) { $dashboardPlaces = '' }
 
 $PluginRoot = Split-Path -Parent $PSScriptRoot
 $AllowedHosts = @('github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com')
@@ -2132,7 +2137,11 @@ function Read-SetupHandover {
             throw ('The archive''s setup handover names no program of its own: ' + $field.setup)
         }
         $python = ($names -ccontains 'install/install.ps1') -or ($names -ccontains 'payload/runtime/python.exe')
-        return [pscustomobject]@{ Setup = $field.setup; Python = $python }
+        # Which layout it has, for an installation that puts it in its place itself. Anything but a text is none.
+        $place = @($said.PSObject.Properties.Match("place"))[0]
+        $layout = ''
+        if ($null -ne $place -and $place.Value -is [string]) { $layout = $place.Value }
+        return [pscustomobject]@{ Setup = $field.setup; Python = $python; Place = $layout }
     } finally { $archive.Dispose() }
 }
 
@@ -2256,6 +2265,18 @@ function Request-DashboardStart {
     if ($null -ne $code) { return @{ Road = 'ended'; Code = $code } }
     if ($ran) { return @{ Road = 'ended'; Code = 1 } }
     return @{ Road = 'here'; Code = $null }
+}
+
+function Request-DashboardPlace {
+    # Asks the Dashboard that started this run to put the verified archive in its place itself, and waits for that: its code,
+    # or $null where the window does not (`no`), before anything was done - then the setup program is started, as for everybody
+    # else. A window that is gone or says something else may have been half way, so nothing is started after it: 1.
+    param([string]$Unpacked, [string[]]$Handed)
+    Write-Host ('setup: place ' + $Unpacked + ' ' + ($Handed -join ' '))
+    $answer = [string][Console]::In.ReadLine()
+    if ($answer -ceq 'no') { return $null }
+    if ($answer -cmatch '^ended (-?[0-9]{1,10})\z') { return [int64]$Matches[1] }
+    return 1
 }
 
 function Write-HandedOver {
@@ -3553,6 +3574,15 @@ try {
                 $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $expected))
                 $file.Write($bytes, 0, $bytes.Length)
             } finally { $file.Dispose() }
+        }
+        # An update of what is there, in the edition it has. -Force is for what is not, and the new version's own program does that.
+        if ((Test-Path variable:dashboardPlaces) -and $dashboardPlaces -and $handover.Place -ceq $dashboardPlaces -and
+            $mode -cne 'install' -and -not $Force -and $plan.Verdict -ceq 'same' -and $standing -eq -1) {
+            $placed = Request-DashboardPlace -Unpacked $unpacked -Handed $handed
+            if ($null -ne $placed) {
+                $started = $true
+                exit $placed
+            }
         }
         Step ('Handing over to the setup program of v' + $target + '. Its own window installs it.')
         # The Dashboard starts it where it can (Request-DashboardStart): no PowerShell then starts a program out of TEMP.

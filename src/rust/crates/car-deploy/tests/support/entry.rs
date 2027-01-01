@@ -39,7 +39,7 @@ impl Scratch {
             asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
-            codex: Native(|_, _| panic!("no engine was found")),
+            codex: Native(&|_, _| panic!("no engine was found")),
         };
         let code = install(
             &Installer::scratch(&self.lock()),
@@ -84,7 +84,7 @@ fn the_thread_that_holds_the_lock_is_let_in_and_holds_it_still() {
             asks: None,
             reads: |_, _| false,
             registry: &car_platform::registry::FakeRegistry::new(),
-            codex: Native(|_, _| panic!()),
+            codex: Native(&|_, _| panic!()),
         };
         let code = install(&Installer::scratch(&name), &archive, outside, &mut |line| {
             said.push(line.text.clone())
@@ -237,4 +237,16 @@ fn the_expectations_a_bootstrap_writes_hold_the_home_to_what_it_saw() {
         // The line has gone: the installation was finished, or taken away, by somebody else.
         assert!(!home.matches(&seen(None)), "{written}");
     }
+}
+
+/// A person reads the log.
+#[test]
+fn a_program_that_was_silent_is_said_to_have_been_silent() {
+    assert_eq!(
+        reason(Fault::Unreadable(Unreadable::TimedOut)),
+        "codex-auto-resume.exe did not answer within 3 minutes."
+    );
+    // The words the log already has for Codex.
+    let codex = M::TimedOut(3).line().text;
+    assert!(codex.starts_with("  [!]  Codex did not answer within 3 minutes"));
 }

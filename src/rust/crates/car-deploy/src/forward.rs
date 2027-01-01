@@ -22,6 +22,7 @@ use std::path::Path;
 include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
+pub use inspect::app_version;
 pub(crate) use inspect::{edition, version};
 pub use recover::{Registration, Resolution};
 pub(crate) use recover::{accounts_back, restore_pick};

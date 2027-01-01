@@ -23,7 +23,7 @@ class HalvesTests(unittest.TestCase):
     """The two halves name the same switch, end line and count variable, and the window program answers the switch."""
 
     def test_the_setup_program_and_the_window_say_the_same_switch_and_end_line(self):
-        rust = _text("src", "rust", "crates", "car-bin", "src", "handed.rs")
+        rust = _text("src", "rust", "crates", "car-place", "src", "handed.rs")
         for name, module in (("PROGRESS_SWITCH", "flow"), ("PROGRESS_END", "lines"), ("PROGRESS_LINES", "progress")):
             said = re.search(r'pub const %s: &str = "([^"]+)";' % name, rust)
             self.assertIsNotNone(said, name)

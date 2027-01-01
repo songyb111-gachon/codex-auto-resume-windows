@@ -102,7 +102,7 @@ fn the_installation_there_is_named_even_where_a_removal_was_interrupted() {
 
 #[test]
 fn the_wire_preserves_indentation_versions_and_only_lines_before_the_end() {
-    let sender = include_str!("../../car-bin/src/handed.rs");
+    let sender = include_str!("../../car-place/src/handed.rs");
     for declaration in [
         r#"pub const PROGRESS_SWITCH: &str = "--setup-progress";"#,
         r#"pub const PROGRESS_END: &str = "codex-auto-resume-setup: ended ";"#,

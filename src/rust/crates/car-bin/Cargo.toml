@@ -49,6 +49,7 @@ car-platform = { path = "../car-platform" }
 car-watcher = { path = "../car-watcher" }
 car-config = { path = "../car-config" }
 car-machine = { path = "../car-machine" }
+car-place = { path = "../car-place" }
 car-policy = { path = "../car-policy" }
 car-store = { path = "../car-store" }
 # Integration 8: `activate` reads the notices' URIs with car-surface's notice_uris and codex_link (src/uris.rs).

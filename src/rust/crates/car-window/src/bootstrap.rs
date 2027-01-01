@@ -7,6 +7,7 @@ use car_installer::{
     progress::{self, counted},
     start::{self, HOME, LINE, OWNER, PAGE, Start},
 };
+use car_place as place;
 use car_platform::{
     pwsh,
     spawn::{Child, Spawn, SpawnError, Stream, SystemStarter},
@@ -91,6 +92,14 @@ impl Request {
     fn picks(&self) -> bool {
         self.flags.first().is_some_and(|f| f == "-Pick")
     }
+    /// The version and the edition of a pick.
+    fn picked(&self) -> Option<(&str, &str)> {
+        let after = |flag: &str| {
+            let pair = self.flags.windows(2).find(|pair| pair[0] == flag)?;
+            Some(pair[1].as_str())
+        };
+        after("-Pick").zip(after("-Edition"))
+    }
     /// Whether the bootstrap shows what is new and waits for an answer before it installs.
     fn asks(&self) -> bool {
         self.flags.iter().any(|f| f == "-AskFirst")
@@ -138,16 +147,19 @@ fn plan(shell: &Path, root: &Path, request: &Request, token: Option<&str>) -> Op
     let ours = [HOME, OWNER, PAGE, progress::VARIABLE, start::VARIABLE];
     let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
         .filter(|(key, _)| !ours.iter().any(|name| key.eq_ignore_ascii_case(name)))
+        .filter(|(key, _)| !key.eq_ignore_ascii_case(start::PLACES))
         .collect();
     env.push((HOME.into(), root.into()));
     env.push((OWNER.into(), std::process::id().to_string().into()));
     if let Some(page) = &request.page {
         env.push((PAGE.into(), page.into()));
     }
-    // Only where the setup window reads the lines: counts for its bar, and this window starting the setup program.
+    // Only where the setup window reads the lines: counts for its bar, this window starting the setup program, and the
+    // layout it can put in its place without one.
     if let Some(token) = token {
         env.push((start::VARIABLE.into(), token.into()));
         env.push((progress::VARIABLE.into(), "1".into()));
+        env.push((start::PLACES.into(), place::LAYOUT.into()));
     }
     let input = if token.is_some() {
         Stream::Piped
@@ -223,6 +235,8 @@ fn reader(stdout: impl Read + Send + 'static, tx: Sender<Option<String>>) -> io:
     })
 }
 const DRAIN: Duration = Duration::from_secs(5);
+/// What the bootstrap has for its download once this window has put the archive in its place.
+const DELETES: Duration = Duration::from_secs(30);
 /// Hears `child` to its end, or until `limit` - which the time its question waits for an answer is no part of.
 pub(crate) fn follow(
     mut child: Child,
@@ -255,6 +269,11 @@ pub(crate) fn follow(
             until = Instant::now() + DRAIN;
         }
         let left = until.saturating_duration_since(Instant::now());
+        // The archive is in its place, or is not, and what is left is the download being deleted.
+        let placed = talk.as_ref().and_then(|talk| talk.placed);
+        if left.is_zero() && placed.is_some() {
+            break;
+        }
         if left.is_zero() {
             if code.is_some() {
                 printed.clear();
@@ -270,7 +289,12 @@ pub(crate) fn follow(
         }
         match heard.recv_timeout(left.min(Duration::from_millis(100))) {
             Ok(Some(line)) => match &mut talk {
-                Some(talk) => until += talk.hear(&line, &mut printed),
+                Some(talk) => {
+                    until += talk.hear(&line, &mut printed);
+                    if talk.placed.is_some() {
+                        until = until.min(Instant::now() + DELETES);
+                    }
+                }
                 None => keep(&mut printed, &line),
             },
             Ok(None) => eof = true,
@@ -285,8 +309,9 @@ pub(crate) fn follow(
             talk.window.line(line)
         }
     }
+    let placed = talk.and_then(|talk| talk.placed);
     Ok(Output {
-        end: End::Done(code.unwrap_or(1)),
+        end: End::Done(placed.or(code).unwrap_or(1)),
         printed,
         errors,
     })
@@ -320,9 +345,33 @@ impl Input {
     }
 }
 
+/// Puts an unpacked archive in the place of this installation: its code, or `None` before anything was done.
+type Place = fn(&Path, &start::Placed, &mut dyn FnMut(&str)) -> Option<i32>;
+fn install(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
+    install_with(home, archive, &place::Installer::default(), said)
+}
+fn install_with(
+    home: &Path,
+    archive: &start::Placed,
+    installer: &place::Installer,
+    said: &mut dyn FnMut(&str),
+) -> Option<i32> {
+    let archive = place::Archive {
+        root: &archive.folder,
+        home,
+        picked: archive.picked,
+        skip_startup: archive.skip_startup,
+    };
+    place::place(&archive, installer, said)
+}
+
 /// One run the setup window hears.
 pub(crate) struct Talk<'a> {
     request: &'a Request,
+    root: &'a Path,
+    place: Place,
+    /// The code of the installation this window did itself. The bootstrap's own says no more than that.
+    placed: Option<i32>,
     start: Start,
     #[cfg(test)]
     stand_in: Option<Vec<u8>>,
@@ -334,7 +383,7 @@ pub(crate) struct Talk<'a> {
 }
 impl<'a> Talk<'a> {
     fn new(
-        root: &Path,
+        root: &'a Path,
         request: &'a Request,
         window: &'a dyn Hearing,
         notes: Notes<'a>,
@@ -345,6 +394,9 @@ impl<'a> Talk<'a> {
             start: Start::new(root, request.flags.clone(), request.page.clone())?,
             agreed: !request.asks(),
             request,
+            root,
+            place: install,
+            placed: None,
             window,
             notes,
             input: Input::default(),
@@ -389,6 +441,29 @@ impl<'a> Talk<'a> {
                     self.window.line(why)
                 },
             );
+        } else if let Some(said) = line.strip_prefix(start::PLACE) {
+            let began = Instant::now();
+            self.placed = self.start.place(
+                said,
+                self.agreed && self.request.names_edition(),
+                |archive| {
+                    let code = (self.place)(self.root, archive, &mut |line| {
+                        if counted(line).is_none() {
+                            keep(printed, line)
+                        }
+                        self.window.line(line)
+                    });
+                    if code == Some(0)
+                        && let Some((version, edition)) = self.request.picked()
+                    {
+                        let edition = edition.to_ascii_lowercase();
+                        keep(printed, &format!("pick: installed {version} {edition}"))
+                    }
+                    code
+                },
+                |answer| self.input.say(answer),
+            );
+            return began.elapsed();
         } else if let Some(docs) = line.strip_prefix("notes: ") {
             self.docs = Some(docs.trim().into())
         } else if self.request.asks() && line.starts_with("ask: ") {

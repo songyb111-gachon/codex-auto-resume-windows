@@ -200,6 +200,27 @@ fn the_clock_follows_work_and_success_waits_for_the_fill() {
     assert_eq!(w.press(Action::Forward, &c), Effect::Closed);
 }
 
+/// The Dashboard that puts the archive in its place has this window alone: it closes by itself, and the new version's
+/// Dashboard opens whatever the lines say was opened already. Declined, the setup program's own window goes on.
+#[test]
+fn the_window_closes_by_itself_once_the_dashboard_has_put_the_archive_in_its_place() {
+    let c = Clock::new(Motion::All);
+    for (declined, code) in [(false, 0), (true, 0), (false, 1)] {
+        let mut w = ready(Flow::update(Facts::default(), false), &c);
+        w.hear(&c, r"setup: place C:\Temp\x\unpacked -Handover update");
+        if declined {
+            w.hear(&c, r"setup: start C:\Temp\x\unpacked\Setup.exe -Handover");
+        }
+        w.hear(&c, "[ok] The Dashboard was opened again on the new version");
+        w.ended(&c, code, false);
+        c.tick(c.now() + car_ui::controls::progress::FINISH);
+        w.tick(&c);
+        let placed = !declined && code == 0;
+        assert_eq!((w.closed, w.open_dashboard()), (placed, placed), "{code}");
+        assert_eq!(w.page == Page::Finish, !placed);
+    }
+}
+
 #[test]
 fn maintenance_back_and_disabled_consent_cannot_start_removal_or_switch() {
     let c = Clock::at_moment(Duration::ZERO);

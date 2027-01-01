@@ -16,6 +16,7 @@
       "car-installer": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-legacy": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-machine": {"TypeError": 10, "Raised": 0, "Py<": 40, "unsafe": 0},
+      "car-place": {"TypeError": 0, "Raised": 0, "Py<": 0, "unsafe": 0},
       "car-platform": {"TypeError": 0, "Raised": 2, "Py<": 2, "unsafe": 734},
       "car-policy": {"TypeError": 17, "Raised": 15, "Py<": 79, "unsafe": 0},
       "car-scheduler": {"TypeError": 0, "Raised": 0, "Py<": 35, "unsafe": 0},

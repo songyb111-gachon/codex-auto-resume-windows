@@ -16,6 +16,7 @@ dependencies = [
  "car-control",
  "car-deploy",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-policy",
  "car-store",
@@ -147,6 +148,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "car-place"
+version = "0.0.0"
+dependencies = [
+ "car-deploy",
+ "car-machine",
+ "car-platform",
+ "car-store",
+]
+
+[[package]]
 name = "car-platform"
 version = "0.0.0"
 dependencies = [
@@ -254,6 +265,7 @@ dependencies = [
  "car-brand",
  "car-installer",
  "car-machine",
+ "car-place",
  "car-platform",
  "car-surface",
  "car-ui",

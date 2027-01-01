@@ -30,6 +30,10 @@ pub(crate) fn edition(root: &Folder) -> Answer<Edition> {
 pub(crate) fn version(root: &Folder) -> Option<String> {
     manifest_version(root, records::MANIFEST)
 }
+/// The version of the program in `app`, or none where it does not say one.
+pub fn app_version(app: &Path) -> Option<String> {
+    manifest_version(&Folder::open(app).ok()?, r".codex-plugin\plugin.json")
+}
 pub(super) fn manifest_version(root: &Folder, name: &str) -> Option<String> {
     let (bytes, _) = root.read(name, 1024 * 1024).ok()??;
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);

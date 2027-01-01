@@ -61,7 +61,7 @@
   ],
   "reviewed": {
     "docs/CHANGELOG.md": "f6a815178000ba0b89be5e70036cbd8719cbeb243d3c38a804b53ca399cbea86",
-    "docs/CONTRIBUTING.md": "06f9f8abb3336f6964092ffabaf8793a581fffb22f867d0ca65df69c5403a335",
+    "docs/CONTRIBUTING.md": "b276f1166f53fc7aec591d0d14ccdb256b1f8b83280256a88e4126eb4ce76ee8",
     "docs/CONTRIBUTORS.md": "66da95b22e0518aa76b0ed7ce37863b0675143660b82efcd574e8a9b235e4548",
     "docs/PRIVACY.md": "65745a52b4c636e36c428682006a29f7c826fe102ebc1added44c46ee1bb86ca",
     "README.md": "ac4c203410ed84cf94c36b80a92a32b3272aeedf32ae7fb3e98c705a07b4280a",
@@ -71,7 +71,7 @@
     "docs/COMPARISON.md": "0f2d3623ad3f31d67decd42030cbe02fd05d7baacad422dbe0f64b5e3fc42745",
     "docs/DEVELOPMENT.md": "bbf0b654783c1e9a84acae75f2f86a7fbe3943c2b411d68e4d93e3d42d273e0f",
     "docs/PLUGIN.md": "ecd13924406313c89cbbf830c1d56f10d798910cfd9d4f1dd2fe77d3bd396b51",
-    "docs/VERIFY.md": "af08e6fe676d7baf683876e6cb5d4386f1361a7dce434bdd50f7724bc9d6b61e",
+    "docs/VERIFY.md": "295febe8b578136b05e5afaeb0071b9b970f1809004265649e0d4c6743da6f06",
     "docs/FEATURE_MATRIX.md": "cc895fd41cff47ff2c47266b8d478c2308bd3fabce8fbc47b244934a12c2450c",
     "docs/LIVE_ACCEPTANCE.md": "5450e890bf95559e6e56d87bdcd79d9c0161041b953ad2adb7288cd3b34689be",
     "docs/ROADMAP.md": "750e0dd4176a151385ba9ef2ff6dd61c6c78f593a6b113576aabb67ceb9c723f",

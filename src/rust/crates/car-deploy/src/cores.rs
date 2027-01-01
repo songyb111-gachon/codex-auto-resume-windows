@@ -139,6 +139,8 @@ fn words(role: Role) -> Vec<String> {
 /// A question for the archive's core: its words, the variables it would be started with, and its `app` folder.
 pub struct Asked<'a> {
     pub app: &'a Path,
+    /// The installation it is for, where that is known.
+    pub home: Option<&'a Path>,
     pub words: &'a [String],
     pub environment: &'a [(OsString, OsString)],
 }
@@ -158,7 +160,7 @@ impl Reply {
         }
     }
 }
-/// Who answers for the archive's core in this process. None: these words need the program.
+/// Who answers for the archive's core in its stead. None: these words need the program.
 pub type Asks = fn(&Asked<'_>) -> Option<Reply>;
 
 impl Places {
@@ -166,6 +168,7 @@ impl Places {
         let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
         self.asks?(&Asked {
             app: &self.payload.join("app"),
+            home: Some(&self.home),
             words: &words,
             environment,
         })
@@ -365,23 +368,6 @@ fn relay(child: &mut Child, out: &mut dyn Output) -> Answer<i32> {
 
 impl Engine for Cores<'_> {
     fn run(&mut self, source: Source<'_>, role: Role, out: &mut dyn Output) -> Answer<i32> {
-        if matches!(source, Source::Archive) {
-            let words = words(role);
-            let words: Vec<&str> = words.iter().map(String::as_str).collect();
-            let given = self.places.environment(role, self.counted, false);
-            if let Some(reply) = self.places.asked(&words, &given) {
-                for line in reply.out.lines() {
-                    let _ = out.emit(Event::Line(M::Engine(Detail(line)).line()));
-                }
-                for line in reply.errors.lines() {
-                    let _ = out.emit(Event::Line(Line {
-                        stream: Said::Error,
-                        text: line.to_owned(),
-                    }));
-                }
-                return Ok(reply.code);
-            }
-        }
         let line = match source {
             // The core of the folder itself, and no other program there, before it has said whose the folder is.
             Source::Verifier(home) => {
@@ -414,6 +400,24 @@ impl Engine for Cores<'_> {
             return Ok(1);
         };
         let program = PathBuf::from(&line[0]);
+        // Wherever the archive's core would be started, one the installation has lost included.
+        if program == self.places.payload.join(CORE) {
+            let words = words(role);
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let given = self.places.environment(role, self.counted, false);
+            if let Some(reply) = self.places.asked(&words, &given) {
+                for line in reply.out.lines() {
+                    let _ = out.emit(Event::Line(M::Engine(Detail(line)).line()));
+                }
+                for line in reply.errors.lines() {
+                    let _ = out.emit(Event::Line(Line {
+                        stream: Said::Error,
+                        text: line.to_owned(),
+                    }));
+                }
+                return Ok(reply.code);
+            }
+        }
         match self.start(line, role, false) {
             Ok(mut child) => relay(&mut child, out),
             Err(SpawnError::Timeout) => Err(Unreadable::TimedOut),

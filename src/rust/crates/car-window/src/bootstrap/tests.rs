@@ -125,6 +125,7 @@ fn every_run_has_its_switches_its_limit_and_its_private_environment() {
             heard.then_some("1"),
             "{flags:?}"
         );
+        assert_eq!(value(start::PLACES).as_deref(), heard.then_some("1"));
     }
 }
 
@@ -224,6 +225,92 @@ fn an_update_that_is_not_agreed_on_is_no_and_a_pick_is_refused() {
     }
 }
 
+/// A download of this run, unpacked, and the line that proposes it; deleted with the folder.
+fn proposed(talk: &Talk<'_>, words: &str) -> (Folder, String) {
+    let root =
+        car_platform::setup::temp().join(format!("codex-auto-resume-{}", talk.start.token()));
+    let install = root.join("unpacked").join("install");
+    std::fs::create_dir_all(&install).unwrap();
+    std::fs::write(install.join("install.ps1"), "exit 0").unwrap();
+    let line = format!(
+        "setup: place {} -Handover {words}",
+        root.join("unpacked").display()
+    );
+    (Folder(root), line)
+}
+/// Its lines are the window's, a count is not kept, and the code is the answer. What came of a pick is said in the one line
+/// the list of versions reads.
+#[test]
+fn an_archive_is_put_in_the_place_of_this_installation_on_this_thread() {
+    fn done(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
+        assert_eq!(home, Path::new(r"D:\Example Folder"));
+        assert!(!archive.skip_startup);
+        for line in ["  Installing...", "progress: files 1/2"] {
+            said(line)
+        }
+        Some(0)
+    }
+    let window = Window::answering(true);
+    let agreed = pick(&["-Pick", "2", "-Edition", "Standard"]);
+    let (mut talk, input) = talk(&agreed, &window);
+    talk.place = done;
+    let (_folder, line) = proposed(&talk, "another -Edition standard");
+    let mut printed = String::new();
+    talk.hear(&line, &mut printed);
+    assert_eq!(talk.placed, Some(0));
+    assert_eq!(input.try_iter().collect::<Vec<_>>(), ["ended 0\r\n"]);
+    assert_eq!(
+        printed,
+        format!("{line}\n  Installing...\npick: installed 2 standard\n")
+    );
+    assert_eq!(
+        window.heard()[1..],
+        ["  Installing...", "progress: files 1/2"]
+    );
+}
+#[test]
+fn what_was_not_agreed_on_or_cannot_be_done_here_is_a_no() {
+    fn never(_: &Path, _: &start::Placed, _: &mut dyn FnMut(&str)) -> Option<i32> {
+        panic!("nobody agreed")
+    }
+    let window = Window::answering(true);
+    let places: [(Place, _); 2] = [(never, update(None)), (|_, _, _| None, pick(&["-Update"]))];
+    for (place, request) in places {
+        let (mut talk, input) = talk(&request, &window);
+        talk.place = place;
+        let (_folder, line) = proposed(&talk, "update -Edition standard");
+        talk.hear(&line, &mut String::new());
+        assert_eq!(talk.placed, None);
+        assert_eq!(input.try_iter().collect::<Vec<_>>(), ["no\r\n"]);
+    }
+}
+/// A bootstrap that dies or stays while it deletes its download takes nothing back.
+#[test]
+fn what_this_window_did_is_the_answer_whatever_the_bootstrap_ends_with() {
+    const PLACES: &str = r#"
+$folder = Join-Path ([IO.Path]::GetTempPath()) ('codex-auto-resume-' + $env:CODEX_AUTO_RESUME_DASHBOARD_STARTS_SETUP)
+New-Item -ItemType Directory -Force (Join-Path $folder 'unpacked\install') | Out-Null
+New-Item -ItemType File (Join-Path $folder 'unpacked\install\install.ps1') | Out-Null
+'update: available 1 2'
+"setup: place $folder\unpacked -Handover update -Edition standard"
+$null = [Console]::In.ReadLine()
+Remove-Item -Recurse -Force $folder
+exit 9
+"#;
+    let window = Window::answering(true);
+    for code in [0, 1] {
+        let place: Place = if code == 0 {
+            |_, _, _| Some(0)
+        } else {
+            |_, _, _| Some(1)
+        };
+        let run = pick(&["-Update"]);
+        let output = drive_with(PLACES, Duration::from_secs(60), &run, &window, place);
+        assert_eq!(output.end, End::Done(code), "{output:?}");
+        assert!(output.printed.starts_with("update: available 1 2\n"));
+    }
+}
+
 const HANDOVER: &str = r#"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 'Downloading v2'
@@ -251,6 +338,15 @@ pub(super) fn drive(
     request: &Request,
     window: &dyn Hearing,
 ) -> Output {
+    drive_with(script_text, limit, request, window, install)
+}
+fn drive_with(
+    script_text: &str,
+    limit: Duration,
+    request: &Request,
+    window: &dyn Hearing,
+    place: Place,
+) -> Output {
     let folder = Folder::new();
     let file = script(&folder.0);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
@@ -264,7 +360,8 @@ if ([Console]::ReadLine() -ne 'go') {{ exit 8 }}
     std::fs::write(&file, script_text).unwrap();
     std::fs::write(file.with_file_name("CHANGELOG.md"), "## v2 - now\n- new\n").unwrap();
     let notes = |docs: &Path| car_installer::look::notes(docs, "en", "2");
-    let talk = Talk::new(&folder.0, request, window, &notes).unwrap();
+    let mut talk = Talk::new(&folder.0, request, window, &notes).unwrap();
+    talk.place = place;
     let shell = pwsh::executable().unwrap();
     let plan = plan(&shell, &folder.0, request, Some(talk.start.token())).unwrap();
     // The product goes through `launch`, which a test's guard refuses; the script is the test's.
