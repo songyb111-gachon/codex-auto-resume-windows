@@ -315,7 +315,6 @@ class DashboardStartTests(handover.HandoverRunTests):
             handovers.append(said)
             self.tell(process, "refused")
 
-        pick = {"Pick": "9.9.9", "Edition": "standard"}
         other = self.archive("other.zip", edition="advanced", place="1")
         own = self.archive("own.zip", place="1")
         cases = (("no word", "0.6.0", dict(place=None)), ("a later layout", "0.6.0", dict(place="2")),
@@ -335,7 +334,6 @@ class DashboardStartTests(handover.HandoverRunTests):
                 code, lines = self.update(answer, **more)
                 self.assertEqual((code, len(handovers)), (1, 1), self.last(lines))
                 self.assertLeftNothing()
-        del pick
 
 
 @unittest.skipUnless(handover.POWERSHELL.is_file() and handover.CSC.is_file(), "needs Windows PowerShell and the in-box C# compiler")

@@ -48,7 +48,7 @@ impl Default for With {
 /// installation without its core would be asked to stop its watcher by the archive's.
 pub fn place(archive: &Archive<'_>, with: With, said: &mut dyn FnMut(&str)) -> Option<i32> {
     let mut environment: Vec<(OsString, OsString)> = std::env::vars_os().collect();
-    if crate::inside_an_app(&mut environment).is_some() || !archive.home.join(CORE).is_file() {
+    if not_here(crate::inside_an_app(&mut environment), archive.home) {
         return None;
     }
     let said = RefCell::new(said);
@@ -81,6 +81,10 @@ pub fn place(archive: &Archive<'_>, with: With, said: &mut dyn FnMut(&str)) -> O
     ))
 }
 
+fn not_here(app: Option<String>, home: &Path) -> bool {
+    app.is_some() || !home.join(CORE).is_file()
+}
+
 fn switches(skip_startup: bool) -> Vec<String> {
     let skip = skip_startup.then_some("-SkipStartup");
     ["-Silent"]
@@ -105,4 +109,21 @@ fn told(environment: Vec<(OsString, OsString)>, home: &Path) -> Vec<(OsString, O
         })
         .chain(own.iter().map(|(name, value)| (name.into(), value.clone())))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inside_an_app_and_without_its_core_an_installation_leaves_it_to_the_setup_program() {
+        let home = std::env::temp_dir().join(format!("car-place-home-{}", std::process::id()));
+        let core = home.join(CORE);
+        assert!(not_here(None, &home));
+        std::fs::create_dir_all(core.parent().unwrap()).unwrap();
+        std::fs::write(&core, "core").unwrap();
+        assert!(!not_here(None, &home));
+        assert!(not_here(Some("another app".to_owned()), &home));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
 }
