@@ -2474,9 +2474,10 @@
       "decision": "csharp1228",
       "commits": [
         "d0da80e95",
-        "10a180f18"
+        "10a180f18",
+        "a71179dac"
       ],
-      "sha256": "ca11aae00d47ff0277bcd0264688c89137c743bd0ad0270149eb81a7c3b56867",
+      "sha256": "866196762a1fa3085ceb1c15af812ca28b87402393c6d0a226bb416dd574c9f1",
       "keeps": "csharp1228: Compare native colours and stored preferences against Python and check editing, focus, placement and handover in the Dashboard tests.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
@@ -3129,9 +3130,10 @@
       ],
       "commits": [
         "d0da80e95",
-        "4c4d8baf9"
+        "4c4d8baf9",
+        "a71179dac"
       ],
-      "sha256": "4ab42de5b88db1c52a762849a9cdebcb24357c36985ce39efe609c692cd013e2",
+      "sha256": "ff4e227cf020f02244ef5ebdc6f570c62e802ece414f5c63c17c9bbdc8811b08",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Compare popup actions with native menu order, row permissions, dialog routing and explicit removal while keeping the Python behavior checks. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
     },
     "tests/test_power_action_boot.py": {
@@ -5199,7 +5201,7 @@
         "keeps": "csharp1228: Check the native edit menu anchor and both display paths alongside placement at three scales."
       },
       "tests/test_gui_v0610_designs.py": {
-        "sha256": "0ad247b0c7be7a558efc044b412b916de01909cc1c051ddb745d964c1f9d7b78",
+        "sha256": "f77c48f8185e473082c20081769d98057367db54e727de4abcc6b9713e36cac2",
         "keeps": "csharp1228: Check native paint, motion gates, palettes, list rows and identical geometry across all designs.",
         "decision": "csharp1228"
       },
@@ -5604,7 +5606,7 @@
       },
       "tests/test_managed_ceiling.py": {
         "decision": "csharp1228",
-        "sha256": "fa315198372970ef692386a5211e128237980c72910d5e71e64280e17e693316",
+        "sha256": "2b2bd72493c4c23465fe7deeed4858761ab7b2c4874c8644825b558f7138009a",
         "keeps": "csharp1228: Keep schema and panel tests with native editable bounds, managed lock and ceiling label checked in settings."
       },
       "tests/test_mcpui_compat.py": {
