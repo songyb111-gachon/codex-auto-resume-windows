@@ -236,6 +236,9 @@ class Watch:
             found = getattr(self._views[line["view"]], line["method"])
             found = found(*(line.get("args") or [])) if callable(found) else found
             return {"value": plain(found)}
+        if kind == "world" and line.get("seam") == "p4b2_home":
+            from .proxy4b2_worlds import SEAMS
+            return SEAMS["p4b2_home"](None, None, None, *(line.get("args") or []))
         raise LookupError(kind)
 
     def _call(self, op, **fields):

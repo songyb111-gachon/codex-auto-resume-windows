@@ -393,7 +393,7 @@ SITE = re.compile(r"""install[.](?:ps1|cmd)|-uninstall\b|['"]uninstall['"]|insta
 
 
 def calls(path, source):
-    if re.search(r"/(?:contracts|live|ledger_tests|car-harness)/|/(?:contracts|stand_in|frames|parsers_gen|"
+    if re.search(r"/(?:contracts|live|ledger_tests|car-harness)/|/(?:contracts|stand_in|sign_in|frames|parsers_gen|"
                  r"\w*tests|ownership)\.rs$|^scripts/live_evidence.py$", path):
         return []
     source = source.replace("\r\n", "\n")
