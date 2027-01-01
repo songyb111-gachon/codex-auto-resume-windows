@@ -84,9 +84,10 @@ fn shutdown_with_held_pipe() {
     release.send(()).unwrap();
     done.recv_timeout(Duration::from_secs(2)).unwrap();
     thread.join().unwrap();
-    eprintln!("blocked shutdown {elapsed:?}, wakes {}", WAKES.get());
+    let (wakes, last) = (WAKES.get(), LAST_LOOKS.get());
+    eprintln!("blocked shutdown {elapsed:?}, wakes {wakes}, last looks {last}");
     assert!(elapsed >= Duration::from_secs(5) && elapsed < Duration::from_secs(9));
-    assert!(WAKES.get() <= 3);
+    assert!(wakes <= 3 && last <= 20, "{wakes} {last}");
 }
 
 /// More than a pipe holds.
@@ -126,6 +127,18 @@ fn an_answer_nobody_reads_does_not_hold_up_the_end() {
 
 thread_local! {
     pub(super) static WAKES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LAST_LOOKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// A wait of `limit` begins. Windows' timer may return a little early, as often as it likes near the end, and what is
+/// left is waited for again: those last looks are counted apart from the waits that could be polling.
+#[cfg(test)]
+pub(super) fn count(limit: Duration) {
+    if limit > Duration::from_millis(20) {
+        WAKES.set(WAKES.get() + 1);
+    } else if !limit.is_zero() {
+        LAST_LOOKS.set(LAST_LOOKS.get() + 1);
+    }
 }
 
 // Every script advances the clock only while the caller is asleep.

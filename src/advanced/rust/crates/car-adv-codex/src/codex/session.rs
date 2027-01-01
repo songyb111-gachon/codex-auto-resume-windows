@@ -229,9 +229,7 @@ impl Deadline {
     pub fn wait(self, child: &mut Child) -> std::io::Result<Option<std::process::ExitStatus>> {
         self.wait_with(Instant::now, |limit| {
             #[cfg(test)]
-            if !limit.is_zero() {
-                shutdown::WAKES.set(shutdown::WAKES.get() + 1);
-            }
+            shutdown::count(limit);
             child.wait_timeout(limit)
         })
     }
