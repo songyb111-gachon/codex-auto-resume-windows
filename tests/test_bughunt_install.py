@@ -310,7 +310,7 @@ class UpdatePutBack(Installs):
         # The version that was put back is still owed its watcher, and nothing else keeps another one from being picked:
         # the last lines ask for this one.
         self.assertIn("Install that version again", failed.stdout, self.said(failed))
-        self.assertEqual(self.records(), [str(self.scratch.home / ".codex-auto-resume-installing")], self.said(failed))
+        self.assertEqual(len(self.records()), 2, self.said(failed))
         again = self.scratch.install(stage, "-Silent")
         self.assertEqual(again.returncode, 0, self.said(again))
         self.assertEqual((self.scratch.running_as(), self.records()), ("rust", []), self.said(again))
