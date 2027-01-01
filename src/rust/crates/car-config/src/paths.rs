@@ -688,26 +688,21 @@ impl Paths {
 
 /// `(auto-resume|errors)\.log(\.\d+)?` (v0.6.28: `numbers` too) fullmatched, `\d` being any script's decimal digit.
 fn log_name(name: &str) -> bool {
-    for stem in ["auto-resume.log", "errors.log", "numbers.log"] {
-        if let Some(rest) = name.strip_prefix(stem) {
-            if rest.is_empty() {
-                return true;
-            }
-            if let Some(digits) = rest.strip_prefix('.') {
-                return !digits.is_empty() && digits.chars().all(car_machine::chars::is_digit);
-            }
-        }
-    }
-    false
+    ["auto-resume.log", "errors.log", "numbers.log"]
+        .iter()
+        .filter_map(|stem| name.strip_prefix(stem))
+        .any(|rest| match rest.strip_prefix('.') {
+            Some(digits) => !digits.is_empty() && digits.chars().all(car_machine::chars::is_digit),
+            None => rest.is_empty(),
+        })
 }
 
 /// `installed_home()`: the runtime home of an installed copy: the directory above `app/`, or none for a checkout. A copy
 /// that an update has just moved to `app.old-<14 digits>` is asked there what only it can settle, and is installed still.
 pub fn installed_home(project_root: &str) -> Option<String> {
     let (head, name) = winpath::split(project_root);
-    let moved = name
-        .strip_prefix("app.old-")
-        .is_some_and(|stamp| stamp.len() == 14 && stamp.bytes().all(|b| b.is_ascii_digit()));
+    let stamp = name.strip_prefix("app.old-").map(str::as_bytes);
+    let moved = stamp.is_some_and(|s| s.len() == 14 && s.iter().all(u8::is_ascii_digit));
     (name == "app" || moved).then(|| winpath::path_str(&head))
 }
 
