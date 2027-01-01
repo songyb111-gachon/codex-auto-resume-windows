@@ -188,15 +188,24 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     };
     let latest = scoped.state.account_seen().map_err(state_fault)?;
     let since = scoped.since().map_err(state_fault)?;
-    let mut salt: Option<String> = None;
-    if let Some(row) = &latest {
+    let older = |row: &crate::state::sql::Row| {
         let read_at = row.get("read_at").cloned().unwrap_or(Value::Null);
-        let older = matches!(since, Value::Int(_) | Value::Float(_) | Value::Bool(_))
-            && pyval::less(&read_at, &since).map_err(|class| Fault::new(class, "<"))?;
-        if !older {
-            salt = inner.seams.secrets.read(CAPABILITY, SALT)?;
-        }
+        Ok::<_, Fault>(
+            matches!(since, Value::Int(_) | Value::Float(_) | Value::Bool(_))
+                && pyval::less(&read_at, &since).map_err(|class| Fault::new(class, "<"))?,
+        )
+    };
+    let mut salt: Option<String> = None;
+    if let Some(row) = &latest
+        && !older(row)?
+    {
+        salt = inner.seams.secrets.read(CAPABILITY, SALT)?;
     }
+    // Seen before the watching was turned on anew, perhaps by an older version and with another salt: no comparison.
+    let row = match row {
+        Some(row) if older(&row)? => None,
+        row => row,
+    };
     let at = Value::Float(now);
     let save = |digest: &str| -> Result<(), Fault> {
         scoped.handle().account_guard(true).map_err(state_fault)?;
@@ -206,6 +215,13 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
             .map_err(state_fault)
     };
     let pending = scoped.state.retrying_holds(&home).map_err(state_fault)?;
+    // A change seen in another home whose recoveries are not held yet: they are before its mark goes.
+    let elsewhere = !pending
+        && scoped
+            .state
+            .mark(CAPABILITY, "holds_pending")
+            .map_err(state_fault)?
+            .is_some();
     let first = salt.is_none() || row.is_none();
     let salt = match salt {
         Some(salt) => salt,
@@ -217,12 +233,11 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     };
     let seen = account::digest(&identity, &text(&salt))?;
     let row = row.unwrap_or_default();
-    if !pending
-        && (first
-            || row
-                .get("identity_digest")
-                .is_some_and(|kept| pyval::eq(kept, &text(&seen))))
-    {
+    let same = first
+        || row
+            .get("identity_digest")
+            .is_some_and(|kept| pyval::eq(kept, &text(&seen)));
+    if same && !pending && !elsewhere {
         save(&seen)?;
         return Ok(());
     }
@@ -230,14 +245,14 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     let ours = (inner.seams.ours)(&identity, &read_at);
     // A failed hold must block the next offer, even after a restart before the next account reading.
     scoped.handle().writing().map_err(state_fault)?;
-    if !pending {
+    if !pending && !same {
         let rules = counting_rules(scoped, &home)?;
         scoped
             .state
             .begin_holds(&home, &seen, now, &rules)
             .map_err(state_fault)?;
     }
-    let waiting = if ours {
+    let waiting = if ours && !elsewhere {
         0
     } else {
         hold_waiting(inner, view, now)?

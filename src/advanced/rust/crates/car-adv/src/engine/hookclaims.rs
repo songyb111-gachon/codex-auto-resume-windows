@@ -149,15 +149,16 @@ pub fn blocked_at(paths: &Paths, interruption_id: &Value) -> Option<f64> {
     }
 }
 
-/// `_core_holds(connection, thread_id, now, registry)`: core's own caps on one conversation, read on its file: a record of its
+/// `_core_holds(connection, thread_id, now, state)`: core's own caps on one conversation, read on its file: a record of its
 /// in flight there, a claim within its spacing, or five in the day once the hook's units and this edition's records are counted
 /// with them.
 fn core_holds(
     connection: &Connection,
     thread_id: &Value,
     now: f64,
-    registry: &Registry,
+    state: &AdvancedState,
 ) -> Result<bool> {
+    let registry: &Registry = &state.registry;
     let rows = sql::tuples(
         connection,
         "SELECT state, max(attempt_count, 1), coalesce(submitted_at, last_claim_at) FROM main.interruptions WHERE thread_id=?",
@@ -197,7 +198,11 @@ fn core_holds(
     {
         return asked_held(connection, thread_id, now, &own);
     }
-    held_by_records(connection, thread_id, now, &own, CORE_DAILY_CAP)
+    let at = crate::state::records::ClaimTime {
+        now,
+        home: crate::codex::home::codex_home(&state.paths).ok(),
+    };
+    held_by_records(connection, thread_id, at, &own, CORE_DAILY_CAP)
 }
 
 struct SettingsHome<'a>(&'a Paths);
@@ -360,7 +365,7 @@ fn decide(
     if core_refuses(connection, key, limits, now)? {
         return Ok(Some(HookOutcome::Refused));
     }
-    if core_holds(connection, thread, now, &state.registry)? {
+    if core_holds(connection, thread, now, state)? {
         return Ok(Some(HookOutcome::Refused));
     }
     let hourly = sql::scalar(

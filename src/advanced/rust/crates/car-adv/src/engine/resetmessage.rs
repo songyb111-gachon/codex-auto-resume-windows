@@ -301,30 +301,41 @@ impl Inner {
         Ok(None)
     }
 
-    /// Only the stop of this home's last turn can take the message's place.
-    fn local_stops(&self, rule: &Row, pending: &Value) -> Option<Vec<Row>> {
-        let bound = self.bound.as_ref()?;
-        let thread = cell(rule, "thread_id");
+    /// The forced stops of the message's conversation made in this home; None where they cannot be read now.
+    fn home_stops(&self, rule: &Row, pending: &Value) -> Option<Vec<Row>> {
         let home = crate::codex::home::codex_home(&self.paths).ok()?;
-        let stops = bound
+        self.bound
+            .as_ref()?
             .call(|scoped| {
-                let rows = scoped.continuations_of(&PAUSE.into(), thread, pending)?;
+                let rows =
+                    scoped.continuations_of(&PAUSE.into(), cell(rule, "thread_id"), pending)?;
                 scoped.state.local_answers(&home, rows)
             })
-            .ok()?;
+            .ok()
+    }
+
+    /// Those of `stops` whose turn is still the conversation's last, which alone can take the message's place - with
+    /// `ending` also those that end by themselves, because a newer turn came or the conversation is gone. A stop whose
+    /// turn was replaced by another of its number is never among them: nothing ends it.
+    fn still_last(&self, rule: &Row, stops: Vec<Row>, ending: bool) -> Option<Vec<Row>> {
         if stops.is_empty() {
             return Some(stops);
         }
+        let bound = self.bound.as_ref()?;
+        let thread = cell(rule, "thread_id");
+        let home = crate::codex::home::codex_home(&self.paths).ok()?;
         let Some(latest) = self.turns.latest(&home, thread.as_text()?).ok()? else {
-            return Some(Vec::new());
+            return Some(if ending { stops } else { Vec::new() });
         };
         let id = latest.turn_id.as_text()?;
         let mut matched = Vec::new();
         for stop in stops {
-            if pyval::eq(cell(&stop, "ordinal"), &latest.ordinal)
-                && bound
-                    .call(|scoped| scoped.state.answers_turn(&stop, &home, id))
-                    .ok()?
+            let last = pyval::eq(cell(&stop, "ordinal"), &latest.ordinal);
+            if (!last && ending)
+                || (last
+                    && bound
+                        .call(|scoped| scoped.state.answers_turn(&stop, &home, id))
+                        .ok()?)
             {
                 matched.push(stop);
             }
@@ -344,7 +355,8 @@ impl Inner {
         if !self.armed(PAUSE) {
             return false;
         }
-        self.local_stops(rule, &Value::Bool(true))
+        self.home_stops(rule, &Value::Bool(true))
+            .and_then(|stops| self.still_last(rule, stops, false))
             .is_none_or(|stops| carried_by_stop(rule, &stops).unwrap_or(true))
     }
 
@@ -357,17 +369,17 @@ impl Inner {
         {
             return Ok(false);
         }
+        if self.stop_carries(rule) {
+            return Ok(true);
+        }
         let due = cell(rule, "due_at");
         let due = if is_time(due) {
             Some(due.clone())
         } else {
             None
         };
-        let Some(bound) = &self.bound else {
-            return Ok(false);
-        };
-        let armed = bound.armed(PAUSE);
-        let Some(stops) = self.local_stops(rule, &Value::Null) else {
+        let armed = self.armed(PAUSE);
+        let Some(stops) = self.home_stops(rule, &Value::Null) else {
             return Ok(false);
         };
         let stops: Vec<Row> = stops
@@ -376,14 +388,18 @@ impl Inner {
                 is_word(cell(stop, "kind"), "after_reset") && numeric(cell(stop, "created_at"))
             })
             .collect();
+        let waiting = stops.iter().filter(|stop| {
+            matches!(cell(stop, "finished_at"), Value::Null)
+                && is_word(cell(stop, "record_state"), "waiting")
+        });
         if armed
-            && stops.iter().any(|stop| {
-                matches!(cell(stop, "finished_at"), Value::Null)
-                    && is_word(cell(stop, "record_state"), "waiting")
-            })
+            && self
+                .still_last(rule, waiting.cloned().collect(), true)
+                .is_none_or(|stops| !stops.is_empty())
         {
             return Ok(true);
         }
+        // One that ended gives the message its day from then, whatever turn came since.
         let since = match &due {
             Some(due) => num(due)?,
             None => num(cell(rule, "created_at"))?,

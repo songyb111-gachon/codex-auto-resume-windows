@@ -51,6 +51,15 @@ const OBSERVE_WITHDRAWALS: &[(&str, &str)] = &[
     ("observe_only_unknown", "paused_unknown"),
 ];
 
+/// Whether SQLite says that the file is damaged, which no later look changes.
+fn lost(error: &rusqlite::Error) -> bool {
+    use rusqlite::ErrorCode::{DatabaseCorrupt, NotADatabase};
+    matches!(
+        error.sqlite_error_code(),
+        Some(DatabaseCorrupt | NotADatabase)
+    )
+}
+
 fn observed(value: &Value) -> Option<&'static str> {
     let word = text(value)?;
     OBSERVE_WITHDRAWALS
@@ -661,8 +670,8 @@ impl crate::Store {
             )?
         };
         db.busy_timeout(std::time::Duration::ZERO)?;
-        db.execute_batch("PRAGMA trusted_schema=OFF")?;
         if let Some(hash) = save {
+            db.execute_batch("PRAGMA trusted_schema=OFF")?;
             let tx = db.transaction()?;
             tx.execute_batch("CREATE TABLE IF NOT EXISTS queued_words (id TEXT PRIMARY KEY, digest TEXT NOT NULL)")?;
             tx.execute(
@@ -673,17 +682,25 @@ impl crate::Store {
             tx.commit()?;
             return Ok(None);
         }
-        // Usage answers may have created the file before any queue receipt was kept.
-        if !db
-            .prepare("SELECT 1 FROM sqlite_master WHERE name='queued_words'")?
-            .exists([])?
-        {
-            return Ok(None);
-        }
-        Ok(db
-            .query_row("SELECT digest FROM queued_words WHERE id=?", [id], |r| {
+        let kept = (|| {
+            db.execute_batch("PRAGMA trusted_schema=OFF")?;
+            // Usage answers may have created the file before any queue receipt was kept.
+            if !db
+                .prepare("SELECT 1 FROM sqlite_master WHERE name='queued_words'")?
+                .exists([])?
+            {
+                return Ok(None);
+            }
+            db.query_row("SELECT digest FROM queued_words WHERE id=?", [id], |r| {
                 r.get(0)
             })
-            .optional()?)
+            .optional()
+        })();
+        match kept {
+            // A file in use is asked again. A damaged one has lost its receipts for good, and an order that says stop
+            // does not wait for it.
+            Err(error) if lost(&error) => Ok(None),
+            kept => Ok(kept?),
+        }
     }
 }

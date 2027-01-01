@@ -48,3 +48,29 @@ fn an_unfinished_hold_precedes_even_the_first_claim_after_restart() {
         });
     }
 }
+
+/// A damaged store costs the edition its own work, never the recoveries of core's.
+#[test]
+fn a_store_that_cannot_be_read_holds_no_recovery() {
+    let home = Home::new("usage-damaged");
+    let mut row = Map::new();
+    row.insert("interruption_id".into(), "row".into());
+    row.insert("thread_id".into(), "thread".into());
+    row.insert(
+        "category".into(),
+        car_policy::classify::failures::USAGE_LIMIT.into(),
+    );
+    let plug = home.plain();
+    plug.runtime().enter(|r| {
+        let file = r.state.path.display().to_string();
+        std::fs::create_dir_all(r.state.path.parent().unwrap()).unwrap();
+        for end in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{file}{end}"));
+        }
+        std::fs::write(&file, [b'x'; 8192]).unwrap();
+        assert!(r.state.mark("account_switch", "holds_pending").is_err());
+        let mut db = Loan(Connection::open_in_memory().unwrap());
+        let answer = r.claim(&mut db, &Value::Object(row.clone()), NOW, &[]);
+        assert!(!matches!(answer, Ok(Some(Alternative::Hold))), "{answer:?}");
+    });
+}

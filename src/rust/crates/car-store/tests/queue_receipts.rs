@@ -27,9 +27,13 @@ fn a_locked_receipt_is_not_a_missing_receipt() {
     db.execute_batch("ROLLBACK").unwrap();
     let found = store.queue_digest("item", None);
     let missing = store.queue_digest("other", None);
-    drop((db, store));
+    drop(db);
+    std::fs::write(dir.join("usage-answers.sqlite"), [b'x'; 8192]).unwrap();
+    let damaged = store.queue_digest("item", None);
+    drop(store);
     std::fs::remove_dir_all(dir).unwrap();
     assert!(locked.is_err());
+    assert_eq!(damaged.unwrap(), None);
     assert_eq!(found.unwrap(), Some(digest));
     assert_eq!(missing.unwrap(), None);
     assert_eq!(absent.unwrap(), None);

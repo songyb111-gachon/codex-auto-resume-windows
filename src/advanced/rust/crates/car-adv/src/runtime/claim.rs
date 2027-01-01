@@ -96,10 +96,14 @@ impl Runtime {
                 _ => HookAnswer::Is(LedgerDecision::Hold), // a record that cannot be paid for is not sent
             });
         }
-        // Core can reach P11 before the first account errand after a restart.
+        // Core can reach P11 before the first account errand after a restart. A store that cannot be read costs its
+        // answer here as in the ledger below: it never stops core's own recoveries for good.
         if record.category().present()
             == Some(car_policy::classify::failures::FailureCategory::UsageLimit)
-            && !matches!(self.state.mark("account_switch", "holds_pending"), Ok(None))
+            && matches!(
+                self.state.mark("account_switch", "holds_pending"),
+                Ok(Some(_))
+            )
         {
             self.acted.borrow_mut().remove(&key_of(record.as_value()));
             return Ok(HookAnswer::Is(LedgerDecision::Hold));

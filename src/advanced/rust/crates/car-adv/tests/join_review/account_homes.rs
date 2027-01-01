@@ -16,6 +16,36 @@ impl SaltStore for Salt {
 }
 
 fn see(runtime: &Runtime, name: &'static str, at: f64) -> Result<(), Fault> {
+    see_with(runtime, name, at, (&Waiting(0), true), |_, _| Ok(0))
+}
+
+/// Core with so many recoveries that wait for a usage limit.
+struct Waiting(usize);
+impl car_policy::plug::View for Waiting {
+    fn read_records(
+        &self,
+        _: &[car_machine::domain::states::RecordState],
+    ) -> car_policy::plug::Read<Vec<car_machine::domain::record::Record>> {
+        let row = || {
+            car_machine::domain::record::Record::from_row(fields([
+                ("interruption_id", text("waiting")),
+                (
+                    "category",
+                    car_policy::classify::failures::USAGE_LIMIT.into(),
+                ),
+            ]))
+        };
+        Ok((0..self.0).map(|_| row()).collect())
+    }
+}
+
+fn see_with(
+    runtime: &Runtime,
+    name: &'static str,
+    at: f64,
+    (view, ours): (&dyn car_policy::plug::View, bool),
+    hold: impl Fn(&[String], f64) -> Result<i64, Fault> + Send + Sync + 'static,
+) -> Result<(), Fault> {
     let state = &runtime.state;
     let scoped = Scoped {
         state,
@@ -29,11 +59,11 @@ fn see(runtime: &Runtime, name: &'static str, at: f64) -> Result<(), Fault> {
             Value::Object(fields([("present", true.into()), ("kind", text(name))]))
         }),
         secrets: Box::new(Salt),
-        hold: Box::new(|_, _| Ok(0)),
-        ours: Box::new(|_, _| true),
+        hold: Box::new(hold),
+        ours: Box::new(move |_, _| ours),
         tokens: state.tokens.clone(),
     })
-    .look(&scoped, &On, at)
+    .look(&scoped, view, at)
 }
 
 #[test]
@@ -75,6 +105,67 @@ fn legacy_account_belongs_to_first_home() {
                 .unwrap();
             see(runtime, "x", SEEN + 1.).unwrap();
             assert_eq!(rule(runtime, &id)["state"], text("held"));
+            inuse::forget(&runtime.paths.home);
+        },
+    );
+}
+
+/// The recoveries of core's belong to the change as the rules do: no look at another home takes its mark away first.
+#[test]
+fn another_homes_look_holds_the_recoveries_before_it_ends_the_change() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    AT.set(Some(SEEN));
+    scratch(
+        "core-hold",
+        &["reset_message", "account_switch"],
+        |runtime| {
+            let id = counting(runtime, 1);
+            see(runtime, "x", SEEN).unwrap();
+            let busy = |_: &[String], _| Err(Fault::new("OperationalError", "locked"));
+            assert!(see_with(runtime, "y", SEEN + 10., (&Waiting(1), false), busy).is_err());
+            drive(runtime, "Second");
+            let asked = Arc::new(AtomicUsize::new(0));
+            let count = Arc::clone(&asked);
+            see_with(
+                runtime,
+                "z",
+                SEEN + 20.,
+                (&Waiting(1), false),
+                move |keys, _| {
+                    count.fetch_add(keys.len(), Ordering::SeqCst);
+                    Ok(1)
+                },
+            )
+            .unwrap();
+            assert_eq!(asked.load(Ordering::SeqCst), 1);
+            assert_eq!(rule(runtime, &id)["state"], text("held"));
+            let mark = runtime.state.mark("account_switch", "holds_pending");
+            assert_eq!(mark.unwrap(), None);
+            inuse::forget(&runtime.paths.home);
+        },
+    );
+}
+
+/// Turned off and on again by an older version, which knows nothing of the homes' own rows.
+#[test]
+fn an_observation_from_before_the_watching_was_turned_on_compares_nothing() {
+    AT.set(Some(SEEN));
+    scratch(
+        "older-seen",
+        &["reset_message", "account_switch"],
+        |runtime| {
+            let id = counting(runtime, 1);
+            see(runtime, "x", SEEN).unwrap();
+            let db = rusqlite::Connection::open(&runtime.state.path).unwrap();
+            db.execute(
+                "UPDATE arming SET since=? WHERE capability='account_switch'",
+                [SEEN + 50.],
+            )
+            .unwrap();
+            db.execute("UPDATE account_seen SET read_at=?", [SEEN + 60.])
+                .unwrap();
+            see(runtime, "y", SEEN + 70.).unwrap();
+            assert_eq!(rule(runtime, &id)["state"], text("counting"));
             inuse::forget(&runtime.paths.home);
         },
     );
