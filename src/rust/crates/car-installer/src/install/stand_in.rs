@@ -4,6 +4,9 @@ use crate::{folder::Folder, lines, runner::Delivery};
 use car_platform::setup::answers::CLAIMED_CORE;
 use std::{cell::RefCell, fs};
 
+#[path = "sign_in.rs"]
+mod sign_in;
+
 const CLAIMS: [&str; 3] = [CLAIMED_HOME, CLAIMED_CORE, CLAIMED_TOKEN];
 
 fn silence(_: &Path, _: &Path, _: Environment) -> Answers {
@@ -123,7 +126,7 @@ fn a_missing_answer_leaves_no_claim_and_uninstall_asks_nothing() {
                 events.push(s)
             }
         };
-        let mut out = Output::hearing(&mut hear);
+        let mut out = Output::answered(&crate::Flow::setup(Default::default(), &[]), &mut hear);
         let args = if uninstall {
             vec!["-UNINSTALL".to_owned()]
         } else {
