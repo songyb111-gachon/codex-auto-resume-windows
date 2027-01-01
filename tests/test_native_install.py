@@ -169,6 +169,7 @@ class World(proofs.Scratch):
             deadline = time.monotonic() + 900
             while running.poll() is None and time.monotonic() < deadline:
                 if self.mark.is_file():
+                    self.settled()
                     running.kill()
                     running.wait(30)
                     with contextlib.suppress(OSError):  # it may have ended with its installer
@@ -181,6 +182,17 @@ class World(proofs.Scratch):
                     raise AssertionError("a run did not end")
         code = "cut" if self.mark.is_file() else running.wait(30)
         return code, output.read_bytes().decode("utf-8", "replace")
+
+    def settled(self) -> None:
+        """The installer may still be writing down what it has just started. Its record is whole before it is ended."""
+        record = self.home / ".codex-auto-resume-deploy"
+        last, since = None, time.monotonic()
+        while record.exists() and time.monotonic() - since < 0.5:
+            with contextlib.suppress(OSError):
+                now = [record.with_name(record.name + ".writing").exists(), record.stat().st_mtime_ns]
+                if now != last or now[0]:
+                    last, since = now, time.monotonic()
+            time.sleep(0.02)
 
     def seen(self, before: dict) -> dict:
         records = self.records()[before["records"]:]
@@ -261,7 +273,10 @@ def origins(world: World) -> dict:
 
 def make_stage(world: World, which: str) -> Path:
     if which == "python":
-        return proofs.python_stage(world.folder, "standard", world.lock)
+        stage = proofs.python_stage(world.folder, "standard", world.lock)
+        # That version has no other script than its own, whoever starts it.
+        shutil.copyfile(stage / "install" / "install.ps1", stage / "install" / WHOLE)
+        return stage
     edition = "advanced" if which == "other" else "standard"
     work = world.folder / ("in-" + which)
     bins = work / "bins"
@@ -550,7 +565,8 @@ def compared(names: list):
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder:
             try:
-                return name, both(name, Path(folder)), time.monotonic() - started
+                # By its long name: under a short one (RUNNER~1) the last script did not always find what it had kept.
+                return name, both(name, Path(folder).resolve()), time.monotonic() - started
             except Exception as error:  # noqa: BLE001 - said for this one, and the others go on
                 return name, error, time.monotonic() - started
 
