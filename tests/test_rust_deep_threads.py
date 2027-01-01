@@ -37,6 +37,8 @@ ORDINARY = {
     "src/rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
     "src/rust/crates/car-place/src/handed.rs": (1, "the progress window's writer: lines handed to its standard "
                                           "input"),
+    "src/rust/crates/car-bin/src/outside.rs": (1, "`read`: the output of an installation started outside an app, handed on a "
+                                           "line at a time as text"),
     "src/rust/crates/car-codex/src/appserver/input.rs": (1, "the app server's standard input: lines already written out, as "
                                                         "bytes (seat fixr5, v0.6.29)"),
     "src/rust/crates/car-codex/src/documented/lag.rs": (1, "the measurement's watch of one database row: an id, a number and "

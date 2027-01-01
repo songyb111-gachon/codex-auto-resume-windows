@@ -8,7 +8,7 @@ from test_setup_hunt import INSTALL, BOOT, region, script, bootstrap
 
 class Confirmation(hunt.Scratch):
     def test_only_the_confirmed_installation_can_be_removed(self):
-        check = region(script, "# ----------------------------------------------------------------------- uninstall", "    $verifier = $PayloadCore")
+        check = region(script, "if ($Uninstall) {\n    # Nothing is deleted", "    $verifier = $PayloadCore")
         for change in ("same", "edition", "data", "purge", "app", "version"):
             with self.subTest(change):
                 got = self.run_body(INSTALL, r"""
@@ -23,18 +23,6 @@ if ($env:CASE -eq 'app') { $stamp++ }
 $env:CODEX_AR_REMOVE_CONFIRM = "1-2-3|$root|$stamp|$edition|$version|$accounts|$delete"
 """ + check + "'passed'\n}", expected=int(change != "same"), CASE=change)
                 self.assertEqual("passed" in got, change == "same")
-
-    def test_legacy_update_requires_a_remaining_installation(self):
-        check = region(script, "$edition = Get-Edition -Src (Join-Path $Payload", "$script:SetupClaim = Get-SetupClaim")
-        for mode in ("update", "install", "leftovers", "intact"):
-            body = hunt.Install.prelude + r"""
-$AppDir = Join-Path $OwnedHome 'gone'
-if ($env:CASE -eq 'leftovers') { [IO.Directory]::CreateDirectory($AppDir) | Out-Null }
-if ($env:CASE -eq 'intact') { $AppDir = Join-Path $OwnedHome 'app' }
-$env:CODEX_AR_HANDOVER_UPDATE = if ($env:CASE -eq 'install') { 'install' } else { 'update' }
-""" + check + "'passed'"
-            got = self.run_body(INSTALL, body, expected=int(mode in ("update", "leftovers")), CASE=mode)
-            self.assertEqual("passed" in got, mode in ("install","intact"))
 
     def test_entry_failure_puts_back_the_pick_before_installing(self):
         gate = region(bootstrap, "        $entry = Remove-EntryBeforeOlder", "    Step 'Installing'")
@@ -75,30 +63,6 @@ if ($true) {
                     self.assertTrue((fixture.home / name).is_file())
         fixture.prelude = original
         fixture.retry()
-
-    def test_each_registration_step_has_a_deadline(self):
-        default = region(script, "$CodexListSeconds = 300", "# Where Codex keeps its copy")
-        help_check = region(script, "Ok 'Found Codex'", "# Nothing under this root")
-        register = region(script, "    $registerPlugin = {", "    # Every run, not only when")
-        for step in ("help", "marketplace add", "marketplace list", "plugin add"):
-            output = self.run_body(INSTALL, default + r"""
-$script:EngineUnproven = $editionChange = $canRestore = $false
-$codex = 'standin'
-$PluginName = 'plugin'
-$MarketplaceName = 'market'
-function Write-PluginNotUpdated { Write-Host 'warning' }
-function Progress {}
-function Invoke-Codex($exe,$words) {
-    $line = $words -join ' '
-    if ($script:CodexWaitSeconds -le 0) { Write-Host 'unbounded' }
-    if ($line.Contains($env:CASE)) { Write-Host "timed out: $line"; return @{Code=$null;TimedOut=$true;Err=$null;Out=$null} }
-    return @{Code=0;Out=(ConvertTo-Json -Depth 4 @{marketplaces=@(@{name='market';root=$AppDir})})}
-}
-""" + help_check + register + "'setup continues'", CASE=step)
-            self.assertIn("timed out:", output)
-            self.assertNotIn("unbounded", output)
-            self.assertIn("warning", output)
-            self.assertIn("setup continues", output)
 
     def test_refused_conversion_restarts_only_a_watcher_the_pick_stopped(self):
         refused = region(bootstrap, "            if ($converted -cnotlike 'converted *'", "            if ($converted -clike 'converted *')")

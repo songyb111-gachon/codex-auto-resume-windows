@@ -704,7 +704,6 @@
   "installer.done.started_again": "Pemantau berhenti secara tak terduga sebelumnya, jadi dijalankan lagi dan kini berjalan.",
   "installer.done.plugin_left": "Codex tidak merespons dalam {minutes} menit. Saat Codex merespons, periksa jalur plugin. Hanya jika jalur mengarah ke folder yang dihapus, hapus plugin di Codex atau jalankan dua perintah di log di bawah.",
   "installer.done.blocked": "Program keamanan di PC ini mungkin telah menghentikan atau menghapus {file}. Log di bawah ini menyebutkan apakah ada yang berubah dan di mana membaca selengkapnya.",
-  "installer.done.continue_with": "Lanjutkan dengan akun dan opsi semula menggunakan penginstal v{version} edisi {edition}.",
   "installer.done.not_started": "Penginstal tidak dapat dimulai.",
   "installer.done.unsaved": "Ada perubahan yang belum disimpan di halaman {page}. Simpan atau buang perubahan itu, lalu coba lagi.",
   "dashboard.close.unsaved": "Ada perubahan yang belum disimpan di halaman {page}. Tutup tanpa menyimpan?",

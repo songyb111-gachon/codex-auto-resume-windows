@@ -11,8 +11,11 @@ use car_control::host::{Host, SystemHost};
 use car_machine::json::Value;
 
 fn scratch() -> PathBuf {
+    // Two tests that begin in the same 100 ns read the same time.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let base = std::env::temp_dir().join(format!(
-        "car-compatfix-refresh-{}-{}",
+        "car-compatfix-refresh-{}-{own}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

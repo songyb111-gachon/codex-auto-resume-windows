@@ -273,16 +273,22 @@ pub(super) fn check(home: &Folder, record: &Coordinator) -> Result<()> {
     Ok(())
 }
 
+/// This removal, begun before; or else the record of an installation that was cut short, or of a later version, as it
+/// is: a removal needs nothing of it.
 pub(super) fn prior(
     home: &Folder,
     binding: &str,
     keep_binding: &str,
     mode: Removal,
-) -> Result<Option<Coordinator>> {
+) -> Result<(Option<Coordinator>, Option<Vec<u8>>)> {
     let Some((bytes, _)) = home.read(PHASE, 2 * 1024 * 1024)? else {
-        return Ok(None);
+        return Ok((None, None));
     };
-    let record = Coordinator::read(&bytes)?;
+    let record = match Coordinator::read(&bytes) {
+        Ok(record) if matches!(record.intent.operation, Operation::Remove(_)) => record,
+        Ok(_) | Err(Fault::Damaged | Fault::Newer(_)) => return Ok((None, Some(bytes))),
+        Err(fault) => return Err(fault.into()),
+    };
     let same =
         record.intent.operation == Operation::Remove(mode) && record.intent.request == binding;
     let explicit = mode == Removal::Purge
@@ -293,7 +299,7 @@ pub(super) fn prior(
         return Err(Fault::Damaged.into());
     }
     check(home, &record)?;
-    Ok(Some(record))
+    Ok((Some(record), None))
 }
 
 pub(super) fn discard_stage(home: &Folder, name: &str) -> Result<()> {

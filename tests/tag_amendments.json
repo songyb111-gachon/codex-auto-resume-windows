@@ -1160,10 +1160,11 @@
         "24e1a04f9",
         "c717f7282",
         "dc09986f6",
-        "e9d397c75"
+        "e9d397c75",
+        "5dfa8a97c"
       ],
-      "sha256": "ba6c42ce92efa1db7b754ab99fc5b95172918797a08918af9429f3b6713f336e",
-      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged; and, under decision 'words0629' (6fdd5812e): twenty-four sentences are the catalog's new ones, their keys and places unchanged; and, under decision 'unsaved0630': installer.done.unsaved, dashboard.close.unsaved, dashboard.close.keep and dashboard.close.discard in their catalog places are added, and installer.done.plugin_left says that the plugin may still be registered, its key and place unchanged; every other string is as before; under decision 'agentthreads', the field and its help are added in catalog order, leaving every other string unchanged; and, under decision 'schedule-ask' (c717f7282): the question before a message's typed text is closed (confirm.close_message after confirm.cancel_all) and why a due message waits and when it is tried again (pending.retry_message after pending.empty) are added, every tag string unchanged; and, for v0.6.31 (dc09986f6 and e9d397c75): installer.done.continue_with, logs.newest_first and why.history_page_budget are added in their catalog places, and installer.done.plugin_left asks for a look at the plugin's path first, its key and place unchanged"
+      "sha256": "89fac19b6d9c13d95855fededac9d0b76016b486c182b4c97f115019ed85399e",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's; and, under decision 'beta-features' (6de56802b): the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE are added, every tag string unchanged; and, under decision 'catjson' (44fa089e3): the three words car-words' beta.rs had held and seat catjson moved into every catalog - selfcheck.unknown_label and selfcheck.unknown_label.pointer after selfcheck.unpaired_after_update, reason.channel_not_taken after reason.usage_limit - are added, every tag string unchanged; and, under decision 'codex-wait' (43eccb34d): the three installer words installer.step.codex_wait, installer.steps.codex_wait and installer.done.plugin_left in their catalog places; and, under decision 'setupfive': installer.options.advanced_help_kept after installer.options.advanced_help; and, under decision '#76' (76878b81f, seat hist76): History's six filter words history.filter.all_conversations, .all_kinds, .all_outcomes, .clear, .day and .none after history.empty; and, under decision 'beta-features' (c355cf25a; DECISIONS.md 'Discussion #76 goes into beta.8', seat logs76): logs.view, a feature card's View logs... button, after logs.note; and, under decision 'histrange' (d8b732a1a and 343b7cc25, seat histrange, the maintainer 2026-12-15): the fourteen words of History's date filter's own period, history.filter.apply, .count, .custom, .days, .from, .last, .last_days, .last_days_one, .last_hours, .last_hours_one, .period, .range, .range_refused and .to, among History's filter words in key order, every tag string unchanged; and, under decision 'memnow' (1ed106322, seat memnow, the maintainer 2026-12-16): diag.memory_now, Diagnostics' Current memory row, after diag.memory_peak, every tag string unchanged; and, under decision 'resetname': usage.weekly_credit says a banked reset and where Codex uses one (the desktop app's Settings > Usage & billing, /usage in the CLI) where the tag said a reset credit /usage redeems, its key and place unchanged, every other string the tag's; and (0bf1d54ed, seat inst, issue #80, v0.6.28 stage 1; listed for the maintainer's look): installer.done.blocked, the setup window's sentence where a security program may have stopped or removed one of our programs, after installer.done.plugin_left, every tag string unchanged; and, under decision 'words0629' (6fdd5812e): twenty-four sentences are the catalog's new ones, their keys and places unchanged; and, under decision 'unsaved0630': installer.done.unsaved, dashboard.close.unsaved, dashboard.close.keep and dashboard.close.discard in their catalog places are added, and installer.done.plugin_left says that the plugin may still be registered, its key and place unchanged; every other string is as before; under decision 'agentthreads', the field and its help are added in catalog order, leaving every other string unchanged; and, under decision 'schedule-ask' (c717f7282): the question before a message's typed text is closed (confirm.close_message after confirm.cancel_all) and why a due message waits and when it is tried again (pending.retry_message after pending.empty) are added, every tag string unchanged; and, for v0.6.31 (e9d397c75; dc09986f6 had added installer.done.continue_with and 5dfa8a97c took it away again): logs.newest_first and why.history_page_budget are added in their catalog places, and installer.done.plugin_left asks for a look at the plugin's path first, its key and place unchanged"
     },
     "advanced/tests/test_advanced_page_accounts.py": {
       "class": "W-i",
@@ -2474,9 +2475,10 @@
       "decision": "csharp1228",
       "commits": [
         "d0da80e95",
-        "10a180f18"
+        "10a180f18",
+        "a71179dac"
       ],
-      "sha256": "ca11aae00d47ff0277bcd0264688c89137c743bd0ad0270149eb81a7c3b56867",
+      "sha256": "866196762a1fa3085ceb1c15af812ca28b87402393c6d0a226bb416dd574c9f1",
       "keeps": "csharp1228: Compare native colours and stored preferences against Python and check editing, focus, placement and handover in the Dashboard tests.",
       "moved": "Keeps the test cases and their assertions on the same source inputs in the new layout."
     },
@@ -3129,9 +3131,10 @@
       ],
       "commits": [
         "d0da80e95",
-        "4c4d8baf9"
+        "4c4d8baf9",
+        "a71179dac"
       ],
-      "sha256": "4ab42de5b88db1c52a762849a9cdebcb24357c36985ce39efe609c692cd013e2",
+      "sha256": "ff4e227cf020f02244ef5ebdc6f570c62e802ece414f5c63c17c9bbdc8811b08",
       "keeps": "every test and assertion is the tag's; only comments, docstrings and messages name the maintainer where they named the owner csharp1228: Compare popup actions with native menu order, row permissions, dialog routing and explicit removal while keeping the Python behavior checks. The same assertions and fixtures use the published package through ref26. Current release inputs stay in the checkout."
     },
     "tests/test_power_action_boot.py": {
@@ -5199,7 +5202,7 @@
         "keeps": "csharp1228: Check the native edit menu anchor and both display paths alongside placement at three scales."
       },
       "tests/test_gui_v0610_designs.py": {
-        "sha256": "0ad247b0c7be7a558efc044b412b916de01909cc1c051ddb745d964c1f9d7b78",
+        "sha256": "f77c48f8185e473082c20081769d98057367db54e727de4abcc6b9713e36cac2",
         "keeps": "csharp1228: Check native paint, motion gates, palettes, list rows and identical geometry across all designs.",
         "decision": "csharp1228"
       },
@@ -5604,7 +5607,7 @@
       },
       "tests/test_managed_ceiling.py": {
         "decision": "csharp1228",
-        "sha256": "fa315198372970ef692386a5211e128237980c72910d5e71e64280e17e693316",
+        "sha256": "2b2bd72493c4c23465fe7deeed4858761ab7b2c4874c8644825b558f7138009a",
         "keeps": "csharp1228: Keep schema and panel tests with native editable bounds, managed lock and ceiling label checked in settings."
       },
       "tests/test_mcpui_compat.py": {

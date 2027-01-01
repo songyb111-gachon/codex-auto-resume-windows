@@ -704,7 +704,6 @@
   "installer.done.started_again": "A figyelő korábban váratlanul leállt, ezért újra elindult, és fut.",
   "installer.done.plugin_left": "A Codex nem válaszolt {minutes} percen belül. Ha újra válaszol, ellenőrizze a bővítmény útvonalát. Csak akkor távolítsa el a bővítményt a Codexben vagy futtassa az alábbi napló két parancsát, ha az útvonal a törölt mappára mutat.",
   "installer.done.blocked": "Lehet, hogy egy biztonsági program ezen a gépen leállította vagy eltávolította ezt a fájlt: {file}. Az alábbi napló megmondja, változott-e valami, és hol olvasható több.",
-  "installer.done.continue_with": "Folytassa az eredeti fiókkal és beállításokkal, ezzel a telepítővel: v{version}, kiadás: {edition}.",
   "installer.done.not_started": "A telepítőt nem lehetett elindítani.",
   "installer.done.unsaved": "A(z) „{page}” oldalon nem mentett módosítások vannak. Mentse vagy vesse el őket, majd próbálja újra.",
   "dashboard.close.unsaved": "A(z) „{page}” oldalon nem mentett módosítások vannak. Bezárja mentés nélkül?",

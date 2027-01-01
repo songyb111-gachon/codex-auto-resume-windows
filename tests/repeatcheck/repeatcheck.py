@@ -15,9 +15,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-for _folder in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src"):
+for _folder in (ROOT / "tests", ROOT / "scripts" / "build", ROOT / "src", HERE):
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
+
+import repeatrust  # noqa: E402
 
 # Beside a person's work and, on the maintainer's PC, beside a measurement: never in front of either.
 # One process of ours at a time, the runner itself included: see lowered().
@@ -269,8 +271,6 @@ def line(found: dict) -> str:
 
 
 def main(arguments=None) -> int:
-    import repeatrust
-
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--action", action="append", choices=sorted(set(ACTIONS) | {"image", "refused"}))
     parser.add_argument("--times", type=int, help="a whole number of turns of the six variants")

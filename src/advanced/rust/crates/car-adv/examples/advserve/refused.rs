@@ -737,7 +737,7 @@ mod tests {
         let start = source
             .find("// ------------------------------------------------------------------ seat proxy5g")
             .expect("the refusing hands");
-        let end = source.find("#[cfg(test)]").expect("the tests");
+        let end = start + source[start..].find("#[cfg(test)]").expect("the tests");
         for reach in [
             "SystemTimer",
             "SystemPower",

@@ -42,7 +42,7 @@ LAST = HERE / "data" / "last_script_installer.ps1"
 WHOLE = "whole.ps1"
 FROM = b"# from the archive "
 TARGET = proofs.ROOT / "src" / "rust" / "target"
-OLD, NEW = "0.6.30", "0.6.31"
+OLD, NEW, LATER = "0.6.30", "0.6.31", "0.6.32"
 ASPECTS = ("code", "lines", "files", "registry", "core", "codex", "watchers")
 
 
@@ -105,6 +105,13 @@ for moment in ("before", "after"):
 for command, moment in (("stop", "after"), ("setup", "before"), ("setup", "after"), ("doctor", "before")):
     SCENARIOS["an update cut %s %s, the old installer used, then the new one" % (moment, command)] = (UPDATE, (
         ("new", "-Silent", {"cut": command + ":" + moment}), ("old", "-Silent", {"by": "script"}), ("new", "-Silent", {})))
+# Each side goes on with another archive, or another wish, than the one that was cut.
+SCENARIOS["an update cut before setup, then a later version"] = (UPDATE, (
+    ("new", "-Silent", {"cut": "setup:before"}), ("later", "-Silent", {}), ("later", "-Silent", {})))
+SCENARIOS["a change of edition cut after setup, then this edition's archive"] = (UPDATE, (
+    ("other", "-Silent -AllowEditionChange", {"cut": "setup:after"}), ("new", "-Silent", {}), ("new", "-Silent", {})))
+SCENARIOS["an update cut after stop, then a removal"] = (UPDATE, (
+    ("new", "-Silent", {"cut": "stop:after"}), ("later", "-Silent -Uninstall", {}), ("later", "-Silent", {})))
 
 
 # An older version's Install another version: it holds the installer's lock and calls the archive's script on that thread.
@@ -162,6 +169,7 @@ class World(proofs.Scratch):
             deadline = time.monotonic() + 900
             while running.poll() is None and time.monotonic() < deadline:
                 if self.mark.is_file():
+                    self.settled()
                     running.kill()
                     running.wait(30)
                     with contextlib.suppress(OSError):  # it may have ended with its installer
@@ -174,6 +182,17 @@ class World(proofs.Scratch):
                     raise AssertionError("a run did not end")
         code = "cut" if self.mark.is_file() else running.wait(30)
         return code, output.read_bytes().decode("utf-8", "replace")
+
+    def settled(self) -> None:
+        """The installer may still be writing down what it has just started. Its record is whole before it is ended."""
+        record = self.home / ".codex-auto-resume-deploy"
+        last, since = None, time.monotonic()
+        while record.exists() and time.monotonic() - since < 0.5:
+            with contextlib.suppress(OSError):
+                now = [record.with_name(record.name + ".writing").exists(), record.stat().st_mtime_ns]
+                if now != last or now[0]:
+                    last, since = now, time.monotonic()
+            time.sleep(0.02)
 
     def seen(self, before: dict) -> dict:
         records = self.records()[before["records"]:]
@@ -254,7 +273,10 @@ def origins(world: World) -> dict:
 
 def make_stage(world: World, which: str) -> Path:
     if which == "python":
-        return proofs.python_stage(world.folder, "standard", world.lock)
+        stage = proofs.python_stage(world.folder, "standard", world.lock)
+        # That version has no other script than its own, whoever starts it.
+        shutil.copyfile(stage / "install" / "install.ps1", stage / "install" / WHOLE)
+        return stage
     edition = "advanced" if which == "other" else "standard"
     work = world.folder / ("in-" + which)
     bins = work / "bins"
@@ -263,8 +285,9 @@ def make_stage(world: World, which: str) -> Path:
         source = BUILDS / name
         shutil.copyfile(source if source.is_file() else BUILDS / "codex-auto-resume-link.exe", bins / name)
     (work / "window.exe").write_bytes(proofs.window(which.encode()))
-    stage = rust_release.stage_edition(world.folder / which, edition, OLD if which == "old" else NEW, bins=bins, legacy=BUILDS,
-                                       window=work / "window.exe", launcher=BUILDS / "python.exe", host=BUILDS / "pythonw.exe")
+    stage = rust_release.stage_edition(world.folder / which, edition, {"old": OLD, "later": LATER}.get(which, NEW),
+                                       bins=bins, legacy=BUILDS, window=work / "window.exe", launcher=BUILDS / "python.exe",
+                                       host=BUILDS / "pythonw.exe")
     app = stage / "payload" / "app"
     proofs.copy_python(app / "bin", host=True)
     shutil.copyfile(BUILDS / proofs.PROOF_CORE, app / "bin" / "codex-auto-resume.exe")
@@ -542,7 +565,8 @@ def compared(names: list):
         started = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="car-native-install-", ignore_cleanup_errors=True) as folder:
             try:
-                return name, both(name, Path(folder)), time.monotonic() - started
+                # By its long name: under a short one (RUNNER~1) the last script did not always find what it had kept.
+                return name, both(name, Path(folder).resolve()), time.monotonic() - started
             except Exception as error:  # noqa: BLE001 - said for this one, and the others go on
                 return name, error, time.monotonic() - started
 

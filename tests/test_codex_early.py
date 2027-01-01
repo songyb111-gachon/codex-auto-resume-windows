@@ -1,6 +1,7 @@
 """No registry, account, real engine or GitHub in these checks."""
 import base64
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -16,7 +17,19 @@ from test_workflow_privilege import job, text
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+# The script brings the advanced package in from src/advanced/src. Where a run cannot import it, it cannot after this either.
+_alone, _paths = importlib.util.find_spec("codex_auto_resume_advanced") is None, list(sys.path)
 import codex_early as early
+
+
+def leave():
+    if _alone:
+        sys.path[:] = _paths
+        for name in [name for name in sys.modules if name.partition(".")[0] == "codex_auto_resume_advanced"]:
+            del sys.modules[name]
+
+
+leave()
 
 VERSION = "1.2.3"
 TODAY = "2026-12-28"
@@ -241,6 +254,11 @@ class Packages(unittest.TestCase):
 
 
 class Processes(unittest.TestCase):
+    def setUp(self):
+        self.addCleanup(leave)
+        if _alone:
+            sys.path.append(str(ROOT / "src/advanced/src"))
+
     def test_clean_home(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, GH_TOKEN="private"):
             root = Path(folder)

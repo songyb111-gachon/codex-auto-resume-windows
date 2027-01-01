@@ -38,8 +38,11 @@ fn quoted(value: &str) -> String {
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(name: &str) -> Self {
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-dashboard-update-{name}-{}-{}",
+            "car-dashboard-update-{name}-{}-{own}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

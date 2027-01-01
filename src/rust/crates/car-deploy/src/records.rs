@@ -251,6 +251,15 @@ impl Records for Folder {
         let temp = format!("{name}.writing");
         match Home::inspect(self, Path::new(&temp)).map_err(Fault::Unreadable)? {
             None => Ok(()),
+            // The power went while this very record was written. Nobody else begins a file so, and nothing reads it.
+            Some(Kind::File(_))
+                if name == phase::PHASE
+                    && self.prefix(Path::new(&temp)).is_ok_and(|(bytes, _)| {
+                        bytes.iter().all(|byte| *byte == 0) || bytes.starts_with(b"CAR 1 ")
+                    }) =>
+            {
+                Records::retire(self, &temp)
+            }
             Some(Kind::File(_)) => self
                 .preserve(Path::new(&temp))
                 .map_err(|e| Fault::Unreadable(unreadable(e))),

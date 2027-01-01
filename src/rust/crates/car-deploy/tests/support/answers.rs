@@ -139,9 +139,15 @@ fn a_watcher_nobody_asked_to_stop_does_not_refuse_the_next_run() {
     }
 }
 
+/// A start that was owed before this run is paid by the version put back, or stays owed where that cannot be told.
 #[test]
 fn early_rollback_preserves_inherited_start() {
-    for phase in [Phase::IntentRecorded, Phase::Quiescing] {
+    for (phase, setup) in [
+        (Phase::IntentRecorded, 0),
+        (Phase::IntentRecorded, 2),
+        (Phase::Quiescing, 0),
+        (Phase::Quiescing, 2),
+    ] {
         let s = seed(false);
         s.put(
             &format!(r"home\{}", records::PENDING),
@@ -155,36 +161,39 @@ fn early_rollback_preserves_inherited_start() {
         let mut case = Case {
             recover: true,
             running: 1,
+            setup,
             ..Default::default()
         };
         case.run_install(&s, ARGS, false).unwrap_err();
         assert!(case.restored);
+        assert_eq!(case.running, i32::from(setup == 2));
+        assert!(case.calls.iter().any(|role| matches!(
+            role,
+            Role::Setup {
+                skip_startup: true,
+                ..
+            }
+        )));
         assert_eq!(
             records::pending(&Folder::open(&s.path("home")).unwrap(), "1.1.0").unwrap(),
-            records::State::OwedStart
+            if setup == 2 {
+                records::State::OwedStart
+            } else {
+                records::State::Clear
+            }
         );
     }
 }
 
+/// A forward run that asks for a removal, and a deletion asked for in a folder of somebody else's.
 #[test]
-fn incompatible_retries_leave_every_byte_in_place() {
-    for mode in [
-        "plugin",
-        "version",
-        "edition",
-        "remove",
-        "other desktop",
-        "sid",
-    ] {
+fn what_an_installation_does_not_settle_leaves_every_byte_in_place() {
+    for mode in ["remove", "sid"] {
         let s = seed(false);
-        let mut args = ARGS.to_vec();
-        if mode == "plugin" {
-            args.extend(["-PluginName", "custom"]);
-        }
         cut(
             &s,
             &mut scenario(false),
-            &args,
+            ARGS,
             Phase::SetupAccepted,
             Checkpoint::Completed,
         );
@@ -194,15 +203,6 @@ fn incompatible_retries_leave_every_byte_in_place() {
             record.intent.user = "S-1-5-21-1-2-3-4".into();
             fs::write(path, record.bytes().unwrap()).unwrap();
         }
-        if mode == "version" {
-            s.put(&format!(r"payload\{MANIFEST}"), br#"{"version":"1.3.0"}"#);
-        }
-        if mode == "edition" {
-            s.put(
-                &format!(r"payload\app\src\{ADVANCED_PACKAGE}\__init__.py"),
-                "extra",
-            );
-        }
         s.put(r"home\config\advanced.migrating.writing\private", "keep");
         let before = collect(&s.path("home"));
         let mut case = Case {
@@ -210,17 +210,18 @@ fn incompatible_retries_leave_every_byte_in_place() {
             running: 1,
             ..Default::default()
         };
-        let args: &[&str] = match mode {
-            "remove" => &["-Uninstall"],
-            "other desktop" => &["-NoDesktopShortcut"],
-            _ => ARGS,
+        let args: &[&str] = if mode == "remove" {
+            &["-Uninstall"]
+        } else {
+            ARGS
         };
         assert!(case.run_install(&s, args, false).is_err(), "{mode}");
-        assert!(
-            case.lines
-                .iter()
-                .any(|l| l.contains("1.2.0") && l.contains("standard")),
-            "{mode} {:?}",
+        // Who may not delete there is told that, and how to go on without.
+        let moved = M::MovedHome(crate::output::Version("1.2.0"), Edition::Standard);
+        assert_eq!(
+            case.lines.contains(&moved.line().text),
+            mode == "sid",
+            "{:?}",
             case.lines
         );
         assert!(case.calls.is_empty());

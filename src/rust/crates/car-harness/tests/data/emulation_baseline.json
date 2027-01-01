@@ -1,6 +1,6 @@
 {
   "status": "PROVISIONAL",
-  "base": "e89a3a134c11e45851a22f6d2395c09deb1da1fd",
+  "base": "272b568e48de319d39598ca5d69e72675a33ff79",
   "note": "Lines of src/ per shipped crate (RUSTIFY-DESIGN 3.3). A count may fall; it may not grow past this file. Written only by `car-harness ratchet --write-baseline --base <commit>`.",
   "tokens": ["TypeError", "Raised", "Py<", "unsafe"],
   "workspaces": {

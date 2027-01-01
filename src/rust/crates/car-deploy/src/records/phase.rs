@@ -392,7 +392,8 @@ impl Store<'_> {
         {
             return Err(Fault::Damaged);
         }
-        if self.journal()?.is_some() {
+        // A removal asks nothing of it, so one that cannot be read goes too.
+        if phase.progress.phase == Phase::RemovePrograms || self.journal()?.is_some() {
             self.home.retire(super::journal::JOURNAL)?;
         }
         Ok(())

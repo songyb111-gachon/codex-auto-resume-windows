@@ -254,6 +254,19 @@ fn claimed_is_not_permission_to_move_an_unclaimed_tree() {
     assert!(!free_to_replace(&home).unwrap());
 }
 
+/// The copy of the script a cut left behind is nobody's. A script of that name that ends before it says whose it is, is
+/// somebody's.
+#[test]
+fn a_script_whose_writing_was_cut_is_told_from_one_that_is_kept() {
+    for bytes in [&b""[..], b"<#\r\n    Instal"] {
+        let tmp = Scratch::new();
+        tmp.put(r"uninstall\install.ps1.writing", bytes);
+        assert!(free_to_replace(&tmp.folder()).unwrap());
+        tmp.put(r"uninstall\install.ps1", bytes);
+        assert!(!free_to_replace(&tmp.folder()).unwrap());
+    }
+}
+
 #[test]
 fn token_is_spent_before_testing_either_answer() {
     let tmp = Scratch::new();

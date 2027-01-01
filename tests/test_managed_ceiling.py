@@ -123,7 +123,10 @@ class WindowTests(unittest.TestCase):
         model = (ROOT / "src/rust/crates/car-window/src/settings/model.rs").read_text(encoding="utf-8")
         self.assertIn('yes(f, "managed") && !limited(f)', model)
         self.assertIn('text(f, "type") == Some("integer")', model)
-        self.assertIn('matches!(f.get("ceiling"), Some(Value::Int(_) | Value::Float(_)))', model)
+        self.assertIn('numeric(f, "ceiling")', model)
+        display = (ROOT / "src/rust/crates/car-window/src/display.rs").read_text(encoding="utf-8")
+        self.assertIn('matches!(m.get(k), Some(Value::Int(_) | Value::Float(_)))',
+                      display.split("pub fn numeric(", 1)[1].split("\n}", 1)[0])
         self.assertIn('(number(field, "ceiling") as i64).clamp(least, max)', model)
         rows = (ROOT / "src/rust/crates/car-window/src/settings/rows.rs").read_text(encoding="utf-8")
         self.assertIn('words(v).field("settings.managed_ceiling", "n", bounds(f).most)', rows)

@@ -32,8 +32,11 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-v0627-covinst-{name}-{}-{}",
+            "car-v0627-covinst-{name}-{}-{own}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -317,8 +320,11 @@ mod covhost {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_nanos());
+        // Two tests that begin in the same 100 ns read the same time.
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let own = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let folder = std::env::temp_dir().join(format!(
-            "car-covhost-{label}-{}-{nanos}",
+            "car-covhost-{label}-{}-{own}-{nanos}",
             std::process::id()
         ));
         std::fs::create_dir_all(&folder).expect("a scratch folder");

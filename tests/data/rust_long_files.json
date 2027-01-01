@@ -40,7 +40,7 @@
   "src/advanced/rust/crates/car-adv/src/product/worlds.rs": 887,
   "src/advanced/rust/crates/car-adv/src/runtime/mod.rs": 739,
   "src/rust/crates/car-bin/src/argparse.rs": 775,
-  "src/rust/crates/car-bin/src/cli.rs": 1887,
+  "src/rust/crates/car-bin/src/cli.rs": 1846,
   "src/rust/crates/car-bin/src/parsers_gen.rs": 777,
   "src/rust/crates/car-brand/src/days.rs": 1230,
   "src/rust/crates/car-brand/src/make_brand.rs": 1814,
@@ -56,7 +56,7 @@
   "src/rust/crates/car-surface/src/notice_card.rs": 1223,
   "src/rust/crates/car-surface/src/notifier.rs": 971,
   "src/rust/crates/car-surface/src/notify.rs": 1105,
-  "src/rust/crates/car-surface/src/popup/model.rs": 1193,
+  "src/rust/crates/car-surface/src/popup/model.rs": 1184,
   "src/rust/crates/car-watcher/src/app.rs": 826,
   "src/rust/crates/car-watcher/src/checkup.rs": 745,
   "src/rust/crates/car-watcher/src/watchloop.rs": 789

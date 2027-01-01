@@ -169,6 +169,7 @@ struct Case {
     doctor: i32,
     running: i32,
     answered: bool,
+    told: Option<&'static str>,
     calls: Vec<Role>,
     lines: Vec<String>,
     phases: Vec<(Phase, Checkpoint)>,
@@ -280,8 +281,8 @@ impl Case {
         );
         let input = Input {
             origin: Origin::Script {
-                expected: None,
-                updating: false,
+                expected: self.told.map(worker::told),
+                updating: self.problem == "handed",
                 confirmation: None,
             },
             switches,

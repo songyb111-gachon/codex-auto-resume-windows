@@ -57,13 +57,14 @@ The crate replaced the Python package `src/codex_auto_resume/brand/` in v0.6.27 
 as tag `v0.6.26` has it, value for value (`tests/rustdiff/diffs_leaves_brand.py`). The panel's CSS comes from it, and since v0.6.29-beta.4 so do
 the Dashboard and the setup window, and the popup, its menu, the icon's frames and the notification card, which the watcher's host
 draws. The Rust programs draw with `car-ui`. The Python package and tagged window sources provide the reference for comparisons.
+Below, `brand.` before a name is that package's spelling; `car-brand` keeps the same tables and functions under the same names.
 
 | Surface | How it gets the palette |
 | --- | --- |
-| The Codex panel | `mcp/panel.py` builds its `:root` block at import from `brand.LIGHT` and `brand.DARK`, `brand.css_scale()` - which also writes the check box's colours for each of its states - and `brand.css_elevation()`, which writes the shadow recipes of both themes as CSS. |
+| The Codex panel | `car-control` (`src/mcp/panel.rs`) fills its `:root` block from `brand.LIGHT` and `brand.DARK`, `brand.css_scale()` - which also writes the check box's colours for each of its states - and `brand.css_elevation()`, which writes the shadow recipes of both themes as CSS. |
 | The Dashboard | `car-ui` reads the shared palette from `car-brand`. The reference tests compare the palette with the release tag. |
-| The notification-area popup | `ui/popup/` imports `brand` and draws with `brand.palette(theme)`, `brand.card_ground(theme)`, `brand.shadows(recipe, theme)`, the scale, `brand.glow()` and `brand.ease()` directly, in the theme it resolved when it opened - and since v0.6.10 in the design it read with it, which every one of those takes as `design`. The notification card is the popup's card, drawn by the popup's own renderer. |
-| The icon | `assets/make_icon.py` imports the four icon colours and `brand.ICON_SHAPE`, and rasterises with `brand.icon_render()`; the notification-area icon's motion frames come from the same geometry and rasteriser inside the watcher (`ui/tray/`). |
+| The notification-area popup | `car-tray` reads `car-brand` and draws with `brand.palette(theme)`, `brand.card_ground(theme)`, `brand.shadows(recipe, theme)`, the scale, `brand.glow()` and `brand.ease()` directly, in the theme it resolved when it opened - and since v0.6.10 in the design it read with it, which every one of those takes as `design`. The notification card is the popup's card, drawn by the popup's own renderer. |
+| The icon | `assets/make_icon.py` takes the four icon colours, `brand.ICON_SHAPE` and the rasteriser `brand.icon_render()` from the package at the tag; the notification-area icon's motion frames come from `car-brand`'s copy of the same geometry and rasteriser, inside the watcher's host (`car-tray`). |
 | The plugin card | `.codex-plugin/plugin.json` carries `brandColor`, checked against `brand.BRAND`. |
 
 `tests/test_brand.py` regenerates both generated files and compares, so a hand-edit fails
@@ -147,7 +148,7 @@ The Dashboard and popup use the shared Rust scale and apply their window's scale
 The panel gets CSS
 custom properties from `brand.css_scale()`: `--radius-*`, `--space-*`, `--type-*`, `--lh-*`,
 `--size-*`, `--glow-*`, `--transition`, `--transition-press` and `--transition-ease`. The curve is solved the way
-browsers solve a cubic-bezier - `brand.ease()` in the popup, `Brand.Ease` in the window - so all
+browsers solve a cubic-bezier - one `car-brand` function for the popup and the window - so all
 three surfaces move a switch along the same path.
 
 A button and a chip are the same size on every surface since v0.6.10: `LAYOUT`'s 34-pixel button
@@ -316,13 +317,12 @@ which is every slot of its loop and of recovering's and a failure's sweeps, and 
 breath. Since v0.6.8 nothing is drawn on top of the mark - no status badge in its corner - so the
 notification-area icon and the window's taskbar button are one picture. Its own few
 numbers - how many breaths come before a sweep, how long its slot is and how that slot is spent, the
-head's positions, the breath's levels and the frame rates - are `ui/tray/motion.py`'s `ICON_MOTION`,
-deliberately not `brand`'s, because every `GLOW` key is generated into the window's status light,
-and the window's taskbar button reads the icon's own from `Brand.Mark`. The README shows the motion
+head's positions, the breath's levels and the frame rates - are `ICON_MOTION` in `car-brand`,
+deliberately apart from `GLOW`, whose every key belongs to the status light. The README shows the motion
 as an animated PNG drawn from the icon's own frames (`docs/images/icon-motion.png`, made by
 `scripts/build/make_screenshots.py`). It holds still under Reduce motion, Windows' animation setting, High
 Contrast, battery saver, a locked session, and while Windows' own settings for the icon say it sits
-in the overflow area and the flyout is closed (`tray_place.IconPlacement`, which reads them and writes nothing; it moves while the flyout is open): the icon's
+in the overflow area and the flyout is closed (the watcher reads those settings and writes nothing; it moves while the flyout is open): the icon's
 rectangle cannot say, because Windows 11 build 26200 gives an icon in the overflow area the overflow
 button's own rectangle rather than none, and the icon moved there unseen.
 
@@ -381,7 +381,7 @@ Since v0.6.10 the **Design** setting draws the same product three ways: **Soft**
 drew until then and the default; **Classic (v0.6.2)**; and **Plain**. It sits in the Dashboard's
 Settings > Appearance, after the two themes and before Reduce motion, and it is independent of the
 theme, so each design comes in light and dark. It is data in
-`brand/design.py` and `brand/tokens.py`, shared with `car-brand` and the panel's
+`car-brand` (`design.rs`, `tokens.rs`), written into the panel's
 stylesheet (`brand.css_design_blocks`, the panel's `design_rules`), and every surface reads the
 difference from there rather than deciding it:
 
@@ -611,7 +611,7 @@ moment it resumes.
 raster set, both generated by `assets/make_icon.py` from the same numbers — one geometry, not a
 drawing and a copy of it. Until v0.6.5 those numbers lived in `make_icon.py`; now they are
 `brand.ICON_SHAPE`, with the rasteriser beside them (`brand.icon_render()`), because the watcher
-draws the notification-area icon's motion frames from them, and `make_icon.py` imports them.
+draws the notification-area icon's motion frames from them, and `make_icon.py` takes them from the tag.
 
 **Why this shape and not the other three.** Four concepts were built and rendered at all
 nine icon sizes on both a light and a dark ground; `scripts/build/icon_concepts.py` still renders
@@ -681,11 +681,10 @@ the ring rather than floating beside it.
   part people are asked for when reporting a problem.
 - **The card is one object, repeated.** Same ground, same hairline, same radius and the same
   lift on all three surfaces, so the eye reads a list of sections rather than a pile of boxes.
-- **A standard control underneath.** In the Dashboard a button is still a `Button`, a switch and
-  a check box are each a `CheckBox` drawn as one, and a drop-down is a `ComboBox` whose closed face
-  and, since v0.6.5, open list we draw; only the painting is ours, so the keyboard, focus and screen
-  readers behave as they always did, and the list answers every way Windows' list could be opened
-  and every question a screen reader asks it. In the panel a check box is an
+- **A standard control's behaviour.** From v0.6.29 the Dashboard's buttons, switches, check boxes and drop-downs
+  are `car-ui`'s own rather than Windows controls painted over. Each answers the keyboard as Windows' own does, and
+  tells a screen reader through UI Automation what it is and what state it is in, and a drop-down's list
+  opens every way Windows' list does. In the panel a check box is an
   `<input type="checkbox">`, a switch the same input with `role="switch"`, and a drop-down a
   combobox over a hidden `<select>`. The soft scroll bar is the one part with no standard control
   under it, and it takes no focus: the keyboard goes to what it scrolls, which comes into view.

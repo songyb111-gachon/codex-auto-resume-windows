@@ -252,7 +252,7 @@ v0.6.29-beta.4부터의 릴리스 워크플로 순서입니다. 처음 둘은 �
 압축 파일이 `assets/`와 `scripts/`에서 가져가는 것은 `scripts/build/make_release.py`에 파일별로 적혀 있습니다
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`). 그래서 새 그림이나 스크립트는 거기에 적고 `tests/test_release_size.py`에
 무엇이 읽는지 알려 주기 전까지 릴리스에 들어가지 않습니다. 압축 파일의 `docs/CHANGELOG.md`는 그 버전의 항목과,
-전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
+전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. v0.6.26까지의 Python 압축 파일(이제 그 태그에서만 빌드할 수 있습니다)에서는 함께 넣는 런타임을 `scripts/build/runtime_keep.json`대로 덜어 내고,
 빌드는 남은 런타임으로 `scripts/build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
 라이브러리의 import 문을 모두 읽습니다. 새 Python으로 옮기면 그 목록의 `python`과 `sha256`을 고칠 때까지 빌드가
 멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 압축 파일에는
@@ -540,7 +540,7 @@ CI가 이 나눔을 지킵니다. `main`에 푸시하면 `*.ko.md`가 하나도 
 - **한국어 문서** — `dev`에서 영어 페이지 옆의 `.ko.md` 파일을 바꾸세요. `scripts/ko_branch.json`이 각 파일을 그것이
   대체하는 영어 페이지에 연결합니다. 영어로 남는 문서도 이유와 함께 같은 곳에 적혀 있습니다. 라이선스는
   번역하면 두 번째 라이선스가 되기 때문이고, Codex 스킬은 사람이 아니라 Codex에게 지시하는 문서이기
-  때문이며, 관리자용 winget 메모, 그리고 생성기가 ko에 쓰는 파일도 그렇습니다.
+  때문이며, `tests/` 아래의 개발자용 메모 둘, 그리고 생성기가 ko에 쓰는 파일도 그렇습니다.
 
 dev에서 `python scripts/ko_sync.py --check`를 실행하면 아무것도 쓰지 않고 sync가 무엇을 할지 보여 줍니다. 한국어 페이지를
 추가한다는 것은 파일과 그 매핑 항목을 같은 커밋에 넣는다는 뜻입니다. 아무것도 매핑하지 않는 한국어
@@ -827,11 +827,12 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 | --- | --- |
 | 순수한 데이터와 규칙 | `car-machine`(상태, 게이트, JSON), `car-brand`(색) |
 | 바깥의 한 가지씩 | `car-words`(문구 목록), `car-config`(경로), `car-platform`(Windows를 부르는 모든 코드) |
-| 판단 | `car-policy`(설정, 실패 분류, 판이 채우는 플러그), `car-legacy`(예전 설치가 실행하는 이름) |
-| 저장소, 읽기, 표면 | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui`, `car-deploy`(설치본의 파일) |
+| 판단 | `car-policy`(설정, 실패 분류, 판이 채우는 플러그), `car-legacy`(예전 설치가 실행하는 이름), `car-deploy`(설치본의 파일) |
+| 저장소, 읽기, 표면 | `car-store`, `car-codex`, `car-scheduler`, `car-surface`, `car-ui` |
 | 엔진과 제어 | 받은 것을 통해서만 Codex와 저장소에 닿는 `car-engine`, 창과 브리지와 패널이 부르는 `car-control`, 풀어 놓은 버전을 설치본의 자리에 넣는 `car-place` |
 | 그 위 | `car-watcher`, `car-installer` |
 | 프로그램 | `car-bin`, `car-host`(`car_core.dll`), `car-window`, `car-tray` |
+| 파일 하나짜리 Setup | `car-setup` |
 
 `car-harness`는 테스트에만 쓰고 어떤 크레이트도 의존하지 않습니다. `car-adv-*` 크레이트는 표준 크레이트 위에 자기 계층을 따로
 가지며, `src/rust/` 안의 무엇도 그 이름을 쓰지 않습니다. 의존 관계는 모두 적어 둡니다. `src/rust/tools/check_groundwork.py`가
