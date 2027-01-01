@@ -26,7 +26,7 @@ fn the_next_update_stays_in_the_edition_that_committed() {
 }
 
 #[test]
-fn a_hidden_sign_in_box_cannot_reverse_off_after_acceptance() {
+fn a_repair_without_the_sign_in_question_keeps_off_after_acceptance() {
     for phase in [Phase::SetupAccepted, Phase::Committing, Phase::Checking] {
         let s = seed(true);
         answers::cut(
@@ -44,7 +44,7 @@ fn a_hidden_sign_in_box_cannot_reverse_off_after_acceptance() {
         let mut next = Case {
             goes_on: true,
             recover: true,
-            answered: true,
+            answered: false,
             running: 1,
             problem: "later",
             ..Default::default()

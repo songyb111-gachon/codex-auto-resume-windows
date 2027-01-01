@@ -404,10 +404,6 @@ impl Run<'_> {
             self.intent().stamp,
         )?;
         self.accept_publication(io.out)?;
-        // Earlier setup windows sent "answered" even when offering only a repair.
-        if self.record.progress.result.is_some() && self.other_startup == Some(false) {
-            self.other_startup = None;
-        }
         if self.saved()?.rollback == Undo::Kept
             || (self.record.progress.phase == SetupStarting && self.published()?.is_some())
         {
@@ -642,7 +638,8 @@ impl Run<'_> {
                 Some(self.choice),
             )
         };
-        if self.published()?.is_none() {
+        // The line setup left stands for the same request. A person's new answer has to outlast the next cut too.
+        if self.other_startup.is_some() || self.published()?.is_none() {
             self.store.save(&pending, self.choice)?;
         }
         Records::retire(self.home, JOURNAL)?;
