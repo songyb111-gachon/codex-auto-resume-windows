@@ -257,6 +257,8 @@ mod leaving;
 mod older;
 #[path = "recover.rs"]
 mod recover;
+#[path = "standing.rs"]
+mod standing;
 #[path = "unusual.rs"]
 mod unusual;
 fn restart(s: &Scratch, fresh: bool) {

@@ -302,6 +302,41 @@ pub(crate) fn accounts_back(home: &Folder, out: &mut dyn Output) -> Result<()> {
 }
 
 impl Run<'_> {
+    /// The child publishes a first installation or edition change before starting its watcher.
+    /// Its parent may never have recorded the exit, or even the child's pid.
+    pub(in crate::forward) fn published(&self) -> Result<Option<Pending>> {
+        // For an ordinary repair the original line could already name the target.
+        if (self.upgrade() && self.from().is_none()) || !self.record.progress.conversion_possible {
+            return Ok(None);
+        }
+        Ok(match records::pending(self.home, "")? {
+            State::Interrupted(line, None)
+                if line.origin == Origin::Existing(self.target.edition)
+                    && line.version() == self.target.version =>
+            {
+                Some(line)
+            }
+            _ => None,
+        })
+    }
+
+    pub(super) fn accept_publication(&mut self, out: &mut dyn Output) -> Result<()> {
+        if self.record.progress.phase == SetupAccepted
+            && self.record.progress.result.is_none()
+            && self.saved()?.rollback == Undo::Forward
+            && let Some(line) = self.published()?
+        {
+            self.record.progress.child = None;
+            self.record.progress.result = Some(if line.running {
+                SetupResult::Unconfirmed
+            } else {
+                SetupResult::LeftStopped
+            });
+            self.done(SetupAccepted, out)?;
+        }
+        Ok(())
+    }
+
     /// Only the same request is finished. Another one comes after the version that stands.
     pub(super) fn finishes(&self) -> Result<bool> {
         Ok(!self.other && self.other_startup.is_none() && self.whole()?)

@@ -145,7 +145,9 @@ impl Run<'_> {
                 &self.target.version,
                 None,
             );
-            self.store.save(&pending, Choice::Set)?;
+            if self.published()?.is_none() {
+                self.store.save(&pending, Choice::Set)?;
+            }
             if self.record.progress.registration_due {
                 self.register(cli, io)?;
                 self.record.progress.registration_due = false;
