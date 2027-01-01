@@ -473,7 +473,6 @@ mod tests {
             std::fs::write(&file, b"MZ").expect("the file");
         }
         assert_eq!(watcher_file_refusal(&bin), None);
-        let _ = std::fs::remove_dir_all(&bin);
         let Some(Value::Array(more)) = table.get("more") else {
             panic!("more")
         };
@@ -481,8 +480,12 @@ mod tests {
         for (installed, key) in [(false, "nothing_installed"), (true, "nothing_changed")] {
             let mut want = vec!["  [x]  why".to_owned(), text(table.get(key))];
             want.extend(more.iter().cloned());
-            assert_eq!(refusal("why", installed), want);
+            if installed {
+                std::fs::create_dir(bin.join("app")).expect("an installed version");
+            }
+            assert_eq!(refusal("why", &super::standing(Some(&bin))), want);
         }
+        let _ = std::fs::remove_dir_all(&bin);
     }
 
     /// A run's token as setup-answers makes it: 32 lower-case hexadecimal digits.

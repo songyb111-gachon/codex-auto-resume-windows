@@ -49,7 +49,7 @@ fn held(fault: Fault) -> bool {
     )
 }
 /// Nobody could say whose the home is, so what was cut short stays as it is.
-fn not_asked(why: Start<'_>, out: &mut dyn Output) -> Stop {
+fn not_asked(why: Start<'_>, out: &mut dyn Output) -> crate::forward::Stop {
     failed(out, F::EngineStart(why, Stage::Unfinished))
 }
 fn require(ok: bool) -> Result<()> {
