@@ -596,9 +596,32 @@ def once_words(test, label):
     def judge(_index, case, want, got):
         if '"once_words": 1' not in json.dumps(case):
             return False
-        # Hold the complete serialized replies, including key order and the menu text.
+        # Clock strings and every other field still compare in their original serialized order.
+        before, after = [], []
+
+        def compare(left, right, path):
+            if isinstance(left, list) and isinstance(right, list):
+                for index, (a, b) in enumerate(zip(left, right)):
+                    compare(a, b, path + [index])
+            elif isinstance(left, dict) and isinstance(right, dict):
+                menu = (left.get("action") or [])[:2] == ["dashboard_row", "once_words"]
+                for key in left:
+                    if key not in right:
+                        continue
+                    if key == "once_words" or (menu and key in ("text", "enabled")):
+                        if json.dumps(left[key]) != json.dumps(right[key]):
+                            before.append([path + [key], left[key]])
+                            after.append([path + [key], right[key]])
+                            right[key] = left[key]
+                    else:
+                        compare(left[key], right[key], path + [key])
+
+        restored = copy.deepcopy(got)
+        compare(want, restored, [])
+        if not before or json.dumps(want, ensure_ascii=False) != json.dumps(restored, ensure_ascii=False):
+            return False
         name = intended.case_digest(label, case)
-        intended.held(test, name, json.dumps(want, ensure_ascii=False), json.dumps(got, ensure_ascii=False))
+        intended.held(test, name, before, after)
         return True
     return judge
 

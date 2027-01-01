@@ -200,7 +200,8 @@ SEAMS = {
     # PYTHONPATH="src;tests", as every local run: tests/sitecustomize.py installs it.
     "sitecustomize": ("src;tests", ""),
     # A test_parts lane: PYTHONPATH=src, and the lane's work() installs it.
-    "test_parts": ("src", "sys.path.insert(0, %r)\nimport test_parts\ntest_parts.rust_core()" % str(ROOT / "scripts")),
+    "test_parts": ("src", "sys.path.insert(0, %r)\nimport test_parts\ntest_parts.rust_core()\n"
+                          "test_parts.suite_path()" % str(ROOT / "scripts")),
 }
 
 
