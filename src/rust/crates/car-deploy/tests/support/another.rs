@@ -252,7 +252,7 @@ fn a_removal_takes_away_what_any_cut_left() {
             } else {
                 &["-Uninstall"]
             };
-            let (code, lines, s) = uninstall::of_what_stands(s, args, None);
+            let (code, lines, s) = uninstall::of_what_stands(s, args, "");
             let what = format!("{what} {lines:?}");
             assert_eq!(code, 0, "{what}");
             let home = s.path("home");
@@ -473,14 +473,13 @@ fn the_answer_before_the_cut_is_the_default_of_another_archive_too() {
     }
 }
 
-/// The person went back to the page and no more: what was cut short goes on as if nobody had asked.
+/// A program of the home was still running, so nothing was removed: what was cut short goes on as if nobody had asked.
 #[test]
 fn a_refused_removal_leaves_what_was_cut_short_as_it_was() {
     for route in ROUTES {
         let s = cut_at(route, Phase::Copying, Checkpoint::Completed);
         let record = fs::read(mapped(&s, "home", PHASE)).unwrap();
-        let (code, lines, s) =
-            uninstall::of_what_stands(s, &["-Uninstall", "-Purge"], Some("another"));
+        let (code, lines, s) = uninstall::of_what_stands(s, &["-Uninstall", "-Purge"], "host");
         assert_ne!(code, 0, "{route} {lines:?}");
         assert_eq!(fs::read(mapped(&s, "home", PHASE)).unwrap(), record);
         let (answer, case) = next(&s, asked(route), false);
@@ -545,9 +544,19 @@ fn a_removal_does_not_read_a_choice_of_another_version_that_is_damaged() {
     for bytes in [&b"{"[..], b"{\"version\": 2}"] {
         let s = cut_at("update", Phase::Copying, Checkpoint::Completed);
         s.put(&format!(r"home\{}", records::pick::PICK), bytes);
-        let (code, lines, s) = uninstall::of_what_stands(s, &["-Uninstall"], None);
+        let (code, lines, s) = uninstall::of_what_stands(s, &["-Uninstall"], "");
         assert_eq!(code, 0, "{lines:?}");
         assert!(!mapped(&s, "home", records::pick::PICK).exists());
         assert!(s.path(r"home\accounts\scratch").exists());
     }
+}
+
+/// Set aside for a deletion that was approved with the change, and not deleted yet.
+#[test]
+fn a_removal_that_keeps_the_data_keeps_accounts_that_waited_for_their_deletion() {
+    let s = recover::interrupt(false, "staged");
+    assert!(!s.path(r"home\accounts\scratch").exists());
+    let (code, lines, s) = uninstall::of_what_stands(s, &["-Uninstall"], "");
+    assert_eq!(code, 0, "{lines:?}");
+    assert!(s.path(r"home\accounts\scratch").exists(), "{lines:?}");
 }

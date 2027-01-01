@@ -73,20 +73,20 @@ fn fixture() -> Fixture {
     f
 }
 
-/// A removal from the archive of whatever stands in that home, which the page may have shown as another one.
+/// A removal from the archive of whatever stands in that home.
 pub(super) fn of_what_stands(
     s: Scratch,
     switches: &[&str],
-    shown: Option<&str>,
+    mode: &'static str,
 ) -> (i32, Vec<String>, Scratch) {
     let mut f = Fixture {
         s,
         reg: FakeRegistry::new(),
-        mode: "",
+        mode,
         transcript: Transcript::default(),
         attempts: vec![],
         commands: vec![],
-        confirmation: shown.map(str::to_owned),
+        confirmation: None,
         archive: true,
     };
     f.seed("standard", "home");
