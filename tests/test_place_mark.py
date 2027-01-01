@@ -22,6 +22,7 @@ import legacy_bootstraps as legacy  # noqa: E402
 import rust_release  # noqa: E402
 
 VERSION = rust_release.version()
+BOOTSTRAP = ROOT / "scripts" / "bootstrap.ps1"
 READER = re.compile(r"(?ms)^function Read-SetupHandover \{\n.*?^\}\n")
 # What the key may say: nothing at all, what this version writes, a later layout, and what is no text.
 MARKS = {"none": None, "ours": "1", "later": "2", "a number": 1, "empty": "", "a list": ["1"]}
@@ -103,6 +104,15 @@ class MarkTests(unittest.TestCase):
         for (who, mark), answer in asked(scripts).items():
             with self.subTest(who=who, mark=mark):
                 self.assertEqual(answer["setup"], rust_release.SETUP)
+
+
+    @unittest.skipUnless(legacy.POWERSHELL.is_file(), "the bootstrap is Windows PowerShell")
+    def test_this_versions_updater_reads_it_and_no_text_is_none(self):
+        """What it knows is held against the word as it stands; what is no text names no layout and refuses nothing."""
+        answers = asked({"this": reader(BOOTSTRAP.read_text(encoding="utf-8-sig"))})
+        self.assertEqual({mark: answer["place"] for (_who, mark), answer in answers.items()},
+                         {"none": "", "ours": "1", "later": "2", "a number": "", "empty": "", "a list": ""})
+        self.assertEqual({answer["setup"] for answer in answers.values()}, {rust_release.SETUP})
 
 
 if __name__ == "__main__":
