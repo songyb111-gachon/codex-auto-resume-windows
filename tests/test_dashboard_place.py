@@ -88,23 +88,39 @@ class Updates(unittest.TestCase):
             CAR_ZIP=str(archive), CAR_SUM=str(archive.with_suffix(".sum")), CAR_REQUESTS=str(world.folder / "requests.txt"),
             **dict({"CODEX_AUTO_RESUME_PLUGIN_HOME": ""}, **more))
 
-    def command(self, world) -> list:
-        return [str(world.home / DASHBOARD), "--ignored", "--exact", "bootstrap::scratch::scratch_update"]
+    def command(self, world, program: Path | None = None, test: str = "scratch_update") -> list:
+        return [str(program or world.home / DASHBOARD), "--ignored", "--exact", "bootstrap::scratch::" + test]
 
-    def update(self, world, archive: Path, **more) -> dict:
-        """{starts: every program, the Dashboard first; what it said, by kind}."""
+    def again(self, world, archive: Path, **more) -> dict:
+        """The unpacked archive put in its place once more, by a Dashboard that stands where no run replaces it."""
+        program = world.folder / "again.exe"
+        shutil.copyfile(dashboard(), program)
+        return self.update(world, archive, (program, "scratch_place"), CAR_STAGE=str(world.stages["new"]),
+                           CODEX_AUTO_RESUME_PLUGIN_HOME=str(world.home), **more)
+
+    def update(self, world, archive: Path, test: tuple = (), **more) -> dict:
+        """{starts: every program, the Dashboard first; what it said, by kind; asked: each question of a core, and whose}."""
+        seen = len(world.records())
         output = world.folder / "host.txt"
         with open(output, "wb") as said:
             code, starts = process_starts.recorded(
-                self.command(world), 900, cwd=str(world.folder), stdin=subprocess.DEVNULL, stdout=said,
+                self.command(world, *test), 900, cwd=str(world.folder), stdin=subprocess.DEVNULL, stdout=said,
                 stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW, env=self.environment(world, archive, **more))
         self.assertEqual(code, 0, output.read_text(encoding="utf-8", errors="replace"))
         found = {"starts": [Path(each) for each in starts], "memory": [], "heard": [], "printed": [], "end": []}
         for line in (world.folder / "said.tsv").read_text(encoding="utf-8").splitlines():
             kind, _, value = line.partition("\t")
             found[kind].append(value)
-        found["said"] = "\n".join([str(each) for each in starts] + found["heard"])
+        found["asked"] = [(self.whose(world, record["core"]), " ".join(record["words"]))
+                          for record in world.records()[seen:] if record["role"] == "core" and "core" in record]
+        found["said"] = "\n".join([str(each) for each in starts] + [repr(each) for each in found["asked"]] + found["heard"])
         return found
+
+    @staticmethod
+    def whose(world, core: str) -> str:
+        """The folder a core stood in: `app`, or the one the version before is moved aside to."""
+        folder = Path(core).resolve().relative_to(world.home.resolve()).parts[0]
+        return "aside" if folder.startswith("app.old-") else folder
 
     def names(self, world, starts: list) -> list:
         """The programs in the order of their starts, by where they stand; what the stand-ins start themselves, and the
@@ -128,21 +144,26 @@ class Updates(unittest.TestCase):
         self.assertEqual(self.holds(world), before, run["said"])
         self.assertTrue(world.running(), run["said"])
         self.assertEqual(world.running_as(), "rust", run["said"])
+        # From the move to the way back only the version that was there is asked, and only about its watcher.
+        first = run["asked"].index(("aside", "watcher-running"))
+        back = [each for each in run["asked"][first:] if each[0] == "aside"]
+        self.assertEqual(set(back), {("aside", "watcher-running")}, run["said"])
+        self.assertNotIn(("app", "watcher-running"), run["asked"][2:first], run["said"])
 
     def test_an_update_starts_only_what_stands_in_the_installation(self):
         with self.pc() as world:
             self.installed(world)
-            seen = len(world.records())
             run = self.update(world, self.published(world))
             self.nothing_of_it_ran_elsewhere(world, run)
             self.assertEqual(run["end"], ["Done(0)"], run["said"])
             core, codex = "profile/.codex-auto-resume/app/bin/" + CORE, world.engine.relative_to(world.folder).as_posix()
-            # The installed core is asked to stop its watcher, and the next one is the new core, where it stays.
+            # The installed core is asked twice: whose the folder is, and to stop its watcher. The next one is the new core,
+            # where it stays.
             self.assertEqual(self.names(world, run["starts"]), [
-                "powershell.exe", codex, core, core, core, "profile/.codex-auto-resume/app/bin/CodexAutoResume.exe", codex, codex,
+                "powershell.exe", core, codex, core, core, core, "profile/.codex-auto-resume/app/bin/CodexAutoResume.exe", codex, codex,
                 core], run["said"])
-            asked = [" ".join(record["words"]) for record in world.records()[seen:] if record["role"] == "core"]
-            self.assertEqual(asked[:2], ["stop", "verify-home"], run["said"])
+            self.assertEqual([words.split()[0] for _, words in run["asked"]],
+                             ["verify-home", "stop", "verify-home", "setup", "doctor"], run["said"])
             # In KiB. Of the archive nothing is held, and what it took is given back; the largest it has at once is the one
             # program that is saved and replaced as a whole.
             (before, _), (after, most) = (map(int, line.split()) for line in run["memory"])
@@ -170,26 +191,36 @@ class Updates(unittest.TestCase):
             self.put_back(world, before, run)
             self.assertIn("Nothing was changed: the version installed here is as it was and goes on.", run["said"])
 
+    def cut(self, world, archive: Path) -> None:
+        """The Dashboard is ended with everything it started while the new core stands in its place and has not answered."""
+        with open(world.folder / "host.txt", "wb") as said:
+            running = subprocess.Popen(self.command(world), cwd=str(world.folder), stdin=subprocess.DEVNULL, stdout=said,
+                                       stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW,
+                                       env=self.environment(world, archive, CAR_PROOF_CUT="verify-home:before"))
+            try:
+                deadline = time.monotonic() + 600
+                while not world.mark.exists() and running.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(world.mark.exists(), (world.folder / "host.txt").read_text(encoding="utf-8", errors="replace"))
+            finally:
+                proofs.end(running)
+        with contextlib.suppress(OSError):
+            os.kill(int(world.mark.read_text(encoding="ascii")), 9)
+        self.assertTrue((world.home / "app" / "new-only.txt").is_file(), "the new version stood in its place")
+
+    def installed_after_all(self, world, log: str) -> None:
+        for name in ("app", "runtime"):
+            self.assertIn("[ok] Restored " + str(world.home / name), log)
+        self.assertTrue((world.home / "app" / "new-only.txt").is_file(), log)
+        self.assertFalse((world.home / "app" / "old-only.txt").exists(), log)
+        self.assertTrue(world.running(), log)
+
     def test_a_cut_at_the_first_start_is_put_right_by_the_next_run(self):
-        """The Dashboard is ended with everything it started while the new core stands in its place and has not answered.
-        The next run puts the old version back before anything else, and then this one in its place, with its watcher."""
+        """It puts the old version back before anything else, and then this one in its place, with its watcher."""
         with self.pc() as world:
             self.installed(world)
             archive = self.published(world)
-            with open(world.folder / "host.txt", "wb") as said:
-                running = subprocess.Popen(self.command(world), cwd=str(world.folder), stdin=subprocess.DEVNULL, stdout=said,
-                                           stderr=subprocess.STDOUT, creationflags=proofs.NO_WINDOW,
-                                           env=self.environment(world, archive, CAR_PROOF_CUT="verify-home:before"))
-                try:
-                    deadline = time.monotonic() + 600
-                    while not world.mark.exists() and running.poll() is None and time.monotonic() < deadline:
-                        time.sleep(0.05)
-                    self.assertTrue(world.mark.exists(), (world.folder / "host.txt").read_text(encoding="utf-8", errors="replace"))
-                finally:
-                    proofs.end(running)
-            with contextlib.suppress(OSError):
-                os.kill(int(world.mark.read_text(encoding="ascii")), 9)
-            self.assertTrue((world.home / "app" / "new-only.txt").is_file(), "the new version stood in its place")
+            self.cut(world, archive)
             setup = world.stages["new"] / "payload" / "app" / "bin" / "codex-auto-resume-setup.exe"
             code = subprocess.run(
                 [str(setup), "-Handover", "update", "-Edition", "standard", "-Silent"], cwd=str(world.folder), timeout=900,
@@ -198,11 +229,37 @@ class Updates(unittest.TestCase):
                 creationflags=proofs.NO_WINDOW).returncode
             log = (world.folder / "temp" / "CodexAutoResume-Setup.log").read_text(encoding="utf-8-sig")
             self.assertEqual(code, 0, log)
-            for name in ("app", "runtime"):
-                self.assertIn("[ok] Restored " + str(world.home / name), log)
-            self.assertTrue((world.home / "app" / "new-only.txt").is_file(), log)
-            self.assertFalse((world.home / "app" / "old-only.txt").exists(), log)
-            self.assertTrue(world.running(), log)
+            self.installed_after_all(world, log)
+
+    def test_after_a_cut_the_version_that_was_moved_aside_is_asked_and_not_the_one_in_its_place(self):
+        with self.pc() as world:
+            self.installed(world)
+            archive = self.published(world)
+            self.cut(world, archive)
+            run = self.again(world, archive)
+            self.assertEqual(run["end"], ["Some(0)"], run["said"])
+            self.installed_after_all(world, run["said"])
+            asked = run["asked"]
+            back = [whose for whose, _ in asked].index("app")
+            self.assertEqual(sorted(set(asked[:back])), [("aside", "verify-home"), ("aside", "watcher-running")], run["said"])
+            self.assertEqual([str(each) for each in run["starts"] if each.name == CORE and not each.is_relative_to(world.home)], [],
+                             run["said"])
+
+    def test_after_a_way_back_a_watcher_runs_as_it_did_before_the_cut(self):
+        """The next run's new core says nothing either, so the old version is what stays. Its own core tells a watcher that is
+        off from one nobody can tell of."""
+        for ran in (True, False):
+            with self.subTest(ran=ran), self.pc() as world:
+                before = self.installed(world)
+                if not ran:
+                    world.stop()
+                archive = self.published(world)
+                self.cut(world, archive)
+                self.assertFalse(world.running())
+                run = self.again(world, archive, CAR_DOUBLE_FAIL="core:verify-home")
+                self.assertEqual(run["end"], ["Some(1)"], run["said"])
+                self.assertEqual(self.holds(world), before, run["said"])
+                self.assertEqual(world.running(), ran, run["said"])
 
     def test_an_archive_without_the_word_is_handed_to_its_setup_program_once(self):
         """As every archive is by every updater before this one."""

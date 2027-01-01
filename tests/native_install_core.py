@@ -51,6 +51,10 @@ def main(words: list) -> int:
     if program == "codex.exe":
         return codex(words)
     name = words[0] if words else ""
+    # A first start that fails or hangs is the new version's: the one that was there is asked the same before it.
+    if name == "verify-home" and (Path(os.environ["CODEX_AUTO_RESUME_TEST_CORE_EXE"]).parents[1] / "old-only.txt").is_file():
+        for fault in ("CAR_DOUBLE_FAIL", "CAR_PROOF_CUT"):
+            os.environ.pop(fault, None)
     stand_still(name + ":before")
     # A setup that fails is the new version's: the one that is put back runs its own.
     if name == "setup" and (install_double.home_path() / "app" / "old-only.txt").is_file():

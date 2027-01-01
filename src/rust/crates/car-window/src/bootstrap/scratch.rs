@@ -117,9 +117,12 @@ fn scratch_handover() {
 
 /// The installation under the test's own lock; everything else of it is the product's.
 fn apart(home: &Path, archive: &start::Placed, said: &mut dyn FnMut(&str)) -> Option<i32> {
+    install_with(home, archive, &lock(), said)
+}
+fn lock() -> place::Installer {
     let lock = env::var("CAR_PROOF_LOCK").unwrap();
     assert!(lock.starts_with(r"Local\car-double-"));
-    install_with(home, archive, &place::Installer::apart(&lock), said)
+    place::Installer::apart(&lock)
 }
 
 /// What the Dashboard has for itself, in KiB: now, and the most so far.
@@ -150,6 +153,26 @@ fn scratch_update() {
         for line in output.printed.lines() {
             writeln!(said, "printed\t{line}").unwrap();
         }
+        said
+    });
+    fs::write(path("CAR_SAID"), said).unwrap();
+}
+
+#[test]
+#[ignore = "called by test_dashboard_place: an archive that is unpacked already, for an installation another run was cut in"]
+fn scratch_place() {
+    let said = car_machine::stack::run_deep(|| {
+        let archive = place::Archive {
+            root: &path("CAR_STAGE"),
+            home: &path("CODEX_AUTO_RESUME_PLUGIN_HOME"),
+            picked: false,
+            skip_startup: false,
+        };
+        let mut said = String::new();
+        let ended = place::place(&archive, &lock(), &mut |line| {
+            writeln!(said, "heard\t{line}").unwrap();
+        });
+        writeln!(said, "end\t{ended:?}").unwrap();
         said
     });
     fs::write(path("CAR_SAID"), said).unwrap();
