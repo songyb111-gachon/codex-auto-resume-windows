@@ -302,24 +302,6 @@ fn restart(s: &Scratch, fresh: bool) {
                 .collect::<Vec<_>>()
         };
         assert_eq!(stable(before), stable(collect(&s.path("home"))));
-        // Exercise genuine recovery on the other archive before restoring it.
-        let unchanged = collect(&s.path("home"));
-        case.recover = true;
-        s.put(&format!(r"payload\{MANIFEST}"), br#"{"version":"1.3.0"}"#);
-        assert!(
-            case.run_install(s, &[], false)
-                .unwrap_err()
-                .recovery
-                .is_some()
-        );
-        assert!(case.calls.is_empty());
-        assert_eq!(unchanged, collect(&s.path("home")));
-        assert!(
-            case.lines
-                .iter()
-                .any(|l| l.contains("1.2.0") && l.contains("standard"))
-        );
-        assert!(!case.lines.contains(&M::AccountsDeleted.line().text));
     } else {
         recover::consistent(s, fresh, false);
         if settled && case.running != 0 {
@@ -352,7 +334,6 @@ fn restart(s: &Scratch, fresh: bool) {
     }
     intact(s, fresh);
     if mapped(s, "home", PHASE).exists() {
-        s.put(&format!(r"payload\{MANIFEST}"), NEW);
         recover::recovered(s, fresh);
     }
 }

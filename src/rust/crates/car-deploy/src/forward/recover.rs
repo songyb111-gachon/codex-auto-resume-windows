@@ -13,6 +13,7 @@ use car_machine::hash::{hex, sha256};
 use car_platform::deployment::Evidence;
 
 pub(super) mod another;
+pub(crate) use another::accounts_back;
 pub(super) mod files;
 mod historical;
 pub(crate) use historical::pick as restore_pick;
@@ -223,6 +224,11 @@ impl Locked<'_> {
             }
             let store = Store::new(&proof, home)?;
             retained(home, io.out);
+            if store.journal()?.is_none() && store.pick()?.is_none() && version(home).is_none() {
+                // Copies alone, and no installation that they could belong to.
+                another::copies(home)?;
+                return Ok(None);
+            }
             return historical::recover(&site, home, &store, input.stamp, input.goes_on, io);
         };
         let target = record.intent.target.clone().ok_or(Fault::Damaged)?;

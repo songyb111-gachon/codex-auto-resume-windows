@@ -198,7 +198,7 @@ impl Locked<'_> {
                 false
             }
         };
-        let prior =
+        let (prior, unfinished) =
             proof::prior(home, &binding, &keep_binding, mode).map_err(|_| changed(io.out))?;
         let saved = mode == Removal::Keep && saved_accounts(home).unwrap_or(false);
         // A cut between the last two markers has no authority to do any
@@ -235,6 +235,10 @@ impl Locked<'_> {
             };
             let store = Store::inspect_only(&verified, home)?;
             proof::discard_stage(home, PHASE)?;
+            if unfinished.is_some() {
+                // They waited for their deletion by a change that will never end now.
+                forward::accounts_back(home, io.out)?;
+            }
             let record = match prior {
                 Some(saved) if saved.intent.operation != Operation::Remove(mode) => {
                     // An explicit purge supersedes a keep attempt. Publish
@@ -248,7 +252,13 @@ impl Locked<'_> {
                     next
                 }
                 Some(saved) => saved,
-                None => proof::begin(&store, home, input, &now, binding, mode)?,
+                None => {
+                    let next = proof::begin(&store, home, input, &now, binding, mode)?;
+                    if unfinished.is_some() {
+                        home.write(PHASE, &next.bytes()?, true)?;
+                    }
+                    next
+                }
             };
             let mut run = Run {
                 home,
@@ -266,7 +276,11 @@ impl Locked<'_> {
                     Confirm | VerifyOwner | CheckHolders
                 ) && run.store.coordinator()?.as_ref() == Some(&run.record)
                 {
-                    data::retire(home, Path::new(PHASE))?;
+                    match &unfinished {
+                        // That one is as unfinished as it was.
+                        Some(bytes) => drop(home.write(PHASE, bytes, true)?),
+                        None => data::retire(home, Path::new(PHASE))?,
+                    }
                 }
                 return Err(stop);
             }
@@ -383,7 +397,9 @@ impl Run<'_> {
         }
         if self.mark(Unregister, Before, out)? {
             self.store.removing(self.mode)?;
-            if self.mode == Removal::Keep && !version.is_empty() {
+            // A choice that cannot be read is none.
+            let choice = !matches!(self.store.pick(), Err(Fault::Damaged | Fault::Newer(_)));
+            if self.mode == Removal::Keep && !version.is_empty() && choice {
                 forward::restore_pick(home, &self.store, site, io.worker, version, out)?;
             }
             Records::retire(home, records::PENDING)?;

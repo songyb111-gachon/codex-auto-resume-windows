@@ -270,27 +270,30 @@ pub(super) fn copies(home: &Folder) -> Result<()> {
 /// What a removal or a run nobody can read left. Its approvals are nobody's now.
 pub(super) fn forget(home: &Folder, is: Is, out: &mut dyn Output) -> Result<()> {
     if is == Is::Unread {
-        let mut names = Vec::new();
-        home.visit(None, |name| {
-            if home::staged_accounts(name) {
-                names.push(name.to_owned());
-            }
-            Ok(names.len() < 64)
-        })?;
-        for name in names {
-            // One with an approval beside it belongs to a change that was finished.
-            if home
-                .inspect(Path::new(&format!("{name}{}", home::APPROVED)))?
-                .is_none()
-            {
-                moved::give_back(home, Path::new(&name), out)?;
-            }
-        }
+        accounts_back(home, out)?;
     }
     if home.inspect(Path::new(JOURNAL))?.is_none() && !home::payload(home)? {
         copies(home)?;
     }
     Ok(Records::retire(home, PHASE)?)
+}
+
+/// Accounts set aside for a deletion go back, except where an approval beside them says that its change was finished.
+pub(crate) fn accounts_back(home: &Folder, out: &mut dyn Output) -> Result<()> {
+    let mut names = Vec::new();
+    home.visit(None, |name| {
+        if home::staged_accounts(name) {
+            names.push(name.to_owned());
+        }
+        Ok(names.len() < 64)
+    })?;
+    for name in names {
+        let note = format!("{name}{}", home::APPROVED);
+        if home.inspect(Path::new(&note))?.is_none() {
+            moved::give_back(home, Path::new(&name), out)?;
+        }
+    }
+    Ok(())
 }
 
 impl Run<'_> {
