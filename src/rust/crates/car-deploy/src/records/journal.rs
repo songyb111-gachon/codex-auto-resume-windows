@@ -200,7 +200,11 @@ impl Journal {
             };
             let dest = word("target")?;
             let aside = word("movedAside")?;
-            if !fields.is_empty() || !dest.eq_ignore_ascii_case(&target(&root, tree)) {
+            // The installers before this one took the folder as it was given to them and named the home in full.
+            let of_the_home = dest.rsplit_once('\\').is_some_and(|(parent, name)| {
+                name.eq_ignore_ascii_case(tree.name()) && same(parent, &root)
+            });
+            if !fields.is_empty() || !of_the_home {
                 return Err(Fault::Damaged);
             }
             let current = Stamp::parse(
