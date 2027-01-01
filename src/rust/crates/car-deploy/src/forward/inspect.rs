@@ -258,7 +258,11 @@ impl Locked<'_> {
             .as_ref()
             .filter(|c| !moved && c.progress.phase == Phase::Verified)
             .map(|c| &c.intent);
-        if let Some(saved) = saved.or(before.as_ref()) {
+        let own = answers.sign_in_answered;
+        if let Some(saved) = saved
+            .or(before.as_ref())
+            .filter(|saved| !own || saved.source.is_some())
+        {
             answers.sign_in_answered |= flags.carry_startup(saved);
         }
         say(io.out, M::Target(target.edition));

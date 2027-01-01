@@ -128,7 +128,9 @@ pub(super) fn over(home: &Folder, store: &Store<'_>, record: &Coordinator) -> Re
     if let Some(Some(journal)) = read(store.journal())? {
         return Ok(p.phase == Verified || journal.stamp() != i.stamp);
     }
-    if !p.pending || home.inspect(Path::new(JOURNAL))?.is_some() {
+    // Before the pending line only an installation that was there can have been taken away.
+    let had = p.pending || i.inventory.app || i.inventory.runtime;
+    if !had || home.inspect(Path::new(JOURNAL))?.is_some() {
         return Ok(false);
     }
     let here = store.inventory()?;
@@ -254,7 +256,10 @@ fn named(home: &Folder, store: &Store<'_>) -> Result<Option<Plan>> {
 /// installation that follows; settings are a person's, and stay.
 pub(super) fn copies(home: &Folder) -> Result<()> {
     for name in ROOTS.map(RootFile::backup) {
-        Records::retire(home, &name)?;
+        // Not even its folder may be there.
+        if home.inspect(Path::new(&name))?.is_some() {
+            Records::retire(home, &name)?;
+        }
     }
     let (copy, settings) = (Path::new(SETTINGS_BACKUP), Path::new(SETTINGS));
     if home.inspect(copy)?.is_some() {

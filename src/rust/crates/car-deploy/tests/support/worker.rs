@@ -178,3 +178,13 @@ impl Case {
         }
     }
 }
+
+/// What the way in had read of the home before this run: that version of the standard edition.
+pub(super) fn told(version: &str) -> crate::request::ExpectedHome<'_> {
+    crate::request::ExpectedHome {
+        edition: Some(crate::request::Edition::Standard),
+        version,
+        manifest: Some(version),
+        pending: None,
+    }
+}

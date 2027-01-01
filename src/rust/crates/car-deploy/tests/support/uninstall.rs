@@ -73,8 +73,12 @@ fn fixture() -> Fixture {
     f
 }
 
-/// A removal from the archive of whatever stands in that home.
-pub(super) fn of_what_stands(s: Scratch, switches: &[&str]) -> (i32, Vec<String>, Scratch) {
+/// A removal from the archive of whatever stands in that home, which the page may have shown as another one.
+pub(super) fn of_what_stands(
+    s: Scratch,
+    switches: &[&str],
+    shown: Option<&str>,
+) -> (i32, Vec<String>, Scratch) {
     let mut f = Fixture {
         s,
         reg: FakeRegistry::new(),
@@ -82,7 +86,7 @@ pub(super) fn of_what_stands(s: Scratch, switches: &[&str]) -> (i32, Vec<String>
         transcript: Transcript::default(),
         attempts: vec![],
         commands: vec![],
-        confirmation: None,
+        confirmation: shown.map(str::to_owned),
         archive: true,
     };
     f.seed("standard", "home");

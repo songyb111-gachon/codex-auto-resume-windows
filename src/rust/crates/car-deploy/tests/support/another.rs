@@ -252,7 +252,7 @@ fn a_removal_takes_away_what_any_cut_left() {
             } else {
                 &["-Uninstall"]
             };
-            let (code, lines, s) = uninstall::of_what_stands(s, args);
+            let (code, lines, s) = uninstall::of_what_stands(s, args, None);
             let what = format!("{what} {lines:?}");
             assert_eq!(code, 0, "{what}");
             let home = s.path("home");
@@ -458,6 +458,73 @@ fn the_answer_before_the_cut_is_the_default_of_another_archive_too() {
                 "{phase:?} {point:?} {answered} {:?}",
                 case.calls
             );
+        }
+    }
+}
+
+/// The person went back to the page and no more: what was cut short goes on as if nobody had asked.
+#[test]
+fn a_refused_removal_leaves_what_was_cut_short_as_it_was() {
+    for route in ROUTES {
+        let s = cut_at(route, Phase::Copying, Checkpoint::Completed);
+        let record = fs::read(mapped(&s, "home", PHASE)).unwrap();
+        let (code, lines, s) =
+            uninstall::of_what_stands(s, &["-Uninstall", "-Purge"], Some("another"));
+        assert_ne!(code, 0, "{route} {lines:?}");
+        assert_eq!(fs::read(mapped(&s, "home", PHASE)).unwrap(), record);
+        let (answer, case) = next(&s, asked(route), false);
+        assert_eq!(answer, Ok(()), "{route} {:?}", case.lines);
+        whole(&s, route, NEW, route);
+        nothing_waits(&s, route);
+    }
+}
+
+/// The previous version was on its way back when that run was cut short as well.
+#[test]
+fn another_archive_goes_on_from_a_cut_on_the_way_back() {
+    for second in [
+        "undo checkpoint:Reversing",
+        "reversed:app.old-20260101121314.sweep",
+        "reversed:runtime.old-20260101121314.sweep",
+        "reversed:app",
+        "reversed:runtime",
+        "root restored:CodexAutoResumeSettings.exe",
+        "old setup:exit",
+        "undo checkpoint:Registered",
+    ] {
+        let s = seed(false);
+        let i = trace(false).iter().position(|v| v == "exit:setup").unwrap();
+        stop_at(&s, false, i, "exit:setup");
+        stop_at(&s, false, 0, second);
+        s.put(&format!(r"payload\{MANIFEST}"), NEWER);
+        let (answer, case) = next(&s, ARGS, false);
+        assert_eq!(answer, Ok(()), "{second} {:?}", case.lines);
+        whole(&s, "change", NEWER, second);
+        nothing_waits(&s, second);
+    }
+}
+
+/// The way in reads the home before this run settles anything there, and is held to that and to nothing later.
+#[test]
+fn what_the_way_in_had_read_is_what_stood_before_the_cut_was_settled() {
+    for (told, good) in [("1.2.0", true), ("1.1.0", false)] {
+        let s = cut_at("update", Phase::SetupStarting, Checkpoint::Completed);
+        let before = collect(&s.path("home"));
+        s.put(&format!(r"payload\{MANIFEST}"), NEWER);
+        let mut case = Case {
+            recover: true,
+            goes_on: true,
+            running: 1,
+            problem: "later",
+            told: Some(told),
+            ..Default::default()
+        };
+        let answer = case.run_install(&s, &[], false);
+        assert_eq!(answer.is_ok(), good, "{told} {:?}", case.lines);
+        if good {
+            whole(&s, "update", NEWER, told);
+        } else {
+            assert_eq!(collect(&s.path("home")), before);
         }
     }
 }
