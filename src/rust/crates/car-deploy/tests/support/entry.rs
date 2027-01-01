@@ -250,3 +250,24 @@ fn a_program_that_was_silent_is_said_to_have_been_silent() {
     let codex = M::TimedOut(3).line().text;
     assert!(codex.starts_with("  [!]  Codex did not answer within 3 minutes"));
 }
+
+#[test]
+fn no_fault_is_told_by_its_name_in_the_program() {
+    use Unreadable::*;
+    let denied = car_platform::win::reason(&std::io::Error::from_raw_os_error(5));
+    let unclear = "the state changed or could not be checked";
+    for (fault, said) in [
+        (Fault::Unreadable(Denied), denied.as_str()),
+        (Fault::Unreadable(System(5)), denied.as_str()),
+        (
+            Fault::Unreadable(Changed),
+            "The installation changed while this version was being prepared.",
+        ),
+        (Fault::Unreadable(System(0)), unclear),
+        (Fault::Unreadable(Invalid), unclear),
+        (Fault::Damaged, unclear),
+        (Fault::Newer(9), unclear),
+    ] {
+        assert_eq!(reason(fault), said, "{fault:?}");
+    }
+}

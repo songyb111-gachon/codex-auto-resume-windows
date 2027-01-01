@@ -95,7 +95,7 @@ impl Run<'_> {
         if let Some(bytes) = self.uninstaller {
             self.backup(RootFile::Uninstaller)?;
             if let Err(e) = self.store.keep_uninstaller(bytes) {
-                say(io.out, M::CannotKeep(Detail(&format!("{e:?}"))));
+                say(io.out, M::CannotKeep(Detail(&crate::entry::reason(e))));
             }
         }
         if self.legacy && self.target.edition == Edition::Advanced && !self.entering() {
