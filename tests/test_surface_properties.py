@@ -357,7 +357,7 @@ class NoBrowserTests(unittest.TestCase):
         cargo = (ROOT / "src/rust/crates/car-window/Cargo.toml").read_text(encoding="utf-8")
         deps = cargo.split("[dependencies]", 1)[1].split("[dev-dependencies]", 1)[0]
         self.assertEqual(set(re.findall(r"(?m)^([\w-]+)\s*=", deps)), {
-            "car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"})
+            "car-brand", "car-installer", "car-machine", "car-place", "car-platform", "car-surface", "car-ui", "car-words"})
         self.assertNotIn("[target.", cargo)
 
 
