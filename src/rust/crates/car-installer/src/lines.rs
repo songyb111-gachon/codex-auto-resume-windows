@@ -16,15 +16,6 @@ pub fn blocked_file(line: &str) -> Option<&str> {
         .min()?;
     (at > 0).then_some(&rest[..at + 4])
 }
-fn continue_with(line: &str) -> Option<(String, String)> {
-    let (version, edition) = line
-        .strip_prefix("[x]  Continue with the original account and options using the v")?
-        .strip_suffix(" installer.")?
-        .split_once(' ')?;
-    ["standard", "advanced"]
-        .contains(&edition)
-        .then(|| (version.to_owned(), edition.to_owned()))
-}
 pub fn handed_folder(line: &str) -> Option<&str> {
     let line = line.strip_prefix("setup: start ")?;
     if !line.as_bytes().first()?.is_ascii_alphabetic() || !line.get(1..)?.starts_with(":\\") {
@@ -105,8 +96,6 @@ pub struct Notices {
     pub desktop_taken: bool,
     pub blocked: Option<String>,
     pub handed_to: Option<String>,
-    /// The version and the edition whose installer finishes what it began with other options.
-    pub continue_with: Option<(String, String)>,
 }
 impl Notices {
     pub fn read(&mut self, s: &str) {
@@ -125,9 +114,6 @@ impl Notices {
         }
         if self.handed_to.is_none() {
             self.handed_to = handed_folder(s).map(str::to_owned)
-        }
-        if self.continue_with.is_none() {
-            self.continue_with = continue_with(s)
         }
     }
 }

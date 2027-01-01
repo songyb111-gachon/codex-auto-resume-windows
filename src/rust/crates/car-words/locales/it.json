@@ -704,7 +704,6 @@
   "installer.done.started_again": "Il monitor si era chiuso inaspettatamente prima, quindi è stato riavviato ed è in esecuzione.",
   "installer.done.plugin_left": "Codex non ha risposto entro {minutes} minuti. Quando risponde, controlla il percorso del plugin. Solo se punta alla cartella rimossa, rimuovi il plugin in Codex o esegui i due comandi nel registro qui sotto.",
   "installer.done.blocked": "Un programma di sicurezza di questo PC potrebbe aver bloccato o rimosso {file}. Il log qui sotto dice se qualcosa è stato modificato e dove leggere di più.",
-  "installer.done.continue_with": "Continua con l'account e le opzioni originali usando il programma di installazione v{version} dell'edizione {edition}.",
   "installer.done.not_started": "Non è stato possibile avviare il programma di installazione.",
   "installer.done.unsaved": "Ci sono modifiche non salvate nella pagina «{page}». Salvale o annullale, poi riprova.",
   "dashboard.close.unsaved": "Ci sono modifiche non salvate nella pagina «{page}». Chiudere senza salvare?",

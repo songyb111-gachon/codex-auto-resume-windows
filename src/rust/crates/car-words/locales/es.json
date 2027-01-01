@@ -704,7 +704,6 @@
   "installer.done.started_again": "El monitor había terminado de forma inesperada antes, así que se ha vuelto a iniciar y está en ejecución.",
   "installer.done.plugin_left": "Codex no respondió en {minutes} minutos. Cuando responda, comprueba la ruta del complemento. Solo si apunta a la carpeta eliminada, quita el complemento en Codex o ejecuta los dos comandos del registro de abajo.",
   "installer.done.blocked": "Es posible que un programa de seguridad de este PC haya detenido o eliminado {file}. El registro de abajo indica si se cambió algo y dónde leer más.",
-  "installer.done.continue_with": "Continúa con la cuenta y las opciones originales usando el instalador v{version} de la edición {edition}.",
   "installer.done.not_started": "No se pudo iniciar el instalador.",
   "installer.done.unsaved": "Hay cambios sin guardar en la página «{page}». Guárdalos o descártalos y vuelve a intentarlo.",
   "dashboard.close.unsaved": "Hay cambios sin guardar en la página «{page}». ¿Cerrar sin guardar?",

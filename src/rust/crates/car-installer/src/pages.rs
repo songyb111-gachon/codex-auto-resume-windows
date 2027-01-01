@@ -275,15 +275,6 @@ impl Window {
             if let Some(file) = &n.blocked {
                 r.call(w.fill("installer.done.blocked", &[("file", file)]))
             }
-            if let Some((version, edition)) = &n.continue_with {
-                r.call(w.fill(
-                    "installer.done.continue_with",
-                    &[
-                        ("version", version),
-                        ("edition", &w.say(&format!("edition.{edition}"))),
-                    ],
-                ))
-            }
         }
         let say = |k: &str| w.say(&format!("installer.done.{k}"));
         if ok && n.unconfirmed {

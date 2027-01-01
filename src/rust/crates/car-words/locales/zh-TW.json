@@ -704,7 +704,6 @@
   "installer.done.started_again": "監看程式先前意外結束，因此已重新啟動，正在執行。",
   "installer.done.plugin_left": "Codex 在 {minutes} 分鐘內未回應。恢復回應後，請檢查外掛程式路徑。僅當路徑指向已刪除的資料夾時，才在 Codex 中移除外掛程式或執行下方記錄中的兩個命令。",
   "installer.done.blocked": "此電腦上的安全性程式可能已阻止或移除 {file}。是否有任何變更以及在哪裡了解更多，請看下方記錄檔。",
-  "installer.done.continue_with": "請使用 v{version} {edition}的安裝程式，以原來的帳戶和選項繼續。",
   "installer.done.not_started": "無法啟動安裝程式。",
   "installer.done.unsaved": "「{page}」頁面上有尚未儲存的變更。請先儲存或捨棄變更，然後再試一次。",
   "dashboard.close.unsaved": "「{page}」頁面上有尚未儲存的變更。要直接關閉而不儲存嗎？",

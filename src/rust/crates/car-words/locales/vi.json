@@ -704,7 +704,6 @@
   "installer.done.started_again": "Bộ theo dõi đã kết thúc bất ngờ trước đó, nên đã được khởi động lại và đang chạy.",
   "installer.done.plugin_left": "Codex không phản hồi trong vòng {minutes} phút. Khi Codex phản hồi, hãy kiểm tra đường dẫn của plugin. Chỉ khi đường dẫn trỏ đến thư mục đã xóa, hãy gỡ plugin trong Codex hoặc chạy hai lệnh trong nhật ký bên dưới.",
   "installer.done.blocked": "Một chương trình bảo mật trên PC này có thể đã chặn hoặc xóa {file}. Nhật ký bên dưới cho biết có gì bị thay đổi không và đọc thêm ở đâu.",
-  "installer.done.continue_with": "Hãy tiếp tục với tài khoản và tùy chọn ban đầu bằng trình cài đặt v{version} phiên bản {edition}.",
   "installer.done.not_started": "Không thể khởi động trình cài đặt.",
   "installer.done.unsaved": "Có thay đổi chưa lưu trên trang {page}. Hãy lưu hoặc hủy bỏ chúng rồi thử lại.",
   "dashboard.close.unsaved": "Có thay đổi chưa lưu trên trang {page}. Đóng mà không lưu?",

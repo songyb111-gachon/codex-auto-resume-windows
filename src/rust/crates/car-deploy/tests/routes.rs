@@ -219,7 +219,7 @@ fn the_catalogue_says_what_the_script_says_today() {
     // The core's answer, the setup program's window and its log.
     let others = "Second WindowClosed StillRunning Ended WindowFailed InstallerFailed WindowEnd";
     // Outcomes the script has no word for.
-    let ours = "InstallArchiveAgain AccountsChanged MovedHome ContinueInstall";
+    let ours = "InstallArchiveAgain AccountsChanged MovedHome";
     // The script puts these together from names it holds. The recorded routes above and the plugin's own
     // comparison run them.
     let composed = "ToAdvanced ToStandard ManualPlugin";
