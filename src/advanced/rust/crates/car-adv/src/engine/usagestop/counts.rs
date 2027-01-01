@@ -2,6 +2,14 @@
 
 use super::*;
 
+// A withheld list of reset rules says nothing about which words should go.
+pub(super) fn choices_available(bound: &Bound) -> bool {
+    matches!(
+        bound.call(|scoped| scoped.state.mark("account_switch", "holds_pending")),
+        Ok(None)
+    )
+}
+
 /// `_counts_here(rule, window, row, rows, now)`: whether a counting message falls due at the very reset continuation
 /// `row` waits for, by reset_message's own guard - or its occasion counted already since the stop.
 pub fn counts_here(

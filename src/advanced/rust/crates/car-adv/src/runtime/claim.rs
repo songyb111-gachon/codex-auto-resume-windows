@@ -96,6 +96,14 @@ impl Runtime {
                 _ => HookAnswer::Is(LedgerDecision::Hold), // a record that cannot be paid for is not sent
             });
         }
+        // Core can reach P11 before the first account errand after a restart.
+        if record.category().present()
+            == Some(car_policy::classify::failures::FailureCategory::UsageLimit)
+            && !matches!(self.state.mark("account_switch", "holds_pending"), Ok(None))
+        {
+            self.acted.borrow_mut().remove(&key_of(record.as_value()));
+            return Ok(HookAnswer::Is(LedgerDecision::Hold));
+        }
         self.ordinary_claim(connection, record.as_value(), now, carried)
     }
 
@@ -177,9 +185,14 @@ impl Runtime {
         let answered = match connection {
             Some(connection) => match replaced {
                 Some(replaced) => replaced(connection, record, now, &acted, &verified, unvouched),
-                None => self
-                    .ledger()
-                    .claim(connection, record, now, &acted, &verified, unvouched),
+                None => {
+                    let at = crate::state::records::ClaimTime {
+                        now,
+                        home: crate::codex::home::codex_home(&self.paths).ok(),
+                    };
+                    self.ledger()
+                        .claim(connection, record, at, &acted, &verified, unvouched)
+                }
             }
             .map_err(|error| RuntimeFault::from(Fault::of(error.class(), error.message())).into()),
             None => Err(RuntimeFault::from(Fault::from_class("ProgrammingError")).into()),

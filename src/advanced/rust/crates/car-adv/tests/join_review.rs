@@ -540,5 +540,7 @@ mod turns;
 #[path = "join_review/own_home.rs"]
 mod own_home;
 
+#[path = "join_review/answer_pace.rs"]
+mod answer_pace;
 #[path = "join_review/unread.rs"]
 mod unread;

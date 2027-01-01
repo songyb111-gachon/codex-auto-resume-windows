@@ -99,8 +99,11 @@ impl AdvancedState {
         if rows.is_empty() {
             return Ok(rows);
         }
-        let missing="SELECT answer_id,capability FROM continuations c WHERE finished_at IS NULL AND NOT EXISTS
-        (SELECT 1 FROM options o WHERE o.capability=c.capability AND choice >= 'home:'||answer_id||':' AND choice < 'home:'||answer_id||';')";
+        // A delivered wrap-up can still create its answer after the window resets.
+        let missing = "SELECT answer_id,capability FROM continuations c
+            WHERE (finished_at IS NULL OR (kind='wrap_up' AND reason IN ('delivered','sent')))
+            AND NOT EXISTS (SELECT 1 FROM options o WHERE o.capability=c.capability
+                AND choice >= 'home:'||answer_id||':' AND choice < 'home:'||answer_id||';')";
         if self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, missing, &[])))? {
             self.writing(|db| {
                 for row in sql::tuples(db, missing, &[])? {

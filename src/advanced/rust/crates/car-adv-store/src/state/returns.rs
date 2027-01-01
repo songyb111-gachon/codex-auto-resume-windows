@@ -58,6 +58,7 @@ pub(crate) fn totals(
     own: &[&str],
     now: f64,
     thread: &Value,
+    home: Option<&str>,
 ) -> Result<Vec<Value>> {
     let among = not_among(own);
     let mut values = vec![
@@ -68,11 +69,26 @@ pub(crate) fn totals(
     ];
     values.extend(own.iter().chain(own).map(|id| string(id)));
     values.push(thread.clone());
+    // Keep the original launch intact for its own watcher. An unassigned
+    // continuation is still counted until a home has been established.
+    let local = if let Some(path) = home {
+        values.push(string(&super::prompt_save::digest(path)));
+        format!(
+            " AND NOT EXISTS (
+            SELECT 1 FROM {ATTACHED}.continuations c JOIN {ATTACHED}.options o
+            ON o.capability=c.capability AND o.choice >= 'home:'||c.answer_id||':'
+            AND o.choice < 'home:'||c.answer_id||';'
+            WHERE c.answer_id=r.record_id AND c.record_id=r.record_id
+            AND o.choice NOT GLOB 'home:'||c.answer_id||':'||?||'*')"
+        )
+    } else {
+        String::new()
+    };
     let query = format!(
         "SELECT coalesce(sum(state=? OR ({RETURNED} AND finished_at>? AND created_at<=?)),0),
         coalesce(sum(CASE WHEN claimed_at > ? AND {among} THEN max(claims,1) ELSE 0 END),0),
         max(CASE WHEN {among} THEN claimed_at END)
-        FROM {ATTACHED}.records WHERE thread_id=?"
+        FROM {ATTACHED}.records r WHERE thread_id=?{local}"
     );
     Ok(sql::first(db, &query, &values)?.unwrap_or_default())
 }

@@ -515,11 +515,9 @@ impl StopInner {
                 continue;
             }
             let Some((found, rule)) = self.message_instead(&row, &rows, now)? else {
+                self.newer_ends(&row, view, &source, &home)?;
                 continue;
             };
-            if held && !unsure {
-                continue;
-            }
             if found == INSTEAD && !unsure {
                 self.end_answer(&record, "superseded")?;
                 self.count(MESSAGE_INSTEAD);
@@ -690,7 +688,7 @@ impl StopInner {
         let thread = cell(row, "thread_id").as_text().unwrap_or_default();
         matches!(self.world().codex.latest(home, thread), Ok(Some(latest))
             if eq(&latest.ordinal, cell(row, "ordinal")) && FINAL.contains(&latest.status.as_str())
-                && self.bound().is_some_and(|bound| bound.call(|scoped|
+                && self.bound().is_some_and(|bound| counts::choices_available(bound) && bound.call(|scoped|
                     scoped.state.answers_turn(row, home, latest.turn_id.as_text().unwrap_or_default())).unwrap_or(false)))
     }
 
@@ -827,7 +825,7 @@ impl StopInner {
         rows: &[(Family, Row)],
         now: f64,
     ) -> Result<Option<(&'static str, Option<Row>)>, Raised> {
-        let Some(bound) = self.bound() else {
+        let Some(bound) = self.bound().filter(|b| counts::choices_available(b)) else {
             return Ok(None);
         };
         let resets = Resets {

@@ -465,7 +465,12 @@ pub(crate) fn ledger_holds(
     .unwrap_or((Answer::Defer, true));
     drop(judge);
     cap_attached(connection);
-    let held = matches!(answer, Answer::Is(LedgerDecision::Hold)) || (broke && !carried.is_empty());
+    // A usage recovery needs a definite answer even when it carries no plug choices.
+    let held = matches!(answer, Answer::Is(LedgerDecision::Hold))
+        || (broke
+            && (!carried.is_empty()
+                || row.category().present()
+                    == Some(car_policy::classify::failures::FailureCategory::UsageLimit)));
     savepoint.finish(held || broke)?;
     Ok(held)
 }
@@ -473,6 +478,9 @@ pub(crate) fn ledger_holds(
 #[cfg(test)]
 #[path = "ledger_tests.rs"]
 mod savepoint_properties;
+#[cfg(test)]
+#[path = "../tests/store/usage_ledger.rs"]
+mod usage_ledger;
 
 #[cfg(test)]
 mod attached_cache {

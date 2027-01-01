@@ -3,6 +3,8 @@ use super::*;
 use car_adv::capabilities::Code;
 use car_adv::engine::usage::UsageWrapUp;
 use car_policy::plug::Answer;
+#[path = "wrap_origin.rs"]
+mod wrap_origin;
 
 const CAP: &str = "usage_wrap_up";
 const START: f64 = 1_800_000_000.0;
