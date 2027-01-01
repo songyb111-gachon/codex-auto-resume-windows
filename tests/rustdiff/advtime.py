@@ -897,11 +897,28 @@ class Scene:
                         home = Path(case["home"])
                         result = {"result": result, "dump": dump(home) if case.get("dump", True) else None,
                                   "left": left(home, case.get("left", ()))}
+                        if self.label == "wake" and result["dump"]:
+                            from rustdiff import advturns
+                            advturns.named_homes(result["dump"], root)
                         results.append(result)
                 sides.append(results)
             expected, actual = sides
             self.test.assertEqual(len(expected), len(actual))
             for index, (want, got) in enumerate(zip(expected, actual)):
+                if self.label == "wake":
+                    # Compare the state even when the wake decision itself differs.
+                    name = "wake %d" % index
+                    if want["result"] != got["result"]:
+                        intended.held(self.test, name, want["result"], got["result"])
+                    else:
+                        self.test.assertEqual(diffs.encode(want["result"]), diffs.encode(got["result"]), name)
+                    before, after = want["dump"], got["dump"]
+                    if before and after and "options" in before and "options" in after:
+                        intended.held(self.test, name + " state", before["options"], after["options"])
+                        after = dict(after, options=before["options"])
+                    self.test.assertEqual(diffs.encode(before), diffs.encode(after), name)
+                    self.test.assertEqual(diffs.encode(want["left"]), diffs.encode(got["left"]), name)
+                    continue
                 if diffs.encode(want) != diffs.encode(got):
                     if outcome is not None and outcome(want) != outcome(got):
                         intended.held(self.test, "%s %d" % (self.label, index), outcome(want), outcome(got))

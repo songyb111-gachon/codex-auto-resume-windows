@@ -27,7 +27,7 @@ import tempfile
 import time
 import unittest
 
-from rustdiff import pace, reference
+from rustdiff import intended, pace, reference
 
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent
@@ -276,6 +276,21 @@ def short(value, limit=700) -> str:
     return text if len(text) <= limit else text[:limit] + "..."
 
 
+def launch_turns(case, test, traces):
+    """Only the turn on a launch claim may differ. Keep its exact position in the trace."""
+    for index, (left, right) in enumerate(traces):
+        for step, (before, after) in enumerate(zip(left, right)):
+            calls = zip(before.get("plug_asked", []), after.get("plug_asked", []))
+            for position, (old, new) in enumerate(calls):
+                if old[0] != "claim_ledger" or new[0] != "claim_ledger":
+                    continue
+                prior, record = old[1][1], new[1][1]
+                if record.get("phase") == "launch" and "turn_id" in record and "turn_id" not in prior:
+                    name = "%s harness %d step %d launch %d" % (test, index, step, position)
+                    intended.held(case, name, {}, {"turn_id": record["turn_id"]})
+                    del record["turn_id"]
+
+
 def compare(group: str, case: unittest.TestCase) -> tuple:
     """(problems, counts) for one group: every test's trace on both sides; `case` is the test that runs, by which
     intended.json names a difference that is meant."""
@@ -312,6 +327,8 @@ def compare(group: str, case: unittest.TestCase) -> tuple:
         # The word of a wait of the conversation's spacing or day, harness by harness: held to intended.json.
         traces = [pace.aside_on_the_tags_store(case, "%s harness %d" % (test, index), *sides)
                   for index, sides in enumerate(zip(want["harnesses"], got["harnesses"]))]
+        if group == "records" and test.startswith("test_plug_record_purposes."):
+            launch_turns(case, test, traces)
         difference = (first_difference([each[0] for each in traces], [each[1] for each in traces])
                       or first_difference(len(want["harnesses"]), len(got["harnesses"]), "harnesses"))
         if difference:
@@ -342,7 +359,7 @@ class CovCasesEngineDiff(unittest.TestCase):
                                       "tag's" % reference.TAG)
         started = time.monotonic()
         problems, counts = compare(group, self)
-        RECORD.append("covcases engine %s: %d tests (%d not compared: EXCLUDED), %d harnesses, %d steps equal "
+        RECORD.append("covcases engine %s: %d tests (%d not compared: EXCLUDED), %d harnesses, %d steps compared "
                       "(reference %s on python %s)%s, %.0f s"
                       % (group, counts["tests"], counts["excluded"], counts["harnesses"], counts["steps"], reference.TAG,
                          counts["python"],
