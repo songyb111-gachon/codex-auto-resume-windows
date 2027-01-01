@@ -11,10 +11,9 @@ use super::{
 };
 use rusqlite::Connection;
 
-fn switch(db: &Connection, home: &str) -> Result<()> {
-    // Before there was an owner mark the adopted rules may already
-    // identify the home of the open windows. Prefer that evidence.
-    let owner = "SELECT substr(choice,7) FROM options
+// Before there was an owner mark the adopted rules may already
+// identify the home of the open windows. Prefer that evidence.
+const OWNER: &str = "SELECT substr(choice,7) FROM options
                  WHERE capability='reset_message' AND choice GLOB 'owner:*'
                  UNION ALL
                  SELECT min(substr(o.choice,-64)) FROM options o
@@ -23,8 +22,10 @@ fn switch(db: &Connection, home: &str) -> Result<()> {
                    AND r.state IN ('counting','ready','held')
                  HAVING count(DISTINCT substr(o.choice,-64))=1
                  LIMIT 1";
+
+fn switch(db: &Connection, home: &str) -> Result<()> {
     let old: Option<String> = db
-        .prepare(owner)?
+        .prepare(OWNER)?
         .query_map([], |row| row.get(0))?
         .next()
         .transpose()?;
@@ -80,6 +81,7 @@ use car_machine::json::Value;
 
 pub struct Adoption {
     pub rule: i64,
+    pub ordinal: i64,
     pub base: i64,
     pub at: f64,
 }
@@ -105,11 +107,13 @@ impl AdvancedState {
                 return Ok(());
             };
             for adoption in adoptions {
-                let adopted = connection.execute(
-                    "UPDATE reset_rules SET base=?,adopted_at=? WHERE rule_id=? AND state='counting' AND adopted_at IS NULL",
-                    rusqlite::params![adoption.base, adoption.at, adoption.rule],
+                // A cancellation or a new count wins over this observation.
+                // A database error still rolls back the whole reading.
+                connection.execute(
+                    "UPDATE reset_rules SET base=?,adopted_at=? WHERE rule_id=? AND ordinal=?
+                     AND state='counting' AND adopted_at IS NULL",
+                    rusqlite::params![adoption.base, adoption.at, adoption.rule, adoption.ordinal],
                 )?;
-                if adopted != 1 { return Err(Error::stale()); }
             }
             let mut kept = Vec::new();
             for row in arming::iterate(rows)? {
@@ -192,5 +196,55 @@ impl AdvancedState {
             )?;
             Ok(())
         })
+    }
+}
+
+// Form 9 keeps a unique physical occasion per family. Only collisions need a
+// translation to the local hit number (stored plus one because options start at 1).
+pub(super) enum Slot {
+    Taken,
+    Original,
+    Alias(i64),
+}
+
+/// Parameters are bucket, minutes, local hit number and rule ID.
+pub(super) fn free_slot(db: &Connection, family: &[Value; 4]) -> Result<Slot> {
+    if sql::exists(db, "SELECT 1 FROM credit_spends s
+        LEFT JOIN options f ON f.capability='reset_credit' AND f.choice='fill:'||s.spend_id
+        LEFT JOIN options old ON old.capability='reset_credit' AND old.choice GLOB 'home:*' AND old.value=s.rule_id
+        LEFT JOIN options new ON new.capability='reset_credit' AND new.choice GLOB 'home:*' AND new.value=?4
+        WHERE s.bucket=?1 AND s.minutes=?2 AND coalesce(f.value-1,s.occasion)=?3 AND
+        (old.choice IS NULL OR new.choice IS NULL OR substr(old.choice,-64)=substr(new.choice,-64))", family)? {
+        return Ok(Slot::Taken);
+    }
+    if !sql::exists(
+        db,
+        "SELECT 1 FROM credit_spends WHERE bucket=? AND minutes=? AND occasion=?",
+        &family[..3],
+    )? {
+        return Ok(Slot::Original);
+    }
+    Ok(Slot::Alias(sql::number(
+        db,
+        "SELECT max(occasion)+1 FROM credit_spends WHERE bucket=? AND minutes=?",
+        &family[..2],
+    )?))
+}
+
+impl AdvancedState {
+    /// Read both sets without changing the active home. A rule without a
+    /// matching family contributes neither a count nor a reset time.
+    pub fn rule_windows(&self) -> Result<Vec<Row>> {
+        let query = format!("WITH parked AS (
+            SELECT substr(choice,8,64) AS home, substr(choice,73) AS j FROM options
+            WHERE capability='reset_message' AND choice GLOB 'window:*'
+        ), observed(home,bucket,minutes,open_reset_at,resets,hits) AS (
+            SELECT ({OWNER}),bucket,minutes,open_reset_at,resets,hits FROM windows
+            UNION ALL SELECT home,j->>0,j->>1,j->>2,j->>5,j->>6 FROM parked
+        )
+        SELECT r.rule_id,w.open_reset_at,w.resets,w.hits FROM reset_rules r
+        LEFT JOIN options o ON o.capability=r.capability AND o.value=r.rule_id AND o.choice GLOB 'home:*'
+        JOIN observed w ON w.bucket=r.bucket AND w.minutes=r.minutes AND w.home IS substr(o.choice,-64)");
+        self.read(|db| db.map_or(Ok(Vec::new()), |db| sql::all(db, &query, &[])))
     }
 }

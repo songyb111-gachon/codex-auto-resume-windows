@@ -192,6 +192,16 @@ impl AdvancedState {
         plan: &Value,
         at: &Value,
     ) -> Result<()> {
+        self.save_account_in(None, identity_digest, plan, at)
+    }
+
+    pub fn save_account_in(
+        &self,
+        home: Option<&str>,
+        identity_digest: &Value,
+        plan: &Value,
+        at: &Value,
+    ) -> Result<()> {
         if !digest16(identity_digest) {
             return Err(Error::state("invalid digest"));
         }
@@ -208,6 +218,9 @@ impl AdvancedState {
                 &[identity_digest.clone(), plan.clone(), float(now)],
             )?;
             finish_holds(connection)?;
+            if let Some(home) = home {
+                remember(connection, home)?;
+            }
             Ok(())
         })
     }
@@ -218,6 +231,7 @@ impl AdvancedState {
             None => Ok(false),
             Some(connection) => {
                 finish_holds(connection)?;
+                connection.execute("DELETE FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'", [])?;
                 Ok(sql::exec(connection, "DELETE FROM account_seen", &[])? > 0)
             }
         })
@@ -472,6 +486,105 @@ pub(crate) fn holds_pending(db: &rusqlite::Connection, schema: &str) -> Result<b
 
 // Clear the fence in the same transaction as the identity it protects.
 fn finish_holds(db: &rusqlite::Connection) -> Result<()> {
+    if !holds_pending(db, "main")? {
+        return Ok(());
+    }
+    db.execute_batch("UPDATE reset_rules AS r SET state='held', reason='count_gap', base=NULL, adopted_at=NULL,
+        ordinal=h.value FROM options AS h WHERE r.state='counting' AND h.capability='account_switch'
+        AND h.choice='hold_rule:'||r.rule_id;
+        DELETE FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'
+        AND substr(choice,6,64) IN (SELECT substr(choice,11,64) FROM options WHERE capability='account_switch' AND choice GLOB 'hold_seen:*');
+        INSERT OR REPLACE INTO options SELECT 'account_switch','seen:'||substr(choice,11),1 FROM options
+          WHERE capability='account_switch' AND choice GLOB 'hold_seen:*';
+        DELETE FROM options WHERE capability='account_switch' AND (choice GLOB 'hold_rule:*' OR choice GLOB 'hold_seen:*');")?;
     db.execute(&format!("DELETE FROM options WHERE {PENDING}"), [])?;
     Ok(())
+}
+
+// The singleton remains the last successful observation for an older watcher.
+// Its salt belongs to the installation, but each comparison belongs to one home.
+fn remember(db: &Connection, home: &str) -> Result<()> {
+    let prefix = format!("seen:{}:", super::prompt_save::digest(home));
+    db.execute(
+        "DELETE FROM options WHERE capability='account_switch' AND choice GLOB ?||'*'",
+        [&prefix],
+    )?;
+    db.execute("INSERT INTO options SELECT 'account_switch',?||json_array(identity_digest, plan, read_at),1 FROM account_seen", [&prefix])?;
+    Ok(())
+}
+
+impl AdvancedState {
+    pub fn previous_account(&self, home: &str) -> Result<Option<Row>> {
+        let legacy = "SELECT 1 FROM account_seen WHERE NOT EXISTS
+            (SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*')";
+        if self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, legacy, &[])))? {
+            self.writing(|db| {
+                if sql::exists(db, legacy, &[])? {
+                    remember(db, home)?;
+                }
+                Ok(())
+            })?;
+        }
+        let prefix = format!("seen:{}:", super::prompt_save::digest(home));
+        self.read(|db| match db {
+            None => Ok(None),
+            Some(db) => sql::one(db, "SELECT j->>0 AS identity_digest,j->>1 AS plan,j->>2 AS read_at
+                FROM (SELECT substr(choice,length(?1)+1) j FROM options WHERE capability='account_switch'
+                      AND choice GLOB ?1||'*') WHERE EXISTS (SELECT 1 FROM account_seen)", &[string(&prefix)]),
+        })
+    }
+
+    /// Save the decision before the core hold. Neither a later rule nor another
+    /// home's active windows can change it while a write is being retried.
+    pub fn begin_holds(
+        &self,
+        home: &str,
+        identity: &str,
+        now: f64,
+        rules: &[(i64, i64)],
+    ) -> Result<()> {
+        let owner = super::prompt_save::digest(home);
+        self.writing(|db| {
+            db.execute("INSERT OR IGNORE INTO options VALUES('account_switch','holds_pending',1)", [])?;
+            db.execute("INSERT INTO options SELECT 'account_switch','hold_seen:'||?1||':'||json_array(?2,NULL,?3),1",
+                rusqlite::params![owner,identity,now])?;
+            for (rule, remaining) in rules {
+                db.execute("INSERT OR IGNORE INTO options VALUES('account_switch','hold_rule:'||?1,?2)",[rule,remaining])?;
+            }
+            Ok(())
+        })
+    }
+
+    pub fn retrying_holds(&self, home: &str) -> Result<bool> {
+        let pattern = format!("hold_seen:{}:*", super::prompt_save::digest(home));
+        self.read(|db| {
+            db.map_or(Ok(false), |db| {
+                sql::exists(
+                    db,
+                    "SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB ?",
+                    &[string(&pattern)],
+                )
+            })
+        })
+    }
+
+    /// Watch has no reading errand. Off can outlive the singleton after a downgrade.
+    pub fn complete_holds(&self) -> Result<()> {
+        if self.mark(ACCOUNT, "holds_pending")?.is_some() {
+            self.writing(finish_holds)?;
+        }
+        Ok(())
+    }
+
+    pub fn has_account_history(&self) -> Result<bool> {
+        let query =
+            "SELECT 1 FROM options WHERE capability='account_switch' AND choice GLOB 'seen:*'";
+        self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, query, &[])))
+    }
+
+    pub fn counting_holds(&self) -> Result<i64> {
+        let query = "SELECT count(*) FROM reset_rules r JOIN options h
+            ON h.capability='account_switch' AND h.choice='hold_rule:'||r.rule_id WHERE r.state='counting'";
+        self.read(|db| db.map_or(Ok(0), |db| sql::number(db, query, &[])))
+    }
 }

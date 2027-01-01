@@ -526,3 +526,6 @@ fn a_message_for_a_reset_says_where_a_longer_one_is_turned_on() {
         assert_eq!(found, told, "{most}");
     }
 }
+
+#[path = "reset_homes.rs"]
+mod reset_homes;

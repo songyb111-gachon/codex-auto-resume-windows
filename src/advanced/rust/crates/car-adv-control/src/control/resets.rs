@@ -16,7 +16,7 @@ use super::kit::{
     among, get, int, is, is_bool, is_int, length, minus, object, or_zero, shown, small, text,
 };
 use crate::state::calls::{self, Call};
-use crate::state::resets::{CREDIT_RULES_LIMIT, MESSAGES_LIMIT};
+use crate::state::resets::{CREDIT_RULES_LIMIT, Creation, MESSAGES_LIMIT};
 use crate::state::schema::BUCKETS;
 use crate::state::sql::{Row, get as cell};
 use crate::state::{AdvancedState, Error};
@@ -254,36 +254,37 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
     let read = || -> Result<_> {
         let rules = state(runtime, "reset_rules")?.reset_rules(&NULL, &NULL)?;
         let windows = state(runtime, "windows")?.windows()?;
+        let observed = runtime.state().rule_windows()?;
         let reading = state(runtime, "reading")?.reading()?;
         let spends = state(runtime, "credit_spends")?.credit_spends(&NULL)?;
         let generation = generation(runtime)?;
         let others = match codex_home(runtime) {
-            Ok(home) => runtime.state().elsewhere(MESSAGE, &home)?,
+            Ok(home) => [
+                runtime.state().elsewhere(MESSAGE, &home)?,
+                runtime.state().elsewhere(CREDIT, &home)?,
+            ],
             Err(_) => Default::default(),
         };
-        Ok((rules, windows, reading, spends, generation, others))
+        Ok((
+            rules, windows, observed, reading, spends, generation, others,
+        ))
     };
-    let Ok((rules, windows, reading, spends, generation, others)) = read() else {
+    let Ok((rules, windows, observed, reading, spends, generation, others)) = read() else {
         return Ok(refusal(Refusal::StateUnavailable));
     };
     let now = runtime.now();
     let mut shown_rules = Vec::new();
     for rule in &rules {
-        let pending = among(
-            &get(rule, "state"),
-            &[
-                RuleState::Counting.as_str(),
-                RuleState::Ready.as_str(),
-                RuleState::Held.as_str(),
-            ],
-        );
+        let pending = among(cell(rule, "state"), crate::state::resets::PENDING);
         if !pending
             && or_zero(&get(rule, "finished_at")).is_some_and(|at| at < now - 30.0 * 86400.0)
         {
             continue;
         }
         let mut item = shown(rule, SHOWN);
-        let row = window(&windows, &get(rule, "bucket"), &get(rule, "minutes"));
+        let row = observed
+            .iter()
+            .find(|w| cell(w, "rule_id") == cell(rule, "rule_id"));
         let base = get(rule, "base");
         let counted = match (&base, row) {
             (Value::Null, _) | (_, None) => Value::Null,
@@ -302,7 +303,7 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
             row.map_or(Value::Null, |row| get(row, "open_reset_at")),
         );
         item.insert(Str::new("words"), get(rule, "words"));
-        if pending && others.has(rule) {
+        if pending && others.iter().any(|other| other.has(rule)) {
             item.insert(Str::new("gate_reason"), text("other_home"));
             item.insert(Str::new("reason_key"), text("homes.state.other_home"));
         }
@@ -423,6 +424,13 @@ pub fn view(runtime: &dyn Context) -> Result<Value> {
 
 static OFF: Value = Value::Bool(false);
 
+fn watched(runtime: &dyn Context) -> Result<String> {
+    codex_home(runtime)
+        .ok()
+        .filter(|home| !home.is_empty())
+        .ok_or_else(|| Error::state("no Codex home"))
+}
+
 fn add_credit(
     runtime: &dyn Context,
     bucket: &Value,
@@ -441,7 +449,7 @@ fn add_credit(
         &NULL,
         &NULL,
         &NULL,
-        &NULL,
+        Creation::Home(&watched(runtime)?),
     )
 }
 
@@ -496,7 +504,7 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
         }
         let record = text(&runtime.state().tokens.hex(32));
         state(runtime, "add_reset_rule").and_then(|store| {
-            let made = store.add_reset_rule(
+            store.add_reset_rule(
                 &text(MESSAGE),
                 bucket,
                 minutes,
@@ -506,13 +514,8 @@ pub fn add(runtime: &dyn Context, argument: &Map) -> Result<Value> {
                 thread,
                 words,
                 &record,
-                &NULL,
-            )?;
-            // Where this is refused, the watcher's first look at the message does it.
-            if let Ok(home) = codex_home(runtime) {
-                let _ = store.bind_homes(MESSAGE, &home);
-            }
-            Ok(made)
+                Creation::Home(&watched(runtime)?),
+            )
         })
     };
     let rule = match made {
@@ -650,8 +653,9 @@ pub fn credit_now(runtime: &dyn Context, argument: &Map) -> Result<Value> {
     let now = runtime.now();
     let bucket = BUCKETS.iter().find(|word| is(family.0, word));
     let (bucket, minutes) = (bucket.unwrap_or(&""), small(family.1).unwrap_or(0));
+    let source = small(cell(argument, "rule"));
     let made = state(runtime, "add_ready_credit")
-        .and_then(|store| store.add_ready_credit(bucket, minutes, now));
+        .and_then(|store| store.add_ready_credit(&watched(runtime)?, source, bucket, minutes, now));
     let rule = match made {
         Ok(id) => int(id),
         Err(error) => return state_refusal(runtime, error),

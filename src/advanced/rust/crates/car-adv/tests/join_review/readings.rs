@@ -183,3 +183,9 @@ fn an_account_change_retries_a_refused_hold() {
         },
     );
 }
+
+#[path = "adopting.rs"]
+mod adopting;
+
+#[path = "account_homes.rs"]
+mod account_homes;

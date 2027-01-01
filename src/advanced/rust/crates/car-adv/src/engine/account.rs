@@ -30,7 +30,7 @@ use crate::codex::account;
 use crate::codex::authfile::Fault;
 use crate::state::scoped::Scoped;
 use crate::state::seam::Tokens;
-use crate::vocabulary::{OptionKey, RuleReason, RuleState};
+use crate::vocabulary::{OptionKey, RuleState};
 
 pub const CAPABILITY: &str = account::CAPABILITY;
 pub const SALT: &str = "salt";
@@ -85,8 +85,17 @@ pub fn forget(
     let caught = |fault: &Fault| {
         fault.is_os() || ["SecretError", "StateError"].contains(&fault.class.as_str())
     };
+    if state.complete_holds().is_err() {
+        return Ok(false);
+    }
     match state.account_seen() {
-        Ok(None) | Err(_) => Ok(false),
+        Ok(None) => {
+            if state.has_account_history().unwrap_or(false) {
+                let _ = state.end_account_seen();
+            }
+            Ok(false)
+        }
+        Err(_) => Ok(false),
         Ok(Some(_)) => match secrets.delete(CAPABILITY, SALT) {
             Ok(_) => Ok(state.end_account_seen().unwrap_or(false)),
             Err(fault) if caught(&fault) => Ok(false),
@@ -161,6 +170,14 @@ impl AccountWatch {
 }
 
 fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Result<(), Fault> {
+    let Ok(home) = crate::codex::home::codex_home(&scoped.state.paths) else {
+        return Ok(());
+    };
+    if home.is_empty() {
+        return Ok(());
+    }
+    scoped.handle().account_guard(false).map_err(state_fault)?;
+    let row = scoped.state.previous_account(&home).map_err(state_fault)?;
     let found = (inner.seams.read)();
     let Some(identity) = account::identity(&found)? else {
         return Ok(()); // failed, or no one signed in: nothing changes
@@ -169,11 +186,10 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         Value::Object(map) => map.get("plan_word").cloned().unwrap_or(Value::Null),
         _ => Value::Null,
     };
-    scoped.handle().account_guard(false).map_err(state_fault)?;
-    let row = scoped.state.account_seen().map_err(state_fault)?;
+    let latest = scoped.state.account_seen().map_err(state_fault)?;
     let since = scoped.since().map_err(state_fault)?;
     let mut salt: Option<String> = None;
-    if let Some(row) = &row {
+    if let Some(row) = &latest {
         let read_at = row.get("read_at").cloned().unwrap_or(Value::Null);
         let older = matches!(since, Value::Int(_) | Value::Float(_) | Value::Bool(_))
             && pyval::less(&read_at, &since).map_err(|class| Fault::new(class, "<"))?;
@@ -186,15 +202,11 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         scoped.handle().account_guard(true).map_err(state_fault)?;
         scoped
             .state
-            .save_account_seen(&text(digest), &plan, &at)
+            .save_account_in(Some(&home), &text(digest), &plan, &at)
             .map_err(state_fault)
     };
-    let pending = scoped
-        .state
-        .mark(CAPABILITY, "holds_pending")
-        .map_err(state_fault)?
-        .is_some();
-    let first = salt.is_none();
+    let pending = scoped.state.retrying_holds(&home).map_err(state_fault)?;
+    let first = salt.is_none() || row.is_none();
     let salt = match salt {
         Some(salt) => salt,
         None => {
@@ -218,16 +230,19 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     let ours = (inner.seams.ours)(&identity, &read_at);
     // A failed hold must block the next offer, even after a restart before the next account reading.
     scoped.handle().writing().map_err(state_fault)?;
-    scoped
-        .state
-        .set_mark(CAPABILITY, "holds_pending", Some(1))
-        .map_err(state_fault)?;
+    if !pending {
+        let rules = counting_rules(scoped, &home)?;
+        scoped
+            .state
+            .begin_holds(&home, &seen, now, &rules)
+            .map_err(state_fault)?;
+    }
     let waiting = if ours {
         0
     } else {
         hold_waiting(inner, view, now)?
     };
-    let held = waiting + hold_rules(scoped)?;
+    let held = waiting + scoped.state.counting_holds().map_err(state_fault)?;
     save(&seen)?;
     // v0.6.20: when, for window_anchor - whose window stamps are the other account's.
     scoped
@@ -300,19 +315,14 @@ fn at_least(low: i64, value: &Value) -> Value {
 }
 
 /// `_hold_rules()`: every reset rule still counting, held as over a gap in its count, for what it had left to count.
-fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
-    let home = crate::codex::home::codex_home(&scoped.state.paths)
-        .map_err(|_| state_fault(crate::state::Error::stale()))?;
+fn counting_rules(scoped: &Scoped<'_>, home: &str) -> Result<Vec<(i64, i64)>, Fault> {
     let rules = scoped
         .state
         .reset_rules(&Value::Null, &Value::Bool(true))
         .map_err(state_fault)?;
-    let rules = scoped
-        .state
-        .local_rules(&home, rules)
-        .map_err(state_fault)?;
+    let rules = scoped.state.local_rules(home, rules).map_err(state_fault)?;
     let windows = scoped.state.windows().map_err(state_fault)?;
-    let mut held = 0;
+    let mut held = Vec::new();
     for rule in rules {
         let field = |key| crate::state::sql::get(&rule, key);
         if !pyval::is(field("state"), RuleState::Counting.as_str()) {
@@ -332,27 +342,13 @@ fn hold_rules(scoped: &Scoped<'_>) -> Result<i64, Fault> {
             _ => Value::from(0),
         };
         let left = minus(field("ordinal"), &at_least(0, &counted));
-        let changes = vec![
-            ("state".to_owned(), text(RuleState::Held.as_str())),
-            ("reason".to_owned(), text(RuleReason::CountGap.as_str())),
-            ("ordinal".to_owned(), at_least(1, &left)),
-            ("base".to_owned(), Value::Null),
-            ("adopted_at".to_owned(), Value::Null),
-        ];
-        scoped.handle().writing().map_err(state_fault)?;
-        if scoped
-            .state
-            .change_rule(
-                field("rule_id"),
-                &text(RuleState::Counting.as_str()),
-                &changes,
-            )
-            .map_err(state_fault)?
-        {
-            held += 1;
-        } else {
-            return Err(state_fault(crate::state::Error::stale()));
-        }
+        let whole = |v: &Value| match v {
+            Value::Int(n) => n
+                .as_i64()
+                .ok_or_else(|| state_fault(crate::state::Error::stale())),
+            _ => Err(state_fault(crate::state::Error::stale())),
+        };
+        held.push((whole(field("rule_id"))?, whole(&at_least(1, &left))?));
     }
     Ok(held)
 }
@@ -384,7 +380,13 @@ impl Code for AccountWatch {
         let Some(binding) = &self.binding else {
             return Ok(Answer::Defer);
         };
-        let Some(now) = binding.with(|scoped| scoped.now()) else {
+        let Some(now) = binding.with(|scoped| {
+            if !scoped.handle().is_on() {
+                // Shadow ticks are recorded, but their errands never run.
+                let _ = scoped.state.complete_holds();
+            }
+            scoped.now()
+        }) else {
             return Ok(Answer::Defer);
         };
         let mut inner = lock(&self.inner);

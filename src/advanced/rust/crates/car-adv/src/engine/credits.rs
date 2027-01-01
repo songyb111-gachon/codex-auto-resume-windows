@@ -36,7 +36,7 @@ use crate::codex::session::{Channel, SessionError};
 use crate::proof::{Because, Outcome, Route, Standing};
 
 mod choice;
-use choice::{Choice, Detail};
+use choice::{Choice, Detail, spending};
 use resetwatch::State;
 mod seen;
 use seen::{Seen2, read_after, spend_seen};
@@ -47,13 +47,13 @@ pub const DAILY: usize = 2;
 pub const WEEKLY: usize = 7;
 pub const DAY: f64 = 86400.0;
 pub const WEEK: f64 = 7.0 * 86400.0;
-/// A spend whose outcome is not known this long after it was written is unknown.
+/// How long to wait for an unanswered request before considering a retry.
 pub const UNKNOWN_AFTER: f64 = 600.0;
 /// Where the reading right after a `reset` shows the count down by one and ordinary usage allowed but the rule's window
 /// not moved yet, it is read once more this long after - at the first check that comes then (never by waiting inside
 /// the engine's check).
 pub const SECOND_READING_AFTER: f64 = 30.0;
-/// How long a person's Use now stands, and how long after a reset waiting recoveries are looked at early.
+/// How long the person's approval stands.
 pub const USE_NOW: f64 = crate::control::resets::USE_NOW;
 pub const EARLY_FOR: f64 = 900.0;
 /// What a due rule waits for a person for.
@@ -71,14 +71,6 @@ fn outcome_reason(outcome: &str) -> Option<(&'static str, &'static str)> {
         "no_credit" => Some(("no_credit", "no_credit")),
         _ => None,
     }
-}
-
-/// The outcomes that spent a credit, or may have (None among them).
-fn spending(outcome: &Value) -> bool {
-    matches!(outcome, Value::Null)
-        || ["reset", "already_redeemed", "unknown"]
-            .iter()
-            .any(|word| is_word(outcome, word))
 }
 
 /// `str(uuid.uuid4())`: the spend's own key (car-platform's random source in the product).
@@ -352,6 +344,9 @@ impl Inner {
             watch.step(Some(view), false)?
         };
         let now = handle.now();
+        if looked.deferred {
+            return Ok(Value::Null);
+        }
         self.second_readings(session, now);
         self.tried
             .retain(|(_, at)| (0.0..resetwatch::READ_SPACING).contains(&(now - at)));
@@ -614,10 +609,10 @@ impl Inner {
             return Ok(None);
         }
         let now = handle.now();
-        let recent = handle
-            .credit_spends(&Value::from(now - WEEK))
+        let (foreign, local) = handle
+            .spends(&Value::from(now - WEEK))
             .map_err(Failed::raised)?;
-        let mine = recent.iter().find(|spend| {
+        let mine = local.iter().find(|spend| {
             car_machine::pyval::eq(get(spend, "bucket"), &family.0)
                 && car_machine::pyval::eq(get(spend, "minutes"), &family.1)
                 && car_machine::pyval::eq(get(spend, "occasion"), get(row, "hits"))
@@ -625,8 +620,9 @@ impl Inner {
         if let Some(mine) = mine {
             return self.settled(rule, row, handle, get(mine, "outcome"));
         }
-        let spent: Vec<&Row> = recent
+        let spent: Vec<&Row> = foreign
             .iter()
+            .chain(&local)
             .filter(|spend| spending(get(spend, "outcome")))
             .collect();
         let mut today = 0;
@@ -877,7 +873,7 @@ impl Inner {
     ) -> Result<Option<&'static str>, Raised> {
         let now = handle.now();
         for spend in handle
-            .credit_spends(&Value::from(now - WEEK))
+            .local_spends(&Value::from(now - WEEK))
             .map_err(Failed::raised)?
         {
             if !matches!(get(&spend, "outcome"), Value::Null) {
@@ -978,7 +974,7 @@ impl Code for ResetCredit {
         if num(due)? <= now {
             return Ok(Answer::Defer);
         }
-        let Ok(recent) = handle.credit_spends(&Value::from(now - EARLY_FOR)) else {
+        let Ok(recent) = handle.local_spends(&Value::from(now - EARLY_FOR)) else {
             return Ok(Answer::Defer);
         };
         let mut reset = false;

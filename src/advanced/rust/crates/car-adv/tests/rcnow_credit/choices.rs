@@ -62,3 +62,6 @@ fn detailed_answer_controls_one_attempt() {
         assert_eq!(trace, expected, "{case}");
     }
 }
+
+#[path = "homes.rs"]
+mod homes;

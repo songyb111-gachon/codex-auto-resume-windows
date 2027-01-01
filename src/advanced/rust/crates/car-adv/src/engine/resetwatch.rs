@@ -282,7 +282,9 @@ pub fn find<'a>(rows: &'a [(Family, Row)], family: &Family) -> Option<&'a Row> {
 }
 
 /// What `Watch.step` answers: the rows, the events and what this look read itself (`credits.parse`), or None.
+#[derive(Default)]
 pub struct Looked {
+    pub(crate) deferred: bool,
     pub rows: Vec<(Family, Row)>,
     pub events: Vec<(Family, Vec<&'static str>)>,
     pub reading: Option<Value>,
@@ -358,28 +360,11 @@ impl Resets {
         capability: Option<&str>,
         pending: &Value,
     ) -> Result<Vec<Row>, Failed> {
-        let word = capability.map_or(Null, Value::from);
-        self.call(|scoped| {
-            let rules = scoped.state.reset_rules(&word, pending)?;
-            let home =
-                crate::codex::home::codex_home(&scoped.state.paths).map_err(|_| Error::stale())?;
-            if scoped
-                .state
-                .mark("account_switch", "holds_pending")?
-                .is_some()
-            {
-                return Ok(Vec::new());
-            }
-            scoped.state.local_rules(&home, rules)
-        })
+        Ok(self.snapshot(capability, pending)?.unwrap_or_default())
     }
 
     pub fn reset_rule(&self, rule_id: &Value) -> Result<Option<Row>, Failed> {
         self.call(|scoped| scoped.state.reset_rule(rule_id))
-    }
-
-    pub fn credit_spends(&self, since: &Value) -> Result<Vec<Row>, Failed> {
-        self.call(|scoped| scoped.state.credit_spends(since))
     }
 
     pub fn change_rule(
@@ -550,10 +535,13 @@ impl Watch<'_> {
     /// seen longer ago than its window lasts holds what counted its resets, except what its known reset made due less
     /// than a day ago.
     pub fn by_time(&self) -> Result<Vec<(Family, Row)>, Raised> {
-        let rules = self
+        let Some(rules) = self
             .resets
-            .reset_rules(None, &Value::Bool(true))
-            .map_err(Failed::raised)?;
+            .snapshot(None, &true.into())
+            .map_err(Failed::raised)?
+        else {
+            return Ok(Vec::new());
+        };
         let now = self.resets.now();
         let mut rows = Vec::new();
         for (family, row) in self.rows(&rules)? {
@@ -651,19 +639,21 @@ impl Watch<'_> {
     ) -> Result<Looked, Raised> {
         let now_f = self.resets.now();
         let now = Value::from(now_f);
-        let rules = self
+        let Some(rules) = self
             .resets
-            .reset_rules(None, &Value::Bool(true))
-            .map_err(Failed::raised)?;
+            .snapshot(None, &true.into())
+            .map_err(Failed::raised)?
+        else {
+            return Ok(Looked {
+                deferred: true,
+                ..Looked::default()
+            });
+        };
         if rules.is_empty() {
             self.resets
                 .save_windows(Vec::new())
                 .map_err(Failed::raised)?;
-            return Ok(Looked {
-                rows: Vec::new(),
-                events: Vec::new(),
-                reading: None,
-            });
+            return Ok(Looked::default());
         }
         let mut rows = self.rows(&rules)?;
         let mut events: Vec<(Family, Vec<&'static str>)> = rows
@@ -731,6 +721,7 @@ impl Watch<'_> {
             self.resets.set_reading(&written).map_err(Failed::raised)?;
         }
         Ok(Looked {
+            deferred: false,
             rows,
             events,
             reading: own,
@@ -783,6 +774,7 @@ impl Watch<'_> {
                 };
                 adoptions.push(Adoption {
                     rule: integer(rule_id)?,
+                    ordinal: integer(counter.ordinal)?,
                     base: integer(counter.count(row))?,
                     at: num(now)?,
                 });
@@ -790,9 +782,8 @@ impl Watch<'_> {
             } else {
                 continue;
             };
-            if !outcome.map_err(Failed::raised)? {
-                return Err(raised(&Error::stale()));
-            }
+            // The person may already have stopped this rule during the read.
+            outcome.map_err(Failed::raised)?;
         }
         Ok(adoptions)
     }

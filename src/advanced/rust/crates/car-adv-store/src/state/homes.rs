@@ -115,8 +115,13 @@ impl AdvancedState {
             return Err(super::Error::stale());
         };
         let own = &[sql::string(capability)];
+        let retained = if capability == super::resets::CREDIT {
+            " UNION SELECT rule_id FROM credit_spends"
+        } else {
+            ""
+        };
         let unbound = format!(
-            "SELECT {id} FROM {table} WHERE {pending} AND {id} NOT IN
+            "SELECT {id} FROM (SELECT {id} FROM {table} WHERE {pending}{retained}) WHERE {id} NOT IN
              (SELECT value FROM options WHERE capability=?1 AND choice GLOB 'home:*')"
         );
         let some = self.read(|db| db.map_or(Ok(false), |db| sql::exists(db, &unbound, own)))?;
@@ -127,7 +132,9 @@ impl AdvancedState {
             let Some(db) = db else { return Ok(()) };
             sql::exec(
                 db,
-                &format!("DELETE FROM options WHERE {OWN} NOT IN (SELECT {id} FROM {table})"),
+                &format!(
+                    "DELETE FROM options WHERE {OWN} NOT IN (SELECT {id} FROM {table}{retained})"
+                ),
                 own,
             )?;
             for id in ids(db, &unbound, &[capability])? {

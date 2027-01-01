@@ -677,3 +677,6 @@ fn a_refused_use_now_leaves_no_rule_behind() {
     let rules = c.db.reset_rules(&Value::Null, &Value::Null).unwrap();
     assert_eq!(rules.len(), 1, "{rules:?}");
 }
+
+#[path = "reset_actions/homes.rs"]
+mod homes;

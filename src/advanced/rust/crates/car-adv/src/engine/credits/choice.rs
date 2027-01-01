@@ -60,3 +60,11 @@ impl Inner {
         self.bound.as_ref().and_then(cloud) == Some(true)
     }
 }
+
+/// Outcomes that spent a credit or may have spent one, including a lost reply.
+pub(super) fn spending(outcome: &Value) -> bool {
+    matches!(outcome, Value::Null)
+        || ["reset", "already_redeemed", "unknown"]
+            .iter()
+            .any(|word| is_word(outcome, word))
+}
