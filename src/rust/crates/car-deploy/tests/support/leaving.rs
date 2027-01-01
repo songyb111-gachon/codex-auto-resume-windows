@@ -83,11 +83,7 @@ fn what_waits_is_still_there_where_the_new_version_does_not_take_over() {
             .into_iter()
             .map(|m| m.line().text)
             .collect();
-        assert!(
-            settled.lines.ends_with(&last),
-            "{what} {:?}",
-            settled.lines
-        );
+        assert!(settled.lines.ends_with(&last), "{what} {:?}", settled.lines);
     }
 }
 
@@ -102,9 +98,7 @@ fn a_cut_anywhere_in_the_change_is_settled_with_the_waiting_message_or_after_it_
         Ok(())
     });
     let s = advanced();
-    leaving("asks itself")
-        .run_install(&s, ARGS, false)
-        .unwrap();
+    leaving("asks itself").run_install(&s, ARGS, false).unwrap();
     drop(guard);
     let events = log.take();
     let at = |what: &str| events.iter().position(|e| e.starts_with(what)).unwrap();
@@ -135,7 +129,12 @@ fn a_cut_anywhere_in_the_change_is_settled_with_the_waiting_message_or_after_it_
                 ..Default::default()
             };
             let answer = case.run_install(&s, ARGS, false);
-            assert_eq!(answer.is_ok(), goes_on, "{what} {answer:?} {:?}", case.lines);
+            assert_eq!(
+                answer.is_ok(),
+                goes_on,
+                "{what} {answer:?} {:?}",
+                case.lines
+            );
             consistent(&s, false, !goes_on);
             let asked = case.calls.contains(&Role::PrepareChange);
             assert_eq!(asked, goes_on, "{what} {:?}", case.calls);

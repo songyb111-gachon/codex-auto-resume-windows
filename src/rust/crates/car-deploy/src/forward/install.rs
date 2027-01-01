@@ -160,8 +160,8 @@ impl Run<'_> {
         Err(self.not_taken_over(Unstarted::Unsettled))
     }
 
-    fn not_taken_over(&self, why: Unstarted) -> Stop {
-        let mut stop = Stop::new(Some(self.recovery()), None);
+    fn not_taken_over(&self, why: Unstarted) -> crate::forward::Stop {
+        let mut stop = crate::forward::Stop::new(Some(self.recovery()), None);
         stop.unstarted = Some(why);
         stop
     }

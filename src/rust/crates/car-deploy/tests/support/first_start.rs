@@ -1,6 +1,6 @@
 //! The new core's first start at its final place, on a PC that does not let it run.
 use super::*;
-use crate::outcome::{Failure as F, Outcome};
+use crate::outcome::Outcome;
 
 /// Every name in the folder with its size, and what a program folder holds.
 fn trees(s: &Scratch) -> Vec<String> {

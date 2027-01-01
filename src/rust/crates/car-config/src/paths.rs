@@ -701,10 +701,14 @@ fn log_name(name: &str) -> bool {
     false
 }
 
-/// `installed_home()`: the runtime home of an installed copy: the directory above `app/`, or none for a checkout.
+/// `installed_home()`: the runtime home of an installed copy: the directory above `app/`, or none for a checkout. A copy
+/// that an update has just moved to `app.old-<14 digits>` is asked there what only it can settle, and is installed still.
 pub fn installed_home(project_root: &str) -> Option<String> {
     let (head, name) = winpath::split(project_root);
-    (name == "app").then(|| winpath::path_str(&head))
+    let moved = name
+        .strip_prefix("app.old-")
+        .is_some_and(|stamp| stamp.len() == 14 && stamp.bytes().all(|b| b.is_ascii_digit()));
+    (name == "app" || moved).then(|| winpath::path_str(&head))
 }
 
 #[cfg(test)]

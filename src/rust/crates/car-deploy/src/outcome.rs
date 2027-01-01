@@ -247,7 +247,7 @@ impl<'a> Outcome<'a> {
 }
 
 impl<'a> Failure<'a> {
-    fn last(self) -> Vec<Message<'a>> {
+    pub(crate) fn last(self) -> Vec<Message<'a>> {
         use Message::*;
         match self {
             Self::Windows => vec![WindowsOnly],
