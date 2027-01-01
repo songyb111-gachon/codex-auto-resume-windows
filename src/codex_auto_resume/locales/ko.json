@@ -704,7 +704,6 @@
   "installer.done.started_again": "워처가 이전에 예기치 않게 끝나 있었으므로 다시 시작했고, 지금 실행 중입니다.",
   "installer.done.plugin_left": "Codex가 {minutes}분 안에 응답하지 않았습니다. 다시 응답하면 플러그인 경로를 확인하세요. 제거한 폴더를 가리킬 때만 Codex에서 플러그인을 제거하거나 아래 로그의 두 명령을 실행하세요.",
   "installer.done.blocked": "이 PC의 보안 프로그램이 {file} 파일을 막았거나 지웠을 수 있습니다. 바뀐 것이 있는지, 어디에서 더 읽을 수 있는지는 아래 로그에 있습니다.",
-  "installer.done.continue_with": "처음과 같은 계정과 옵션으로, v{version} {edition} 설치 프로그램을 사용해 계속하세요.",
   "installer.done.not_started": "설치 프로그램을 시작할 수 없습니다.",
   "installer.done.unsaved": "'{page}' 페이지에 저장하지 않은 변경 사항이 있습니다. 저장하거나 취소한 뒤 다시 시도하세요.",
   "dashboard.close.unsaved": "'{page}' 페이지에 저장하지 않은 변경 사항이 있습니다. 저장하지 않고 닫을까요?",

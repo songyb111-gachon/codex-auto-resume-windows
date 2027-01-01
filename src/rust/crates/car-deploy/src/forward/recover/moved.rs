@@ -19,10 +19,9 @@ pub(super) fn changed(home: &Folder, record: &Coordinator) -> Result<bool> {
         return Ok(true);
     }
     if let Some((bytes, _)) = home.read(JOURNAL, 1024 * 1024)? {
-        return Ok(Journal::previous_root(
-            &bytes,
-            home.path().to_str().ok_or(Fault::Damaged)?,
-        )?);
+        // One that cannot be read names no other folder.
+        let here = home.path().to_str().ok_or(Fault::Damaged)?;
+        return Ok(Journal::previous_root(&bytes, here).unwrap_or(false));
     }
     Ok(false)
 }
@@ -54,7 +53,11 @@ pub(super) fn superseded(home: &Folder, record: &Coordinator) -> Result<bool> {
 /// is no longer the last one.
 pub(super) fn let_go(home: &Folder, record: &Coordinator, out: &mut dyn Output) -> Result<()> {
     let name = format!(".accounts-{:032x}", record.intent.transaction);
-    let staged = Path::new(&name);
+    give_back(home, Path::new(&name), out)?;
+    Ok(Records::retire(home, PHASE)?)
+}
+
+pub(super) fn give_back(home: &Folder, staged: &Path, out: &mut dyn Output) -> Result<()> {
     if home.inspect(staged)?.is_some() {
         let back = crate::forward::setup::set_back(home, staged)?;
         say(
@@ -62,7 +65,9 @@ pub(super) fn let_go(home: &Folder, record: &Coordinator, out: &mut dyn Output) 
             M::AccountsChanged(Location(&home.path().join(back).to_string_lossy())),
         );
     }
-    Ok(Records::retire(home, PHASE)?)
+    let mut note = staged.as_os_str().to_owned();
+    note.push(home::APPROVED);
+    Ok(home.retire(Path::new(&note))?)
 }
 
 // The runtime carries no independent release number. Save the two content

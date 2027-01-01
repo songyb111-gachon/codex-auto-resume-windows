@@ -73,6 +73,28 @@ fn fixture() -> Fixture {
     f
 }
 
+/// A removal from the archive of whatever stands in that home.
+pub(super) fn of_what_stands(
+    s: Scratch,
+    switches: &[&str],
+    mode: &'static str,
+) -> (i32, Vec<String>, Scratch) {
+    let mut f = Fixture {
+        s,
+        reg: FakeRegistry::new(),
+        mode,
+        transcript: Transcript::default(),
+        attempts: vec![],
+        commands: vec![],
+        confirmation: None,
+        archive: true,
+    };
+    f.seed("standard", "home");
+    let code = f.execute(switches);
+    assert!(addremove::read(&f.reg, "standard").unwrap().is_none() || code != 0);
+    (code, f.transcript.lines, f.s)
+}
+
 impl Fixture {
     fn seed(&mut self, edition: &str, where_: &str) {
         let home = self.s.path("home");

@@ -704,7 +704,6 @@
   "installer.done.started_again": "Monitor zakończył się wcześniej nieoczekiwanie, więc uruchomiono go ponownie i działa.",
   "installer.done.plugin_left": "Codex nie odpowiedział w ciągu {minutes} minut. Gdy odpowie, sprawdź ścieżkę wtyczki. Tylko jeśli wskazuje na usunięty folder, usuń wtyczkę w Codex lub wykonaj dwa polecenia z poniższego dziennika.",
   "installer.done.blocked": "Program zabezpieczający na tym komputerze mógł zatrzymać lub usunąć {file}. Dziennik poniżej mówi, czy coś zostało zmienione i gdzie przeczytać więcej.",
-  "installer.done.continue_with": "Kontynuuj z pierwotnym kontem i opcjami, używając instalatora v{version} edycji {edition}.",
   "installer.done.not_started": "Nie udało się uruchomić instalatora.",
   "installer.done.unsaved": "Na stronie „{page}” są niezapisane zmiany. Zapisz je lub odrzuć, a potem spróbuj ponownie.",
   "dashboard.close.unsaved": "Na stronie „{page}” są niezapisane zmiany. Zamknąć bez zapisywania?",

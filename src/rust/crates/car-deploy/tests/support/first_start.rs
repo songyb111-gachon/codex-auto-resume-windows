@@ -109,3 +109,96 @@ fn a_first_installation_whose_core_cannot_run_takes_its_files_away() {
     let answer = again.run_install(&s, flags(true), false);
     assert!(answer.is_ok(), "{answer:?} {:?}", again.lines);
 }
+
+/// An update that was cut had stopped the watcher, and the next one finds none to stop. Wherever that one ends, the
+/// version that is put back has its watcher again.
+#[test]
+fn a_watcher_stopped_before_the_cut_runs_again_wherever_the_next_run_stops() {
+    let why = Unstarted::Refused(225);
+    for (phase, point) in [
+        (Phase::Quiescing, Checkpoint::Completed),
+        (Phase::TreesMoving, Checkpoint::Completed),
+        (Phase::TreesCopied, Checkpoint::Completed),
+    ] {
+        for next in [
+            None,
+            Some(Phase::IntentRecorded),
+            Some(Phase::Quiescing),
+            Some(Phase::TreesMoving),
+            Some(Phase::Copying),
+            Some(Phase::RootsReplacing),
+        ] {
+            let told = format!("{phase:?} {next:?}");
+            let s = seed(false);
+            let before = trees(&s);
+            s.put(WATCHING, "");
+            let mut first = Case {
+                interactive: true,
+                running: 1,
+                ..Default::default()
+            };
+            answers::cut(&s, &mut first, ARGS, phase, point);
+            let _ = fs::remove_file(s.path(WATCHING));
+            let mut second = Case {
+                recover: true,
+                goes_on: true,
+                running: 1,
+                unstarted: next.is_none().then_some(why),
+                ..Default::default()
+            };
+            match next {
+                None => {
+                    let stop = second.run_install(&s, ARGS, false).unwrap_err();
+                    assert_eq!(stop.unstarted, Some(why), "{told}");
+                }
+                Some(at) => {
+                    answers::cut(&s, &mut second, ARGS, at, Checkpoint::Completed);
+                }
+            }
+            assert_eq!(second.running, 1, "{told}");
+            let mut settling = Case {
+                recover: true,
+                running: 1,
+                problem: "older core",
+                unstarted: second.unstarted,
+                ..Default::default()
+            };
+            let answer = settling.run_install(&s, ARGS, false);
+            assert!(answer.is_err() && settling.restored, "{told} {answer:?}");
+            assert_eq!(trees(&s), before, "{told}");
+            assert_eq!(settling.running, 0, "{told} {:?}", settling.lines);
+            assert!(
+                settling.lines.contains(&M::StartedAgain.line().text),
+                "{told} {:?}",
+                settling.lines
+            );
+            assert!(!mapped(&s, "home", records::PENDING).exists(), "{told}");
+        }
+    }
+}
+
+/// One that runs, and that no run has asked to stop, is not set up anew over files nobody has touched.
+#[test]
+fn a_watcher_that_runs_on_is_left_alone() {
+    let s = seed(false);
+    s.put(WATCHING, "");
+    let mut first = Case {
+        running: 1,
+        ..Default::default()
+    };
+    answers::cut(
+        &s,
+        &mut first,
+        ARGS,
+        Phase::IntentRecorded,
+        Checkpoint::Completed,
+    );
+    let mut case = Case {
+        recover: true,
+        running: 1,
+        ..Default::default()
+    };
+    case.run_install(&s, ARGS, false).unwrap_err();
+    assert!(case.restored && s.path(WATCHING).exists());
+    assert_eq!(case.calls, [Role::WatcherRunning; 2][..case.calls.len()]);
+}

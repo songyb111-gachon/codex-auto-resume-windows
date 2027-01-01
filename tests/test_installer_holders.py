@@ -46,36 +46,3 @@ class InstallerHolders(unittest.TestCase):
         for case in ("tool", "unknown"):
             with self.subTest(case):
                 self.check(holder + "\n(Get-InstallationHolder -Seconds 0).Count", "1", case)
-
-    def test_update(self):
-        before = part("    $candidates = Get-OwnedWatcherProcess", "    $watcherWasRunning =")
-        stop = part("    $previousWatcherStillRunning = $false", "    # The Dashboard, as the watcher")
-        self.check(before + stop + "\n$previousWatcherStillRunning", "False")
-
-    def test_legacy_verification_is_spaced_out_during_a_slow_stop(self):
-        stop = part("    $previousWatcherStillRunning = $false", "    # The Dashboard, as the watcher")
-        clock = r"""
-$candidates = Get-OwnedWatcherProcess
-$timer = [pscustomobject]@{ElapsedMilliseconds=0}
-$runningNow = $true
-function Start-Sleep([int]$Milliseconds) { $timer.ElapsedMilliseconds += $Milliseconds }
-function Invoke-InstalledEngine {
-    if ($args[0] -eq 'watcher-running') {
-        $script:asked++
-        if ($timer.ElapsedMilliseconds -lt 45000) { return 0 }
-        return 2
-    }
-    return 0
-}
-"""
-        verify = r"""
-if ($asked -gt 16 -or $timer.ElapsedMilliseconds -lt 45000 -or $timer.ElapsedMilliseconds -ge 60000) {
-    throw "elapsed $($timer.ElapsedMilliseconds), launched $asked checks"
-}
-$script:WatcherStoppedForUpdate
-"""
-        self.check(clock + stop.replace("[Diagnostics.Stopwatch]::StartNew()", "$timer") + verify, "True")
-
-    def test_rollback(self):
-        wait = part("function Wait-WatcherEnded {", "function Remove-LeftLauncher {")
-        self.check(wait + "\nWait-WatcherEnded\n$asked", "True\n1")

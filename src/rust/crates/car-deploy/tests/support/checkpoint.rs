@@ -232,6 +232,43 @@ fn cuts_across_publication_leave_one_owner_per_temporary() {
     assert!(tmp.path(&format!("{PHASE}.writing")).exists());
 }
 
+/// A cut in the very write of this record leaves its beginning, or nothing but the room for it. What begins otherwise is
+/// not known, and stays.
+#[test]
+fn a_record_cut_while_it_was_written_leaves_nothing_behind() {
+    let tmp = Scratch::new();
+    tmp.put(CONFIG, "");
+    let folder = tmp.folder();
+    let mutex = tmp.lock();
+    let locked = mutex.enter(|_| Ok(())).unwrap();
+    let proof = locked
+        .verify(&folder, Authority::Core(tmp.0.to_str().unwrap()))
+        .unwrap();
+    let store = Store::new(&proof, &folder).unwrap();
+    let whole = begin(&folder, &store, false).bytes().unwrap();
+    for (bytes, stays) in [
+        (&whole[..], false),
+        (&whole[..40], false),
+        (b"", false),
+        (&[0; 700], false),
+        (b"CAR 2 later", true),
+        (b"a person's own", true),
+    ] {
+        tmp.put(&format!("{PHASE}.writing"), bytes);
+        Store::new(&proof, &folder).unwrap();
+        let kept: Vec<_> = std::fs::read_dir(&tmp.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.to_string_lossy().contains(".writing"))
+            .collect();
+        assert_eq!(kept.len(), usize::from(stays), "{kept:?}");
+        for path in kept {
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+}
+
 #[test]
 fn an_unreadable_journal_is_not_absent_or_corrupt() {
     use std::os::windows::fs::OpenOptionsExt;

@@ -24,6 +24,14 @@ impl Engine for Case {
                 Ok(self.doctor)
             }
             Role::WatcherRunning if self.root.join(WATCHING).exists() => Ok(0),
+            // An older core says the same of one that is off and of one it cannot tell of.
+            Role::WatcherRunning
+                if self.problem == "older core"
+                    && self.running == 1
+                    && matches!(source, EngineSource::Installed(_)) =>
+            {
+                Ok(2)
+            }
             Role::WatcherRunning => Ok(self.running),
             Role::Convert { schema } => {
                 crate::points::at("convert", &schema.to_string())?;
@@ -176,5 +184,15 @@ impl Case {
                 self.running = 0;
             }
         }
+    }
+}
+
+/// What the way in had read of the home before this run: that version of the standard edition.
+pub(super) fn told(version: &str) -> crate::request::ExpectedHome<'_> {
+    crate::request::ExpectedHome {
+        edition: Some(crate::request::Edition::Standard),
+        version,
+        manifest: Some(version),
+        pending: None,
     }
 }

@@ -1377,7 +1377,6 @@
   "installer.done.started_again": "The watcher had ended unexpectedly before, so it was started again and is running.",
   "installer.done.plugin_left": "Codex did not answer within {minutes} minutes. When it responds, check the plugin path. Only if it points to the removed folder should you remove the plugin in Codex or run the two commands in the log below.",
   "installer.done.blocked": "A security program on this PC may have stopped or removed {file}. The log below says whether anything was changed, and where to read more.",
-  "installer.done.continue_with": "Continue with the original account and options using the v{version} {edition} installer.",
   "installer.maintain.heading": "Version {version} is already installed",
   "installer.maintain.repair": "Repair",
   "installer.maintain.repair_help": "Installs this version again in place. Your settings, everything waiting and your sign-in choice are kept.",

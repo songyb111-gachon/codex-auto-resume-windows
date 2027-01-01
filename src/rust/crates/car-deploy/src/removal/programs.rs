@@ -72,7 +72,6 @@ impl Run<'_> {
 
     pub(super) fn programs(&self, out: &mut dyn Output) -> Result<()> {
         let home = self.home;
-        self.store.journal()?;
         for file in [RootFile::Dashboard, RootFile::Icon, RootFile::Uninstaller] {
             for name in [file.name(), &file.backup()] {
                 let path = Path::new(name);
@@ -180,6 +179,15 @@ impl Run<'_> {
             KEPT,
         ] {
             self.retire(&format!("{name}.writing"), out)?;
+        }
+        for file in [RootFile::Dashboard, RootFile::Icon, RootFile::Uninstaller] {
+            self.retire(&format!("{}.writing", file.backup()), out)?;
+        }
+        // What a put-back that was cut short had noted of the trees it moved.
+        for name in data::children(self.home)? {
+            if name.starts_with(".restoring-") {
+                self.retire(&name, out)?;
+            }
         }
         self.retire(KEPT, out)?;
         let kept = Path::new(addremove::KEPT_FOLDER);

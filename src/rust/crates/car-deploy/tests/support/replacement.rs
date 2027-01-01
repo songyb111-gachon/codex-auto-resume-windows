@@ -336,6 +336,23 @@ fn retained_disabled_start_survives_a_removal_note() {
     assert!(!mapped(&s, "home", REMOVING).exists());
 }
 
+/// The note says that what is here may go. While it cannot be taken away nothing is installed beside it.
+#[test]
+fn a_removal_note_that_stays_stops_the_installation() {
+    let s = Scratch::new();
+    prepare(&s, "first");
+    s.put(&format!(r"home\{REMOVING}"), "unfinished");
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(3)
+        .open(s.path(&format!(r"home\{REMOVING}")))
+        .unwrap();
+    let mut case = Case::default();
+    assert!(case.run_install(&s, &[], false).is_err());
+    assert!(case.calls.is_empty() && !mapped(&s, "home", "app").exists());
+    drop(held);
+}
+
 /// A removal that stopped half way left its note. Data that is still there goes on as it was, unless the answer about the
 /// start at sign-in stands for it; without data it is a new installation.
 #[test]

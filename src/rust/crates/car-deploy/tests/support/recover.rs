@@ -359,6 +359,30 @@ fn a_home_is_recovered_by_its_short_name() {
         assert_eq!(case.restored, old, "{event} {:?}", case.lines);
     }
 }
+/// The installers before this one named the two folders as the home had been given to them, and the home in full.
+#[test]
+fn an_older_installers_journal_names_the_folders_by_a_short_name() {
+    let s = interrupt(false, "copied");
+    let Some(short) = car_platform::setup::short_path(&s.0).filter(|p| *p != s.0) else {
+        return; // this volume keeps no short names
+    };
+    let quoted = |path: &Path| path.to_str().unwrap().replace('\\', "\\\\");
+    let at = mapped(&s, "home", JOURNAL);
+    let whole = fs::read_to_string(&at).unwrap();
+    let named = whole.replace(&quoted(&s.0), &quoted(&short)).replace(
+        &format!("\"home\":  \"{}", quoted(&short)),
+        &format!("\"home\":  \"{}", quoted(&s.0)),
+    );
+    assert!(named != whole && named.contains(&quoted(&s.0)));
+    let home = s.path("home");
+    let read = |text: &str| Journal::read(text.as_bytes(), home.to_str().unwrap());
+    assert_eq!(read(&named).unwrap(), read(&whole).unwrap());
+    let other = named.replace(r#"\\runtime""#, r#"\\logs""#);
+    assert!(named != other && read(&other).is_err());
+    fs::write(&at, named).unwrap();
+    fs::remove_file(mapped(&s, "home", PHASE)).unwrap();
+    assert!(recovered(&s, false).restored);
+}
 #[test]
 fn unknown_never_clears_a_watcher() {
     let s = seed(false);

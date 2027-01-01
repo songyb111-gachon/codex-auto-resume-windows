@@ -171,33 +171,6 @@ fn only_a_failed_blocked_program_gets_a_named_callout() {
     }
 }
 
-/// An installation begun with other options names the installer that finishes it, in every language.
-#[test]
-fn a_refusal_names_the_installer_to_go_on_with() {
-    let c = Clock::at_moment(Duration::ZERO);
-    for locale in car_words::l10n::OFFERED {
-        for code in [0, 1] {
-            let mut w = make(Flow::setup(Facts::default(), &[]));
-            w.words = Words::new(locale);
-            w.hear(&c, "  [x]  Continue with the original account and options using the v0.6.31 advanced installer.");
-            w.ended(&c, code, false);
-            let line = w.words.fill(
-                "installer.done.continue_with",
-                &[
-                    ("version", "0.6.31"),
-                    ("edition", &w.words.say("edition.advanced")),
-                ],
-            );
-            assert!(line.contains("0.6.31") && !line.contains('{'), "{locale}");
-            let said = w
-                .rows(w.page)
-                .into_iter()
-                .any(|r| matches!(r.item, Item::Callout) && r.text == line);
-            assert_eq!(said, code != 0, "{locale}");
-        }
-    }
-}
-
 #[test]
 fn notes_offer_one_reopen_only_after_acceptance() {
     let c = Clock::at_moment(Duration::ZERO);

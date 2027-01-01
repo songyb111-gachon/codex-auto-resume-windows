@@ -23,8 +23,8 @@ include!(concat!(env!("OUT_DIR"), "/archive_names.rs"));
 
 mod recover;
 pub(crate) use inspect::{edition, version};
-pub(crate) use recover::restore_pick;
 pub use recover::{Registration, Resolution};
+pub(crate) use recover::{accounts_back, restore_pick};
 mod inspect;
 mod install;
 mod replace;
@@ -64,14 +64,21 @@ pub struct Input<'a> {
 pub(crate) struct Followed {
     /// The core that owns this home, as it answered.
     core: Option<String>,
-    /// The version that was put back, where its watcher ran before the cut: this installation starts one again, and has
-    /// to start that one where it stops before it has begun.
+    /// What was found is settled, so that is no longer what this run was told of. It was compared before.
+    compared: bool,
+    /// A run of another archive that had changed nothing yet: its answer about the start at sign-in is the default.
+    before: Option<Intent>,
+    /// The version that stands now, where its watcher ran before the cut or another one has registered itself over it:
+    /// this installation sets that right, and has to have it done where it stops before it has begun.
     owed: Option<Owed>,
 }
 #[derive(Clone)]
 struct Owed {
     root: String,
     skip_startup: bool,
+    running: bool,
+    /// The line that has the next run repair this version stays.
+    unfinished: bool,
 }
 
 pub enum ClaimReply {
@@ -232,6 +239,8 @@ struct Run<'a> {
     said: bool,
     /// Whether to skip the start at sign-in, where a run that goes on from a cut was told otherwise than the first.
     other_startup: Option<bool>,
+    /// What was cut short was another archive's, or asked for in another way: it is settled and never finished.
+    other: bool,
 }
 
 impl Run<'_> {
