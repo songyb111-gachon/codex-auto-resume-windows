@@ -1899,6 +1899,11 @@ kept on and every choice; the advanced edition installed after the standard one 
 and every advanced capability starts off. Codex's own copy of the plugin can stay the old edition's until Codex
 lets it be replaced; the installer and the Dashboard's Diagnostics page say so while it is.
 
+**When the advanced edition is left.** Messages it still has waiting in Codex's queue are taken back. From v0.6.31 that
+happens only once the new version has started in its place; if anything fails before that, the advanced edition comes back
+with them. Saved accounts you asked to delete with the change are set aside first and deleted once it has finished; where it was
+cut off before that, the next setup program or update of v0.6.31 or later puts them back.
+
 The Dashboard has a way too: **Install another version...** on the Diagnostics page lists every
 version of both editions from v0.6.2 on (the advanced edition's from v0.6.11-alpha), and a row of
 the other edition is a change of edition. Its confirmation says what the change means, as the
@@ -1916,7 +1921,8 @@ against the digest pinned for that edition and version in the installed copy's `
 where there is one, and otherwise against the `.sha256` published beside it, as the [guide](GUIDE.md)
 explains. A pre-release never has a pinned digest, so it is checked against its published checksum;
 finals are pinned for both editions from v0.6.11 on. A pre-release it offers is your edition's too, and is installed only if you
-say yes (C5, I12, K2). *Install another version...* offers the pre-releases of either edition as it
+say yes (C5, I12, K2). From v0.6.31 the Dashboard puts an update in its place itself; a change of edition is still done by
+the other edition's own setup program. *Install another version...* offers the pre-releases of either edition as it
 offers releases, and installs one only after you confirm it; an older one, or one of the other
 edition, takes `-Force`, which the confirmation passes (I12, amended by the maintainer on 2026-10-03).
 
