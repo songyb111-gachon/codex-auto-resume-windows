@@ -56,7 +56,7 @@ STANDARD = {
     # W2a draws with car-ui and brand, reads wire with machine JSON, and uses platform peers and catalog words. The setup
     # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
     # car-installer's.
-    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    "car-window": {"car-bin", "car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # W3a draws the tray from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface

@@ -38,6 +38,7 @@ pub mod left;
 pub mod outside;
 #[rustfmt::skip]
 pub mod parsers_gen;
+pub mod place;
 pub mod questions;
 pub mod roles;
 pub mod script;

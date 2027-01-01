@@ -110,7 +110,8 @@ STANDARD_GRAPH = {
     # car-window uses car-ui and brand for drawing, machine JSON for the wire, platform peers and catalogs. The setup
     # window it shows over itself for an update or another version, and answers a handover and an uninstall with, is
     # car-installer's.
-    "car-window": {"car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
+    # car-bin puts a downloaded version in this installation's place (car_bin::place), as it does for the setup program.
+    "car-window": {"car-bin", "car-brand", "car-installer", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     # car-tray draws from surface and brand data. The core stays across the six-export DLL boundary.
     "car-tray": {"car-brand", "car-machine", "car-platform", "car-surface", "car-ui", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
@@ -162,7 +163,7 @@ RANK = {
     "car-store": 3, "car-scheduler": 3, "car-codex": 3, "car-surface": 3, "car-ui": 3,
     "car-engine": 4, "car-control": 4,
     "car-watcher": 5, "car-installer": 5,
-    "car-bin": 6, "car-host": 6, "car-window": 6, "car-tray": 6, "car-setup": 7, "car-harness": 7,
+    "car-bin": 6, "car-host": 6, "car-tray": 6, "car-window": 7, "car-setup": 7, "car-harness": 7,
     "car-adv-machine": 1, "car-adv-platform": 2, "car-adv-policy": 4, "car-adv-hook": 4, "car-adv-store": 5, "car-adv-codex": 6, "car-adv-courier": 6,
     "car-adv-control": 7, "car-adv": 8,
     "car-adv-bin": 9, "car-adv-host": 9, "car-adv-window": 9,

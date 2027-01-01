@@ -15,7 +15,7 @@ use crate::deploy::{self, Call};
 use crate::{FAILED, Own};
 
 /// What a run that left an app's package marks its follower with (install.ps1's Resolve-OutsideRun, the bootstrap's).
-const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
+pub(crate) const OUTSIDE: &str = "CODEX_AUTO_RESUME_OUTSIDE";
 
 /// Installs outside the app this run is in, and says every line; its code, or `None` where nothing was started.
 pub type Leaves = fn(&Call, &mut dyn FnMut(&str)) -> Option<i32>;
