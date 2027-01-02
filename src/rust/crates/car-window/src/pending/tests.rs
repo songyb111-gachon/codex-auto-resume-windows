@@ -536,6 +536,13 @@ fn mend_second_switch_uses_its_own_thread() {
             );
         }
         book.flush(&mut d, 0);
+        assert!(d.drain().is_empty());
+        assert_eq!(book.dialogs.pop_front().unwrap().1, "question");
+        book.send(
+            Message::Answered("question", ResultOf::Dialog(Outcome::Accept, None)),
+            &d,
+        );
+        book.flush(&mut d, 0);
         assert_eq!(
             d.drain()[0].1.argument,
             r#"{"interruption_id":"repeat","thread_id":"b","enabled":false}"#

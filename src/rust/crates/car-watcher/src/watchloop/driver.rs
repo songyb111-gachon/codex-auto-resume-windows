@@ -20,6 +20,9 @@ pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     /// `engine.last_usage()`: (when, windows) of the last reading, or None.
     fn last_usage(&mut self) -> Res<Option<(Value, Value)>>;
     fn detection_failed(&self) -> Option<bool>;
+    fn disabled_stops(&self) -> &[car_engine::detect::DisabledStop] {
+        &[]
+    }
     fn handed_waits(&self) -> Map;
     fn version_seen(&self) -> Value {
         Value::Null

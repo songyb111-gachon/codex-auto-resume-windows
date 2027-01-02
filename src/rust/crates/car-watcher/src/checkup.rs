@@ -8,6 +8,7 @@
 //! `_presence`, `_skip_lines`, `sources_for` and `run` gathering it, which car-control's `Host::checkup` answers
 //! through [`crate::checkhost::WatcherHost`].
 
+mod disabled;
 mod logs;
 mod said;
 pub use said::lines;
@@ -579,6 +580,10 @@ fn interface_locale(control: &Control) -> String {
 /// `run(control, sources=None, *, now=None, redact=None, locale=None, presence=None)`: the check, run now - the
 /// structured result and `lines`, the summary first.
 pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
+    check(control, asked, false)
+}
+
+pub(crate) fn check(control: &Control, asked: &Asked<'_>, window: bool) -> Result<Value, Raised> {
     let now = asked.now;
     let sources = sources_for(control)?;
     let redact = match asked.key {
@@ -648,8 +653,8 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
     let rows: Vec<Value> = read.turns.iter().map(Turn::to_value).collect();
     let said = summary(&rows, running, &cloud.into());
     let mut result = obj(vec![
-        ("summary", Value::from(said.as_str())),
-        ("watcher_running", Value::Bool(running)),
+        ("summary", said.as_str().into()),
+        ("watcher_running", running.into()),
         ("conversations", Value::Array(rows)),
         (
             "left_out",
@@ -678,8 +683,11 @@ pub fn run(control: &Control, asked: &Asked<'_>) -> Result<Value, Raised> {
         let line = t("check.settings_unreadable", &locale, &[("reason", reason)]);
         words.insert(1.min(words.len()), Value::from(line));
     }
-    result.insert("lines".into(), Value::Array(words));
-    Ok(Value::Object(result))
+    result.insert("lines".into(), words.into());
+    if window && let Some(target) = disabled::target(&read.turns, &sources, &said) {
+        result.insert("off_conversation".into(), target);
+    }
+    Ok(result.into())
 }
 
 /// `{"version", "tier", "engine_found"}` of the registry's view (`_compatibility(control)`); the defaults for a view
@@ -724,22 +732,4 @@ pub fn for_bundle(
 }
 
 #[cfg(test)]
-mod count_tests {
-    #[test]
-    fn one_conversation_in_each_checkup_count() {
-        let result =
-            car_machine::compat::loads(r#"{"left_out":{"conversations":1,"unchecked":1}}"#)
-                .unwrap();
-        let lines = super::lines(&result, 0., "en");
-        assert!(
-            lines
-                .iter()
-                .any(|line| line.contains("Older conversations not shown: 1 (only the newest"))
-        );
-        assert!(
-            lines
-                .iter()
-                .any(|line| line.contains("Conversations not checked in time: 1."))
-        );
-    }
-}
+mod count_tests;

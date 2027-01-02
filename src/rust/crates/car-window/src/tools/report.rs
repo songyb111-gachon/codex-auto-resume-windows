@@ -1,6 +1,6 @@
 //! Read-only tools. The well and clipboard can have different contents.
 use super::{form::*, *};
-use car_machine::json::Str;
+use car_machine::{domain::record::Record, json::Str};
 use car_ui::{
     controls::button::Weight,
     edit::{Editor, Field, Kind, TextField},
@@ -25,6 +25,7 @@ struct Parts {
     well: Id,
     copy: Id,
     again: Option<Id>,
+    enable: Option<Id>,
 }
 pub(crate) struct Report {
     spec: Spec,
@@ -32,6 +33,8 @@ pub(crate) struct Report {
     parts: Option<Parts>,
     copy: Option<String>,
     ready: bool,
+    target: Option<Record>,
+    pub(super) actions: Rc<RefCell<crate::actions::Actions>>,
 }
 fn detection(w: &Words<'_>, a: &Answer) -> Content {
     let shown = if let Some(Value::Array(lines)) = result(a).and_then(|m| m.get("lines")) {
@@ -61,6 +64,8 @@ impl Report {
             parts: None,
             copy: None,
             ready: false,
+            target: None,
+            actions: Default::default(),
         }
     }
     pub(super) fn check(locale: &str) -> Self {
@@ -105,6 +110,12 @@ impl Pane for Report {
             .spec
             .again
             .then(|| button(&mut d.tree, frame.footer, &s("again"), Weight::Plain));
+        let turn_on = (self.spec.command == "detection-check").then(|| {
+            let name = crate::hero::word(&self.locale, "action.thread_on");
+            let id = button(&mut d.tree, frame.footer, &name, Weight::Plain);
+            d.tree.show(id, false);
+            id
+        });
         let copy = button(&mut d.tree, frame.footer, &s("copy"), Weight::Primary);
         let clock = car_ui::clock::Clock::new(car_ui::clock::Motion::Nothing);
         for id in [Some(copy), again].into_iter().flatten() {
@@ -116,6 +127,7 @@ impl Pane for Report {
             well,
             copy,
             again,
+            enable: turn_on,
         });
         Ok(d)
     }
@@ -134,14 +146,39 @@ impl Pane for Report {
             self.ready = true;
             show = Some(content.shown);
             self.copy = content.copy;
+            if let Some(id) = p.enable {
+                self.target = result(&answer)
+                    .and_then(|r| object(r, "off_conversation"))
+                    .cloned()
+                    .and_then(|mut row| {
+                        text(&row, "thread_id").filter(|s| !s.is_empty())?;
+                        row.insert("off_only".into(), true.into());
+                        row.insert("thread_enabled".into(), false.into());
+                        Some(Record::from_row(row))
+                    });
+                tree.show(id, self.target.is_some());
+            }
             tree.change::<Face>(p.copy, |b| b.0.set_text(&word("copy")));
         } else if let Some(id) = t.click
             && self.ready
         {
-            if Some(id) == p.again {
+            if Some(id) == p.enable && !t.data.busy.waiting() {
+                self.actions.borrow_mut().start(
+                    crate::actions::Action::Thread,
+                    self.target.as_ref().map(Record::to_row),
+                    false,
+                    &w,
+                    t.out,
+                );
+                t.close = true;
+            } else if Some(id) == p.again {
                 show = Some(word("running"));
                 self.copy = None;
                 self.ready = false;
+                self.target = None;
+                if let Some(id) = p.enable {
+                    tree.show(id, false);
+                }
             } else if id == p.copy && self.copy.as_deref().is_some_and(|s| t.clip.put(s)) {
                 tree.change::<Face>(p.copy, |b| b.0.set_text(&w.s("check.copied")));
             }
@@ -245,3 +282,6 @@ mod tests {
         })
     }
 }
+
+#[cfg(test)]
+mod disabled_tests;

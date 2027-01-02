@@ -101,6 +101,7 @@ struct Active {
 // for a previous read of the same kind to finish on the shared pipe.
 #[derive(Default)]
 struct Tools {
+    conversation: Rc<RefCell<crate::actions::Actions>>,
     rendered: Option<Dialog>,
     active: Option<Active>,
     reading: std::collections::HashMap<Key, bool>,
@@ -166,7 +167,9 @@ impl Tools {
                 self.open("own-report", crate::own_report::open(&self.locale), out)
             }
             "detection-check" | "detection_check" => {
-                self.open("detection-check", report::Report::check(&self.locale), out)
+                let mut report = report::Report::check(&self.locale);
+                report.actions = self.conversation.clone();
+                self.open("detection-check", report, out)
             }
             "logs" | "log" => {
                 let query = match &payload {
@@ -337,6 +340,16 @@ impl Page for Tools {
     fn receive(&mut self, m: Message, d: &Data, out: &mut Vec<Effect>) {
         match m {
             Message::Tool(key, value) => self.request(key, value, d, out),
+            Message::Answered("question", _) | Message::Reply("record", _) => {
+                self.conversation.borrow_mut().receive(
+                    m,
+                    &Words {
+                        locale: &self.locale,
+                        data: d,
+                    },
+                    out,
+                )
+            }
             Message::Reply(key, a) => self.reply(key, a, out),
             Message::Answered(key, a) if self.active.as_ref().is_some_and(|x| x.tag == key) => {
                 let active = self.active.take().unwrap();

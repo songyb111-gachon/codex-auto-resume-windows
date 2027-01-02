@@ -30,7 +30,6 @@ mod countdown;
 mod hunt;
 #[path = "states.rs"]
 mod states;
-
 fn reply(s: &str) -> Answer {
     Ok(Reply::read(json::from_str(s).unwrap()).unwrap())
 }
@@ -445,6 +444,7 @@ fn recorded_open_pause_confirm_resume_and_reread() {
 #[test]
 fn an_unknown_toggle_can_only_pause_and_navigation_reuses_the_snapshot() {
     let (mut b, mut d) = drive();
+    d.off_conversations = Some(vec![]);
     for (key, page) in [("nav.pending", "pending"), ("nav.history", "history")] {
         action(&mut b, &mut d, Message::Press(key));
         assert_eq!(d.page, page);
@@ -641,7 +641,7 @@ fn changing_the_tab_never_redirects_an_answer_or_repeats_an_action() {
     let (owner, tag, ask) = b.dialogs.pop_front().unwrap();
     assert_eq!((owner, tag), ("overview", "report"));
     assert!(matches!(ask, crate::page::Ask::Dialog(_)));
-    assert_eq!(d.drain(), [(Read::Dashboard, Call::read("dashboard"))]);
+    assert_eq!(d.drain(), [(Read::Dashboard, Call::pending_dashboard())]);
     assert!(!d.busy.waiting());
 }
 

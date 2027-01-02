@@ -231,7 +231,7 @@ fn describe_record(
 #[derive(Clone)]
 pub(crate) struct OtherHome {
     pub(crate) key: String,
-    alias: Value,
+    pub(crate) alias: Value,
     pub(crate) path: Str,
 }
 
@@ -403,7 +403,7 @@ impl Control {
             .get("max_recovery_attempts")
             .cloned()
             .unwrap_or(Value::Null);
-        let others = other_homes(self, values.get(homes::FIELD));
+        let others = other_homes(self, Some(get(&values, homes::FIELD)));
         // Each home's reader with the labels of every conversation listed from it, read at once (`LocalSource::identities`).
         let mut readers: Vec<(Str, BTreeMap<String, Map>)> = Vec::new();
         let named = |reader: &LocalSource, path: Option<&Str>| -> BTreeMap<String, Map> {

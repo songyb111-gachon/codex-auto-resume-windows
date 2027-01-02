@@ -1,6 +1,7 @@
 //! The loop's self-check between ticks and the layout it says (`_self_check`, `_layout_said`).
 
 use super::*;
+mod disabled;
 use car_codex::unknown::Counted;
 use car_machine::domain::public::note::{
     Blocked, Field, LayoutVersion, SelfCheckNote, StoredNote, UnknownError, UnknownLabel,
@@ -19,6 +20,7 @@ pub(super) fn flush_receipts(world: &mut dyn World, state: &mut Loop) {
     if let Some(memory) = world.warning_memory() {
         let before = note.get("warning_receipts").cloned();
         memory.save_receipts(note);
+        disabled::fit(note);
         if state.retry.write.is_none() && before.as_ref() == note.get("warning_receipts") {
             return;
         }
@@ -244,6 +246,19 @@ pub(super) fn self_check(
                 world.record_failure("checking due recoveries", &failed);
             }
         }
+    }
+    if let Value::Object(note) = &mut written {
+        let main = engine
+            .as_ref()
+            .into_iter()
+            .map(|e| ("", e.disabled_stops()));
+        let other = state
+            .homes
+            .runs
+            .iter()
+            .filter(|r| !r.retiring)
+            .map(|r| (r.key.as_str(), r.engine.disabled_stops()));
+        disabled::write(note, main.chain(other));
     }
     if !Retry::due(state.retry.write, now) {
         state.self_check_written = Some(written);

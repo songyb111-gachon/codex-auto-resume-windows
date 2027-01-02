@@ -54,6 +54,13 @@ pub(crate) fn tier(w: &Words<'_>, t: &str) -> String {
 pub(crate) fn edition(m: &Map) -> bool {
     text(m, "row_kind").is_some_and(|s| !s.is_empty())
 }
+pub(crate) fn off_only(m: &Map) -> bool {
+    yes(m, "off_only")
+        && !edition(m)
+        && !on(m)
+        && text(m, "interruption_id").is_none()
+        && text(m, "thread_id").is_some()
+}
 pub(crate) fn real(m: &Map) -> bool {
     !yes(m, "demo") && !edition(m) && text(m, "interruption_id").is_some()
 }
@@ -120,6 +127,9 @@ impl Action {
         if matches!(self, All | Rescan | Clear) {
             return any;
         }
+        if row.is_some_and(off_only) {
+            return matches!(self, Thread | Switch);
+        }
         let Some(r) = row.filter(|m| real(m)) else {
             return false;
         };
@@ -154,6 +164,7 @@ impl Action {
             Reset => ("confirm.reset", w.s("action.reset_budget"), false),
             Clear => ("confirm.clear", w.s("action.clear_history"), true),
             All => ("confirm.cancel_all", w.s("action.cancel_all"), true),
+            Switch if on(r) => ("confirm.switch_off", w.s("action.thread_off"), true),
             Thread if on(r) => ("confirm.thread_off", w.s("action.thread_off"), true),
             Thread | Switch if !on(r) => ("confirm.thread_on", w.s("action.thread_on"), false),
             Rescan => ("confirm.rescan", w.s("action.rescan"), false),
@@ -219,13 +230,13 @@ impl Action {
                 format!(r#""interruption_id":{id}"#),
             ),
             Thread if on(r) => ("cancel-thread", format!(r#""thread_id":{thread}"#)),
-            Thread => (
-                "thread-enabled",
-                format!(r#""thread_id":{thread},"enabled":true"#),
-            ),
-            Switch => (
+            Switch if !off_only(r) => (
                 "interruption-recovery",
                 format!(r#"{both},"enabled":{}"#, !on(r)),
+            ),
+            Thread | Switch => (
+                "thread-enabled",
+                format!(r#""thread_id":{thread},"enabled":true"#),
             ),
             All => return Call::read("cancel-all"),
             Clear if number(r, "through") > 0. => (
@@ -309,7 +320,7 @@ impl Actions {
     }
     pub fn awaiting(&self) -> Option<&str> {
         let r = self.sent.as_ref()?;
-        (r.action == Switch).then(|| text(&r.row, "interruption_id"))?
+        (r.action == Switch).then(|| table::key(&r.row))?
     }
     pub fn receive(&mut self, m: crate::page::Message, w: &Words<'_>, out: &mut Vec<Effect>) {
         match m {
@@ -332,7 +343,7 @@ impl Actions {
     fn finish(&mut self, r: Request, a: Answer, w: &Words<'_>, out: &mut Vec<Effect>) {
         prompts::report(w.locale, &a, out);
         if let Ok(Reply::Ok(m)) = &a {
-            let empty = Map::new();
+            let empty = Default::default();
             let result = object(m, "result").unwrap_or(&empty);
             if r.action == Timeline {
                 self.timeline.open(&r.row, result, w, out);

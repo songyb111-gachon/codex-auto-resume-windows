@@ -162,6 +162,9 @@ impl Engine {
     }
 
     pub(crate) fn collect_for_tick(&mut self, recorded_only: &mut bool) -> Res<()> {
+        // Rebuild from the same latest-turn scan. A later turn, a changed
+        // window or a switch back on removes the old explanation.
+        self.disabled_stops.clear();
         let settings = self.store.try_session().map_err(|error| error.class())?;
         if !settings.enabled().coerced() {
             return Ok(());
@@ -376,6 +379,9 @@ impl Engine {
         if let Some((reason, kind)) = &why
             && reason == CONVERSATION_OFF
         {
+            if facts.record.is_none() && !self.known_otherwise.contains(&key) && !admissible {
+                self.remember_disabled(found);
+            }
             self.skip(thread, turn_id, reason, kind);
             return Ok(());
         }
@@ -623,6 +629,56 @@ fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str>
         wanted.push(UNKNOWN);
     }
     wanted
+}
+
+#[derive(Debug)]
+pub struct DisabledStop {
+    pub thread: String,
+    pub turn: String,
+    pub category: String,
+    pub completed_at: f64,
+}
+impl Engine {
+    /// The newest unregistered failures of conversations switched off in this home.
+    pub fn disabled_stops(&self) -> &[DisabledStop] {
+        &self.disabled_stops
+    }
+
+    fn remember_disabled(&mut self, row: RecordRef<'_>) {
+        let category = row.category_text().or_empty();
+        let thread = row.thread_id().or_empty();
+        let turn = row.turn_id().or_empty();
+        let Some(at) = row
+            .timestamp(Timestamp::Completed)
+            .arithmetic()
+            .filter(|t| t.is_finite())
+        else {
+            return;
+        };
+        if thread.is_empty() || turn.is_empty() || category.is_empty() || !self.recovers(category) {
+            return;
+        }
+        let stops = &mut self.disabled_stops;
+        if let Some(i) = stops.iter().position(|s| s.thread == thread) {
+            if stops[i].completed_at >= at {
+                return;
+            }
+            stops.remove(i);
+        }
+        let i = stops.partition_point(|s| s.completed_at >= at);
+        if i < 16 {
+            stops.insert(
+                i,
+                DisabledStop {
+                    thread: thread.into(),
+                    turn: turn.into(),
+                    category: category.into(),
+                    completed_at: at,
+                },
+            );
+            stops.truncate(16);
+        }
+    }
 }
 
 #[cfg(test)]

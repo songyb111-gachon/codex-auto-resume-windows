@@ -377,6 +377,9 @@ fn retry_hold_switch_and_usage_boundaries() {
     let mut a = Actions::default();
     let mut out = vec![];
     a.start(Switch, Some(&row), true, &w, &mut out);
+    assert!(matches!(out.pop(), Some(Effect::Ask("question", _))));
+    assert_eq!(a.awaiting(), None);
+    a.receive(questions::accepted_switch(), &w, &mut out);
     assert_eq!(a.awaiting(), Some("a"));
     a.receive(
         crate::page::Message::Reply("record", Err(crate::bridge::Error::Closed)),

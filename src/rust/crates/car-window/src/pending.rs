@@ -25,6 +25,8 @@ use car_ui::{
     tree::{Change, Label, NodeId, Paint, Widget},
 };
 use std::{cell::RefCell, rc::Rc};
+#[path = "pending/disabled.rs"]
+mod disabled;
 #[path = "pending/explain.rs"]
 mod explain;
 #[cfg(test)]
@@ -174,7 +176,8 @@ impl Pending {
         let mut stops = vec![];
         for (k, action, _) in BUTTONS {
             let id = v.nodes.id(k).unwrap();
-            let shown = standard || matches!(action, Action::All | Action::Rescan);
+            let shown = matches!(action, Action::All | Action::Rescan)
+                || standard && (action == Action::Thread || !row.is_some_and(actions::off_only));
             v.tree.show(id, shown);
             v.enable(id, shown && action.offered(row, any, w.data.now));
             if action == Action::Thread {
@@ -274,7 +277,7 @@ impl Pending {
         }
         // A contrast SoftMenu needs the native owner. Never route an invisible menu.
         if (v.theme.is_contrast() && v.nodes.origin.is_none())
-            || !actions::real(m)
+            || !(actions::real(m) || actions::off_only(m))
             || text(m, "thread_id").is_none()
         {
             return;
@@ -523,8 +526,12 @@ impl Page for Pending {
             } else {
                 d.unreadable()
             });
+            let available = rows.is_some();
             self.list.rows = rows.unwrap_or_default();
             let sort = self.order.pending(&mut self.list.rows, v.locale);
+            if available {
+                disabled::append(v, &mut self.list.rows);
+            }
             self.list.write(v, &empty, sort, false);
             if self.popup.borrow().target.is_some()
                 && v.tree.get::<List>(id).unwrap().menu_target().is_none()
@@ -543,7 +550,7 @@ impl Page for Pending {
                 let mut change = None;
                 for (r, line) in &mut self.list.rows {
                     let m = r.record().to_row();
-                    if actions::edition(m) {
+                    if actions::edition(m) || actions::off_only(m) {
                         continue;
                     }
                     let next = table::countdown(&w, m);
@@ -654,3 +661,7 @@ impl Page for Pending {
         self.frame(f, v, a, notes);
     }
 }
+
+#[cfg(test)]
+#[path = "pending/disabled_tests.rs"]
+mod disabled_tests;

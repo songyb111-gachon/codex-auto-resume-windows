@@ -85,6 +85,8 @@ AMENDED += LONG_HISTORY
 # v0.6.31: the question before a message that is still being written is closed, and Pending's line for a message of the
 # person's own whose last look could not be made. The Dashboard says the first and the core the second.
 MESSAGE_WORDS = ("confirm.close_message", "pending.retry_message")
+# Pending asks before switching recovery off and explains the latest interruption passed over.
+MESSAGE_WORDS += ("confirm.switch_off", "why.passed_over")
 AMENDED += MESSAGE_WORDS
 
 

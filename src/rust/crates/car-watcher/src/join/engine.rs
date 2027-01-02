@@ -107,6 +107,9 @@ impl TickEngine for Driven {
     fn reset_grace(&self) -> f64 {
         self.0.options.reset_grace_seconds
     }
+    fn disabled_stops(&self) -> &[car_engine::detect::DisabledStop] {
+        self.0.disabled_stops()
+    }
     fn handed_waits(&self) -> Map {
         self.0.handed_waits.clone()
     }

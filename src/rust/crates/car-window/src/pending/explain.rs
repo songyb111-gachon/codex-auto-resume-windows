@@ -137,6 +137,18 @@ impl Checks {
         let Some(r) = r else {
             return empty(w.s("explain.none_selected"));
         };
+        if crate::actions::off_only(r) {
+            let mut body = w.s("why.thread_disabled");
+            let at = w.when(number(r, "completed_at"));
+            if !at.is_empty() && text(r, "category").is_some() {
+                body.push('\n');
+                body.push_str(
+                    &w.field("why.passed_over", "kind", super::table::category(&w, r))
+                        .replace("{time}", &w.embed(at)),
+                );
+            }
+            return empty(body);
+        }
         if edition(r) {
             return empty(text(r, "row_said").unwrap_or_default().into());
         }

@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use car_config::Paths;
 use car_control::Control;
-use car_control::host::{Boot, Event, Host, Judge, Launched, Raised};
+use car_control::host::{Boot, CheckResult, Event, Host, Judge, Launched, Raised};
 use car_machine::json::{Map, Str, Value};
 use car_policy::plug::Guarded;
 use car_policy::settings::managed::Managed;
@@ -41,6 +41,19 @@ pub struct WatcherHost {
 }
 
 impl WatcherHost {
+    fn check(&self, home: &Path, window: bool) -> CheckResult {
+        let control = self.control(home)?;
+        let presence = Arc::clone(&self.presence);
+        let asked = crate::checkup::Asked {
+            now: self.inner.now(),
+            key: self.key.as_deref(),
+            locale: None,
+            presence: &*presence,
+        };
+        crate::fail::guarded(|| crate::checkup::check(&control, &asked, window).map_err(Into::into))
+            .map_err(Into::into)
+    }
+
     pub fn new(
         inner: Arc<dyn Host>,
         plug: Arc<Guarded>,
@@ -106,17 +119,11 @@ impl Windows for WatcherHost {
 }
 
 impl Host for WatcherHost {
-    fn checkup(&self, home: &Path) -> Result<Value, Raised> {
-        let control = self.control(home)?;
-        let presence = Arc::clone(&self.presence);
-        let asked = crate::checkup::Asked {
-            now: self.inner.now(),
-            key: self.key.as_deref(),
-            locale: None,
-            presence: &*presence,
-        };
-        crate::fail::guarded(|| crate::checkup::run(&control, &asked).map_err(Into::into))
-            .map_err(Into::into)
+    fn checkup(&self, home: &Path) -> CheckResult {
+        self.check(home, false)
+    }
+    fn window_checkup(&self, home: &Path) -> CheckResult {
+        self.check(home, true)
     }
     fn checkup_for_bundle(&self, home: &Path, key: &[u8]) -> Result<Value, Raised> {
         let control = self.control(home)?;

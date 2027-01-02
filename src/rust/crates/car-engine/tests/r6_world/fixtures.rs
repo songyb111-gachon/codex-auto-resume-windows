@@ -211,3 +211,38 @@ impl OnceWords for World {
         Ok(())
     }
 }
+
+impl World {
+    pub(super) fn latest_in_window(&self, since: f64) -> Option<Vec<Row>> {
+        let rows = self.failures.borrow();
+        if rows.is_empty() {
+            return None;
+        }
+        Some(
+            rows.iter()
+                .filter(|r| matches!(r.get("completed_at"), Some(Value::Float(at)) if *at >= since))
+                .cloned()
+                .collect(),
+        )
+    }
+
+    // The watcher's snapshot includes the existing record even for a
+    // disabled conversation. The fallback consent read alone does not.
+    pub(super) fn snapshot_for_failure(
+        &self,
+        id: &str,
+    ) -> Option<Py<car_engine::seam::RecordFacts>> {
+        if self.failures.borrow().is_empty() {
+            return None;
+        }
+        Some(Ok(car_engine::seam::RecordFacts {
+            thread_enabled: !self.disabled.get(),
+            record: self
+                .current
+                .borrow()
+                .as_ref()
+                .filter(|row| s(row, "interruption_id") == id)
+                .cloned(),
+        }))
+    }
+}

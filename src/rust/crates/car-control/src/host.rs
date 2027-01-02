@@ -17,6 +17,9 @@ use car_store::open::{AdapterError, Windows};
 
 use crate::error::{ControlError, Failure};
 
+/// A Diagnostics answer, including any refusal from its host.
+pub type CheckResult = Result<Value, Raised>;
+
 /// This sign-in and this start of Windows, for [`how_it_ended`](crate::status::how_it_ended).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Boot {
@@ -359,9 +362,13 @@ pub trait Host: Windows + Send + Sync {
         unwired("compatio.run_refresh")
     }
     /// Diagnostics' check, in the Interface language.
-    fn checkup(&self, home: &Path) -> Result<Value, Raised> {
+    fn checkup(&self, home: &Path) -> CheckResult {
         let _ = home;
         unwired("checkup.run")
+    }
+    /// The interactive check alone can return a target for a confirmation.
+    fn window_checkup(&self, home: &Path) -> CheckResult {
+        self.checkup(home)
     }
     /// The check as the diagnostics bundle runs it, under the bundle's alias
     /// key.

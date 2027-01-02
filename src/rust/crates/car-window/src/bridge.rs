@@ -91,10 +91,17 @@ impl Call {
             // Request authoritative editor reads and the displayed failure time on
             // both the persistent pipe and a single-command retry.
             argument: match command {
+                "detection-check" => r#"{"off_conversations":true}"#.into(),
                 "settings" | "dashboard" | "status" => r#"{"editing":true}"#.into(),
                 _ => String::new(),
             },
             mode: Mode::Normal,
+        }
+    }
+    pub(crate) fn pending_dashboard() -> Self {
+        Self {
+            argument: r#"{"editing":true,"off_conversations":true}"#.into(),
+            ..Self::read("dashboard")
         }
     }
     fn acts(&self) -> bool {

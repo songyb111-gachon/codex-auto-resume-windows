@@ -247,3 +247,10 @@ fn the_longest_question_and_action_fit_in_every_catalog() {
         });
     }
 }
+
+pub(super) fn accepted_switch() -> crate::page::Message {
+    crate::page::Message::Answered(
+        "question",
+        crate::page::ResultOf::Dialog(car_ui::dialog::Outcome::Accept, None),
+    )
+}
