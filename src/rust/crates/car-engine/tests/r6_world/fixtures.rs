@@ -246,3 +246,19 @@ impl World {
         }))
     }
 }
+
+impl World {
+    #[allow(dead_code)]
+    pub fn engine(&self) -> Engine {
+        self.engine_with_clock(Box::new(Clock))
+    }
+    pub(super) fn reset(&self) -> Py<Map> {
+        if let Some(at) = self.hint {
+            return Ok(row(vec![
+                ("reset_at", Value::Float(at)),
+                ("limit_type", "primary".into()),
+            ]));
+        }
+        Ok(Default::default())
+    }
+}

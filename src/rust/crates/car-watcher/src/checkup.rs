@@ -398,6 +398,7 @@ struct Turn {
     brought: bool,
     remaining: Vec<String>,
     taken: Vec<Value>,
+    switched: bool,
 }
 
 impl Turn {
@@ -428,7 +429,6 @@ impl Turn {
     }
 }
 
-/// What `_conversations` hands back: the turns, the homes, and how many were left out and unchecked.
 struct Read {
     turns: Vec<Turn>,
     homes: Vec<Home>,
@@ -451,7 +451,7 @@ fn conversations(
     let facts = store.settings_facts().map_err(store_failed)?;
     let enabled = facts.enabled;
     let stored = facts.into_row(); // Engine::detection_since still takes the ordered store row.
-    let records = store.all_records().map_err(store_failed)?;
+    let records = store.all_record_rows().map_err(store_failed)?;
     for (label, source) in sources {
         let written = source.written().ok();
         homes.push(Home {
@@ -504,7 +504,6 @@ fn conversations(
             let brought = text(field("status")).as_deref() == Some("failed")
                 && matches!(field("reason"), Value::Null);
             let mut remaining = Vec::new();
-            let mut taken = Vec::new();
             if brought {
                 if !enabled || engine.managed.disable_auto_resume {
                     remaining.push(car_machine::vocab_gen::domain_skips::RECOVERY_OFF.to_owned());
@@ -515,23 +514,20 @@ fn conversations(
                 {
                     remaining.push(why.as_str().to_owned());
                 }
-                for record in &records {
-                    let of = |name: &str| record.get(name).unwrap_or(&NULL);
-                    if of("thread_id") == field("thread_id") && of("turn_id") == field("turn_id") {
-                        taken.push(of("state").clone());
-                    }
-                }
             }
             let turns = field("turns_id");
-            found.push(Turn {
+            let mut turn = Turn {
                 thread: redact.alias(field("thread_id"), "thread"),
                 home: *label,
                 under: pyval::truthy(turns).then(|| redact.alias(turns, "thread")),
                 brought,
                 remaining,
-                taken,
+                taken: Vec::new(),
+                switched: false,
                 cells: fields.clone(),
-            });
+            };
+            turn.include_records(&store, &records, source);
+            found.push(turn);
         }
     }
     let newest = homes

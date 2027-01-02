@@ -422,7 +422,7 @@ changed).
 **H4** Global pause is an immediate kill switch that keeps pending records. It withdraws a queued continuation. A confirmed withdrawal returns the record to waiting with its attempt back. A pause over an uncertain submission ends it final.  
 *tested*: `test_engine.py`, `test_pause_unknown.py`
 
-**H5** The conversation menu’s off-and-cancel action cancels what waits there. Re-enabling does not revive a cancellation, and budget restore refuses it. The row checkbox and the command-line switch pause that conversation and keep its waiting items for when it is enabled again. (amended by the maintainer on 2026-12-28)  
+**H5** The conversation menu’s off-and-cancel action cancels what waits there. Re-enabling that conversation takes up again the one recovery this action itself had cancelled for the conversation’s latest failed turn, if it was still waiting and not handed to Codex, the turn is inside the look-back and nothing else waits there. That sends nothing by itself, keeps the attempts already used and passes every check. Any other cancellation stays final, and budget restore refuses it. The row checkbox and the command-line switch pause that conversation and keep its waiting items for when it is enabled again. (amended by the maintainer on 2026-12-28) (amended by the maintainer on 2027-01-02)
 *tested*: `test_engine.py`, `test_store.py`
 
 **H6** Cancel needs a writable store. An individual request normally requires current state, but a notification can cancel by exact id in an older store. The conversation menu can also cancel there. A write timeout can prevent confirmation. Cancellation covers the chain, withdraws a still-queued item and never stops a running turn. (amended by the maintainer on 2026-12-28)  

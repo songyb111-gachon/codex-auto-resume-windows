@@ -302,7 +302,7 @@
   "confirm.stop_watcher": "Dừng bộ theo dõi? Nó sẽ hoàn tất lần kiểm tra đang làm rồi dừng. Không mất gì đang chờ, và sẽ không khôi phục gì cho đến khi nó chạy lại.",
   "confirm.thread_off": "Tắt khôi phục tự động cho “{name}”? Các lần khôi phục đang chờ của nó sẽ bị hủy. Nếu lại bị gián đoạn, cuộc trò chuyện này sẽ không tiếp tục cho đến khi bạn bật lại tính năng khôi phục trên trang Chờ xử lý.",
   "confirm.switch_off": "Tắt khôi phục tự động cho “{name}”? Các lần khôi phục vẫn chờ và không có gì được gửi đi. Nếu lại bị gián đoạn, cuộc trò chuyện này sẽ không tiếp tục cho đến khi bạn bật lại tính năng khôi phục tại đây.",
-  "confirm.thread_on": "Bật lại khôi phục tự động cho “{name}”? Lúc này không gửi gì; mọi kiểm tra vẫn được áp dụng.",
+  "confirm.thread_on": "Bật lại khôi phục tự động cho “{name}”? Lúc này không gửi gì; mọi kiểm tra vẫn được áp dụng. Nếu lần gián đoạn chưa xảy ra quá lâu, hệ thống sẽ xử lý lại, kể cả khi việc tắt tính năng này đã hủy khôi phục.",
   "confirm.tier": "Đổi cách tiếp tục “{name}” thành “{tier}”? Nó sẽ ít hỏi bạn hơn trước khi gửi tin nhắn tiếp tục. Lúc này không gửi gì. Tác vụ đang chờ bạn vẫn cần “Cho phép tiếp tục”.",
   "confirm.update": "Phiên bản {latest} đã được phát hành. Tải xuống và cài đặt? Tệp nén được đối chiếu với tổng kiểm tra đã công bố trước khi chạy bất cứ thứ gì, và cài đặt, trạng thái tạm dừng, mọi thứ đang chờ cùng lựa chọn chạy khi đăng nhập của bạn đều được giữ nguyên.",
   "continuation.detailed.network_transient": "Lần thử trước đã bị gián đoạn do sự cố mạng tạm thời. Hãy kiểm tra ngữ cảnh hiện có của cuộc trò chuyện và trạng thái hiện tại của công việc, rồi tiếp tục cùng tác vụ đó từ chỗ đã dừng mà không lặp lại phần việc đã hoàn thành.",

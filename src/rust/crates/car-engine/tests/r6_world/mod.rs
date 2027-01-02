@@ -18,7 +18,7 @@ pub fn record() -> Row {
     for_thread(Value::from("fixture-thread"))
 }
 mod fixtures;
-use fixtures::{Clock, Paths};
+use fixtures::Paths;
 pub const NOW: f64 = 1_790_000_000.0;
 type After = (Value, Option<String>);
 #[derive(Clone, Default)]
@@ -31,6 +31,8 @@ pub struct World {
     pub extra_first: Vec<Row>,
     pub home_key: String,
     pub wake_test: bool,
+    pub hint: Option<f64>,
+    pub accepted_queue: Option<&'static str>,
     pub usage_reset: Option<f64>,
     pub explode: bool,
     pub paused: bool,
@@ -66,8 +68,7 @@ pub struct World {
     pub panic_in_listing: bool,
 }
 impl World {
-    #[allow(dead_code)]
-    pub fn engine(&self) -> Engine {
+    pub fn engine_with_clock(&self, local: Box<dyn LocalClock>) -> Engine {
         let clock = self.clone();
         let log = self.clone();
         let notify = self.clone();
@@ -110,7 +111,7 @@ impl World {
                 open_store: false,
                 once_words: Some(Box::new(self.clone())),
                 draw: Box::new(|| 0.0),
-                local: Box::new(Clock),
+                local,
                 environ: Box::new(|_| None),
                 windows_languages: Box::new(Vec::new),
                 os: Arc::new(Paths),
@@ -492,7 +493,7 @@ impl Source for World {
     }
     fn reset_hint(&self, _: &str, _: &str) -> Py<Map> {
         self.note("reset_hint");
-        Ok(Default::default())
+        self.reset()
     }
     fn failure_snapshot(&self, _: &str, _: &str) -> Py<Map> {
         self.note("failure_snapshot");
@@ -653,7 +654,10 @@ impl Backend for World {
             }
             Value::Object(row(vec![
                 ("outcome", Value::from("accepted")),
-                ("queue_id", Value::from("fixture")),
+                (
+                    "queue_id",
+                    Value::from(self.accepted_queue.unwrap_or("fixture")),
+                ),
             ]))
         })
     }

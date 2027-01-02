@@ -230,6 +230,26 @@ impl Store {
     ) -> Result<bool> {
         let (thread, turn) = (get(row, "thread_id"), get(row, "turn_id"));
         let home = get(row, "home_key");
+        // A copied history may offer the same failure under a second home key.
+        // Its engine must not create a fresh wait either before or after the
+        // original engine takes the cancellation back up.
+        if first(
+            connection,
+            "SELECT 1 FROM interruptions i WHERE thread_id=? AND turn_id=? AND home_key<>?
+             AND (last_error='user_cancelled' OR EXISTS (
+               SELECT 1 FROM events e WHERE e.interruption_id=i.interruption_id
+               AND e.code='cancel' AND e.flags=?)) LIMIT 1",
+            &[
+                thread.clone(),
+                turn.clone(),
+                home.clone(),
+                crate::value::int(crate::records::SWITCH_OFF),
+            ],
+        )?
+        .is_some()
+        {
+            return Ok(true);
+        }
         let drift = first(
             connection,
             "SELECT interruption_id FROM interruptions WHERE thread_id=? AND turn_id=? AND home_key=? AND interruption_id<>? LIMIT 1",
@@ -334,7 +354,11 @@ impl Store {
         self.read(|db| self.record_owner(db, row))
     }
 
-    fn record_owner(&self, connection: &Connection, row: &Row) -> Result<Option<String>> {
+    pub(crate) fn record_owner(
+        &self,
+        connection: &Connection,
+        row: &Row,
+    ) -> Result<Option<String>> {
         let id = text_of(row, "interruption_id").unwrap_or_default();
         let proven = if owners::exists(connection)? {
             owners::owner(connection, id)?

@@ -534,7 +534,12 @@ recovery is off and, when available, the kind and time of the interruption the w
 Use the switch (or press Space), the row menu or **Turn on for this conversation** and confirm.
 You can also turn it on from **History** or from **Check why a failure was not taken up...** on
 **Diagnostics**. Check the conversation name in the question. Turning it on sends nothing by itself.
-The watcher can pick up a recent interruption if it still passes the usual checks.
+At its next check the watcher can pick up a recent interruption, including one whose recovery
+**Turn off for this conversation** cancelled. The failed turn must still be the latest and within
+the look-back period. Its recovery must have been waiting for delivery to Codex, with nothing else
+waiting or in flight in that conversation. The watcher checks the reset time again, keeps the attempts
+already used and applies all the usual checks. Clearing the recovery from **History**, choosing **Cancel**
+or **Cancel all**, or cancelling from a notification keeps it cancelled.
 
 From v0.6.11 each waiting recovery also has a menu of its own,
 on a right click, Shift+F10 or the menu key: **Postpone** holds that task back 30 minutes, an hour,

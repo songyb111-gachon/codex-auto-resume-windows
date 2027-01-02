@@ -152,6 +152,10 @@ impl Store {
                     changed = true;
                     "cancelled"
                 } else if truthy(get(member, "cancel_requested")) {
+                    // A late individual Cancel (including a notification) makes the stop final.
+                    if state == "cancelled" {
+                        crate::records::forget_switch(connection, member)?;
+                    }
                     "unchanged"
                 } else {
                     execute(connection, "UPDATE interruptions SET cancel_requested=1 WHERE interruption_id=?", std::slice::from_ref(&member_key))?;
@@ -260,6 +264,7 @@ impl Store {
                         record: Some(&row),
                         from_state: Some(state),
                         to_state: Some(RecordState::Cancelled.as_str()),
+                        flags: if crate::records::unsent_wait(&row) { crate::records::SWITCH_OFF } else { 0 },
                         reason: string("user_cancelled"),
                         actor,
                         ..Event::default()
