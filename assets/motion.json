@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "b874d78a0fb51a61f4c7107fe800ade58d2dbe8785c00cf874b718a854c04ad3"
+    "window": "f438681ba7ef908b17a9526a04def9da7a347ea3c98613fa7d88ee4954785ae7"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "c3657efb51e0cbba03a12b7a516cb955a1adeb148ab2d362a9b979e6129e1e44",
-    "<motion:card-ko>": "8e84b6e1f83cf495edd92769036cd7c9c3482503195b2120fa3a80998c7986a7",
+    "<motion:card-en>": "0367ee456b92fbbafd7dac877522abf8279f17468622fd47cf5e4c2f6b775613",
+    "<motion:card-ko>": "6f8f3f7128763828484135794f1f76f8d0a12199fe34f372618bedd137183114",
     "<motion:logo-dark>": "14e1c9b18912283760a66a20d9dcedef4f5787f22f858fb34d79e12784bf8ed6",
     "<motion:logo-light>": "caaf920be58170dbf693802475be51741b50eaa4ce94973b83c78cd0e89ae52d",
-    "<motion:popup-en>": "87194bd53078dd57032666ef130d8f569448031d48a3d7d4eecf5d5a273b9aac",
-    "<motion:popup-ko>": "402236dd40004c03b891774e53034d0f95adf15686b72ddde06b6a4bcfaa28c0",
-    "<motion:readme-en>": "cfd9f129697094ebfac0bc2692eaaee1463e4a02bbb25721ad1af610efb99eea",
-    "<motion:readme-ko>": "bf384aa0a2e9dacd2f31c43d6a38dc06fc0a26e066bc76788936cd4448a6314a"
+    "<motion:popup-en>": "9be2343f902b58b81a442febd408d1427abc78b1db3f34cd64ed1498196e1bf6",
+    "<motion:popup-ko>": "753f2727b50139553bca88532cb41eed9b4b8ba36aff9e1be4e71bc3a5bca52f",
+    "<motion:readme-en>": "c5ef34b7b694bf33483009c3157a601818e92669d5a2e9d900fc2609adf95e72",
+    "<motion:readme-ko>": "fd93c5665d8e1ca07d6c0f048491ea3803660cfe789e802b734c2d9e64beaaad"
   }
 }
