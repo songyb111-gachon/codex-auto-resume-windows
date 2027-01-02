@@ -19,6 +19,11 @@ use super::{
 };
 use crate::ui::{Pixels, Point};
 
+pub(super) fn host(window: HWND) -> Result<IRawElementProviderSimple> {
+    // SAFETY: a live window on the provider's thread.
+    unsafe { UiaHostProviderFromHwnd(window) }
+}
+
 pub(super) fn gone() -> Error {
     Error::from_hresult(HRESULT(UIA_E_ELEMENTNOTAVAILABLE as i32))
 }
@@ -81,6 +86,8 @@ pub(super) struct Provider {
     home: Home<Shared>,
     key: Key,
     living: Living,
+    renewed: bool,
+    _trace: super::trace::Root,
 }
 
 impl Provider {
@@ -93,7 +100,21 @@ impl Provider {
             home: Home::new(shared.clone()),
             key,
             living: shared.living.clone(),
+            renewed: shared.handoff.borrow().renewed,
+            _trace: shared
+                .trace
+                .provider(|| shared.model.borrow().root() == Some(key)),
         }
+    }
+
+    fn reached(&self) -> Option<&Rc<Shared>> {
+        let shared = self.home.get()?;
+        let mut progress = shared.handoff.borrow_mut();
+        if self.renewed != progress.renewed {
+            return None;
+        }
+        progress.reached();
+        Some(shared)
     }
 
     /// Every answer goes through here: an element that is gone, a window that is closed and a thread that is not the
@@ -105,7 +126,7 @@ impl Provider {
     ) -> Result<R> {
         car_machine::caught::caught(
             || {
-                let shared = self.home.get().ok_or_else(gone)?;
+                let shared = self.reached().ok_or_else(gone)?;
                 shared.window.get().ok_or_else(gone)?;
                 let model = shared.model.borrow();
                 let place = *model.places.get(&self.key).ok_or_else(gone)?;
@@ -245,36 +266,54 @@ pub(super) fn array<T>(
     Ok(made)
 }
 
+// In the test binary, distinguish negotiations during WM_GETOBJECT from
+// questions reaching the returned object later. No extra COM calls.
+macro_rules! reported {
+    ($this:ident, $result:expr, $($label:tt)+) => {{
+        #[cfg(test)]
+        if let Some(trace) = &$this._trace {
+            trace.record(format_args!($($label)+), &$result);
+        }
+        $result
+    }};
+}
+
 #[allow(non_upper_case_globals)] // Windows' names of its patterns and properties
 impl IRawElementProviderSimple_Impl for Provider_Impl {
     fn ProviderOptions(&self) -> Result<ProviderOptions> {
-        Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
+        let _ = self.reached();
+        let result = Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+        reported!(self, result, "ProviderOptions server|COM")
     }
 
     fn GetPatternProvider(&self, id: UIA_PATTERN_ID) -> Result<IUnknown> {
-        self.ask(|_, model, place| {
-            let each = &model.kept[place];
-            let said = &each.node.said;
-            let has = match id {
-                UIA_InvokePatternId => said.press.is_some(),
-                UIA_TogglePatternId => said.checked.is_some(),
-                UIA_ExpandCollapsePatternId => said.opened.is_some(),
-                UIA_SelectionItemPatternId => said.chosen.is_some(),
-                UIA_SelectionPatternId => chooses(model, place),
-                UIA_TextPatternId => said.text.is_some() && matches!(said.value, Value::Text(..)),
-                UIA_ValuePatternId => matches!(said.value, Value::Text(..) | Value::Secret),
-                UIA_RangeValuePatternId => matches!(said.value, Value::Range { .. }),
-                UIA_ScrollPatternId => scrolls(each),
-                UIA_ScrollItemPatternId => model.holders(place).any(scrolls),
-                _ => false,
-            };
-            if has { Ok(()) } else { Err(nothing()) }
-        })?;
-        self.to_interface::<IRawElementProviderSimple>().cast()
+        let result = self
+            .ask(|_, model, place| {
+                let each = &model.kept[place];
+                let said = &each.node.said;
+                let has = match id {
+                    UIA_InvokePatternId => said.press.is_some(),
+                    UIA_TogglePatternId => said.checked.is_some(),
+                    UIA_ExpandCollapsePatternId => said.opened.is_some(),
+                    UIA_SelectionItemPatternId => said.chosen.is_some(),
+                    UIA_SelectionPatternId => chooses(model, place),
+                    UIA_TextPatternId => {
+                        said.text.is_some() && matches!(said.value, Value::Text(..))
+                    }
+                    UIA_ValuePatternId => matches!(said.value, Value::Text(..) | Value::Secret),
+                    UIA_RangeValuePatternId => matches!(said.value, Value::Range { .. }),
+                    UIA_ScrollPatternId => scrolls(each),
+                    UIA_ScrollItemPatternId => model.holders(place).any(scrolls),
+                    _ => false,
+                };
+                if has { Ok(()) } else { Err(nothing()) }
+            })
+            .and_then(|()| self.to_interface::<IRawElementProviderSimple>().cast());
+        reported!(self, result, "GetPatternProvider({})", id.0)
     }
 
     fn GetPropertyValue(&self, id: UIA_PROPERTY_ID) -> Result<VARIANT> {
-        self.ask(|shared, model, place| {
+        let result = self.ask(|shared, model, place| {
             let node = &model.kept[place].node;
             Ok(match id {
                 UIA_HasKeyboardFocusPropertyId => (model.focus == Some(node.key)).into(),
@@ -289,26 +328,39 @@ impl IRawElementProviderSimple_Impl for Provider_Impl {
                 _ if PLACED.contains(&id) => placed(node, id),
                 _ => property(&node.said, id),
             })
-        })
+        });
+        reported!(
+            self,
+            result,
+            "GetPropertyValue({}) -> {:?}",
+            id.0,
+            result.as_ref().ok()
+        )
     }
 
     fn HostRawElementProvider(&self) -> Result<IRawElementProviderSimple> {
-        let window = self.ask(|shared, model, place| {
-            if model.kept[place].parent.is_none() {
-                shared.window.get().ok_or_else(gone)
-            } else {
-                Err(nothing())
-            }
-        })?;
-        // SAFETY: a window of this thread.
-        unsafe { UiaHostProviderFromHwnd(window) }
+        let result = self
+            .ask(|shared, model, place| {
+                if model.kept[place].parent.is_none() {
+                    shared.window.get().ok_or_else(gone)
+                } else {
+                    Err(nothing())
+                }
+            })
+            .and_then(host);
+        reported!(
+            self,
+            result,
+            "HostRawElementProvider HRESULT={:#010x}",
+            result.as_ref().err().map_or(0, |e| e.code().0)
+        )
     }
 }
 
 #[allow(non_upper_case_globals)] // Windows' names of its directions
 impl IRawElementProviderFragment_Impl for Provider_Impl {
     fn Navigate(&self, direction: NavigateDirection) -> Result<IRawElementProviderFragment> {
-        self.ask(|shared, model, place| {
+        let result = self.ask(|shared, model, place| {
             let each = &model.kept[place];
             let beside = |by: isize| {
                 let row = &model.kept[each.parent?].children;
@@ -324,11 +376,12 @@ impl IRawElementProviderFragment_Impl for Provider_Impl {
                 _ => None,
             };
             Provider::fragment(shared, model, to.ok_or_else(nothing)?)
-        })
+        });
+        reported!(self, result, "Navigate({:?})", direction)
     }
 
     fn GetRuntimeId(&self) -> Result<*mut SAFEARRAY> {
-        self.ask(|_, model, place| {
+        let result = self.ask(|_, model, place| {
             // The window's own number is Windows' to give.
             if model.kept[place].parent.is_none() {
                 return Ok(std::ptr::null_mut());
@@ -341,7 +394,8 @@ impl IRawElementProviderFragment_Impl for Provider_Impl {
                 key as u32 as i32,
             ];
             array(VT_I4, &number, |each| std::ptr::from_ref(each).cast())
-        })
+        });
+        reported!(self, result, "GetRuntimeId(hwnd)")
     }
 
     fn BoundingRectangle(&self) -> Result<UiaRect> {
@@ -355,24 +409,29 @@ impl IRawElementProviderFragment_Impl for Provider_Impl {
             Ok((shared.window.get().ok_or_else(gone)?, at))
         })?;
         let from = origin(window);
-        Ok(UiaRect {
+        let result = Ok(UiaRect {
             left: f64::from(from.x + at.x),
             top: f64::from(from.y + at.y),
             width: f64::from(at.w),
             height: f64::from(at.h),
-        })
+        });
+        reported!(self, result, "BoundingRectangle")
     }
 
     fn GetEmbeddedFragmentRoots(&self) -> Result<*mut SAFEARRAY> {
-        self.node(|_| Ok(std::ptr::null_mut()))
+        let result = self.node(|_| Ok(std::ptr::null_mut()));
+        reported!(self, result, "GetEmbeddedFragmentRoots(null)")
     }
 
     fn SetFocus(&self) -> Result<()> {
-        self.act(Act::Focus, |said| said.focus == Focus::Can)
+        let result = self.act(Act::Focus, |said| said.focus == Focus::Can);
+        reported!(self, result, "SetFocus")
     }
 
     fn FragmentRoot(&self) -> Result<IRawElementProviderFragmentRoot> {
-        self.ask(|shared, model, _| shared.provider(model.root().ok_or_else(gone)?).cast())
+        let result =
+            self.ask(|shared, model, _| shared.provider(model.root().ok_or_else(gone)?).cast());
+        reported!(self, result, "FragmentRoot")
     }
 }
 
@@ -384,7 +443,7 @@ impl IRawElementProviderFragmentRoot_Impl for Provider_Impl {
             (x - f64::from(from.x)) as f32,
             (y - f64::from(from.y)) as f32,
         );
-        self.ask(|shared, model, _| {
+        let result = self.ask(|shared, model, _| {
             // The last one there is: what is held comes after what holds it, and is drawn over it.
             let found = model.kept.iter().rposition(|each| {
                 let Pixels { x, y, w, h } = each.node.shown;
@@ -392,13 +451,15 @@ impl IRawElementProviderFragmentRoot_Impl for Provider_Impl {
                     && (y as f32..(y + h) as f32).contains(&at.y)
             });
             Provider::fragment(shared, model, found.ok_or_else(nothing)?)
-        })
+        });
+        reported!(self, result, "ElementProviderFromPoint")
     }
 
     fn GetFocus(&self) -> Result<IRawElementProviderFragment> {
-        self.ask(|shared, model, _| {
+        let result = self.ask(|shared, model, _| {
             let focus = model.focus.and_then(|key| model.places.get(&key));
             Provider::fragment(shared, model, *focus.ok_or_else(nothing)?)
-        })
+        });
+        reported!(self, result, "GetFocus")
     }
 }
