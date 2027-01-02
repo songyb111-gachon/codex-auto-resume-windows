@@ -409,6 +409,18 @@ jobs:
           if (($found -join '|') -cne ($wanted -join '|') -or ($firstBuild -join '|') -cne ($secondBuild -join '|')) {
             throw "expected the executables scripts/build/rust_release.py --gui-executables lists ($($wanted -join ', ')); found $($found -join ', ')"
           }
+          # Every one that differs is named and kept, both builds of it, before the first of them ends the step: which
+          # programs differ, and where in them, is what says why.
+          foreach ($name in $secondBuild) {
+            if ((Get-FileHash -LiteralPath $name).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root $name)).Hash) {
+              Write-Host "differs: $name"
+              foreach ($build in @{ first = $name; second = (Join-Path $root $name) }.GetEnumerator()) {
+                $kept = Join-Path "build/differs/$($build.Key)" $name
+                New-Item -ItemType Directory -Force (Split-Path $kept) | Out-Null
+                Copy-Item -LiteralPath $build.Value -Destination $kept
+              }
+            }
+          }
           foreach ($name in $secondBuild) {
             $first = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash
             $second = (Get-FileHash -LiteralPath (Join-Path $root $name) -Algorithm SHA256).Hash
@@ -589,6 +601,15 @@ jobs:
             build/dist/release-notes.md
             build/dist/release-title.txt
           if-no-files-found: error
+
+      - name: Keep the executables that differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: executables-that-differ
+          path: build/differs/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Say what a dry run did and did not do
         if: github.event_name == 'workflow_dispatch'

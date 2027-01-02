@@ -318,12 +318,14 @@ pub mod world {
 #[allow(dead_code, unused_imports)]
 mod handover {
     include!(concat!(env!("OUT_DIR"), "/handover.rs"));
+    handover!();
 }
 
 /// dashboard.rs, the product's code over [`world`]'s start and hand-over.
 #[allow(dead_code, unused_imports)]
 mod dashboard {
     include!(concat!(env!("OUT_DIR"), "/dashboard.rs"));
+    dashboard!();
 }
 
 fn int(value: Option<&Value>) -> i64 {

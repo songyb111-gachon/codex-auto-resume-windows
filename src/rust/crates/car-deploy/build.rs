@@ -19,6 +19,14 @@ fn item(source: &str, signature: &str, end: &str) -> String {
     format!("pub(crate) {text}\n")
 }
 
+/// Code that can fail says where it stands, and a file included as it is stands in this build's own folder: that path
+/// went into the setup program and the Dashboard whenever the optimiser kept one such place, so two builds of one source
+/// differed. What a macro brings stands where the macro is called, in the source (tests/made_code.rs).
+fn as_macro(name: &str, items: &str) -> String {
+    assert!(!items.contains('$'), "{name}: a macro reads $ as its own");
+    format!("macro_rules! {name} {{\n() => {{\n{items}}};\n}}\n")
+}
+
 fn main() {
     // The core and the kept uninstaller must accept exactly the same
     // generated names, including counter overflows and calendar dates.
@@ -47,7 +55,7 @@ fn main() {
     }
     fs::write(
         PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("purge.rs"),
-        purge,
+        as_macro("purge", &purge),
     )
     .unwrap();
 
@@ -83,7 +91,7 @@ fn main() {
     out += &format!("pub(crate) const DESIGNS:&[&str]=&{words:?};\n");
     fs::write(
         PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("dashboard.rs"),
-        out,
+        as_macro("dashboard", &out),
     )
     .unwrap();
 }

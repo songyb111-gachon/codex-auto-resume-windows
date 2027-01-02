@@ -6,6 +6,7 @@ use crate::home::{OWNER, unreadable};
 use std::io;
 
 include!(concat!(env!("OUT_DIR"), "/purge.rs"));
+purge!();
 
 fn config(name: &str, size: u64) -> bool {
     matches!(

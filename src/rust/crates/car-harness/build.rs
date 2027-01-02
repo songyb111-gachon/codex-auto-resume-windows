@@ -107,7 +107,7 @@ fn main() {
             "Command::",
         ],
     );
-    write(&out.join("handover.rs"), &text);
+    write(&out.join("handover.rs"), &as_macro("handover", &text));
 
     // dashboard.rs: its process start is the world's recorder and its hand-over the world's (the product's hand-over
     // copy above, or the case's answer).
@@ -131,7 +131,14 @@ fn main() {
         "dashboard.rs",
         &["car_platform::", "windows::", "Command::"],
     );
-    write(&out.join("dashboard.rs"), &text);
+    write(&out.join("dashboard.rs"), &as_macro("dashboard", &text));
+}
+
+/// As in car-deploy's build script: what a macro brings stands where the macro is called, so no program of two builds
+/// says the folder it was built in.
+fn as_macro(name: &str, items: &str) -> String {
+    assert!(!items.contains('$'), "{name}: a macro reads $ as its own");
+    format!("macro_rules! {name} {{\n() => {{\n{items}}};\n}}\n")
 }
 
 fn refuse_left(text: &str, file: &str, names: &[&str]) {

@@ -35,7 +35,8 @@ is made of, and each difference is the same allowance the Python audit already m
   * (g) and (c) read every other entry as they always do. The stubs are text and spell no advanced name.
   * (e) builds the standard archive again from `git archive HEAD` with src/advanced/ deleted - the Rust workspace
     and this archive - in another folder, and needs the same bytes (`--rebuild`; slow). That is also the
-    reproducibility proof: two builds, two folders, one archive.
+    reproducibility proof: two builds, two folders, one archive. Without it, no program of either archive, nor a Setup
+    exe, may say the folder a build script wrote into (`check_build_folders`).
   * (h) reads the one-file Setup exes around the two archives where they are in the dist folder
     (scripts/build/make_setup.py's Rust carrier, which `rust_release.py --setup` builds): each carries its own
     edition's archive byte for byte with its SHA-256, and the standard one holds nothing of the advanced edition
@@ -579,6 +580,23 @@ def check_setups(standard: Path, advanced: Path, setups: tuple, root: Path, tree
                               dataclasses.replace(tree, literals=frozenset(exclusive)))
 
 
+# Cargo's folder of what a build script makes, inside a path.
+BUILD_FOLDER = re.compile(rb"[\\/]build[\\/][\w-]{1,80}[-\\/][0-9a-f]{16}[\\/]+out[\\/]")
+
+
+def check_build_folders(programs: dict) -> list:
+    """(e), read from one build: a program that says the folder it was built in is another program in another folder. What
+    the optimiser leaves out decides whether it is said at all, so two builds may agree for a while by chance."""
+    found = []
+    for name, data in sorted(programs.items()):
+        place = BUILD_FOLDER.search(data)
+        if place:
+            start = max(data.rfind(b"\0", 0, place.start()) + 1, place.start() - 80)
+            said = data[start:place.end() + 40].split(b"\0", 1)[0]
+            found.append("(e) %s says where it was built: %s" % (name, said.decode("utf-8", "replace")))
+    return found
+
+
 def run(standard: Path, advanced: Path, release: str, rebuild: bool, root: Path = ROOT,
         tree: audit.Inventory | None = None, setups: tuple | None = None) -> tuple[list, set]:
     """Every finding, and the allowances that were needed. `tree` is the repository's advanced inventory, when the
@@ -594,7 +612,11 @@ def run(standard: Path, advanced: Path, release: str, rebuild: bool, root: Path 
     found += audit.check_binaries({name: data for name, data in opened.items() if name not in RUST_EXECUTABLES})
     found += check_superset(ours, theirs)
     found += check_advanced_only(ours, theirs)
+    found += check_build_folders({"%s %s" % (edition, name): data for edition, each in
+                                  (("standard", ours), ("advanced", theirs)) for name, data in each.items()
+                                  if name.lower().endswith((".exe", ".dll"))})
     if setups:
+        found += check_build_folders({setup.name: setup.read_bytes() for setup in setups})
         found += check_setups(standard, advanced, setups, root, tree)
     if rebuild:
         with tempfile.TemporaryDirectory(prefix="rust-edition-audit-") as work:

@@ -11,6 +11,7 @@ use std::path::Path;
 mod holders;
 pub(crate) mod protocol {
     include!(concat!(env!("OUT_DIR"), "/dashboard.rs"));
+    dashboard!();
 }
 mod watcher;
 pub use watcher::*;
